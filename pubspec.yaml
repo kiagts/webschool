@@ -38,6 +38,7 @@ dependencies:
   badges: ^3.1.2
   dynamic_path_url_strategy: ^1.0.0
   universal_web: ^1.1.1
+  flutter_form_builder: ^10.1.0
 
 dev_dependencies:
   flutter_test:

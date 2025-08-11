@@ -1,5 +1,7 @@
+import 'package:easy_sticky_header/easy_sticky_header.dart';
 import 'package:flutter/material.dart';
 import 'package:skulhub/features/backend/dashboard/admin/components/active_project_card.dart';
+import 'package:skulhub/features/backend/dashboard/admin/components/task_overview.dart';
 import 'package:skulhub/shared_components/backend/slivers/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/project_card.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -22,35 +24,6 @@ class AdminDashboardScreen extends StatefulWidget {
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
-  List<TaskCardData> getAllTask() {
-    return [
-      const TaskCardData(
-        title: "Landing page UI Design",
-        dueDay: 2,
-        totalComments: 50,
-        type: TaskType.todo,
-        totalContributors: 30,
-        profilContributors: [AssetImage(ImageRasterPath.avatar1), AssetImage(ImageRasterPath.avatar2), AssetImage(ImageRasterPath.avatar3), AssetImage(ImageRasterPath.avatar4)],
-      ),
-      const TaskCardData(
-        title: "Landing page UI Design",
-        dueDay: -1,
-        totalComments: 50,
-        totalContributors: 34,
-        type: TaskType.inProgress,
-        profilContributors: [AssetImage(ImageRasterPath.avatar5), AssetImage(ImageRasterPath.avatar6), AssetImage(ImageRasterPath.avatar7), AssetImage(ImageRasterPath.avatar8)],
-      ),
-      const TaskCardData(
-        title: "Landing page UI Design",
-        dueDay: 1,
-        totalComments: 50,
-        totalContributors: 34,
-        type: TaskType.done,
-        profilContributors: [AssetImage(ImageRasterPath.avatar5), AssetImage(ImageRasterPath.avatar3), AssetImage(ImageRasterPath.avatar4), AssetImage(ImageRasterPath.avatar2)],
-      ),
-    ];
-  }
-
   List<ProjectCardData> getActiveProject() {
     return [
       ProjectCardData(
@@ -79,25 +52,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Scaffold(
       body: ResponsiveBuilder(
         mobileBuilder: (context, constraints) {
-          return CustomScrollView(
-            slivers: [
-              MobileSliverAppbar(),
-              SliverToBoxAdapter(child: const SizedBox(height: kSpacing)),
-              SliverToBoxAdapter(child: _buildProgress(axis: Axis.vertical)),
-              // SliverToBoxAdapter(child: const SizedBox(height: kSpacing * 2)),
-              // SliverToBoxAdapter(
-              //   child: _buildTeamMember(data: [AssetImage(ImageRasterPath.avatar1), AssetImage(ImageRasterPath.avatar2), AssetImage(ImageRasterPath.avatar3), AssetImage(ImageRasterPath.avatar4), AssetImage(ImageRasterPath.avatar5), AssetImage(ImageRasterPath.avatar6)]),
-              // ),
-              SliverToBoxAdapter(child: const SizedBox(height: kSpacing * 2)),
-              SliverToBoxAdapter(
-                child: _buildTaskOverview(data: getAllTask(), headerAxis: Axis.vertical, crossAxisCount: 6, crossAxisCellCount: 6),
-              ),
-              SliverToBoxAdapter(child: const SizedBox(height: kSpacing * 2)),
-              SliverToBoxAdapter(
-                child: _buildActiveProject(data: getActiveProject(), crossAxisCount: 6, crossAxisCellCount: 6),
-              ),
-              SliverToBoxAdapter(child: SafeArea(top: false, child: SizedBox())),
-            ],
+          return StickyHeader(
+            child: CustomScrollView(
+              slivers: [
+                MobileSliverAppbar(),
+                SliverToBoxAdapter(child: const SizedBox(height: kSpacing)),
+                SliverToBoxAdapter(child: _buildProgress(axis: Axis.vertical)),
+                // SliverToBoxAdapter(child: const SizedBox(height: kSpacing * 2)),
+                // SliverToBoxAdapter(
+                //   child: _buildTeamMember(data: [AssetImage(ImageRasterPath.avatar1), AssetImage(ImageRasterPath.avatar2), AssetImage(ImageRasterPath.avatar3), AssetImage(ImageRasterPath.avatar4), AssetImage(ImageRasterPath.avatar5), AssetImage(ImageRasterPath.avatar6)]),
+                // ),
+                SliverToBoxAdapter(
+                  child: TaskOverview(axis: Axis.vertical, crossAxisCount: 6, crossAxisCellCount: 6, onSelected: (value) {}),
+                ),
+                SliverToBoxAdapter(child: const SizedBox(height: kSpacing * 2)),
+                SliverToBoxAdapter(
+                  child: _buildActiveProject(data: getActiveProject(), crossAxisCount: 6, crossAxisCellCount: 6),
+                ),
+                SliverToBoxAdapter(child: SafeArea(top: false, child: SizedBox())),
+              ],
+            ),
           );
         },
         tabletBuilder: (context, constraints) {
@@ -148,26 +122,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ListProfilImage(maxImages: 6, images: data),
         ],
       ),
-    );
-  }
-
-  Widget _buildTaskOverview({required List<TaskCardData> data, int crossAxisCount = 6, int crossAxisCellCount = 2, Axis headerAxis = Axis.horizontal}) {
-    return StaggeredGridView.countBuilder(
-      crossAxisCount: crossAxisCount,
-      itemCount: data.length + 1,
-      addAutomaticKeepAlives: false,
-      padding: const EdgeInsets.symmetric(horizontal: kSpacing),
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemBuilder: (context, index) {
-        return (index == 0)
-            ? Padding(
-                padding: const EdgeInsets.only(bottom: kSpacing),
-                child: OverviewHeader(axis: headerAxis, onSelected: (task) {}),
-              )
-            : TaskCard(data: data[index - 1], onPressedMore: () {}, onPressedTask: () {}, onPressedContributors: () {}, onPressedComments: () {});
-      },
-      staggeredTileBuilder: (int index) => StaggeredTile.fit((index == 0) ? crossAxisCount : crossAxisCellCount),
     );
   }
 

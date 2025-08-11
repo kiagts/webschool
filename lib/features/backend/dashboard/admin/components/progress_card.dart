@@ -1,0 +1,56 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+import '../../../../../constans/app_constants.dart';
+import '../../../../../constans/assets_path.dart';
+
+class ProgressCardData {
+  final int totalUndone;
+  final int totalTaskInProress;
+
+  const ProgressCardData({required this.totalUndone, required this.totalTaskInProress});
+}
+
+class ProgressCard extends StatelessWidget {
+  const ProgressCard({required this.data, required this.onPressedCheck, super.key});
+
+  final ProgressCardData data;
+  final Function() onPressedCheck;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kBorderRadius)),
+      child: Stack(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(kBorderRadius),
+            child: Align(
+              alignment: Alignment.bottomRight,
+              child: Transform.translate(
+                offset: const Offset(10, 30),
+                child: SizedBox(height: 200, width: 200, child: SvgPicture.asset(ImageVectorPath.happy2, fit: BoxFit.fitHeight)),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: kSpacing, top: kSpacing),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text("You Have ${data.totalUndone} Undone Tasks", style: const TextStyle(fontWeight: FontWeight.w500)),
+                Text("${data.totalTaskInProress} Tasks are in progress", style: TextStyle()),
+                const SizedBox(height: kSpacing),
+                ElevatedButton(
+                  onPressed: onPressedCheck,
+                  child: const Text("Check"),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

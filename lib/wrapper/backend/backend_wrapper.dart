@@ -1,0 +1,50 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
+import 'package:skulhub/features/bottom_navigation.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/features/backend/sidebar.dart';
+import 'package:skulhub/controller/global_controller.dart';
+
+class BackendWrapper extends StatelessWidget {
+  final Widget child;
+  final GoRouterState state;
+  const BackendWrapper({super.key, required this.state, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    GlobalController globalController = Get.find<GlobalController>();
+    return Scaffold(
+      key: globalController.scaffoldKey,
+      drawer: (ResponsiveBuilder.isDesktop(context))
+          ? null
+          : Drawer(
+              child: Padding(
+                padding: const EdgeInsets.only(top: kSpacing),
+                child: Sidebar(),
+              ),
+            ),
+      body: ResponsiveBuilder(
+        mobileBuilder: (context, constraints) => child,
+        tabletBuilder: (context, constraints) => child,
+        desktopBuilder: (context, constraints) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 280,
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.only(topRight: Radius.circular(kBorderRadius), bottomRight: Radius.circular(kBorderRadius)),
+                  child: Sidebar(),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      extendBody: true,
+      bottomNavigationBar: (ResponsiveBuilder.isDesktop(context)) ? null : BottomNavigation(),
+    );
+  }
+}

@@ -39,6 +39,8 @@ dependencies:
   dynamic_path_url_strategy: ^1.0.0
   universal_web: ^1.1.1
   flutter_form_builder: ^10.1.0
+  form_builder_validators: ^11.2.0
+  awesome_snackbar_content: ^0.1.7
 
 dev_dependencies:
   flutter_test:

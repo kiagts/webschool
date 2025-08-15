@@ -5,7 +5,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/controller/theme_controller.dart';
 import 'package:skulhub/shared_components/backend/task_card.dart';
-import 'package:skulhub/utils/helpers/app_helpers.dart';
+import 'package:skulhub/utils/helpers/task_helper.dart';
 import 'package:staggered_grid_view/flutter_staggered_grid_view.dart';
 
 class TaskOverview extends StatefulWidget {

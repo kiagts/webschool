@@ -1,4 +1,44 @@
-part of ui_utils;
+import 'package:flutter/material.dart';
 
-// contains all dialog templates
-class AppDialog {}
+class AppDialog {
+  static Future<T?> show<T>({
+    required BuildContext context,
+    required String title,
+    required String content,
+    String confirmText = "OK",
+    String? cancelText,
+    VoidCallback? onConfirm,
+    VoidCallback? onCancel,
+  }) {
+    return showDialog<T>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: Theme.of(context).canvasColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Text(title, style: Theme.of(context).textTheme.titleLarge),
+          content: Text(content, style: Theme.of(context).textTheme.bodyMedium),
+          actions: [
+            if (cancelText != null)
+              TextButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  onCancel?.call();
+                },
+                child: Text(cancelText),
+              ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                onConfirm?.call();
+              },
+              child: Text(confirmText),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

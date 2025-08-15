@@ -203,6 +203,11 @@ class FirestoreReferences extends GetxController {
   CollectionReference get assignmentGraderSubmissionsRef => _getSubcollectionRef('assignment_grader_submission');
   CollectionReference get slideDeckRef => _firestore.collection('slide_deck');
 
+  CollectionReference get studyProgramRef => _getSubcollectionRef('study_program');
+  CollectionReference get learningModuleRef => _getSubcollectionRef('learning_module');
+  CollectionReference get learningUnitRef => _getSubcollectionRef('learning_unit');
+  CollectionReference get activityRef => _getSubcollectionRef('activity');
+
   CollectionReference chatMessagesRef({required String roomId}) {
     _checkInitialization();
     return _firestore.collection('schools/${schoolId.value}/chat_room/$roomId/messages');

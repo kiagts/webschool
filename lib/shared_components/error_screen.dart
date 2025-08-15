@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_url.dart';
-import 'package:skulhub/helpers/app_helper.dart';
-import 'package:skulhub/helpers/capitalize.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 
 class ErrorScreen extends StatelessWidget {
   const ErrorScreen({super.key});

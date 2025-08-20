@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
 import 'controller/global_controller.dart';
 import 'controller/theme_controller.dart';
 import 'reference/firebase_default_platform.dart';
@@ -20,8 +23,14 @@ void main() async {
   //Go Router Setting
   GoRouter.optionURLReflectsImperativeAPIs = true;
 
+  FirestoreReferences dbRef = Get.put(FirestoreReferences(), permanent: true);
+  await dbRef.init();
+
   Get.put(ThemeController(), permanent: true);
   Get.put(GlobalController(), permanent: true);
+  Get.put(SchoolSettingController(), permanent: true);
+  Get.put(UserController(), permanent: true);
+
   runApp(
     DevicePreview(
       enabled: !kReleaseMode,

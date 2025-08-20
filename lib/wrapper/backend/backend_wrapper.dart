@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/bottom_navigation.dart';
+import 'package:skulhub/shared_components/backend/sidebar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/features/backend/sidebar.dart';
 import 'package:skulhub/controller/global_controller.dart';
 
 class BackendWrapper extends StatelessWidget {
@@ -15,6 +16,14 @@ class BackendWrapper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     GlobalController globalController = Get.find<GlobalController>();
+    final userController = Get.find<UserController>();
+
+    /// 🔹 cek login
+    if (userController.userData.value == null) {
+      Future.microtask(() => context.go("/login"));
+      return const SizedBox.shrink();
+    }
+
     return Scaffold(
       key: globalController.scaffoldKey,
       drawer: (ResponsiveBuilder.isDesktop(context))

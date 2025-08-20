@@ -10,5 +10,5 @@ const kFontColorPallets = [
 ];
 
 const kNotifColor = Color.fromRGBO(74, 177, 120, 1);
-
+const domainSchemaUrl = 'https://sc.mediasekolah.id';
 const defaultSchoolId = 'MmGqTMRWuXNY9qIATgEU';

@@ -1,0 +1,240 @@
+import 'dart:developer';
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/shared_components/upgrade_premium_card.dart';
+import 'sidebar_header.dart';
+
+class Sidebar extends StatelessWidget {
+  Sidebar({super.key});
+
+  final SidebarController c = Get.put(SidebarController());
+
+  final navItems = [
+    _NavItemData(activeIcon: EvaIcons.grid, icon: EvaIcons.gridOutline, label: "Dashboard"),
+    _NavItemData(activeIcon: EvaIcons.calendar, icon: EvaIcons.calendarOutline, label: "Events"),
+    _NavItemData(activeIcon: EvaIcons.book, icon: EvaIcons.bookOutline, label: "Study Program"),
+    _NavItemData(activeIcon: EvaIcons.bookOpen, icon: EvaIcons.bookOpenOutline, label: "Community"),
+    _NavItemData(activeIcon: EvaIcons.messageSquare, icon: EvaIcons.messageSquareOutline, label: "Forum", totalNotif: 20),
+  ];
+
+  final adminItems = [
+    _NavItemData(activeIcon: EvaIcons.archive, icon: EvaIcons.archiveOutline, label: "Study Management"),
+    _NavItemData(activeIcon: EvaIcons.briefcase, icon: EvaIcons.briefcaseOutline, label: "Academy Management"),
+    _NavItemData(activeIcon: EvaIcons.settings, icon: EvaIcons.settingsOutline, label: "School Setting"),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Theme.of(context).cardColor,
+      height: double.infinity,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          children: [
+            Padding(padding: const EdgeInsets.all(kSpacing), child: SidebarHeader()),
+            const Divider(thickness: 1),
+            _buildNavItems(),
+            const Divider(thickness: 1),
+            _buildAdminMenu(),
+            const SizedBox(height: kSpacing * 2),
+            UpgradePremiumCard(
+              backgroundColor: Theme.of(context).canvasColor.withOpacity(.4),
+              onPressed: () {},
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNavItems() {
+    return ListView.builder(
+      padding: EdgeInsets.zero,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: navItems.length,
+      itemBuilder: (context, index) {
+        final item = navItems[index];
+        return Obx(
+          () => _NavButton(
+            icon: item.icon,
+            activeIcon: item.activeIcon,
+            label: item.label,
+            totalNotif: item.totalNotif,
+            isSelected: c.selectedIndex.value == index,
+            onTap: () {
+              c.selectMenu(index);
+              log("index : $index | label : ${item.label}");
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAdminMenu() {
+    return Obx(
+      () => Column(
+        children: [
+          ListTile(
+            leading: Icon(
+              EvaIcons.settings,
+              color: c.isAdminExpanded.value ? Get.theme.colorScheme.primary : null,
+            ),
+            title: Text(
+              "Admin",
+              style: TextStyle(
+                color: c.isAdminExpanded.value ? Get.theme.colorScheme.primary : null,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            trailing: Icon(
+              c.isAdminExpanded.value ? EvaIcons.arrowIosDownward : EvaIcons.arrowIosForward,
+            ),
+            onTap: () => c.toggleAdmin(),
+          ),
+          if (c.isAdminExpanded.value)
+            ListView.builder(
+              padding: EdgeInsets.zero,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: adminItems.length,
+              itemBuilder: (context, index) {
+                final item = adminItems[index];
+                // offset index so admin menus don’t clash with normal nav
+                final realIndex = navItems.length + index;
+                return Obx(
+                  () => _NavButton(
+                    icon: item.icon,
+                    activeIcon: item.activeIcon,
+                    label: item.label,
+                    isSelected: c.selectedIndex.value == realIndex,
+                    onTap: () {
+                      c.selectMenu(realIndex);
+                      log("Admin index : $realIndex | label : ${item.label}");
+                    },
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NavItemData {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final int? totalNotif;
+
+  _NavItemData({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    this.totalNotif,
+  });
+}
+
+class _NavButton extends StatefulWidget {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final int? totalNotif;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _NavButton({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    this.totalNotif,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  _NavButtonState createState() => _NavButtonState();
+}
+
+class _NavButtonState extends State<_NavButton> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final baseColor = Colors.transparent;
+    final primaryColor = Theme.of(context).colorScheme.primary.withOpacity(0.1);
+    final textColor = Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: kSpacing / 2, vertical: 4),
+      child: InkWell(
+        onTap: widget.onTap,
+        onHover: (hovered) => setState(() => _isHovered = hovered),
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 400),
+          curve: Curves.easeInOut,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: _isHovered || widget.isSelected ? primaryColor : baseColor,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                _isHovered || widget.isSelected ? widget.activeIcon : widget.icon,
+                size: 24,
+                color: _isHovered || widget.isSelected ? Theme.of(context).colorScheme.primary : textColor,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  widget.label,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    color: _isHovered || widget.isSelected ? Theme.of(context).colorScheme.primary : textColor,
+                  ),
+                ),
+              ),
+              if (widget.totalNotif != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.error,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    widget.totalNotif.toString(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SidebarController extends GetxController {
+  var selectedIndex = 0.obs;
+  var isAdminExpanded = false.obs;
+
+  void selectMenu(int index) {
+    selectedIndex.value = index;
+  }
+
+  void toggleAdmin() {
+    isAdminExpanded.value = !isAdminExpanded.value;
+  }
+}

@@ -1,45 +1,100 @@
 import 'package:flutter/material.dart';
 import 'package:skulhub/constans/assets_path.dart';
 
-/// all custom application theme
 class AppTheme {
-  /// default application theme (dark)
+  static const Color _primary = Color(0xFF806DFF); // Ungu utama
+  static const Color _primaryDark = Color(0xFF6F58FF);
+  static const Color _primaryLight = Color(0xFF9F54FC);
+
+  static const Color _secondary = Color(0xFF1E293B);
+  static const Color _tertiary = Color(0xFF4ADE80);
+
+  /// 🔹 Custom MaterialColor untuk warna ungu
+  static const MaterialColor _primarySwatch = MaterialColor(
+    0xFF806DFF,
+    <int, Color>{
+      50: Color(0xFFF5F2FF),
+      100: Color(0xFFE6E0FF),
+      200: Color(0xFFD0C6FF),
+      300: Color(0xFFB1A1FF),
+      400: Color(0xFF9884FF),
+      500: Color(0xFF806DFF), // warna utama
+      600: Color(0xFF735FF8),
+      700: Color(0xFF624DF0),
+      800: Color(0xFF503BDB),
+      900: Color(0xFF3923C2),
+    },
+  );
+
+  /// 🔹 Elevated Button Theme (dipakai di light & dark)
+  static ElevatedButtonThemeData get _elevatedButtonTheme => ElevatedButtonThemeData(
+    style: ElevatedButton.styleFrom(
+      backgroundColor: _primary,
+      foregroundColor: Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+      textStyle: const TextStyle(
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+  );
+
+  /// DARK THEME
   static ThemeData get dark => ThemeData(
-    fontFamily: Font.poppins,
-    primaryColorDark: const Color.fromRGBO(111, 88, 255, 1),
-    primaryColor: const Color.fromRGBO(128, 109, 255, 1),
-    primaryColorLight: const Color.fromRGBO(159, 84, 252, 1),
     brightness: Brightness.dark,
-    primarySwatch: Colors.deepPurple,
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(backgroundColor: const Color.fromRGBO(128, 109, 255, 1)).merge(ButtonStyle(elevation: WidgetStateProperty.all(0))),
-    ),
-
-    canvasColor: const Color.fromRGBO(31, 29, 44, 1),
-    cardColor: const Color.fromRGBO(38, 40, 55, 1),
-  );
-
-  /// light application theme
-  static ThemeData get light => ThemeData(
     fontFamily: Font.poppins,
-    primaryColorDark: const Color.fromRGBO(92, 64, 255, 1.0),
-    primaryColor: const Color.fromRGBO(113, 84, 255, 1.0),
-    primaryColorLight: const Color.fromRGBO(149, 58, 252, 1.0),
-    scaffoldBackgroundColor: const Color.fromRGBO(245, 245, 245, 1.0),
-    brightness: Brightness.light,
-    primarySwatch: Colors.deepPurple,
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(backgroundColor: const Color.fromRGBO(128, 109, 255, 1)).merge(ButtonStyle(elevation: WidgetStateProperty.all(0))),
+    primaryColor: _primary,
+    primaryColorDark: _primaryDark,
+    primaryColorLight: _primaryLight,
+    primarySwatch: _primarySwatch,
+    elevatedButtonTheme: _elevatedButtonTheme,
+    colorScheme: const ColorScheme.dark(
+      primary: _primary,
+      secondary: _secondary,
+      tertiary: _tertiary,
+      surface: Color(0xFF262837),
+      background: Color(0xFF1F1D2C),
     ),
-    canvasColor: const Color.fromRGBO(255, 255, 255, 1.0),
-    cardColor: const Color.fromRGBO(255, 255, 255, 1.0),
-    cardTheme: CardThemeData(
+    canvasColor: const Color(0xFF1F1D2C),
+    cardColor: const Color(0xFF262837),
+  );
+
+  /// LIGHT THEME
+  static ThemeData get light => ThemeData(
+    brightness: Brightness.light,
+    fontFamily: Font.poppins,
+    primaryColor: _primary,
+    primaryColorDark: _primaryDark,
+    primaryColorLight: _primaryLight,
+    primarySwatch: _primarySwatch,
+    scaffoldBackgroundColor: const Color(0xFFF5F5F5),
+    elevatedButtonTheme: _elevatedButtonTheme,
+    colorScheme: const ColorScheme.light(
+      primary: _primary,
+      secondary: _secondary,
+      tertiary: _tertiary,
+      surface: Colors.white,
+      background: Color(0xFFF5F5F5),
+    ),
+    canvasColor: Colors.white,
+    cardColor: Colors.white,
+    cardTheme: const CardThemeData(
       elevation: 0.5,
-      color: const Color.fromRGBO(255, 255, 255, 1.0),
-      surfaceTintColor: const Color.fromRGBO(255, 255, 255, 1.0),
+      color: Colors.white,
+      surfaceTintColor: Colors.white,
+    ),
+    dialogTheme: const DialogThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+    ),
+    popupMenuTheme: const PopupMenuThemeData(
+      color: Colors.white,
+      surfaceTintColor: Colors.white,
     ),
   );
 
-  /// dark application theme (alias for basic)
   static ThemeData get basic => light;
 }

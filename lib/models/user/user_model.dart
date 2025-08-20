@@ -1,0 +1,158 @@
+import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:skulhub/utils/helpers/enum_helper.dart';
+
+enum UserType { teacher, student, parent, adminDepartment }
+
+enum UserStatus { active, inactive }
+
+class UserModel {
+  final String? id;
+  final String? image;
+  final Timestamp? joinedAt;
+  final String? name;
+  final String? gender;
+  final Timestamp? lastActivity;
+  final Timestamp? birthdate;
+  final String? email;
+  final String? phone;
+  final String? regId;
+  final String? role;
+  final List<String>? searchIndex;
+  final bool online;
+  final String? occupation;
+  final String? description;
+  final String? address;
+  final UserStatus? status;
+  final Map<String, dynamic>? fatherDetail;
+  final Map<String, dynamic>? motherDetail;
+  final Map<String, dynamic>? guardianDetail;
+
+  UserModel({
+    this.id,
+    this.image,
+    this.joinedAt,
+    this.name,
+    this.gender,
+    this.lastActivity,
+    this.birthdate,
+    this.email,
+    this.phone,
+    this.regId,
+    this.role,
+    this.searchIndex,
+    this.online = false,
+    this.occupation,
+    this.description,
+    this.address,
+    this.status,
+    this.fatherDetail,
+    this.motherDetail,
+    this.guardianDetail,
+  });
+
+  /// 🔹 Firestore → Model
+  factory UserModel.fromFirestore(DocumentSnapshot document) {
+    final data = document.data() as Map<String, dynamic>? ?? {};
+
+    return UserModel(
+      id: data['id'] as String? ?? document.id,
+      image: data['image'] as String?,
+      joinedAt: data['joined_at'] as Timestamp?,
+      name: data['name'] as String?,
+      gender: data['gender'] as String?,
+      lastActivity: data['last_activity'] as Timestamp?,
+      birthdate: data['birthdate'] as Timestamp?,
+      email: data['email'] as String?,
+      phone: data['phone'] as String?,
+      regId: data['reg_id'] as String?,
+      role: data['role'] as String?,
+      searchIndex: (data['search_index'] as List?)?.map((e) => e.toString()).toList(),
+      online: data['online'] as bool? ?? false,
+      occupation: data['occupation'] as String?,
+      description: data['description'] as String?,
+      address: data['address'] as String?,
+      status: userStatusEnum(data['status'] as String?),
+      fatherDetail: data['father_detail'] is Map ? Map<String, dynamic>.from(data['father_detail']) : null,
+      motherDetail: data['mother_detail'] is Map ? Map<String, dynamic>.from(data['mother_detail']) : null,
+      guardianDetail: data['guardian_detail'] is Map ? Map<String, dynamic>.from(data['guardian_detail']) : null,
+    );
+  }
+
+  /// 🔹 Convert to Map (Firestore & JSON-safe)
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'image': image,
+      'joined_at': joinedAt?.millisecondsSinceEpoch,
+      'name': name,
+      'gender': gender,
+      'last_activity': lastActivity?.millisecondsSinceEpoch,
+      'birthdate': birthdate?.millisecondsSinceEpoch,
+      'email': email,
+      'phone': phone,
+      'reg_id': regId,
+      'role': role,
+      'search_index': searchIndex,
+      'online': online,
+      'occupation': occupation,
+      'description': description,
+      'address': address,
+      'status': userStatusString(status),
+      'father_detail': fatherDetail,
+      'mother_detail': motherDetail,
+      'guardian_detail': guardianDetail,
+    }..removeWhere((_, v) => v == null);
+  }
+
+  /// 🔹 Create from Map (Firestore / JSON)
+  factory UserModel.fromMap(Map<String, dynamic> data) {
+    return UserModel(
+      id: data['id'],
+      image: data['image'],
+      joinedAt: data['joined_at'] != null ? Timestamp.fromMillisecondsSinceEpoch(data['joined_at']) : null,
+      name: data['name'],
+      gender: data['gender'],
+      lastActivity: data['last_activity'] != null ? Timestamp.fromMillisecondsSinceEpoch(data['last_activity']) : null,
+      birthdate: data['birthdate'] != null ? Timestamp.fromMillisecondsSinceEpoch(data['birthdate']) : null,
+      email: data['email'],
+      phone: data['phone'],
+      regId: data['reg_id'],
+      role: data['role'],
+      searchIndex: (data['search_index'] as List?)?.map((e) => e.toString()).toList(),
+      online: data['online'] ?? false,
+      occupation: data['occupation'],
+      description: data['description'],
+      address: data['address'],
+      status: userStatusEnum(data['status']),
+      fatherDetail: data['father_detail'],
+      motherDetail: data['mother_detail'],
+      guardianDetail: data['guardian_detail'],
+    );
+  }
+
+  /// 🔹 JSON Encoding (for SharedPreferences)
+  String toJson() => jsonEncode(toMap());
+  factory UserModel.fromJson(String source) => UserModel.fromMap(jsonDecode(source));
+
+  /// 🔹 Enum helpers
+  static UserType? userTypeEnum(String? value) {
+    final data = EnumHelper.mapStringKey(UserType.values);
+    return data[value];
+  }
+
+  static String? userTypeString(UserType? value) {
+    final data = EnumHelper.mapEnumKey(UserType.values);
+    return data[value];
+  }
+
+  static UserStatus? userStatusEnum(String? value) {
+    final data = EnumHelper.mapStringKey(UserStatus.values);
+    return data[value];
+  }
+
+  static String? userStatusString(UserStatus? value) {
+    final data = EnumHelper.mapEnumKey(UserStatus.values);
+    return data[value];
+  }
+}

@@ -5,33 +5,32 @@ class ResponsiveBuilder extends StatelessWidget {
     required this.mobileBuilder,
     required this.tabletBuilder,
     required this.desktopBuilder,
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   final Widget Function(
     BuildContext context,
     BoxConstraints constraints,
-  ) mobileBuilder;
+  )
+  mobileBuilder;
 
   final Widget Function(
     BuildContext context,
     BoxConstraints constraints,
-  ) tabletBuilder;
+  )
+  tabletBuilder;
 
   final Widget Function(
     BuildContext context,
     BoxConstraints constraints,
-  ) desktopBuilder;
+  )
+  desktopBuilder;
 
-  static bool isMobile(BuildContext context) =>
-      MediaQuery.of(context).size.width < 650;
+  static bool isMobile(BuildContext context) => MediaQuery.of(context).size.width < 650;
 
-  static bool isTablet(BuildContext context) =>
-      MediaQuery.of(context).size.width < 1250 &&
-      MediaQuery.of(context).size.width >= 650;
+  static bool isTablet(BuildContext context) => MediaQuery.of(context).size.width < 1250 && MediaQuery.of(context).size.width >= 650;
 
-  static bool isDesktop(BuildContext context) =>
-      MediaQuery.of(context).size.width >= 1250;
+  static bool isDesktop(BuildContext context) => MediaQuery.of(context).size.width >= 1250;
 
   @override
   Widget build(BuildContext context) {

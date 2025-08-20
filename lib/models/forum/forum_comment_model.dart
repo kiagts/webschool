@@ -1,0 +1,62 @@
+// forum_comment_model.dart
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class ForumCommentModel {
+  final String? id;
+  String answerId;
+  String authorId;
+  String body;
+  Timestamp createdAt;
+  Timestamp? updatedAt;
+
+  ForumCommentModel({
+    this.id,
+    required this.answerId,
+    required this.authorId,
+    required this.body,
+    required this.createdAt,
+    this.updatedAt,
+  });
+
+  factory ForumCommentModel.fromFirestore(DocumentSnapshot doc) {
+    Map<String, dynamic> data = doc.exists ? doc.data() as Map<String, dynamic> : {};
+    return ForumCommentModel(
+      id: doc.id,
+      answerId: data['answer_id'] as String? ?? '',
+      authorId: data['author_id'] as String? ?? '',
+      body: data['body'] as String? ?? '',
+      createdAt: data['created_at'] is Timestamp ? data['created_at'] as Timestamp : Timestamp.now(),
+      updatedAt: data['updated_at'] is Timestamp ? data['updated_at'] as Timestamp : null,
+    );
+  }
+
+  Map<String, dynamic> toFirestore() {
+    final Map<String, dynamic> jsonMap = {
+      'answer_id': answerId,
+      'author_id': authorId,
+      'body': body,
+      'created_at': createdAt,
+      'updated_at': updatedAt,
+    };
+    jsonMap.removeWhere((key, value) => value == null);
+    return jsonMap;
+  }
+
+  ForumCommentModel copyWith({
+    String? id,
+    String? answerId,
+    String? authorId,
+    String? body,
+    Timestamp? createdAt,
+    Timestamp? updatedAt,
+  }) {
+    return ForumCommentModel(
+      id: id ?? this.id,
+      answerId: answerId ?? this.answerId,
+      authorId: authorId ?? this.authorId,
+      body: body ?? this.body,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+}

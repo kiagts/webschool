@@ -150,7 +150,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                     bgColor: Theme.of(context).colorScheme.surface,
                     iconColor: Theme.of(context).colorScheme.onSurface,
                     onTap: () {
-                      pushGlobalScreen(widget: const TopicsScreen());
+                      AppRoutes.pushGlobalScreen(child: const TopicsScreen());
                     },
                   ),
                 _buildChildButton(
@@ -159,7 +159,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                   bgColor: Theme.of(context).colorScheme.surface,
                   iconColor: Theme.of(context).colorScheme.onSurface,
                   onTap: () {
-                    pushGlobalScreen(widget: const ForumBookmarkScreen());
+                    AppRoutes.pushGlobalScreen(child: const ForumBookmarkScreen());
                   },
                 ),
                 _buildChildButton(
@@ -168,7 +168,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                   bgColor: Theme.of(context).colorScheme.surface,
                   iconColor: Theme.of(context).colorScheme.onSurface,
                   onTap: () {
-                    pushGlobalScreen(widget: const ForumBookmarkScreen());
+                    AppRoutes.pushGlobalScreen(child: const ForumBookmarkScreen());
                   },
                 ),
               ],

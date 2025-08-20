@@ -31,7 +31,10 @@ class BackendWrapper extends StatelessWidget {
           : Drawer(
               child: Padding(
                 padding: const EdgeInsets.only(top: kSpacing),
-                child: Sidebar(),
+                child: Sidebar(
+                  currentLocation: state.uri.toString(),
+                  insideDrawer: true,
+                ),
               ),
             ),
       body: ResponsiveBuilder(
@@ -45,7 +48,9 @@ class BackendWrapper extends StatelessWidget {
                 width: 280,
                 child: ClipRRect(
                   borderRadius: const BorderRadius.only(topRight: Radius.circular(kBorderRadius), bottomRight: Radius.circular(kBorderRadius)),
-                  child: Sidebar(),
+                  child: Sidebar(
+                    currentLocation: state.uri.toString(),
+                  ),
                 ),
               ),
             ],
@@ -53,7 +58,7 @@ class BackendWrapper extends StatelessWidget {
         },
       ),
       extendBody: true,
-      bottomNavigationBar: (ResponsiveBuilder.isDesktop(context)) ? null : BottomNavigation(),
+      bottomNavigationBar: (ResponsiveBuilder.isDesktop(context)) ? null : BottomNavigation(currentLocation: state.uri.toString()),
     );
   }
 }

@@ -557,9 +557,9 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                                         if (isAuthor)
                                           TextButton(
                                             style: textButtonStyle(),
-                                            onPressed: () => pushScreen(
+                                            onPressed: () => AppRoutes.pushScreen(
                                               context: context,
-                                              widget: PostFormScreen(postId: widget.postId),
+                                              child: PostFormScreen(postId: widget.postId),
                                             ),
                                             child: Text(tr('edit'), style: body),
                                           ),

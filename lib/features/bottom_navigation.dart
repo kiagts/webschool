@@ -1,108 +1,102 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controller/theme_controller.dart';
 
-class BottomNavigation extends StatefulWidget {
-  const BottomNavigation({super.key});
+class BottomNavigation extends StatelessWidget {
+  final String currentLocation;
 
-  @override
-  State<BottomNavigation> createState() => _BottomNavigationState();
-}
-
-class _BottomNavigationState extends State<BottomNavigation> {
-  int selectedIndex = 0;
-  int badge = 1;
-  final padding = EdgeInsets.symmetric(horizontal: 18, vertical: 12);
-  double gap = 5;
-
-  List<Color> colors = [Colors.purple, Colors.pink, Colors.amber[600]!, Colors.teal];
+  const BottomNavigation({super.key, required this.currentLocation});
 
   @override
   Widget build(BuildContext context) {
+    final themeController = Get.find<ThemeController>();
+
+    final navItems = [
+      _NavItemData(
+        icon: EvaIcons.grid,
+        label: AppHelper.translate('dashboard').toTitleCase(),
+        route: AppUrl.dashboard,
+      ),
+      _NavItemData(
+        icon: EvaIcons.inbox,
+        label: AppHelper.translate('classroom').toTitleCase(),
+        route: AppUrl.classroom,
+      ),
+      _NavItemData(
+        icon: EvaIcons.bookOpen,
+        label: AppHelper.translate('community').toTitleCase(),
+        route: AppUrl.community,
+      ),
+      _NavItemData(
+        icon: EvaIcons.messageSquare,
+        label: AppHelper.translate('forum').toTitleCase(),
+        route: AppUrl.forum,
+      ),
+    ];
+
+    // cari index aktif dari currentLocation
+    final selectedIndex = navItems.indexWhere(
+      (item) => currentLocation.startsWith(item.route),
+    );
+
     return SafeArea(
       child: Container(
-        margin: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+        margin: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: Theme.of(context).canvasColor,
-          borderRadius: BorderRadius.all(Radius.circular(100)),
+          borderRadius: const BorderRadius.all(Radius.circular(100)),
           boxShadow: [
             BoxShadow(
               spreadRadius: -10,
               blurRadius: 60,
               color: Colors.black.withOpacity(.4),
-              offset: Offset(0, 25),
+              offset: const Offset(0, 25),
             ),
           ],
         ),
-        child: Obx(
-          () {
-            final themeController = Get.find<ThemeController>();
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3.0, vertical: 5),
-              child: GNav(
-                tabs: [
-                  GButton(
-                    gap: gap,
-                    iconActiveColor: Theme.of(context).primaryColor,
-                    iconColor: themeController.isDark.value ? Colors.white70 : Colors.black,
-                    textColor: Theme.of(context).primaryColor,
-                    backgroundColor: Theme.of(context).primaryColor.withOpacity(.2),
-                    iconSize: 22,
-                    padding: padding,
-                    icon: EvaIcons.grid,
-                    text: AppHelper.translate('dashboard').toTitleCase(),
-                  ),
-                  GButton(
-                    gap: gap,
-                    iconActiveColor: Theme.of(context).primaryColor,
-                    iconColor: themeController.isDark.value ? Colors.white70 : Colors.black,
-                    textColor: Theme.of(context).primaryColor,
-                    backgroundColor: Theme.of(context).primaryColor.withOpacity(.2),
-                    iconSize: 22,
-                    padding: padding,
-                    icon: EvaIcons.inbox,
-                    text: AppHelper.translate('classroom').toTitleCase(),
-                  ),
-                  GButton(
-                    gap: gap,
-                    iconActiveColor: Theme.of(context).primaryColor,
-                    iconColor: themeController.isDark.value ? Colors.white70 : Colors.black,
-                    textColor: Theme.of(context).primaryColor,
-                    backgroundColor: Theme.of(context).primaryColor.withOpacity(.2),
-                    iconSize: 22,
-                    padding: padding,
-                    icon: EvaIcons.bookOpen,
-                    text: AppHelper.translate('community').toTitleCase(),
-                  ),
-                  GButton(
-                    gap: gap,
-
-                    iconActiveColor: Theme.of(context).primaryColor,
-                    iconColor: themeController.isDark.value ? Colors.white70 : Colors.black,
-                    textColor: Theme.of(context).primaryColor,
-                    backgroundColor: Theme.of(context).primaryColor.withOpacity(.2),
-                    iconSize: 22,
-                    padding: padding,
-                    icon: EvaIcons.messageSquare,
-                    text: AppHelper.translate('forum').toTitleCase(),
-                  ),
-                ],
-                selectedIndex: selectedIndex,
-                onTabChange: (index) {
-                  setState(() {
-                    selectedIndex = index;
-                  });
-                },
-              ),
-            );
-          },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3.0, vertical: 5),
+          child: GNav(
+            selectedIndex: selectedIndex == -1 ? 0 : selectedIndex,
+            gap: 5,
+            onTabChange: (index) {
+              context.go(navItems[index].route);
+            },
+            tabs: navItems.map((item) {
+              return GButton(
+                gap: 5,
+                iconActiveColor: Theme.of(context).primaryColor,
+                iconColor: themeController.isDark.value ? Colors.white70 : Colors.black,
+                textColor: Theme.of(context).primaryColor,
+                backgroundColor: Theme.of(context).primaryColor.withOpacity(.2),
+                iconSize: 22,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                icon: item.icon,
+                text: item.label,
+              );
+            }).toList(),
+          ),
         ),
       ),
     );
   }
+}
+
+class _NavItemData {
+  final IconData icon;
+  final String label;
+  final String route;
+
+  _NavItemData({
+    required this.icon,
+    required this.label,
+    required this.route,
+  });
 }

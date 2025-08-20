@@ -1,28 +1,58 @@
-import 'dart:developer';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/global_controller.dart';
 import 'package:skulhub/shared_components/upgrade_premium_card.dart';
 import 'sidebar_header.dart';
 
 class Sidebar extends StatelessWidget {
-  Sidebar({super.key});
+  final String currentLocation;
+  final bool insideDrawer;
+  Sidebar({super.key, required this.currentLocation, this.insideDrawer = false});
 
   final SidebarController c = Get.put(SidebarController());
 
   final navItems = [
-    _NavItemData(activeIcon: EvaIcons.grid, icon: EvaIcons.gridOutline, label: "Dashboard"),
-    _NavItemData(activeIcon: EvaIcons.calendar, icon: EvaIcons.calendarOutline, label: "Events"),
-    _NavItemData(activeIcon: EvaIcons.book, icon: EvaIcons.bookOutline, label: "Study Program"),
-    _NavItemData(activeIcon: EvaIcons.bookOpen, icon: EvaIcons.bookOpenOutline, label: "Community"),
-    _NavItemData(activeIcon: EvaIcons.messageSquare, icon: EvaIcons.messageSquareOutline, label: "Forum", totalNotif: 20),
+    _NavItemData(
+      activeIcon: EvaIcons.grid,
+      icon: EvaIcons.gridOutline,
+      label: "Dashboard",
+      route: AppUrl.dashboard,
+    ),
+    _NavItemData(
+      activeIcon: EvaIcons.calendar,
+      icon: EvaIcons.calendarOutline,
+      label: "Events",
+      route: AppUrl.event,
+    ),
+    _NavItemData(
+      activeIcon: EvaIcons.inbox,
+      icon: EvaIcons.inboxOutline,
+      label: "Classroom",
+      route: AppUrl.classroom,
+    ),
+    _NavItemData(
+      activeIcon: EvaIcons.bookOpen,
+      icon: EvaIcons.bookOpenOutline,
+      label: "Community",
+      route: AppUrl.community,
+    ),
+    _NavItemData(
+      activeIcon: EvaIcons.messageSquare,
+      icon: EvaIcons.messageSquareOutline,
+      label: "Forum",
+      route: AppUrl.forum,
+      totalNotif: 20,
+    ),
   ];
 
   final adminItems = [
-    _NavItemData(activeIcon: EvaIcons.archive, icon: EvaIcons.archiveOutline, label: "Study Management"),
-    _NavItemData(activeIcon: EvaIcons.briefcase, icon: EvaIcons.briefcaseOutline, label: "Academy Management"),
-    _NavItemData(activeIcon: EvaIcons.settings, icon: EvaIcons.settingsOutline, label: "School Setting"),
+    _NavItemData(activeIcon: EvaIcons.archive, icon: EvaIcons.archiveOutline, label: "Study Management", route: '/study-management'),
+    _NavItemData(activeIcon: EvaIcons.briefcase, icon: EvaIcons.briefcaseOutline, label: "Academy Management", route: '/academy-management'),
+    _NavItemData(activeIcon: EvaIcons.settings, icon: EvaIcons.settingsOutline, label: "School Setting", route: '/setting'),
   ];
 
   @override
@@ -58,18 +88,18 @@ class Sidebar extends StatelessWidget {
       itemCount: navItems.length,
       itemBuilder: (context, index) {
         final item = navItems[index];
-        return Obx(
-          () => _NavButton(
-            icon: item.icon,
-            activeIcon: item.activeIcon,
-            label: item.label,
-            totalNotif: item.totalNotif,
-            isSelected: c.selectedIndex.value == index,
-            onTap: () {
-              c.selectMenu(index);
-              log("index : $index | label : ${item.label}");
-            },
-          ),
+        final isSelected = currentLocation.startsWith(item.route);
+        return _NavButton(
+          icon: item.icon,
+          activeIcon: item.activeIcon,
+          label: item.label,
+          totalNotif: item.totalNotif,
+          isSelected: isSelected,
+          onTap: () {
+            context.go(item.route);
+            final GlobalController globalController = Get.find<GlobalController>();
+            if (insideDrawer) globalController.toggleDrawer();
+          },
         );
       },
     );
@@ -113,8 +143,9 @@ class Sidebar extends StatelessWidget {
                     label: item.label,
                     isSelected: c.selectedIndex.value == realIndex,
                     onTap: () {
+                      final GlobalController globalController = Get.find<GlobalController>();
                       c.selectMenu(realIndex);
-                      log("Admin index : $realIndex | label : ${item.label}");
+                      if (insideDrawer) globalController.toggleDrawer();
                     },
                   ),
                 );
@@ -130,12 +161,14 @@ class _NavItemData {
   final IconData icon;
   final IconData activeIcon;
   final String label;
+  final String route;
   final int? totalNotif;
 
   _NavItemData({
     required this.icon,
     required this.activeIcon,
     required this.label,
+    required this.route,
     this.totalNotif,
   });
 }
@@ -236,5 +269,17 @@ class SidebarController extends GetxController {
 
   void toggleAdmin() {
     isAdminExpanded.value = !isAdminExpanded.value;
+  }
+
+  // mapping route ke index sidebar
+  void syncWithRoute(String location) {
+    if (location.startsWith(AppUrl.dashboard)) {
+      selectedIndex.value = 0;
+    } else if (location.startsWith(AppUrl.forum)) {
+      selectedIndex.value = 4; // Forum ada di navItems index ke-4
+    } else if (location.startsWith("/study-management")) {
+      selectedIndex.value = 5; // contoh admin menu offset
+    }
+    // tambahkan mapping sesuai kebutuhan
   }
 }

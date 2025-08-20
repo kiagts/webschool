@@ -1,7 +1,10 @@
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/config/routes/navigation_service.dart';
 
 import 'package:skulhub/controller/school_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -19,6 +22,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
   final userController = Get.find<UserController>();
+  final navigationService = NavigationService(AppRoutes.router);
 
   final _formKey = GlobalKey<FormBuilderState>();
   bool _obscure = true;
@@ -52,7 +56,8 @@ class _LoginScreenState extends State<LoginScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
           child: Card(
-            elevation: theme.brightness == Brightness.dark ? 0 : 1,
+            elevation: 0,
+            color: Theme.of(context).cardColor.withOpacity(0.3),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -63,6 +68,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      SizedBox(height: 20),
                       ImageWidget(
                         imageUrl: schoolSettingController.schoolSetting.value?.logo ?? '',
                         height: 70,
@@ -74,8 +80,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       // Email
                       FormBuilderTextField(
                         name: "email",
+                        style: theme.textTheme.bodyMedium!,
                         decoration: InputDecoration(
                           labelText: "Email",
+                          labelStyle: theme.textTheme.bodyMedium!,
                           prefixIcon: const Icon(Icons.email_outlined),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -92,8 +100,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       FormBuilderTextField(
                         name: "password",
                         obscureText: _obscure,
+                        style: theme.textTheme.bodyMedium!,
                         decoration: InputDecoration(
                           labelText: "Password",
+                          labelStyle: theme.textTheme.bodyMedium!,
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
                             icon: Icon(
@@ -133,19 +143,29 @@ class _LoginScreenState extends State<LoginScreen> {
                             }
                             return Text(
                               "Login",
-                              style: theme.textTheme.bodyLarge?.copyWith(
+                              style: theme.textTheme.bodyMedium?.copyWith(
                                 color: Colors.white,
-                                fontWeight: FontWeight.bold,
                               ),
                             );
                           },
                         ),
                       ),
                       const SizedBox(height: 16),
-                      TextButton(
-                        onPressed: () {},
-                        child: const Text("Forgot password?"),
+                      DynamicButton(
+                        onTap: () => navigationService.replaceTo('/'),
+                        backgroundColor: theme.primaryColor,
+                        hoverColor: theme.primaryColorDark,
+                        borderRadius: BorderRadius.circular(12),
+                        minimumSize: Size(50, 50),
+                        padding: EdgeInsets.all(15),
+                        builder: (hovered) {
+                          return Icon(EvaIcons.home);
+                        },
                       ),
+
+                      SizedBox(height: 20),
+
+                      // const SizedBox(height: 16),
                     ],
                   );
                 }),
@@ -165,7 +185,7 @@ class _LoginScreenState extends State<LoginScreen> {
           body: Container(
             decoration: const BoxDecoration(
               image: DecorationImage(
-                image: AssetImage("assets/images/login-bg1.jpeg"),
+                image: AssetImage("assets/images/raster/login-bg1.jpeg"),
                 fit: BoxFit.cover,
               ),
             ),
@@ -178,7 +198,7 @@ class _LoginScreenState extends State<LoginScreen> {
           body: Container(
             decoration: const BoxDecoration(
               image: DecorationImage(
-                image: AssetImage("assets/images/login-bg1.jpeg"),
+                image: AssetImage("assets/images/raster/login-bg1.jpeg"),
                 fit: BoxFit.cover,
               ),
             ),
@@ -192,13 +212,21 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               // Kiri → Lottie
               Expanded(
-                flex: 4,
-                child: Image.asset('assets/images/login_image.png'),
+                flex: 6,
+                child: Image.asset('assets/images/raster/login-image.png'),
               ),
               // Kanan → Form login
               Expanded(
-                flex: 5,
-                child: _buildLoginForm(context),
+                flex: 4,
+                child: Container(
+                  decoration: const BoxDecoration(
+                    image: DecorationImage(
+                      image: AssetImage("assets/images/raster/login-bg1.jpeg"),
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  child: _buildLoginForm(context),
+                ),
               ),
             ],
           ),

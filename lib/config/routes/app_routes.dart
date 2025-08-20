@@ -10,7 +10,13 @@ import 'package:skulhub/features/login_screen.dart';
 import 'package:skulhub/shared_components/error_screen.dart';
 import 'package:skulhub/wrapper/backend/backend_wrapper.dart';
 
-/// GoRouter configuration
+enum TransitionType {
+  fade,
+  slideFromRight,
+  slideFromBottom,
+  scale,
+}
+
 class AppRoutes {
   static final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
   static final GlobalKey<NavigatorState> backendNavigatorKey = GlobalKey<NavigatorState>();
@@ -27,41 +33,178 @@ class AppRoutes {
         navigatorKey: backendNavigatorKey,
         builder: (context, state, child) => BackendWrapper(state: state, child: child),
         routes: <RouteBase>[
-          GoRoute(path: AppUrl.dashboard, builder: (context, state) => const DashboardWrapper()),
+          GoRoute(
+            path: AppUrl.dashboard,
+            pageBuilder: (context, state) => buildPageWithTransition(const DashboardWrapper(), state),
+          ),
+          GoRoute(
+            path: AppUrl.event,
+            pageBuilder: (context, state) => buildPageWithTransition(const DashboardWrapper(), state),
+          ),
+          GoRoute(
+            path: AppUrl.classroom,
+            pageBuilder: (context, state) => buildPageWithTransition(const DashboardWrapper(), state),
+          ),
+          GoRoute(
+            path: AppUrl.community,
+            pageBuilder: (context, state) => buildPageWithTransition(const DashboardWrapper(), state),
+          ),
           GoRoute(
             path: AppUrl.forum,
-            builder: (context, state) => ForumScreen(),
+            pageBuilder: (context, state) => buildPageWithTransition(ForumScreen(), state),
             routes: [
               GoRoute(
                 path: 'details',
                 parentNavigatorKey: rootNavigatorKey,
-                builder: (context, state) {
+                pageBuilder: (context, state) {
                   final String? id = state.uri.queryParameters['id'];
-                  return ForumDetailScreen(postId: id ?? '', key: Key(id ?? ''));
+                  return buildPageWithTransition(
+                    ForumDetailScreen(postId: id ?? '', key: Key(id ?? '')),
+                    state,
+                    type: TransitionType.slideFromRight,
+                  );
                 },
               ),
               GoRoute(
                 path: 'tags',
                 parentNavigatorKey: rootNavigatorKey,
-                builder: (context, state) {
+                pageBuilder: (context, state) {
                   final String? tag = state.uri.queryParameters['value'];
-                  return TagPostScreen(tag: tag ?? '', key: Key(tag ?? ''));
+                  return buildPageWithTransition(
+                    TagPostScreen(tag: tag ?? '', key: Key(tag ?? '')),
+                    state,
+                    type: TransitionType.slideFromRight,
+                  );
                 },
               ),
               GoRoute(
                 path: 'my-posts',
                 parentNavigatorKey: rootNavigatorKey,
-                builder: (context, state) {
-                  return MyPostScreen();
+                pageBuilder: (context, state) {
+                  return buildPageWithTransition(
+                    MyPostScreen(),
+                    state,
+                    type: TransitionType.fade,
+                  );
                 },
               ),
             ],
           ),
         ],
       ),
-      GoRoute(path: AppUrl.login, builder: (context, state) => LoginScreen()),
+      GoRoute(
+        path: AppUrl.login,
+        pageBuilder: (context, state) => buildPageWithTransition(LoginScreen(), state, type: TransitionType.fade),
+      ),
     ],
   );
+
+  /// 🔹 Helper untuk bikin custom page dengan animasi di GoRoute
+  static CustomTransitionPage buildPageWithTransition(
+    Widget child,
+    GoRouterState state, {
+    TransitionType type = TransitionType.fade,
+    Duration duration = const Duration(milliseconds: 300),
+  }) {
+    return CustomTransitionPage(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: duration,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        const curve = Curves.easeInOut;
+        switch (type) {
+          case TransitionType.fade:
+            return FadeTransition(opacity: animation, child: child);
+          case TransitionType.slideFromRight:
+            return SlideTransition(
+              position: Tween(begin: const Offset(1, 0), end: Offset.zero).chain(CurveTween(curve: curve)).animate(animation),
+              child: child,
+            );
+          case TransitionType.slideFromBottom:
+            return SlideTransition(
+              position: Tween(begin: const Offset(0, 1), end: Offset.zero).chain(CurveTween(curve: curve)).animate(animation),
+              child: child,
+            );
+          case TransitionType.scale:
+            return ScaleTransition(
+              scale: animation.drive(Tween(begin: 0.9, end: 1.0).chain(CurveTween(curve: curve))),
+              child: FadeTransition(opacity: animation, child: child),
+            );
+        }
+      },
+    );
+  }
+
+  /// 🔹 push manual ke navigator biasa
+  static Future<T?> pushScreen<T>({
+    required BuildContext context,
+    required Widget child,
+    TransitionType type = TransitionType.slideFromRight,
+    Duration duration = const Duration(milliseconds: 300),
+  }) {
+    return Navigator.of(context).push<T>(
+      _buildPageRoute(child: child, type: type, duration: duration),
+    );
+  }
+
+  /// 🔹 push ke root navigator (global)
+  static Future<T?> pushGlobalScreen<T>({
+    required Widget child,
+    TransitionType type = TransitionType.slideFromBottom,
+    Duration duration = const Duration(milliseconds: 300),
+  }) {
+    final navigator = rootNavigatorKey.currentState;
+    if (navigator == null) return Future.value(null);
+
+    return navigator.push<T>(
+      _buildPageRoute(child: child, type: type, duration: duration),
+    );
+  }
+
+  static PageRouteBuilder<T> _buildPageRoute<T>({
+    required Widget child,
+    required TransitionType type,
+    required Duration duration,
+  }) {
+    return PageRouteBuilder<T>(
+      transitionDuration: duration,
+      pageBuilder: (context, animation, secondaryAnimation) => child,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        const curve = Curves.easeInOut;
+
+        switch (type) {
+          case TransitionType.fade:
+            return FadeTransition(opacity: animation, child: child);
+
+          case TransitionType.slideFromRight:
+            return SlideTransition(
+              position: Tween(
+                begin: const Offset(1.0, 0.0),
+                end: Offset.zero,
+              ).chain(CurveTween(curve: curve)).animate(animation),
+              child: child,
+            );
+
+          case TransitionType.slideFromBottom:
+            return SlideTransition(
+              position: Tween(
+                begin: const Offset(0.0, 1.0),
+                end: Offset.zero,
+              ).chain(CurveTween(curve: curve)).animate(animation),
+              child: child,
+            );
+
+          case TransitionType.scale:
+            return ScaleTransition(
+              scale: animation.drive(
+                Tween(begin: 0.9, end: 1.0).chain(CurveTween(curve: curve)),
+              ),
+              child: FadeTransition(opacity: animation, child: child),
+            );
+        }
+      },
+    );
+  }
 
   static void goBack({String? backRoute, required BuildContext context}) {
     if (GoRouter.of(context).canPop()) {
@@ -70,37 +213,4 @@ class AppRoutes {
       context.go(backRoute ?? '/');
     }
   }
-}
-
-Future pushScreen({required BuildContext context, required Widget widget}) async {
-  return Navigator.of(context).push(
-    PageRouteBuilder(
-      pageBuilder: (context, animation, secondaryAnimation) => widget,
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        const begin = Offset(0.0, 1.0);
-        const end = Offset.zero;
-        const curve = Curves.easeInOut;
-        var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-        return SlideTransition(position: animation.drive(tween), child: child);
-      },
-    ),
-  );
-}
-
-Future pushGlobalScreen({required Widget widget}) async {
-  final navigator = AppRoutes.rootNavigatorKey.currentState;
-
-  if (navigator == null) return null;
-  return navigator.push(
-    PageRouteBuilder(
-      pageBuilder: (context, animation, secondaryAnimation) => widget,
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        const begin = Offset(0.0, 1.0);
-        const end = Offset.zero;
-        const curve = Curves.easeInOut;
-        var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-        return SlideTransition(position: animation.drive(tween), child: child);
-      },
-    ),
-  );
 }

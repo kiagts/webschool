@@ -22,7 +22,7 @@ class _MobileSliverAppbarState extends State<MobileSliverAppbar> {
   @override
   Widget build(BuildContext context) {
     return SliverAppBar(
-      backgroundColor: Theme.of(context).canvasColor,
+      backgroundColor: Theme.of(context).cardColor,
       scrolledUnderElevation: 0,
       leading: IconButton(
         onPressed: globalController.toggleDrawer,

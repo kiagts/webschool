@@ -120,7 +120,7 @@ class _OverviewHeaderState extends State<OverviewHeader> {
           return ElevatedButton(
             onPressed: onPressed,
             style: ElevatedButton.styleFrom(
-              backgroundColor: themeController.isDark.value ? (selected ? Theme.of(context).cardColor : Theme.of(context).canvasColor) : (selected ? Theme.of(context).primaryColor : Theme.of(context).canvasColor), // Changed from primary to backgroundColor
+              //backgroundColor: themeController.isDark.value ? (selected ? Theme.of(context).canvasColor : Theme.of(context).cardColor) : (selected ? Theme.of(context).primaryColor : Theme.of(context).canvasColor), // Changed from primary to backgroundColor
               foregroundColor: selected ? kFontColorPallets[0] : kFontColorPallets[2], // Changed from onPrimary to foregroundColor
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             ),

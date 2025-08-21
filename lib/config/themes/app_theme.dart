@@ -46,11 +46,13 @@ class AppTheme {
   static ThemeData get dark => ThemeData(
     brightness: Brightness.dark,
     fontFamily: Font.poppins,
+
     primaryColor: _primary,
     primaryColorDark: _primaryDark,
     primaryColorLight: _primaryLight,
     primarySwatch: _primarySwatch,
     elevatedButtonTheme: _elevatedButtonTheme,
+    scaffoldBackgroundColor: const Color(0xFF1F1D2C),
     colorScheme: const ColorScheme.dark(
       primary: _primary,
       secondary: _secondary,

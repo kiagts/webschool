@@ -1,16 +1,20 @@
 import 'package:easy_sticky_header/easy_sticky_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
+import 'package:flutter_sticky_header/flutter_sticky_header.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/forum/controllers/forum_controller.dart';
 import 'package:skulhub/shared_components/backend/slivers/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_floating_menu_button.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/horizontal_filter_menu.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/helpers/task_helper.dart';
 
 import 'forum_bookmark_screen.dart';
 import 'post_form_screen.dart';
@@ -32,6 +36,8 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
   final ValueNotifier<bool> isFabVisible = ValueNotifier(true);
   bool _isUpdatingFab = false;
   bool _isDisposed = false;
+
+  TaskType? filter = TaskType.done;
 
   @override
   void initState() {
@@ -85,30 +91,93 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
     );
   }
 
-  Widget mobileBuilder(BuildContext context, BoxConstraints constrain) => StickyHeader(
-    child: CustomScrollView(
-      controller: _scrollController,
-      slivers: [
-        MobileSliverAppbar(),
-        SliverPadding(
-          padding: EdgeInsets.all(10),
-          sliver: SliverToBoxAdapter(
-            child: buildHeader(
-              context,
-              searchController: controller.searchController,
-              onSearchChanged: (value) {
-                controller.fetchPosts(
-                  sortBy: _selectedSort,
-                  searchQuery: value,
-                  page: 1,
-                );
-              },
-            ),
+  Widget mobileBuilder(BuildContext context, BoxConstraints constrain) => CustomScrollView(
+    controller: _scrollController,
+    slivers: [
+      MobileSliverAppbar(),
+      // SliverPadding(
+      //   padding: EdgeInsets.all(10),
+      //   sliver: SliverToBoxAdapter(
+      //     child: buildHeader(
+      //       context,
+      //       searchController: controller.searchController,
+      //       onSearchChanged: (value) {
+      //         controller.fetchPosts(
+      //           sortBy: _selectedSort,
+      //           searchQuery: value,
+      //           page: 1,
+      //         );
+      //       },
+      //     ),
+      //   ),
+      // ),
+      // SliverToBoxAdapter(
+      //   child: Column(
+      //     children: [
+      //       StickyContainerBuilder(
+      //         index: 0,
+      //
+      //         builder: (context, stickyAmount) {
+      //           return Container(
+      //             padding: EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, kSpacing),
+      //             color: stickyAmount >= 1 ? Theme.of(context).canvasColor : Colors.transparent,
+      //             child: HorizontalFilterMenu<TaskType?>(
+      //               initialValue: filter,
+      //               options: [
+      //                 FilterOption(label: "All", value: null),
+      //                 FilterOption(label: "To do", value: TaskType.todo),
+      //                 FilterOption(label: "In Progress", value: TaskType.inProgress),
+      //                 FilterOption(label: "Done", value: TaskType.done),
+      //               ],
+      //               onSelected: (value) {
+      //                 setState(() {
+      //                   filter = value;
+      //                 });
+      //                 ; // <-- You get active value here
+      //               },
+      //             ),
+      //           );
+      //         },
+      //       ),
+      //     ],
+      //   ),
+      // ),
+      SliverStickyHeader.builder(
+        builder: (context, state) => Container(
+          color: (state.isPinned ? Theme.of(context).colorScheme.surface : Colors.transparent),
+          padding: EdgeInsets.fromLTRB(kSpacing, state.isPinned ? kToolbarHeight : kSpacing, kSpacing, kSpacing),
+          alignment: Alignment.centerLeft,
+          child: HorizontalFilterMenu<TaskType?>(
+            initialValue: filter,
+            options: [
+              FilterOption(label: "All", value: null),
+              FilterOption(label: "To do", value: TaskType.todo),
+              FilterOption(label: "In Progress", value: TaskType.inProgress),
+              FilterOption(label: "Done", value: TaskType.done),
+            ],
+            onSelected: (value) {
+              setState(() {
+                filter = value;
+              });
+              ; // <-- You get active value here
+            },
           ),
         ),
-        SliverToBoxAdapter(child: SafeArea(top: false, child: SizedBox())),
-      ],
-    ),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, i) => ListTile(
+              leading: CircleAvatar(
+                child: Text('0'),
+              ),
+              title: Text('List tile #$i'),
+            ),
+            childCount: 40,
+          ),
+        ),
+      ),
+
+      SliverToBoxAdapter(child: SafeArea(top: false, child: SizedBox())),
+    ],
   );
 
   Widget desktopBuilder(BuildContext context, BoxConstraints constrain) => Container();
@@ -126,43 +195,31 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
         if (isAdmin)
           FloatingMenuItem(
             icon: Icon(Icons.folder, color: theme.colorScheme.onSurface),
-            label: Text(
-              AppHelper.translate('topics'),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
+            label: floatingText(AppHelper.translate('topics')),
             onTap: () => AppRoutes.pushGlobalScreen(child: const TopicsScreen()),
           ),
         FloatingMenuItem(
           icon: Icon(Icons.email, color: theme.colorScheme.onSurface),
-          label: Text(
-            AppHelper.translate('my_posts'),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              fontSize: 15,
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
+          label: floatingText(AppHelper.translate('my_posts')),
           onTap: () => AppRoutes.pushGlobalScreen(child: const ForumBookmarkScreen()),
         ),
         FloatingMenuItem(
           icon: Icon(Icons.bookmark, color: theme.colorScheme.onSurface),
-          label: Text(
-            AppHelper.translate('bookmark'),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              fontSize: 15,
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
+          label: floatingText(AppHelper.translate('bookmark')),
           onTap: () => AppRoutes.pushGlobalScreen(child: const ForumBookmarkScreen()),
         ),
       ],
     );
   }
+
+  Widget floatingText(String text) => Text(
+    text,
+    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+      fontWeight: FontWeight.bold,
+      fontSize: 15,
+      color: Theme.of(context).colorScheme.onSurface,
+    ),
+  );
 
   Widget buildHeader(
     BuildContext context, {

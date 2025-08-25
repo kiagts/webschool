@@ -4,6 +4,7 @@ import 'package:dynamic_path_url_strategy/dynamic_path_url_strategy.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
@@ -17,6 +18,7 @@ import 'reference/firebase_default_platform.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   setPathUrlStrategy();
+
   //Firebase Setting
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: false);
@@ -30,6 +32,8 @@ void main() async {
   Get.put(GlobalController(), permanent: true);
   Get.put(SchoolSettingController(), permanent: true);
   Get.put(UserController(), permanent: true);
+
+  // runApp(MyApp());
 
   runApp(
     DevicePreview(

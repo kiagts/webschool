@@ -13,6 +13,10 @@ import 'package:skulhub/shared_components/backend/widget/custom_content_widget.d
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/ui/app_dialog.dart';
+import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class AnswerItem extends StatefulWidget {
@@ -57,185 +61,218 @@ class _AnswerItemState extends State<AnswerItem> {
   }
 
   void showDeleteConfirmationDialog(String commentId, int index) {
-    showDialog(
+    AppDialog.show(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
-          backgroundColor: Theme.of(context).cardColor,
-          surfaceTintColor: Theme.of(context).cardColor,
-          title: Text(
-            tr('confirm_delete_comment'),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-          content: Text(
-            tr('are_you_sure_delete_comment'),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-          actions: [
-            DynamicButton(
-              onTap: () => Navigator.pop(context),
-              backgroundColor: Theme.of(context).colorScheme.surface,
-              hoverColor: Theme.of(context).colorScheme.surfaceTint.withOpacity(0.1),
-              strokeColor: Theme.of(context).colorScheme.outline,
-              hoverStrokeColor: Theme.of(context).colorScheme.primary,
-              borderRadius: BorderRadius.circular(8),
-              builder: (isHovered) => Text(
-                tr('cancel'),
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: isHovered ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            DynamicButton(
-              onTap: () async {
-                try {
-                  await commentController.deleteComment(commentId);
-                  _listKey.currentState?.removeItem(
-                    index,
-                    (context, animation) => _buildCommentItem(commentController.comments[index], index, animation),
-                    duration: const Duration(milliseconds: 300),
-                  );
-                  AppSnackbar.success(context, tr('comment_deleted'));
-                } catch (e) {
-                  AppSnackbar.error(context, tr('failed_to_delete_comment'));
-                }
-                Navigator.pop(context);
-              },
-              backgroundColor: Theme.of(context).colorScheme.errorContainer,
-              hoverColor: Theme.of(context).colorScheme.error.withOpacity(0.1),
-              strokeColor: Theme.of(context).colorScheme.error,
-              hoverStrokeColor: Theme.of(context).colorScheme.error,
-              borderRadius: BorderRadius.circular(8),
-              builder: (isHovered) => Text(
-                tr('delete'),
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: isHovered ? Theme.of(context).colorScheme.onErrorContainer : Theme.of(context).colorScheme.error,
-                ),
-              ),
-            ),
-          ],
-        );
+      title: AppHelper.translate('confirm_delete_comment').toSentenceCase(),
+      content: AppHelper.translate('are_you_sure_delete_comment').toSentenceCase(),
+      cancelText: AppHelper.translate('cancel').toSentenceCase(),
+      confirmText: AppHelper.translate('yes').toSentenceCase(),
+      onConfirm: () async {
+        try {
+          await commentController.deleteComment(commentId);
+          _listKey.currentState?.removeItem(
+            index,
+            (context, animation) => _buildCommentItem(commentController.comments[index], index, animation),
+            duration: const Duration(milliseconds: 300),
+          );
+          if (mounted) AppSnackbar.success(context, tr('comment_deleted'));
+        } catch (e) {
+          if (mounted) AppSnackbar.error(context, tr('failed_to_delete_comment'));
+        }
+        if (mounted) Navigator.pop(context);
       },
     );
   }
 
   void showCommentDialog({String? existingComment, String? commentId}) {
-    showDialog(
+    AppModal.show(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          insetPadding: const EdgeInsets.all(16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+      child: Center(
+        child: Container(
+          padding: EdgeInsets.all(15),
+          margin: EdgeInsets.all(10),
+          decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(10)),
+          constraints: BoxConstraints(
+            minWidth: 400,
+            maxWidth: 600,
           ),
-          backgroundColor: Theme.of(context).cardColor,
-          surfaceTintColor: Theme.of(context).cardColor,
-          title: Text(
-            commentId == null ? tr('add_comment') : tr('edit_comment'),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-          content: SizedBox(
-            width: 400,
-            child: SingleChildScrollView(
-              child: FormBuilder(
-                key: _formKey,
-                child: FormBuilderTextField(
-                  name: 'comment',
-                  initialValue: existingComment,
-                  decoration: InputDecoration(
-                    hintText: tr('enter_your_comment'),
-                    hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.6),
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(
-                        color: Theme.of(context).colorScheme.outline,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      commentId == null ? AppHelper.translate('add_comment').toSentenceCase() : AppHelper.translate('edit_comment').toSentenceCase(),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(
-                        color: Theme.of(context).colorScheme.outline,
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: Icon(
+                        Icons.close,
+                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                       ),
                     ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(
-                        color: Theme.of(context).colorScheme.primary,
-                        width: 2,
+                  ],
+                ),
+                FormBuilder(
+                  key: _formKey,
+                  child: FormBuilderTextField(
+                    name: 'comment',
+                    initialValue: existingComment,
+                    decoration: InputDecoration(
+                      hintText: AppHelper.translate('enter_your_comment').toSentenceCase(),
+                      hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.6),
                       ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.outline.withOpacity(0.1),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.outline.withOpacity(0.1),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                      filled: true,
+                      fillColor: Theme.of(context).canvasColor,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     ),
-                    filled: true,
-                    fillColor: Theme.of(context).colorScheme.surface,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    maxLines: 8,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                    ),
                   ),
-                  maxLines: 5,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
                 ),
-              ),
+              ],
             ),
           ),
-          actions: [
-            DynamicButton(
-              onTap: () => Navigator.pop(context),
-              backgroundColor: Theme.of(context).colorScheme.surface,
-              hoverColor: Theme.of(context).colorScheme.surfaceTint.withOpacity(0.1),
-              strokeColor: Theme.of(context).colorScheme.outline,
-              hoverStrokeColor: Theme.of(context).colorScheme.primary,
-              borderRadius: BorderRadius.circular(8),
-              builder: (isHovered) => Text(
-                tr('cancel'),
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: isHovered ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            DynamicButton(
-              onTap: () async {
-                final formState = _formKey.currentState;
-                if (formState != null && formState.saveAndValidate()) {
-                  try {
-                    await commentController.submitComment(formState.value['comment'], commentId: commentId);
-                    if (commentId == null) {
-                      _listKey.currentState?.insertItem(0, duration: const Duration(milliseconds: 300));
-                    }
-                    AppSnackbar.success(context, commentId == null ? tr('comment_added') : tr('comment_updated'));
-                    Navigator.pop(context);
-                  } catch (e) {
-                    AppSnackbar.error(context, tr('failed_to_submit_comment'));
-                  }
-                }
-              },
-              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-              hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-              strokeColor: Theme.of(context).colorScheme.primary,
-              hoverStrokeColor: Theme.of(context).colorScheme.primary,
-              borderRadius: BorderRadius.circular(8),
-              builder: (isHovered) => Text(
-                tr('save'),
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: isHovered ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.primary,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+        ),
+      ),
     );
+
+    // showDialog(
+    //   context: context,
+    //   builder: (context) {
+    //     return AlertDialog(
+    //       insetPadding: const EdgeInsets.all(16),
+    //       shape: RoundedRectangleBorder(
+    //         borderRadius: BorderRadius.circular(8),
+    //       ),
+    //       backgroundColor: Theme.of(context).cardColor,
+    //       surfaceTintColor: Theme.of(context).cardColor,
+    //       title: Text(
+    //         commentId == null ? tr('add_comment') : tr('edit_comment'),
+    //         style: Theme.of(context).textTheme.titleMedium?.copyWith(
+    //           fontWeight: FontWeight.bold,
+    //           color: Theme.of(context).colorScheme.onSurface,
+    //         ),
+    //       ),
+    //       content: SizedBox(
+    //         width: 400,
+    //         child: SingleChildScrollView(
+    //           child: FormBuilder(
+    //             key: _formKey,
+    //             child: FormBuilderTextField(
+    //               name: 'comment',
+    //               initialValue: existingComment,
+    //               decoration: InputDecoration(
+    //                 hintText: tr('enter_your_comment'),
+    //                 hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+    //                   color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.6),
+    //                 ),
+    //                 border: OutlineInputBorder(
+    //                   borderRadius: BorderRadius.circular(8),
+    //                   borderSide: BorderSide(
+    //                     color: Theme.of(context).colorScheme.outline,
+    //                   ),
+    //                 ),
+    //                 enabledBorder: OutlineInputBorder(
+    //                   borderRadius: BorderRadius.circular(8),
+    //                   borderSide: BorderSide(
+    //                     color: Theme.of(context).colorScheme.outline,
+    //                   ),
+    //                 ),
+    //                 focusedBorder: OutlineInputBorder(
+    //                   borderRadius: BorderRadius.circular(8),
+    //                   borderSide: BorderSide(
+    //                     color: Theme.of(context).colorScheme.primary,
+    //                     width: 2,
+    //                   ),
+    //                 ),
+    //                 filled: true,
+    //                 fillColor: Theme.of(context).colorScheme.surface,
+    //                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    //               ),
+    //               maxLines: 5,
+    //               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+    //                 color: Theme.of(context).colorScheme.onSurface,
+    //               ),
+    //             ),
+    //           ),
+    //         ),
+    //       ),
+    //       actions: [
+    //         DynamicButton(
+    //           onTap: () => Navigator.pop(context),
+    //           backgroundColor: Theme.of(context).colorScheme.surface,
+    //           hoverColor: Theme.of(context).colorScheme.surfaceTint.withOpacity(0.1),
+    //           strokeColor: Theme.of(context).colorScheme.outline,
+    //           hoverStrokeColor: Theme.of(context).colorScheme.primary,
+    //           borderRadius: BorderRadius.circular(8),
+    //           builder: (isHovered) => Text(
+    //             tr('cancel'),
+    //             style: Theme.of(context).textTheme.labelLarge?.copyWith(
+    //               color: isHovered ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
+    //             ),
+    //           ),
+    //         ),
+    //         DynamicButton(
+    //           onTap: () async {
+    //             final formState = _formKey.currentState;
+    //             if (formState != null && formState.saveAndValidate()) {
+    //               try {
+    //                 await commentController.submitComment(formState.value['comment'], commentId: commentId);
+    //                 if (commentId == null) {
+    //                   _listKey.currentState?.insertItem(0, duration: const Duration(milliseconds: 300));
+    //                 }
+    //                 AppSnackbar.success(context, commentId == null ? tr('comment_added') : tr('comment_updated'));
+    //                 Navigator.pop(context);
+    //               } catch (e) {
+    //                 AppSnackbar.error(context, tr('failed_to_submit_comment'));
+    //               }
+    //             }
+    //           },
+    //           backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+    //           hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+    //           strokeColor: Theme.of(context).colorScheme.primary,
+    //           hoverStrokeColor: Theme.of(context).colorScheme.primary,
+    //           borderRadius: BorderRadius.circular(8),
+    //           builder: (isHovered) => Text(
+    //             tr('save'),
+    //             style: Theme.of(context).textTheme.labelLarge?.copyWith(
+    //               color: isHovered ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.primary,
+    //             ),
+    //           ),
+    //         ),
+    //       ],
+    //     );
+    //   },
+    // );
   }
 
   Widget _buildCommentItem(ForumCommentModel comment, int index, Animation<double> animation) {
@@ -255,20 +292,17 @@ class _AnswerItemState extends State<AnswerItem> {
                       children: [
                         TextSpan(
                           text: comment.body,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
                         ),
                         TextSpan(
                           text: ' – ',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                         ),
                         TextSpan(
                           text: commentAuthorName,
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.bold,
+                            fontSize: 13,
                             color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
@@ -343,83 +377,52 @@ class _AnswerItemState extends State<AnswerItem> {
                 () => EasySeparatedColumn(
                   separatorBuilder: (context, index) => const SizedBox(height: 8),
                   children: [
-                    DynamicButton(
-                      onTap: () => widget.replyController.voteReply(widget.reply.id!, 'upvote', widget.reply.postId, context),
-                      backgroundColor: Theme.of(context).colorScheme.surface,
-                      hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                      strokeColor: Theme.of(context).colorScheme.outline,
-                      borderRadius: BorderRadius.circular(50),
-                      minimumSize: const Size(40, 40),
-                      padding: const EdgeInsets.all(8),
-                      builder: (isHovered) => Tooltip(
-                        message: tr('upvote_answer'),
-                        child: Icon(
-                          Icons.arrow_drop_up_sharp,
-                          size: 30,
-                          color: widget.replyController.userVotes[widget.reply.id] == 'upvote' ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
+                    voteButton(
+                      context: context,
+                      isVoting: false,
+                      userVote: 'upvote',
+                      isActive: widget.replyController.userVotes[widget.reply.id] == 'upvote',
+                      onPressed: () => widget.replyController.voteReply(widget.reply.id!, 'upvote', widget.reply.postId, context),
+                      tooltipMessage: AppHelper.translate('upvote_answer').toSentenceCase(),
+                      icon: Icons.arrow_drop_up_sharp,
+                      primary: Theme.of(context).colorScheme.primary,
+                    ),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+                      child: Text(
+                        '${widget.reply.upvotes - widget.reply.downvotes}',
+                        key: ValueKey('${widget.reply.upvotes - widget.reply.downvotes}'),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                     ),
-                    Text(
-                      '${widget.reply.upvotes - widget.reply.downvotes}',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
+
+                    voteButton(
+                      context: context,
+                      isVoting: false,
+                      isActive: widget.replyController.userVotes[widget.reply.id] == 'downvote',
+                      userVote: 'downvote',
+                      onPressed: () => widget.replyController.voteReply(widget.reply.id!, 'downvote', widget.reply.postId, context),
+                      tooltipMessage: AppHelper.translate('downvote_answer').toSentenceCase(),
+                      icon: Icons.arrow_drop_down_sharp,
+                      primary: Theme.of(context).colorScheme.primary,
                     ),
-                    DynamicButton(
-                      onTap: () => widget.replyController.voteReply(widget.reply.id!, 'downvote', widget.reply.postId, context),
-                      backgroundColor: Theme.of(context).colorScheme.surface,
-                      hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                      strokeColor: Theme.of(context).colorScheme.outline,
-                      borderRadius: BorderRadius.circular(50),
-                      minimumSize: const Size(40, 40),
-                      padding: const EdgeInsets.all(8),
-                      builder: (isHovered) => Tooltip(
-                        message: tr('downvote_answer'),
-                        child: Icon(
-                          Icons.arrow_drop_down_sharp,
-                          size: 30,
-                          color: widget.replyController.userVotes[widget.reply.id] == 'downvote' ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+
+                    IconButton(
+                      icon: Icon(isBookmarked ? Icons.bookmark : Icons.bookmark_border, size: 24, color: isBookmarked ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                      onPressed: widget.replyController.isBookmarking.value ? null : () => widget.replyController.toggleAnswerBookmark(widget.reply.id!, isBookmarked, context),
+                      tooltip: isBookmarked ? AppHelper.translate('remove_bookmark').toSentenceCase() : AppHelper.translate('bookmark').toSentenceCase(),
                     ),
-                    DynamicButton(
-                      onTap: widget.replyController.isBookmarking.value ? null : () => widget.replyController.toggleAnswerBookmark(widget.reply.id!, isBookmarked, context),
-                      backgroundColor: Theme.of(context).colorScheme.surface,
-                      hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                      strokeColor: Theme.of(context).colorScheme.outline,
-                      borderRadius: BorderRadius.circular(50),
-                      minimumSize: const Size(40, 40),
-                      padding: const EdgeInsets.all(8),
-                      builder: (isHovered) => Tooltip(
-                        message: isBookmarked ? tr('remove_bookmark') : tr('bookmark'),
-                        child: Icon(
-                          isBookmarked ? Icons.bookmark : Icons.bookmark_border,
-                          size: 24,
-                          color: isBookmarked ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                    if (widget.reply.isAccepted)
+                      IconButton(
+                        icon: Icon(Icons.check, size: 24, color: Colors.green),
+                        onPressed: canAccept ? () => widget.replyController.toggleAcceptReply(widget.reply.id!, false, widget.reply.postId, context) : null,
+                        tooltip: AppHelper.translate('accept_answer').toSentenceCase(),
                       ),
-                    ),
-                    if (widget.reply.isAccepted) ...[
-                      DynamicButton(
-                        onTap: canAccept ? () => widget.replyController.toggleAcceptReply(widget.reply.id!, false, widget.reply.postId, context) : null,
-                        backgroundColor: Theme.of(context).colorScheme.surface,
-                        hoverColor: Colors.green.withOpacity(0.1),
-                        strokeColor: Theme.of(context).colorScheme.outline,
-                        borderRadius: BorderRadius.circular(50),
-                        minimumSize: const Size(40, 40),
-                        padding: const EdgeInsets.all(8),
-                        builder: (isHovered) => Tooltip(
-                          message: canAccept ? tr('unaccept_answer') : null,
-                          child: Icon(
-                            Icons.check,
-                            size: 34,
-                            color: Colors.green,
-                          ),
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -431,49 +434,28 @@ class _AnswerItemState extends State<AnswerItem> {
                     ...widget.reply.body.map(
                       (content) => Padding(
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: CustomContentWidget(data: content, fontSize: 14),
+                        child: CustomContentWidget(data: content, fontSize: 13),
                       ),
                     ),
                     Wrap(
-                      runSpacing: 5,
-                      spacing: 5,
+                      runSpacing: 10,
+                      spacing: 10,
                       children: [
                         if (author?.id == user.value?.id)
-                          DynamicButton(
-                            onTap: widget.isPostLocked ? null : () => widget.onEdit(),
-                            backgroundColor: Theme.of(context).colorScheme.surface,
-                            hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                            strokeColor: Theme.of(context).colorScheme.outline,
-                            hoverStrokeColor: Theme.of(context).colorScheme.primary,
-                            borderRadius: BorderRadius.circular(8),
-                            builder: (isHovered) => Text(
-                              tr('edit'),
-                              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                color: widget.isPostLocked
-                                    ? Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.5)
-                                    : isHovered
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context).colorScheme.onSurfaceVariant,
-                              ),
-                            ),
+                          TextButton.icon(
+                            onPressed: widget.isPostLocked ? null : () => widget.onEdit(),
+                            style: textButtonStyle(),
+                            label: Text(AppHelper.translate('edit').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                            icon: Icon(Icons.edit, color: Theme.of(context).colorScheme.onSurface),
                           ),
+
                         if (isAdminOrModerator) ...[
-                          DynamicButton(
-                            onTap: widget.isPostLocked ? null : () => widget.replyController.toggleAcceptReply(widget.reply.id!, !widget.reply.isAccepted, widget.reply.postId, context),
-                            backgroundColor: Theme.of(context).colorScheme.surface,
-                            hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                            strokeColor: Theme.of(context).colorScheme.outline,
-                            hoverStrokeColor: Theme.of(context).colorScheme.primary,
-                            borderRadius: BorderRadius.circular(8),
-                            builder: (isHovered) => Text(
-                              widget.reply.isAccepted ? tr('unaccept_answer') : tr('accept_answer'),
-                              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                color: widget.isPostLocked
-                                    ? Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.5)
-                                    : isHovered
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context).colorScheme.onSurfaceVariant,
-                              ),
+                          TextButton.icon(
+                            onPressed: widget.isPostLocked ? null : () => widget.replyController.toggleAcceptReply(widget.reply.id!, !widget.reply.isAccepted, widget.reply.postId, context),
+                            style: textButtonStyle(),
+                            label: Text(
+                              AppHelper.translate(widget.reply.isAccepted ? 'unaccept_answer' : 'accept_answer').toSentenceCase(),
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
                             ),
                           ),
                         ],
@@ -481,31 +463,26 @@ class _AnswerItemState extends State<AnswerItem> {
                     ),
                     Align(
                       alignment: Alignment.topRight,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 220),
+                      child: Container(
+                        margin: EdgeInsets.only(top: 10),
+                        constraints: BoxConstraints(maxWidth: 220, minWidth: 100),
+                        padding: EdgeInsets.all(10),
+                        decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), borderRadius: BorderRadius.circular(5)),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              'Answered ${formatDate(widget.reply.createdAt)}',
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                height: 2,
-                              ),
-                            ),
+                            Text('Answered ${formatDate(widget.reply.createdAt)}', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12)),
+                            SizedBox(height: 4),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 ImageWidget(imageUrl: author?.image ?? '', width: 36, height: 36, borderRadius: 5),
-                                const SizedBox(width: 8),
+                                SizedBox(width: 8),
                                 Flexible(
                                   child: Text(
-                                    authorName,
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: Theme.of(context).colorScheme.primary,
-                                    ),
+                                    authorName ?? '',
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -530,7 +507,7 @@ class _AnswerItemState extends State<AnswerItem> {
                                 children: [
                                   if (commentController.comments.isNotEmpty)
                                     Divider(
-                                      color: Theme.of(context).colorScheme.outlineVariant,
+                                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.2),
                                       thickness: 0.5,
                                       height: 20,
                                     ),
@@ -539,24 +516,21 @@ class _AnswerItemState extends State<AnswerItem> {
                                     initialItemCount: commentController.comments.length,
                                     shrinkWrap: true,
                                     physics: const NeverScrollableScrollPhysics(),
+                                    padding: EdgeInsets.zero,
                                     itemBuilder: (context, index, animation) {
                                       return _buildCommentItem(commentController.comments[index], index, animation);
                                     },
                                   ),
                                   if (commentController.comments.length < commentController.totalComments.value) ...[
                                     const SizedBox(height: 8),
-                                    DynamicButton(
-                                      onTap: commentController.isLoadingMoreComments.value ? null : () => commentController.fetchComments(loadMore: true),
-                                      backgroundColor: Theme.of(context).colorScheme.surface,
-                                      hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                                      strokeColor: Theme.of(context).colorScheme.outline,
-                                      hoverStrokeColor: Theme.of(context).colorScheme.primary,
-                                      borderRadius: BorderRadius.circular(8),
-                                      builder: (isHovered) => Text(
-                                        tr('show_more_comments', args: [(commentController.totalComments.value - commentController.comments.length).toString()]),
-                                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          color: isHovered ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
+                                    TextButton(
+                                      onPressed: commentController.isLoadingMoreComments.value ? null : () => commentController.fetchComments(loadMore: true),
+                                      child: Text(
+                                        AppHelper.translate('show_more_comments', args: [(commentController.totalComments.value - commentController.comments.length).toString()]).toSentenceCase(),
+                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                                         ),
                                       ),
                                     ),
@@ -565,20 +539,21 @@ class _AnswerItemState extends State<AnswerItem> {
                                 ],
                               ),
                             ),
-                          const SizedBox(height: 20),
-                          Padding(
-                            padding: const EdgeInsets.only(left: 8.0),
-                            child: DynamicButton(
-                              onTap: () => showCommentDialog(),
-                              backgroundColor: Theme.of(context).colorScheme.surface,
-                              hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                              strokeColor: Theme.of(context).colorScheme.outline,
-                              hoverStrokeColor: Theme.of(context).colorScheme.primary,
-                              borderRadius: BorderRadius.circular(8),
-                              builder: (isHovered) => Text(
-                                tr('add_comment'),
-                                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                  color: isHovered ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
+                          const SizedBox(height: 10),
+                          InkWell(
+                            onTap: () => showCommentDialog(),
+                            hoverColor: Colors.transparent,
+                            child: Container(
+                              padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).canvasColor,
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Text(
+                                '${AppHelper.translate('add_comment').toSentenceCase()}...',
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                  fontSize: 13,
                                 ),
                               ),
                             ),
@@ -595,6 +570,40 @@ class _AnswerItemState extends State<AnswerItem> {
       ),
     );
   }
+
+  Widget voteButton({
+    required BuildContext context,
+    required bool isVoting,
+    required String userVote, // 'upvote', 'downvote', or ''
+    required VoidCallback onPressed,
+    required String tooltipMessage,
+    required IconData icon,
+    required Color primary,
+    bool isActive = false,
+  }) {
+    return OutlinedButton(
+      onPressed: isVoting ? null : onPressed,
+      style: OutlinedButton.styleFrom(
+        shape: const CircleBorder(),
+        side: BorderSide(
+          color: isActive ? primary.withOpacity(0.5) : Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+          width: 1,
+        ),
+        padding: const EdgeInsets.all(8),
+        backgroundColor: isActive ? primary.withOpacity(0.2) : Colors.transparent,
+      ),
+      child: Tooltip(
+        message: tooltipMessage,
+        child: Icon(
+          icon,
+          size: 30,
+          color: isActive ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+        ),
+      ),
+    );
+  }
+
+  ButtonStyle textButtonStyle() => TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size(50, 20), tapTargetSize: MaterialTapTargetSize.shrinkWrap, alignment: Alignment.center);
 
   String formatDate(Timestamp timestamp) {
     final dateTime = timestamp.toDate();

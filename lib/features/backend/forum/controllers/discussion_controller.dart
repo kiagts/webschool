@@ -1,3 +1,4 @@
+import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -8,8 +9,12 @@ import 'package:skulhub/models/forum/forum_post_view_model.dart';
 import 'package:skulhub/models/forum/forum_topic_model.dart';
 import 'package:skulhub/models/forum/tag_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
+import 'package:skulhub/models/user/user_profile.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/user_service.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class DiscussionController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
@@ -17,7 +22,7 @@ class DiscussionController extends GetxController {
   String? get userId => userController.userData.value?.id;
   final Rxn<UserModel> author = Rxn<UserModel>(); // Changed to Rxn<UserModel> for single author
   final userVotes = RxMap<String, String>({});
-  final userBookmarks = RxMap<String, bool>({}); // Post bookmarks
+  final userBookmarks = RxList(); // Post bookmarks
   final post = Rx<ForumPostModel?>(null);
   final topic = Rx<ForumTopicModel?>(null); // Store topic data
   final relatedPosts = RxList<ForumPostModel>([]); // Store related posts
@@ -57,10 +62,13 @@ class DiscussionController extends GetxController {
   Future<void> _fetchUserBookmarks() async {
     if (userId == null) return;
     try {
-      QuerySnapshot query = await dbRefs.userProfilesRef.doc(userId).collection('bookmarks').get();
-      for (var doc in query.docs) {
-        userBookmarks[doc.id] = true;
+      DocumentSnapshot snapshot = await dbRefs.userProfilesRef.doc(userId).get();
+      if (snapshot.exists) {
+        UserProfileModel profile = UserProfileModel.fromFirestore(snapshot);
+        userBookmarks.value = [...profile.bookmarkedPosts];
       }
+
+      debugPrint('User bookmarks: $userBookmarks');
     } catch (e) {
       debugPrint('Error fetching user bookmarks: $e');
     }
@@ -412,12 +420,7 @@ class DiscussionController extends GetxController {
 
   Future<void> togglePostBookmark(String postId, bool isBookmarked, BuildContext context) async {
     if (userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('please_login_to_bookmark')),
-          backgroundColor: Colors.red,
-        ),
-      );
+      AppSnackbar.show(context, title: AppHelper.translate('login_required').toSentenceCase(), message: AppHelper.translate('please_login_to_bookmark').toSentenceCase(), type: ContentType.failure);
       return;
     }
 
@@ -429,7 +432,11 @@ class DiscussionController extends GetxController {
       if (post.value != null) {
         post.value = post.value!.copyWith(bookmarks: currentBookmarks + bookmarkDelta);
       }
-      userBookmarks[postId] = !isBookmarked;
+      if (isBookmarked) {
+        userBookmarks.remove(postId);
+      } else {
+        userBookmarks.add(postId);
+      }
 
       final postRef = dbRefs.forumPostsRef.doc(postId);
       final userProfileRef = dbRefs.userProfilesRef.doc(userId);
@@ -463,7 +470,13 @@ class DiscussionController extends GetxController {
       if (post.value != null) {
         post.value = post.value!.copyWith(bookmarks: currentBookmarks);
       }
-      userBookmarks[postId] = isBookmarked;
+      if (!isBookmarked) {
+        userBookmarks.remove(postId);
+      } else {
+        userBookmarks.add(postId);
+      }
+
+      //userBookmarks[postId] = isBookmarked;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(tr('failed_to_toggle_bookmark')),
@@ -512,12 +525,7 @@ class DiscussionController extends GetxController {
 
   Future<void> toggleLockPost(String postId, bool isLocked, BuildContext context) async {
     if (userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('please_login_to_lock')),
-          backgroundColor: Colors.red,
-        ),
-      );
+      AppSnackbar.error(context, AppHelper.translate('please_login_to_lock').toSentenceCase());
       return;
     }
 
@@ -528,12 +536,7 @@ class DiscussionController extends GetxController {
     if (!isAuthorized) {
       if (topic.value == null || post.value?.topicId == null) {
         debugPrint('No topic data available for post $postId');
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(tr('no_topic_associated')),
-            backgroundColor: Colors.red,
-          ),
-        );
+        AppSnackbar.error(context, AppHelper.translate('no_topic_associated').toSentenceCase());
         return;
       }
 
@@ -543,12 +546,7 @@ class DiscussionController extends GetxController {
 
     if (!isAuthorized) {
       debugPrint('User $userId not authorized to lock post $postId: role=$userRole');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('not_authorized_to_lock')),
-          backgroundColor: Colors.red,
-        ),
-      );
+      AppSnackbar.error(context, AppHelper.translate('not_authorized_to_lock').toSentenceCase());
       return;
     }
 
@@ -570,29 +568,16 @@ class DiscussionController extends GetxController {
         SetOptions(merge: true),
       );
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(isLocked ? tr('post_locked') : tr('post_unlocked')),
-          backgroundColor: Colors.green,
-        ),
-      );
+      if (context.mounted) AppSnackbar.success(context, AppHelper.translate(isLocked ? 'post_locked' : 'post_unlocked').toSentenceCase());
     } catch (e, stackTrace) {
       debugPrint('Error toggling lock status for post $postId: $e\nStack trace: $stackTrace');
       // Revert optimistic update
       if (post.value != null) {
         post.value = post.value!.copyWith(isLocked: !isLocked);
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('failed_to_toggle_lock')),
-          backgroundColor: Colors.red,
-          action: SnackBarAction(
-            label: tr('retry'),
-            textColor: Colors.white,
-            onPressed: () => toggleLockPost(postId, isLocked, context),
-          ),
-        ),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('not_authorized_to_lock').toSentenceCase());
+      }
     }
   }
 

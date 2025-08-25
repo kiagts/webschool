@@ -14,6 +14,7 @@ class ForumController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final userController = Get.find<UserController>();
   String? get userId => userController.userData.value?.id;
+  final selectedSort = RxString('newest');
   final posts = RxList<ForumPostModel>([]);
   final topics = RxList<ForumTopicModel>([]);
   final authors = RxMap<String, UserModel>({});
@@ -24,7 +25,7 @@ class ForumController extends GetxController {
   final firstLoading = true.obs;
   final currentPage = 1.obs;
   final totalPages = 1.obs;
-  final pageSize = 15.obs;
+  final pageSize = 10.obs;
   final userVotes = RxMap<String, String>({});
   final filters = RxList<String>([]);
   final tagFilterType = 'my_tags'.obs;
@@ -216,7 +217,7 @@ class ForumController extends GetxController {
     return recommendedPosts.toSet().toList();
   }
 
-  Future<void> fetchPosts({String? topicId, String? tag, String? sortBy, String? searchQuery, int page = 1}) async {
+  Future<void> fetchPosts({String? topicId, String? tag, int page = 1}) async {
     try {
       isLoading.value = true;
       selectedTopicId.value = topicId ?? '';
@@ -247,13 +248,13 @@ class ForumController extends GetxController {
         }
       }
 
-      if (searchQuery != null && searchQuery.isNotEmpty) {
-        List<String> searchTerms = searchQuery.toLowerCase().trim().split(' ').where((term) => term.isNotEmpty).toList();
+      if (searchController.text.isNotEmpty) {
+        List<String> searchTerms = searchController.text.toLowerCase().trim().split(' ').where((term) => term.isNotEmpty).toList();
         if (searchTerms.length > 10) searchTerms = searchTerms.sublist(0, 10);
         query = query.where('search_index', arrayContainsAny: searchTerms);
       }
 
-      switch (sortBy) {
+      switch (selectedSort.value) {
         case 'newest':
           query = query.orderBy('created_at', descending: true);
           break;
@@ -333,7 +334,7 @@ class ForumController extends GetxController {
   }
 
   void applyFilters({String? sortBy}) {
-    fetchPosts(sortBy: sortBy, page: 1);
+    fetchPosts(page: 1);
   }
 
   UserModel? getAuthorById(String authorId) {

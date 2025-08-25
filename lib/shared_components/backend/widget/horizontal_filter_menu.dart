@@ -48,6 +48,7 @@ class _HorizontalFilterMenuState<T> extends State<HorizontalFilterMenu<T>> {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+
       children: [
         if (widget.title != null)
           Padding(
@@ -58,8 +59,11 @@ class _HorizontalFilterMenuState<T> extends State<HorizontalFilterMenu<T>> {
           final buttons = Row(
             children: widget.options.map((option) {
               final bool isSelected = selected.value == option.value;
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5),
+              return Container(
+                color: Colors.orange,
+                height: 30,
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+
                 child: ElevatedButton(
                   onPressed: () {
                     if (selected.value != option.value) {
@@ -70,7 +74,10 @@ class _HorizontalFilterMenuState<T> extends State<HorizontalFilterMenu<T>> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: themeController.isDark.value ? (isSelected ? Theme.of(context).cardColor : Theme.of(context).canvasColor) : (isSelected ? Theme.of(context).primaryColor : Theme.of(context).canvasColor), // Changed from primary to backgroundColor
                     foregroundColor: isSelected ? kFontColorPallets[0] : kFontColorPallets[2], // Changed from onPrimary to foregroundColor
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    minimumSize: const Size(10, 30),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                   ),
                   child: Text(option.label),
                 ),
@@ -81,6 +88,7 @@ class _HorizontalFilterMenuState<T> extends State<HorizontalFilterMenu<T>> {
           return widget.scrollable
               ? SingleChildScrollView(
                   scrollDirection: widget.axis,
+                  padding: EdgeInsets.zero,
                   physics: const BouncingScrollPhysics(),
                   child: buttons,
                 )

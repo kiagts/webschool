@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:skulhub/constans/assets_path.dart';
 
 class AppTheme {
@@ -81,7 +82,7 @@ class AppTheme {
       surface: Colors.white,
       background: Color(0xFFF5F5F5),
     ),
-    canvasColor: Colors.white,
+    canvasColor: Color(0xFFF5F5F5),
     cardColor: Colors.white,
     cardTheme: const CardThemeData(
       elevation: 0.5,
@@ -99,4 +100,18 @@ class AppTheme {
   );
 
   static ThemeData get basic => light;
+
+  /// NEW: Dynamic Navigation Bar Setter
+  static void setNavigationBarTheme(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    SystemChrome.setSystemUIOverlayStyle(
+      SystemUiOverlayStyle(
+        systemNavigationBarColor: theme.canvasColor,
+        systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        systemNavigationBarDividerColor: Colors.transparent,
+      ),
+    );
+  }
 }

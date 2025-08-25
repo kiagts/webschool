@@ -1,0 +1,49 @@
+{
+  "project_info": {
+    "project_number": "310149667262",
+    "firebase_url": "https://teraschool-id-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "teraschool-id",
+    "storage_bucket": "teraschool-id.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:310149667262:android:3f47ac2712f3d99d33c1ef",
+        "android_client_info": {
+          "package_name": "com.teranos.skulhub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlv55BbSQ2ll1LZ8Jp-Em2fMLvDBb7Kqg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:310149667262:android:b9a593f0ddd3a3e233c1ef",
+        "android_client_info": {
+          "package_name": "com.teranos.teraschool"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlv55BbSQ2ll1LZ8Jp-Em2fMLvDBb7Kqg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

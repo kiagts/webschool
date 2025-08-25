@@ -18,8 +18,8 @@ class AppDialog {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          title: Text(title, style: Theme.of(context).textTheme.titleLarge),
-          content: Text(content, style: Theme.of(context).textTheme.bodyMedium),
+          title: Text(title, style: Theme.of(context).textTheme.titleMedium),
+          content: Text(content, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
           actions: [
             if (cancelText != null)
               TextButton(

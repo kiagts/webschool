@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:easy_separator/easy_separator.dart';
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -33,178 +34,121 @@ class _PostCardState extends State<PostCard> {
 
   @override
   Widget build(BuildContext context) {
-    int netVotes = widget.post.upvotes - widget.post.downvotes;
-
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Votes column on the left
-          Container(
-            padding: const EdgeInsets.only(right: 12),
-            width: 80,
-            child: EasySeparatedColumn(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
-              children: [
-                Text(
-                  '$netVotes votes',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                    color: netVotes >= 0 ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.error,
-                  ),
-                  textAlign: TextAlign.right,
-                ),
-                Text(
-                  '${widget.post.replies} answers',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontSize: 13,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.right,
-                ),
-                Text(
-                  '${widget.post.views} views',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontSize: 13,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.right,
-                ),
-                EasySeparatedRow(
-                  separatorBuilder: (context, index) => const SizedBox(width: 8),
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    if (widget.post.isLocked)
-                      Icon(
-                        Icons.lock,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        size: 24,
-                      ),
-                    if (widget.post.isAccepted)
-                      Icon(
-                        Icons.check,
-                        color: Colors.green,
-                        size: 24,
-                      ),
-                  ],
-                ),
-              ],
+          // Title (clickable)
+          DynamicButton(
+            onTap: () => context.push('${AppUrl.forum}/details?id=${widget.post.id}'),
+            backgroundColor: Colors.transparent,
+            hoverColor: Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            padding: EdgeInsets.zero,
+            builder: (isHovered) => Text(
+              widget.post.title,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                fontSize: ResponsiveBuilder.isDesktop(context) ? 17 : 15,
+                color: isHovered ? Theme.of(context).colorScheme.primary.withOpacity(0.8) : Theme.of(context).colorScheme.onSurface,
+              ),
             ),
           ),
-          // Main content column
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 10),
+          // Body content (text and images)
+          buildContent(),
+          // Tags
+          if ((widget.post.tags).where((e) => e != '' && e != ' ').isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: widget.post.tags
+                    .map(
+                      (tag) => GestureDetector(
+                        onTap: () {
+                          //forumController.fetchPosts(tag: tag);
+                        },
+                        child: Text(
+                          tag,
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+
+          const SizedBox(height: 10),
+          infoButton(),
+          // Author info
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // Title (clickable)
-                DynamicButton(
-                  onTap: () => context.push('${AppUrl.forum}/details?id=${widget.post.id}'),
-                  backgroundColor: Colors.transparent,
-                  hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  padding: const EdgeInsets.all(4),
-                  builder: (isHovered) => Text(
-                    widget.post.title,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 16,
-                      color: isHovered ? Theme.of(context).colorScheme.primary.withOpacity(0.8) : Theme.of(context).colorScheme.primary,
-                    ),
+                if (widget.post.isLocked)
+                  Icon(
+                    Icons.lock,
+                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
+                    size: 20,
+                  )
+                else
+                  SizedBox(),
+
+                Container(
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).canvasColor,
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                ),
-                const SizedBox(height: 10),
-                // Body content (text and images)
-                buildContent(),
-                // Tags
-                if (widget.post.tags.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: widget.post.tags
-                          .map(
-                            (tag) => DynamicButton(
-                              onTap: () {
-                                forumController.fetchPosts(tag: tag);
-                                AppSnackbar.info(context, tr('filtering_posts_by_tag', args: [tag]));
-                              },
-                              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                              hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                              strokeColor: Theme.of(context).colorScheme.outline,
-                              hoverStrokeColor: Theme.of(context).colorScheme.primary,
-                              borderRadius: BorderRadius.circular(12),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              builder: (isHovered) => Text(
-                                tag,
-                                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                  color: isHovered ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.primary,
-                                ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ImageWidget(
+                        imageUrl: widget.author?.image ?? 'https://via.placeholder.com/32',
+                        width: 36,
+                        height: 36,
+                        borderRadius: 5,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Asked ${timeago.format((widget.post.createdAt ?? Timestamp.now()).toDate(), allowFromNow: true, locale: 'en_short')}',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                fontSize: 11,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
-                          )
-                          .toList(),
-                    ),
-                  ),
-                // Author info
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Align(
-                    alignment: Alignment.topRight,
-                    child: Container(
-                      constraints: const BoxConstraints(maxWidth: 220, minWidth: 180),
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ImageWidget(
-                            imageUrl: widget.author?.image ?? 'https://via.placeholder.com/32',
-                            width: 36,
-                            height: 36,
-                            borderRadius: 5,
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Asked ${timeago.format((widget.post.createdAt ?? Timestamp.now()).toDate(), allowFromNow: true, locale: 'en_short')}',
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    fontSize: 12,
-                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                Text(
-                                  widget.author?.name ?? '',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                    color: Theme.of(context).colorScheme.primary,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
+                            Text(
+                              widget.author?.name ?? '',
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ],
@@ -214,6 +158,35 @@ class _PostCardState extends State<PostCard> {
       ),
     );
   }
+
+  Widget infoButton() {
+    int netVotes = widget.post.upvotes - widget.post.downvotes;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        textIcon(Icons.how_to_vote, '$netVotes'),
+        textIcon(Icons.message, '${widget.post.replies ?? 0}'),
+        textIcon(Icons.play_arrow, '${widget.post.views ?? 0}'),
+        textIcon(Icons.check, widget.post.isAccepted ? 'Solved' : 'Unsolved', color: widget.post.isAccepted ? Colors.green : null),
+      ],
+    );
+  }
+
+  Widget textIcon(IconData icon, String label, {Color? color}) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, color: color ?? Theme.of(context).colorScheme.onSurface.withOpacity(0.3), size: 18),
+      SizedBox(width: 8),
+      Text(
+        label,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w400,
+          fontSize: 13,
+          color: color ?? Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
+        ),
+      ),
+    ],
+  );
 
   Widget buildContent() {
     List<Map<String, dynamic>> images = widget.post.body.where((e) => e['type'] == 'image').toList();
@@ -229,7 +202,7 @@ class _PostCardState extends State<PostCard> {
           Text(
             texts.join('\n\n').trim(),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontSize: 14,
+              fontSize: 13,
               height: 1.5,
               color: Theme.of(context).colorScheme.onSurface,
             ),

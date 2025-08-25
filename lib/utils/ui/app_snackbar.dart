@@ -7,6 +7,7 @@ class AppSnackbar {
     required String title,
     required String message,
     required ContentType type, // success, failure, warning, help
+    SnackBarAction? action,
   }) {
     final snackBar = SnackBar(
       elevation: 0,

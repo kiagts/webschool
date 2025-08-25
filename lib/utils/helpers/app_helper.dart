@@ -11,8 +11,11 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:universal_web/web.dart' as web;
 
 class AppHelper {
-  static String translate(String text) {
-    return tr(text).replaceAll('_', ' ');
+  static String translate(String text, {List<String> args = const []}) {
+    return tr(text, args: args).replaceAll(
+      '_',
+      ' ',
+    );
   }
 
   static String generateRandomString(int len) {

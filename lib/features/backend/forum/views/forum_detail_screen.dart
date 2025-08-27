@@ -396,13 +396,6 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
-      // appBar: AppBar(
-      //   scrolledUnderElevation: 0,
-      //   leading: IconButton(
-      //     onPressed: () => context.pop(),
-      //     icon: const Icon(EvaIcons.arrowBack),
-      //   ),
-      // ),
       body: Obx(
         () {
           // Call addWatchedTags reactively when post is loaded and tags are available
@@ -427,261 +420,6 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
         },
       ),
 
-      //                     const SizedBox(height: 12),
-      //                     Obx(() {
-      //                       if (replyController.isLoadingReplies.value && replyController.replies.isEmpty) {
-      //                         return LoadingAnimationWidget();
-      //                       }
-      //                       if (replyController.replies.isEmpty) {
-      //                         return Text(tr('no_replies'), style: body);
-      //                       }
-      //                       final sortedReplies = replyController.getSortedReplies(post.acceptedAnswerId ?? '');
-      //                       return Column(
-      //                         children: [
-      //                           ListView.separated(
-      //                             shrinkWrap: true,
-      //                             physics: const NeverScrollableScrollPhysics(),
-      //                             itemCount: sortedReplies.length,
-      //                             separatorBuilder: (context, index) => Divider(color: Colors.grey.shade400, thickness: 0.5),
-      //                             itemBuilder: (context, index) {
-      //                               final reply = sortedReplies[index];
-      //                               return FadeTransition(
-      //                                 opacity: CurvedAnimation(parent: ModalRoute.of(context)!.animation ?? const AlwaysStoppedAnimation(1.0), curve: Curves.easeInOut),
-      //                                 child: AnswerItem(
-      //                                   key: ValueKey('${reply.id}-${reply.isAccepted}-${reply.isPinned}-${selectedSort.value}'),
-      //                                   reply: reply,
-      //                                   replyController: replyController,
-      //                                   userRole: userRole,
-      //                                   postAuthorId: post.authorId,
-      //                                   isPostLocked: post.isLocked,
-      //                                   onEdit: () => handleEditAnswer(reply),
-      //                                 ),
-      //                               );
-      //                             },
-      //                           ),
-      //                           const SizedBox(height: 16),
-      //                           if (replyController.totalPages > 1) _buildPagination(isMobile: ResponsiveBuilder.isMobile(context)),
-      //                         ],
-      //                       );
-      //                     }),
-      //                     if (!post.isLocked) ...[
-      //                       const SizedBox(height: 16),
-      //                       Obx(() => Text(isEditing.value ? tr('edit_your_answer') : tr('your_answer'), style: body.copyWith(fontSize: 16, fontWeight: FontWeight.bold))),
-      //                       const SizedBox(height: 8),
-      //                       Card(
-      //                         elevation: 0,
-      //                         shape: RoundedRectangleBorder(
-      //                           borderRadius: BorderRadius.circular(12),
-      //                           side: BorderSide(color: Colors.grey[200]!, width: 1),
-      //                         ),
-      //                         child: Padding(
-      //                           padding: const EdgeInsets.all(16),
-      //                           child: Column(
-      //                             children: [
-      //                               Obx(
-      //                                 () => ReorderableListView(
-      //                                   shrinkWrap: true,
-      //                                   physics: const NeverScrollableScrollPhysics(),
-      //                                   children: contents
-      //                                       .asMap()
-      //                                       .entries
-      //                                       .map(
-      //                                         (entry) => Stack(
-      //                                           key: ValueKey(entry.value),
-      //                                           alignment: Alignment.topLeft,
-      //                                           children: [
-      //                                             Container(
-      //                                               padding: const EdgeInsets.fromLTRB(35, 10, 10, 10),
-      //                                               decoration: BoxDecoration(
-      //                                                 border: Border(bottom: BorderSide(color: Colors.grey.shade100)),
-      //                                               ),
-      //                                               child: LayoutBuilder(
-      //                                                 builder: (context, constraints) {
-      //                                                   if (entry.value['type'] == 'text') {
-      //                                                     return CustomContentWidget(data: entry.value, fontSize: 13);
-      //                                                   }
-      //                                                   if (entry.value['type'] == 'image') {
-      //                                                     return ImageWidget(imageUrl: entry.value['content'] ?? '', width: 150, height: 200, borderRadius: 5);
-      //                                                   }
-      //                                                   return const SizedBox();
-      //                                                 },
-      //                                               ),
-      //                                             ),
-      //                                             IconButton(onPressed: () => contents.removeAt(entry.key), icon: const Icon(Icons.cancel), color: Colors.black),
-      //                                           ],
-      //                                         ),
-      //                                       )
-      //                                       .toList(),
-      //                                   onReorder: (oldIndex, newIndex) {
-      //                                     if (newIndex > oldIndex) newIndex--;
-      //                                     final item = contents.removeAt(oldIndex);
-      //                                     contents.insert(newIndex, item);
-      //                                   },
-      //                                 ),
-      //                               ),
-      //                               Obx(
-      //                                 () => entryType.value == 'text'
-      //                                     ? Column(
-      //                                         crossAxisAlignment: CrossAxisAlignment.start,
-      //                                         children: [
-      //                                           Stack(
-      //                                             children: [
-      //                                               quill.QuillEditor(
-      //                                                 controller: _replyController,
-      //                                                 focusNode: _replyFocusNode,
-      //                                                 config: const quill.QuillEditorConfig(autoFocus: true, padding: EdgeInsets.all(8), enableSelectionToolbar: true, scrollable: false),
-      //                                                 scrollController: ScrollController(),
-      //                                               ),
-      //                                               ValueListenableBuilder<bool>(
-      //                                                 valueListenable: _isReplyEmpty,
-      //                                                 builder: (context, isEmpty, child) => Visibility(
-      //                                                   visible: isEmpty,
-      //                                                   child: const Padding(
-      //                                                     padding: EdgeInsets.all(8),
-      //                                                     child: Text('Type your answer here...', style: TextStyle(color: Colors.grey, fontSize: 14)),
-      //                                                   ),
-      //                                                 ),
-      //                                               ),
-      //                                             ],
-      //                                           ),
-      //                                           SingleChildScrollView(
-      //                                             scrollDirection: Axis.horizontal,
-      //                                             child: quill.QuillSimpleToolbar(
-      //                                               controller: _replyController,
-      //                                               config: const quill.QuillSimpleToolbarConfig(
-      //                                                 showFontFamily: false,
-      //                                                 showFontSize: false,
-      //                                                 showBackgroundColorButton: false,
-      //                                                 showSearchButton: false,
-      //                                                 showRedo: false,
-      //                                                 showUndo: false,
-      //                                                 showClipboardCopy: false,
-      //                                                 showClipboardCut: false,
-      //                                                 showClipboardPaste: false,
-      //                                                 showAlignmentButtons: true,
-      //                                               ),
-      //                                             ),
-      //                                           ),
-      //                                         ],
-      //                                       )
-      //                                     : SizedBox(height: 30),
-      //                               ),
-      //                               const SizedBox(height: 8),
-      //                               Obx(
-      //                                 () => Container(
-      //                                   padding: const EdgeInsets.symmetric(horizontal: 5),
-      //                                   height: 45,
-      //                                   decoration: BoxDecoration(
-      //                                     color: Colors.white,
-      //                                     border: Border(top: BorderSide(color: Colors.grey.shade200)),
-      //                                   ),
-      //                                   child: Row(
-      //                                     children: [
-      //                                       IconButton(
-      //                                         onPressed: () {
-      //                                           if (entryType.value == 'text') {
-      //                                             entryType.value = null;
-      //                                           } else {
-      //                                             entryType.value = 'text';
-      //                                             double bottomPosition = _scrollController.position.maxScrollExtent;
-      //                                             _scrollController.animateTo(bottomPosition < 0 ? 0 : bottomPosition, duration: const Duration(seconds: 1), curve: Curves.easeInOut);
-      //                                             if (!_replyFocusNode.hasFocus) _replyFocusNode.requestFocus();
-      //                                           }
-      //                                         },
-      //                                         icon: const Icon(Icons.text_fields, size: 20),
-      //                                         color: entryType.value == 'text' ? Colors.blue : Colors.black54,
-      //                                       ),
-      //                                       IconButton(
-      //                                         onPressed: entryType.value == 'text'
-      //                                             ? null
-      //                                             : () async {
-      //                                                 entryType.value = 'image';
-      //                                                 var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
-      //                                                 if (getImage == null) return;
-      //                                                 contentImage.value = getImage;
-      //                                                 await saveContent();
-      //                                               },
-      //                                         icon: const Icon(Icons.image, size: 20),
-      //                                         color: entryType.value == 'text' ? Colors.grey : Colors.black54,
-      //                                       ),
-      //                                       IconButton(
-      //                                         onPressed: entryType.value == 'text'
-      //                                             ? null
-      //                                             : () async {
-      //                                                 entryType.value = 'image';
-      //                                                 var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
-      //                                                 if (getImage == null) return;
-      //                                                 contentImage.value = getImage;
-      //                                                 await saveContent();
-      //                                               },
-      //                                         icon: const Icon(Icons.camera_alt, size: 20),
-      //                                         color: entryType.value == 'text' ? Colors.grey : Colors.black54,
-      //                                       ),
-      //                                       if (entryType.value == 'text') ...[
-      //                                         const VerticalDivider(endIndent: 10, indent: 10),
-      //                                         Spacer(),
-      //                                         IconButton(
-      //                                           onPressed: () => entryType.value = null,
-      //                                           icon: const Icon(Icons.cancel, color: Colors.grey, size: 20),
-      //                                         ),
-      //                                         IconButton(
-      //                                           onPressed: () => saveContent(),
-      //                                           icon: const Icon(Icons.check, color: Colors.blue, size: 20),
-      //                                         ),
-      //                                       ],
-      //                                       if (entryType.value == null) ...[
-      //                                         const Spacer(),
-      //                                         if (isEditing.value)
-      //                                           ElevatedButton(
-      //                                             onPressed: contents.isEmpty ? null : _submitReply,
-      //                                             style: ElevatedButton.styleFrom(
-      //                                               backgroundColor: Colors.blue[600],
-      //                                               foregroundColor: Colors.white,
-      //                                               elevation: 0,
-      //                                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      //                                             ),
-      //                                             child: Text(tr('update'), style: const TextStyle(fontSize: 14)),
-      //                                           ),
-      //                                         if (isEditing.value) ...[
-      //                                           const SizedBox(width: 8),
-      //                                           ElevatedButton(
-      //                                             onPressed: clearEditState,
-      //                                             style: ElevatedButton.styleFrom(
-      //                                               backgroundColor: Colors.grey[400],
-      //                                               foregroundColor: Colors.white,
-      //                                               elevation: 0,
-      //                                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      //                                             ),
-      //                                             child: Text(tr('cancel'), style: const TextStyle(fontSize: 14)),
-      //                                           ),
-      //                                         ],
-      //                                         if (!isEditing.value)
-      //                                           ElevatedButton(
-      //                                             onPressed: contents.isEmpty ? null : _submitReply,
-      //                                             style: ElevatedButton.styleFrom(
-      //                                               backgroundColor: Colors.blue[600],
-      //                                               foregroundColor: Colors.white,
-      //                                               elevation: 0,
-      //                                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      //                                             ),
-      //                                             child: Text(tr('submit'), style: const TextStyle(fontSize: 14)),
-      //                                           ),
-      //                                       ],
-      //                                     ],
-      //                                   ),
-      //                                 ),
-      //                               ),
-      //                             ],
-      //                           ),
-      //                         ),
-      //                       ),
-      //                       const SizedBox(height: 20),
-      //                     ],
-      //                     // Add sidebar content for mobile view below the answer form
-      //                     if (ResponsiveBuilder.isMobile(context)) ...[_buildSidebarContent(), const SizedBox(height: 20)],
-      //                   ],
-      //                 ),
-      //               ),
       //               // Sidebar for desktop view
       //               if (ResponsiveBuilder.isDesktop(context)) ...[const SizedBox(width: 25), SizedBox(width: 300, child: _buildSidebarContent())],
       //             ],
@@ -981,6 +719,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                       ],
                     );
                   }),
+                  if (!post.isLocked) textArea(),
                 ],
               ),
             ),
@@ -1026,6 +765,244 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
     final dateTime = timestamp.toDate();
     final formatter = DateFormat('MMM d, yyyy \'at\' HH:mm');
     return formatter.format(dateTime);
+  }
+
+  Widget textArea() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 16),
+        Obx(() => Text(isEditing.value ? AppHelper.translate('edit_your_answer').toSentenceCase() : AppHelper.translate('your_answer').toSentenceCase(), style: body.copyWith(fontSize: 15, fontWeight: FontWeight.bold))),
+        const SizedBox(height: 8),
+        Card(
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), width: 1),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                Obx(
+                  () => ReorderableListView(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: contents
+                        .asMap()
+                        .entries
+                        .map(
+                          (entry) => Stack(
+                            key: ValueKey(entry.value),
+                            alignment: Alignment.topLeft,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.fromLTRB(35, 10, 10, 10),
+                                decoration: BoxDecoration(
+                                  border: Border(bottom: BorderSide(color: Colors.grey.shade100)),
+                                ),
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    if (entry.value['type'] == 'text') {
+                                      return CustomContentWidget(data: entry.value, fontSize: 13);
+                                    }
+                                    if (entry.value['type'] == 'image') {
+                                      return ImageWidget(imageUrl: entry.value['content'] ?? '', width: 150, height: 200, borderRadius: 5);
+                                    }
+                                    return const SizedBox();
+                                  },
+                                ),
+                              ),
+                              IconButton(onPressed: () => contents.removeAt(entry.key), icon: const Icon(Icons.cancel), color: Colors.black),
+                            ],
+                          ),
+                        )
+                        .toList(),
+                    onReorder: (oldIndex, newIndex) {
+                      if (newIndex > oldIndex) newIndex--;
+                      final item = contents.removeAt(oldIndex);
+                      contents.insert(newIndex, item);
+                    },
+                  ),
+                ),
+                Obx(
+                  () => entryType.value == 'text'
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            quill.QuillEditor(
+                              controller: _replyController,
+                              focusNode: _replyFocusNode,
+                              config: quill.QuillEditorConfig(
+                                autoFocus: true,
+                                padding: EdgeInsets.all(8),
+                                enableSelectionToolbar: true,
+                                maxHeight: 200,
+                                placeholder: 'Type your answer here...',
+                                customStyles: quill.DefaultStyles(
+                                  paragraph: quill.DefaultTextBlockStyle(
+                                    Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, letterSpacing: 0.1),
+                                    quill.HorizontalSpacing(0, 0),
+                                    quill.VerticalSpacing(8, 0),
+                                    quill.VerticalSpacing(0, 0),
+                                    null,
+                                  ),
+                                  placeHolder: quill.DefaultTextBlockStyle(
+                                    Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, letterSpacing: 0.1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                                    quill.HorizontalSpacing(0, 0),
+                                    quill.VerticalSpacing(8, 0),
+                                    quill.VerticalSpacing(0, 0),
+                                    null,
+                                  ),
+                                  italic: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, letterSpacing: 0.1, fontStyle: FontStyle.italic),
+                                  lists: quill.DefaultListBlockStyle(
+                                    Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, letterSpacing: 0.1),
+                                    quill.HorizontalSpacing(0, 0),
+                                    quill.VerticalSpacing(8, 0),
+                                    quill.VerticalSpacing(0, 4),
+                                    null,
+                                    null,
+                                    numberPointWidthBuilder: quill.TextBlockUtils.defaultNumberPointWidthBuilder,
+                                  ),
+                                ),
+                              ),
+                              scrollController: ScrollController(),
+                            ),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: quill.QuillSimpleToolbar(
+                                controller: _replyController,
+                                config: const quill.QuillSimpleToolbarConfig(
+                                  showFontFamily: false,
+                                  showFontSize: false,
+                                  showBackgroundColorButton: false,
+                                  showSearchButton: false,
+                                  showRedo: false,
+                                  showUndo: false,
+                                  showClipboardCopy: false,
+                                  showClipboardCut: false,
+                                  showClipboardPaste: false,
+                                  showAlignmentButtons: true,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : SizedBox(height: 30),
+                ),
+                const SizedBox(height: 8),
+                Obx(
+                  () => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    height: 45,
+                    decoration: BoxDecoration(
+                      //color: Theme.of(context).cardColor,
+                      border: Border(top: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4))),
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: () {
+                            if (entryType.value == 'text') {
+                              entryType.value = null;
+                            } else {
+                              entryType.value = 'text';
+                              double bottomPosition = _scrollController.position.maxScrollExtent;
+                              _scrollController.animateTo(bottomPosition < 0 ? 0 : bottomPosition, duration: const Duration(seconds: 1), curve: Curves.easeInOut);
+                              if (!_replyFocusNode.hasFocus) _replyFocusNode.requestFocus();
+                            }
+                          },
+                          icon: const Icon(Icons.text_fields, size: 20),
+                          color: entryType.value == 'text' ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface,
+                        ),
+                        IconButton(
+                          onPressed: entryType.value == 'text'
+                              ? null
+                              : () async {
+                                  entryType.value = 'image';
+                                  var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
+                                  if (getImage == null) return;
+                                  contentImage.value = getImage;
+                                  await saveContent();
+                                },
+                          icon: const Icon(Icons.image, size: 20),
+                          color: entryType.value == 'text' ? Theme.of(context).colorScheme.onSurface.withOpacity(0.4) : Theme.of(context).colorScheme.onSurface,
+                        ),
+                        IconButton(
+                          onPressed: entryType.value == 'text'
+                              ? null
+                              : () async {
+                                  entryType.value = 'image';
+                                  var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
+                                  if (getImage == null) return;
+                                  contentImage.value = getImage;
+                                  await saveContent();
+                                },
+                          icon: const Icon(Icons.camera_alt, size: 20),
+                          color: entryType.value == 'text' ? Theme.of(context).colorScheme.onSurface.withOpacity(0.4) : Theme.of(context).colorScheme.onSurface,
+                        ),
+                        if (entryType.value == 'text') ...[
+                          const VerticalDivider(endIndent: 10, indent: 10),
+                          Spacer(),
+                          IconButton(
+                            onPressed: () => entryType.value = null,
+                            icon: Icon(Icons.cancel, color: Theme.of(context).colorScheme.onSurface, size: 20),
+                          ),
+                          IconButton(
+                            onPressed: () => saveContent(),
+                            icon: Icon(Icons.check, color: Theme.of(context).colorScheme.primary, size: 20),
+                          ),
+                        ],
+                        if (entryType.value == null) ...[
+                          const Spacer(),
+                          if (isEditing.value)
+                            ElevatedButton(
+                              onPressed: contents.isEmpty ? null : _submitReply,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Theme.of(context).colorScheme.primary,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                              child: Text(AppHelper.translate('update').toSentenceCase(), style: const TextStyle(fontSize: 13)),
+                            ),
+                          if (isEditing.value) ...[
+                            const SizedBox(width: 8),
+                            ElevatedButton(
+                              onPressed: clearEditState,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.grey[400],
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                              child: Text(AppHelper.translate('cancel').toSentenceCase(), style: const TextStyle(fontSize: 13)),
+                            ),
+                          ],
+                          if (!isEditing.value)
+                            ElevatedButton(
+                              onPressed: contents.isEmpty ? null : _submitReply,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Theme.of(context).colorScheme.primary,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                              child: Text(tr('submit'), style: const TextStyle(fontSize: 13)),
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+      ],
+    );
   }
 
   ButtonStyle textButtonStyle() => TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size(50, 20), tapTargetSize: MaterialTapTargetSize.shrinkWrap, alignment: Alignment.center);

@@ -1,16 +1,19 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:device_preview/device_preview.dart';
 import 'package:dynamic_path_url_strategy/dynamic_path_url_strategy.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_quill/flutter_quill.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/school_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'config/language/language.dart';
 import 'controller/global_controller.dart';
 import 'controller/theme_controller.dart';
 import 'reference/firebase_default_platform.dart';
@@ -18,6 +21,7 @@ import 'reference/firebase_default_platform.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   setPathUrlStrategy();
+  await EasyLocalization.ensureInitialized();
 
   //Firebase Setting
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
@@ -38,8 +42,20 @@ void main() async {
   runApp(
     DevicePreview(
       enabled: !kReleaseMode,
-      builder: (context) => MyApp(), // Wrap your app
+      builder: (context) => EasyLocalization(
+        supportedLocales: Language.supportedLocales(),
+        saveLocale: true,
+        path: 'assets/languages',
+        useFallbackTranslations: true,
+        fallbackLocale: const Locale('en'),
+        child: const MyApp(),
+      ), // Wrap your app
     ),
+
+    // DevicePreview(
+    //   enabled: !kReleaseMode,
+    //   builder: (context) => MyApp(), // Wrap your app
+    // ),
   );
 }
 
@@ -52,6 +68,7 @@ class MyApp extends StatelessWidget {
       final themeController = Get.find<ThemeController>();
       return MaterialApp.router(
         debugShowCheckedModeBanner: false,
+        localizationsDelegates: [FlutterQuillLocalizations.delegate, ...context.localizationDelegates],
         theme: themeController.theme, // Reactive theme
         routerConfig: AppRoutes.router,
       );

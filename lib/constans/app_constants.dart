@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 const kBorderRadius = 15.0;
 const kSpacing = 10.0;
-const desktopContentPadding = 250.0;
+const desktopContentPadding = 220.0;
 
 const kFontColorPallets = [
   Color.fromRGBO(255, 255, 255, 1),

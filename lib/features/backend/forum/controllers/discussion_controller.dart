@@ -1,6 +1,5 @@
 import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -135,7 +134,11 @@ class DiscussionController extends GetxController {
     }
   }
 
-  Future<void> fetchRelatedPosts(String currentPostId, List<String> tags) async {
+  Future<void> fetchRelatedPosts(String currentPostId, List<String> tags, {BuildContext? context}) async {
+    if (context != null && context.mounted && relatedPosts.isEmpty) {
+      AppSnackbar.warning(context, AppHelper.translate('fetching_related_posts').toSentenceCase());
+    }
+
     relatedPosts.clear();
 
     try {
@@ -166,10 +169,17 @@ class DiscussionController extends GetxController {
     } catch (e) {
       debugPrint('Error fetching related posts: $e');
       relatedPosts.clear();
+      if (context != null && context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('failed_to_fetch_related_posts').toSentenceCase());
+      }
     }
   }
 
-  Future<void> fetchPopularTags() async {
+  Future<void> fetchPopularTags({BuildContext? context}) async {
+    if (context != null && context.mounted && popularTags.isEmpty) {
+      AppSnackbar.warning(context, AppHelper.translate('fetching_popular_tags').toSentenceCase());
+    }
+
     popularTags.clear();
     DateTime now = DateTime.now();
     int dayOfYear = now.difference(DateTime(now.year, 1, 1)).inDays + 1;
@@ -249,6 +259,9 @@ class DiscussionController extends GetxController {
     } catch (e) {
       debugPrint('Error fetching popular tags: $e');
       popularTags.clear();
+      if (context != null && context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('failed_to_fetch_popular_tags').toSentenceCase());
+      }
     }
   }
 
@@ -317,28 +330,20 @@ class DiscussionController extends GetxController {
         post.value = post.value!.copyWith(views: (post.value!.views ?? 0) - 1);
       }
       _viewTimestamps.remove(viewKey);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('failed_to_increment_views')),
-          backgroundColor: Colors.red,
-          action: SnackBarAction(
-            label: tr('retry'),
-            textColor: Colors.white,
-            onPressed: () => incrementPostViews(postId, context, hasEngaged),
-          ),
-        ),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(
+          context,
+          AppHelper.translate('failed_to_increment_views').toSentenceCase(),
+        );
+      }
     }
   }
 
   Future<void> votePost(String postId, String voteType, BuildContext context) async {
     if (userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('please_login_to_vote')),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('please_login_to_vote').toSentenceCase());
+      }
       return;
     }
 
@@ -402,17 +407,12 @@ class DiscussionController extends GetxController {
         );
       }
       userVotes[postId] = currentVote ?? '';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('failed_to_vote')),
-          backgroundColor: Colors.red,
-          action: SnackBarAction(
-            label: tr('retry'),
-            textColor: Colors.white,
-            onPressed: () => votePost(postId, voteType, context),
-          ),
-        ),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(
+          context,
+          AppHelper.translate('failed_to_vote').toSentenceCase(),
+        );
+      }
     } finally {
       isVoting.value = false;
     }
@@ -420,7 +420,9 @@ class DiscussionController extends GetxController {
 
   Future<void> togglePostBookmark(String postId, bool isBookmarked, BuildContext context) async {
     if (userId == null) {
-      AppSnackbar.show(context, title: AppHelper.translate('login_required').toSentenceCase(), message: AppHelper.translate('please_login_to_bookmark').toSentenceCase(), type: ContentType.failure);
+      if (context.mounted) {
+        AppSnackbar.show(context, title: AppHelper.translate('login_required').toSentenceCase(), message: AppHelper.translate('please_login_to_bookmark').toSentenceCase(), type: ContentType.failure);
+      }
       return;
     }
 
@@ -476,18 +478,12 @@ class DiscussionController extends GetxController {
         userBookmarks.add(postId);
       }
 
-      //userBookmarks[postId] = isBookmarked;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('failed_to_toggle_bookmark')),
-          backgroundColor: Colors.red,
-          action: SnackBarAction(
-            label: tr('retry'),
-            textColor: Colors.white,
-            onPressed: () => togglePostBookmark(postId, isBookmarked, context),
-          ),
-        ),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(
+          context,
+          AppHelper.translate('failed_to_toggle_bookmark').toSentenceCase(),
+        );
+      }
     } finally {
       isBookmarking.value = false;
     }
@@ -514,18 +510,17 @@ class DiscussionController extends GetxController {
       }, SetOptions(merge: true));
     } catch (e) {
       debugPrint('Error updating watched tags: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('failed_to_update_watched_tags')),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('failed_to_update_watched_tags').toSentenceCase());
+      }
     }
   }
 
   Future<void> toggleLockPost(String postId, bool isLocked, BuildContext context) async {
     if (userId == null) {
-      AppSnackbar.error(context, AppHelper.translate('please_login_to_lock').toSentenceCase());
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('please_login_to_lock').toSentenceCase());
+      }
       return;
     }
 
@@ -536,7 +531,9 @@ class DiscussionController extends GetxController {
     if (!isAuthorized) {
       if (topic.value == null || post.value?.topicId == null) {
         debugPrint('No topic data available for post $postId');
-        AppSnackbar.error(context, AppHelper.translate('no_topic_associated').toSentenceCase());
+        if (context.mounted) {
+          AppSnackbar.error(context, AppHelper.translate('no_topic_associated').toSentenceCase());
+        }
         return;
       }
 
@@ -546,7 +543,9 @@ class DiscussionController extends GetxController {
 
     if (!isAuthorized) {
       debugPrint('User $userId not authorized to lock post $postId: role=$userRole');
-      AppSnackbar.error(context, AppHelper.translate('not_authorized_to_lock').toSentenceCase());
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('not_authorized_to_lock').toSentenceCase());
+      }
       return;
     }
 
@@ -568,7 +567,9 @@ class DiscussionController extends GetxController {
         SetOptions(merge: true),
       );
 
-      if (context.mounted) AppSnackbar.success(context, AppHelper.translate(isLocked ? 'post_locked' : 'post_unlocked').toSentenceCase());
+      if (context.mounted) {
+        AppSnackbar.success(context, AppHelper.translate(isLocked ? 'post_locked' : 'post_unlocked').toSentenceCase());
+      }
     } catch (e, stackTrace) {
       debugPrint('Error toggling lock status for post $postId: $e\nStack trace: $stackTrace');
       // Revert optimistic update
@@ -576,7 +577,7 @@ class DiscussionController extends GetxController {
         post.value = post.value!.copyWith(isLocked: !isLocked);
       }
       if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate('not_authorized_to_lock').toSentenceCase());
+        AppSnackbar.error(context, AppHelper.translate('failed_to_toggle_lock').toSentenceCase());
       }
     }
   }

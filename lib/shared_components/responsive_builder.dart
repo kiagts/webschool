@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 class ResponsiveBuilder extends StatelessWidget {
   const ResponsiveBuilder({
     required this.mobileBuilder,
-    required this.tabletBuilder,
+    this.tabletBuilder,
     required this.desktopBuilder,
     super.key,
   });
@@ -17,7 +17,7 @@ class ResponsiveBuilder extends StatelessWidget {
   final Widget Function(
     BuildContext context,
     BoxConstraints constraints,
-  )
+  )?
   tabletBuilder;
 
   final Widget Function(
@@ -39,7 +39,7 @@ class ResponsiveBuilder extends StatelessWidget {
         if (constraints.maxWidth >= 1250) {
           return desktopBuilder(context, constraints);
         } else if (constraints.maxWidth >= 650) {
-          return tabletBuilder(context, constraints);
+          return tabletBuilder != null ? tabletBuilder!(context, constraints) : mobileBuilder(context, constraints);
         } else {
           return mobileBuilder(context, constraints);
         }

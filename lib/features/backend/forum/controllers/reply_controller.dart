@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -8,7 +7,10 @@ import 'package:skulhub/models/forum/forum_post_model.dart';
 import 'package:skulhub/models/forum/forum_topic_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/user_service.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import 'discussion_controller.dart';
 
@@ -111,7 +113,7 @@ class ReplyController extends GetxController {
       // Fetch authors for the replies
       final authorIdsToFetch = replies.map((reply) => reply.authorId).toSet().toList(); // Get unique author IDs
 
-      print('comment author ID ${authorIdsToFetch}');
+      print('comment author ID $authorIdsToFetch');
       if (authorIdsToFetch.isNotEmpty) {
         final newAuthorIds = authorIdsToFetch.where((id) => !authors.containsKey(id)).toList();
         if (newAuthorIds.isNotEmpty) {
@@ -166,9 +168,9 @@ class ReplyController extends GetxController {
 
   Future<void> submitReply({required String postId, required List<Map<String, dynamic>> replyBody, required BuildContext context}) async {
     if (userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('please_login_to_reply')), backgroundColor: Colors.red),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('please_login_to_reply').toSentenceCase());
+      }
       return;
     }
 
@@ -190,22 +192,22 @@ class ReplyController extends GetxController {
 
       dbRefs.forumPostsRef.doc(postId).set({'replies': FieldValue.increment(1)}, SetOptions(merge: true));
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('reply_submitted')), backgroundColor: Colors.green),
-      );
+      if (context.mounted) {
+        AppSnackbar.success(context, AppHelper.translate('reply_submitted').toSentenceCase());
+      }
     } catch (e) {
       debugPrint('Error submitting reply: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('failed_to_submit_reply')), backgroundColor: Colors.red),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('failed_to_submit_reply').toSentenceCase());
+      }
     }
   }
 
   Future<void> editReply({required String answerId, required String postId, required List<Map<String, dynamic>> replyBody, required BuildContext context}) async {
     if (userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('please_login_to_reply')), backgroundColor: Colors.red),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('please_login_to_reply').toSentenceCase());
+      }
       return;
     }
 
@@ -216,22 +218,22 @@ class ReplyController extends GetxController {
         'updated_at': Timestamp.now(),
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('reply_updated')), backgroundColor: Colors.green),
-      );
+      if (context.mounted) {
+        AppSnackbar.success(context, AppHelper.translate('reply_updated').toSentenceCase());
+      }
     } catch (e) {
       debugPrint('Error editing reply: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('failed_to_update_reply')), backgroundColor: Colors.red),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('failed_to_update_reply').toSentenceCase());
+      }
     }
   }
 
   Future<void> voteReply(String replyId, String voteType, String postId, BuildContext context) async {
     if (userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('please_login_to_vote')), backgroundColor: Colors.red),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('please_login_to_vote').toSentenceCase());
+      }
       return;
     }
 
@@ -271,17 +273,17 @@ class ReplyController extends GetxController {
       await fetchReplies(postId, page: currentPage.value, limit: 10);
     } catch (e) {
       debugPrint('Error voting on reply: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('failed_to_vote')), backgroundColor: Colors.red),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('failed_to_vote').toSentenceCase());
+      }
     }
   }
 
   Future<void> toggleAnswerBookmark(String replyId, bool isBookmarked, BuildContext context) async {
     if (userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('please_login_to_bookmark')), backgroundColor: Colors.red),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('please_login_to_bookmark').toSentenceCase());
+      }
       return;
     }
 
@@ -332,17 +334,12 @@ class ReplyController extends GetxController {
         replies[replies.indexOf(reply)] = reply.copyWith(bookmarks: currentBookmarks);
       }
       userAnswerBookmarks[replyId] = isBookmarked;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('failed_to_toggle_bookmark')),
-          backgroundColor: Colors.red,
-          action: SnackBarAction(
-            label: tr('retry'),
-            textColor: Colors.white,
-            onPressed: () => toggleAnswerBookmark(replyId, isBookmarked, context),
-          ),
-        ),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(
+          context,
+          AppHelper.translate('failed_to_toggle_bookmark').toSentenceCase(),
+        );
+      }
     } finally {
       isBookmarking.value = false;
     }
@@ -372,17 +369,14 @@ class ReplyController extends GetxController {
       await fetchReplies(postId, page: currentPage.value, limit: 10);
       await Get.find<DiscussionController>().fetchPost(postId);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(isAccepted ? tr('answer_accepted') : tr('answer_unaccepted')),
-          backgroundColor: Colors.green,
-        ),
-      );
+      if (context.mounted) {
+        AppSnackbar.success(context, AppHelper.translate(isAccepted ? 'answer_accepted' : 'answer_unaccepted').toSentenceCase());
+      }
     } catch (e) {
       debugPrint('Error toggling accept reply: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('failed_to_toggle_accept')), backgroundColor: Colors.red),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('failed_to_toggle_accept').toSentenceCase());
+      }
     }
   }
 
@@ -396,17 +390,14 @@ class ReplyController extends GetxController {
 
       await fetchReplies(postId, page: currentPage.value, limit: 10);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(isPinned ? tr('answer_pinned') : tr('answer_unpinned')),
-          backgroundColor: Colors.green,
-        ),
-      );
+      if (context.mounted) {
+        AppSnackbar.success(context, AppHelper.translate(isPinned ? 'answer_pinned' : 'answer_unpinned').toSentenceCase());
+      }
     } catch (e) {
       debugPrint('Error toggling pin answer: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('failed_to_toggle_pin')), backgroundColor: Colors.red),
-      );
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('failed_to_toggle_pin').toSentenceCase());
+      }
     }
   }
 

@@ -207,115 +207,6 @@ class _AnswerItemState extends State<AnswerItem> {
         ),
       ),
     );
-
-    // showDialog(
-    //   context: context,
-    //   builder: (context) {
-    //     return AlertDialog(
-    //       insetPadding: const EdgeInsets.all(16),
-    //       shape: RoundedRectangleBorder(
-    //         borderRadius: BorderRadius.circular(8),
-    //       ),
-    //       backgroundColor: Theme.of(context).cardColor,
-    //       surfaceTintColor: Theme.of(context).cardColor,
-    //       title: Text(
-    //         commentId == null ? tr('add_comment') : tr('edit_comment'),
-    //         style: Theme.of(context).textTheme.titleMedium?.copyWith(
-    //           fontWeight: FontWeight.bold,
-    //           color: Theme.of(context).colorScheme.onSurface,
-    //         ),
-    //       ),
-    //       content: SizedBox(
-    //         width: 400,
-    //         child: SingleChildScrollView(
-    //           child: FormBuilder(
-    //             key: _formKey,
-    //             child: FormBuilderTextField(
-    //               name: 'comment',
-    //               initialValue: existingComment,
-    //               decoration: InputDecoration(
-    //                 hintText: tr('enter_your_comment'),
-    //                 hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-    //                   color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.6),
-    //                 ),
-    //                 border: OutlineInputBorder(
-    //                   borderRadius: BorderRadius.circular(8),
-    //                   borderSide: BorderSide(
-    //                     color: Theme.of(context).colorScheme.outline,
-    //                   ),
-    //                 ),
-    //                 enabledBorder: OutlineInputBorder(
-    //                   borderRadius: BorderRadius.circular(8),
-    //                   borderSide: BorderSide(
-    //                     color: Theme.of(context).colorScheme.outline,
-    //                   ),
-    //                 ),
-    //                 focusedBorder: OutlineInputBorder(
-    //                   borderRadius: BorderRadius.circular(8),
-    //                   borderSide: BorderSide(
-    //                     color: Theme.of(context).colorScheme.primary,
-    //                     width: 2,
-    //                   ),
-    //                 ),
-    //                 filled: true,
-    //                 fillColor: Theme.of(context).colorScheme.surface,
-    //                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-    //               ),
-    //               maxLines: 5,
-    //               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-    //                 color: Theme.of(context).colorScheme.onSurface,
-    //               ),
-    //             ),
-    //           ),
-    //         ),
-    //       ),
-    //       actions: [
-    //         DynamicButton(
-    //           onTap: () => Navigator.pop(context),
-    //           backgroundColor: Theme.of(context).colorScheme.surface,
-    //           hoverColor: Theme.of(context).colorScheme.surfaceTint.withOpacity(0.1),
-    //           strokeColor: Theme.of(context).colorScheme.outline,
-    //           hoverStrokeColor: Theme.of(context).colorScheme.primary,
-    //           borderRadius: BorderRadius.circular(8),
-    //           builder: (isHovered) => Text(
-    //             tr('cancel'),
-    //             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-    //               color: isHovered ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
-    //             ),
-    //           ),
-    //         ),
-    //         DynamicButton(
-    //           onTap: () async {
-    //             final formState = _formKey.currentState;
-    //             if (formState != null && formState.saveAndValidate()) {
-    //               try {
-    //                 await commentController.submitComment(formState.value['comment'], commentId: commentId);
-    //                 if (commentId == null) {
-    //                   _listKey.currentState?.insertItem(0, duration: const Duration(milliseconds: 300));
-    //                 }
-    //                 AppSnackbar.success(context, commentId == null ? tr('comment_added') : tr('comment_updated'));
-    //                 Navigator.pop(context);
-    //               } catch (e) {
-    //                 AppSnackbar.error(context, tr('failed_to_submit_comment'));
-    //               }
-    //             }
-    //           },
-    //           backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-    //           hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-    //           strokeColor: Theme.of(context).colorScheme.primary,
-    //           hoverStrokeColor: Theme.of(context).colorScheme.primary,
-    //           borderRadius: BorderRadius.circular(8),
-    //           builder: (isHovered) => Text(
-    //             tr('save'),
-    //             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-    //               color: isHovered ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.primary,
-    //             ),
-    //           ),
-    //         ),
-    //       ],
-    //     );
-    //   },
-    // );
   }
 
   Widget _buildCommentItem(ForumCommentModel comment, int index, Animation<double> animation) {
@@ -488,8 +379,11 @@ class _AnswerItemState extends State<AnswerItem> {
                           TextButton.icon(
                             onPressed: widget.isPostLocked ? null : () => widget.onEdit(),
                             style: textButtonStyle(),
-                            label: Text(AppHelper.translate('edit').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
-                            icon: Icon(Icons.edit, color: Theme.of(context).colorScheme.onSurface),
+                            label: Text(AppHelper.translate('edit').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 13)),
+                            icon: Icon(
+                              Icons.edit,
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
                           ),
 
                         if (isAdminOrModerator) ...[
@@ -498,7 +392,7 @@ class _AnswerItemState extends State<AnswerItem> {
                             style: textButtonStyle(),
                             label: Text(
                               AppHelper.translate(widget.reply.isAccepted ? 'unaccept_answer' : 'accept_answer').toSentenceCase(),
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
                             ),
                           ),
                         ],
@@ -510,7 +404,7 @@ class _AnswerItemState extends State<AnswerItem> {
                         margin: EdgeInsets.only(top: 10),
                         constraints: BoxConstraints(maxWidth: 220, minWidth: 100),
                         padding: EdgeInsets.all(10),
-                        decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), borderRadius: BorderRadius.circular(5)),
+                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withOpacity(0.1), borderRadius: BorderRadius.circular(5)),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [

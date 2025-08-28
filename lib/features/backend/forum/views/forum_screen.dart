@@ -24,7 +24,7 @@ import 'package:skulhub/utils/helpers/task_helper.dart';
 import '../components/post_card.dart';
 import 'forum_bookmark_screen.dart';
 import 'post_form_screen.dart';
-import 'topics_screendart';
+import 'topics_screen.dart';
 
 class ForumScreen extends StatefulWidget {
   const ForumScreen({super.key});
@@ -130,7 +130,39 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
     ],
   );
 
-  Widget desktopBuilder(BuildContext context, BoxConstraints constrain) => Container();
+  Widget desktopBuilder(BuildContext context, BoxConstraints constrain) => CustomScrollView(
+    controller: _scrollController,
+    slivers: [
+      MobileSliverAppbar(),
+      SliverToBoxAdapter(child: buildHeader()),
+      SliverStickyHeader.builder(
+        builder: (context, state) {
+          return buildTabsAndFilter();
+        },
+        sliver: SliverToBoxAdapter(
+          child: _buildPostList(),
+        ),
+      ),
+      SliverToBoxAdapter(
+        child: Obx(
+          () => controller.totalPages > 1 && !controller.firstLoading.value
+              ? PaginationWidget(
+                  currentPage: controller.currentPage,
+                  totalPages: controller.totalPages,
+                  pageSize: controller.pageSize,
+                  isMobile: true,
+                  primary: Theme.of(context).colorScheme.primary,
+                  selectedSort: controller.selectedSort.value,
+                  onFetchPosts: ({required page, required sortBy}) {
+                    controller.fetchPosts(page: page);
+                  },
+                )
+              : SizedBox(),
+        ),
+      ),
+      SliverToBoxAdapter(child: SafeArea(top: false, child: SizedBox())),
+    ],
+  );
 
   Widget buildHeader() {
     return Container(

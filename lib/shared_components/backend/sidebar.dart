@@ -61,14 +61,14 @@ class Sidebar extends StatelessWidget {
       color: Theme.of(context).cardColor,
       height: double.infinity,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(10),
+        padding: EdgeInsets.zero,
         child: Column(
           children: [
             Padding(padding: const EdgeInsets.all(kSpacing), child: SidebarHeader()),
-            const Divider(thickness: 1),
+            Divider(thickness: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
             _buildNavItems(),
-            const Divider(thickness: 1),
-            _buildAdminMenu(),
+            Divider(thickness: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+            _buildAdminMenu(context),
             const SizedBox(height: kSpacing * 2),
             UpgradePremiumCard(
               backgroundColor: Theme.of(context).canvasColor.withOpacity(.4),
@@ -105,30 +105,33 @@ class Sidebar extends StatelessWidget {
     );
   }
 
-  Widget _buildAdminMenu() {
+  Widget _buildAdminMenu(BuildContext context) {
     return Obx(
       () => Column(
         children: [
           ListTile(
             leading: Icon(
-              EvaIcons.settings,
-              color: c.isAdminExpanded.value ? Get.theme.colorScheme.primary : null,
+              size: 22,
+              EvaIcons.settingsOutline,
+              color: c.isAdminExpanded.value ? Theme.of(context).colorScheme.primary : null,
             ),
             title: Text(
               "Admin",
               style: TextStyle(
-                color: c.isAdminExpanded.value ? Get.theme.colorScheme.primary : null,
-                fontWeight: FontWeight.w600,
+                fontSize: 14,
+                color: c.isAdminExpanded.value ? Theme.of(context).colorScheme.primary : null,
+                fontWeight: FontWeight.w500,
               ),
             ),
             trailing: Icon(
+              size: 20,
               c.isAdminExpanded.value ? EvaIcons.arrowIosDownward : EvaIcons.arrowIosForward,
             ),
             onTap: () => c.toggleAdmin(),
           ),
           if (c.isAdminExpanded.value)
             ListView.builder(
-              padding: EdgeInsets.zero,
+              padding: EdgeInsets.fromLTRB(20, 0, 0, 0),
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: adminItems.length,
@@ -204,7 +207,7 @@ class _NavButtonState extends State<_NavButton> {
     final textColor = Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: kSpacing / 2, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: kSpacing / 2, vertical: 2),
       child: InkWell(
         onTap: widget.onTap,
         onHover: (hovered) => setState(() => _isHovered = hovered),
@@ -221,7 +224,7 @@ class _NavButtonState extends State<_NavButton> {
             children: [
               Icon(
                 _isHovered || widget.isSelected ? widget.activeIcon : widget.icon,
-                size: 24,
+                size: 22,
                 color: _isHovered || widget.isSelected ? Theme.of(context).colorScheme.primary : textColor,
               ),
               const SizedBox(width: 12),
@@ -229,7 +232,7 @@ class _NavButtonState extends State<_NavButton> {
                 child: Text(
                   widget.label,
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: _isHovered || widget.isSelected ? Theme.of(context).colorScheme.primary : textColor,
                   ),

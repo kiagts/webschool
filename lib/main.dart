@@ -69,6 +69,8 @@ class MyApp extends StatelessWidget {
       return MaterialApp.router(
         debugShowCheckedModeBanner: false,
         localizationsDelegates: [FlutterQuillLocalizations.delegate, ...context.localizationDelegates],
+        supportedLocales: context.supportedLocales,
+        locale: context.locale,
         theme: themeController.theme, // Reactive theme
         routerConfig: AppRoutes.router,
       );

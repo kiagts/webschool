@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:get/get.dart';
@@ -10,29 +11,29 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 
 class CustomTextArea extends StatelessWidget {
-  final quill.QuillController replyController;
-  final FocusNode replyFocusNode;
+  final quill.QuillController quillController;
+  final FocusNode quillFocusNode;
   final RxList<Map<String, dynamic>> contents;
   final RxnString entryType;
   final Rxn<XFile> contentImage;
   final RxBool isEditing;
   final ScrollController scrollController;
   final Future<void> Function() saveContent;
-  final Future<void> Function() submitReply;
+  final Future<void> Function() submit;
   final VoidCallback clearEditState;
   final RxInt editingContentIndex; // New: Track the index of the content being edited
 
   const CustomTextArea({
     super.key,
-    required this.replyController,
-    required this.replyFocusNode,
+    required this.quillController,
+    required this.quillFocusNode,
     required this.contents,
     required this.entryType,
     required this.contentImage,
     required this.isEditing,
     required this.scrollController,
     required this.saveContent,
-    required this.submitReply,
+    required this.submit,
     required this.clearEditState,
     required this.editingContentIndex, // New: Add to constructor
   });
@@ -43,13 +44,13 @@ class CustomTextArea extends StatelessWidget {
       entryType.value = 'text';
       editingContentIndex.value = index;
       final jsonContent = jsonDecode(content['content']);
-      replyController.document = quill.Document.fromJson(jsonContent);
+      quillController.document = quill.Document.fromJson(jsonContent);
       scrollController.animateTo(
         scrollController.position.maxScrollExtent,
         duration: const Duration(seconds: 1),
         curve: Curves.easeInOut,
       );
-      replyFocusNode.requestFocus();
+      quillFocusNode.requestFocus();
     }
   }
 
@@ -69,16 +70,18 @@ class CustomTextArea extends StatelessWidget {
               () => ReorderableListView(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
+
                 children: contents
                     .asMap()
                     .entries
                     .map(
                       (entry) => Stack(
+                        clipBehavior: Clip.none,
                         key: ValueKey(entry.value),
-                        alignment: Alignment.topLeft,
+
                         children: [
                           Container(
-                            padding: const EdgeInsets.fromLTRB(35, 10, 10, 10),
+                            padding: const EdgeInsets.fromLTRB(10, 10, 10, 20),
                             decoration: BoxDecoration(
                               border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1))),
                             ),
@@ -94,20 +97,26 @@ class CustomTextArea extends StatelessWidget {
                               },
                             ),
                           ),
-                          Row(
-                            children: [
-                              if (entry.value['type'] == 'text') // New: Edit button for text content
+                          Positioned(
+                            top: -17,
+                            right: -17,
+                            child: Row(
+                              children: [
+                                if (entry.value['type'] == 'text') // New: Edit button for text content
+                                  IconButton(
+                                    onPressed: () => handleEditText(entry.key, entry.value),
+                                    icon: const Icon(Icons.edit, size: 20),
+                                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                                    visualDensity: VisualDensity(horizontal: -2),
+                                  ),
                                 IconButton(
-                                  onPressed: () => handleEditText(entry.key, entry.value),
-                                  icon: const Icon(Icons.edit, size: 20),
+                                  onPressed: () => contents.removeAt(entry.key),
+                                  icon: const Icon(Icons.cancel, size: 20),
                                   color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                                  visualDensity: VisualDensity(horizontal: -2),
                                 ),
-                              IconButton(
-                                onPressed: () => contents.removeAt(entry.key),
-                                icon: const Icon(Icons.cancel, size: 20),
-                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -126,8 +135,8 @@ class CustomTextArea extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         quill.QuillEditor(
-                          controller: replyController,
-                          focusNode: replyFocusNode,
+                          controller: quillController,
+                          focusNode: quillFocusNode,
                           config: quill.QuillEditorConfig(
                             autoFocus: true,
                             padding: const EdgeInsets.all(8),
@@ -174,7 +183,7 @@ class CustomTextArea extends StatelessWidget {
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: quill.QuillSimpleToolbar(
-                            controller: replyController,
+                            controller: quillController,
                             config: const quill.QuillSimpleToolbarConfig(
                               showFontFamily: false,
                               showFontSize: false,
@@ -217,7 +226,7 @@ class CustomTextArea extends StatelessWidget {
                             duration: const Duration(seconds: 1),
                             curve: Curves.easeInOut,
                           );
-                          if (!replyFocusNode.hasFocus) replyFocusNode.requestFocus();
+                          if (!quillFocusNode.hasFocus) quillFocusNode.requestFocus();
                         }
                       },
                       icon: const Icon(Icons.text_fields, size: 20),
@@ -256,7 +265,7 @@ class CustomTextArea extends StatelessWidget {
                         onPressed: () {
                           entryType.value = null;
                           editingContentIndex.value = -1; // Reset editing index
-                          replyController.document = quill.Document(); // Clear editor
+                          quillController.document = quill.Document(); // Clear editor
                         },
                         icon: Icon(Icons.cancel, color: Theme.of(context).colorScheme.onSurface, size: 20),
                       ),
@@ -268,19 +277,21 @@ class CustomTextArea extends StatelessWidget {
                     if (entryType.value == null) ...[
                       const Spacer(),
                       if (isEditing.value) ...[
+                        IconButton(onPressed: clearEditState, icon: Icon(Icons.cancel), color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                        // ElevatedButton(
+                        //   onPressed: clearEditState,
+                        //
+                        //   style: ElevatedButton.styleFrom(
+                        //     backgroundColor: Colors.grey[400],
+                        //     foregroundColor: Colors.white,
+                        //     elevation: 0,
+                        //     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        //   ),
+                        //   child: Text(AppHelper.translate('cancel').toSentenceCase(), style: const TextStyle(fontSize: 13)),
+                        // ),
+                        // const SizedBox(width: 8),
                         ElevatedButton(
-                          onPressed: clearEditState,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.grey[400],
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                          child: Text(AppHelper.translate('cancel').toSentenceCase(), style: const TextStyle(fontSize: 13)),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: contents.isEmpty ? null : submitReply,
+                          onPressed: contents.isEmpty ? null : submit,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
@@ -292,7 +303,7 @@ class CustomTextArea extends StatelessWidget {
                       ],
                       if (!isEditing.value)
                         ElevatedButton(
-                          onPressed: contents.isEmpty ? null : submitReply,
+                          onPressed: contents.isEmpty ? null : submit,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,

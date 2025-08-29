@@ -46,12 +46,21 @@ class BackendWrapper extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                width: 280,
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.only(topRight: Radius.circular(kBorderRadius), bottomRight: Radius.circular(kBorderRadius)),
-                  child: Sidebar(
-                    currentLocation: state.uri.toString(),
+                width: 300,
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(kBorderRadius),
+                    child: Sidebar(
+                      currentLocation: state.uri.toString(),
+                    ),
                   ),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 10, 10, 0),
+                  child: child,
                 ),
               ),
             ],

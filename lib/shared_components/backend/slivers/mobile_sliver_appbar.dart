@@ -38,19 +38,22 @@ class _MobileSliverAppbarState extends State<MobileSliverAppbar> {
         }),
         IconButton(onPressed: () {}, icon: const Icon(EvaIcons.bell)),
 
-        /// 🔹 Profile popup
+        /// 🔹 Profile menu using MenuAnchor
         Padding(
           padding: const EdgeInsets.all(8.0),
-          child: PopupMenuButton<int>(
-            tooltip: "Profile menu",
-            offset: const Offset(0, 50),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+          child: MenuAnchor(
+            style: MenuStyle(
+              shape: WidgetStateProperty.all(
+                RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
             ),
-            itemBuilder: (context) => [
+            menuChildren: [
               /// Header user info
-              PopupMenuItem<int>(
-                enabled: false,
+              Container(
+                padding: const EdgeInsets.all(8.0),
+                width: 200, // Set a fixed width to match PopupMenuButton's typical width
                 child: Obx(() {
                   final user = userController.userData.value;
                   return Row(
@@ -78,12 +81,20 @@ class _MobileSliverAppbarState extends State<MobileSliverAppbar> {
                   );
                 }),
               ),
-
-              const PopupMenuDivider(),
-
+              Divider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.2)), // Replaces PopupMenuDivider
               /// Logout button
-              PopupMenuItem<int>(
-                value: 1,
+              MenuItemButton(
+                onPressed: () {
+                  /// 🔹 Show confirmation dialog
+                  AppDialog.show(
+                    context: AppRoutes.rootNavigatorKey.currentContext!,
+                    title: "Confirm Logout",
+                    content: "Are you sure you want to logout?",
+                    cancelText: "Cancel",
+                    confirmText: "Logout",
+                    onConfirm: () => userController.logOut(),
+                  );
+                },
                 child: Row(
                   children: const [
                     Icon(EvaIcons.logOut, size: 18),
@@ -93,25 +104,29 @@ class _MobileSliverAppbarState extends State<MobileSliverAppbar> {
                 ),
               ),
             ],
-            onSelected: (value) {
-              if (value == 1) {
-                /// 🔹 Show confirmation dialog
-                AppDialog.show(
-                  context: AppRoutes.rootNavigatorKey.currentContext!,
-                  title: "Confirm Logout",
-                  content: "Are you sure you want to logout?",
-                  cancelText: "Cancel",
-                  confirmText: "Logout",
-                  onConfirm: () => userController.logOut(),
+            builder: (context, controller, child) {
+              return Obx(() {
+                final user = userController.userData.value;
+                return InkWell(
+                  hoverColor: Colors.transparent,
+                  splashColor: Colors.transparent,
+                  onTap: () {
+                    if (controller.isOpen) {
+                      controller.close();
+                    } else {
+                      controller.open();
+                    }
+                  },
+                  child: SizedBox(
+                    height: 30,
+                    width: 30,
+                    child: CircleAvatar(
+                      backgroundImage: user?.image != null ? NetworkImage(user!.image!) : const AssetImage(ImageRasterPath.avatar1) as ImageProvider,
+                    ),
+                  ),
                 );
-              }
+              });
             },
-            child: Obx(() {
-              final user = userController.userData.value;
-              return CircleAvatar(
-                backgroundImage: user?.image != null ? NetworkImage(user!.image!) : const AssetImage(ImageRasterPath.avatar1) as ImageProvider,
-              );
-            }),
           ),
         ),
       ],

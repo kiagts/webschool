@@ -5,7 +5,6 @@ import 'package:skulhub/features/backend/dashboard/admin/components/task_overvie
 import 'package:skulhub/shared_components/backend/slivers/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/project_card.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
-import 'package:staggered_grid_view/flutter_staggered_grid_view.dart';
 import '../../../../../constans/app_constants.dart';
 import '../../../../../constans/assets_path.dart';
 import '../../../../../shared_components/backend/widget/list_profil_image.dart';
@@ -127,20 +126,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       padding: const EdgeInsets.symmetric(horizontal: kSpacing),
       child: ActiveProjectCard(
         onPressedSeeAll: () {},
-        child: StaggeredGridView.countBuilder(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: EdgeInsets.zero,
-          crossAxisCount: crossAxisCount,
-          itemCount: data.length,
-          addAutomaticKeepAlives: false,
-          mainAxisSpacing: kSpacing,
-          crossAxisSpacing: kSpacing,
-          shrinkWrap: true,
-          itemBuilder: (context, index) {
-            return ProjectCard(data: data[index]);
-          },
-          staggeredTileBuilder: (int index) => StaggeredTile.fit(crossAxisCellCount),
-        ),
+        child: SizedBox(),
+        // child: StaggeredGridView.countBuilder(
+        //   physics: const NeverScrollableScrollPhysics(),
+        //   padding: EdgeInsets.zero,
+        //   crossAxisCount: crossAxisCount,
+        //   itemCount: data.length,
+        //   addAutomaticKeepAlives: false,
+        //   mainAxisSpacing: kSpacing,
+        //   crossAxisSpacing: kSpacing,
+        //   shrinkWrap: true,
+        //   itemBuilder: (context, index) {
+        //     return ProjectCard(data: data[index]);
+        //   },
+        //   staggeredTileBuilder: (int index) => StaggeredTile.fit(crossAxisCellCount),
+        // ),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:get/get.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:image_picker/image_picker.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/forum/forum_post_model.dart';
@@ -31,7 +32,7 @@ class PostFormController extends GetxController {
   final contentImage = Rxn<XFile>();
   final contents = RxList<Map<String, dynamic>>([]);
   final entryType = RxnString();
-
+  final editingContentIndex = RxInt(-1);
   final isLoading = RxBool(false);
   final savingContent = RxBool(false);
 
@@ -57,45 +58,34 @@ class PostFormController extends GetxController {
 
   Future<void> saveContent() async {
     if (savingContent.value) return;
-
     savingContent.value = true;
 
-    if (entryType.value == 'text') {
-      if (quillController.document.toPlainText().isEmpty) {
-        AppSnackbar.error(context, 'Text must not empty');
-        savingContent.value = false;
-        return;
+    if (entryType.value == 'text' && quillController.document.toPlainText().isNotEmpty) {
+      final newContent = {'type': 'text', 'content': AppHelper.jsonEncodeHelper(quillController.document.toDelta().toJson())};
+      if (editingContentIndex.value >= 0) {
+        // Update existing content
+        contents[editingContentIndex.value] = newContent;
+        editingContentIndex.value = -1; // Reset editing index
+      } else {
+        // Add new content
+        contents.add(newContent);
       }
-
-      contents.add({
-        'type': entryType.value,
-        'content': AppHelper.jsonEncodeHelper(
-          quillController.document.toDelta().toJson(),
-        ),
-      });
-
-      quillController.document = Document();
+      quillController.document = quill.Document();
       entryType.value = null;
-    } else if (entryType.value == 'image') {
-      if (contentImage.value == null) {
-        AppSnackbar.error(context, 'Image not selected');
-        savingContent.value = false;
-        return;
-      }
-
+    } else if (entryType.value == 'image' && contentImage.value != null) {
       try {
         final uploadTask = await StorageService.uploadFile(
-          path: 'forum/content_image/${DateTime.now().millisecondsSinceEpoch}',
+          path: 'forum/reply_image/${DateTime.now().millisecondsSinceEpoch}',
           file: contentImage.value!,
         );
         if (uploadTask == null) throw Exception('Upload failed');
-        String imageUrl = await uploadTask.ref.getDownloadURL();
-        contents.add({'type': 'image', 'content': imageUrl});
+        contents.add({'type': 'image', 'content': await uploadTask.ref.getDownloadURL()});
         contentImage.value = null;
         entryType.value = null;
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Error uploading image: $e');
+      }
     }
-
     savingContent.value = false;
   }
 
@@ -118,6 +108,8 @@ class PostFormController extends GetxController {
     }
 
     isLoading.value = true;
+
+    print('saveData');
 
     try {
       if (postId == null) {
@@ -228,6 +220,7 @@ class PostFormController extends GetxController {
     final oldTags = post.value!.tags;
 
     final updatedPost = post.value!
+      ..id = postId
       ..topicId = selectedTopicId.value!
       ..title = titleController.text
       ..body = contents
@@ -236,7 +229,7 @@ class PostFormController extends GetxController {
       ..updatedAt = Timestamp.now();
 
     await FirebaseFirestore.instance.runTransaction((transaction) async {
-      transaction.set(ref, updatedPost.toFirestore(), SetOptions(merge: true));
+      transaction.set(ref, updatedPost.toFirestore(add: false), SetOptions(merge: true));
 
       DateTime now = DateTime.now();
       String dailyId = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';

@@ -6,7 +6,6 @@ import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/controller/theme_controller.dart';
 import 'package:skulhub/shared_components/backend/task_card.dart';
 import 'package:skulhub/utils/helpers/task_helper.dart';
-import 'package:staggered_grid_view/flutter_staggered_grid_view.dart';
 
 class TaskOverview extends StatefulWidget {
   final Function(TaskType? task) onSelected;
@@ -109,18 +108,18 @@ class _TaskOverviewState extends State<TaskOverview> {
             );
           },
         ),
-        StaggeredGridView.countBuilder(
-          crossAxisCount: widget.crossAxisCount,
-          itemCount: getAllTask().length,
-          addAutomaticKeepAlives: false,
-          padding: const EdgeInsets.symmetric(horizontal: kSpacing),
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemBuilder: (context, index) {
-            return TaskCard(data: getAllTask()[index], onPressedMore: () {}, onPressedTask: () {}, onPressedContributors: () {}, onPressedComments: () {});
-          },
-          staggeredTileBuilder: (int index) => StaggeredTile.fit((index == 0) ? widget.crossAxisCount : widget.crossAxisCellCount),
-        ),
+        // StaggeredGridView.countBuilder(
+        //   crossAxisCount: widget.crossAxisCount,
+        //   itemCount: getAllTask().length,
+        //   addAutomaticKeepAlives: false,
+        //   padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+        //   shrinkWrap: true,
+        //   physics: const NeverScrollableScrollPhysics(),
+        //   itemBuilder: (context, index) {
+        //     return TaskCard(data: getAllTask()[index], onPressedMore: () {}, onPressedTask: () {}, onPressedContributors: () {}, onPressedComments: () {});
+        //   },
+        //   staggeredTileBuilder: (int index) => StaggeredTile.fit((index == 0) ? widget.crossAxisCount : widget.crossAxisCellCount),
+        // ),
       ],
     );
   }

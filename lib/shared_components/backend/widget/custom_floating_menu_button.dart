@@ -17,7 +17,7 @@ class CustomFloatingMenuButton extends StatelessWidget {
   final AnimationController animationController;
   final ValueNotifier<bool> isVisible;
   final List<FloatingMenuItem> items;
-  final EdgeInsets padding;
+  final EdgeInsets? padding;
   final IconData mainIcon;
   final Color? backgroundColor;
   final Color? activeBackgroundColor;
@@ -28,7 +28,7 @@ class CustomFloatingMenuButton extends StatelessWidget {
     required this.animationController,
     required this.isVisible,
     required this.items,
-    this.padding = const EdgeInsets.only(bottom: kBottomNavigationBarHeight + 40),
+    this.padding,
     this.mainIcon = Icons.add,
     this.backgroundColor,
     this.activeBackgroundColor,
@@ -40,7 +40,7 @@ class CustomFloatingMenuButton extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Padding(
-      padding: padding,
+      padding: padding ?? const EdgeInsets.only(bottom: kBottomNavigationBarHeight + 40),
       child: SlideTransition(
         position:
             Tween<Offset>(

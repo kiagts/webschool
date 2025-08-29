@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
@@ -371,10 +370,12 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                         children: [
                           buildContent(),
                           SizedBox(height: 30),
-                          relatedPost(),
-                          SizedBox(height: 30),
-                          popularTags(),
-                          SizedBox(height: 30),
+                          if (!discussionController.isLoadingPost.value) ...[
+                            relatedPost(),
+                            SizedBox(height: 30),
+                            popularTags(),
+                            SizedBox(height: 30),
+                          ],
                         ],
                       ),
                     );
@@ -737,15 +738,15 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
         ),
         const SizedBox(height: 8),
         CustomTextArea(
-          replyController: _replyController,
-          replyFocusNode: _replyFocusNode,
+          quillController: _replyController,
+          quillFocusNode: _replyFocusNode,
           contents: contents,
           entryType: entryType,
           contentImage: contentImage,
           isEditing: isEditing,
           scrollController: _scrollController,
           saveContent: saveContent,
-          submitReply: _submitReply,
+          submit: _submitReply,
           clearEditState: clearEditState,
           editingContentIndex: editingContentIndex, // Pass the new property
         ),

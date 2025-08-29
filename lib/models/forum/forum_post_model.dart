@@ -2,7 +2,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ForumPostModel {
-  final String? id;
+  String? id;
   String topicId;
   String authorId;
   String type;

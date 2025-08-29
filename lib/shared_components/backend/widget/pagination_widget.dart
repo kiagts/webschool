@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
@@ -42,7 +43,7 @@ class PaginationWidget extends StatelessWidget {
               children: [
                 Text(
                   AppHelper.translate('per_page').toSentenceCase(),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 13),
                 ),
                 const SizedBox(width: 8),
                 _buildPerPageSelector(context),
@@ -111,18 +112,26 @@ class PaginationWidget extends StatelessWidget {
   Widget _buildPageButton(int page, BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: GestureDetector(
+      child: InkWell(
+        splashColor: Colors.transparent,
+        hoverColor: Colors.transparent,
         onTap: () => onFetchPosts(sortBy: selectedSort, page: page),
         child: Container(
+          height: 34,
+          //width: 34,
+          alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          constraints: BoxConstraints(minWidth: 34),
           decoration: BoxDecoration(
             color: currentPage.value == page ? primary : Colors.transparent,
             border: Border.all(
-              color: currentPage.value == page ? primary : Colors.grey.shade300,
+              color: currentPage.value == page ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
             ),
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(kBorderRadius),
           ),
-          child: Text(page.toString(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: currentPage.value == page ? Colors.white : Theme.of(context).colorScheme.onSurface, fontSize: 13)),
+          child: FittedBox(
+            child: Text(page.toString(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: currentPage.value == page ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 13)),
+          ),
         ),
       ),
     );
@@ -143,14 +152,14 @@ class PaginationWidget extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey.shade300),
+          border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
           borderRadius: BorderRadius.circular(4),
         ),
         child: Row(
           children: [
-            Obx(() => Text(pageSize.value.toString(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13))),
+            Obx(() => Text(pageSize.value.toString(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)))),
             const SizedBox(width: 4),
-            const Icon(Icons.arrow_drop_down, size: 16, color: Colors.grey),
+            Icon(Icons.arrow_drop_down, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
           ],
         ),
       ),

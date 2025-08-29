@@ -1285,6 +1285,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.11.1"
+  material_tag_editor:
+    dependency: "direct main"
+    description:
+      name: material_tag_editor
+      sha256: "02582fad5f2f4e761ae089b1b63156827612bc720e1c229ca887f99c22ada0b9"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.2"
   meta:
     dependency: transitive
     description:
@@ -1754,14 +1762,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.12.1"
-  staggered_grid_view:
-    dependency: "direct main"
-    description:
-      name: staggered_grid_view
-      sha256: f8f5d5a6ca4bb07778fcbe556969ba79a16893fd97813260045a9c76a5ab9136
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.0.1"
   stream_channel:
     dependency: transitive
     description:
@@ -1810,14 +1810,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.7.4"
-  textfield_tags:
-    dependency: "direct main"
-    description:
-      name: textfield_tags
-      sha256: d1f2204114157a1296bb97c20d7f8c8c7fd036212812afb2e19de7bb34acc55b
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.0.1"
   timeago:
     dependency: "direct main"
     description:

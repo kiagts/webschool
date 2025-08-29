@@ -47,6 +47,8 @@ class ForumBookmarkController extends GetxController {
       }
       UserProfileModel userProfile = UserProfileModel.fromFirestore(userDoc);
 
+      print('bookmark ${userProfile.bookmarkedPosts}');
+
       // Combine bookmarked posts and answers
       List<String> bookmarkedPostIds = userProfile.bookmarkedPosts;
       List<String> bookmarkedAnswerIds = userProfile.bookmarkedAnswers;
@@ -86,6 +88,9 @@ class ForumBookmarkController extends GetxController {
         for (int i = 0; i < postIds.length; i += 10) {
           List<String> chunk = postIds.sublist(i, (i + 10).clamp(0, postIds.length));
           QuerySnapshot postDocs = await dbRefs.forumPostsRef.where('id', whereIn: chunk).get();
+          print(chunk);
+          print(postDocs.size);
+
           for (var doc in postDocs.docs) {
             ForumPostModel post = ForumPostModel.fromFirestore(doc);
             items.add({'type': 'post', 'data': post});

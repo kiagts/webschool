@@ -58,7 +58,11 @@ class Sidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Theme.of(context).cardColor,
+      decoration: BoxDecoration(
+        borderRadius: insideDrawer ? null : BorderRadius.circular(kBorderRadius),
+        color: Theme.of(context).cardColor,
+        border: insideDrawer ? null : Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+      ),
       height: double.infinity,
       child: SingleChildScrollView(
         padding: EdgeInsets.zero,

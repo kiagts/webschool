@@ -5,12 +5,15 @@ import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/navigation_service.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
 
 import 'package:skulhub/controller/school_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -57,7 +60,7 @@ class _LoginScreenState extends State<LoginScreen> {
           constraints: const BoxConstraints(maxWidth: 400),
           child: Card(
             elevation: 0,
-            color: Theme.of(context).cardColor.withOpacity(0.3),
+            color: Theme.of(context).cardColor,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -81,13 +84,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       FormBuilderTextField(
                         name: "email",
                         style: theme.textTheme.bodyMedium!,
-                        decoration: InputDecoration(
-                          labelText: "Email",
-                          labelStyle: theme.textTheme.bodyMedium!,
-                          prefixIcon: const Icon(Icons.email_outlined),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+
+                        decoration: AppDecoration.customInputDecoration(
+                          context,
+                          hintText: AppHelper.translate('email').toTitleCase(),
+                          prefixIcon: Icon(Icons.email_outlined, size: 20),
                         ),
                         validator: FormBuilderValidators.compose([
                           FormBuilderValidators.required(errorText: "Email required"),
@@ -101,18 +102,16 @@ class _LoginScreenState extends State<LoginScreen> {
                         name: "password",
                         obscureText: _obscure,
                         style: theme.textTheme.bodyMedium!,
-                        decoration: InputDecoration(
-                          labelText: "Password",
-                          labelStyle: theme.textTheme.bodyMedium!,
-                          prefixIcon: const Icon(Icons.lock_outline),
+
+                        decoration: AppDecoration.customInputDecoration(
+                          context,
+                          hintText: AppHelper.translate('password').toTitleCase(),
+                          prefixIcon: Icon(Icons.lock_outlined, size: 20),
                           suffixIcon: IconButton(
                             icon: Icon(
                               _obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                             ),
                             onPressed: () => setState(() => _obscure = !_obscure),
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
                           ),
                         ),
                         validator: FormBuilderValidators.compose([
@@ -208,27 +207,27 @@ class _LoginScreenState extends State<LoginScreen> {
       },
       desktopBuilder: (context, constraints) {
         return Scaffold(
-          body: Row(
-            children: [
-              // Kiri → Lottie
-              Expanded(
-                flex: 6,
-                child: Image.asset('assets/images/raster/login-image.png'),
+          body: Container(
+            decoration: const BoxDecoration(
+              image: DecorationImage(
+                image: AssetImage("assets/images/raster/login-bg1.jpeg"),
+                fit: BoxFit.cover,
               ),
-              // Kanan → Form login
-              Expanded(
-                flex: 4,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    image: DecorationImage(
-                      image: AssetImage("assets/images/raster/login-bg1.jpeg"),
-                      fit: BoxFit.cover,
-                    ),
-                  ),
+            ),
+            child: Row(
+              children: [
+                // Kiri → Lottie
+                Expanded(
+                  flex: 4,
+                  child: Image.asset('assets/images/raster/login-image.png'),
+                ),
+                // Kanan → Form login
+                Expanded(
+                  flex: 4,
                   child: _buildLoginForm(context),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

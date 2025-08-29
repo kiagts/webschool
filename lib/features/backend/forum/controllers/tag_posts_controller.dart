@@ -15,7 +15,7 @@ class TagPostsController extends GetxController {
   final isLoading = false.obs;
   final currentPage = 1.obs;
   final totalPages = 1.obs;
-  final pageSize = 1.obs; // Default page size
+  final pageSize = 15.obs; // Default page size
 
   TagPostsController({required this.tag});
 

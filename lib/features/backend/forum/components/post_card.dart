@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/forum/controllers/forum_controller.dart';
 import 'package:skulhub/models/forum/forum_post_model.dart';
@@ -14,6 +15,7 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
@@ -28,7 +30,6 @@ class PostCard extends StatefulWidget {
 }
 
 class _PostCardState extends State<PostCard> {
-  final ForumController forumController = Get.find<ForumController>();
   final UserController userController = Get.find<UserController>();
   String? get userId => userController.userData.value?.id;
 
@@ -90,6 +91,7 @@ class _PostCardState extends State<PostCard> {
             ),
 
           const SizedBox(height: 10),
+
           infoButton(),
           // Author info
           Padding(
@@ -98,10 +100,19 @@ class _PostCardState extends State<PostCard> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 if (widget.post.isLocked)
-                  Icon(
-                    Icons.lock,
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
-                    size: 20,
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.lock,
+                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
+                        size: 20,
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        AppHelper.translate('closed').toSentenceCase(),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3), fontWeight: FontWeight.w600),
+                      ),
+                    ],
                   )
                 else
                   SizedBox(),

@@ -25,7 +25,7 @@ class ForumController extends GetxController {
   final firstLoading = true.obs;
   final currentPage = 1.obs;
   final totalPages = 1.obs;
-  final pageSize = 10.obs;
+  final pageSize = 15.obs;
   final userVotes = RxMap<String, String>({});
   final filters = RxList<String>([]);
   final tagFilterType = 'my_tags'.obs;

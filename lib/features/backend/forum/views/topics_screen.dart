@@ -4,11 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/forum/forum_topic_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
@@ -45,174 +50,129 @@ class _TopicsScreenState extends State<TopicsScreen> {
           onPressed: () => AppRoutes.goBack(context: context),
           icon: Icon(EvaIcons.arrowBack),
         ),
-        centerTitle: false,
         title: Text(
-          tr('topics'),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
+          AppHelper.translate('topics').toTitleCase(),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             child: DynamicButton(
               onTap: () => _showAddEditDialog(),
               backgroundColor: Theme.of(context).colorScheme.primary,
-              hoverColor: Theme.of(context).colorScheme.primaryContainer,
-              strokeColor: Theme.of(context).colorScheme.primary,
-              borderRadius: BorderRadius.circular(4),
+              hoverColor: Theme.of(context).colorScheme.primary,
+              strokeColor: Colors.transparent,
+              borderRadius: BorderRadius.circular(kSpacing),
+              minimumSize: Size(20, 50),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              builder: (isHovered) => Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.add,
-                    size: 18,
-                    color: isHovered ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.onPrimary,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    tr('add_topic'),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontSize: 14,
-                      color: isHovered ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.onPrimary,
-                    ),
-                  ),
-                ],
-              ),
+              builder: (isHovered) => Icon(Icons.add, size: 18, color: Theme.of(context).colorScheme.onPrimary),
             ),
           ),
         ],
       ),
       body: Obx(() {
         if (controller.isLoading.value) {
-          return Center(
-            child: CircularProgressIndicator(
-              color: Theme.of(context).colorScheme.primary,
-            ),
-          );
+          return LoadingAnimationWidget();
         }
         if (controller.topics.isEmpty) {
           return Center(
             child: Text(
-              tr('no_topics_found'),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontSize: 16,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+              AppHelper.translate('no_topics_found').toSentenceCase(),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           );
         }
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 1200),
-              child: ListView.separated(
-                padding: const EdgeInsets.all(10),
-                itemCount: controller.topics.length,
-                separatorBuilder: (context, index) => Divider(
-                  height: 1,
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-                itemBuilder: (context, index) {
-                  final topic = controller.topics[index];
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    titleAlignment: ListTileTitleAlignment.top,
-                    leading: ImageWidget(
-                      imageUrl: topic.coverImage,
-                      width: 50,
-                      height: 50,
-                      borderRadius: 5,
-                    ),
-                    title: Text(
-                      topic.name,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 4),
-                        Text(
-                          topic.description,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontSize: 14,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            height: 1.2,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${tr('moderators')}: ${topic.moderatorIds.length}',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontSize: 14,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                    trailing: PopupMenuButton<String>(
-                      icon: Icon(
-                        Icons.more_vert,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                      onSelected: (value) {
-                        switch (value) {
-                          case 'edit':
-                            _showAddEditDialog(topic: topic);
-                            break;
-                          case 'assign_moderators':
-                            _showAssignModeratorsDialog(topic);
-                            break;
-                          case 'delete':
-                            _confirmDelete(topic);
-                            break;
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        PopupMenuItem<String>(
-                          value: 'edit',
-                          child: Text(
-                            tr('edit'),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
-                          ),
-                        ),
-                        PopupMenuItem<String>(
-                          value: 'assign_moderators',
-                          child: Text(
-                            tr('assign_moderators'),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
-                          ),
-                        ),
-                        PopupMenuItem<String>(
-                          value: 'delete',
-                          child: Text(
-                            tr('delete'),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+        return ListView.separated(
+          padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 0),
+          itemCount: controller.topics.length,
+          separatorBuilder: (context, index) => SizedBox(height: kSpacing),
+          itemBuilder: (context, index) {
+            final topic = controller.topics[index];
+            return ListTile(
+              //contentPadding: EdgeInsets.zero,
+              tileColor: Theme.of(context).cardColor,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kBorderRadius)),
+              titleAlignment: ListTileTitleAlignment.top,
+              leading: ImageWidget(
+                imageUrl: topic.coverImage,
+                width: 50,
+                height: 50,
+                borderRadius: 5,
               ),
-            ),
-          ),
+              title: Text(
+                topic.name,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 4),
+                  Text(
+                    topic.description,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${AppHelper.translate('moderators').toSentenceCase()}: ${topic.moderatorIds.length}',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              trailing: PopupMenuButton<String>(
+                icon: Icon(
+                  Icons.more_vert,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+                onSelected: (value) {
+                  switch (value) {
+                    case 'edit':
+                      _showAddEditDialog(topic: topic);
+                      break;
+                    case 'assign_moderators':
+                      _showAssignModeratorsDialog(topic);
+                      break;
+                    case 'delete':
+                      _confirmDelete(topic);
+                      break;
+                  }
+                },
+                itemBuilder: (context) => [
+                  PopupMenuItem<String>(
+                    value: 'edit',
+                    child: Text(
+                      tr('edit'),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'assign_moderators',
+                    child: Text(
+                      tr('assign_moderators'),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'delete',
+                    child: Text(
+                      tr('delete'),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
         );
       }),
     );
@@ -235,14 +195,11 @@ class _TopicsScreenState extends State<TopicsScreen> {
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: 500),
             child: Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(5),
-              ),
+              decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(kBorderRadius)),
               child: Obx(
                 () => SingleChildScrollView(
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(kSpacing),
                     child: FormBuilder(
                       key: formKey,
                       child: Column(
@@ -253,9 +210,9 @@ class _TopicsScreenState extends State<TopicsScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                isEdit ? tr('edit_topic') : tr('add_topic'),
+                                isEdit ? AppHelper.translate('edit_topic').toSentenceCase() : AppHelper.translate('add_topic').toSentenceCase(),
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  fontSize: 18,
+                                  fontSize: 16,
                                   fontWeight: FontWeight.bold,
                                   color: Theme.of(context).colorScheme.onSurface,
                                 ),
@@ -278,7 +235,11 @@ class _TopicsScreenState extends State<TopicsScreen> {
                                 context: context,
                                 builder: (context) => Container(
                                   padding: const EdgeInsets.all(16),
-                                  color: Theme.of(context).colorScheme.surface,
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context).cardColor,
+                                    borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+                                  ),
+
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -288,7 +249,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                                           color: Theme.of(context).colorScheme.onSurface,
                                         ),
                                         title: Text(
-                                          tr('take_photo'),
+                                          AppHelper.translate('camera').toSentenceCase(),
                                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                             color: Theme.of(context).colorScheme.onSurface,
                                           ),
@@ -311,7 +272,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                                           color: Theme.of(context).colorScheme.onSurface,
                                         ),
                                         title: Text(
-                                          tr('choose_from_gallery'),
+                                          AppHelper.translate('gallery').toSentenceCase(),
                                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                             color: Theme.of(context).colorScheme.onSurface,
                                           ),
@@ -338,28 +299,13 @@ class _TopicsScreenState extends State<TopicsScreen> {
                           FormBuilderTextField(
                             name: 'topic_name',
                             controller: nameController,
-                            decoration: InputDecoration(
-                              labelText: tr('topic_name'),
-                              hintText: tr('topic_name'),
-                              hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.6),
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide(color: Theme.of(context).colorScheme.outline),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide(color: Theme.of(context).colorScheme.outline),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2),
-                              ),
+                            decoration: AppDecoration.customInputDecoration(
+                              context,
+                              hintText: AppHelper.translate('topic_name').toSentenceCase(),
+                              labelText: AppHelper.translate('topic_name').toSentenceCase(),
                             ),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
+
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
                             validator: FormBuilderValidators.required(
                               errorText: tr('required'),
                             ),
@@ -368,64 +314,38 @@ class _TopicsScreenState extends State<TopicsScreen> {
                           FormBuilderTextField(
                             name: 'description',
                             controller: descriptionController,
-                            decoration: InputDecoration(
-                              labelText: tr('description'),
-                              hintText: tr('description'),
-                              hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.6),
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide(color: Theme.of(context).colorScheme.outline),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide(color: Theme.of(context).colorScheme.outline),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2),
-                              ),
+                            decoration: AppDecoration.customInputDecoration(
+                              context,
+                              hintText: AppHelper.translate('description').toSentenceCase(),
+                              labelText: AppHelper.translate('description').toSentenceCase(),
                             ),
-                            maxLines: 3,
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
+
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+
+                            maxLines: 4,
                           ),
                           const SizedBox(height: 16),
                           FormBuilderDropdown<String>(
                             name: 'status',
                             initialValue: status,
-                            decoration: InputDecoration(
-                              labelText: tr('status'),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide(color: Theme.of(context).colorScheme.outline),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide(color: Theme.of(context).colorScheme.outline),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2),
-                              ),
+                            decoration: AppDecoration.customInputDecoration(
+                              context,
+                              hintText: AppHelper.translate('status').toSentenceCase(),
+                              labelText: AppHelper.translate('status').toSentenceCase(),
                             ),
+
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
                             items: ['active', 'inactive'].map((value) {
                               return DropdownMenuItem<String>(
                                 value: value,
                                 child: Text(
                                   value.capitalizeFirst!,
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: Theme.of(context).colorScheme.onSurface,
-                                  ),
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
                                 ),
                               );
                             }).toList(),
                             onChanged: (value) {
-                              setState(() {
-                                status = value!;
-                              });
+                              setState(() => status = value!);
                             },
                           ),
                           const SizedBox(height: 16),
@@ -439,9 +359,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                                 borderRadius: BorderRadius.circular(4),
                                 builder: (isHovered) => Text(
                                   tr('cancel'),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: isHovered ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurface,
-                                  ),
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: isHovered ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurface, fontSize: 13),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -492,6 +410,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                                 builder: (isHovered) => Text(
                                   isEdit ? tr('update') : tr('add'),
                                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    fontSize: 13,
                                     color: isHovered ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.onPrimary,
                                   ),
                                 ),
@@ -522,13 +441,13 @@ class _TopicsScreenState extends State<TopicsScreen> {
         return AlertDialog(
           insetPadding: ResponsiveBuilder.isMobile(context) ? EdgeInsets.all(20) : null,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(kBorderRadius),
           ),
-          backgroundColor: Theme.of(context).colorScheme.surface,
+          backgroundColor: Theme.of(context).cardColor,
           title: Text(
-            tr('assign_moderators'),
+            AppHelper.translate('assign_moderators').toTitleCase(),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontSize: 16,
+              fontSize: 15,
               fontWeight: FontWeight.bold,
               color: Theme.of(context).colorScheme.onSurface,
             ),
@@ -543,32 +462,43 @@ class _TopicsScreenState extends State<TopicsScreen> {
                   FormBuilderTextField(
                     name: 'search_teachers',
                     controller: searchController,
-                    decoration: InputDecoration(
-                      labelText: tr('search_teachers'),
-                      hintText: tr('search_teachers'),
-                      hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.6),
-                      ),
+                    decoration: AppDecoration.customInputDecoration(
+                      context,
+                      hintText: AppHelper.translate('search_teachers').toSentenceCase(),
                       prefixIcon: Icon(
                         Icons.search,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: Theme.of(context).colorScheme.outline),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: Theme.of(context).colorScheme.outline),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2),
+                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                       ),
                     ),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
+
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+
+                    // decoration: InputDecoration(
+                    //   labelText: tr('search_teachers'),
+                    //   hintText: tr('search_teachers'),
+                    //   hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    //     color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.6),
+                    //   ),
+                    //   prefixIcon: Icon(
+                    //     Icons.search,
+                    //     color: Theme.of(context).colorScheme.onSurface,
+                    //   ),
+                    //   border: OutlineInputBorder(
+                    //     borderRadius: BorderRadius.circular(8),
+                    //     borderSide: BorderSide(color: Theme.of(context).colorScheme.outline),
+                    //   ),
+                    //   enabledBorder: OutlineInputBorder(
+                    //     borderRadius: BorderRadius.circular(8),
+                    //     borderSide: BorderSide(color: Theme.of(context).colorScheme.outline),
+                    //   ),
+                    //   focusedBorder: OutlineInputBorder(
+                    //     borderRadius: BorderRadius.circular(8),
+                    //     borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2),
+                    //   ),
+                    // ),
+                    // style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    //   color: Theme.of(context).colorScheme.onSurface,
+                    // ),
                     onChanged: (value) {
                       final query = value?.toLowerCase() ?? '';
                       filteredTeachers.value = controller.teachers.where((teacher) {

@@ -12,6 +12,7 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/forum/controllers/forum_controller.dart';
+import 'package:skulhub/features/backend/forum/views/my_post_screen.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/slivers/desktop_sliver_appbar.dart';
 import 'package:skulhub/shared_components/backend/slivers/mobile_sliver_appbar.dart';
@@ -252,24 +253,6 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
             ),
           ),
         ),
-        // SliverToBoxAdapter(
-        //   child: Obx(
-        //     () => controller.totalPages > 1 && !controller.firstLoading.value
-        //         ? PaginationWidget(
-        //             currentPage: controller.currentPage,
-        //             totalPages: controller.totalPages,
-        //             pageSize: controller.pageSize,
-        //             isMobile: true,
-        //             primary: Theme.of(context).colorScheme.primary,
-        //             selectedSort: controller.selectedSort.value,
-        //             onFetchPosts: ({required page, required sortBy}) {
-        //               controller.fetchPosts(page: page);
-        //             },
-        //           )
-        //         : SizedBox(),
-        //   ),
-        // ),
-        // SliverToBoxAdapter(child: SafeArea(top: false, child: SizedBox())),
       ],
     );
   }
@@ -332,12 +315,17 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
         FloatingMenuItem(
           icon: Icon(EvaIcons.paperPlaneOutline, color: theme.colorScheme.onSurface),
           label: floatingText(AppHelper.translate('my_posts')),
-          onTap: () => AppRoutes.pushGlobalScreen(child: const ForumBookmarkScreen()),
+          onTap: () => AppRoutes.pushGlobalScreen(child: const MyPostScreen()),
         ),
         FloatingMenuItem(
           icon: Icon(EvaIcons.bookmarkOutline, color: theme.colorScheme.onSurface),
           label: floatingText(AppHelper.translate('bookmark')),
           onTap: () => AppRoutes.pushGlobalScreen(child: const ForumBookmarkScreen()),
+        ),
+        FloatingMenuItem(
+          icon: Icon(EvaIcons.plus, color: theme.colorScheme.onSurface),
+          label: floatingText(AppHelper.translate('ask_question')),
+          onTap: () => AppRoutes.pushGlobalScreen(child: const PostFormScreen()),
         ),
       ],
     );
@@ -451,10 +439,8 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
             )
           : StaggeredGrid.count(
               crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
-
               mainAxisSpacing: kSpacing,
               crossAxisSpacing: kSpacing,
-
               children: controller.posts.map((post) {
                 UserModel? author = controller.authors[post.authorId];
                 return StaggeredGridTile.fit(
@@ -522,7 +508,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
         Text(AppHelper.translate('trending_tags').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
         Text(AppHelper.translate('today').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold)),
-
+        const SizedBox(height: 10),
         Obx(() {
           if (controller.dailyTags.isEmpty) {
             return Text(AppHelper.translate('no_tags_available').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13));
@@ -558,7 +544,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
         }),
         const SizedBox(height: 12),
         Text(AppHelper.translate('weekly').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold)),
-
+        const SizedBox(height: 10),
         Obx(() {
           if (controller.weeklyTags.isEmpty) {
             return Text(AppHelper.translate('no_tags_available').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13));
@@ -594,7 +580,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
         }),
         const SizedBox(height: 12),
         Text(AppHelper.translate('monthly').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold)),
-
+        const SizedBox(height: 10),
         Obx(() {
           if (controller.monthlyTags.isEmpty) {
             return Text(AppHelper.translate('no_tags_available').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13));

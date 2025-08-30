@@ -20,7 +20,7 @@ class ForumBookmarkController extends GetxController {
   final firstLoading = true.obs;
   final currentPage = 1.obs;
   final totalPages = 1.obs;
-  final pageSize = 10; // 10 items per page
+  final pageSize = RxInt(10); // 10 items per page
 
   @override
   void onReady() {
@@ -47,19 +47,17 @@ class ForumBookmarkController extends GetxController {
       }
       UserProfileModel userProfile = UserProfileModel.fromFirestore(userDoc);
 
-      print('bookmark ${userProfile.bookmarkedPosts}');
-
       // Combine bookmarked posts and answers
       List<String> bookmarkedPostIds = userProfile.bookmarkedPosts;
       List<String> bookmarkedAnswerIds = userProfile.bookmarkedAnswers;
 
       // Calculate pagination
       int totalItems = bookmarkedPostIds.length + bookmarkedAnswerIds.length;
-      totalPages.value = (totalItems / pageSize).ceil();
+      totalPages.value = (totalItems / pageSize.value).ceil();
 
       // Determine items for the current page
-      int startIndex = (page - 1) * pageSize;
-      int endIndex = startIndex + pageSize;
+      int startIndex = (page - 1) * pageSize.value;
+      int endIndex = startIndex + pageSize.value;
       List<String> pageItemIds = [];
       List<String> itemTypes = [];
 
@@ -87,9 +85,7 @@ class ForumBookmarkController extends GetxController {
       if (postIds.isNotEmpty) {
         for (int i = 0; i < postIds.length; i += 10) {
           List<String> chunk = postIds.sublist(i, (i + 10).clamp(0, postIds.length));
-          QuerySnapshot postDocs = await dbRefs.forumPostsRef.where('id', whereIn: chunk).get();
-          print(chunk);
-          print(postDocs.size);
+          QuerySnapshot postDocs = await dbRefs.forumPostsRef.where(FieldPath.documentId, whereIn: chunk).get();
 
           for (var doc in postDocs.docs) {
             ForumPostModel post = ForumPostModel.fromFirestore(doc);
@@ -105,7 +101,7 @@ class ForumBookmarkController extends GetxController {
       if (answerIds.isNotEmpty) {
         for (int i = 0; i < answerIds.length; i += 10) {
           List<String> chunk = answerIds.sublist(i, (i + 10).clamp(0, answerIds.length));
-          QuerySnapshot answerDocs = await dbRefs.forumAnswersRef.where('id', whereIn: chunk).get();
+          QuerySnapshot answerDocs = await dbRefs.forumAnswersRef.where(FieldPath.documentId, whereIn: chunk).get();
           for (var doc in answerDocs.docs) {
             ForumAnswerModel answer = ForumAnswerModel.fromFirestore(doc);
             items.add({'type': 'answer', 'data': answer});

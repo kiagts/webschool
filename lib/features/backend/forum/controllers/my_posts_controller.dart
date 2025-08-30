@@ -15,7 +15,7 @@ class MyPostsController extends GetxController {
   final isLoading = false.obs;
   final currentPage = 1.obs;
   final totalPages = 1.obs;
-  final pageSize = 15.obs; // Default page size, matching ForumPage options
+  final pageSize = 10.obs; // Default page size, matching ForumPage options
 
   @override
   void onInit() {

@@ -278,18 +278,7 @@ class CustomTextArea extends StatelessWidget {
                       const Spacer(),
                       if (isEditing.value) ...[
                         IconButton(onPressed: clearEditState, icon: Icon(Icons.cancel), color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                        // ElevatedButton(
-                        //   onPressed: clearEditState,
-                        //
-                        //   style: ElevatedButton.styleFrom(
-                        //     backgroundColor: Colors.grey[400],
-                        //     foregroundColor: Colors.white,
-                        //     elevation: 0,
-                        //     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        //   ),
-                        //   child: Text(AppHelper.translate('cancel').toSentenceCase(), style: const TextStyle(fontSize: 13)),
-                        // ),
-                        // const SizedBox(width: 8),
+
                         ElevatedButton(
                           onPressed: contents.isEmpty ? null : submit,
                           style: ElevatedButton.styleFrom(

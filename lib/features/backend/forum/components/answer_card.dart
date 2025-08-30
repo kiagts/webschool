@@ -9,6 +9,7 @@ import 'package:skulhub/models/forum/forum_post_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
 class AnswerCard extends StatelessWidget {
@@ -21,7 +22,6 @@ class AnswerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final userController = Get.find<UserController>();
-    String? userId = userController.userData.value?.id;
     int netVotes = answer.upvotes - answer.downvotes;
 
     Color primary = Theme.of(context).colorScheme.primary;
@@ -30,65 +30,67 @@ class AnswerCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 15),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(5),
-        border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(8),
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Votes column on the left
-          Container(
-            padding: const EdgeInsets.only(right: 10),
-            width: 80,
-            child: EasySeparatedColumn(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              separatorBuilder: (context, index) => SizedBox(height: 12),
-              children: [
-                Text(
-                  '$netVotes votes',
-                  style: body.copyWith(fontSize: 13, color: netVotes >= 0 ? null : Colors.red),
-                  textAlign: TextAlign.right,
-                ),
-                if (answer.isAccepted) Icon(Icons.check, color: Colors.green, size: 24),
-              ],
+          // Parent post title (clickable, blue)
+          if (post != null)
+            InkWell(
+              splashColor: Colors.transparent,
+              onTap: () => context.push('${AppUrl.forum}/details?id=${post!.id}'),
+              child: Text(
+                post!.title,
+                style: body.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-          // Main content column
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Parent post title (clickable, blue)
-                if (post != null)
-                  InkWell(
-                    splashColor: Colors.transparent,
-                    onTap: () => context.push('${AppUrl.forum}/details?id=${post!.id}'),
-                    child: Text(
-                      post!.title,
-                      style: body.copyWith(fontSize: 16, color: primary),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+          if (post != null) const SizedBox(height: 8),
+          // Answer content (text and images)
+          buildContent(),
+          const SizedBox(height: 10),
+          // Author info
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              EasySeparatedColumn(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                separatorBuilder: (context, index) => SizedBox(height: 12),
+                children: [
+                  Text(
+                    '$netVotes votes',
+                    style: body.copyWith(fontSize: 13, color: netVotes >= 0 ? null : Colors.red),
+                    textAlign: TextAlign.right,
                   ),
-                if (post != null) const SizedBox(height: 8),
-                // Answer content (text and images)
-                buildContent(),
-                const SizedBox(height: 10),
-                // Author info
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    ImageWidget(imageUrl: author?.image ?? '', height: 30, width: 30, borderRadius: 5),
-                    const SizedBox(width: 5),
-                    Text(
-                      '${author?.name ?? 'Unknown'} answered ${timeago.format((answer.createdAt).toDate(), allowFromNow: true, locale: 'en_short')}',
-                      style: body.copyWith(fontSize: 12, color: primary, fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                  if (answer.isAccepted) Icon(Icons.check, color: Colors.green, size: 24),
+                ],
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ImageWidget(imageUrl: author?.image ?? '', height: 30, width: 30, borderRadius: 5),
+                  const SizedBox(width: 5),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        author?.name ?? 'Unknown',
+                        style: body.copyWith(fontSize: 12, color: primary, fontWeight: FontWeight.w700),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        '${AppHelper.translate('answered').toSentenceCase()} ${timeago.format((answer.createdAt).toDate(), allowFromNow: true, locale: 'en_short')}',
+                        style: body.copyWith(fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
           ),
         ],
       ),

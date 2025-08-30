@@ -74,6 +74,7 @@ class ForumPostModel {
 
   Map<String, dynamic> toFirestore({bool add = true}) {
     final Map<String, dynamic> jsonMap = {
+      'id': id,
       'topic_id': topicId,
       'author_id': authorId,
       'type': type,

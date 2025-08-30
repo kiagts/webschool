@@ -16,6 +16,7 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/html_text_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_tag_editor.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -80,59 +81,63 @@ class _PostFormScreenState extends State<PostFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          AppHelper.translate(widget.postId == null ? 'add_post' : 'edit_post').toTitleCase(),
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(
-          vertical: kSpacing,
-          horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-        ),
-        child: Container(
-          padding: EdgeInsets.all(kSpacing),
-          width: double.infinity,
-          decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(kBorderRadius)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              categoryMenu(),
-              SizedBox(height: 20),
-              TextField(
-                controller: formController.titleController,
-                decoration: AppDecoration.customInputDecoration(context, labelText: AppHelper.translate('title').toTitleCase(), hintText: AppHelper.translate('enter_title').toTitleCase()),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
-              ),
-              SizedBox(height: kSpacing),
-              CustomTagEditor(
-                initialTags: formController.tags.toList(),
-                maxTags: 3,
-                showSuggestions: false,
-                suggestions: [],
-                onChanged: (tags) {
-                  formController.tags.assignAll(tags);
-                },
-              ),
-              SizedBox(height: kSpacing),
-              CustomTextArea(
-                quillController: formController.quillController,
-                quillFocusNode: focusNode,
-                contents: formController.contents,
-                entryType: formController.entryType,
-                contentImage: formController.contentImage,
-                isEditing: RxBool(false),
-                scrollController: scrollController,
-                saveContent: formController.saveContent,
-                submit: formController.saveData,
-                clearEditState: clearEditState,
-                editingContentIndex: formController.editingContentIndex,
-              ),
-            ],
+    return Obx(
+      () => Scaffold(
+        appBar: AppBar(
+          title: Text(
+            AppHelper.translate(widget.postId == null ? 'add_post' : 'edit_post').toTitleCase(),
+            style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
+        body: formController.firstLoading.value
+            ? LoadingAnimationWidget()
+            : SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                  vertical: kSpacing,
+                  horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+                ),
+                child: Container(
+                  padding: EdgeInsets.all(kSpacing),
+                  width: double.infinity,
+                  decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(kBorderRadius)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      categoryMenu(),
+                      SizedBox(height: 20),
+                      TextField(
+                        controller: formController.titleController,
+                        decoration: AppDecoration.customInputDecoration(context, labelText: AppHelper.translate('title').toTitleCase(), hintText: AppHelper.translate('enter_title').toTitleCase()),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
+                      ),
+                      SizedBox(height: kSpacing),
+                      CustomTagEditor(
+                        initialTags: formController.tags,
+                        maxTags: 3,
+                        showSuggestions: false,
+                        suggestions: [],
+                        onChanged: (tags) {
+                          formController.tags.assignAll(tags);
+                        },
+                      ),
+                      SizedBox(height: kSpacing),
+                      CustomTextArea(
+                        quillController: formController.quillController,
+                        quillFocusNode: focusNode,
+                        contents: formController.contents,
+                        entryType: formController.entryType,
+                        contentImage: formController.contentImage,
+                        isEditing: RxBool(false),
+                        scrollController: scrollController,
+                        saveContent: formController.saveContent,
+                        submit: formController.saveData,
+                        clearEditState: clearEditState,
+                        editingContentIndex: formController.editingContentIndex,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
       ),
     );
   }

@@ -11,13 +11,13 @@ class CustomTagEditor extends StatefulWidget {
   final Function(List<String>) onChanged;
 
   const CustomTagEditor({
-    Key? key,
+    super.key,
     required this.initialTags,
     required this.onChanged,
     this.suggestions = const [],
     this.showSuggestions = false,
     this.maxTags = 10,
-  }) : super(key: key);
+  });
 
   @override
   State<CustomTagEditor> createState() => _CustomTagEditorState();
@@ -68,13 +68,6 @@ class _CustomTagEditorState extends State<CustomTagEditor> {
             context,
             hintText: _tags.length < widget.maxTags ? 'Enter tags' : 'Tag limit reached',
           ),
-
-          // inputDecoration: InputDecoration(
-          //   hintText: _tags.length < widget.maxTags ? 'Enter tags' : 'Tag limit reached',
-          //   border: OutlineInputBorder(
-          //     borderRadius: BorderRadius.circular(8),
-          //   ),
-          // ),
           onSubmitted: (value) => _addTag(value),
           onTagChanged: (newValue) => _addTag(newValue),
           tagBuilder: (context, index) => _buildTagChip(_tags[index]),

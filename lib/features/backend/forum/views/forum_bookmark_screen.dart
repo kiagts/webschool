@@ -1,12 +1,18 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/forum/components/answer_card.dart';
 import 'package:skulhub/models/forum/forum_post_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/pagination_widget.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../components/post_card.dart';
 import '../controllers/forum_bookmark_controller.dart';
@@ -41,14 +47,14 @@ class _ForumBookmarkScreenState extends State<ForumBookmarkScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         leading: IconButton(
           onPressed: () => AppRoutes.goBack(context: context),
           icon: const Icon(EvaIcons.arrowBack),
         ),
-        centerTitle: false,
-        title: Text(tr('bookmarks'), style: body.copyWith(fontSize: 16, fontWeight: FontWeight.w700)),
+
+        title: Text(AppHelper.translate('bookmarks').toSentenceCase(), style: body.copyWith(fontSize: 15, fontWeight: FontWeight.w600)),
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -58,22 +64,15 @@ class _ForumBookmarkScreenState extends State<ForumBookmarkScreen> {
           () => controller.firstLoading.value
               ? const Center(child: LoadingAnimationWidget())
               : SingleChildScrollView(
+                  padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 0),
                   controller: _scrollController,
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: 1200),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildBookmarkList(),
-                            const SizedBox(height: 16),
-                            if (controller.totalPages.value > 1) _buildPagination(),
-                          ],
-                        ),
-                      ),
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildBookmarkList(),
+                      const SizedBox(height: 16),
+                      if (controller.totalPages.value > 1) _buildPagination(),
+                    ],
                   ),
                 ),
         ),
@@ -90,13 +89,12 @@ class _ForumBookmarkScreenState extends State<ForumBookmarkScreen> {
               style: body.copyWith(fontSize: 16),
             ),
           )
-        : ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: controller.bookmarkedItems.length,
-            separatorBuilder: (context, index) => Divider(height: 1, color: Colors.grey.shade200),
-            itemBuilder: (context, index) {
-              var item = controller.bookmarkedItems[index];
+        : StaggeredGrid.count(
+            crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 3 : 1,
+            crossAxisSpacing: kSpacing,
+            mainAxisSpacing: kSpacing,
+            children: controller.bookmarkedItems.map((bookmark) {
+              var item = bookmark;
               String type = item['type'];
               dynamic data = item['data'];
               UserModel? author = controller.getAuthorById(type == 'post' ? data.authorId : data.authorId);
@@ -108,127 +106,35 @@ class _ForumBookmarkScreenState extends State<ForumBookmarkScreen> {
                 ForumPostModel? post = item['post'];
                 card = AnswerCard(answer: data, post: post, author: author);
               }
-
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              return Stack(
+                clipBehavior: Clip.none,
                 children: [
-                  Expanded(child: card),
-                  IconButton(
-                    icon: Icon(
-                      Icons.bookmark,
-                      color: primary,
-                      size: 24,
+                  card,
+                  Positioned(
+                    top: -6,
+                    right: -6,
+                    child: IconButton(
+                      icon: Icon(Icons.bookmark, color: primary, size: 24),
+                      onPressed: () async {
+                        await controller.unbookmarkItem(data.id, type, context);
+                      },
                     ),
-                    onPressed: () async {
-                      await controller.unbookmarkItem(data.id, type, context);
-                    },
                   ),
                 ],
               );
-            },
+            }).toList(),
           );
   }
 
   Widget _buildPagination() {
-    return Obx(
-      () => Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          TextButton(
-            onPressed: controller.currentPage.value > 1
-                ? () {
-                    controller.fetchBookmarkedItems(page: controller.currentPage.value - 1);
-                  }
-                : null,
-            child: Text(
-              tr('prev'),
-              style: body.copyWith(
-                fontSize: 14,
-                color: controller.currentPage.value > 1 ? primary : Colors.grey.shade400,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          _buildPageNumbers(),
-          const SizedBox(width: 8),
-          TextButton(
-            onPressed: controller.currentPage.value < controller.totalPages.value
-                ? () {
-                    controller.fetchBookmarkedItems(page: controller.currentPage.value + 1);
-                  }
-                : null,
-            child: Text(
-              tr('next'),
-              style: body.copyWith(
-                fontSize: 14,
-                color: controller.currentPage.value < controller.totalPages.value ? primary : Colors.grey.shade400,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPageNumbers() {
-    const int maxVisiblePages = 5;
-    List<Widget> pageButtons = [];
-    int currentPage = controller.currentPage.value;
-    int totalPages = controller.totalPages.value;
-
-    int startPage = (currentPage - maxVisiblePages ~/ 2).clamp(1, totalPages);
-    int endPage = (startPage + maxVisiblePages - 1).clamp(1, totalPages);
-
-    if (endPage == totalPages) {
-      startPage = (endPage - maxVisiblePages + 1).clamp(1, totalPages);
-    }
-
-    if (startPage > 1) {
-      pageButtons.add(_buildPageButton(1));
-      if (startPage > 2) {
-        pageButtons.add(const Text('...', style: TextStyle(fontSize: 14)));
-      }
-    }
-
-    for (int i = startPage; i <= endPage; i++) {
-      pageButtons.add(_buildPageButton(i));
-    }
-
-    if (endPage < totalPages) {
-      if (endPage < totalPages - 1) {
-        pageButtons.add(const Text('...', style: TextStyle(fontSize: 14)));
-      }
-      pageButtons.add(_buildPageButton(totalPages));
-    }
-
-    return Row(
-      children: pageButtons,
-    );
-  }
-
-  Widget _buildPageButton(int page) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: GestureDetector(
-        onTap: () {
-          controller.fetchBookmarkedItems(page: page);
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: controller.currentPage.value == page ? primary : Colors.transparent,
-            border: Border.all(color: controller.currentPage.value == page ? primary : Colors.grey.shade300),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Text(
-            page.toString(),
-            style: body.copyWith(
-              fontSize: 14,
-              color: controller.currentPage.value == page ? Colors.white : Colors.black87,
-            ),
-          ),
-        ),
-      ),
+    return PaginationWidget(
+      currentPage: controller.currentPage,
+      totalPages: controller.totalPages,
+      pageSize: controller.pageSize,
+      isMobile: !ResponsiveBuilder.isDesktop(context),
+      primary: primary,
+      selectedSort: '',
+      onFetchPosts: ({required page, required sortBy}) => controller.fetchBookmarkedItems(page: page),
     );
   }
 }

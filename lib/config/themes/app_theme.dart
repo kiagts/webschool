@@ -54,6 +54,11 @@ class AppTheme {
     primarySwatch: _primarySwatch,
     elevatedButtonTheme: _elevatedButtonTheme,
     scaffoldBackgroundColor: const Color(0xFF1F1D2C),
+    appBarTheme: AppBarTheme(
+      color: const Color(0xFF262837),
+      scrolledUnderElevation: 0,
+      elevation: 0,
+    ),
     colorScheme: const ColorScheme.dark(
       primary: _primary,
       secondary: _secondary,
@@ -75,6 +80,11 @@ class AppTheme {
     primarySwatch: _primarySwatch,
     scaffoldBackgroundColor: const Color(0xFFF5F5F5),
     elevatedButtonTheme: _elevatedButtonTheme,
+    appBarTheme: AppBarTheme(
+      color: Colors.white,
+      scrolledUnderElevation: 0,
+      elevation: 0,
+    ),
     colorScheme: const ColorScheme.light(
       primary: _primary,
       secondary: _secondary,

@@ -4,6 +4,7 @@ import 'package:flutter_quill/flutter_quill.dart';
 import 'package:get/get.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:image_picker/image_picker.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/forum/forum_post_model.dart';
 import 'package:skulhub/models/forum/forum_topic_model.dart';
@@ -35,6 +36,7 @@ class PostFormController extends GetxController {
   final editingContentIndex = RxInt(-1);
   final isLoading = RxBool(false);
   final savingContent = RxBool(false);
+  final firstLoading = RxBool(true);
 
   int _dayOfYear(DateTime date) {
     final yearStart = DateTime(date.year, 1, 1);
@@ -115,6 +117,7 @@ class PostFormController extends GetxController {
       if (postId == null) {
         await addData();
       } else {
+        print('updateData');
         await updateData();
       }
       isLoading.value = false;
@@ -212,6 +215,13 @@ class PostFormController extends GetxController {
     });
 
     increaseUserReputation();
+
+    if (context.mounted) {
+      AppSnackbar.success(context, AppHelper.translate('post_added_successfully'));
+      Future.delayed(Duration(seconds: 2)).then((e) {
+        if (context.mounted) AppRoutes.goBack(context: context);
+      });
+    }
   }
 
   Future<void> updateData() async {
@@ -345,6 +355,13 @@ class PostFormController extends GetxController {
         );
       }
     });
+
+    if (context.mounted) {
+      AppSnackbar.success(context, AppHelper.translate('post_updated_successfully'));
+      Future.delayed(Duration(seconds: 2)).then((e) {
+        if (context.mounted) AppRoutes.goBack(context: context);
+      });
+    }
   }
 
   Future<void> initValueEditForm() async {
@@ -355,6 +372,8 @@ class PostFormController extends GetxController {
       post.value = ForumPostModel.fromFirestore(doc);
       titleController.text = post.value!.title;
       tags.value = post.value!.tags;
+
+      print('tags ${tags.value}');
       selectedTopicId.value = post.value!.topicId;
       contents.value = post.value!.body;
     } catch (e) {
@@ -374,10 +393,15 @@ class PostFormController extends GetxController {
     );
   }
 
+  Future<void> initData() async {
+    await fetchTopics();
+    await initValueEditForm();
+    firstLoading.value = false;
+  }
+
   @override
   void onReady() {
-    fetchTopics();
-    initValueEditForm();
+    initData();
     super.onReady();
   }
 }

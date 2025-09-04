@@ -6,8 +6,11 @@ import 'package:skulhub/features/backend/forum/views/forum_detail_screen.dart';
 import 'package:skulhub/features/backend/forum/views/forum_screen.dart';
 import 'package:skulhub/features/backend/forum/views/my_post_screen.dart';
 import 'package:skulhub/features/backend/forum/views/tag_post_screen.dart';
+import 'package:skulhub/features/backend/learning_center/views/learning_center_detail_screen.dart';
+import 'package:skulhub/features/backend/learning_center/views/learning_center_screen.dart';
 import 'package:skulhub/features/login_screen.dart';
 import 'package:skulhub/shared_components/error_screen.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/wrapper/backend/backend_wrapper.dart';
 
 enum TransitionType {
@@ -20,6 +23,7 @@ enum TransitionType {
 class AppRoutes {
   static final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
   static final GlobalKey<NavigatorState> backendNavigatorKey = GlobalKey<NavigatorState>();
+  static final GlobalKey<NavigatorState> communityNavigatorKey = GlobalKey<NavigatorState>();
 
   static final GoRouter router = GoRouter(
     routerNeglect: true,
@@ -45,10 +49,58 @@ class AppRoutes {
             path: AppUrl.classroom,
             pageBuilder: (context, state) => buildPageWithTransition(const DashboardWrapper(), state),
           ),
-          GoRoute(
-            path: AppUrl.community,
-            pageBuilder: (context, state) => buildPageWithTransition(const DashboardWrapper(), state),
+          ShellRoute(
+            navigatorKey: communityNavigatorKey,
+            builder: (context, state, child) {
+              // Parse id from location for selectedId
+              String? id;
+              final uri = Uri.parse(state.matchedLocation);
+              if (uri.pathSegments.length > 1) {
+                id = uri.pathSegments.last;
+              }
+              return LearningCenterScreen(selectedId: id, child: child); // Pass child and selectedId
+            },
+            routes: [
+              GoRoute(
+                path: AppUrl.community,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  ResponsiveBuilder.isDesktop(context)
+                      ? const SizedBox() // Placeholder empty for desktop (handled in split)
+                      : const SizedBox(), // For mobile, but actually list is in screen
+                  state,
+                ),
+              ),
+              GoRoute(
+                path: '${AppUrl.community}/:id',
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  LearningCenterDetailScreen(
+                    learningCenterId: state.pathParameters['id']!,
+                    key: ValueKey(state.pathParameters['id']!),
+                  ),
+                  state,
+                  type: TransitionType.slideFromRight,
+                ),
+              ),
+            ],
           ),
+
+          // GoRoute(
+          //   path: AppUrl.community,
+          //   pageBuilder: (context, state) => buildPageWithTransition(const LearningCenterScreen(), state),
+          //   routes: [
+          //     GoRoute(
+          //       path: ':id',
+          //       parentNavigatorKey: rootNavigatorKey,
+          //       pageBuilder: (context, state) => buildPageWithTransition(
+          //         Scaffold(
+          //           appBar: AppBar(),
+          //           body: Center(child: Text('detail page')),
+          //         ),
+          //         state,
+          //       ),
+          //     ),
+          //   ],
+          // ),
           GoRoute(
             path: AppUrl.forum,
             pageBuilder: (context, state) => buildPageWithTransition(ForumScreen(), state),

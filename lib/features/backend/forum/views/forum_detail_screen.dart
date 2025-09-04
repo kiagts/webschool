@@ -3,7 +3,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:easy_separator/easy_separator.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
@@ -37,8 +36,6 @@ class ForumDetailScreen extends StatefulWidget {
 class _ForumDetailScreenState extends State<ForumDetailScreen> {
   late final DiscussionController discussionController;
   late final ReplyController replyController;
-  final quill.QuillController _replyController = quill.QuillController.basic();
-  final FocusNode _replyFocusNode = FocusNode();
   final ValueNotifier<bool> _isReplyEmpty = ValueNotifier(true);
   final ScrollController _scrollController = ScrollController();
 
@@ -67,7 +64,6 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
       ReplyController(postId: widget.postId, limit: _answersPerPage),
       tag: widget.postId,
     );
-    _replyController.addListener(() => _isReplyEmpty.value = _replyController.document.isEmpty());
 
     debugPrint('Starting engagement timer for post ${widget.postId}');
     _engagementTimer = Timer(const Duration(seconds: 30), () {
@@ -88,71 +84,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
   void clearEditState() {
     isEditing.value = false;
     editingAnswerId.value = null;
-    editingContentIndex.value = -1; // Reset editing content index
     contents.clear();
-    _replyController.document = quill.Document();
-    entryType.value = null;
-  }
-
-  Future<void> saveContent() async {
-    if (savingContent.value) return;
-    savingContent.value = true;
-
-    if (entryType.value == 'text' && _replyController.document.toPlainText().isNotEmpty) {
-      final newContent = {'type': 'text', 'content': AppHelper.jsonEncodeHelper(_replyController.document.toDelta().toJson())};
-      if (editingContentIndex.value >= 0) {
-        // Update existing content
-        contents[editingContentIndex.value] = newContent;
-        editingContentIndex.value = -1; // Reset editing index
-      } else {
-        // Add new content
-        contents.add(newContent);
-      }
-      _replyController.document = quill.Document();
-      entryType.value = null;
-    } else if (entryType.value == 'image' && contentImage.value != null) {
-      try {
-        final uploadTask = await StorageService.uploadFile(
-          path: 'forum/reply_image/${DateTime.now().millisecondsSinceEpoch}',
-          file: contentImage.value!,
-        );
-        if (uploadTask == null) throw Exception('Upload failed');
-        contents.add({'type': 'image', 'content': await uploadTask.ref.getDownloadURL()});
-        contentImage.value = null;
-        entryType.value = null;
-      } catch (e) {
-        debugPrint('Error uploading image: $e');
-      }
-    }
-    savingContent.value = false;
-  }
-
-  Future<void> _submitReply() async {
-    if (contents.isEmpty) return;
-    try {
-      if (isEditing.value && editingAnswerId.value != null) {
-        await replyController.editReply(
-          answerId: editingAnswerId.value!,
-          postId: widget.postId,
-          replyBody: contents.toList(),
-          context: context,
-        );
-        clearEditState();
-      } else {
-        await replyController.submitReply(
-          postId: widget.postId,
-          replyBody: contents.toList(),
-          context: context,
-        );
-      }
-      contents.clear();
-      replyController.fetchReplies(widget.postId, page: 1, limit: _answersPerPage);
-    } catch (e) {
-      debugPrint('Error submitting/editing reply: $e');
-      if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate('failed_to_submit_reply').toSentenceCase());
-      }
-    }
   }
 
   String _formatViews(int views) => views >= 1000000
@@ -332,8 +264,6 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
       discussionController.incrementPostViews(widget.postId, context, hasEngaged.value);
     }
     _engagementTimer?.cancel();
-    _replyController.dispose();
-    _replyFocusNode.dispose();
     _isReplyEmpty.dispose();
     _scrollController.dispose();
     Get.delete<DiscussionController>(tag: widget.postId);
@@ -514,12 +444,13 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                       spacing: 10,
                       children: post.tags
                           .map(
-                            (tag) => Text(
-                              tag,
-                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12,
-                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                            (tag) => InkWell(
+                              splashColor: Colors.transparent,
+                              hoverColor: Colors.transparent,
+                              onTap: () => context.go('${AppUrl.forum}/tags?value=$tag'),
+                              child: Text(
+                                '#$tag',
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                               ),
                             ),
                           )
@@ -738,17 +669,39 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
         ),
         const SizedBox(height: 8),
         CustomTextArea(
-          quillController: _replyController,
-          quillFocusNode: _replyFocusNode,
           contents: contents,
-          entryType: entryType,
-          contentImage: contentImage,
           isEditing: isEditing,
-          scrollController: _scrollController,
-          saveContent: saveContent,
-          submit: _submitReply,
-          clearEditState: clearEditState,
-          editingContentIndex: editingContentIndex, // Pass the new property
+          onSaveContent: (content) async {
+            debugPrint('Content saved: $content');
+          },
+          submit: () async {
+            if (contents.isEmpty) return;
+            try {
+              if (isEditing.value && editingAnswerId.value != null) {
+                await replyController.editReply(
+                  answerId: editingAnswerId.value!,
+                  postId: widget.postId,
+                  replyBody: contents.toList(),
+                  context: context,
+                );
+                clearEditState();
+              } else {
+                await replyController.submitReply(
+                  postId: widget.postId,
+                  replyBody: contents.toList(),
+                  context: context,
+                );
+              }
+              contents.clear();
+              replyController.fetchReplies(widget.postId, page: 1, limit: _answersPerPage);
+            } catch (e) {
+              debugPrint('Error submitting/editing reply: $e');
+              if (context.mounted) {
+                AppSnackbar.error(context, AppHelper.translate('failed_to_submit_reply').toSentenceCase());
+              }
+            }
+          },
+          hintText: AppHelper.translate('type_your_answer_here'),
         ),
         const SizedBox(height: 20),
       ],
@@ -805,29 +758,16 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
             return Text(AppHelper.translate('no_tags_available').toSentenceCase(), style: body);
           }
           return Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 10,
+            runSpacing: 10,
             children: discussionController.popularTags.map((tagData) {
               return InkWell(
+                splashColor: Colors.transparent,
+                hoverColor: Colors.transparent,
                 onTap: () => context.go('${AppUrl.forum}/tags?value=${tagData['tag']}'),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(tagData['tag'], style: body.copyWith(fontSize: 13, fontWeight: FontWeight.w600)),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withOpacity(0.4), borderRadius: BorderRadius.circular(10)),
-                        child: Text('${tagData['count']}', style: body.copyWith(fontSize: 11, fontWeight: FontWeight.w600)),
-                      ),
-                    ],
-                  ),
+                child: Text(
+                  '#${tagData['tag']} (${tagData['count']})',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                 ),
               );
             }).toList(),

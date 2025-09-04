@@ -2,7 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:skulhub/constans/app_constants.dart';
 
 class AppDecoration {
-  static InputDecoration customInputDecoration(BuildContext context, {required String hintText, Widget? prefixIcon, Widget? suffixIcon, String? labelText}) {
+  static InputDecoration customInputDecoration(
+    BuildContext context, {
+    required String hintText,
+    Widget? prefixIcon,
+    Widget? suffixIcon,
+    String? labelText,
+    double? borderRadius,
+  }) {
     return InputDecoration(
       hintText: hintText,
       label: labelText == null ? null : Text(labelText, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w700)),
@@ -16,15 +23,15 @@ class AppDecoration {
       fillColor: Theme.of(context).cardColor,
       contentPadding: const EdgeInsets.all(kSpacing),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(borderRadius ?? 5),
         borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(borderRadius ?? 5),
         borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(borderRadius ?? 5),
         borderSide: BorderSide(color: Theme.of(context).primaryColor, width: 1),
       ),
     );

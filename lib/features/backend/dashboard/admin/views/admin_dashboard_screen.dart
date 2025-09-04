@@ -2,7 +2,7 @@ import 'package:easy_sticky_header/easy_sticky_header.dart';
 import 'package:flutter/material.dart';
 import 'package:skulhub/features/backend/dashboard/admin/components/active_project_card.dart';
 import 'package:skulhub/features/backend/dashboard/admin/components/task_overview.dart';
-import 'package:skulhub/shared_components/backend/slivers/mobile_sliver_appbar.dart';
+import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/project_card.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import '../../../../../constans/app_constants.dart';

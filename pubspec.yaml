@@ -41,7 +41,6 @@ dependencies:
   form_builder_validators: ^11.2.0
   awesome_snackbar_content: ^0.1.7
   enum_to_string: ^2.2.1
-  flutter_login: ^5.1.0
   shimmer: ^3.0.0
   cached_network_image: ^3.4.1
   universal_platform: ^1.1.0
@@ -67,6 +66,10 @@ dependencies:
   material_tag_editor: ^0.1.2
   dotted_border: ^3.1.0
   flutter_sticky_header: ^0.8.0
+  trina_grid: ^2.0.0
+  draggable_fab: ^0.1.4
+  scrollable_positioned_list: ^0.3.8
+  remixicon_updated: ^1.0.2
 
 dev_dependencies:
   flutter_test:

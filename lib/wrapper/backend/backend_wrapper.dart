@@ -25,50 +25,56 @@ class BackendWrapper extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return Scaffold(
-      key: globalController.scaffoldKey,
-      drawer: (ResponsiveBuilder.isDesktop(context))
-          ? null
-          : Drawer(
-              child: Padding(
-                padding: const EdgeInsets.only(top: kSpacing),
-                child: Sidebar(
-                  currentLocation: state.uri.toString(),
-                  insideDrawer: true,
-                ),
-              ),
-            ),
-      body: ResponsiveBuilder(
-        mobileBuilder: (context, constraints) => child,
-        tabletBuilder: (context, constraints) => child,
-        desktopBuilder: (context, constraints) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 300,
+    return Obx(
+      () => Scaffold(
+        key: globalController.scaffoldKey,
+        drawer: (ResponsiveBuilder.isDesktop(context))
+            ? null
+            : Drawer(
                 child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(kBorderRadius),
-                    child: Sidebar(
-                      currentLocation: state.uri.toString(),
-                    ),
+                  padding: const EdgeInsets.only(top: kSpacing),
+                  child: Sidebar(
+                    currentLocation: state.uri.toString(),
+                    insideDrawer: true,
                   ),
                 ),
               ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 10, 10, 0),
-                  child: child,
+        body: ResponsiveBuilder(
+          mobileBuilder: (context, constraints) => child,
+          tabletBuilder: (context, constraints) => child,
+          desktopBuilder: (context, constraints) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 300,
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(kBorderRadius),
+                      child: Sidebar(
+                        currentLocation: state.uri.toString(),
+                      ),
+                    ),
+                  ),
                 ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 10, 10, 0),
+                    child: child,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+        extendBody: true,
+        bottomNavigationBar: globalController.hideBottomNavbar.value || (ResponsiveBuilder.isDesktop(context))
+            ? null
+            : BottomNavigation(
+                currentLocation: state.uri.toString(),
               ),
-            ],
-          );
-        },
       ),
-      extendBody: true,
-      bottomNavigationBar: (ResponsiveBuilder.isDesktop(context)) ? null : BottomNavigation(currentLocation: state.uri.toString()),
     );
   }
 }

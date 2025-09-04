@@ -1,16 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_quill/flutter_quill.dart';
 import 'package:get/get.dart';
-import 'package:flutter_quill/flutter_quill.dart' as quill;
-import 'package:image_picker/image_picker.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/forum/forum_post_model.dart';
 import 'package:skulhub/models/forum/forum_topic_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class PostFormController extends GetxController {
@@ -23,19 +19,13 @@ class PostFormController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final TextEditingController titleController = TextEditingController();
   final TextEditingController tagsController = TextEditingController();
-  final QuillController quillController = QuillController.basic();
 
   final post = Rxn<ForumPostModel>();
   final topics = RxList<ForumTopicModel>([]);
   final selectedTopicId = RxnString();
   final tags = RxList<String>([]);
-
-  final contentImage = Rxn<XFile>();
   final contents = RxList<Map<String, dynamic>>([]);
-  final entryType = RxnString();
-  final editingContentIndex = RxInt(-1);
   final isLoading = RxBool(false);
-  final savingContent = RxBool(false);
   final firstLoading = RxBool(true);
 
   int _dayOfYear(DateTime date) {
@@ -58,37 +48,8 @@ class PostFormController extends GetxController {
     }
   }
 
-  Future<void> saveContent() async {
-    if (savingContent.value) return;
-    savingContent.value = true;
-
-    if (entryType.value == 'text' && quillController.document.toPlainText().isNotEmpty) {
-      final newContent = {'type': 'text', 'content': AppHelper.jsonEncodeHelper(quillController.document.toDelta().toJson())};
-      if (editingContentIndex.value >= 0) {
-        // Update existing content
-        contents[editingContentIndex.value] = newContent;
-        editingContentIndex.value = -1; // Reset editing index
-      } else {
-        // Add new content
-        contents.add(newContent);
-      }
-      quillController.document = quill.Document();
-      entryType.value = null;
-    } else if (entryType.value == 'image' && contentImage.value != null) {
-      try {
-        final uploadTask = await StorageService.uploadFile(
-          path: 'forum/reply_image/${DateTime.now().millisecondsSinceEpoch}',
-          file: contentImage.value!,
-        );
-        if (uploadTask == null) throw Exception('Upload failed');
-        contents.add({'type': 'image', 'content': await uploadTask.ref.getDownloadURL()});
-        contentImage.value = null;
-        entryType.value = null;
-      } catch (e) {
-        debugPrint('Error uploading image: $e');
-      }
-    }
-    savingContent.value = false;
+  Future<void> onContentSaved(Map<String, dynamic> content) async {
+    debugPrint('Content saved: $content');
   }
 
   Future<bool> saveData() async {
@@ -111,13 +72,10 @@ class PostFormController extends GetxController {
 
     isLoading.value = true;
 
-    print('saveData');
-
     try {
       if (postId == null) {
         await addData();
       } else {
-        print('updateData');
         await updateData();
       }
       isLoading.value = false;
@@ -246,7 +204,6 @@ class PostFormController extends GetxController {
       String weeklyId = '${now.year}-${(_dayOfYear(now) / 7).ceil()}';
       String monthlyId = '${now.year}-${now.month.toString().padLeft(2, '0')}';
 
-      // Handle removed tags
       for (String oldTag in oldTags) {
         if (!normalizedTags.contains(oldTag)) {
           DocumentReference tagRef = dbRefs.tagsRef.doc(oldTag);
@@ -297,7 +254,6 @@ class PostFormController extends GetxController {
         }
       }
 
-      // Handle added/existing tags
       for (String tag in normalizedTags) {
         DocumentReference tagRef = dbRefs.tagsRef.doc(tag);
         transaction.set(
@@ -372,8 +328,6 @@ class PostFormController extends GetxController {
       post.value = ForumPostModel.fromFirestore(doc);
       titleController.text = post.value!.title;
       tags.value = post.value!.tags;
-
-      print('tags ${tags.value}');
       selectedTopicId.value = post.value!.topicId;
       contents.value = post.value!.body;
     } catch (e) {

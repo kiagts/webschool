@@ -47,6 +47,7 @@ class _ForumBookmarkScreenState extends State<ForumBookmarkScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: ResponsiveBuilder.isDesktop(context) ? null : Theme.of(context).cardColor,
       appBar: AppBar(
         scrolledUnderElevation: 0,
         leading: IconButton(
@@ -109,7 +110,16 @@ class _ForumBookmarkScreenState extends State<ForumBookmarkScreen> {
               return Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  card,
+                  Column(
+                    children: [
+                      card,
+                      if (!ResponsiveBuilder.isDesktop(context))
+                        Divider(
+                          thickness: 5,
+                          color: Theme.of(context).canvasColor,
+                        ),
+                    ],
+                  ),
                   Positioned(
                     top: -6,
                     right: -6,

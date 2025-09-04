@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 class AppModal {
   static Future<T?> show<T>({
     required BuildContext context,
-    required Widget child,
+    required Widget Function(BuildContext) builder,
     bool barrierDismissible = true,
     Color barrierColor = Colors.black54,
     Duration transitionDuration = const Duration(milliseconds: 250),
@@ -16,13 +16,11 @@ class AppModal {
       barrierColor: barrierColor,
       transitionDuration: transitionDuration,
       pageBuilder: (ctx, anim1, anim2) {
-        return SafeArea(
-          child: Align(
-            alignment: alignment,
-            child: Material(
-              color: Colors.transparent,
-              child: child,
-            ),
+        return Align(
+          alignment: alignment,
+          child: Material(
+            color: Colors.transparent,
+            child: builder(ctx),
           ),
         );
       },

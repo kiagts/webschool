@@ -36,6 +36,7 @@ class _TagPostScreenState extends State<TagPostScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: ResponsiveBuilder.isDesktop(context) ? null : Theme.of(context).cardColor,
       appBar: AppBar(
         leading: IconButton(
           onPressed: () => AppRoutes.goBack(context: context),
@@ -47,7 +48,7 @@ class _TagPostScreenState extends State<TagPostScreen> {
         ),
       ),
       body: ListView(
-        padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
+        padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 0),
         children: [
           Obx(() {
             if (controller.isLoading.value) {
@@ -69,7 +70,12 @@ class _TagPostScreenState extends State<TagPostScreen> {
                 UserModel? author = controller.getAuthorById(post.authorId);
                 return StaggeredGridTile.fit(
                   crossAxisCellCount: 1,
-                  child: PostCard(post: post, author: author),
+                  child: Column(
+                    children: [
+                      PostCard(post: post, author: author),
+                      if (!ResponsiveBuilder.isDesktop(context)) Divider(thickness: 5, color: Theme.of(context).canvasColor),
+                    ],
+                  ),
                 );
               }).toList(),
             );

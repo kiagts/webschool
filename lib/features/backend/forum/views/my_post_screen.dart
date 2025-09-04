@@ -40,6 +40,7 @@ class _MyPostScreenState extends State<MyPostScreen> {
     final isMobile = ResponsiveBuilder.isMobile(context);
 
     return Scaffold(
+      backgroundColor: ResponsiveBuilder.isDesktop(context) ? null : Theme.of(context).cardColor,
       appBar: AppBar(
         leading: IconButton(
           onPressed: () => AppRoutes.goBack(context: context),
@@ -77,7 +78,15 @@ class _MyPostScreenState extends State<MyPostScreen> {
                   mainAxisSpacing: kSpacing,
                   children: controller.posts.map((post) {
                     final author = controller.getAuthorById(post.authorId);
-                    return PostCard(post: post, author: author);
+                    return StaggeredGridTile.fit(
+                      crossAxisCellCount: 1,
+                      child: Column(
+                        children: [
+                          PostCard(post: post, author: author),
+                          if (!ResponsiveBuilder.isDesktop(context)) Divider(thickness: 5, color: Theme.of(context).canvasColor),
+                        ],
+                      ),
+                    );
                   }).toList(),
                 ),
               const SizedBox(height: 16),

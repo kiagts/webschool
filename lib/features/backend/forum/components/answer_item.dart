@@ -87,7 +87,7 @@ class _AnswerItemState extends State<AnswerItem> {
   void showCommentDialog({String? existingComment, String? commentId}) {
     AppModal.show(
       context: context,
-      child: Center(
+      builder: (modalContext) => Center(
         child: Container(
           padding: EdgeInsets.all(15),
           margin: EdgeInsets.all(10),
@@ -105,7 +105,7 @@ class _AnswerItemState extends State<AnswerItem> {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: () => Navigator.of(modalContext).pop(),
                       icon: Icon(
                         Icons.close,
                         color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),

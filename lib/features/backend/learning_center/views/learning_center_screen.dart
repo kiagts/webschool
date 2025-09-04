@@ -1,0 +1,298 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_sticky_header/flutter_sticky_header.dart';
+import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
+import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
+import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/features/backend/learning_center/helper/learning_center_helper.dart';
+import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
+import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:badges/badges.dart' as badges;
+
+import '../controllers/learning_center_controller.dart';
+
+class LearningCenterScreen extends StatefulWidget {
+  final Widget child;
+  final String? selectedId;
+
+  const LearningCenterScreen({super.key, required this.child, this.selectedId});
+
+  @override
+  State<LearningCenterScreen> createState() => _LearningCenterScreenState();
+}
+
+class _LearningCenterScreenState extends State<LearningCenterScreen> {
+  final LearningCenterController controller = Get.put<LearningCenterController>(LearningCenterController());
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.selectedId != null) {
+      controller.selectedId.value = widget.selectedId!;
+    }
+  }
+
+  @override
+  void dispose() {
+    Get.delete<LearningCenterController>();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: ResponsiveBuilder.isDesktop(context) ? null : Theme.of(context).cardColor,
+      body: ResponsiveBuilder(
+        mobileBuilder: (context, constraints) => mobileBuilder(context, widget.child),
+        desktopBuilder: (context, constraints) => desktopBuilder(context, widget.child),
+      ),
+    );
+  }
+
+  Widget mobileBuilder(BuildContext context, Widget child) {
+    final isList = widget.selectedId == null; // If no id, show list; else show child (detail)
+    if (!isList) {
+      return child; // Full screen detail on mobile
+    }
+    return CustomScrollView(
+      slivers: [
+        MobileSliverAppbar(),
+        SliverToBoxAdapter(
+          child: Container(color: Theme.of(context).cardColor, padding: EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, 0), child: buildHeader()),
+        ),
+        SliverStickyHeader.builder(
+          builder: (context, state) {
+            return Container(color: Theme.of(context).cardColor, padding: EdgeInsets.fromLTRB(kSpacing, kSpacing * 2, kSpacing, kSpacing), child: buildTabsAndFilter());
+          },
+          sliver: SliverToBoxAdapter(
+            child: listItem(context),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget desktopBuilder(BuildContext context, Widget child) {
+    return Column(
+      children: [
+        DesktopAppBar(),
+        SizedBox(height: kSpacing),
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+              color: Theme.of(context).cardColor,
+              border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 280,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(padding: EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, 0), child: buildHeader()),
+                        Padding(padding: EdgeInsets.fromLTRB(kSpacing, kSpacing * 2, kSpacing, kSpacing), child: buildTabsAndFilter()),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            padding: EdgeInsets.zero,
+                            child: listItem(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  VerticalDivider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
+                  Expanded(
+                    child: widget.selectedId == null ? Center(child: Text('Select Community')) : child,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget listItem(BuildContext context) => Obx(
+    () => Column(
+      children: controller.learningCenters.map((lc) {
+        final isSelected = ResponsiveBuilder.isDesktop(context) && lc.id == controller.selectedId.value;
+        return Padding(
+          padding: const EdgeInsets.all(kSpacing),
+          child: InkWell(
+            splashColor: Colors.transparent,
+            hoverColor: Colors.transparent,
+            onTap: () {
+              controller.selectedId.value = lc.id;
+              context.go('${AppUrl.community}/${lc.id}');
+            },
+            child: Container(
+              decoration: isSelected
+                  ? BoxDecoration(
+                      color: Theme.of(context).primaryColor.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    )
+                  : null,
+              padding: isSelected ? const EdgeInsets.all(8) : null,
+              child: Row(
+                children: [
+                  ImageWidget(imageUrl: lc.image ?? '', height: 50, width: 50, borderRadius: 40),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          lc.name,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        SizedBox(height: 5),
+                        Text(
+                          lc.lastMessage ?? 'No message',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        LearningCenterHelper.formatTimestamp(lc.lastActivity ?? Timestamp.now()),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      SizedBox(height: 5),
+                      badges.Badge(
+                        badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: Theme.of(context).colorScheme.primary),
+                        badgeContent: Text(
+                          '10',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }).toList(),
+    ),
+  );
+
+  Widget buildHeader() {
+    return SizedBox(
+      height: 38,
+      child: TextField(
+        controller: controller.searchController,
+        onChanged: (value) {
+          controller.filterList();
+        },
+        decoration: AppDecoration.customInputDecoration(
+          context,
+          hintText: AppHelper.translate('search').toTitleCase(),
+          prefixIcon: Icon(Icons.search, size: 20),
+          borderRadius: 30,
+        ),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+      ),
+    );
+  }
+
+  Widget buildTabsAndFilter() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.zero,
+      child: Row(
+        children: [
+          _buildSortTab('all', AppHelper.translate('all').toSentenceCase()),
+          const SizedBox(width: 8),
+          _buildSortTab('public', AppHelper.translate('public').toSentenceCase()),
+          const SizedBox(width: 8),
+          _buildSortTab('private', AppHelper.translate('private').toSentenceCase()),
+          const SizedBox(width: 8),
+          PopupMenuButton<String>(
+            itemBuilder: (context) {
+              TextStyle? textStyle() => Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6));
+              return [
+                PopupMenuItem(
+                  child: Row(
+                    children: [
+                      Icon(EvaIcons.plus, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                      SizedBox(width: 8),
+                      Text(AppHelper.translate('join_community').toTitleCase(), style: textStyle()),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  child: Row(
+                    children: [
+                      Icon(EvaIcons.refreshOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                      SizedBox(width: 8),
+                      Text(AppHelper.translate('refresh').toTitleCase(), style: textStyle()),
+                    ],
+                  ),
+                ),
+              ];
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.transparent,
+                border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.2)),
+                borderRadius: BorderRadius.circular(kBorderRadius),
+              ),
+              child: Icon(
+                Icons.add,
+                size: 20,
+                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSortTab(String value, String label) {
+    return Obx(
+      () => InkWell(
+        splashColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        onTap: () => controller.selectedTab.value = value,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: controller.selectedTab.value == value ? Theme.of(context).primaryColor.withOpacity(0.1) : Colors.transparent,
+            border: Border.all(color: controller.selectedTab.value == value ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.2)),
+            borderRadius: BorderRadius.circular(kBorderRadius),
+          ),
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: controller.selectedTab.value == value ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+          ),
+        ),
+      ),
+    );
+  }
+}

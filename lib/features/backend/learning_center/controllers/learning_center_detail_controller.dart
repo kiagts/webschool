@@ -349,6 +349,16 @@ class LearningCenterDetailController extends GetxController {
           processedUserIds.add(currentUser.id!);
         }
       }
+
+      List<Map<String, dynamic>> images = contents.where((e) => e['type'] == 'image').toList();
+      List<String> texts = contents.where((e) => e['type'] == 'text').map((e) => AppHelper.deltaStringToPlain(e['content'] ?? '')).toList();
+
+      Get.find<FirestoreReferences>().learningCentersRef.doc(learningCenterId).set({
+        'last_activity': FieldValue.serverTimestamp(),
+        'last_sender_id': userId,
+        'last_message': images.length > 1 ? 'image' : texts.join('\n\n').trim(),
+      }, SetOptions(merge: true));
+
       contents.clear();
       isEditing.value = false;
       replyTo.value = null;
@@ -432,8 +442,6 @@ class LearningCenterDetailController extends GetxController {
     try {
       String? materialUrl = url;
       String contentType = url != null ? 'link' : 'pdf';
-
-      print(url);
 
       if (file != null) {
         materialUrl = await LearningCenterHelper.uploadMaterial(learningCenterId!, file);

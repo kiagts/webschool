@@ -1,4 +1,3 @@
-import 'package:easy_sticky_header/easy_sticky_header.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';

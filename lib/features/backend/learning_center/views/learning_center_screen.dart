@@ -4,10 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_sticky_header/flutter_sticky_header.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/learning_center/helper/learning_center_helper.dart';
+import 'package:skulhub/features/backend/learning_center/views/learning_center_join_screen.dart';
+import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
@@ -29,6 +33,8 @@ class LearningCenterScreen extends StatefulWidget {
 }
 
 class _LearningCenterScreenState extends State<LearningCenterScreen> {
+  Rxn<UserModel> user = Get.find<UserController>().userData;
+
   final LearningCenterController controller = Get.put<LearningCenterController>(LearningCenterController());
 
   @override
@@ -97,7 +103,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(
-                    width: 280,
+                    width: 300,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -130,7 +136,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
       children: controller.learningCenters.map((lc) {
         final isSelected = ResponsiveBuilder.isDesktop(context) && lc.id == controller.selectedId.value;
         return Padding(
-          padding: const EdgeInsets.all(kSpacing),
+          padding: const EdgeInsets.symmetric(horizontal: kSpacing),
           child: InkWell(
             splashColor: Colors.transparent,
             hoverColor: Colors.transparent,
@@ -139,13 +145,8 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
               context.go('${AppUrl.community}/${lc.id}');
             },
             child: Container(
-              decoration: isSelected
-                  ? BoxDecoration(
-                      color: Theme.of(context).primaryColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    )
-                  : null,
-              padding: isSelected ? const EdgeInsets.all(8) : null,
+              decoration: isSelected ? BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)) : null,
+              padding: EdgeInsets.all(8),
               child: Row(
                 children: [
                   ImageWidget(imageUrl: lc.image ?? '', height: 50, width: 50, borderRadius: 40),
@@ -234,15 +235,17 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
             itemBuilder: (context) {
               TextStyle? textStyle() => Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6));
               return [
-                PopupMenuItem(
-                  child: Row(
-                    children: [
-                      Icon(EvaIcons.plus, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                      SizedBox(width: 8),
-                      Text(AppHelper.translate('join_community').toTitleCase(), style: textStyle()),
-                    ],
+                if (user.value?.role == 'student')
+                  PopupMenuItem(
+                    onTap: () => AppRoutes.pushGlobalScreen(child: LearningCenterJoinScreen()),
+                    child: Row(
+                      children: [
+                        Icon(EvaIcons.plus, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                        SizedBox(width: 8),
+                        Text(AppHelper.translate('join_community').toTitleCase(), style: textStyle()),
+                      ],
+                    ),
                   ),
-                ),
                 PopupMenuItem(
                   child: Row(
                     children: [

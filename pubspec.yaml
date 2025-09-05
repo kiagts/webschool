@@ -70,6 +70,8 @@ dependencies:
   draggable_fab: ^0.1.4
   scrollable_positioned_list: ^0.3.8
   remixicon_updated: ^1.0.2
+  time_range_picker: ^2.2.0
+  toggle_switch: ^2.3.0
 
 dev_dependencies:
   flutter_test:

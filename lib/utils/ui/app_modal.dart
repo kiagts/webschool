@@ -8,12 +8,14 @@ class AppModal {
     Color barrierColor = Colors.black54,
     Duration transitionDuration = const Duration(milliseconds: 250),
     Alignment alignment = Alignment.center,
+    bool useRootNavigator = true,
   }) {
     return showGeneralDialog<T>(
       context: context,
       barrierDismissible: barrierDismissible,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: barrierColor,
+      useRootNavigator: useRootNavigator,
       transitionDuration: transitionDuration,
       pageBuilder: (ctx, anim1, anim2) {
         return Align(

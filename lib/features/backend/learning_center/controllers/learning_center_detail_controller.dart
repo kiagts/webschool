@@ -432,6 +432,9 @@ class LearningCenterDetailController extends GetxController {
     try {
       String? materialUrl = url;
       String contentType = url != null ? 'link' : 'pdf';
+
+      print(url);
+
       if (file != null) {
         materialUrl = await LearningCenterHelper.uploadMaterial(learningCenterId!, file);
       }

@@ -1,8 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
@@ -10,12 +8,14 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/global_controller.dart';
+import 'package:skulhub/features/backend/learning_center/views/learning_center_settings_screen.dart';
+import 'package:skulhub/features/backend/learning_center/views/lesson_material_form.dart';
+import 'package:skulhub/features/backend/learning_center/views/quiz_creation_screen.dart';
 import 'package:skulhub/models/learning_center/learning_center_feed_post_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_content_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_text_area.dart';
-import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
@@ -51,7 +51,6 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
   GlobalController globalController = Get.find<GlobalController>();
   final GlobalKey _inputKey = GlobalKey();
   final ItemScrollController _itemScrollController = ItemScrollController();
-  bool _hasScrolledToBottom = false;
 
   toggleNavbar(bool hide) {
     globalController.hideBottomNavbar.value = hide;
@@ -94,13 +93,6 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
     _itemScrollController.scrollTo(index: index, duration: const Duration(milliseconds: 500), curve: Curves.easeInOut, alignment: 0.5);
   }
 
-  void _scrollToBottom() {
-    final items = _buildListItems(_controller.posts);
-    if (items.isEmpty) return;
-    debugPrint('Scrolling to bottom, itemCount: ${items.length}');
-    _itemScrollController.scrollTo(index: 0, duration: const Duration(milliseconds: 100), curve: Curves.easeInOut);
-  }
-
   Future<void> _showDeleteConfirmationDialog(BuildContext context, String postId) async {
     return AppDialog.show(
       context: context,
@@ -119,48 +111,50 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
       context: context,
       useRootNavigator: false,
       sheetColor: Theme.of(context).cardColor,
-      width: ResponsiveBuilder.isDesktop(context) ? 260 : MediaQuery.of(context).size.width * 0.8,
-      body: (BuildContext modalContext) => Container(
-        padding: EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(AppHelper.translate('filter').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
-            SizedBox(height: 16),
-            ListTile(
-              leading: Icon(EvaIcons.funnelOutline),
-              title: Text(AppHelper.translate('all').toTitleCase()),
-              onTap: () {
-                _controller.setFilter('all');
-                Navigator.pop(modalContext);
-              },
-            ),
-            ListTile(
-              leading: Icon(EvaIcons.bulbOutline),
-              title: Text(AppHelper.translate('quizzes').toTitleCase()),
-              onTap: () {
-                _controller.setFilter('quiz');
-                Navigator.pop(modalContext);
-              },
-            ),
-            ListTile(
-              leading: Icon(EvaIcons.bookOutline),
-              title: Text(AppHelper.translate('lessons').toTitleCase()),
-              onTap: () {
-                _controller.setFilter('material');
-                Navigator.pop(modalContext);
-              },
-            ),
-            ListTile(
-              leading: Icon(EvaIcons.messageCircleOutline),
-              title: Text(AppHelper.translate('feed').toTitleCase()),
-              onTap: () {
-                _controller.setFilter('message');
-                Navigator.pop(modalContext);
-              },
-            ),
-          ],
+      width: 240,
+      body: (BuildContext modalContext) => SafeArea(
+        child: Container(
+          padding: EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(AppHelper.translate('filter').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
+              SizedBox(height: 16),
+              ListTile(
+                leading: Icon(EvaIcons.funnelOutline),
+                title: Text(AppHelper.translate('all').toTitleCase()),
+                onTap: () {
+                  _controller.setFilter('all');
+                  Navigator.pop(modalContext);
+                },
+              ),
+              ListTile(
+                leading: Icon(EvaIcons.bulbOutline),
+                title: Text(AppHelper.translate('quizzes').toTitleCase()),
+                onTap: () {
+                  _controller.setFilter('quiz');
+                  Navigator.pop(modalContext);
+                },
+              ),
+              ListTile(
+                leading: Icon(EvaIcons.bookOutline),
+                title: Text(AppHelper.translate('lessons').toTitleCase()),
+                onTap: () {
+                  _controller.setFilter('material');
+                  Navigator.pop(modalContext);
+                },
+              ),
+              ListTile(
+                leading: Icon(EvaIcons.messageCircleOutline),
+                title: Text(AppHelper.translate('feed').toTitleCase()),
+                onTap: () {
+                  _controller.setFilter('message');
+                  Navigator.pop(modalContext);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -176,7 +170,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(post.contentData!.title, style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text(post.contentData!.title, style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w600, fontSize: 14)),
               if (post.contentData!.startDate != null && post.contentData!.dueDate != null) ...[
                 Text('${tr('start_at')}: ${DateFormat('dd/MM/yyyy HH:mm a').format(post.contentData!.startDate!.toDate())}', style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
                 Text('${tr('end_at')}: ${DateFormat('dd/MM/yyyy HH:mm a').format(post.contentData!.dueDate!.toDate())}', style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
@@ -225,6 +219,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
     return ScrollablePositionedList.builder(
       itemScrollController: _itemScrollController,
       reverse: true,
+      padding: EdgeInsets.all(kSpacing),
       itemCount: _buildListItems(_controller.posts).length,
       itemBuilder: (context, index) {
         final item = _buildListItems(_controller.posts)[index];
@@ -244,70 +239,68 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
   }
 
   Widget _buildInputArea() {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? 10 : 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Obx(() {
-            LearningCenterFeedPost? post = _controller.posts.firstWhereOrNull((e) => e.id == _controller.replyTo.value);
-            UserModel? author = _controller.authors.firstWhereOrNull((e) => e.id == post?.senderId);
-            return _controller.replyTo.value != null
-                ? Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (post != null)
-                          Container(
-                            padding: EdgeInsets.all(10),
-                            constraints: BoxConstraints(maxHeight: 100),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(5),
-                              color: Theme.of(context).cardColor,
-                              boxShadow: [BoxShadow(color: Theme.of(context).colorScheme.primary, offset: Offset(-3, 0), spreadRadius: 0)],
-                              border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), width: 0.2),
-                            ),
-                            child: ListView(
-                              shrinkWrap: true,
-                              physics: NeverScrollableScrollPhysics(),
-                              children: [_postContent(post: post)],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Obx(() {
+          LearningCenterFeedPost? post = _controller.posts.firstWhereOrNull((e) => e.id == _controller.replyTo.value);
+          UserModel? author = _controller.authors.firstWhereOrNull((e) => e.id == post?.senderId);
+          return _controller.replyTo.value != null
+              ? Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (post != null)
+                        Container(
+                          padding: EdgeInsets.all(10),
+                          constraints: BoxConstraints(maxHeight: 100),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(5),
+                            color: Theme.of(context).cardColor,
+                            boxShadow: [BoxShadow(color: Theme.of(context).colorScheme.primary, offset: Offset(-3, 0), spreadRadius: 0)],
+                            border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), width: 0.2),
+                          ),
+                          child: ListView(
+                            shrinkWrap: true,
+                            physics: NeverScrollableScrollPhysics(),
+                            children: [_postContent(post: post)],
+                          ),
+                        ),
+                      SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Text(
+                            '${tr('replying_to')} ${author?.name ?? ''}',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8), fontSize: 13),
+                          ),
+                          SizedBox(width: 8),
+                          TextButton(
+                            onPressed: () => _controller.replyTo.value = null,
+                            child: Text(
+                              tr('cancel'),
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.primary, fontSize: 13, fontWeight: FontWeight.w600),
                             ),
                           ),
-                        SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Text(
-                              '${tr('replying_to')} ${author?.name ?? ''}',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8), fontSize: 13),
-                            ),
-                            SizedBox(width: 8),
-                            TextButton(
-                              onPressed: () => _controller.replyTo.value = null,
-                              child: Text(
-                                tr('cancel'),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.primary, fontSize: 13, fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  )
-                : SizedBox();
-          }),
-          CustomTextArea(
-            key: _inputKey,
-            contents: _controller.contents,
-            isEditing: _controller.isEditing,
-            onSaveContent: (content) async {
-              debugPrint('Content saved: $content');
-            },
-            submit: () => _controller.submitPost(context, parentId: _controller.replyTo.value),
-            hintText: AppHelper.translate('type_your_message_here'),
-          ),
-        ],
-      ),
+                        ],
+                      ),
+                    ],
+                  ),
+                )
+              : SizedBox();
+        }),
+        CustomTextArea(
+          key: _inputKey,
+          contents: _controller.contents,
+          isEditing: _controller.isEditing,
+          borderRadius: 0,
+          onSaveContent: (content) async {
+            debugPrint('Content saved: $content');
+          },
+          submit: () => _controller.submitPost(context, parentId: _controller.replyTo.value),
+          hintText: AppHelper.translate('type_your_message_here'),
+        ),
+      ],
     );
   }
 
@@ -315,71 +308,9 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
     AppModal.show(
       context: context,
       alignment: Alignment.bottomCenter,
-      builder: (modalContext) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 16, right: 16, top: 16),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(tr('add_material'), style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.bold, fontSize: 18)),
-              SizedBox(height: 16),
-              FormBuilderTextField(
-                name: 'material_title',
-                controller: _controller.materialTitleController,
-                decoration: InputDecoration(
-                  hintText: tr('material_title'),
-                  border: OutlineInputBorder(),
-                  labelText: tr('material_title'),
-                ),
-              ),
-              SizedBox(height: 16),
-              FormBuilderTextField(
-                name: 'material_url',
-                controller: _controller.materialUrlController,
-                decoration: InputDecoration(
-                  hintText: tr('material_url'),
-                  border: OutlineInputBorder(),
-                  labelText: tr('material_url'),
-                ),
-              ),
-              SizedBox(height: 16),
-              Text(tr('or_upload_file'), style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14)),
-              SizedBox(height: 8),
-              DynamicButton(
-                onTap: () async {
-                  final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
-                  if (result != null && context.mounted) {
-                    await _controller.addMaterial(context, file: result.files.first).then((_) => Navigator.pop(modalContext));
-                  }
-                },
-                builder: (isHovered) => Text(
-                  tr('upload_pdf').toTitleCase(),
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-              ),
-              SizedBox(height: 16),
-              DynamicButton(
-                onTap: () => _controller.addMaterial(context, url: _controller.materialUrlController.text).then((_) => Navigator.pop(modalContext)),
-                builder: (isHovered) => Text(
-                  tr('add_link').toTitleCase(),
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-              ),
-              SizedBox(height: 20),
-            ],
-          ),
-        ),
-      ),
+      useRootNavigator: false,
+      builder: (modalContext) => LessonMaterialForm(controller: _controller),
     );
-  }
-
-  void _showSettingsPage() {
-    // Navigate to settings page
   }
 
   @override
@@ -446,9 +377,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
                   ),
                   if (_controller.isTutor || _controller.userRole == 'admin')
                     MenuItemButton(
-                      onPressed: () {
-                        // Navigate to quiz creation page
-                      },
+                      onPressed: () => AppRoutes.pushGlobalScreen(child: QuizCreationScreen(controller: _controller)),
                       child: Row(
                         children: [Icon(EvaIcons.bulbOutline, size: 18), SizedBox(width: 8), Text(AppHelper.translate('attach_quiz').toTitleCase())],
                       ),
@@ -462,7 +391,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
                     ),
                   if (_controller.isTutor || _controller.userRole == 'admin')
                     MenuItemButton(
-                      onPressed: _showSettingsPage,
+                      onPressed: _controller.learningCenter.value == null ? null : () => AppRoutes.pushGlobalScreen(child: LearningCenterSettingsScreen(learningCenter: _controller.learningCenter.value!)),
                       child: Row(
                         children: [Icon(EvaIcons.settingsOutline, size: 18), SizedBox(width: 8), Text(AppHelper.translate('setting').toTitleCase())],
                       ),

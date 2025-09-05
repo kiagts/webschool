@@ -36,4 +36,6 @@ class AppDecoration {
       ),
     );
   }
+
+  static TextStyle? inputTextStyle(BuildContext context) => Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13);
 }

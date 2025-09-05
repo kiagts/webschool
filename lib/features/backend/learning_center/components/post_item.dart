@@ -59,8 +59,8 @@ class _PostItemWidgetState extends State<PostItemWidget> {
           ),
           if (widget.controller.isTutor || widget.post.senderId == widget.controller.userId)
             ListTile(
-              leading: Icon(Remix.edit_line, color: Colors.grey),
-              title: Text(tr('edit'), style: TextStyle(fontSize: 14)),
+              leading: Icon(Remix.edit_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+              title: Text(tr('edit'), style: Theme.of(context).textTheme.bodyMedium),
               onTap: () {
                 debugPrint('Edit pressed for post: ${widget.post.id}');
                 widget.controller.handleEditPost(widget.post);
@@ -72,7 +72,7 @@ class _PostItemWidgetState extends State<PostItemWidget> {
           if (widget.controller.isTutor || widget.post.senderId == widget.controller.userId)
             ListTile(
               leading: Icon(Remix.delete_bin_line, color: Colors.red),
-              title: Text(tr('delete'), style: TextStyle(fontSize: 14)),
+              title: Text(tr('delete'), style: Theme.of(context).textTheme.bodyMedium),
               onTap: () {
                 debugPrint('Delete pressed for post: ${widget.post.id}');
                 widget.showDeleteConfirmationDialog(context, widget.post.id!);

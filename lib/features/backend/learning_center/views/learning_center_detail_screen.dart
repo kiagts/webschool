@@ -10,6 +10,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/global_controller.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_settings_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/lesson_material_form.dart';
+import 'package:skulhub/features/backend/learning_center/views/post_quiz_detail_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/quiz_creation_screen.dart';
 import 'package:skulhub/models/learning_center/learning_center_feed_post_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -178,9 +179,9 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
               Padding(
                 padding: const EdgeInsets.only(top: 8.0),
                 child: ElevatedButton(
-                  onPressed: () {
-                    // Navigate to quiz page
-                  },
+                  onPressed: () => AppRoutes.pushGlobalScreen(
+                    child: PostQuizDetailScreen(post: post, isTutor: _controller.isTutor || _controller.userRole == 'admin', controller: _controller),
+                  ),
                   style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                   child: Text(_controller.isTutor || _controller.userRole == 'admin' ? tr('manage_quiz').toTitleCase() : tr('take_quiz').toTitleCase()),
                 ),

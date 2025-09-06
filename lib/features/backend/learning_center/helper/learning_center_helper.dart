@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:skulhub/models/learning_center/learning_center_admission_model.dart';
 import 'package:skulhub/models/learning_center/learning_center_feed_post_model.dart';
 import 'package:skulhub/models/learning_center/learning_center_model.dart';
+import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
@@ -39,6 +40,26 @@ class LearningCenterHelper {
       collectionRef: dbRefs.learningCentersRef,
       listIds: learningCenterIds,
       fromFirestore: (doc) => LearningCenter.fromFirestore(doc),
+    );
+  }
+
+  static Future<List<UserModel>> getStudentByLearningCenters(String lcId) async {
+    if (lcId == '') return [];
+
+    final dbRefs = Get.find<FirestoreReferences>();
+    // Fetch admission records for the student
+    QuerySnapshot admissionSnapshot = await dbRefs.learningCenterAdmissionRef.where('learning_center_id', isEqualTo: lcId).get();
+
+    if (admissionSnapshot.docs.isEmpty) return [];
+
+    // Get learning center IDs from admissions
+    final studentIds = admissionSnapshot.docs.map((doc) => LearningCenterAdmissionModel.fromFirestore(doc).userId).toList();
+
+    // Fetch learning centers by IDs
+    return await FirebaseService.getItemsByListId<UserModel>(
+      collectionRef: dbRefs.userRef,
+      listIds: studentIds,
+      fromFirestore: (doc) => UserModel.fromFirestore(doc),
     );
   }
 

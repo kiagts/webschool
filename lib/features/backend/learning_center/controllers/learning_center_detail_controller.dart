@@ -41,6 +41,8 @@ class LearningCenterDetailController extends GetxController {
   final RxList<LearningCenterFeedPost> posts = RxList<LearningCenterFeedPost>([]);
   final RxList<LearningCenterFeedPost> parentPosts = RxList<LearningCenterFeedPost>([]);
   final authors = RxList<UserModel>([]);
+  final moderators = RxList<UserModel>([]);
+  final members = RxList<UserModel>([]);
   final Set<String> processedParentIds = <String>{};
   final Set<String> processedUserIds = <String>{};
   final ScrollController scrollController = ScrollController();
@@ -126,8 +128,10 @@ class LearningCenterDetailController extends GetxController {
       firstLoading.value = true;
       isLoadingMore.value = false;
     } else {
+      readAllMessages();
       streamPosts();
       getPosts();
+      getMembersAndModerators();
     }
   }
 
@@ -274,6 +278,12 @@ class LearningCenterDetailController extends GetxController {
     }
   }
 
+  Future<void> getMembersAndModerators() async {
+    if (learningCenter.value == null) return;
+    moderators.value = [...await UserService.getUserByListId(learningCenter.value!.adminIds)];
+    members.value = [...await LearningCenterHelper.getStudentByLearningCenters(learningCenter.value!.id ?? '')];
+  }
+
   Future<void> fetchUsers(List<String> userIds) async {
     if (userIds.isEmpty) return;
     try {
@@ -320,6 +330,105 @@ class LearningCenterDetailController extends GetxController {
     activePostId.value = postId;
   }
 
+  Future<void> updateLearningCenterMetadata(BuildContext context, String action, {List<String> texts = const [], List<String> images = const []}) async {
+    if (learningCenterId == null) {
+      return;
+    }
+
+    try {
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final docRef = Get.find<FirestoreReferences>().learningCentersRef.doc(learningCenterId);
+
+        // Read the current document
+        final docSnapshot = await transaction.get(docRef);
+        if (!docSnapshot.exists) {
+          throw Exception('Learning center does not exist');
+        }
+
+        // Get current unread_messages map or initialize empty
+        final data = docSnapshot.data() as Map<String, dynamic>;
+        final currentUnreadMessages = (data['unread_messages'] as Map<String, dynamic>?)?.cast<String, int>() ?? {};
+
+        // Combine moderators and members IDs, excluding the sender
+        final userIds = <dynamic>{
+          ...moderators.map((m) => m.id!).where((id) => id != userId),
+          ...members.map((m) => m.id!).where((id) => id != userId),
+        }.toList();
+
+        // Increment unread_messages for each user
+        final updatedUnreadMessages = Map<String, int>.from(currentUnreadMessages);
+        for (final id in userIds) {
+          updatedUnreadMessages[id] = (updatedUnreadMessages[id] ?? 0) + 1;
+        }
+
+        // Determine last_message based on action
+        String lastMessage;
+        switch (action) {
+          case 'message':
+            lastMessage = images.length > 1 ? 'image' : texts.join('\n\n').trim();
+            break;
+          case 'quiz':
+            lastMessage = 'quiz';
+            break;
+          case 'material':
+            lastMessage = 'material 📄';
+            break;
+          default:
+            throw Exception('Invalid action: $action');
+        }
+
+        // Prepare the update data
+        final updateData = {
+          'unread_messages': updatedUnreadMessages,
+          'last_activity': FieldValue.serverTimestamp(),
+          'last_sender_id': userId,
+          'last_message': lastMessage,
+        };
+
+        // Update the document within the transaction
+        transaction.set(docRef, updateData, SetOptions(merge: true));
+      });
+    } catch (e) {
+      debugPrint('Error updating learning center metadata: $e');
+    }
+  }
+
+  Future<void> readAllMessages() async {
+    if (learningCenterId == null) {
+      return;
+    }
+
+    try {
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final docRef = Get.find<FirestoreReferences>().learningCentersRef.doc(learningCenterId);
+
+        // Read the current document
+        final docSnapshot = await transaction.get(docRef);
+        if (!docSnapshot.exists) {
+          throw Exception('Learning center does not exist');
+        }
+
+        // Get current unread_messages map or initialize empty
+        final data = docSnapshot.data() as Map<String, dynamic>;
+        final currentUnreadMessages = (data['unread_messages'] as Map<String, dynamic>?)?.cast<String, int>() ?? {};
+
+        // Set unread_messages for the current user to 0
+        final updatedUnreadMessages = Map<String, int>.from(currentUnreadMessages);
+        updatedUnreadMessages[userId] = 0;
+
+        // Prepare the update data
+        final updateData = {
+          'unread_messages': updatedUnreadMessages,
+        };
+
+        // Update the document within the transaction
+        transaction.set(docRef, updateData, SetOptions(merge: true));
+      });
+    } catch (e) {
+      debugPrint('Error resetting unread messages: $e');
+    }
+  }
+
   Future<void> submitPost(BuildContext context, {String? parentId}) async {
     if (contents.isEmpty || learningCenterId == null) return;
     try {
@@ -348,16 +457,12 @@ class LearningCenterDetailController extends GetxController {
           authors.add(currentUser);
           processedUserIds.add(currentUser.id!);
         }
+
+        List<Map<String, dynamic>> images = contents.where((e) => e['type'] == 'image').toList();
+        List<String> texts = contents.where((e) => e['type'] == 'text').map((e) => AppHelper.deltaStringToPlain(e['content'] ?? '')).toList();
+
+        updateLearningCenterMetadata(context, 'message', texts: texts, images: images.map((e) => e['content'].toString()).toList());
       }
-
-      List<Map<String, dynamic>> images = contents.where((e) => e['type'] == 'image').toList();
-      List<String> texts = contents.where((e) => e['type'] == 'text').map((e) => AppHelper.deltaStringToPlain(e['content'] ?? '')).toList();
-
-      Get.find<FirestoreReferences>().learningCentersRef.doc(learningCenterId).set({
-        'last_activity': FieldValue.serverTimestamp(),
-        'last_sender_id': userId,
-        'last_message': images.length > 1 ? 'image' : texts.join('\n\n').trim(),
-      }, SetOptions(merge: true));
 
       contents.clear();
       isEditing.value = false;
@@ -420,6 +525,9 @@ class LearningCenterDetailController extends GetxController {
         processedUserIds.add(currentUser.id!);
       }
 
+      //Update Metadata
+      updateLearningCenterMetadata(context, 'quiz');
+
       quizTitleController.clear();
       quizQuestions.clear();
       quizQuestions.add(QuizQuestion(question: '', options: ['', ''], correctOptionIndex: -1));
@@ -469,6 +577,8 @@ class LearningCenterDetailController extends GetxController {
         authors.add(currentUser);
         processedUserIds.add(currentUser.id!);
       }
+
+      updateLearningCenterMetadata(context, 'material');
 
       materialTitleController.clear();
       materialUrlController.clear();

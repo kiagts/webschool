@@ -135,6 +135,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
     () => Column(
       children: controller.learningCenters.map((lc) {
         final isSelected = ResponsiveBuilder.isDesktop(context) && lc.id == controller.selectedId.value;
+        final unreadCount = controller.unreadMessages[lc.id] ?? 0;
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: kSpacing),
           child: InkWell(
@@ -183,9 +184,10 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
                       ),
                       SizedBox(height: 5),
                       badges.Badge(
+                        showBadge: unreadCount > 0,
                         badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: Theme.of(context).colorScheme.primary),
                         badgeContent: Text(
-                          '10',
+                          '${unreadCount > 99 ? '99+' : unreadCount}',
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600),
                         ),
                       ),

@@ -14,10 +14,11 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 class LearningCenterController extends GetxController {
   final UserController _userController = Get.find<UserController>();
   final RxList<LearningCenter> learningCenters = <LearningCenter>[].obs;
+  final RxList<LearningCenter> filteredLearningCenters = <LearningCenter>[].obs;
   final RxMap<String, int> unreadMessages = <String, int>{}.obs;
   final TextEditingController searchController = TextEditingController();
   final RxBool isLoading = true.obs;
-  final selectedTab = RxString('all');
+  final RxString selectedTab = 'all'.obs;
   final selectedId = RxnString();
   StreamSubscription? _streamSubscription;
 
@@ -28,6 +29,11 @@ class LearningCenterController extends GetxController {
   void onReady() {
     super.onReady();
     streamLearningCenters(context: AppRoutes.rootNavigatorKey.currentContext!);
+    // Listen to search query and tab changes
+    searchController.addListener(() {
+      filterList();
+    });
+    ever(selectedTab, (_) => filterList());
   }
 
   @override
@@ -43,37 +49,45 @@ class LearningCenterController extends GetxController {
       final user = _userController.userData.value;
       Stream<QuerySnapshot> snapshotStream;
 
+      Query baseQuery = Get.find<FirestoreReferences>().learningCentersRef;
+
       if (user?.role == 'admin') {
-        snapshotStream = Get.find<FirestoreReferences>().learningCentersRef.snapshots();
+        snapshotStream = baseQuery.snapshots();
       } else if (user?.role == 'teacher') {
-        snapshotStream = Get.find<FirestoreReferences>().learningCentersRef.where('admin_ids', arrayContains: user?.id ?? 'xxx').snapshots();
+        snapshotStream = baseQuery.where('admin_ids', arrayContains: user?.id ?? 'xxx').snapshots();
       } else if (user?.role == 'student') {
         // Fetch admission records for the student
         final admissionSnapshot = await Get.find<FirestoreReferences>().learningCenterAdmissionRef.where('user_id', isEqualTo: user?.id ?? 'xxx').get();
         final learningCenterIds = admissionSnapshot.docs.map((doc) => LearningCenterAdmissionModel.fromFirestore(doc).learningCenterId).toList();
         if (learningCenterIds.isEmpty) {
           learningCenters.clear();
+          filteredLearningCenters.clear();
           unreadMessages.clear();
           isLoading.value = false;
           return;
         }
-        snapshotStream = Get.find<FirestoreReferences>().learningCentersRef.where(FieldPath.documentId, whereIn: learningCenterIds).snapshots();
+        snapshotStream = baseQuery.where(FieldPath.documentId, whereIn: learningCenterIds).snapshots();
       } else {
         learningCenters.clear();
+        filteredLearningCenters.clear();
         unreadMessages.clear();
         isLoading.value = false;
         return;
       }
 
+      _streamSubscription?.cancel(); // Cancel previous subscription
       _streamSubscription = snapshotStream.listen(
         (snapshot) {
           final fetchedLearningCenters = snapshot.docs.map((doc) => LearningCenter.fromFirestore(doc)).toList();
           fetchedLearningCenters.sort((a, b) => (b.lastActivity ?? Timestamp.now()).compareTo(a.lastActivity ?? Timestamp.now()));
           learningCenters.assignAll(fetchedLearningCenters);
 
+          // Apply client-side filters
+          filterList();
+
           // Update unreadMessages for the current user
           unreadMessages.clear();
-          for (var center in fetchedLearningCenters) {
+          for (var center in filteredLearningCenters) {
             final count = center.unreadMessages?[userId] ?? 0;
             if (center.id != null) {
               unreadMessages[center.id!] = count;
@@ -99,5 +113,31 @@ class LearningCenterController extends GetxController {
     }
   }
 
-  void filterList() {}
+  void filterList() {
+    final query = searchController.text.trim().toLowerCase();
+    final visibility = selectedTab.value;
+
+    var filtered = learningCenters.toList();
+
+    // Apply visibility filter
+    if (visibility != 'all') {
+      filtered = filtered.where((center) => center.visibility == visibility).toList();
+    }
+
+    // Apply search filter
+    if (query.isNotEmpty) {
+      filtered = filtered.where((center) => center.name.toLowerCase().contains(query)).toList();
+    }
+
+    filtered.sort((a, b) => (b.lastActivity ?? Timestamp.now()).compareTo(a.lastActivity ?? Timestamp.now()));
+    filteredLearningCenters.assignAll(filtered);
+  }
+
+  void refreshData(BuildContext context) {
+    // Reset filters and search
+    selectedTab.value = 'all';
+    searchController.clear();
+    // Re-fetch data
+    streamLearningCenters(context: context);
+  }
 }

@@ -2,12 +2,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sticky_header/flutter_sticky_header.dart';
+import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/learning_center/helper/learning_center_helper.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_join_screen.dart';
@@ -35,20 +37,16 @@ class LearningCenterScreen extends StatefulWidget {
 class _LearningCenterScreenState extends State<LearningCenterScreen> {
   Rxn<UserModel> user = Get.find<UserController>().userData;
 
-  final LearningCenterController controller = Get.put<LearningCenterController>(LearningCenterController());
+  final LearningCenterController controller = Get.find<LearningCenterController>();
 
   @override
   void initState() {
     super.initState();
     if (widget.selectedId != null) {
       controller.selectedId.value = widget.selectedId!;
+    } else {
+      controller.selectedId.value = null;
     }
-  }
-
-  @override
-  void dispose() {
-    Get.delete<LearningCenterController>();
-    super.dispose();
   }
 
   @override
@@ -75,7 +73,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
         ),
         SliverStickyHeader.builder(
           builder: (context, state) {
-            return Container(color: Theme.of(context).cardColor, padding: EdgeInsets.fromLTRB(kSpacing, kSpacing * 2, kSpacing, kSpacing), child: buildTabsAndFilter());
+            return Container(color: Theme.of(context).cardColor, padding: EdgeInsets.fromLTRB(kSpacing, kSpacing * 2, kSpacing, kSpacing), child: buildTabsAndFilter(context));
           },
           sliver: SliverToBoxAdapter(
             child: listItem(context),
@@ -108,7 +106,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Padding(padding: EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, 0), child: buildHeader()),
-                        Padding(padding: EdgeInsets.fromLTRB(kSpacing, kSpacing * 2, kSpacing, kSpacing), child: buildTabsAndFilter()),
+                        Padding(padding: EdgeInsets.fromLTRB(kSpacing, kSpacing * 2, kSpacing, kSpacing), child: buildTabsAndFilter(context)),
                         Expanded(
                           child: SingleChildScrollView(
                             padding: EdgeInsets.zero,
@@ -120,7 +118,25 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
                   ),
                   VerticalDivider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
                   Expanded(
-                    child: widget.selectedId == null ? Center(child: Text('Select Community')) : child,
+                    child: widget.selectedId == null
+                        ? Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                SizedBox(height: 240, child: SvgPicture.asset(ImageVectorPath.lc, fit: BoxFit.contain)),
+                                SizedBox(height: kSpacing),
+                                Text(
+                                  AppHelper.translate('select_your_learning_community').toSentenceCase(),
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                                Text(
+                                  AppHelper.translate('discuss_with_your_friends_and_teachers').toSentenceCase(),
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ],
+                            ),
+                          )
+                        : child,
                   ),
                 ],
               ),
@@ -133,7 +149,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
 
   Widget listItem(BuildContext context) => Obx(
     () => Column(
-      children: controller.learningCenters.map((lc) {
+      children: controller.filteredLearningCenters.map((lc) {
         final isSelected = ResponsiveBuilder.isDesktop(context) && lc.id == controller.selectedId.value;
         final unreadCount = controller.unreadMessages[lc.id] ?? 0;
         return Padding(
@@ -150,7 +166,28 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
               padding: EdgeInsets.all(8),
               child: Row(
                 children: [
-                  ImageWidget(imageUrl: lc.image ?? '', height: 50, width: 50, borderRadius: 40),
+                  Stack(
+                    children: [
+                      ImageWidget(imageUrl: lc.image ?? '', height: 50, width: 50, borderRadius: 40),
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: Container(
+                          padding: EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.background,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.2)),
+                          ),
+                          child: Icon(
+                            lc.visibility == 'public' ? Icons.public : Icons.lock,
+                            size: 16,
+                            color: lc.visibility == 'public' ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                   SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -185,7 +222,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
                       SizedBox(height: 5),
                       badges.Badge(
                         showBadge: unreadCount > 0,
-                        badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: Theme.of(context).colorScheme.primary),
+                        badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: Theme.of(context).colorScheme.error),
                         badgeContent: Text(
                           '${unreadCount > 99 ? '99+' : unreadCount}',
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600),
@@ -221,7 +258,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
     );
   }
 
-  Widget buildTabsAndFilter() {
+  Widget buildTabsAndFilter(BuildContext context) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: EdgeInsets.zero,
@@ -249,6 +286,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
                     ),
                   ),
                 PopupMenuItem(
+                  onTap: () => controller.refreshData(context),
                   child: Row(
                     children: [
                       Icon(EvaIcons.refreshOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
@@ -284,17 +322,22 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
         splashColor: Colors.transparent,
         hoverColor: Colors.transparent,
         highlightColor: Colors.transparent,
-        onTap: () => controller.selectedTab.value = value,
+        onTap: () {
+          controller.selectedTab.value = value;
+        },
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             color: controller.selectedTab.value == value ? Theme.of(context).primaryColor.withOpacity(0.1) : Colors.transparent,
-            border: Border.all(color: controller.selectedTab.value == value ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.2)),
+            border: Border.all(color: controller.selectedTab.value == value ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
             borderRadius: BorderRadius.circular(kBorderRadius),
           ),
           child: Text(
             label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: controller.selectedTab.value == value ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              fontSize: 13,
+              color: controller.selectedTab.value == value ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+            ),
           ),
         ),
       ),

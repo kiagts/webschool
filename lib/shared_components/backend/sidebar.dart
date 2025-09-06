@@ -5,17 +5,20 @@ import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/global_controller.dart';
+import 'package:skulhub/features/backend/learning_center/controllers/learning_center_controller.dart';
 import 'package:skulhub/shared_components/upgrade_premium_card.dart';
 import 'sidebar_header.dart';
 
 class Sidebar extends StatelessWidget {
   final String currentLocation;
   final bool insideDrawer;
+
   Sidebar({super.key, required this.currentLocation, this.insideDrawer = false});
 
   final SidebarController c = Get.put(SidebarController());
 
-  final navItems = [
+  // Moved navItems to class level for accessibility
+  final List<_NavItemData> navItems = [
     _NavItemData(
       activeIcon: EvaIcons.grid,
       icon: EvaIcons.gridOutline,
@@ -39,17 +42,17 @@ class Sidebar extends StatelessWidget {
       icon: EvaIcons.bookOpenOutline,
       label: "Community",
       route: AppUrl.community,
+      // totalNotif will be set dynamically in _buildNavItems
     ),
     _NavItemData(
       activeIcon: EvaIcons.messageSquare,
       icon: EvaIcons.messageSquareOutline,
       label: "Forum",
       route: AppUrl.forum,
-      totalNotif: 20,
     ),
   ];
 
-  final adminItems = [
+  final List<_NavItemData> adminItems = [
     _NavItemData(activeIcon: EvaIcons.archive, icon: EvaIcons.archiveOutline, label: "Study Management", route: '/study-management'),
     _NavItemData(activeIcon: EvaIcons.briefcase, icon: EvaIcons.briefcaseOutline, label: "Academy Management", route: '/academy-management'),
     _NavItemData(activeIcon: EvaIcons.settings, icon: EvaIcons.settingsOutline, label: "School Setting", route: '/setting'),
@@ -85,6 +88,9 @@ class Sidebar extends StatelessWidget {
   }
 
   Widget _buildNavItems() {
+    // Access LearningCenterController safely
+    final LearningCenterController learningCenterController = Get.find<LearningCenterController>();
+
     return ListView.builder(
       padding: EdgeInsets.zero,
       shrinkWrap: true,
@@ -93,14 +99,36 @@ class Sidebar extends StatelessWidget {
       itemBuilder: (context, index) {
         final item = navItems[index];
         final isSelected = currentLocation.startsWith(item.route);
+
+        if (item.label == "Community") {
+          return Obx(
+            () {
+              final totalNotif = learningCenterController.unreadMessages.values.fold(0, (sum, count) => sum + count) > 0 ? learningCenterController.unreadMessages.values.fold(0, (sum, count) => sum + count) : null;
+              return _NavButton(
+                icon: item.icon,
+                activeIcon: item.activeIcon,
+                label: item.label,
+                totalNotif: totalNotif,
+                isSelected: isSelected,
+                onTap: () {
+                  context.go(item.route);
+                  c.selectMenu(index);
+                  final GlobalController globalController = Get.find<GlobalController>();
+                  if (insideDrawer) globalController.toggleDrawer();
+                },
+              );
+            },
+          );
+        }
+
         return _NavButton(
           icon: item.icon,
           activeIcon: item.activeIcon,
           label: item.label,
-          totalNotif: item.totalNotif,
           isSelected: isSelected,
           onTap: () {
             context.go(item.route);
+            c.selectMenu(index);
             final GlobalController globalController = Get.find<GlobalController>();
             if (insideDrawer) globalController.toggleDrawer();
           },
@@ -141,7 +169,7 @@ class Sidebar extends StatelessWidget {
               itemCount: adminItems.length,
               itemBuilder: (context, index) {
                 final item = adminItems[index];
-                // offset index so admin menus don’t clash with normal nav
+                // Offset index so admin menus don’t clash with navItems
                 final realIndex = navItems.length + index;
                 return Obx(
                   () => _NavButton(
@@ -250,11 +278,10 @@ class _NavButtonState extends State<_NavButton> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    widget.totalNotif.toString(),
+                    widget.totalNotif! > 99 ? '99+' : widget.totalNotif.toString(),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
-                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
@@ -270,6 +297,13 @@ class SidebarController extends GetxController {
   var selectedIndex = 0.obs;
   var isAdminExpanded = false.obs;
 
+  @override
+  void onInit() {
+    super.onInit();
+    // Sync with initial route
+    syncWithRoute(Get.currentRoute);
+  }
+
   void selectMenu(int index) {
     selectedIndex.value = index;
   }
@@ -278,15 +312,24 @@ class SidebarController extends GetxController {
     isAdminExpanded.value = !isAdminExpanded.value;
   }
 
-  // mapping route ke index sidebar
+  // Mapping route to sidebar index
   void syncWithRoute(String location) {
     if (location.startsWith(AppUrl.dashboard)) {
       selectedIndex.value = 0;
+    } else if (location.startsWith(AppUrl.event)) {
+      selectedIndex.value = 1;
+    } else if (location.startsWith(AppUrl.classroom)) {
+      selectedIndex.value = 2;
+    } else if (location.startsWith(AppUrl.community)) {
+      selectedIndex.value = 3;
     } else if (location.startsWith(AppUrl.forum)) {
-      selectedIndex.value = 4; // Forum ada di navItems index ke-4
-    } else if (location.startsWith("/study-management")) {
-      selectedIndex.value = 5; // contoh admin menu offset
+      selectedIndex.value = 4;
+    } else if (location.startsWith('/study-management')) {
+      selectedIndex.value = 5;
+    } else if (location.startsWith('/academy-management')) {
+      selectedIndex.value = 6;
+    } else if (location.startsWith('/setting')) {
+      selectedIndex.value = 7;
     }
-    // tambahkan mapping sesuai kebutuhan
   }
 }

@@ -3,22 +3,47 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/controller/user_controller.dart';
-import 'package:skulhub/features/bottom_navigation.dart';
+import 'package:skulhub/features/backend/forum/controllers/forum_controller.dart';
+import 'package:skulhub/features/backend/learning_center/controllers/learning_center_controller.dart';
+import 'package:skulhub/shared_components/backend/bottom_navigation.dart';
 import 'package:skulhub/shared_components/backend/sidebar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/global_controller.dart';
 
-class BackendWrapper extends StatelessWidget {
+class BackendWrapper extends StatefulWidget {
   final Widget child;
   final GoRouterState state;
   const BackendWrapper({super.key, required this.state, required this.child});
 
   @override
-  Widget build(BuildContext context) {
-    GlobalController globalController = Get.find<GlobalController>();
-    final userController = Get.find<UserController>();
+  State<BackendWrapper> createState() => _BackendWrapperState();
+}
 
+class _BackendWrapperState extends State<BackendWrapper> {
+  final learningCenterController = Get.put<LearningCenterController>(LearningCenterController());
+
+  GlobalController globalController = Get.find<GlobalController>();
+  final userController = Get.find<UserController>();
+
+  @override
+  void initState() {
+    // TODO: implement initState
+    super.initState();
+    //Lazy put of ForumController for better experiences
+    Get.lazyPut(() => ForumController());
+  }
+
+  @override
+  void dispose() {
+    // TODO: implement dispose
+    super.dispose();
+    Get.delete<ForumController>();
+    Get.delete<LearningCenterController>();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     /// 🔹 cek login
     if (userController.userData.value == null) {
       Future.microtask(() => context.go("/login"));
@@ -34,14 +59,14 @@ class BackendWrapper extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.only(top: kSpacing),
                   child: Sidebar(
-                    currentLocation: state.uri.toString(),
+                    currentLocation: widget.state.uri.toString(),
                     insideDrawer: true,
                   ),
                 ),
               ),
         body: ResponsiveBuilder(
-          mobileBuilder: (context, constraints) => child,
-          tabletBuilder: (context, constraints) => child,
+          mobileBuilder: (context, constraints) => widget.child,
+          tabletBuilder: (context, constraints) => widget.child,
           desktopBuilder: (context, constraints) {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,7 +78,7 @@ class BackendWrapper extends StatelessWidget {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(kBorderRadius),
                       child: Sidebar(
-                        currentLocation: state.uri.toString(),
+                        currentLocation: widget.state.uri.toString(),
                       ),
                     ),
                   ),
@@ -61,7 +86,7 @@ class BackendWrapper extends StatelessWidget {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(0, 10, 10, 0),
-                    child: child,
+                    child: widget.child,
                   ),
                 ),
               ],
@@ -72,7 +97,7 @@ class BackendWrapper extends StatelessWidget {
         bottomNavigationBar: globalController.hideBottomNavbar.value || (ResponsiveBuilder.isDesktop(context))
             ? null
             : BottomNavigation(
-                currentLocation: state.uri.toString(),
+                currentLocation: widget.state.uri.toString(),
               ),
       ),
     );

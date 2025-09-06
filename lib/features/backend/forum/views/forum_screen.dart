@@ -35,7 +35,7 @@ class ForumScreen extends StatefulWidget {
 }
 
 class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin {
-  ForumController controller = Get.put(ForumController());
+  final ForumController controller = Get.find<ForumController>();
   final ScrollController _scrollController = ScrollController();
   late final AnimationController _fabController;
   final ValueNotifier<bool> isFabVisible = ValueNotifier(true);
@@ -72,7 +72,6 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
 
   @override
   void dispose() {
-    Get.delete<ForumController>();
     _scrollController.dispose();
     _fabController.dispose();
     super.dispose();

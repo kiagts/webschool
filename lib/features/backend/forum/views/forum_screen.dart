@@ -220,7 +220,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                             constraints: BoxConstraints(minHeight: 100),
                             padding: EdgeInsets.all(kSpacing),
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(kBorderRadius),
+                              borderRadius: BorderRadius.circular(5),
                               color: Theme.of(context).cardColor,
                             ),
                             child: _buildPopularPost(),
@@ -231,7 +231,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                             constraints: BoxConstraints(minHeight: 100),
                             padding: EdgeInsets.all(kSpacing),
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(kBorderRadius),
+                              borderRadius: BorderRadius.circular(5),
                               color: Theme.of(context).cardColor,
                             ),
                             child: _popularTags(),
@@ -243,117 +243,6 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                 ),
               ),
             ],
-          ),
-        ),
-      ],
-    );
-    return NestedScrollView(
-      headerSliverBuilder: (context, innerBoxIsScrolled) {
-        return [DesktopAppBar()];
-      },
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          Container(
-            margin: EdgeInsets.symmetric(horizontal: kSpacing * 2),
-            padding: EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(color: Theme.of(context).canvasColor),
-            child: Row(
-              children: [
-                buildTabsAndFilter(),
-                Spacer(),
-                SizedBox(width: 400, child: buildHeader()),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-
-    return CustomScrollView(
-      controller: _scrollController,
-      slivers: [
-        DesktopAppBar(),
-        SliverStickyHeader.builder(
-          builder: (context, state) {
-            return Container(
-              margin: EdgeInsets.symmetric(horizontal: kSpacing * 2),
-              padding: EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(color: Theme.of(context).canvasColor),
-              child: Row(
-                children: [
-                  buildTabsAndFilter(),
-                  Spacer(),
-                  SizedBox(width: 400, child: buildHeader()),
-                ],
-              ),
-            );
-          },
-          sliver: SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: kSpacing * 2, vertical: 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      children: [
-                        _buildPostList(isMobile: false),
-                        SizedBox(height: 10),
-                        Obx(
-                          () => controller.totalPages > 1 && !controller.firstLoading.value
-                              ? Padding(
-                                  padding: const EdgeInsets.only(top: 30),
-                                  child: PaginationWidget(
-                                    currentPage: controller.currentPage,
-                                    totalPages: controller.totalPages,
-                                    pageSize: controller.pageSize,
-                                    isMobile: false,
-                                    primary: Theme.of(context).colorScheme.primary,
-                                    selectedSort: controller.selectedSort.value,
-                                    onFetchPosts: ({required page, required sortBy}) {
-                                      controller.fetchPosts(page: page);
-                                    },
-                                  ),
-                                )
-                              : SizedBox(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(width: kSpacing),
-                  SizedBox(
-                    width: 280,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: double.infinity,
-                          constraints: BoxConstraints(minHeight: 100),
-                          padding: EdgeInsets.all(kSpacing),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(kBorderRadius),
-                            color: Theme.of(context).cardColor,
-                          ),
-                          child: _buildPopularPost(),
-                        ),
-                        SizedBox(height: kSpacing),
-                        Container(
-                          width: double.infinity,
-                          constraints: BoxConstraints(minHeight: 100),
-                          padding: EdgeInsets.all(kSpacing),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(kBorderRadius),
-                            color: Theme.of(context).cardColor,
-                          ),
-                          child: _popularTags(),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
         ),
       ],

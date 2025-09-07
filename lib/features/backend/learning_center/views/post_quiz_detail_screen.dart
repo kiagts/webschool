@@ -216,7 +216,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
                   },
                   title: Text(
                     optionEntry.value,
-                    style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, color: Colors.black54),
+                    style: Theme.of(context).textTheme.bodyMedium!.copyWith(),
                   ),
                   activeColor: Theme.of(context).colorScheme.primary,
                 );
@@ -323,7 +323,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
           SizedBox(height: 16),
           Text(
             AppHelper.translate('your_answers').toSentenceCase(),
-            style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+            style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
           ),
           ...questions.asMap().entries.map((entry) {
             int index = entry.key;
@@ -359,7 +359,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
         SizedBox(height: 16),
         Text(
           AppHelper.translate('statistics').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
         ),
         SizedBox(height: 8),
         Container(
@@ -383,7 +383,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
         SizedBox(height: 16),
         Text(
           AppHelper.translate('leaderboard').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
         ),
         SizedBox(height: 8),
         ..._allResults.take(5).map((result) {
@@ -393,7 +393,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
             child: ListTile(
               leading: Text(
                 '$rank',
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
               ),
               title: Text(
                 result.userName,

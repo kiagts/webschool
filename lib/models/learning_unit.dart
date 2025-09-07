@@ -8,6 +8,7 @@ class LearningUnit {
   final String? lessonPlanUrl;
   final String? lessonPlanContent;
   final int order;
+  final List<String> assignedClassIds;
 
   LearningUnit({
     required this.id,
@@ -16,10 +17,11 @@ class LearningUnit {
     required this.title,
     this.lessonPlanUrl,
     this.lessonPlanContent,
+    this.assignedClassIds = const [],
     required this.order,
   });
 
-  Map<String, dynamic> toFirebase() {
+  Map<String, dynamic> toFirestore() {
     return {
       'id': id,
       'userId': userId,
@@ -27,11 +29,12 @@ class LearningUnit {
       'title': title,
       'lessonPlanUrl': lessonPlanUrl,
       'lessonPlanContent': lessonPlanContent,
+      'assignedClassIds': assignedClassIds,
       'order': order,
     };
   }
 
-  factory LearningUnit.fromFirebase(DocumentSnapshot doc) {
+  factory LearningUnit.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
     return LearningUnit(
       id: data['id'],

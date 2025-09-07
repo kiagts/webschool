@@ -32,7 +32,7 @@ class StudyProgramController extends GetxController {
     try {
       final doc = await _ref.doc(docId).get();
       if (doc.exists) {
-        final model = StudyProgram.fromFirebase(doc);
+        final model = StudyProgram.fromFirestore(doc);
         studyProgram.value = model;
 
         formKey.currentState?.patchValue({
@@ -71,7 +71,7 @@ class StudyProgramController extends GetxController {
           createdAt: now,
           updatedAt: now,
         );
-        await _ref.add(newModel.toFirebase());
+        await _ref.add(newModel.toFirestore());
         _showSnackbar(context, 'Success', 'Study Program added successfully', ContentType.success);
       } else {
         await _ref.doc(docId).update({

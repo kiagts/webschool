@@ -42,7 +42,7 @@ class LearningUnitController extends GetxController {
         order: int.tryParse(formData['order'].toString()) ?? 0,
       );
 
-      await docRef.set(newUnit.toFirebase(), SetOptions(merge: true));
+      await docRef.set(newUnit.toFirestore(), SetOptions(merge: true));
 
       _showSnackBar(
         title: 'Success',

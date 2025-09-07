@@ -52,7 +52,7 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
               menuChildren: [
                 Container(
                   padding: const EdgeInsets.all(8.0),
-                  width: 200,
+                  width: 240,
                   child: Obx(() {
                     final user = userController.userData.value;
                     return Row(
@@ -68,11 +68,16 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
                             children: [
                               Text(
                                 user?.name ?? "Guest",
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              Text(user?.email ?? "-", style: Theme.of(context).textTheme.bodySmall),
+                              Text(
+                                user?.email ?? "-",
+                                style: Theme.of(context).textTheme.bodySmall,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ],
                           ),
                         ),

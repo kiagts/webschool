@@ -69,11 +69,16 @@ class _MobileSliverAppbarState extends State<MobileSliverAppbar> {
                           children: [
                             Text(
                               user?.name ?? "Guest",
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            Text(user?.email ?? "-", style: Theme.of(context).textTheme.bodySmall),
+                            Text(
+                              user?.email ?? "-",
+                              style: Theme.of(context).textTheme.bodySmall,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ],
                         ),
                       ),

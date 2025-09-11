@@ -57,7 +57,7 @@ class StorageService {
       compressQuality: 80,
       maxWidth: 1024,
       maxHeight: 1024,
-      compressFormat: ImageCompressFormat.jpg,
+      compressFormat: ImageCompressFormat.png,
       uiSettings: [
         AndroidUiSettings(
           toolbarTitle: tr('crop_image').toSentenceCase(),
@@ -65,7 +65,17 @@ class StorageService {
           toolbarWidgetColor: Colors.white,
           initAspectRatio: CropAspectRatioPreset.original,
           activeControlsWidgetColor: Theme.of(context).colorScheme.primary,
-          lockAspectRatio: true,
+          //lockAspectRatio: true,
+          aspectRatioPresets: [
+            CropAspectRatioPreset.original,
+            CropAspectRatioPreset.square,
+            CropAspectRatioPreset.ratio3x2,
+            CropAspectRatioPreset.ratio4x3,
+            CropAspectRatioPreset.ratio5x3,
+            CropAspectRatioPreset.ratio5x4,
+            CropAspectRatioPreset.ratio7x5,
+            CropAspectRatioPreset.ratio16x9,
+          ],
         ),
         IOSUiSettings(title: tr('crop_image').toSentenceCase()),
         WebUiSettings(

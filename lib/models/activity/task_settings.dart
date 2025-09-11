@@ -7,7 +7,7 @@ class TaskSettings {
   final String? submissionType;
   final int? maxFileSizeMB;
   final List<String>? allowedFileTypes;
-  final List<GroupAssignment> groups; // ← langsung embed
+  final List<GroupAssignment> groups;
 
   TaskSettings({
     this.startTime,
@@ -82,6 +82,7 @@ class GroupAssignment {
 
   Map<String, dynamic> toFirebase() {
     return {
+      'id': id,
       'classId': classId,
       'activityId': activityId,
       'leaderId': leaderId,
@@ -89,13 +90,12 @@ class GroupAssignment {
     };
   }
 
-  factory GroupAssignment.fromFirebase(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  factory GroupAssignment.fromFirebase(Map<String, dynamic> data) {
     return GroupAssignment(
-      id: doc.id,
-      classId: data['classId'],
-      activityId: data['activityId'],
-      leaderId: data['leaderId'],
+      id: data['id'] ?? '',
+      classId: data['classId'] ?? '',
+      activityId: data['activityId'] ?? '',
+      leaderId: data['leaderId'] ?? '',
       memberIds: List<String>.from(data['memberIds'] ?? []),
     );
   }

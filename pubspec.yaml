@@ -72,6 +72,8 @@ dependencies:
   remixicon_updated: ^1.0.2
   time_range_picker: ^2.2.0
   toggle_switch: ^2.3.0
+  path_provider: ^2.1.5
+  dio: ^5.9.0
 
 dev_dependencies:
   flutter_test:

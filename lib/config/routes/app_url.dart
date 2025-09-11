@@ -6,4 +6,5 @@ class AppUrl {
   static const forum = '/forum';
   static const classroom = '/classroom';
   static const community = '/community';
+  static const studyProgram = '/study-program';
 }

@@ -295,6 +295,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
           contents: _controller.contents,
           isEditing: _controller.isEditing,
           borderRadius: 0,
+          maxHeight: MediaQuery.of(context).size.height * 0.7,
           onSaveContent: (content) async {
             debugPrint('Content saved: $content');
           },

@@ -766,8 +766,8 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                 hoverColor: Colors.transparent,
                 onTap: () => context.go('${AppUrl.forum}/tags?value=${tagData['tag']}'),
                 child: Text(
-                  '#${tagData['tag']} (${tagData['count']})',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                  '#${tagData['tag']} ${tagData['count']}',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                 ),
               );
             }).toList(),

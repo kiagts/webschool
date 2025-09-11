@@ -11,8 +11,6 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/controller/user_controller.dart';
-import 'package:skulhub/features/backend/learning_center/helper/learning_center_helper.dart';
-import 'package:skulhub/features/backend/learning_center/views/learning_center_join_screen.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
@@ -23,6 +21,8 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:badges/badges.dart' as badges;
 
 import '../controllers/learning_center_controller.dart';
+import '../helpers/learning_center_helper.dart';
+import 'learning_center_join_screen.dart';
 
 class LearningCenterScreen extends StatefulWidget {
   final Widget child;
@@ -69,7 +69,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
       slivers: [
         MobileSliverAppbar(),
         SliverToBoxAdapter(
-          child: Container(color: Theme.of(context).cardColor, padding: EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, 0), child: buildHeader()),
+          child: Container(color: Theme.of(context).cardColor, padding: EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, 0), child: buildSearch()),
         ),
         SliverStickyHeader.builder(
           builder: (context, state) {
@@ -105,7 +105,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Padding(padding: EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, 0), child: buildHeader()),
+                        Padding(padding: EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, 0), child: buildSearch()),
                         Padding(padding: EdgeInsets.fromLTRB(kSpacing, kSpacing * 2, kSpacing, kSpacing), child: buildTabsAndFilter(context)),
                         Expanded(
                           child: SingleChildScrollView(
@@ -239,7 +239,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
     ),
   );
 
-  Widget buildHeader() {
+  Widget buildSearch() {
     return SizedBox(
       height: 38,
       child: TextField(

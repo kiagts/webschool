@@ -25,12 +25,12 @@ class Sidebar extends StatelessWidget {
       label: "Dashboard",
       route: AppUrl.dashboard,
     ),
-    _NavItemData(
-      activeIcon: EvaIcons.calendar,
-      icon: EvaIcons.calendarOutline,
-      label: "Events",
-      route: AppUrl.event,
-    ),
+    // _NavItemData(
+    //   activeIcon: EvaIcons.calendar,
+    //   icon: EvaIcons.calendarOutline,
+    //   label: "Events",
+    //   route: AppUrl.event,
+    // ),
     _NavItemData(
       activeIcon: EvaIcons.inbox,
       icon: EvaIcons.inboxOutline,

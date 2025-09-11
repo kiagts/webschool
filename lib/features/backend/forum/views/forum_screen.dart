@@ -161,88 +161,99 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
     return Column(
       children: [
         DesktopAppBar(),
+        SizedBox(height: kSpacing),
         Expanded(
-          child: ListView(
-            controller: _scrollController,
-            padding: EdgeInsets.zero,
-            children: [
-              Container(
-                margin: EdgeInsets.symmetric(horizontal: kSpacing * 2),
-                padding: EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(color: Theme.of(context).canvasColor),
-                child: Row(
-                  children: [
-                    buildTabsAndFilter(),
-                    Spacer(),
-                    SizedBox(width: 400, child: buildHeader()),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: kSpacing * 2, vertical: 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        children: [
-                          _buildPostList(isMobile: false),
-                          SizedBox(height: 10),
-                          Obx(
-                            () => controller.totalPages > 1 && !controller.firstLoading.value
-                                ? Padding(
-                                    padding: const EdgeInsets.only(top: 30),
-                                    child: PaginationWidget(
-                                      currentPage: controller.currentPage,
-                                      totalPages: controller.totalPages,
-                                      pageSize: controller.pageSize,
-                                      isMobile: false,
-                                      primary: Theme.of(context).colorScheme.primary,
-                                      selectedSort: controller.selectedSort.value,
-                                      onFetchPosts: ({required page, required sortBy}) {
-                                        controller.fetchPosts(page: page);
-                                      },
-                                    ),
-                                  )
-                                : SizedBox(),
-                          ),
-                        ],
-                      ),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+              color: Theme.of(context).cardColor,
+              border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+              child: ListView(
+                controller: _scrollController,
+                padding: EdgeInsets.zero,
+                children: [
+                  Container(
+                    margin: EdgeInsets.symmetric(horizontal: kSpacing * 2),
+                    padding: EdgeInsets.symmetric(vertical: 10),
+                    //decoration: BoxDecoration(color: Theme.of(context).canvasColor),
+                    child: Row(
+                      children: [
+                        buildTabsAndFilter(),
+                        Spacer(),
+                        SizedBox(width: 400, child: buildHeader()),
+                      ],
                     ),
-                    SizedBox(width: kSpacing),
-                    SizedBox(
-                      width: 280,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: double.infinity,
-                            constraints: BoxConstraints(minHeight: 100),
-                            padding: EdgeInsets.all(kSpacing),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(5),
-                              color: Theme.of(context).cardColor,
-                            ),
-                            child: _buildPopularPost(),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: kSpacing * 2, vertical: 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            children: [
+                              _buildPostList(isMobile: false),
+                              SizedBox(height: 10),
+                              Obx(
+                                () => controller.totalPages > 1 && !controller.firstLoading.value
+                                    ? Padding(
+                                        padding: const EdgeInsets.only(top: 30),
+                                        child: PaginationWidget(
+                                          currentPage: controller.currentPage,
+                                          totalPages: controller.totalPages,
+                                          pageSize: controller.pageSize,
+                                          isMobile: false,
+                                          primary: Theme.of(context).colorScheme.primary,
+                                          selectedSort: controller.selectedSort.value,
+                                          onFetchPosts: ({required page, required sortBy}) {
+                                            controller.fetchPosts(page: page);
+                                          },
+                                        ),
+                                      )
+                                    : SizedBox(),
+                              ),
+                            ],
                           ),
-                          SizedBox(height: kSpacing),
-                          Container(
-                            width: double.infinity,
-                            constraints: BoxConstraints(minHeight: 100),
-                            padding: EdgeInsets.all(kSpacing),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(5),
-                              color: Theme.of(context).cardColor,
-                            ),
-                            child: _popularTags(),
+                        ),
+                        SizedBox(width: kSpacing),
+                        SizedBox(
+                          width: 280,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: double.infinity,
+                                constraints: BoxConstraints(minHeight: 100),
+                                padding: EdgeInsets.all(kSpacing),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(5),
+                                  color: Theme.of(context).cardColor,
+                                ),
+                                child: _buildPopularPost(),
+                              ),
+                              SizedBox(height: kSpacing),
+                              Container(
+                                width: double.infinity,
+                                constraints: BoxConstraints(minHeight: 100),
+                                padding: EdgeInsets.all(kSpacing),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(5),
+                                  color: Theme.of(context).cardColor,
+                                ),
+                                child: _popularTags(),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ],
@@ -510,8 +521,8 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                 hoverColor: Colors.transparent,
                 onTap: () => context.go('${AppUrl.forum}/tags?value=${tagData['tag']}'),
                 child: Text(
-                  '#${tagData['tag']} (${tagData['count']})',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                  '#${tagData['tag']} ${tagData['count']}',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                 ),
               );
             }).toList(),
@@ -533,8 +544,8 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                 hoverColor: Colors.transparent,
                 onTap: () => context.go('${AppUrl.forum}/tags?value=${tagData['tag']}'),
                 child: Text(
-                  '#${tagData['tag']} (${tagData['count']})',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                  '#${tagData['tag']} ${tagData['count']}',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                 ),
               );
             }).toList(),
@@ -556,8 +567,8 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                 hoverColor: Colors.transparent,
                 onTap: () => context.go('${AppUrl.forum}/tags?value=${tagData['tag']}'),
                 child: Text(
-                  '#${tagData['tag']} (${tagData['count']})',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                  '#${tagData['tag']} ${tagData['count']}',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                 ),
               );
             }).toList(),

@@ -16,7 +16,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
-import '../helper/learning_center_helper.dart';
+import '../helpers/learning_center_helper.dart';
 
 class LearningCenterJoinController extends GetxController {
   final UserController _userController = Get.find<UserController>();

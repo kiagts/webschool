@@ -15,7 +15,7 @@ import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
-import '../helper/learning_center_helper.dart';
+import '../helpers/learning_center_helper.dart';
 
 class LearningCenterDetailController extends GetxController {
   final UserController _userController = Get.find<UserController>();
@@ -466,6 +466,7 @@ class LearningCenterDetailController extends GetxController {
 
       contents.clear();
       isEditing.value = false;
+      editingPostId.value = null;
       replyTo.value = null;
       scrollToBottom();
     } catch (e) {

@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:skulhub/features/backend/classroom/views/classroom_screen.dart';
 import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
 import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/features/backend/event/views/event_screen.dart';
 import 'package:skulhub/features/backend/forum/views/forum_detail_screen.dart';
 import 'package:skulhub/features/backend/forum/views/forum_screen.dart';
 import 'package:skulhub/features/backend/forum/views/my_post_screen.dart';
 import 'package:skulhub/features/backend/forum/views/tag_post_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_detail_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_screen.dart';
+import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/features/login_screen.dart';
 import 'package:skulhub/shared_components/error_screen.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -24,6 +27,7 @@ class AppRoutes {
   static final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
   static final GlobalKey<NavigatorState> backendNavigatorKey = GlobalKey<NavigatorState>();
   static final GlobalKey<NavigatorState> communityNavigatorKey = GlobalKey<NavigatorState>();
+  static final GlobalKey<NavigatorState> classroomNavigatorKey = GlobalKey<NavigatorState>();
 
   static final GoRouter router = GoRouter(
     routerNeglect: true,
@@ -43,12 +47,13 @@ class AppRoutes {
           ),
           GoRoute(
             path: AppUrl.event,
-            pageBuilder: (context, state) => buildPageWithTransition(const DashboardWrapper(), state),
+            pageBuilder: (context, state) => buildPageWithTransition(const EventScreen(), state),
           ),
           GoRoute(
             path: AppUrl.classroom,
-            pageBuilder: (context, state) => buildPageWithTransition(const DashboardWrapper(), state),
+            pageBuilder: (context, state) => buildPageWithTransition(const ClassroomScreen(), state),
           ),
+
           ShellRoute(
             navigatorKey: communityNavigatorKey,
             builder: (context, state, child) {
@@ -83,7 +88,10 @@ class AppRoutes {
               ),
             ],
           ),
-
+          GoRoute(
+            path: AppUrl.studyProgram,
+            pageBuilder: (context, state) => buildPageWithTransition(const StudyProgramListScreen(), state),
+          ),
           // GoRoute(
           //   path: AppUrl.community,
           //   pageBuilder: (context, state) => buildPageWithTransition(const LearningCenterScreen(), state),

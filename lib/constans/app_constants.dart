@@ -10,6 +10,8 @@ const kFontColorPallets = [
   Color.fromRGBO(170, 170, 170, 1),
 ];
 
+const fiEqualSafety = 'xxx';
 const kNotifColor = Color.fromRGBO(74, 177, 120, 1);
 const domainSchemaUrl = 'https://sc.mediasekolah.id';
 const defaultSchoolId = 'MmGqTMRWuXNY9qIATgEU';
+const classImageDefault = 'https://firebasestorage.googleapis.com/v0/b/livequizy.appspot.com/o/classroom_default.png?alt=media&token=261dedde-875a-4a3f-940f-e230ed706a38';

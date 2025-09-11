@@ -10,7 +10,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
-import '../helper/learning_center_helper.dart';
+import '../helpers/learning_center_helper.dart';
 
 class LearningCenterSettingsController extends GetxController {
   final LearningCenter learningCenter;

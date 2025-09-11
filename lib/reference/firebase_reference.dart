@@ -11,7 +11,7 @@ class FirestoreReferences extends GetxController {
   static FirestoreReferences get instance => Get.find<FirestoreReferences>();
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseAuth auth = FirebaseAuth.instance;
 
   final schoolId = RxnString();
   final RxBool isInitialized = false.obs;
@@ -89,7 +89,7 @@ class FirestoreReferences extends GetxController {
       }
     }
 
-    User? currentUser = _auth.currentUser;
+    User? currentUser = auth.currentUser;
     if (currentUser != null) {
       await _handleUser(currentUser);
       _lastUserUid = currentUser.uid;
@@ -98,7 +98,7 @@ class FirestoreReferences extends GetxController {
       debugPrint('No user signed in initially');
     }
 
-    _auth.authStateChanges().listen((User? user) async {
+    auth.authStateChanges().listen((User? user) async {
       if (user != null) {
         if (_lastUserUid != user.uid) {
           await _handleUser(user);

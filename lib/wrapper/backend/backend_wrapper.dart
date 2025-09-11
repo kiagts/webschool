@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/classroom/controllers/classroom_controller.dart';
 import 'package:skulhub/features/backend/forum/controllers/forum_controller.dart';
 import 'package:skulhub/features/backend/learning_center/controllers/learning_center_controller.dart';
 import 'package:skulhub/shared_components/backend/bottom_navigation.dart';
@@ -32,6 +32,7 @@ class _BackendWrapperState extends State<BackendWrapper> {
     super.initState();
     //Lazy put of ForumController for better experiences
     Get.lazyPut(() => ForumController());
+    Get.lazyPut(() => ClassroomController());
   }
 
   @override
@@ -40,6 +41,7 @@ class _BackendWrapperState extends State<BackendWrapper> {
     super.dispose();
     Get.delete<ForumController>();
     Get.delete<LearningCenterController>();
+    Get.delete<ClassroomController>();
   }
 
   @override

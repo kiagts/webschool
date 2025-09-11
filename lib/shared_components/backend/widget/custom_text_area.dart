@@ -18,6 +18,7 @@ class CustomTextArea extends StatefulWidget {
   final Future<void> Function() submit;
   final String hintText;
   final double? borderRadius;
+  final double? maxHeight;
 
   const CustomTextArea({
     super.key,
@@ -27,6 +28,7 @@ class CustomTextArea extends StatefulWidget {
     required this.submit,
     required this.hintText,
     this.borderRadius,
+    this.maxHeight,
   });
 
   @override
@@ -125,7 +127,7 @@ class _CustomTextAreaState extends State<CustomTextArea> {
     return Container(
       margin: EdgeInsets.zero,
       padding: const EdgeInsets.all(16),
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
+      constraints: BoxConstraints(maxHeight: widget.maxHeight ?? double.infinity),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(widget.borderRadius ?? kBorderRadius),
@@ -149,7 +151,7 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                             padding: const EdgeInsets.fromLTRB(10, 10, 10, 20),
                             decoration: BoxDecoration(
                               border: Border(
-                                bottom: entry.key + 1 >= widget.contents.length ? BorderSide.none : BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
+                                bottom: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
                               ),
                             ),
                             child: LayoutBuilder(

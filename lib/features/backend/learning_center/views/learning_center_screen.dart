@@ -22,6 +22,7 @@ import 'package:badges/badges.dart' as badges;
 
 import '../controllers/learning_center_controller.dart';
 import '../helpers/learning_center_helper.dart';
+import 'learning_center_detail_screen.dart';
 import 'learning_center_join_screen.dart';
 
 class LearningCenterScreen extends StatefulWidget {
@@ -42,6 +43,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
   @override
   void initState() {
     super.initState();
+
     if (widget.selectedId != null) {
       controller.selectedId.value = widget.selectedId!;
     } else {
@@ -63,7 +65,10 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
   Widget mobileBuilder(BuildContext context, Widget child) {
     final isList = widget.selectedId == null; // If no id, show list; else show child (detail)
     if (!isList) {
-      return child; // Full screen detail on mobile
+      return LearningCenterDetailScreen(
+        learningCenterId: widget.selectedId!,
+        key: ValueKey(widget.selectedId),
+      ); // Full screen detail on mobile
     }
     return CustomScrollView(
       slivers: [
@@ -118,25 +123,30 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
                   ),
                   VerticalDivider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
                   Expanded(
-                    child: widget.selectedId == null
-                        ? Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                SizedBox(height: 240, child: SvgPicture.asset(ImageVectorPath.lc, fit: BoxFit.contain)),
-                                SizedBox(height: kSpacing),
-                                Text(
-                                  AppHelper.translate('select_your_learning_community').toSentenceCase(),
-                                  style: Theme.of(context).textTheme.titleLarge,
-                                ),
-                                Text(
-                                  AppHelper.translate('discuss_with_your_friends_and_teachers').toSentenceCase(),
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                ),
-                              ],
+                    child: Obx(
+                      () => controller.selectedId.value == null
+                          ? Center(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  SizedBox(height: 240, child: SvgPicture.asset(ImageVectorPath.lc, fit: BoxFit.contain)),
+                                  SizedBox(height: kSpacing),
+                                  Text(
+                                    AppHelper.translate('select_your_learning_community').toSentenceCase(),
+                                    style: Theme.of(context).textTheme.titleLarge,
+                                  ),
+                                  Text(
+                                    AppHelper.translate('discuss_with_your_friends_and_teachers').toSentenceCase(),
+                                    style: Theme.of(context).textTheme.bodyMedium,
+                                  ),
+                                ],
+                              ),
+                            )
+                          : LearningCenterDetailScreen(
+                              learningCenterId: controller.selectedId.value!,
+                              key: ValueKey(controller.selectedId.value),
                             ),
-                          )
-                        : child,
+                    ),
                   ),
                 ],
               ),

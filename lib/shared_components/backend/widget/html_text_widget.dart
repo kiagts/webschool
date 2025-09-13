@@ -16,7 +16,7 @@ class HtmlTextWidget extends StatelessWidget {
         onErrorBuilder: (context, element, error) => Text('$element error: $error'),
         onLoadingBuilder: (context, element, loadingProgress) => const Center(child: CircularProgressIndicator()),
         renderMode: RenderMode.column,
-        textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: fontSize),
+        textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: fontSize ?? 13),
       ),
     );
   }

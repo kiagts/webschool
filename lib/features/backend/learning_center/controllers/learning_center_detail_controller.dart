@@ -18,6 +18,9 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 import '../helpers/learning_center_helper.dart';
 
 class LearningCenterDetailController extends GetxController {
+  final String learningCenterId;
+  LearningCenterDetailController({required this.learningCenterId});
+
   final UserController _userController = Get.find<UserController>();
   final Rx<LearningCenter?> learningCenter = Rx<LearningCenter?>(null);
   final RxBool isLoading = true.obs;
@@ -55,16 +58,15 @@ class LearningCenterDetailController extends GetxController {
   // Track the active post ID for menu visibility
   final activePostId = RxnString();
 
-  String? learningCenterId;
-
   String get userId => _userController.userData.value?.id ?? 'xxx';
   String get userName => _userController.userData.value?.name ?? 'Unknown';
   String get userRole => _userController.userData.value?.role ?? '';
   bool get isTutor => learningCenter.value?.adminIds.contains(userId) ?? false;
 
   @override
-  void onInit() {
-    super.onInit();
+  void onReady() {
+    super.onReady();
+    fetchLearningCenter();
     quizQuestions.add(QuizQuestion(question: '', options: ['', ''], correctOptionIndex: -1));
   }
 
@@ -91,13 +93,7 @@ class LearningCenterDetailController extends GetxController {
     }
   }
 
-  void setLearningCenterId(String id) {
-    learningCenterId = id;
-    fetchLearningCenter();
-  }
-
   Future<void> fetchLearningCenter() async {
-    if (learningCenterId == null) return;
     try {
       isLoading.value = true;
       final center = await FirebaseService.getItemById<LearningCenter>(

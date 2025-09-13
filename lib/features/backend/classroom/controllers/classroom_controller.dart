@@ -28,6 +28,7 @@ class ClassroomController extends GetxController {
         fetchedClassrooms = await AcademyService.getTeacherClassroom(user?.id ?? 'xxx');
       } else if (user?.role == 'student') {
         fetchedClassrooms = await AcademyService.getStudentClassroom(user?.id ?? 'xxx');
+        selectedClassroom.value = fetchedClassrooms.firstOrNull;
       }
 
       fetchedClassrooms.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));

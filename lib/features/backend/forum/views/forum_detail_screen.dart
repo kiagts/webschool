@@ -259,16 +259,18 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
 
   @override
   void dispose() {
-    debugPrint('Disposing DiscussionPage for post ${widget.postId}, hasEngaged=${hasEngaged.value}');
-    if (hasEngaged.value) {
-      discussionController.incrementPostViews(widget.postId, context, hasEngaged.value);
-    }
-    _engagementTimer?.cancel();
-    _isReplyEmpty.dispose();
-    _scrollController.dispose();
-    Get.delete<DiscussionController>(tag: widget.postId);
-    Get.delete<ReplyController>(tag: widget.postId);
     super.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      debugPrint('Disposing DiscussionPage for post ${widget.postId}, hasEngaged=${hasEngaged.value}');
+      if (hasEngaged.value) {
+        discussionController.incrementPostViews(widget.postId, context, hasEngaged.value);
+      }
+      _engagementTimer?.cancel();
+      _isReplyEmpty.dispose();
+      _scrollController.dispose();
+      Get.delete<DiscussionController>(tag: widget.postId);
+      Get.delete<ReplyController>(tag: widget.postId);
+    });
   }
 
   @override

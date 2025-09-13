@@ -39,9 +39,11 @@ class _ForumBookmarkScreenState extends State<ForumBookmarkScreen> {
 
   @override
   void dispose() {
-    Get.delete<ForumBookmarkController>();
-    _scrollController.dispose();
     super.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Get.delete<ForumBookmarkController>();
+      _scrollController.dispose();
+    });
   }
 
   @override

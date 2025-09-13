@@ -36,10 +36,12 @@ class _LearningCenterSettingsScreenState extends State<LearningCenterSettingsScr
 
   @override
   void dispose() {
-    _descriptionController.dispose();
-    _inviteEmailController.dispose();
-    Get.delete<LearningCenterSettingsController>(tag: widget.learningCenter.id);
     super.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _descriptionController.dispose();
+      _inviteEmailController.dispose();
+      Get.delete<LearningCenterSettingsController>(tag: widget.learningCenter.id);
+    });
   }
 
   @override

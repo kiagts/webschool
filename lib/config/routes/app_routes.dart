@@ -37,121 +37,155 @@ class AppRoutes {
       return MaterialPage(key: state.pageKey, child: ErrorScreen());
     },
     routes: <RouteBase>[
-      ShellRoute(
-        navigatorKey: backendNavigatorKey,
-        builder: (context, state, child) => BackendWrapper(state: state, child: child),
-        routes: <RouteBase>[
-          GoRoute(
-            path: AppUrl.dashboard,
-            pageBuilder: (context, state) => buildPageWithTransition(const DashboardWrapper(), state),
-          ),
-          GoRoute(
-            path: AppUrl.event,
-            pageBuilder: (context, state) => buildPageWithTransition(const EventScreen(), state),
-          ),
-          GoRoute(
-            path: AppUrl.classroom,
-            pageBuilder: (context, state) => buildPageWithTransition(const ClassroomScreen(), state),
-          ),
-
-          ShellRoute(
-            navigatorKey: communityNavigatorKey,
-            builder: (context, state, child) {
-              // Parse id from location for selectedId
-              String? id;
-              final uri = Uri.parse(state.matchedLocation);
-              if (uri.pathSegments.length > 1) {
-                id = uri.pathSegments.last;
-              }
-              return LearningCenterScreen(selectedId: id, child: child); // Pass child and selectedId
-            },
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return BackendWrapper(
+            state: state,
+            child: navigationShell,
+          );
+        },
+        branches: [
+          // Dashboard
+          StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppUrl.community,
+                path: AppUrl.dashboard,
                 pageBuilder: (context, state) => buildPageWithTransition(
-                  ResponsiveBuilder.isDesktop(context)
-                      ? const SizedBox() // Placeholder empty for desktop (handled in split)
-                      : const SizedBox(), // For mobile, but actually list is in screen
+                  const DashboardWrapper(),
                   state,
-                ),
-              ),
-              GoRoute(
-                path: '${AppUrl.community}/:id',
-                pageBuilder: (context, state) => buildPageWithTransition(
-                  LearningCenterDetailScreen(
-                    learningCenterId: state.pathParameters['id']!,
-                    key: ValueKey(state.pathParameters['id']!),
-                  ),
-                  state,
-                  type: TransitionType.slideFromRight,
                 ),
               ),
             ],
           ),
-          GoRoute(
-            path: AppUrl.studyProgram,
-            pageBuilder: (context, state) => buildPageWithTransition(const StudyProgramListScreen(), state),
-          ),
-          // GoRoute(
-          //   path: AppUrl.community,
-          //   pageBuilder: (context, state) => buildPageWithTransition(const LearningCenterScreen(), state),
-          //   routes: [
-          //     GoRoute(
-          //       path: ':id',
-          //       parentNavigatorKey: rootNavigatorKey,
-          //       pageBuilder: (context, state) => buildPageWithTransition(
-          //         Scaffold(
-          //           appBar: AppBar(),
-          //           body: Center(child: Text('detail page')),
-          //         ),
-          //         state,
-          //       ),
-          //     ),
-          //   ],
-          // ),
-          GoRoute(
-            path: AppUrl.forum,
-            pageBuilder: (context, state) => buildPageWithTransition(ForumScreen(), state),
+
+          // Event
+          StatefulShellBranch(
             routes: [
               GoRoute(
-                path: 'details',
-                parentNavigatorKey: rootNavigatorKey,
-                pageBuilder: (context, state) {
-                  final String? id = state.uri.queryParameters['id'];
-                  return buildPageWithTransition(
-                    ForumDetailScreen(postId: id ?? '', key: Key(id ?? '')),
-                    state,
-                    type: TransitionType.slideFromRight,
-                  );
-                },
+                path: AppUrl.event,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const EventScreen(),
+                  state,
+                ),
               ),
+            ],
+          ),
+
+          // Classroom
+          StatefulShellBranch(
+            routes: [
               GoRoute(
-                path: 'tags',
-                parentNavigatorKey: rootNavigatorKey,
-                pageBuilder: (context, state) {
-                  final String? tag = state.uri.queryParameters['value'];
-                  return buildPageWithTransition(
-                    TagPostScreen(tag: tag ?? '', key: Key(tag ?? '')),
-                    state,
-                    type: TransitionType.slideFromRight,
-                  );
-                },
+                path: AppUrl.classroom,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const ClassroomScreen(),
+                  state,
+                ),
               ),
-              GoRoute(
-                path: 'my-posts',
-                parentNavigatorKey: rootNavigatorKey,
-                pageBuilder: (context, state) {
-                  return buildPageWithTransition(
-                    MyPostScreen(),
-                    state,
-                    type: TransitionType.fade,
-                  );
+            ],
+          ),
+
+          // Community (Learning Center)
+          StatefulShellBranch(
+            navigatorKey: communityNavigatorKey,
+            routes: [
+              ShellRoute(
+                builder: (context, state, child) {
+                  String? id;
+                  final uri = Uri.parse(state.matchedLocation);
+                  if (uri.pathSegments.length > 1) {
+                    id = uri.pathSegments.last;
+                  }
+                  return LearningCenterScreen(selectedId: id, child: child);
                 },
+                routes: [
+                  GoRoute(
+                    path: AppUrl.community,
+                    pageBuilder: (context, state) => buildPageWithTransition(
+                      const SizedBox.shrink(),
+                      state,
+                    ),
+                  ),
+                  GoRoute(
+                    path: '${AppUrl.community}/:id',
+                    pageBuilder: (context, state) => buildPageWithTransition(
+                      LearningCenterDetailScreen(
+                        learningCenterId: state.pathParameters['id']!,
+                        key: ValueKey(state.pathParameters['id']!),
+                      ),
+                      state,
+                      type: TransitionType.slideFromRight,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+
+          // Study Program
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.studyProgram,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const StudyProgramListScreen(),
+                  state,
+                ),
+              ),
+            ],
+          ),
+
+          // Forum
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.forum,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  ForumScreen(),
+                  state,
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'details',
+                    parentNavigatorKey: rootNavigatorKey,
+                    pageBuilder: (context, state) {
+                      final String? id = state.uri.queryParameters['id'];
+                      return buildPageWithTransition(
+                        ForumDetailScreen(postId: id ?? '', key: Key(id ?? '')),
+                        state,
+                        type: TransitionType.slideFromRight,
+                      );
+                    },
+                  ),
+                  GoRoute(
+                    path: 'tags',
+                    parentNavigatorKey: rootNavigatorKey,
+                    pageBuilder: (context, state) {
+                      final String? tag = state.uri.queryParameters['value'];
+                      return buildPageWithTransition(
+                        TagPostScreen(tag: tag ?? '', key: Key(tag ?? '')),
+                        state,
+                        type: TransitionType.slideFromRight,
+                      );
+                    },
+                  ),
+                  GoRoute(
+                    path: 'my-posts',
+                    parentNavigatorKey: rootNavigatorKey,
+                    pageBuilder: (context, state) {
+                      return buildPageWithTransition(
+                        MyPostScreen(),
+                        state,
+                        type: TransitionType.fade,
+                      );
+                    },
+                  ),
+                ],
               ),
             ],
           ),
         ],
       ),
+
       GoRoute(
         path: AppUrl.login,
         pageBuilder: (context, state) => buildPageWithTransition(LoginScreen(), state, type: TransitionType.fade),

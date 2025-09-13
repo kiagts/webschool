@@ -112,8 +112,10 @@ class _LearningCenterJoinScreenState extends State<LearningCenterJoinScreen> {
 
   @override
   void dispose() {
-    Get.delete<LearningCenterJoinController>();
     super.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Get.delete<LearningCenterJoinController>();
+    });
   }
 
   @override

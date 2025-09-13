@@ -1,12 +1,20 @@
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
+import 'package:photo_viewer/photo_viewer.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/classroom/components/class_today_slots.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
+import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
-
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../components/class_members.dart';
 
 class ClassroomDetailScreen extends StatefulWidget {
@@ -21,53 +29,35 @@ class ClassroomDetailScreen extends StatefulWidget {
 class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
   Rxn<UserModel> user = Get.find<UserController>().userData;
 
-  List<Map<String, dynamic>> get menuItems => [
-    {
-      'icon': 'assets/images/raster/teacher.png',
-      'title': 'teachers',
-      'route': Container(),
-    },
-    {
-      'icon': 'assets/images/raster/students.png',
-      'title': 'students',
-      'route': Container(),
-    },
-    {
-      'icon': 'assets/images/raster/books.png',
-      'title': 'subjects',
-      'route': Container(),
-    },
-    {
-      'icon': 'assets/images/raster/timetable.png',
-      'title': 'attendance',
-      'route': user.value?.role == 'admin' || user.value?.role == 'teacher' ? Container() : Container(),
-    },
-    {
-      'icon': 'assets/images/raster/study-time.png',
-      'title': 'class_routine',
-      'route': Container(),
-    },
-    {
-      'icon': 'assets/images/raster/material.png',
-      'title': 'study_program',
-      'route': Container(),
-    },
-  ];
-
   @override
   Widget build(BuildContext context) {
     return ResponsiveBuilder(
-      mobileBuilder: (context, constraints) => Container(),
+      mobileBuilder: (context, constraints) => mobileBuilder(),
       desktopBuilder: (context, constraints) => desktopBuilder(),
     );
   }
 
   Widget desktopBuilder() => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Expanded(
-        child: Container(),
+        child: ListView(
+          cacheExtent: 10000,
+          padding: const EdgeInsets.all(kSpacing * 2),
+          children: [
+            buildHeader(),
+            const SizedBox(height: kSpacing * 2),
+            ClassTodaySlots(
+              classroomId: widget.classroom.id ?? '',
+              key: ValueKey(widget.classroom.id),
+            ),
+          ],
+        ),
       ),
-      VerticalDivider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 8),
+      VerticalDivider(
+        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+        width: 8,
+      ),
       SizedBox(
         width: 300,
         child: ClassMembers(
@@ -78,24 +68,149 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
     ],
   );
 
-  Widget desktopLayout() => Row(
-    children: [
-      Flexible(
-        child: ClassTodaySlots(classroomId: widget.classroom.id ?? '', key: ValueKey(widget.classroom.id)),
+  Widget mobileBuilder() => SingleChildScrollView(
+    child: Padding(
+      padding: const EdgeInsets.all(kSpacing),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          buildHeader(isMobile: true),
+          const SizedBox(height: kSpacing * 2),
+          // Today's Slots
+          ClassTodaySlots(
+            classroomId: widget.classroom.id ?? '',
+            key: ValueKey(widget.classroom.id),
+          ),
+        ],
       ),
-      Flexible(flex: 3, child: SizedBox()),
-    ],
+    ),
   );
 
-  Widget mobileLayout() => Padding(
-    padding: const EdgeInsets.all(kSpacing),
-    child: Column(
-      children: [
-        ClassTodaySlots(
-          classroomId: widget.classroom.id ?? '',
-          key: ValueKey(widget.classroom.id),
+  Widget buildHeader({bool isMobile = false}) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primary,
+          borderRadius: BorderRadius.circular(kBorderRadius),
         ),
-      ],
-    ),
+        width: double.infinity,
+        constraints: BoxConstraints(minHeight: isMobile ? 180 : 220),
+        margin: EdgeInsets.only(bottom: 20),
+        child: Column(
+          children: [
+            Container(
+              margin: EdgeInsets.only(top: 20, bottom: 10),
+              height: isMobile ? 100 : 120,
+              width: isMobile ? 100 : 120,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(120),
+                border: Border.all(color: Colors.white, width: 3),
+              ),
+              child: (widget.classroom.image ?? '') != ''
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(140),
+                      child: PhotoViewerImage(
+                        placeholder: (p0, p1) {
+                          return const LoadingAnimationWidget();
+                        },
+                        imageUrl: (widget.classroom.image ?? '') != '' ? widget.classroom.image! : classImageDefault,
+                        fit: BoxFit.cover,
+                      ),
+                    )
+                  : ImageWidget(
+                      borderRadius: 140,
+                      imageUrl: null,
+                      initialFontSize: 30,
+                      bgColor: AppHelper.getBgImageColor(widget.classroom.id),
+                      initial: AppHelper.getInitials(widget.classroom.name),
+                    ),
+            ),
+            Text(
+              widget.classroom.name ?? 'Classroom',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, color: Colors.white, fontSize: isMobile ? 18 : 24),
+            ),
+            Text(
+              widget.classroom.runningYear ?? '',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w400, color: Colors.white, fontSize: isMobile ? 13 : 14),
+            ),
+            SizedBox(height: kSpacing),
+            Wrap(
+              spacing: isMobile ? kSpacing : kSpacing * 2,
+              children: [
+                if (isMobile)
+                  DynamicButton(
+                    minimumSize: Size(50, 50),
+                    borderRadius: BorderRadius.circular(50),
+                    onTap: () {
+                      SideSheet.right(
+                        context: context,
+                        useRootNavigator: true,
+                        sheetColor: Theme.of(context).cardColor,
+                        width: 300,
+                        body: (BuildContext modalContext) => SafeArea(
+                          bottom: false,
+                          child: ClassMembers(
+                            classroom: widget.classroom,
+                            key: ValueKey(widget.classroom),
+                          ),
+                        ),
+                      );
+                    },
+                    builder: (isHovered) {
+                      return Icon(EvaIcons.peopleOutline, color: Theme.of(context).colorScheme.primary, size: 22);
+                    },
+                    backgroundColor: Colors.white,
+                    hoverColor: Colors.white.withOpacity(0.8),
+                  ),
+                DynamicButton(
+                  minimumSize: Size(50, 50),
+                  borderRadius: BorderRadius.circular(50),
+
+                  onTap: () {},
+                  builder: (isHovered) {
+                    return Icon(EvaIcons.bookOutline, color: Theme.of(context).colorScheme.primary, size: 22);
+                  },
+                  backgroundColor: Colors.white,
+                  hoverColor: Colors.white.withOpacity(0.8),
+                ),
+                DynamicButton(
+                  minimumSize: Size(50, 50),
+                  borderRadius: BorderRadius.circular(50),
+                  onTap: () {},
+                  builder: (isHovered) {
+                    return Icon(EvaIcons.calendarOutline, color: Theme.of(context).colorScheme.primary, size: 22);
+                  },
+                  backgroundColor: Colors.white,
+                  hoverColor: Colors.white.withOpacity(0.8),
+                ),
+                DynamicButton(
+                  minimumSize: Size(50, 50),
+                  borderRadius: BorderRadius.circular(50),
+                  onTap: () {},
+                  builder: (isHovered) {
+                    return Icon(EvaIcons.clockOutline, color: Theme.of(context).colorScheme.primary, size: 22);
+                  },
+                  backgroundColor: Colors.white,
+                  hoverColor: Colors.white.withOpacity(0.8),
+                ),
+              ],
+            ),
+            SizedBox(height: 20),
+          ],
+        ),
+      ),
+      Positioned(
+        right: 10,
+        top: 10,
+        child: SvgPicture.asset(ImageVectorPath.happy2, fit: BoxFit.contain, height: isMobile ? 100 : 180),
+      ),
+      Positioned(
+        bottom: -10,
+        left: -10,
+        child: SvgPicture.asset(ImageVectorPath.wavyBus, fit: BoxFit.contain, height: isMobile ? 80 : 140),
+      ),
+    ],
   );
 }

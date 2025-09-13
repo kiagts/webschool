@@ -27,7 +27,9 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
   @override
   void dispose() {
     super.dispose();
-    Get.delete<StudyProgramCurriculumController>(tag: widget.studyProgramId);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Get.delete<StudyProgramCurriculumController>(tag: widget.studyProgramId);
+    });
   }
 
   @override

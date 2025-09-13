@@ -30,7 +30,10 @@ class _TagPostScreenState extends State<TagPostScreen> {
   @override
   void dispose() {
     super.dispose();
-    Get.delete<TagPostsController>(tag: widget.tag);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Get.delete<TagPostsController>(tag: widget.tag);
+    });
   }
 
   @override

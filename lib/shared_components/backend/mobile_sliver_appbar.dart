@@ -6,6 +6,8 @@ import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/controller/theme_controller.dart';
 import 'package:skulhub/controller/global_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 
 class MobileSliverAppbar extends SliverAppBar {
@@ -58,11 +60,15 @@ class _MobileSliverAppbarState extends State<MobileSliverAppbar> {
                   final user = userController.userData.value;
                   return Row(
                     children: [
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundImage: user?.image != null ? NetworkImage(user!.image!) : const AssetImage(ImageRasterPath.avatar1) as ImageProvider,
+                      ImageWidget(
+                        width: 40,
+                        height: 40,
+                        borderRadius: 30,
+                        imageUrl: user?.image,
+                        initial: AppHelper.getInitials(user?.name),
+                        bgColor: AppHelper.getBgImageColor(user?.id),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,12 +128,13 @@ class _MobileSliverAppbarState extends State<MobileSliverAppbar> {
                       controller.open();
                     }
                   },
-                  child: SizedBox(
-                    height: 30,
-                    width: 30,
-                    child: CircleAvatar(
-                      backgroundImage: user?.image != null ? NetworkImage(user!.image!) : const AssetImage(ImageRasterPath.avatar1) as ImageProvider,
-                    ),
+                  child: ImageWidget(
+                    width: 40,
+                    height: 40,
+                    borderRadius: 30,
+                    imageUrl: user?.image,
+                    initial: AppHelper.getInitials(user?.name),
+                    bgColor: AppHelper.getBgImageColor(user?.id),
                   ),
                 );
               });

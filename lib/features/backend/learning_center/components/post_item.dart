@@ -5,6 +5,7 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/learning_center/learning_center_feed_post_model.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_pop_up_menu.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../controllers/learning_center_detail_controller.dart';
 
@@ -114,7 +115,14 @@ class _PostItemWidgetState extends State<PostItemWidget> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ImageWidget(imageUrl: user?.image ?? '', width: 40, height: 40, borderRadius: 20),
+                    ImageWidget(
+                      imageUrl: user?.image,
+                      width: 40,
+                      height: 40,
+                      borderRadius: 20,
+                      bgColor: AppHelper.getBgImageColor(user?.id),
+                      initial: AppHelper.getInitials(user?.name ?? ''),
+                    ),
                     SizedBox(width: 8),
                     Expanded(
                       child: Column(

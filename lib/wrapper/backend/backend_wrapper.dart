@@ -39,9 +39,11 @@ class _BackendWrapperState extends State<BackendWrapper> {
   void dispose() {
     // TODO: implement dispose
     super.dispose();
-    Get.delete<ForumController>();
-    Get.delete<LearningCenterController>();
-    Get.delete<ClassroomController>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Get.delete<ForumController>();
+      Get.delete<LearningCenterController>();
+      Get.delete<ClassroomController>();
+    });
   }
 
   @override

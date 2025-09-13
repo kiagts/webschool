@@ -32,7 +32,9 @@ class _ActivityFormScreenState extends State<ActivityFormScreen> {
   void dispose() {
     // TODO: implement dispose
     super.dispose();
-    Get.delete<ActivityFormController>(tag: widget.activityId ?? 'xxx');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Get.delete<ActivityFormController>(tag: widget.activityId ?? 'xxx');
+    });
   }
 
   @override

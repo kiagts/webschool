@@ -38,8 +38,10 @@ class _TopicsScreenState extends State<TopicsScreen> {
 
   @override
   void dispose() {
-    Get.delete<TopicsController>();
     super.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Get.delete<TopicsController>();
+    });
   }
 
   @override

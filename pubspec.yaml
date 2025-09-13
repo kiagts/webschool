@@ -74,6 +74,11 @@ dependencies:
   toggle_switch: ^2.3.0
   path_provider: ^2.1.5
   dio: ^5.9.0
+  animate_do: ^4.2.0
+  flutter_customizable_calendar: ^0.3.8
+  
+dependency_overrides:
+  intl: ^0.20.2  # Forces intl to 0.20.2, overriding all other constraints
 
 dev_dependencies:
   flutter_test:

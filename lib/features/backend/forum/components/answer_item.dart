@@ -56,8 +56,11 @@ class _AnswerItemState extends State<AnswerItem> {
 
   @override
   void dispose() {
-    Get.delete<CommentController>(tag: widget.reply.id);
+    
     super.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Get.delete<CommentController>(tag: widget.reply.id);
+    });
   }
 
   void showDeleteConfirmationDialog(String commentId, int index) {

@@ -368,4 +368,31 @@ class AppHelper {
     final scaledFontSize = baseFontSize * scaleFactor * textScaleFactor;
     return scaledFontSize.clamp(minFontSize, maxFontSize);
   }
+
+  static String getInitials(String? name) {
+    if (name == null || name.isEmpty) return ' ';
+    final parts = name.trim().split(' ');
+    if (parts.isEmpty) return '??';
+    return parts.take(2).map((part) => part.isNotEmpty ? part[0].toUpperCase() : '').join();
+  }
+
+  // Generate consistent background color based on user ID
+  static Color getBgImageColor(String? id) {
+    const List<Color> colors = [
+      Color(0xFFEF5350), // Red
+      Color(0xFFF06292), // Pink
+      Color(0xFFAB47BC), // Purple
+      Color(0xFF5C6BC0), // Indigo
+      Color(0xFF4FC3F7), // Light Blue
+      Color(0xFF26A69A), // Teal
+      Color(0xFF66BB6A), // Green
+      Color(0xFFFFB300), // Amber
+      Color(0xFFFB8C00), // Orange
+      Color(0xFF8D6E63), // Brown
+    ];
+    if (id == null || id.isEmpty) return Colors.transparent;
+    // Use hash code of userId to select a color
+    final hash = id.hashCode.abs();
+    return colors[hash % colors.length];
+  }
 }

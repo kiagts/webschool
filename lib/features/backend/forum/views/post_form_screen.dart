@@ -43,10 +43,12 @@ class _PostFormScreenState extends State<PostFormScreen> {
 
   @override
   void dispose() {
-    formController.titleController.dispose();
-    _tagsFocusNode.dispose();
-    Get.delete<PostFormController>(tag: widget.postId ?? 'new_post');
     super.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      formController.titleController.dispose();
+      _tagsFocusNode.dispose();
+      Get.delete<PostFormController>(tag: widget.postId ?? 'new_post');
+    });
   }
 
   @override

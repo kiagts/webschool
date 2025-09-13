@@ -1,3 +1,4 @@
+import 'package:animate_do/animate_do.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -24,12 +25,17 @@ class ClassTodaySlots extends StatefulWidget {
 }
 
 class _ClassTodaySlotsState extends State<ClassTodaySlots> {
-  ClassTodaySlotsController get controller => Get.put(ClassTodaySlotsController(classroomId: widget.classroomId), tag: widget.classroomId);
+  ClassTodaySlotsController get controller => Get.put(
+    ClassTodaySlotsController(classroomId: widget.classroomId),
+    tag: widget.classroomId,
+  );
 
   @override
   void dispose() {
-    Get.delete<ClassTodaySlotsController>(tag: widget.classroomId);
     super.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Get.delete<ClassTodaySlotsController>(tag: widget.classroomId);
+    });
   }
 
   @override
@@ -38,34 +44,20 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
       () => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Image.asset(
-                'assets/images/raster/3d-alarm.png',
-                height: 30,
-                width: 30,
-                fit: BoxFit.contain,
-              ),
-              SizedBox(width: 6),
-              Text(
-                AppHelper.translate('today_slots').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: 16),
-              ),
-            ],
+          Text(
+            AppHelper.translate('today_slots').toTitleCase(),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: 18),
           ),
-          const SizedBox(height: kSpacing / 2),
           controller.isSlotsLoading.value
               ? Column(
                   children: [
                     for (var i = 0; i < 4; i++)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 10),
-                        // Simplified shimmer effect without ShimmerCardWidget
                         child: Container(
                           height: 28,
                           decoration: BoxDecoration(
-                            color: Colors.grey.shade100,
+                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05),
                             borderRadius: BorderRadius.circular(5),
                           ),
                         ),
@@ -81,48 +73,179 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                     textAlign: TextAlign.center,
                   ),
                 )
-              : Column(
-                  children: controller.todaySlots.map((slot) {
-                    String status = slot.status ?? 'N/A';
-                    Color dividerColor;
-                    switch (status) {
-                      case 'present':
-                        dividerColor = Colors.lightBlue;
-                        break;
-                      case 'absent':
-                        dividerColor = Colors.redAccent;
-                        break;
-                      case 'sick':
-                        dividerColor = Colors.grey;
-                        break;
-                      case 'permission':
-                        dividerColor = Colors.indigo;
-                        break;
-                      case 'Already Set':
-                        dividerColor = Colors.green;
-                        break;
-                      default:
-                        dividerColor = Colors.grey.shade200;
-                    }
-
-                    return ClassSlotWidget(
-                      dividerColor: dividerColor,
-                      onPressed: () {},
-                      data: ClassSlotData(
-                        date: DateTime(
-                          controller.today.year,
-                          controller.today.month,
-                          controller.today.day,
-                          slot.timeRange.startTime.hour,
-                          slot.timeRange.startTime.minute,
-                        ),
-                        subject: slot.subject,
-                        status: AppHelper.translate(status).toTitleCase(),
-                      ),
-                    );
-                  }).toList(),
-                ),
+              : _buildTimetable(context),
         ],
+      ),
+    );
+  }
+
+  Widget _buildTimetable(BuildContext context) {
+    final currentTime = TimeOfDay.fromDateTime(controller.today);
+    final dayConfig = controller._dayConfigs.firstWhereOrNull((config) => config.day == controller._todayDay && config.isActive);
+    final timeRanges =
+        dayConfig?.timeRanges ??
+        List.generate(
+          10,
+          (index) => TimeRange(
+            startTime: TimeOfDay(hour: 7 + index ~/ 2, minute: index % 2 == 0 ? 0 : 30),
+            endTime: TimeOfDay(hour: 7 + (index + 1) ~/ 2, minute: (index + 1) % 2 == 0 ? 0 : 30),
+          ),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8.0),
+          child: Text(
+            DateFormat('EEEE, MMMM dd, yyyy').format(controller.today),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 12),
+          ),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.vertical,
+          child: SizedBox(
+            width: double.infinity,
+            child: Table(
+              border: TableBorder.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
+              columnWidths: const {
+                0: FlexColumnWidth(1.5), // Time column
+                1: FlexColumnWidth(3), // Subject & Status column
+              },
+              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+              children: [
+                TableRow(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceVariant,
+                  ),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Text(
+                        'Time',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Text(
+                        'Subject & Status',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+                ...timeRanges.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final timeRange = entry.value;
+                  final slot = controller.todaySlots.firstWhereOrNull((slot) => slot.timeRange == timeRange);
+                  final isPast = timeRange.startTime.hour < currentTime.hour || (timeRange.startTime.hour == currentTime.hour && timeRange.startTime.minute <= currentTime.minute);
+                  final status = slot?.status ?? 'N/A';
+                  Color dividerColor;
+                  IconData statusIcon;
+                  switch (status) {
+                    case 'present':
+                      dividerColor = Colors.lightBlue;
+                      statusIcon = Icons.check_circle;
+                      break;
+                    case 'absent':
+                      dividerColor = Colors.redAccent;
+                      statusIcon = Icons.cancel;
+                      break;
+                    case 'sick':
+                      dividerColor = Colors.grey;
+                      statusIcon = Icons.local_hospital;
+                      break;
+                    case 'permission':
+                      dividerColor = Colors.indigo;
+                      statusIcon = Icons.note;
+                      break;
+                    case 'Already Set':
+                      dividerColor = Colors.green;
+                      statusIcon = Icons.check_circle;
+                      break;
+                    default:
+                      dividerColor = isPast ? Colors.grey.shade400 : Colors.amber;
+                      statusIcon = isPast ? Icons.check_circle_outline : Icons.lock;
+                  }
+
+                  return TableRow(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).cardColor,
+                    ),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(8.0),
+                        child: Text(
+                          '${timeRange.startTime.format(context)} - ${timeRange.endTime.format(context)}',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(8.0),
+                        child: FadeInUp(
+                          duration: const Duration(milliseconds: 500),
+                          child: Row(
+                            children: [
+                              _buildDivider(dividerColor),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      slot?.subject ?? 'No Class',
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          statusIcon,
+                                          size: 16,
+                                          color: dividerColor,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          AppHelper.translate(status).toTitleCase(),
+                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: dividerColor),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }).toList(),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDivider(Color color) {
+    return Container(
+      width: 3,
+      height: 40,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(3),
+        gradient: LinearGradient(
+          colors: [
+            color,
+            color.withOpacity(0.6),
+          ],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
       ),
     );
   }
@@ -152,8 +275,7 @@ class ClassTodaySlotsController extends GetxController {
   Future<void> _initializeToday() async {
     try {
       final internetTime = await AppService.getInternetTime();
-      _today.value = internetTime != null ? DateTime.fromMillisecondsSinceEpoch(internetTime.millisecondsSinceEpoch).toUtc() : DateTime.now().toUtc();
-      debugPrint('Today (UTC): ${today.toIso8601String()}, Local (WITA): ${today.toLocal().toIso8601String()}');
+      _today.value = internetTime ?? DateTime.now();
       await _fetchData();
     } catch (e) {
       debugPrint('Error initializing today: $e');
@@ -203,7 +325,6 @@ class ClassTodaySlotsController extends GetxController {
         debugPrint('Sample timeslot document: ${snapshot.docs.first.data()}');
       } else {
         debugPrint('No timeslot documents found for day: $_todayDay, classroomId: $classroomId');
-        // Debug: Check all timeslot documents
         final allSnapshot = await dbRefs.scheduleRef.doc(runningYear).collection('timeslot').get();
         debugPrint('All timeslot documents count: ${allSnapshot.docs.length}');
         for (var doc in allSnapshot.docs) {
@@ -261,11 +382,6 @@ class ClassTodaySlotsController extends GetxController {
       final dayStart = DateTime.utc(today.year, today.month, today.day);
       final dayEnd = DateTime.utc(today.year, today.month, today.day, 23, 59, 59, 999);
       final attendanceQuery = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(dayStart)).where('date_time', isLessThan: Timestamp.fromDate(dayEnd)).where('running_year', isEqualTo: runningYear).get();
-
-      // debugPrint('Attendance snapshot size: ${attendanceQuery.docs.length}');
-      // if (attendanceQuery.docs.isNotEmpty) {
-      //   debugPrint('Sample attendance document: ${attendanceQuery.docs.first.data()}');
-      // }
 
       final attendanceRecords = attendanceQuery.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
 

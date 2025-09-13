@@ -48,7 +48,7 @@ class LearningCenterDetailScreen extends StatefulWidget {
 }
 
 class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen> {
-  LearningCenterDetailController get _controller => Get.put(LearningCenterDetailController(), tag: widget.learningCenterId);
+  LearningCenterDetailController get _controller => Get.put(LearningCenterDetailController(learningCenterId: widget.learningCenterId), tag: widget.learningCenterId);
   GlobalController globalController = Get.find<GlobalController>();
   final GlobalKey _inputKey = GlobalKey();
   final ItemScrollController _itemScrollController = ItemScrollController();
@@ -63,16 +63,15 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       toggleNavbar(true);
     });
-
-    _controller.setLearningCenterId(widget.learningCenterId);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       toggleNavbar(false);
+      Get.delete<LearningCenterDetailController>(tag: widget.learningCenterId);
     });
-    Get.delete<LearningCenterDetailController>(tag: widget.learningCenterId);
+
     super.dispose();
   }
 

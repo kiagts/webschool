@@ -31,8 +31,10 @@ class _MyPostScreenState extends State<MyPostScreen> {
 
   @override
   void dispose() {
-    Get.delete<MyPostsController>();
     super.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Get.delete<MyPostsController>();
+    });
   }
 
   @override

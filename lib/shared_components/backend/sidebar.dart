@@ -53,7 +53,7 @@ class Sidebar extends StatelessWidget {
   ];
 
   final List<_NavItemData> adminItems = [
-    _NavItemData(activeIcon: EvaIcons.archive, icon: EvaIcons.archiveOutline, label: "Study Management", route: '/study-management'),
+    _NavItemData(activeIcon: EvaIcons.archive, icon: EvaIcons.archiveOutline, label: "Study Management", route: AppUrl.studyProgram),
     _NavItemData(activeIcon: EvaIcons.briefcase, icon: EvaIcons.briefcaseOutline, label: "Academy Management", route: '/academy-management'),
     _NavItemData(activeIcon: EvaIcons.settings, icon: EvaIcons.settingsOutline, label: "School Setting", route: '/setting'),
   ];
@@ -144,11 +144,11 @@ class Sidebar extends StatelessWidget {
           ListTile(
             leading: Icon(
               size: 22,
-              EvaIcons.settingsOutline,
+              c.isAdminExpanded.value ? EvaIcons.cube : EvaIcons.cubeOutline,
               color: c.isAdminExpanded.value ? Theme.of(context).colorScheme.primary : null,
             ),
             title: Text(
-              "Admin",
+              "Management",
               style: TextStyle(
                 fontSize: 14,
                 color: c.isAdminExpanded.value ? Theme.of(context).colorScheme.primary : null,
@@ -179,6 +179,7 @@ class Sidebar extends StatelessWidget {
                     isSelected: c.selectedIndex.value == realIndex,
                     onTap: () {
                       final GlobalController globalController = Get.find<GlobalController>();
+                      context.go(item.route);
                       c.selectMenu(realIndex);
                       if (insideDrawer) globalController.toggleDrawer();
                     },

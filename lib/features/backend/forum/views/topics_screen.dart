@@ -375,7 +375,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
 
                                     String finalImageUrl = imageUrl.value;
                                     if (fileImage.value != null) {
-                                      final path = 'schools/${controller.dbRefs.schoolId.value}/topics/${isEdit ? topic.id : DateTime.now().millisecondsSinceEpoch}';
+                                      final path = '${controller.dbRefs.schoolId.value}/topics/${isEdit ? topic.id : DateTime.now().millisecondsSinceEpoch}';
                                       final uploadTask = await StorageService.uploadFile(
                                         path: path,
                                         file: fileImage.value!,

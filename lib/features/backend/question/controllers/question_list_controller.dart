@@ -1,0 +1,151 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/question/question_group_model.dart';
+import 'package:skulhub/models/question/question_model.dart';
+import 'package:skulhub/models/user/user_model.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/services/user_service.dart';
+import 'package:skulhub/utils/ui/app_dialog.dart';
+
+import '../views/question_form_screen.dart';
+
+class QuestionListController extends GetxController {
+  final BuildContext context;
+  QuestionListController({required this.context});
+
+  UserModel? get user => Get.find<UserController>().userData.value;
+  TextEditingController searchText = TextEditingController();
+  final dbRefs = Get.find<FirestoreReferences>();
+  final items = RxList<QuestionModel>([]);
+  final displayItems = RxList<QuestionModel>([]);
+  final selectedQuestionGroup = Rxn<QuestionGroupModel>();
+  final teachers = RxList<UserModel>([]);
+  final selectedTeacher = Rxn<UserModel>();
+  final isLoading = RxBool(false);
+  final totalItems = RxInt(0);
+  final currentPage = 1.obs;
+  final hasMorePages = RxBool(false);
+  int pageSize = 20;
+
+  @override
+  void onReady() {
+    super.onReady();
+    searchText.addListener(() {
+      updateDisplayItems();
+    });
+  }
+
+  // Fetch all questions for the selected group
+  Future<void> getData() async {
+    if (isLoading.value || selectedQuestionGroup.value == null) return;
+    isLoading.value = true;
+
+    Query query = dbRefs.questionRef;
+
+    // Filter by selected question group
+    query = query.where('group_id', isEqualTo: selectedQuestionGroup.value!.id);
+
+    // Apply teacher filter for admins
+    if (user?.role == 'admin' && selectedTeacher.value != null) {
+      query = query.where('author_id', isEqualTo: selectedTeacher.value!.id);
+    } else if (user?.role == 'teacher') {
+      query = query.where('author_id', isEqualTo: user?.id);
+    }
+
+    QuerySnapshot querySnapshot = await query.get();
+    items.assignAll(querySnapshot.docs.map<QuestionModel>((doc) => QuestionModel.fromFirestore(doc)).toList());
+    // Sort items by createdAt in descending order
+    items.sort((a, b) {
+      final aTime = a.createdAt?.millisecondsSinceEpoch ?? 0;
+      final bTime = b.createdAt?.millisecondsSinceEpoch ?? 0;
+      return bTime.compareTo(aTime); // Descending order
+    });
+    totalItems.value = items.length;
+
+    // Update displayed items for client-side pagination
+    updateDisplayItems();
+
+    isLoading.value = false;
+
+    update(); // Trigger GetX rebuild
+  }
+
+  // Update displayed items based on search and pagination
+  void updateDisplayItems() async {
+    List<QuestionModel> filteredItems = items;
+    if (searchText.text.trim().isNotEmpty) {
+      final searchQuery = searchText.text.trim().toLowerCase();
+      filteredItems = items.where((item) {
+        final questionContent = item.questionContent ?? [];
+        for (var content in questionContent) {
+          if (content is Map<String, dynamic> && content['type'] == 'text') {
+            final data = content['data'] as String? ?? '';
+            if (data.toLowerCase().contains(searchQuery)) {
+              return true;
+            }
+          }
+        }
+        return false;
+      }).toList();
+    }
+
+    // Apply client-side pagination by appending items
+    final startIndex = (currentPage.value - 1) * pageSize;
+    final endIndex = startIndex + pageSize;
+    final newItems = filteredItems.take(endIndex).skip(startIndex).toList();
+    displayItems.addAll(newItems); // Append new items instead of replacing
+    hasMorePages.value = endIndex < filteredItems.length;
+
+    // Get unique teacher IDs from newItems, excluding null or empty IDs
+    List<String> teacherIds = newItems.map((item) => item.authorId ?? 'xxx').where((id) => id.isNotEmpty && id != 'xxx').toSet().toList();
+
+    if (teacherIds.isNotEmpty) teachers.assignAll(await UserService.getUserByListId(teacherIds));
+  }
+
+  // Refresh data when group or teacher changes
+  Future<void> refreshData() async {
+    currentPage.value = 1;
+    items.clear();
+    displayItems.clear();
+    await getData();
+  }
+
+  // Load more items for infinite pagination
+  void loadMore() {
+    if (hasMorePages.value) {
+      currentPage.value++;
+      updateDisplayItems();
+    }
+  }
+
+  // Edit a question
+  void edit(QuestionModel item) async {
+    final result = await AppRoutes.pushGlobalScreen(
+      child: QuestionFormScreen(question: item),
+    );
+    if (result != null) await refreshData();
+  }
+
+  // Delete a question with confirmation
+  void delete(QuestionModel item) async {
+    AppDialog.show(
+      context: context,
+      title: AppHelper.translate('delete_confirmation').toSentenceCase(),
+      content: AppHelper.translate('delete_item_confirmation').toSentenceCase(),
+      onConfirm: () async {
+        await deleteData(data: item);
+        await refreshData();
+      },
+    );
+  }
+
+  // Delete a question from Firestore
+  Future<void> deleteData({required QuestionModel data}) async {
+    await dbRefs.questionRef.doc(data.id).delete();
+  }
+}

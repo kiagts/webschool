@@ -15,7 +15,7 @@ class CustomTextArea extends StatefulWidget {
   final RxList<Map<String, dynamic>> contents;
   final RxBool isEditing;
   final Future<void> Function(Map<String, dynamic>) onSaveContent;
-  final Future<void> Function() submit;
+  final Future<void> Function()? submit;
   final String hintText;
   final double? borderRadius;
   final double? maxHeight;
@@ -25,7 +25,7 @@ class CustomTextArea extends StatefulWidget {
     required this.contents,
     required this.isEditing,
     required this.onSaveContent,
-    required this.submit,
+    this.submit,
     required this.hintText,
     this.borderRadius,
     this.maxHeight,
@@ -156,12 +156,10 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                             ),
                             child: LayoutBuilder(
                               builder: (context, constraints) {
-                                if (entry.value['type'] == 'text') {
+                                if (entry.value['type'] == 'text' || entry.value['type'] == 'image') {
                                   return CustomContentWidget(data: entry.value, fontSize: 13);
                                 }
-                                if (entry.value['type'] == 'image') {
-                                  return ImageWidget(imageUrl: entry.value['content'] ?? '', width: 150, height: 200, borderRadius: 5);
-                                }
+
                                 return const SizedBox();
                               },
                             ),
@@ -343,6 +341,8 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                         ],
                       );
                     }
+
+                    if (widget.submit == null) return SizedBox();
 
                     return Obx(() {
                       if (widget.isEditing.value) {

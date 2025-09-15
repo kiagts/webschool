@@ -21,21 +21,22 @@ class StudyProgramFormScreen extends StatelessWidget {
     final controller = Get.put(StudyProgramFormController(spId: studyProgramId), tag: 'form_$studyProgramId');
     return Obx(
       () => Scaffold(
-        appBar: AppBar(
-          title: Text(
-            AppHelper.translate(studyProgramId == null ? 'add_study_program' : 'edit_study_program').toTitleCase(),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          actions: studyProgramId != null
-              ? [
-                  IconButton(
-                    icon: const Icon(Icons.book),
-                    onPressed: () => context.go('/curriculum/$studyProgramId'),
-                    tooltip: AppHelper.translate('manage_curriculum').toTitleCase(),
-                  ),
-                ]
-              : null,
-        ),
+        backgroundColor: Colors.transparent,
+        // appBar: AppBar(
+        //   title: Text(
+        //     AppHelper.translate(studyProgramId == null ? 'add_study_program' : 'edit_study_program').toTitleCase(),
+        //     style: Theme.of(context).textTheme.titleMedium,
+        //   ),
+        //   actions: studyProgramId != null
+        //       ? [
+        //           IconButton(
+        //             icon: const Icon(Icons.book),
+        //             onPressed: () => context.go('/curriculum/$studyProgramId'),
+        //             tooltip: AppHelper.translate('manage_curriculum').toTitleCase(),
+        //           ),
+        //         ]
+        //       : null,
+        // ),
         body: controller.firstLoading.value || !controller.firestoreRefs.isInitialized.value
             ? LoadingAnimationWidget()
             : SingleChildScrollView(
@@ -55,7 +56,7 @@ class StudyProgramFormScreen extends StatelessWidget {
                       ),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
                     ),
-                    const SizedBox(height: kSpacing),
+                    const SizedBox(height: kSpacing * 2),
                     TextField(
                       controller: controller.academicYearController,
                       decoration: AppDecoration.customInputDecoration(
@@ -65,7 +66,7 @@ class StudyProgramFormScreen extends StatelessWidget {
                       ),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
                     ),
-                    const SizedBox(height: kSpacing),
+                    const SizedBox(height: kSpacing * 2),
                     Row(
                       children: [
                         Expanded(

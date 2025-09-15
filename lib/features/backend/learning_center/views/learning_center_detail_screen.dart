@@ -164,7 +164,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
     return (post.type == 'message' || post.type == 'comment')
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: post.content?.map((content) => CustomContentWidget(data: content, fontSize: 14, imageHeight: 100)).toList() ?? [],
+            children: post.content?.map((content) => CustomContentWidget(data: content, fontSize: 13, imageHeight: 100)).toList() ?? [],
           )
         : (post.type == 'quiz')
         ? Column(

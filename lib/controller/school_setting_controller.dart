@@ -30,9 +30,9 @@ class SchoolSettingController extends GetxController {
     super.onInit();
     _loadCachedSettings().then((hasCache) {
       // kalau tidak ada cache, langsung fetch dari Firestore
-      if (!hasCache) {
-        initData();
-      }
+      //if (!hasCache) {
+      initData();
+      //}
     });
   }
 

@@ -10,6 +10,7 @@ import 'package:skulhub/features/backend/forum/views/my_post_screen.dart';
 import 'package:skulhub/features/backend/forum/views/tag_post_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_detail_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_screen.dart';
+import 'package:skulhub/features/backend/study_management/views/study_management_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/features/login_screen.dart';
 import 'package:skulhub/shared_components/error_screen.dart';
@@ -117,6 +118,19 @@ class AppRoutes {
                     ),
                   ),
                 ],
+              ),
+            ],
+          ),
+
+          // Study Program
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.studyManagement,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const StudyManagementScreen(),
+                  state,
+                ),
               ),
             ],
           ),

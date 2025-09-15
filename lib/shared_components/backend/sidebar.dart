@@ -53,7 +53,7 @@ class Sidebar extends StatelessWidget {
   ];
 
   final List<_NavItemData> adminItems = [
-    _NavItemData(activeIcon: EvaIcons.archive, icon: EvaIcons.archiveOutline, label: "Study Management", route: AppUrl.studyProgram),
+    _NavItemData(activeIcon: EvaIcons.archive, icon: EvaIcons.archiveOutline, label: "Study Management", route: AppUrl.studyManagement),
     _NavItemData(activeIcon: EvaIcons.briefcase, icon: EvaIcons.briefcaseOutline, label: "Academy Management", route: '/academy-management'),
     _NavItemData(activeIcon: EvaIcons.settings, icon: EvaIcons.settingsOutline, label: "School Setting", route: '/setting'),
   ];

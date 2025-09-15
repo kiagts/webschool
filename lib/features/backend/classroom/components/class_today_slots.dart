@@ -25,10 +25,7 @@ class ClassTodaySlots extends StatefulWidget {
 }
 
 class _ClassTodaySlotsState extends State<ClassTodaySlots> {
-  ClassTodaySlotsController get controller => Get.put(
-    ClassTodaySlotsController(classroomId: widget.classroomId),
-    tag: widget.classroomId,
-  );
+  ClassTodaySlotsController get controller => Get.put(ClassTodaySlotsController(classroomId: widget.classroomId), tag: widget.classroomId);
 
   @override
   void dispose() {
@@ -109,7 +106,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
             child: Table(
               border: TableBorder.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
               columnWidths: const {
-                0: FlexColumnWidth(1.5), // Time column
+                0: FlexColumnWidth(1.8), // Time column
                 1: FlexColumnWidth(3), // Subject & Status column
               },
               defaultVerticalAlignment: TableCellVerticalAlignment.middle,
@@ -169,6 +166,72 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                       statusIcon = isPast ? Icons.check_circle_outline : Icons.lock;
                   }
 
+                  Widget statusWidget = Row(
+                    children: [
+                      Icon(
+                        statusIcon,
+                        size: 16,
+                        color: dividerColor,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        AppHelper.translate(status).toTitleCase(),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: dividerColor),
+                      ),
+                    ],
+                  );
+
+                  if ((controller.userController.userData.value?.role == 'teacher' || controller.userController.userData.value?.role == 'admin') && status == 'Already Set') {
+                    final matchingAttendance = controller.attendanceRecords.firstWhereOrNull(
+                      (attendance) =>
+                          attendance.slotNumbers?.contains(slot?.slotNumber) == true &&
+                          attendance.subjectId == slot?.subjectId &&
+                          attendance.dateTime?.toDate().year == controller.today.year &&
+                          attendance.dateTime?.toDate().month == controller.today.month &&
+                          attendance.dateTime?.toDate().day == controller.today.day,
+                    );
+                    if (matchingAttendance != null && matchingAttendance.attendanceData != null) {
+                      int absentCount = 0, presentCount = 0, sickCount = 0, permissionCount = 0;
+                      matchingAttendance.attendanceData!.forEach((studentId, data) {
+                        final studentStatus = data['status'] as String? ?? 'N/A';
+                        switch (studentStatus) {
+                          case 'absent':
+                            absentCount++;
+                            break;
+                          case 'present':
+                            presentCount++;
+                            break;
+                          case 'sick':
+                            sickCount++;
+                            break;
+                          case 'permission':
+                            permissionCount++;
+                            break;
+                        }
+                      });
+                      statusWidget = Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(statusIcon, size: 16, color: dividerColor),
+                              const SizedBox(width: 4),
+                              Text(
+                                AppHelper.translate(status).toTitleCase(),
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: dividerColor),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Present: $presentCount, Absent: $absentCount, Sick: $sickCount, Permission: $permissionCount',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
+                          ),
+                        ],
+                      );
+                    }
+                  }
+
                   return TableRow(
                     decoration: BoxDecoration(
                       color: Theme.of(context).cardColor,
@@ -178,45 +241,24 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                         padding: const EdgeInsets.all(8.0),
                         child: Text(
                           '${timeRange.startTime.format(context)} - ${timeRange.endTime.format(context)}',
-                          style: Theme.of(context).textTheme.bodyMedium,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
                         ),
                       ),
                       Padding(
                         padding: const EdgeInsets.all(8.0),
                         child: FadeInUp(
                           duration: const Duration(milliseconds: 500),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _buildDivider(dividerColor),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      slot?.subject ?? 'No Class',
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          statusIcon,
-                                          size: 16,
-                                          color: dividerColor,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          AppHelper.translate(status).toTitleCase(),
-                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: dividerColor),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
+                              Text(
+                                slot?.subject ?? 'No Class',
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
+                              const SizedBox(height: 2),
+                              statusWidget,
                             ],
                           ),
                         ),
@@ -262,6 +304,7 @@ class ClassTodaySlotsController extends GetxController {
   final RxList<DayConfig> _dayConfigs = <DayConfig>[].obs;
   final todaySlots = RxList<ScheduleSlotData>([]);
   final isSlotsLoading = RxBool(true);
+  final RxList<SubjectAttendanceModel> attendanceRecords = RxList<SubjectAttendanceModel>([]);
 
   DateTime get today => _today.value ?? DateTime.now().toUtc();
   String get _todayDay => DateFormat('EEEE').format(today.toLocal()); // Match Firestore's "Monday"
@@ -287,6 +330,7 @@ class ClassTodaySlotsController extends GetxController {
     try {
       isSlotsLoading.value = true;
       todaySlots.clear();
+      attendanceRecords.clear();
 
       final runningYear = schoolSettingController.schoolSetting.value?.runningYear ?? '2025-2026';
       final userRole = userController.userData.value?.role ?? '';
@@ -383,7 +427,7 @@ class ClassTodaySlotsController extends GetxController {
       final dayEnd = DateTime.utc(today.year, today.month, today.day, 23, 59, 59, 999);
       final attendanceQuery = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(dayStart)).where('date_time', isLessThan: Timestamp.fromDate(dayEnd)).where('running_year', isEqualTo: runningYear).get();
 
-      final attendanceRecords = attendanceQuery.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
+      attendanceRecords.value = attendanceQuery.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
 
       // Process slots
       for (var slot in slots) {

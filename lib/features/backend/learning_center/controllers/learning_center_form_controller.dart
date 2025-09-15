@@ -91,7 +91,7 @@ class LearningCenterFormController extends GetxController {
   Future<void> uploadImage() async {
     String fileName = DateTime.now().millisecondsSinceEpoch.toString();
     String extension = '.jpg';
-    String uploadPath = '${dbRefs.schoolId}/learning_center/$fileName$extension';
+    String uploadPath = '${dbRefs.schoolId.value}/learning_center/$fileName$extension';
     TaskSnapshot? uploadTasks = await StorageService.uploadFile(file: fileImage.value!, path: uploadPath, contentType: 'image/jpeg');
     if (uploadTasks != null) {
       imageUrl.value = await uploadTasks.ref.getDownloadURL();

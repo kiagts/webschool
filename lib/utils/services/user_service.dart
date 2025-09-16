@@ -1,6 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
@@ -76,29 +79,29 @@ class UserService {
   // }
 
   /// Fetch students by class ID
-  // static Future<List<UserModel>> getTeacherByClass(String classId) async {
-  //   SchoolSettingController setting = Get.find();
-  //   List<UserModel> userList = [];
-  //
-  //   Query query = dbRefs.teachingAssignmentRef;
-  //   query = query.where('running_year', isEqualTo: setting.schoolSetting.value?.runningYear ?? fiEqualSafety);
-  //   query = query.where('classroom_id', isEqualTo: classId);
-  //   QuerySnapshot querySnapshot = await query.get();
-  //
-  //   List teacherListId = [];
-  //
-  //   var futureLoop = querySnapshot.docs.map((document) async {
-  //     TeachingAssignmentModel data = TeachingAssignmentModel.fromFirestore(document);
-  //
-  //     if (!teacherListId.contains(data.teacherId)) {
-  //       teacherListId.add(data.teacherId);
-  //     }
-  //     await Future.delayed(const Duration(microseconds: 1));
-  //   }).toList();
-  //   await Future.wait(futureLoop);
-  //
-  //   userList = await getUserByListId(teacherListId); // Use the updated method
-  //
-  //   return userList;
-  // }
+  static Future<List<UserModel>> getTeacherByClass(String classId) async {
+    SchoolSettingController setting = Get.find();
+    List<UserModel> userList = [];
+
+    Query query = dbRefs.teachingAssignmentRef;
+    query = query.where('running_year', isEqualTo: setting.schoolSetting.value?.runningYear ?? fiEqualSafety);
+    query = query.where('classroom_id', isEqualTo: classId);
+    QuerySnapshot querySnapshot = await query.get();
+
+    List teacherListId = [];
+
+    var futureLoop = querySnapshot.docs.map((document) async {
+      TeachingAssignmentModel data = TeachingAssignmentModel.fromFirestore(document);
+
+      if (!teacherListId.contains(data.teacherId)) {
+        teacherListId.add(data.teacherId);
+      }
+      await Future.delayed(const Duration(microseconds: 1));
+    }).toList();
+    await Future.wait(futureLoop);
+
+    userList = await getUserByListId(teacherListId); // Use the updated method
+
+    return userList;
+  }
 }

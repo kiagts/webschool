@@ -11,16 +11,16 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
-class QuestionGroupFilterDialog extends StatefulWidget {
+class QuestionGroupDialog extends StatefulWidget {
   final Function(QuestionGroupModel) onGroupSelected;
 
-  const QuestionGroupFilterDialog({super.key, required this.onGroupSelected});
+  const QuestionGroupDialog({super.key, required this.onGroupSelected});
 
   @override
-  State<QuestionGroupFilterDialog> createState() => _QuestionGroupFilterDialogState();
+  State<QuestionGroupDialog> createState() => _QuestionGroupDialogState();
 }
 
-class _QuestionGroupFilterDialogState extends State<QuestionGroupFilterDialog> {
+class _QuestionGroupDialogState extends State<QuestionGroupDialog> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final dbRefs = Get.find<FirestoreReferences>();

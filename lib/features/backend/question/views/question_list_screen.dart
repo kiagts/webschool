@@ -18,7 +18,7 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
-import '../components/question_group_filter_dialog.dart';
+import '../components/question_group_dialog.dart';
 import '../controllers/question_list_controller.dart';
 import 'ai_question_creation_screen.dart';
 import 'question_form_screen.dart';
@@ -64,7 +64,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
           contentPadding: const EdgeInsets.all(16),
           content: SizedBox(
             width: double.maxFinite.clamp(0, 800),
-            child: QuestionGroupFilterDialog(
+            child: QuestionGroupDialog(
               onGroupSelected: (group) {
                 controller.selectedQuestionGroup.value = group;
                 controller.refreshData();

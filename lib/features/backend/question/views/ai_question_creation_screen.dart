@@ -59,13 +59,19 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Text(
+                        AppHelper.translate('prompt').toTitleCase(),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       FormBuilderTextField(
                         name: 'topic',
                         controller: controller.topicController,
                         maxLines: 4,
                         decoration: AppDecoration.customInputDecoration(
                           context,
-                          labelText: AppHelper.translate('prompt').toTitleCase(),
                           hintText: AppHelper.translate('enter_your_prompt').toSentenceCase(),
                         ),
                         style: AppDecoration.inputTextStyle(context),
@@ -81,6 +87,8 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                       const SizedBox(height: 8),
                       Slider(
                         value: controller.numQuestions.value.toDouble(),
+                        thumbColor: Theme.of(context).canvasColor,
+                        inactiveColor: Theme.of(context).canvasColor,
                         min: 1,
                         max: 10,
                         divisions: 9,
@@ -142,6 +150,13 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                         runSpacing: 8,
                         children: QuestionType.values.where((type) => type != QuestionType.crossWord).map((type) {
                           return FilterChip(
+                            backgroundColor: Theme.of(context).cardColor,
+                            showCheckmark: false,
+                            selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                            labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500, fontSize: 13, color: controller.selectedQuestionTypes.contains(type) ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadiusGeometry.circular(30)),
+                            side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
                             label: Text(QuestionModel.questionTypeText(type) ?? ''),
                             selected: controller.selectedQuestionTypes.contains(type),
                             onSelected: (selected) => controller.toggleQuestionType(type),
@@ -154,7 +169,14 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
                         builder: (isHovered) => controller.isGenerating.value
-                            ? const CircularProgressIndicator(color: Colors.white)
+                            ? SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: const CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
                             : Text(
                                 AppHelper.translate('generate_questions').toSentenceCase(),
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -176,6 +198,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                       if (controller.isGenerating.value) ...[
                         const SizedBox(height: 24),
                         LinearProgressIndicator(
+                          backgroundColor: Theme.of(context).canvasColor,
                           value: controller.progress.value > 0 ? controller.progress.value / controller.getExpectedQuestionCount().$2 : 0.0,
                         ),
                         const SizedBox(height: 10),
@@ -234,14 +257,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                                           ],
                                         ],
                                       ),
-                                      const SizedBox(height: 8),
-                                      SelectableText(
-                                        '${AppHelper.translate('ai_prompt')}: ${question.prompt ?? ''}',
-                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                          fontSize: 13,
-                                          fontStyle: FontStyle.italic,
-                                        ),
-                                      ),
+
                                       const SizedBox(height: 8),
                                       Text(
                                         '${AppHelper.translate('type')}: ${QuestionModel.questionTypeText(question.questionType)}',
@@ -284,7 +300,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                                         }),
                                       ],
                                       if (question.subjectivePossibleAnswers!.isNotEmpty) ...[
-                                        const SizedBox(height: 8),
+                                        const SizedBox(height: kSpacing * 2),
                                         Text(
                                           AppHelper.translate('possible_answers').toTitleCase(),
                                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
@@ -294,7 +310,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
                                         ),
                                       ],
-                                      const SizedBox(height: 8),
+                                      const SizedBox(height: kSpacing * 2),
                                       FormBuilderTextField(
                                         name: 'mark_${question.id}',
                                         controller: controller.markControllers[question.id]!,
@@ -307,7 +323,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                                         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                                         style: AppDecoration.inputTextStyle(context),
                                       ),
-                                      const SizedBox(height: 8),
+                                      const SizedBox(height: kSpacing * 2),
                                       FormBuilderTextField(
                                         name: 'explanation_${question.id}',
                                         controller: controller.explanationControllers[question.id]!,
@@ -327,19 +343,22 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                           },
                         ),
                         const SizedBox(height: 16),
-                        DynamicButton(
-                          onTap: controller.isSaving.value || controller.isGenerating.value ? null : () => controller.saveQuestions(context),
-                          backgroundColor: controller.isGenerating.value ? Colors.grey : Theme.of(context).colorScheme.primary,
-                          hoverColor: controller.isGenerating.value ? Colors.grey.withOpacity(0.8) : Theme.of(context).colorScheme.primary.withOpacity(0.8),
-                          builder: (isHovered) => controller.isSaving.value
-                              ? const CircularProgressIndicator(color: Colors.white)
-                              : Text(
-                                  AppHelper.translate('save_questions').toSentenceCase(),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    fontSize: 13,
-                                    color: isHovered ? Colors.white70 : Colors.white,
+                        Align(
+                          alignment: Alignment.topRight,
+                          child: DynamicButton(
+                            onTap: controller.isSaving.value || controller.isGenerating.value ? null : () => controller.saveQuestions(context),
+                            backgroundColor: controller.isGenerating.value ? Colors.grey : Theme.of(context).colorScheme.primary,
+                            hoverColor: controller.isGenerating.value ? Colors.grey.withOpacity(0.8) : Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                            builder: (isHovered) => controller.isSaving.value
+                                ? const CircularProgressIndicator(color: Colors.white)
+                                : Text(
+                                    AppHelper.translate('save_questions').toSentenceCase(),
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      fontSize: 13,
+                                      color: isHovered ? Colors.white70 : Colors.white,
+                                    ),
                                   ),
-                                ),
+                          ),
                         ),
                       ],
                     ],

@@ -19,7 +19,6 @@ class QuestionListController extends GetxController {
   QuestionListController({required this.context});
 
   UserModel? get user => Get.find<UserController>().userData.value;
-  TextEditingController searchText = TextEditingController();
   final dbRefs = Get.find<FirestoreReferences>();
   final items = RxList<QuestionModel>([]);
   final displayItems = RxList<QuestionModel>([]);
@@ -31,61 +30,57 @@ class QuestionListController extends GetxController {
   final currentPage = 1.obs;
   final hasMorePages = RxBool(false);
   int pageSize = 20;
-
-  @override
-  void onReady() {
-    super.onReady();
-    searchText.addListener(() {
-      updateDisplayItems();
-    });
-  }
+  final searchQuery = ''.obs; // Reactive variable for search query
 
   // Fetch all questions for the selected group
   Future<void> getData() async {
     if (isLoading.value || selectedQuestionGroup.value == null) return;
     isLoading.value = true;
 
-    Query query = dbRefs.questionRef;
+    try {
+      Query query = dbRefs.questionRef;
 
-    // Filter by selected question group
-    query = query.where('group_id', isEqualTo: selectedQuestionGroup.value!.id);
+      // Filter by selected question group
+      query = query.where('group_id', isEqualTo: selectedQuestionGroup.value!.id);
 
-    // Apply teacher filter for admins
-    if (user?.role == 'admin' && selectedTeacher.value != null) {
-      query = query.where('author_id', isEqualTo: selectedTeacher.value!.id);
-    } else if (user?.role == 'teacher') {
-      query = query.where('author_id', isEqualTo: user?.id);
+      // Apply teacher filter for admins
+      if (user?.role == 'admin' && selectedTeacher.value != null) {
+        query = query.where('author_id', isEqualTo: selectedTeacher.value!.id);
+      } else if (user?.role == 'teacher') {
+        query = query.where('author_id', isEqualTo: user?.id);
+      }
+
+      QuerySnapshot querySnapshot = await query.get();
+      items.assignAll(querySnapshot.docs.map<QuestionModel>((doc) => QuestionModel.fromFirestore(doc)).toList());
+      // Sort items by createdAt in descending order
+      items.sort((a, b) {
+        final aTime = a.createdAt?.millisecondsSinceEpoch ?? 0;
+        final bTime = b.createdAt?.millisecondsSinceEpoch ?? 0;
+        return bTime.compareTo(aTime); // Descending order
+      });
+      totalItems.value = items.length;
+
+      // Update displayed items for client-side pagination
+      updateDisplayItems();
+    } catch (e) {
+      debugPrint('Error fetching questions: $e');
+    } finally {
+      isLoading.value = false;
+      update(); // Trigger GetX rebuild
     }
-
-    QuerySnapshot querySnapshot = await query.get();
-    items.assignAll(querySnapshot.docs.map<QuestionModel>((doc) => QuestionModel.fromFirestore(doc)).toList());
-    // Sort items by createdAt in descending order
-    items.sort((a, b) {
-      final aTime = a.createdAt?.millisecondsSinceEpoch ?? 0;
-      final bTime = b.createdAt?.millisecondsSinceEpoch ?? 0;
-      return bTime.compareTo(aTime); // Descending order
-    });
-    totalItems.value = items.length;
-
-    // Update displayed items for client-side pagination
-    updateDisplayItems();
-
-    isLoading.value = false;
-
-    update(); // Trigger GetX rebuild
   }
 
   // Update displayed items based on search and pagination
   void updateDisplayItems() async {
     List<QuestionModel> filteredItems = items;
-    if (searchText.text.trim().isNotEmpty) {
-      final searchQuery = searchText.text.trim().toLowerCase();
+    if (searchQuery.value.trim().isNotEmpty) {
+      final query = searchQuery.value.trim().toLowerCase();
       filteredItems = items.where((item) {
         final questionContent = item.questionContent ?? [];
         for (var content in questionContent) {
           if (content is Map<String, dynamic> && content['type'] == 'text') {
             final data = content['data'] as String? ?? '';
-            if (data.toLowerCase().contains(searchQuery)) {
+            if (data.toLowerCase().contains(query)) {
               return true;
             }
           }
@@ -94,17 +89,21 @@ class QuestionListController extends GetxController {
       }).toList();
     }
 
-    // Apply client-side pagination by appending items
+    // Apply client-side pagination by replacing items
     final startIndex = (currentPage.value - 1) * pageSize;
     final endIndex = startIndex + pageSize;
     final newItems = filteredItems.take(endIndex).skip(startIndex).toList();
-    displayItems.addAll(newItems); // Append new items instead of replacing
+    displayItems.assignAll(newItems); // Replace items for consistent behavior
     hasMorePages.value = endIndex < filteredItems.length;
 
     // Get unique teacher IDs from newItems, excluding null or empty IDs
     List<String> teacherIds = newItems.map((item) => item.authorId ?? 'xxx').where((id) => id.isNotEmpty && id != 'xxx').toSet().toList();
 
-    if (teacherIds.isNotEmpty) teachers.assignAll(await UserService.getUserByListId(teacherIds));
+    if (teacherIds.isNotEmpty) {
+      teachers.assignAll(await UserService.getUserByListId(teacherIds));
+    }
+
+    update(); // Trigger GetX rebuild
   }
 
   // Refresh data when group or teacher changes

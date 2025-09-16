@@ -77,6 +77,7 @@ class _QuestionGroupDialogState extends State<QuestionGroupDialog> {
         children: [
           TextField(
             controller: _searchController,
+            style: AppDecoration.inputTextStyle(context),
             decoration: AppDecoration.customInputDecoration(
               context,
               hintText: AppHelper.translate('search').toSentenceCase(),

@@ -1,4 +1,6 @@
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -70,73 +72,65 @@ class _TeacherDialogState extends State<TeacherDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Colors.white,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.grey.shade100,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.grey.shade300),
-            ),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: AppHelper.translate('search_teachers').toSentenceCase(),
-                hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontSize: 13,
-                  color: Colors.grey.shade500,
-                ),
-                prefixIcon: Icon(Icons.search, color: Colors.grey.shade600),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: _searchController,
+          style: AppDecoration.inputTextStyle(context),
+          decoration: AppDecoration.customInputDecoration(
+            context,
+            hintText: AppHelper.translate('search').toSentenceCase(),
+            borderRadius: 30,
+            prefixIcon: Icon(
+              EvaIcons.searchOutline,
+              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
             ),
           ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 300,
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : ListView.separated(
-                    itemCount: _filteredTeachers.length + 1,
-                    separatorBuilder: (context, index) => Divider(height: 1, color: Colors.grey.shade200),
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        return ListTile(
-                          title: Text(
-                            AppHelper.translate('all_teachers').toSentenceCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontSize: 16,
-                              color: widget.selectedTeacher == null ? Theme.of(context).colorScheme.primary : Colors.black87,
-                            ),
-                          ),
-                          onTap: () {
-                            widget.onTeacherSelected(null);
-                          },
-                        );
-                      }
-                      final teacher = _filteredTeachers[index - 1];
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 300,
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : ListView.separated(
+                  itemCount: _filteredTeachers.length + 1,
+                  separatorBuilder: (context, index) => Divider(height: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
                       return ListTile(
                         title: Text(
-                          teacher.name ?? AppHelper.translate('unknown'),
+                          AppHelper.translate('all_teachers').toSentenceCase(),
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontSize: 16,
-                            color: widget.selectedTeacher?.id == teacher.id ? Theme.of(context).colorScheme.primary : Colors.black87,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: widget.selectedTeacher == null ? Theme.of(context).colorScheme.primary : null,
                           ),
                         ),
                         onTap: () {
-                          widget.onTeacherSelected(teacher);
+                          widget.onTeacherSelected(null);
                         },
                       );
-                    },
-                  ),
-          ),
-        ],
-      ),
+                    }
+                    final teacher = _filteredTeachers[index - 1];
+                    return ListTile(
+                      title: Text(
+                        teacher.name ?? AppHelper.translate('unknown'),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: widget.selectedTeacher?.id == teacher.id ? Theme.of(context).colorScheme.primary : null,
+                        ),
+                      ),
+                      onTap: () {
+                        widget.onTeacherSelected(teacher);
+                      },
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }

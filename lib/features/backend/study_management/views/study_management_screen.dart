@@ -21,13 +21,16 @@ class StudyManagementScreen extends StatefulWidget {
 class _StudyManagementScreenState extends State<StudyManagementScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   ScrollController? _scrollController;
-  final List<String> _tabKeys = ['study_program', 'teacher_attendance', 'question_bank'];
+  final List<String> _tabKeys = [
+    'study_program',
+    'question_bank',
+  ];
   final RxInt _activeTabIndex = 0.obs; // GetX reactive variable for active tab
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(_handleTabChange);
   }
 
@@ -127,7 +130,6 @@ class _StudyManagementScreenState extends State<StudyManagementScreen> with Sing
                         Icon(
                           {
                             'study_program': EvaIcons.fileTextOutline,
-                            'teacher_attendance': EvaIcons.calendarOutline,
                             'question_bank': EvaIcons.questionMarkCircleOutline,
                           }[key]!,
                           size: 18,
@@ -148,7 +150,6 @@ class _StudyManagementScreenState extends State<StudyManagementScreen> with Sing
             controller: _tabController,
             children: [
               StudyProgramListScreen(),
-              Container(),
               QuestionListScreen(),
             ],
           ),
@@ -185,7 +186,6 @@ class _StudyManagementScreenState extends State<StudyManagementScreen> with Sing
                           final label = AppHelper.translate(key).toTitleCase();
                           final icon = {
                             'study_program': EvaIcons.fileTextOutline,
-                            'teacher_attendance': EvaIcons.calendarOutline,
                             'question_bank': EvaIcons.questionMarkCircleOutline,
                           }[key]!;
                           final isSelected = _activeTabIndex.value == index;
@@ -239,7 +239,6 @@ class _StudyManagementScreenState extends State<StudyManagementScreen> with Sing
                       controller: _tabController,
                       children: [
                         StudyProgramListScreen(),
-                        Container(),
                         QuestionListScreen(),
                       ],
                     ),

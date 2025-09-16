@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -30,19 +31,52 @@ class QuestionListScreen extends StatefulWidget {
   State<QuestionListScreen> createState() => _QuestionListScreenState();
 }
 
-class _QuestionListScreenState extends State<QuestionListScreen> {
+class _QuestionListScreenState extends State<QuestionListScreen> with AutomaticKeepAliveClientMixin {
   late QuestionListController controller;
   UserModel? get user => Get.find<UserController>().userData.value;
+  late TextEditingController _searchTextController;
+  Timer? _debounceTimer;
+
+  @override
+  bool get wantKeepAlive => true; // Keep the state alive across tab switches
 
   @override
   void initState() {
     super.initState();
-    controller = Get.put(QuestionListController(context: context), tag: 'picker');
+    // Initialize controller
+    if (Get.isRegistered<QuestionListController>(tag: 'list')) {
+      controller = Get.find<QuestionListController>(tag: 'list');
+    } else {
+      controller = Get.put(QuestionListController(context: context), tag: 'list');
+    }
+    // Initialize TextEditingController
+    _searchTextController = TextEditingController();
+  }
+
+  // Handle search text changes with debounce
+  void _onSearchTextChanged(String text) {
+    // Cancel any existing timer
+    _debounceTimer?.cancel();
+    // Update search query
+    controller.searchQuery.value = text;
+    // Set a new timer to debounce updates
+    _debounceTimer = Timer(Duration(milliseconds: 500), () {
+      controller.updateDisplayItems();
+    });
   }
 
   @override
   void dispose() {
-    Get.delete<QuestionListController>(tag: 'picker');
+    // Cancel debounce timer
+    _debounceTimer?.cancel();
+    // Dispose TextEditingController
+    _searchTextController.dispose();
+    // Defer controller deletion to after the current frame
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (Get.isRegistered<QuestionListController>(tag: 'list')) {
+        Get.delete<QuestionListController>(tag: 'list', force: true);
+      }
+    });
     super.dispose();
   }
 
@@ -90,6 +124,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context); // Required for AutomaticKeepAliveClientMixin
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) {
         return mobileBuilder();
@@ -115,7 +150,6 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             ],
           ),
         ),
-
         Obx(
           () => controller.isLoading.value
               ? SizedBox(height: 160, child: LoadingAnimationWidget())
@@ -177,25 +211,6 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
     );
   }
 
-  Widget searchWidget() => SizedBox(
-    height: 38,
-    child: TextField(
-      controller: controller.searchText,
-      style: AppDecoration.inputTextStyle(context),
-      decoration: AppDecoration.customInputDecoration(
-        context,
-        bgColor: Theme.of(context).canvasColor,
-        hintText: AppHelper.translate('search_here').toSentenceCase(),
-        borderRadius: 30,
-        prefixIcon: Icon(EvaIcons.searchOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-        suffixIcon: IconButton(
-          onPressed: controller.refreshData,
-          icon: Icon(EvaIcons.refreshOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-        ),
-      ),
-    ),
-  );
-
   Widget groupDropDown() {
     return Obx(
       () => TextButton.icon(
@@ -209,6 +224,31 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
       ),
     );
   }
+
+  Widget searchWidget() => SizedBox(
+    height: 38,
+    child: TextField(
+      controller: _searchTextController,
+      onChanged: _onSearchTextChanged,
+      style: AppDecoration.inputTextStyle(context),
+      decoration: AppDecoration.customInputDecoration(
+        context,
+        bgColor: Theme.of(context).canvasColor,
+        hintText: AppHelper.translate('search_here').toSentenceCase(),
+        borderRadius: 30,
+        prefixIcon: Icon(EvaIcons.searchOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+        suffixIcon: IconButton(
+          onPressed: () {
+            _searchTextController.clear();
+            controller.searchQuery.value = '';
+            _debounceTimer?.cancel();
+            controller.updateDisplayItems();
+          },
+          icon: Icon(EvaIcons.refreshOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+        ),
+      ),
+    ),
+  );
 
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
@@ -239,39 +279,32 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
           hoverColor: primary.withOpacity(0.8),
         ),
         DynamicButton(
-          onTap: () async {
-            final result = await AppRoutes.pushGlobalScreen(
-              child: const AiQuestionCreationScreen(),
-            );
-            if (result != null) await controller.refreshData();
-          },
+          onTap: () => AppRoutes.pushGlobalScreen(child: const QuestionGroupScreen()),
           builder: (isHovered) {
             return Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(EvaIcons.flashOutline, color: Colors.white),
+                Icon(EvaIcons.gridOutline, color: Colors.white),
                 if (!isMobile) ...[
                   SizedBox(width: 4),
-                  Text(AppHelper.translate('ai_creation').toTitleCase(), style: body?.copyWith(color: Colors.white, fontSize: 13)),
+                  Text(AppHelper.translate('manage_groups').toTitleCase(), style: body?.copyWith(color: Colors.white, fontSize: 13)),
                 ],
               ],
             );
           },
-          backgroundColor: Colors.indigo,
-          hoverColor: Colors.indigo.withOpacity(0.8),
+          backgroundColor: Colors.blueAccent,
+          hoverColor: Colors.blueAccent.withOpacity(0.8),
         ),
         DynamicButton(
-          onTap: () {
-            AppRoutes.pushGlobalScreen(child: const QuestionGroupScreen());
-          },
+          onTap: () => AppRoutes.pushGlobalScreen(child: const AiQuestionCreationScreen()),
           builder: (isHovered) {
             return Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(EvaIcons.cubeOutline, color: Colors.white),
+                Icon(EvaIcons.bulbOutline, color: Colors.white),
                 if (!isMobile) ...[
                   SizedBox(width: 4),
-                  Text(AppHelper.translate('groups').toTitleCase(), style: body?.copyWith(color: Colors.white, fontSize: 13)),
+                  Text(AppHelper.translate('create_with_ai').toTitleCase(), style: body?.copyWith(color: Colors.white, fontSize: 13)),
                 ],
               ],
             );
@@ -313,7 +346,10 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                     children: [
                       Container(
                         padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(kBorderRadius)),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary,
+                          borderRadius: BorderRadius.circular(kBorderRadius),
+                        ),
                         child: Text(
                           '${index + 1}',
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12, color: Colors.white),

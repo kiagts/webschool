@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:skulhub/features/backend/academy_management/views/academy_management_screen.dart';
 import 'package:skulhub/features/backend/classroom/views/classroom_screen.dart';
 import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
 import 'package:skulhub/config/routes/app_url.dart';
@@ -129,6 +130,19 @@ class AppRoutes {
                 path: AppUrl.studyManagement,
                 pageBuilder: (context, state) => buildPageWithTransition(
                   const StudyManagementScreen(),
+                  state,
+                ),
+              ),
+            ],
+          ),
+
+          // Academy Management
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.academyManagement,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const AcademyManagementScreen(),
                   state,
                 ),
               ),

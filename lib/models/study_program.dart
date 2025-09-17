@@ -9,6 +9,7 @@ class StudyProgram {
   final String name;
   final String academicYear;
   final String? syllabusUrl;
+  final String? image; // Added image field
   final List<String> objectives;
   final List<String> assignedClassIds;
   final Timestamp createdAt;
@@ -22,6 +23,7 @@ class StudyProgram {
     required this.name,
     required this.academicYear,
     this.syllabusUrl,
+    this.image, // Added to constructor
     this.objectives = const [],
     this.assignedClassIds = const [],
     required this.createdAt,
@@ -38,12 +40,13 @@ class StudyProgram {
       'name': name,
       'academicYear': academicYear,
       'syllabusUrl': syllabusUrl,
+      'image': image, // Added to Firestore map
       'objectives': objectives,
       'assignedClassIds': assignedClassIds,
       'createdAt': createdAt,
       'updatedAt': updatedAt,
     };
-    jsonMap.removeWhere((key, value) => value == null); // Remove any null values as per your suggestion.
+    jsonMap.removeWhere((key, value) => value == null); // Remove any null values
     return jsonMap;
   }
 
@@ -58,6 +61,7 @@ class StudyProgram {
       name: data['name'] as String? ?? '',
       academicYear: data['academicYear'] as String? ?? '',
       syllabusUrl: data['syllabusUrl'] as String?,
+      image: data['image'] as String?, // Added image field
       objectives: List<String>.from(data['objectives'] ?? []),
       assignedClassIds: List<String>.from(data['assignedClassIds'] ?? []),
       createdAt: data['createdAt'] as Timestamp? ?? Timestamp.now(),
@@ -74,6 +78,7 @@ class StudyProgram {
     String? name,
     String? academicYear,
     String? syllabusUrl,
+    String? image, // Added to copyWith
     List<String>? objectives,
     List<String>? assignedClassIds,
     Timestamp? createdAt,
@@ -87,6 +92,7 @@ class StudyProgram {
       name: name ?? this.name,
       academicYear: academicYear ?? this.academicYear,
       syllabusUrl: syllabusUrl ?? this.syllabusUrl,
+      image: image ?? this.image, // Added to copyWith
       objectives: objectives ?? this.objectives,
       assignedClassIds: assignedClassIds ?? this.assignedClassIds,
       createdAt: createdAt ?? this.createdAt,

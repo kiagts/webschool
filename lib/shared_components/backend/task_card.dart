@@ -34,49 +34,46 @@ class TaskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 300),
-      child: Card(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kBorderRadius)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(5),
-              child: _Tile(dotColor: data.type.getColor(), title: data.title, subtitle: (data.dueDay < 0) ? "Late in ${data.dueDay * -1} days" : "Due in ${(data.dueDay > 1) ? "${data.dueDay} days" : "today"}", onPressedMore: onPressedMore),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: kSpacing),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      elevation: 0,
-                      backgroundColor: data.type.getColor(), // Changed from primary to backgroundColor
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                    ),
-                    onPressed: onPressedTask,
-                    child: Text(data.type.toStringValue()),
+    return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kBorderRadius)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(5),
+            child: _Tile(dotColor: data.type.getColor(), title: data.title, subtitle: (data.dueDay < 0) ? "Late in ${data.dueDay * -1} days" : "Due in ${(data.dueDay > 1) ? "${data.dueDay} days" : "today"}", onPressedMore: onPressedMore),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    elevation: 0,
+                    backgroundColor: data.type.getColor(), // Changed from primary to backgroundColor
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
                   ),
-                  ListProfilImage(images: data.profilContributors, onPressed: onPressedContributors),
-                ],
-              ),
+                  onPressed: onPressedTask,
+                  child: Text(data.type.toStringValue()),
+                ),
+                ListProfilImage(images: data.profilContributors, onPressed: onPressedContributors),
+              ],
             ),
-            const SizedBox(height: kSpacing / 2),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: kSpacing / 2),
-              child: Row(
-                children: [
-                  _IconButton(iconData: EvaIcons.messageCircleOutline, onPressed: onPressedComments, totalContributors: data.totalComments),
-                  const SizedBox(width: kSpacing / 2),
-                  _IconButton(iconData: EvaIcons.peopleOutline, onPressed: onPressedContributors, totalContributors: data.totalContributors),
-                ],
-              ),
+          ),
+          const SizedBox(height: kSpacing / 2),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: kSpacing / 2),
+            child: Row(
+              children: [
+                _IconButton(iconData: EvaIcons.messageCircleOutline, onPressed: onPressedComments, totalContributors: data.totalComments),
+                const SizedBox(width: kSpacing / 2),
+                _IconButton(iconData: EvaIcons.peopleOutline, onPressed: onPressedContributors, totalContributors: data.totalContributors),
+              ],
             ),
-            const SizedBox(height: kSpacing / 2),
-          ],
-        ),
+          ),
+          const SizedBox(height: kSpacing / 2),
+        ],
       ),
     );
   }

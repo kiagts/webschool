@@ -10,6 +10,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -219,17 +220,19 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Au
   Widget listItems({bool isMobile = false}) => Column(
     children: [
       StaggeredGrid.count(
-        crossAxisCount: isMobile ? 1 : 2,
+        crossAxisCount: isMobile ? 1 : 3,
         mainAxisSpacing: kSpacing,
         crossAxisSpacing: kSpacing,
         children: List.generate(
           controller.displayItems.length,
           (index) {
             final program = controller.displayItems[index];
+            final user = controller.authors.firstWhereOrNull((u) => u.id == program.userId); // Find user in authors
+            final subject = controller.subjects.firstWhereOrNull((s) => s.id == program.subjectId); // Find subject
             return Container(
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(kBorderRadius),
                 border: Border.all(
                   color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
                 ),
@@ -238,67 +241,140 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Au
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Index and Name
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary,
-                          borderRadius: BorderRadius.circular(kBorderRadius),
-                        ),
-                        child: Text(
-                          '${index + 1}',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12, color: Colors.white),
+                  // Image
+                  if (program.image != null && program.image!.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: kSpacing),
+                      child: AspectRatio(
+                        aspectRatio: 16 / 7,
+                        child: ClipRRect(
+                          borderRadius: BorderRadiusGeometry.vertical(top: Radius.circular(kBorderRadius - (kSpacing / 2))),
+                          child: ImageWidget(imageUrl: program.image!, height: 100),
                         ),
                       ),
-                      Expanded(
-                        child: Text(
-                          program.name,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          textAlign: TextAlign.right,
+                    ),
+                  ] else ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: kSpacing),
+                      child: AspectRatio(
+                        aspectRatio: 16 / 7,
+                        child: ClipRRect(
+                          borderRadius: BorderRadiusGeometry.vertical(top: Radius.circular(kBorderRadius - (kSpacing / 2))),
+                          child: Image.asset('assets/images/raster/course_bg.webp', fit: BoxFit.cover),
                         ),
                       ),
-                    ],
+                    ),
+                  ],
+                  // Name (start-aligned)
+                  Text(
+                    program.name,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   // Academic Year
                   Text(
-                    '${AppHelper.translate('academic_year').toTitleCase()}: ${program.academicYear}',
+                    '${AppHelper.translate('academic_year').toSentenceCase()}: ${program.academicYear}',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontSize: 13,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                     ),
                   ),
+                  const SizedBox(height: 4),
+                  // Subject
+                  if (subject != null)
+                    Text(
+                      '${AppHelper.translate('subject').toSentenceCase()}: ${subject.name ?? ''}',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                      ),
+                    ),
                   const SizedBox(height: 8),
-                  // Actions
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      IconButton(
-                        onPressed: () async {
-                          final result = await AppRoutes.pushGlobalScreen(
-                            child: StudyProgramFormScreen(studyProgramId: program.id),
-                          );
-                          if (result != null) await controller.refreshData();
-                        },
-                        icon: const Icon(Icons.edit),
-                        iconSize: 20,
-                        tooltip: AppHelper.translate('edit').toTitleCase(),
-                      ),
-                      IconButton(
-                        onPressed: () => AppRoutes.pushGlobalScreen(
-                          child: StudyProgramCurriculumScreen(studyProgramId: program.id),
+                  // User Info
+                  if (user != null)
+                    Row(
+                      children: [
+                        ImageWidget(
+                          imageUrl: user.image,
+                          width: 35,
+                          height: 35,
+                          borderRadius: 40,
+                          bgColor: AppHelper.getBgImageColor(user.id),
+                          initial: AppHelper.getInitials(user.name),
                         ),
-                        icon: const Icon(Icons.book),
-                        iconSize: 20,
-                        tooltip: AppHelper.translate('manage_curriculum').toTitleCase(),
-                      ),
-                    ],
-                  ),
+                        SizedBox(width: 5),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              user.name ?? '',
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                fontSize: 12,
+                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Container(
+                              margin: EdgeInsets.only(top: 2),
+                              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: AppHelper.getBgImageColor(user.id),
+                                borderRadius: BorderRadius.circular(30),
+                              ),
+                              child: Text(
+                                user.role ?? '',
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, color: Colors.white),
+                              ),
+                            ),
+                          ],
+                        ),
+                        Spacer(),
+                        // Popup Menu for Actions
+                        PopupMenuButton<String>(
+                          icon: Icon(Icons.more_vert, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                          onSelected: (value) async {
+                            if (value == 'edit') {
+                              final result = await AppRoutes.pushGlobalScreen(
+                                child: StudyProgramFormScreen(studyProgramId: program.id),
+                              );
+                              if (result != null) await controller.refreshData();
+                            } else if (value == 'curriculum') {
+                              AppRoutes.pushGlobalScreen(
+                                child: StudyProgramCurriculumScreen(studyProgramId: program.id),
+                              );
+                            }
+                          },
+                          itemBuilder: (BuildContext context) => [
+                            PopupMenuItem<String>(
+                              value: 'edit',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.edit, size: 20),
+                                  SizedBox(width: 8),
+                                  Text(AppHelper.translate('edit').toTitleCase()),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<String>(
+                              value: 'curriculum',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.book, size: 20),
+                                  SizedBox(width: 8),
+                                  Text(AppHelper.translate('manage_curriculum').toTitleCase()),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                 ],
               ),
             );

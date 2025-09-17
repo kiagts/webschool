@@ -1,8 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:easy_separator/easy_separator.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
@@ -13,7 +12,6 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/question/components/teacher_dialog.dart';
 import 'package:skulhub/models/question/question_group_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
-import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -23,7 +21,8 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
-import 'package:skulhub/utils/ui/app_snackbar.dart';
+
+import '../controllers/question_group_controller.dart';
 
 class QuestionGroupScreen extends StatefulWidget {
   const QuestionGroupScreen({super.key});
@@ -33,152 +32,23 @@ class QuestionGroupScreen extends StatefulWidget {
 }
 
 class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
-  final dbRefs = Get.find<FirestoreReferences>();
-  UserModel get user => Get.find<UserController>().userData.value ?? UserModel();
-  List<QuestionGroupModel> listData = [];
-  List<QuestionGroupModel> filteredListData = [];
-  final TextEditingController titleController = TextEditingController();
-  final TextEditingController searchController = TextEditingController();
-  final Rxn<UserModel> selectedTeacher = Rxn<UserModel>();
-  List<UserModel> teacherList = [];
-  bool loading = false;
-  bool bodyLoading = true;
+  late final QuestionGroupController controller;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      getData();
-    });
-    searchController.addListener(() {
-      filterData();
-    });
+    // Initialize the controller with the current context
+    controller = Get.put(QuestionGroupController(context: context));
   }
 
   @override
   void dispose() {
-    titleController.dispose();
-    searchController.dispose();
+    // Dispose of the controller when the screen is disposed
+    Get.delete<QuestionGroupController>();
     super.dispose();
   }
 
-  void getData() async {
-    if (loading) return;
-
-    setState(() {
-      loading = true;
-    });
-
-    QuerySnapshot snapshot;
-    if (isAdmin) {
-      snapshot = await dbRefs.questionGroupRef.get();
-    } else {
-      snapshot = await dbRefs.questionGroupRef.where('author_id', isEqualTo: user.id ?? fiEqualSafety).get();
-    }
-
-    var futureLoop = snapshot.docs.map((document) async {
-      QuestionGroupModel data = QuestionGroupModel.fromFirestore(document);
-      listData.add(data);
-      await Future.delayed(const Duration(microseconds: 1));
-    }).toList();
-    await Future.wait(futureLoop);
-
-    if (isAdmin) {
-      await fetchTeachers();
-    }
-
-    setState(() {
-      loading = false;
-      bodyLoading = false;
-      filteredListData = List.from(listData);
-      filterData();
-    });
-  }
-
-  Future<void> fetchTeachers() async {
-    teacherList = await UserService.getUserByType('teacher');
-    setState(() {});
-  }
-
-  void filterData() {
-    setState(() {
-      filteredListData = listData;
-      if (searchController.text.trim().isNotEmpty) {
-        final searchQuery = searchController.text.trim().toLowerCase();
-        filteredListData = filteredListData.where((group) {
-          final title = group.title?.toLowerCase() ?? '';
-          return title.contains(searchQuery);
-        }).toList();
-      }
-      if (isAdmin && selectedTeacher.value != null) {
-        filteredListData = filteredListData.where((group) => group.authorId == selectedTeacher.value!.id).toList();
-      }
-    });
-  }
-
-  void addData() async {
-    if (loading || user.id == null) return;
-
-    if (isAdmin && selectedTeacher.value == null) {
-      AppSnackbar.error(context, AppHelper.translate('select_teacher_required').toSentenceCase());
-      return;
-    }
-
-    setState(() => loading = true);
-    DocumentReference ref = dbRefs.questionGroupRef.doc();
-    String authorId = isAdmin ? selectedTeacher.value!.id! : user.id!;
-    List<String?> authorisedUsers = [authorId];
-
-    QuestionGroupModel data = QuestionGroupModel(
-      id: ref.id,
-      authorId: authorId,
-      authorisedUsers: authorisedUsers,
-      title: titleController.text,
-    );
-    await ref.set(data.toFirestore(), SetOptions(merge: true));
-    if (mounted) Navigator.pop(context);
-    setState(() {
-      loading = false;
-      listData.insert(0, data);
-      debugPrint('Added group for teacher: ${data.authorId}');
-      filterData();
-    });
-  }
-
-  void updateData({required QuestionGroupModel group}) async {
-    if (loading || user.id == null) return;
-
-    if (isAdmin && selectedTeacher.value == null) {
-      AppSnackbar.error(context, AppHelper.translate('select_teacher_required').toSentenceCase());
-      return;
-    }
-
-    setState(() => loading = true);
-    DocumentReference ref = dbRefs.questionGroupRef.doc(group.id);
-    String authorId = isAdmin ? selectedTeacher.value!.id! : group.authorId!;
-    List<String?> authorisedUsers = {...group.authorisedUsers, authorId}.toList();
-
-    QuestionGroupModel data = QuestionGroupModel(
-      id: group.id,
-      authorId: authorId,
-      authorisedUsers: authorisedUsers,
-      title: titleController.text,
-      createdAt: group.createdAt,
-    );
-    await ref.set(data.toFirestore(), SetOptions(merge: true));
-    if (mounted) Navigator.pop(context);
-    setState(() {
-      loading = false;
-      int index = listData.indexWhere((element) => element.id == group.id);
-      if (index != -1) {
-        listData[index] = data;
-      }
-      debugPrint('Updated group for teacher: ${data.authorId}');
-      filterData();
-    });
-  }
-
-  bool get isAdmin => user.role == 'admin';
+  bool get isAdmin => Get.find<UserController>().userData.value?.role == 'admin';
 
   void _showTeacherFilterDialog() {
     showDialog(
@@ -198,10 +68,10 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
           content: SizedBox(
             width: double.maxFinite.clamp(0, 800),
             child: TeacherDialog(
-              selectedTeacher: selectedTeacher.value,
+              selectedTeacher: controller.selectedTeacher.value,
               onTeacherSelected: (teacher) {
-                selectedTeacher.value = teacher;
-                filterData();
+                controller.selectedTeacher.value = teacher;
+                controller.updateDisplayItems();
                 Navigator.pop(dialogContext);
               },
             ),
@@ -230,168 +100,206 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
-      body: bodyLoading
-          ? LoadingAnimationWidget()
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      SizedBox(width: ResponsiveBuilder.isDesktop(context) ? 240 : 180, child: searchWidget()),
-                      Row(
-                        children: [
-                          if (isAdmin)
-                            Padding(
-                              padding: const EdgeInsets.only(right: kSpacing),
-                              child: DynamicButton(
-                                onTap: _showTeacherFilterDialog,
-                                builder: (isHovered) {
-                                  return Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(EvaIcons.people, color: Colors.white),
-                                      if (ResponsiveBuilder.isDesktop(context)) ...[
-                                        SizedBox(width: 4),
-                                        Text(
-                                          AppHelper.translate('teacher_filter').toTitleCase(),
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
-                                        ),
+      body: Obx(
+        () => controller.bodyLoading.value
+            ? LoadingAnimationWidget()
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        SizedBox(width: ResponsiveBuilder.isDesktop(context) ? 240 : 180, child: searchWidget()),
+                        Row(
+                          children: [
+                            if (isAdmin)
+                              Padding(
+                                padding: const EdgeInsets.only(right: kSpacing),
+                                child: DynamicButton(
+                                  onTap: _showTeacherFilterDialog,
+                                  builder: (isHovered) {
+                                    return Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(EvaIcons.people, color: Colors.white),
+                                        if (ResponsiveBuilder.isDesktop(context)) ...[
+                                          SizedBox(width: 4),
+                                          Text(
+                                            AppHelper.translate('teacher_filter').toTitleCase(),
+                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
+                                          ),
+                                        ],
                                       ],
-                                    ],
-                                  );
-                                },
-                                backgroundColor: Colors.blueAccent,
-                                hoverColor: Colors.blueAccent.withOpacity(0.8),
-                              ),
-                            ),
-                          DynamicButton(
-                            onTap: () async {
-                              titleController.text = '';
-                              selectedTeacher.value = null;
-                              if (isAdmin && teacherList.isEmpty) {
-                                await fetchTeachers();
-                              }
-                              if (context.mounted) {
-                                AppModal.show(
-                                  context: context,
-                                  builder: (p0) {
-                                    return groupForm();
+                                    );
                                   },
-                                );
-                              }
-                            },
-                            builder: (isHovered) {
-                              return Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(EvaIcons.plus, color: Colors.white),
-                                  if (ResponsiveBuilder.isDesktop(context)) ...[
-                                    SizedBox(width: 4),
-                                    Text(
-                                      AppHelper.translate('add_new').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
-                                    ),
-                                  ],
-                                ],
-                              );
-                            },
-                            backgroundColor: Theme.of(context).colorScheme.primary,
-                            hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: filteredListData.isEmpty
-                      ? Center(child: Text(AppHelper.translate('no_data').toSentenceCase()))
-                      : SingleChildScrollView(
-                          padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
-                          child: StaggeredGrid.count(
-                            crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 3 : 1,
-                            mainAxisSpacing: kSpacing,
-                            crossAxisSpacing: kSpacing,
-                            children: filteredListData.map((group) {
-                              return Container(
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).cardColor,
-                                  borderRadius: BorderRadius.circular(5),
-                                  border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+                                  backgroundColor: Colors.blueAccent,
+                                  hoverColor: Colors.blueAccent.withOpacity(0.8),
                                 ),
-                                child: ListTile(
-                                  title: Text(
-                                    group.title ?? '',
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
-                                  ),
-                                  subtitle: isAdmin
-                                      ? Text(
-                                          teacherList.firstWhereOrNull((element) => element.id == group.authorId)?.name ?? AppHelper.translate('unknown'),
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.grey.shade600),
-                                        )
-                                      : null,
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        onPressed: () async {
-                                          titleController.text = group.title ?? '';
-                                          selectedTeacher.value = teacherList.firstWhereOrNull((element) => element.id == group.authorId);
-                                          if (isAdmin && teacherList.isEmpty) {
-                                            await fetchTeachers();
-                                          }
-                                          if (context.mounted) {
-                                            AppModal.show(
-                                              context: context,
-                                              builder: (p0) {
-                                                return groupForm(group: group);
-                                              },
-                                            );
-                                          }
-                                        },
-                                        icon: const Icon(Remix.edit_box_line),
-                                        iconSize: 20,
+                              ),
+                            DynamicButton(
+                              onTap: () async {
+                                controller.titleController.text = '';
+                                controller.selectedTeacher.value = null;
+                                if (isAdmin && controller.teachers.isEmpty) {
+                                  controller.teachers.assignAll(await UserService.getUserByType('teacher'));
+                                }
+                                if (context.mounted) {
+                                  AppModal.show(
+                                    context: context,
+                                    builder: (p0) {
+                                      return groupForm();
+                                    },
+                                  );
+                                }
+                              },
+                              builder: (isHovered) {
+                                return Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(EvaIcons.plus, color: Colors.white),
+                                    if (ResponsiveBuilder.isDesktop(context)) ...[
+                                      SizedBox(width: 4),
+                                      Text(
+                                        AppHelper.translate('add_new').toTitleCase(),
+                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
                                       ),
-                                      IconButton(
-                                        onPressed: () {
-                                          AppDialog.show(
-                                            context: context,
-                                            title: AppHelper.translate('delete_confirmation').toTitleCase(),
-                                            content: AppHelper.translate('delete_item_confirmation').toSentenceCase(),
-                                            confirmText: AppHelper.translate('delete').toTitleCase(),
-                                            cancelText: AppHelper.translate('cancel').toTitleCase(),
-                                            onConfirm: () async {
-                                              await dbRefs.questionGroupRef.doc(group.id).delete();
-                                              setState(() {
-                                                listData.removeWhere((element) => element.id == group.id);
-                                                filterData();
+                                    ],
+                                  ],
+                                );
+                              },
+                              backgroundColor: Theme.of(context).colorScheme.primary,
+                              hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: controller.displayItems.isEmpty
+                        ? Center(child: Text(AppHelper.translate('no_data').toSentenceCase()))
+                        : SingleChildScrollView(
+                            padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
+                            child: Column(
+                              children: [
+                                StaggeredGrid.count(
+                                  crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 3 : 1,
+                                  mainAxisSpacing: kSpacing,
+                                  crossAxisSpacing: kSpacing,
+                                  children: controller.displayItems.map((group) {
+                                    return Container(
+                                      decoration: BoxDecoration(
+                                        color: Theme.of(context).cardColor,
+                                        borderRadius: BorderRadius.circular(5),
+                                        border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+                                      ),
+                                      child: ListTile(
+                                        title: Text(
+                                          group.title ?? '',
+                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                                        ),
+                                        subtitle: isAdmin
+                                            ? Text(
+                                                controller.teachers.firstWhereOrNull((element) => element.id == group.authorId)?.name ?? AppHelper.translate('unknown'),
+                                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.grey.shade600),
+                                              )
+                                            : null,
+                                        trailing: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            IconButton(
+                                              onPressed: () async {
+                                                controller.titleController.text = group.title ?? '';
+                                                // controller.selectedTeacher.value = controller.teachers.firstWhereOrNull((element) => element.id == group.authorId);
+                                                // if (isAdmin && controller.teachers.isEmpty) {
+                                                //   controller.teachers.assignAll(await UserService.getUserByType('teacher'));
+                                                // }
+                                                if (context.mounted) {
+                                                  AppModal.show(
+                                                    context: context,
+                                                    builder: (p0) {
+                                                      return groupForm(group: group);
+                                                    },
+                                                  );
+                                                }
+                                              },
+                                              icon: const Icon(Remix.edit_box_line),
+                                              iconSize: 20,
+                                            ),
+                                            IconButton(
+                                              onPressed: () {
+                                                AppDialog.show(
+                                                  context: context,
+                                                  title: AppHelper.translate('delete_confirmation').toTitleCase(),
+                                                  content: AppHelper.translate('delete_item_confirmation').toSentenceCase(),
+                                                  confirmText: AppHelper.translate('delete').toTitleCase(),
+                                                  cancelText: AppHelper.translate('cancel').toTitleCase(),
+                                                  onConfirm: () async {
+                                                    await controller.deleteData(group);
+                                                  },
+                                                );
+                                              },
+                                              icon: const Icon(Remix.delete_bin_4_line),
+                                              iconSize: 20,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                                const SizedBox(height: kSpacing),
+                                Obx(
+                                  () => controller.hasMorePages.value
+                                      ? Padding(
+                                          padding: const EdgeInsets.all(8.0),
+                                          child: DynamicButton(
+                                            onTap: () {
+                                              SchedulerBinding.instance.addPostFrameCallback((_) {
+                                                controller.loadMore();
                                               });
                                             },
-                                          );
-                                        },
-                                        icon: const Icon(Remix.delete_bin_4_line),
-                                        iconSize: 20,
-                                      ),
-                                    ],
-                                  ),
+                                            builder: (isHovered) {
+                                              return Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    controller.isLoading.value ? EvaIcons.loaderOutline : EvaIcons.downloadOutline,
+                                                    color: Colors.white,
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    controller.isLoading.value ? AppHelper.translate('loading').toSentenceCase() : AppHelper.translate('load_more').toSentenceCase(),
+                                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                      color: Colors.white,
+                                                      fontSize: 13,
+                                                    ),
+                                                  ),
+                                                ],
+                                              );
+                                            },
+                                            backgroundColor: Theme.of(context).colorScheme.primary,
+                                            hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
                                 ),
-                              );
-                            }).toList(),
+                              ],
+                            ),
                           ),
-                        ),
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 
   Widget searchWidget() => SizedBox(
     height: 38,
     child: TextField(
-      controller: searchController,
+      controller: controller.searchController,
       style: AppDecoration.inputTextStyle(context),
       decoration: AppDecoration.customInputDecoration(
         context,
@@ -401,8 +309,8 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
         prefixIcon: Icon(EvaIcons.searchOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
         suffixIcon: IconButton(
           onPressed: () {
-            searchController.clear();
-            filterData();
+            controller.searchController.clear();
+            controller.updateDisplayItems();
           },
           icon: Icon(EvaIcons.refreshOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
         ),
@@ -436,7 +344,7 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
           ),
           FormBuilderTextField(
             name: 'title',
-            controller: titleController,
+            controller: controller.titleController,
             decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('title').toSentenceCase()),
             style: AppDecoration.inputTextStyle(context),
           ),
@@ -444,29 +352,31 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
             DropdownSearchFieldWidget<UserModel>(
               labelText: '${AppHelper.translate('select_teacher').toTitleCase()}*',
               hintText: AppHelper.translate('select_teacher').toSentenceCase(),
-              selectedValue: selectedTeacher.value,
-              asyncItems: (p0) async => await UserService.getUserByType('teacher') ?? [],
+              selectedValue: controller.selectedTeacher.value,
+              asyncItems: (p0) async => await UserService.getUserByType('teacher'),
               itemAsString: (UserModel item) => item.name ?? item.id ?? '',
-              onChanged: (item) => selectedTeacher.value = item,
+              onChanged: (item) => controller.selectedTeacher.value = item,
               compareFn: (i, s) => i.id == s.id,
             ),
           const SizedBox(height: 10),
           Align(
             alignment: Alignment.topRight,
             child: DynamicButton(
-              onTap: () => group == null ? addData() : updateData(group: group),
+              onTap: () => group == null ? controller.addData() : controller.updateData(group: group),
               backgroundColor: Theme.of(context).colorScheme.primary,
               hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-              builder: (isHovered) => loading
-                  ? const CircularProgressIndicator(color: Colors.white)
-                  : Text(
-                      AppHelper.translate('save').toTitleCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: isHovered ? Colors.white70 : Colors.white,
+              builder: (isHovered) => Obx(
+                () => controller.isLoading.value
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : Text(
+                        AppHelper.translate('save').toTitleCase(),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: isHovered ? Colors.white70 : Colors.white,
+                        ),
                       ),
-                    ),
+              ),
             ),
           ),
         ],

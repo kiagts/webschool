@@ -1,7 +1,9 @@
 import 'package:easy_sticky_header/easy_sticky_header.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:skulhub/features/backend/dashboard/admin/components/active_project_card.dart';
 import 'package:skulhub/features/backend/dashboard/admin/components/task_overview.dart';
+import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/project_card.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -47,36 +49,75 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: ResponsiveBuilder(
-        mobileBuilder: (context, constraints) {
-          return StickyHeader(
-            child: CustomScrollView(
-              slivers: [
-                MobileSliverAppbar(),
-                SliverToBoxAdapter(child: const SizedBox(height: kSpacing)),
-                SliverToBoxAdapter(child: _buildProgress(axis: Axis.vertical)),
-                // SliverToBoxAdapter(child: const SizedBox(height: kSpacing * 2)),
-                // SliverToBoxAdapter(
-                //   child: _buildTeamMember(data: [AssetImage(ImageRasterPath.avatar1), AssetImage(ImageRasterPath.avatar2), AssetImage(ImageRasterPath.avatar3), AssetImage(ImageRasterPath.avatar4), AssetImage(ImageRasterPath.avatar5), AssetImage(ImageRasterPath.avatar6)]),
-                // ),
-                SliverToBoxAdapter(
-                  child: TaskOverview(axis: Axis.vertical, crossAxisCount: 6, crossAxisCellCount: 6, onSelected: (value) {}),
-                ),
-                SliverToBoxAdapter(child: const SizedBox(height: kSpacing * 2)),
-                SliverToBoxAdapter(
-                  child: _buildActiveProject(data: getActiveProject(), crossAxisCount: 6, crossAxisCellCount: 6),
-                ),
-                SliverToBoxAdapter(child: SafeArea(top: false, child: SizedBox())),
-              ],
-            ),
-          );
-        },
-        tabletBuilder: (context, constraints) {
-          return SizedBox();
-        },
-        desktopBuilder: (context, constraints) {
-          return SizedBox();
-        },
+        mobileBuilder: (context, constraints) => mobileBuilder(),
+        desktopBuilder: (context, constraints) => desktopBuilder(),
       ),
+    );
+  }
+
+  Widget mobileBuilder() {
+    return StickyHeader(
+      child: CustomScrollView(
+        slivers: [
+          MobileSliverAppbar(),
+          SliverToBoxAdapter(child: const SizedBox(height: kSpacing)),
+          SliverToBoxAdapter(child: _buildProgress(axis: Axis.vertical)),
+          SliverToBoxAdapter(child: const SizedBox(height: kSpacing * 2)),
+          SliverToBoxAdapter(
+            child: _buildTeamMember(data: [AssetImage(ImageRasterPath.avatar1), AssetImage(ImageRasterPath.avatar2), AssetImage(ImageRasterPath.avatar3), AssetImage(ImageRasterPath.avatar4), AssetImage(ImageRasterPath.avatar5), AssetImage(ImageRasterPath.avatar6)]),
+          ),
+          SliverToBoxAdapter(
+            child: TaskOverview(axis: Axis.vertical, crossAxisCount: 1, crossAxisCellCount: 6, onSelected: (value) {}),
+          ),
+          SliverToBoxAdapter(child: const SizedBox(height: kSpacing * 2)),
+          // SliverToBoxAdapter(
+          //   child: _buildActiveProject(data: getActiveProject(), crossAxisCount: 6, crossAxisCellCount: 6),
+          // ),
+          // SliverToBoxAdapter(child: SafeArea(top: false, child: SizedBox())),
+        ],
+      ),
+    );
+  }
+
+  Widget desktopBuilder() {
+    return Column(
+      children: [
+        DesktopAppBar(),
+        SizedBox(height: kSpacing),
+        Expanded(
+          child: Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+              color: Theme.of(context).cardColor,
+              border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(kSpacing * 2),
+                child: StaggeredGrid.count(
+                  crossAxisCount: 3,
+                  children: [
+                    StaggeredGridTile.fit(
+                      crossAxisCellCount: 2,
+                      child: _buildProgress(axis: Axis.horizontal),
+                    ),
+                    StaggeredGridTile.fit(
+                      crossAxisCellCount: 1,
+                      child: Container(),
+                    ),
+                    StaggeredGridTile.fit(
+                      crossAxisCellCount: 3,
+                      child: TaskOverview(axis: Axis.vertical, crossAxisCount: 4, crossAxisCellCount: 6, onSelected: (value) {}),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

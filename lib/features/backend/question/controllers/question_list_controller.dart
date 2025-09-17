@@ -31,6 +31,22 @@ class QuestionListController extends GetxController {
   final hasMorePages = RxBool(false);
   int pageSize = 20;
   final searchQuery = ''.obs; // Reactive variable for search query
+  String _lastSearchQuery = ''; // Track last search query to detect changes
+
+  @override
+  void onInit() {
+    super.onInit();
+    // Listen for search query changes to reset pagination
+    searchQuery.listen((query) {
+      if (query != _lastSearchQuery) {
+        _lastSearchQuery = query;
+        currentPage.value = 1;
+        displayItems.clear(); // Clear displayItems when search query changes
+        updateDisplayItems();
+      }
+    });
+    getData();
+  }
 
   // Fetch all questions for the selected group
   Future<void> getData() async {
@@ -61,7 +77,7 @@ class QuestionListController extends GetxController {
       totalItems.value = items.length;
 
       // Update displayed items for client-side pagination
-      updateDisplayItems();
+      await updateDisplayItems();
     } catch (e) {
       debugPrint('Error fetching questions: $e');
     } finally {
@@ -71,7 +87,7 @@ class QuestionListController extends GetxController {
   }
 
   // Update displayed items based on search and pagination
-  void updateDisplayItems() async {
+  Future<void> updateDisplayItems() async {
     List<QuestionModel> filteredItems = items;
     if (searchQuery.value.trim().isNotEmpty) {
       final query = searchQuery.value.trim().toLowerCase();
@@ -89,18 +105,29 @@ class QuestionListController extends GetxController {
       }).toList();
     }
 
-    // Apply client-side pagination by replacing items
+    // Apply client-side pagination
     final startIndex = (currentPage.value - 1) * pageSize;
     final endIndex = startIndex + pageSize;
     final newItems = filteredItems.take(endIndex).skip(startIndex).toList();
-    displayItems.assignAll(newItems); // Replace items for consistent behavior
+
+    // Append new items for infinite pagination, replace only on first page or search query change
+    if (currentPage.value == 1) {
+      displayItems.assignAll(newItems); // Replace items on first page
+    } else {
+      displayItems.addAll(newItems); // Append items for infinite pagination
+    }
     hasMorePages.value = endIndex < filteredItems.length;
 
-    // Get unique teacher IDs from newItems, excluding null or empty IDs
-    List<String> teacherIds = newItems.map((item) => item.authorId ?? 'xxx').where((id) => id.isNotEmpty && id != 'xxx').toSet().toList();
+    // Get unique teacher IDs from displayItems, excluding null or empty IDs
+    List<String> teacherIds = displayItems.map((item) => item.authorId ?? 'xxx').where((id) => id.isNotEmpty && id != 'xxx').toSet().toList();
 
     if (teacherIds.isNotEmpty) {
-      teachers.assignAll(await UserService.getUserByListId(teacherIds));
+      final existingTeacherIds = teachers.map((teacher) => teacher.id).toSet();
+      final newTeacherIds = teacherIds.where((id) => !existingTeacherIds.contains(id)).toList();
+      if (newTeacherIds.isNotEmpty) {
+        final newTeachers = await UserService.getUserByListId(newTeacherIds);
+        teachers.addAll(newTeachers); // Append new teachers
+      }
     }
 
     update(); // Trigger GetX rebuild
@@ -111,6 +138,7 @@ class QuestionListController extends GetxController {
     currentPage.value = 1;
     items.clear();
     displayItems.clear();
+    teachers.clear();
     await getData();
   }
 

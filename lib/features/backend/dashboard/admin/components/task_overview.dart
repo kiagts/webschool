@@ -1,5 +1,6 @@
 import 'package:easy_sticky_header/easy_sticky_header.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/constans/assets_path.dart';
@@ -60,20 +61,39 @@ class _TaskOverviewState extends State<TaskOverview> {
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        StickyContainerBuilder(
-          index: 0,
-          builder: (context, stickyAmount) {
-            return Container(
-              padding: const EdgeInsets.fromLTRB(kSpacing, kSpacing * 3, kSpacing, kSpacing),
-              color: stickyAmount >= 1 ? Theme.of(context).canvasColor : Colors.transparent,
-              child: Obx(
-                () => (widget.axis == Axis.horizontal)
-                    ? Row(
-                        children: [
-                          const Text("Task Overview", style: TextStyle(fontWeight: FontWeight.w600)),
-                          const Spacer(),
-                          ..._listButton(
+        Obx(
+          () => (widget.axis == Axis.horizontal)
+              ? Padding(
+                  padding: const EdgeInsets.all(kSpacing),
+                  child: Row(
+                    children: [
+                      const Text("Task Overview", style: TextStyle(fontWeight: FontWeight.w600)),
+                      const Spacer(),
+                      ..._listButton(
+                        task: task.value,
+                        context: context,
+                        onSelected: (value) {
+                          task.value = value;
+                          widget.onSelected(value);
+                        },
+                      ),
+                    ],
+                  ),
+                )
+              : Padding(
+                  padding: const EdgeInsets.all(kSpacing),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text("Task Overview", style: TextStyle(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 10),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        child: Row(
+                          children: _listButton(
                             task: task.value,
                             context: context,
                             onSelected: (value) {
@@ -81,45 +101,23 @@ class _TaskOverviewState extends State<TaskOverview> {
                               widget.onSelected(value);
                             },
                           ),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text("Task Overview", style: TextStyle(fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 10),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            physics: const BouncingScrollPhysics(),
-                            child: Row(
-                              children: _listButton(
-                                task: task.value,
-                                context: context,
-                                onSelected: (value) {
-                                  task.value = value;
-                                  widget.onSelected(value);
-                                },
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-              ),
-            );
-          },
+                    ],
+                  ),
+                ),
         ),
-        // StaggeredGridView.countBuilder(
-        //   crossAxisCount: widget.crossAxisCount,
-        //   itemCount: getAllTask().length,
-        //   addAutomaticKeepAlives: false,
-        //   padding: const EdgeInsets.symmetric(horizontal: kSpacing),
-        //   shrinkWrap: true,
-        //   physics: const NeverScrollableScrollPhysics(),
-        //   itemBuilder: (context, index) {
-        //     return TaskCard(data: getAllTask()[index], onPressedMore: () {}, onPressedTask: () {}, onPressedContributors: () {}, onPressedComments: () {});
-        //   },
-        //   staggeredTileBuilder: (int index) => StaggeredTile.fit((index == 0) ? widget.crossAxisCount : widget.crossAxisCellCount),
-        // ),
+        Padding(
+          padding: const EdgeInsets.all(kSpacing),
+          child: StaggeredGrid.count(
+            mainAxisSpacing: kSpacing / 2,
+            crossAxisSpacing: kSpacing / 2,
+            crossAxisCount: widget.crossAxisCount,
+            children: getAllTask().map((task) {
+              return TaskCard(data: task, onPressedMore: () {}, onPressedTask: () {}, onPressedContributors: () {}, onPressedComments: () {});
+            }).toList(),
+          ),
+        ),
       ],
     );
   }

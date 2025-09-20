@@ -1,4 +1,3 @@
-// student_admission_model.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
 
@@ -11,6 +10,8 @@ class StudentAdmissionModel {
   String? runningYear;
   String? admissionStatus;
   String? note;
+  String? name;
+  List<String>? searchIndex;
 
   StudentAdmissionModel({
     this.id,
@@ -19,6 +20,8 @@ class StudentAdmissionModel {
     this.runningYear,
     this.admissionStatus,
     this.note,
+    this.name,
+    this.searchIndex,
   });
 
   factory StudentAdmissionModel.fromFirestore(DocumentSnapshot document) {
@@ -30,6 +33,8 @@ class StudentAdmissionModel {
       runningYear: data['running_year'] as String? ?? '',
       admissionStatus: data['admission_status'] as String? ?? studentAdmissionStatusString(StudentAdmissionStatus.active),
       note: data['note'] as String?,
+      name: data['name'] as String?,
+      searchIndex: (data['search_index'] as List<dynamic>?)?.cast<String>(),
     );
   }
 
@@ -41,6 +46,8 @@ class StudentAdmissionModel {
       'running_year': runningYear,
       'admission_status': admissionStatus,
       'note': note,
+      'name': name,
+      'search_index': searchIndex,
     };
     if (exceptNull) {
       jsonMap.removeWhere((key, value) => value == null);
@@ -56,5 +63,27 @@ class StudentAdmissionModel {
   static String? studentAdmissionStatusString(StudentAdmissionStatus? value) {
     Map data = EnumHelper.mapEnumKey(StudentAdmissionStatus.values);
     return data[value];
+  }
+
+  StudentAdmissionModel copyWith({
+    String? id,
+    String? userId,
+    String? classroomId,
+    String? runningYear,
+    String? admissionStatus,
+    String? note,
+    String? name,
+    List<String>? searchIndex,
+  }) {
+    return StudentAdmissionModel(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      classroomId: classroomId ?? this.classroomId,
+      runningYear: runningYear ?? this.runningYear,
+      admissionStatus: admissionStatus ?? this.admissionStatus,
+      note: note ?? this.note,
+      name: name ?? this.name,
+      searchIndex: searchIndex ?? this.searchIndex,
+    );
   }
 }

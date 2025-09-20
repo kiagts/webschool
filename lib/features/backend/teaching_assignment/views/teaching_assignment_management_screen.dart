@@ -49,8 +49,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
   void _onSearchTextChanged(String text) {
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 500), () {
-      controller.searchText.text = text;
-      controller.updateDisplayItems();
+      controller.searchQuery.value = text;
     });
   }
 
@@ -104,7 +103,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                       padding: const EdgeInsets.all(kSpacing),
                       child: _buildAssignmentList(),
                     ),
-                    SafeArea(top: false, child: SizedBox.shrink()),
+                    SafeArea(top: false, child: _buildPagination()),
                   ],
                 ),
         ),
@@ -139,7 +138,12 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                   )
                 : SingleChildScrollView(
                     padding: EdgeInsets.all(kSpacing),
-                    child: _buildAssignmentList(),
+                    child: Column(
+                      children: [
+                        _buildAssignmentList(),
+                        _buildPagination(),
+                      ],
+                    ),
                   ),
           ),
         ),
@@ -151,7 +155,6 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
     height: 38,
     child: TextField(
       controller: _searchTextController,
-      onChanged: _onSearchTextChanged,
       style: AppDecoration.inputTextStyle(context),
       decoration: AppDecoration.customInputDecoration(
         context,
@@ -162,8 +165,8 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
         suffixIcon: IconButton(
           onPressed: () {
             _searchTextController.clear();
-            controller.searchText.text = '';
-            controller.updateDisplayItems();
+            controller.searchQuery.value = '';
+            controller.refreshData();
           },
           icon: Icon(EvaIcons.refreshOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
         ),
@@ -197,70 +200,70 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
           hoverColor: primary.withOpacity(0.8),
         ),
         Obx(
-          () {
-            return PopupMenuButton<String>(
-              onSelected: (value) async {
-                if (value == 'classroom') {
-                  AppModal.show(
-                    context: context,
-                    builder: (ctx) => ClassroomPickerDialog(
-                      selectedClassroom: controller.selectedClassroom,
-                      onClassroomSelected: (classroom) {
-                        controller.selectedClassroom.value = classroom;
-                        controller.refreshData();
-                      },
-                    ),
-                  );
-                } else if (value == 'subject') {
-                  AppModal.show(
-                    context: context,
-                    builder: (ctx) => SubjectPickerDialog(
-                      selectedSubject: controller.selectedSubject,
-                      onSubjectSelected: (subject) {
-                        controller.selectedSubject.value = subject;
-                        controller.refreshData();
-                      },
-                    ),
-                  );
-                } else if (value == 'teacher') {
-                  AppModal.show(
-                    context: context,
-                    builder: (ctx) => TeacherPickerDialog(
-                      selectedTeacher: controller.selectedTeacher,
-                      onTeacherSelected: (teacher) {
-                        controller.selectedTeacher.value = teacher;
-                        controller.refreshData();
-                      },
-                    ),
-                  );
-                } else if (value == 'reset') {
-                  if (controller.selectedSubject.value != null || controller.selectedClassroom.value != null || controller.selectedTeacher.value != null) {
-                    controller.selectedSubject.value = null;
-                    controller.selectedClassroom.value = null;
-                    controller.selectedTeacher.value = null;
-                    controller.refreshData();
-                  }
+          () => PopupMenuButton<String>(
+            onSelected: (value) async {
+              if (value == 'classroom') {
+                AppModal.show(
+                  context: context,
+                  builder: (ctx) => ClassroomPickerDialog(
+                    selectedClassroom: controller.selectedClassroom,
+                    onClassroomSelected: (classroom) {
+                      controller.selectedClassroom.value = classroom;
+                      controller.refreshData();
+                    },
+                  ),
+                );
+              } else if (value == 'subject') {
+                AppModal.show(
+                  context: context,
+                  builder: (ctx) => SubjectPickerDialog(
+                    selectedSubject: controller.selectedSubject,
+                    onSubjectSelected: (subject) {
+                      controller.selectedSubject.value = subject;
+                      controller.refreshData();
+                    },
+                  ),
+                );
+              } else if (value == 'teacher') {
+                AppModal.show(
+                  context: context,
+                  builder: (ctx) => TeacherPickerDialog(
+                    selectedTeacher: controller.selectedTeacher,
+                    onTeacherSelected: (teacher) {
+                      controller.selectedTeacher.value = teacher;
+                      controller.refreshData();
+                    },
+                  ),
+                );
+              } else if (value == 'reset') {
+                if (controller.selectedSubject.value != null || controller.selectedClassroom.value != null || controller.selectedTeacher.value != null) {
+                  controller.selectedSubject.value = null;
+                  controller.selectedClassroom.value = null;
+                  controller.selectedTeacher.value = null;
+                  controller.refreshData();
                 }
-              },
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: 'classroom',
-                  child: Obx(
-                    () => Row(
-                      children: [
-                        Icon(Remix.building_2_line, size: 20, color: controller.selectedClassroom.value != null ? Theme.of(context).colorScheme.primary : null),
-                        const SizedBox(width: 8),
-                        Text(
-                          AppHelper.translate('select_classroom').toSentenceCase(),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedClassroom.value != null ? Theme.of(context).colorScheme.primary : null),
-                        ),
-                      ],
-                    ),
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'classroom',
+                child: Obx(
+                  () => Row(
+                    children: [
+                      Icon(Remix.building_2_line, size: 20, color: controller.selectedClassroom.value != null ? Theme.of(context).colorScheme.primary : null),
+                      const SizedBox(width: 8),
+                      Text(
+                        AppHelper.translate('select_classroom').toSentenceCase(),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedClassroom.value != null ? Theme.of(context).colorScheme.primary : null),
+                      ),
+                    ],
                   ),
                 ),
-                PopupMenuItem(
-                  value: 'subject',
-                  child: Row(
+              ),
+              PopupMenuItem(
+                value: 'subject',
+                child: Obx(
+                  () => Row(
                     children: [
                       Icon(Remix.book_open_line, size: 20, color: controller.selectedSubject.value != null ? Theme.of(context).colorScheme.primary : null),
                       const SizedBox(width: 8),
@@ -271,9 +274,11 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                     ],
                   ),
                 ),
-                PopupMenuItem(
-                  value: 'teacher',
-                  child: Row(
+              ),
+              PopupMenuItem(
+                value: 'teacher',
+                child: Obx(
+                  () => Row(
                     children: [
                       Icon(Remix.user_3_line, size: 20, color: controller.selectedTeacher.value != null ? Theme.of(context).colorScheme.primary : null),
                       const SizedBox(width: 8),
@@ -284,24 +289,24 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                     ],
                   ),
                 ),
-                PopupMenuItem(
-                  value: 'reset',
-                  child: Row(
-                    children: [
-                      const Icon(Remix.refresh_line, size: 20),
-                      const SizedBox(width: 8),
-                      Text(AppHelper.translate('reset').toSentenceCase()),
-                    ],
-                  ),
-                ),
-              ],
-              icon: badges.Badge(
-                showBadge: controller.selectedTeacher.value != null || controller.selectedSubject.value != null || controller.selectedClassroom.value != null,
-                badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: Theme.of(context).colorScheme.primary),
-                child: Icon(EvaIcons.funnelOutline, size: 22, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
               ),
-            );
-          },
+              PopupMenuItem(
+                value: 'reset',
+                child: Row(
+                  children: [
+                    const Icon(Remix.refresh_line, size: 20),
+                    const SizedBox(width: 8),
+                    Text(AppHelper.translate('reset').toSentenceCase()),
+                  ],
+                ),
+              ),
+            ],
+            icon: badges.Badge(
+              showBadge: controller.selectedTeacher.value != null || controller.selectedSubject.value != null || controller.selectedClassroom.value != null,
+              badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: Theme.of(context).colorScheme.primary),
+              child: Icon(EvaIcons.funnelOutline, size: 22, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+            ),
+          ),
         ),
       ],
     );
@@ -431,6 +436,58 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
             ),
           );
         }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildPagination() {
+    return Obx(
+      () => Padding(
+        padding: const EdgeInsets.all(8.0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              AppHelper.translate(
+                'showing_entries',
+                args: [
+                  ((controller.currentPage.value - 1) * controller.pageSize + 1).toString(),
+                  (controller.currentPage.value * controller.pageSize).toString(),
+                  controller.totalAssignments.value.toString(),
+                ],
+              ).toSentenceCase(),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+            ),
+            Row(
+              children: [
+                DynamicButton(
+                  onTap: controller.currentPage.value > 1 ? () => controller.previousPage() : null,
+                  builder: (isHovered) => Icon(
+                    Remix.arrow_left_s_line,
+                    color: Colors.white,
+                  ),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${controller.currentPage.value}',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                ),
+                const SizedBox(width: 8),
+                DynamicButton(
+                  onTap: controller.hasMorePages.value ? () => controller.nextPage() : null,
+                  builder: (isHovered) => Icon(
+                    Remix.arrow_right_s_line,
+                    color: Colors.white,
+                  ),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

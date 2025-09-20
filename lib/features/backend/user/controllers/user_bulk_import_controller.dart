@@ -15,6 +15,8 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class UserBulkImportController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
@@ -208,27 +210,12 @@ class UserBulkImportController extends GetxController {
         mimeType: MimeType.other,
       );
       if (kIsWeb) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(tr('csv_template_downloaded')),
-            backgroundColor: Colors.green,
-          ),
-        );
+        AppSnackbar.success(context, AppHelper.translate('csv_template_downloaded').toSentenceCase());
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(tr('csv_template_saved', args: [filePath])),
-            backgroundColor: Colors.green,
-          ),
-        );
+        AppSnackbar.success(context, AppHelper.translate('csv_template_downloaded').toSentenceCase());
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('failed_to_generate_csv', args: [e.toString()])),
-          backgroundColor: Colors.red,
-        ),
-      );
+      AppSnackbar.error(context, AppHelper.translate('failed_to_generate_csv').toSentenceCase());
     }
   }
 }

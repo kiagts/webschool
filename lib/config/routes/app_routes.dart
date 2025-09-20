@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:skulhub/features/backend/academy_management/views/academy_management_screen.dart';
+import 'package:skulhub/features/backend/academy_management/academy_management_screen.dart';
 import 'package:skulhub/features/backend/classroom/views/classroom_screen.dart';
 import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
 import 'package:skulhub/config/routes/app_url.dart';
@@ -11,11 +11,10 @@ import 'package:skulhub/features/backend/forum/views/my_post_screen.dart';
 import 'package:skulhub/features/backend/forum/views/tag_post_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_detail_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_screen.dart';
-import 'package:skulhub/features/backend/study_management/views/study_management_screen.dart';
+import 'package:skulhub/features/backend/learning_management/learning_management_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/features/login_screen.dart';
 import 'package:skulhub/shared_components/error_screen.dart';
-import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/wrapper/backend/backend_wrapper.dart';
 
 enum TransitionType {
@@ -127,9 +126,9 @@ class AppRoutes {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: AppUrl.studyManagement,
+                path: AppUrl.learningManagement,
                 pageBuilder: (context, state) => buildPageWithTransition(
-                  const StudyManagementScreen(),
+                  const LearningManagementScreen(),
                   state,
                 ),
               ),

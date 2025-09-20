@@ -36,7 +36,7 @@ class AppHelper {
     return List.generate(len, (index) => chars[r.nextInt(chars.length)]).join();
   }
 
-  static List searchIndexGenerator(String text) {
+  static List<String> searchIndexGenerator(String text) {
     List<String> splitList = text.split(' ');
     List<String> indexList = [];
 

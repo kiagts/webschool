@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_separator/easy_separator.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
@@ -33,16 +35,36 @@ class QuestionGroupScreen extends StatefulWidget {
 
 class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
   late final QuestionGroupController controller;
+  late TextEditingController _searchTextController;
+  Timer? _debounceTimer;
 
   @override
   void initState() {
     super.initState();
     // Initialize the controller with the current context
     controller = Get.put(QuestionGroupController(context: context));
+    // Initialize TextEditingController
+    _searchTextController = TextEditingController();
+  }
+
+  // Handle search text changes with debounce
+  void _onSearchTextChanged(String text) {
+    // Cancel any existing timer
+    _debounceTimer?.cancel();
+    // Update search query
+    controller.searchQuery.value = text;
+    // Set a new timer to debounce updates
+    _debounceTimer = Timer(Duration(milliseconds: 500), () {
+      controller.updateDisplayItems();
+    });
   }
 
   @override
   void dispose() {
+    // Cancel debounce timer
+    _debounceTimer?.cancel();
+    // Dispose TextEditingController
+    _searchTextController.dispose();
     // Dispose of the controller when the screen is disposed
     Get.delete<QuestionGroupController>();
     super.dispose();
@@ -299,7 +321,8 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
   Widget searchWidget() => SizedBox(
     height: 38,
     child: TextField(
-      controller: controller.searchController,
+      controller: _searchTextController,
+      onChanged: _onSearchTextChanged,
       style: AppDecoration.inputTextStyle(context),
       decoration: AppDecoration.customInputDecoration(
         context,
@@ -309,7 +332,9 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
         prefixIcon: Icon(EvaIcons.searchOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
         suffixIcon: IconButton(
           onPressed: () {
-            controller.searchController.clear();
+            _searchTextController.clear();
+            controller.searchQuery.value = '';
+            _debounceTimer?.cancel();
             controller.updateDisplayItems();
           },
           icon: Icon(EvaIcons.refreshOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),

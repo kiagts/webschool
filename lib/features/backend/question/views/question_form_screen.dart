@@ -1,10 +1,8 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:material_tag_editor/tag_editor.dart';
-import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -24,30 +22,6 @@ import 'package:skulhub/utils/ui/app_bottomshet.dart';
 
 import '../components/question_text_area.dart';
 import '../controllers/question_form_controller.dart';
-
-class ImagePickerSheet extends StatelessWidget {
-  final Function()? cameraTap;
-  final Function()? galleryTap;
-  const ImagePickerSheet({super.key, this.cameraTap, this.galleryTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            IconButton(onPressed: cameraTap, icon: const Icon(Remix.camera_line)),
-            IconButton(onPressed: galleryTap, icon: const Icon(Remix.image_line)),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class QuestionFormScreen extends StatefulWidget {
   final QuestionModel? question;

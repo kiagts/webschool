@@ -31,7 +31,7 @@ class ImageFieldWidget extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(borderRadius ?? 45),
                   border: Border.all(color: primary, width: 1),
-                  color: Colors.blueGrey.shade50,
+                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
                 ),
                 child: Icon(EvaIcons.camera, color: primary),
               ),

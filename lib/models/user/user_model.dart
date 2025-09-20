@@ -58,11 +58,11 @@ class UserModel {
     return UserModel(
       id: data['id'] as String? ?? document.id,
       image: data['image'] as String?,
-      joinedAt: data['joined_at'] as Timestamp?,
+      joinedAt: data['joined_at'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['joined_at']) : data['joined_at'] as Timestamp?,
       name: data['name'] as String?,
       gender: data['gender'] as String?,
-      lastActivity: data['last_activity'] as Timestamp?,
-      birthdate: data['birthdate'] as Timestamp?,
+      lastActivity: data['last_activity'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['last_activity']) : data['last_activity'] as Timestamp?,
+      birthdate: data['birthdate'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['birthdate']) : data['birthdate'] as Timestamp?,
       email: data['email'] as String?,
       phone: data['phone'] as String?,
       regId: data['reg_id'] as String?,
@@ -79,7 +79,7 @@ class UserModel {
     );
   }
 
-  /// 🔹 Convert to Map (Firestore & JSON-safe)
+  /// 🔹 Convert to Map (for SharedPreferences, JSON-safe)
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -89,6 +89,32 @@ class UserModel {
       'gender': gender,
       'last_activity': lastActivity?.millisecondsSinceEpoch,
       'birthdate': birthdate?.millisecondsSinceEpoch,
+      'email': email,
+      'phone': phone,
+      'reg_id': regId,
+      'role': role,
+      'search_index': searchIndex,
+      'online': online,
+      'occupation': occupation,
+      'description': description,
+      'address': address,
+      'status': userStatusString(status),
+      'father_detail': fatherDetail,
+      'mother_detail': motherDetail,
+      'guardian_detail': guardianDetail,
+    }..removeWhere((_, v) => v == null);
+  }
+
+  /// 🔹 Convert to Firestore Map (preserves Timestamp)
+  Map<String, dynamic> toFirestore() {
+    return {
+      'id': id,
+      'image': image,
+      'joined_at': joinedAt,
+      'name': name,
+      'gender': gender,
+      'last_activity': lastActivity,
+      'birthdate': birthdate,
       'email': email,
       'phone': phone,
       'reg_id': regId,
@@ -128,6 +154,54 @@ class UserModel {
       fatherDetail: data['father_detail'],
       motherDetail: data['mother_detail'],
       guardianDetail: data['guardian_detail'],
+    );
+  }
+
+  /// 🔹 Copy with updated values
+  UserModel copyWith({
+    String? id,
+    String? image,
+    Timestamp? joinedAt,
+    String? name,
+    String? gender,
+    Timestamp? lastActivity,
+    Timestamp? birthdate,
+    String? email,
+    String? phone,
+    String? regId,
+    String? role,
+    List<String>? searchIndex,
+    bool? online,
+    String? occupation,
+    String? description,
+    String? address,
+    UserStatus? status,
+    Map<String, dynamic>? fatherDetail,
+    Map<String, dynamic>? motherDetail,
+    Map<String, dynamic>? guardianDetail,
+    String? password,
+  }) {
+    return UserModel(
+      id: id ?? this.id,
+      image: image ?? this.image,
+      joinedAt: joinedAt ?? this.joinedAt,
+      name: name ?? this.name,
+      gender: gender ?? this.gender,
+      lastActivity: lastActivity ?? this.lastActivity,
+      birthdate: birthdate ?? this.birthdate,
+      email: email ?? this.email,
+      phone: phone ?? this.phone,
+      regId: regId ?? this.regId,
+      role: role ?? this.role,
+      searchIndex: searchIndex ?? this.searchIndex,
+      online: online ?? this.online,
+      occupation: occupation ?? this.occupation,
+      description: description ?? this.description,
+      address: address ?? this.address,
+      status: status ?? this.status,
+      fatherDetail: fatherDetail ?? this.fatherDetail,
+      motherDetail: motherDetail ?? this.motherDetail,
+      guardianDetail: guardianDetail ?? this.guardianDetail,
     );
   }
 

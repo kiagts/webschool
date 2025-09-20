@@ -53,8 +53,8 @@ class Sidebar extends StatelessWidget {
   ];
 
   final List<_NavItemData> adminItems = [
-    _NavItemData(activeIcon: EvaIcons.archive, icon: EvaIcons.archiveOutline, label: "Study Management", route: AppUrl.studyManagement),
-    _NavItemData(activeIcon: EvaIcons.briefcase, icon: EvaIcons.briefcaseOutline, label: "Academy Management", route: '/academy-management'),
+    _NavItemData(activeIcon: EvaIcons.archive, icon: EvaIcons.archiveOutline, label: "Learning Management", route: AppUrl.learningManagement),
+    _NavItemData(activeIcon: EvaIcons.briefcase, icon: EvaIcons.briefcaseOutline, label: "Academy Management", route: AppUrl.academyManagement),
     _NavItemData(activeIcon: EvaIcons.settings, icon: EvaIcons.settingsOutline, label: "School Setting", route: '/setting'),
   ];
 
@@ -62,7 +62,7 @@ class Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        borderRadius: insideDrawer ? null : BorderRadius.circular(kBorderRadius),
+        //borderRadius: insideDrawer ? null : BorderRadius.circular(kBorderRadius),
         color: Theme.of(context).cardColor,
         border: insideDrawer ? null : Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
       ),
@@ -138,6 +138,12 @@ class Sidebar extends StatelessWidget {
   }
 
   Widget _buildAdminMenu(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (adminItems.map((e) => e.route).contains(currentLocation)) {
+        c.isAdminExpanded.value = true;
+      }
+    });
+
     return Obx(
       () => Column(
         children: [
@@ -157,6 +163,7 @@ class Sidebar extends StatelessWidget {
             ),
             trailing: Icon(
               size: 20,
+              color: c.isAdminExpanded.value ? Theme.of(context).colorScheme.primary : null,
               c.isAdminExpanded.value ? EvaIcons.arrowIosDownward : EvaIcons.arrowIosForward,
             ),
             onTap: () => c.toggleAdmin(),
@@ -171,19 +178,18 @@ class Sidebar extends StatelessWidget {
                 final item = adminItems[index];
                 // Offset index so admin menus don’t clash with navItems
                 final realIndex = navItems.length + index;
-                return Obx(
-                  () => _NavButton(
-                    icon: item.icon,
-                    activeIcon: item.activeIcon,
-                    label: item.label,
-                    isSelected: c.selectedIndex.value == realIndex,
-                    onTap: () {
-                      final GlobalController globalController = Get.find<GlobalController>();
-                      context.go(item.route);
-                      c.selectMenu(realIndex);
-                      if (insideDrawer) globalController.toggleDrawer();
-                    },
-                  ),
+                final isSelected = currentLocation.startsWith(item.route);
+                return _NavButton(
+                  icon: item.icon,
+                  activeIcon: item.activeIcon,
+                  label: item.label,
+                  isSelected: isSelected,
+                  onTap: () {
+                    final GlobalController globalController = Get.find<GlobalController>();
+                    context.go(item.route);
+                    c.selectMenu(realIndex);
+                    if (insideDrawer) globalController.toggleDrawer();
+                  },
                 );
               },
             ),

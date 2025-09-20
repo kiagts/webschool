@@ -98,11 +98,7 @@ class _BackendWrapperState extends State<BackendWrapper> {
           },
         ),
         extendBody: true,
-        bottomNavigationBar: globalController.hideBottomNavbar.value || (ResponsiveBuilder.isDesktop(context))
-            ? null
-            : BottomNavigation(
-                currentLocation: widget.state.uri.toString(),
-              ),
+        bottomNavigationBar: globalController.hideBottomNavbar.value || (ResponsiveBuilder.isDesktop(context)) ? null : BottomNavigation(currentLocation: widget.state.uri.toString()),
       ),
     );
   }

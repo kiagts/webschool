@@ -1,36 +1,51 @@
 import 'package:contentsize_tabbarview/contentsize_tabbarview.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_sticky_header/flutter_sticky_header.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/features/backend/question/views/question_list_screen.dart';
-import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
+import 'package:skulhub/features/backend/classroom/views/classroom_management_screen.dart';
+import 'package:skulhub/features/backend/department/views/department_management_screen.dart';
+import 'package:skulhub/features/backend/graduation/views/graduation_management_screen.dart';
+import 'package:skulhub/features/backend/learning_center/views/learning_center_management_screen.dart';
+import 'package:skulhub/features/backend/schedule/views/schedule_management_screen.dart';
+import 'package:skulhub/features/backend/student_admission/views/student_admission_management_screen.dart';
+import 'package:skulhub/features/backend/subject/views/subject_management_screen.dart';
+import 'package:skulhub/features/backend/teaching_assignment/views/teaching_assignment_management_screen.dart';
+import 'package:skulhub/features/backend/user/views/user_management_screen.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
-class StudyManagementScreen extends StatefulWidget {
-  const StudyManagementScreen({super.key});
+class AcademyManagementScreen extends StatefulWidget {
+  const AcademyManagementScreen({super.key});
 
   @override
-  State<StudyManagementScreen> createState() => _StudyManagementScreenState();
+  State<AcademyManagementScreen> createState() => _AcademyManagementScreenState();
 }
 
-class _StudyManagementScreenState extends State<StudyManagementScreen> with SingleTickerProviderStateMixin {
+class _AcademyManagementScreenState extends State<AcademyManagementScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   ScrollController? _scrollController;
   final List<String> _tabKeys = [
-    'study_program',
-    'question_bank',
+    'user',
+    'department',
+    'classroom',
+    'subject',
+    'teaching_assignment',
+    'student_admission',
+    'graduation',
+    'schedule',
+    'community',
   ];
   final RxInt _activeTabIndex = 0.obs; // GetX reactive variable for active tab
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: _tabKeys.length, vsync: this);
     _tabController.addListener(_handleTabChange);
   }
 
@@ -68,7 +83,7 @@ class _StudyManagementScreenState extends State<StudyManagementScreen> with Sing
 
   void _scrollToSelectedTab(int index) {
     if (_scrollController == null) return;
-    final itemWidth = 140.0;
+    const itemWidth = 140.0;
     final screenWidth = MediaQuery.of(context).size.width;
     final scrollOffset = (index * itemWidth) - (screenWidth / 2) + (itemWidth / 2);
     _scrollController!.animateTo(
@@ -93,65 +108,86 @@ class _StudyManagementScreenState extends State<StudyManagementScreen> with Sing
     return CustomScrollView(
       slivers: [
         MobileSliverAppbar(),
-        SliverToBoxAdapter(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.zero,
-            controller: _scrollController,
-            child: Container(
-              margin: EdgeInsets.symmetric(horizontal: kSpacing / 2, vertical: kSpacing / 2),
-              decoration: BoxDecoration(
-                color: Theme.of(context).canvasColor,
-                borderRadius: BorderRadius.circular(kBorderRadius),
-              ),
-              child: TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                physics: NeverScrollableScrollPhysics(),
-                tabAlignment: TabAlignment.start,
-                labelColor: Colors.white,
-                splashBorderRadius: BorderRadius.circular(kBorderRadius),
-                indicatorSize: TabBarIndicatorSize.tab,
-                unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                indicator: BoxDecoration(
-                  borderRadius: BorderRadius.circular(kBorderRadius),
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                dividerColor: Colors.transparent,
-                labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
-                unselectedLabelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
+        SliverStickyHeader.builder(
+          builder: (context, state) {
+            return Container(
+              padding: EdgeInsets.only(top: state.isPinned ? kToolbarHeight / 2 : 0),
+              color: state.isPinned ? Theme.of(context).canvasColor : Theme.of(context).cardColor,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
                 padding: EdgeInsets.zero,
-                tabs: _tabKeys.asMap().entries.map((entry) {
-                  final key = entry.value;
-                  return Tab(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          {
-                            'study_program': EvaIcons.fileTextOutline,
-                            'question_bank': EvaIcons.questionMarkCircleOutline,
-                          }[key]!,
-                          size: 18,
-                        ),
-                        SizedBox(width: 8),
-                        Text(AppHelper.translate(key).toTitleCase()),
-                      ],
+                controller: _scrollController,
+                child: Container(
+                  margin: EdgeInsets.symmetric(horizontal: kSpacing / 2, vertical: kSpacing / 2),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).canvasColor,
+                    borderRadius: BorderRadius.circular(kBorderRadius),
+                  ),
+                  child: TabBar(
+                    controller: _tabController,
+                    isScrollable: true,
+                    physics: NeverScrollableScrollPhysics(),
+                    tabAlignment: TabAlignment.start,
+                    labelColor: Colors.white,
+                    splashBorderRadius: BorderRadius.circular(kBorderRadius),
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                    indicator: BoxDecoration(
+                      borderRadius: BorderRadius.circular(kBorderRadius),
+                      color: Theme.of(context).colorScheme.primary,
                     ),
-                  );
-                }).toList(),
+                    dividerColor: Colors.transparent,
+                    labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                    unselectedLabelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
+                    padding: EdgeInsets.zero,
+                    tabs: _tabKeys.asMap().entries.map((entry) {
+                      final key = entry.value;
+                      return Tab(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              {
+                                'user': EvaIcons.personOutline,
+                                'department': EvaIcons.briefcaseOutline,
+                                'classroom': EvaIcons.homeOutline,
+                                'subject': EvaIcons.bookOpenOutline,
+                                'teaching_assignment': EvaIcons.editOutline,
+                                'student_admission': EvaIcons.personAddOutline,
+                                'graduation': EvaIcons.awardOutline,
+                                'schedule': EvaIcons.clockOutline,
+                                'community': EvaIcons.peopleOutline,
+                              }[key]!,
+                              size: 18,
+                            ),
+                            SizedBox(width: 8),
+                            Text(AppHelper.translate(key).toTitleCase()),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
               ),
+            );
+          },
+
+          sliver: SliverToBoxAdapter(
+            child: ContentSizeTabBarView(
+              physics: NeverScrollableScrollPhysics(),
+              controller: _tabController,
+              children: [
+                UserManagementScreen(),
+                DepartmentManagementScreen(),
+                ClassroomManagementScreen(),
+                SubjectManagementScreen(),
+                TeachingAssignmentManagementScreen(),
+                StudentAdmissionManagementScreen(),
+                GraduationManagementScreen(),
+                ScheduleManagementScreen(),
+                LearningCenterManagementScreen(),
+              ],
             ),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: ContentSizeTabBarView(
-            physics: NeverScrollableScrollPhysics(),
-            controller: _tabController,
-            children: [
-              StudyProgramListScreen(),
-              QuestionListScreen(),
-            ],
           ),
         ),
       ],
@@ -185,8 +221,15 @@ class _StudyManagementScreenState extends State<StudyManagementScreen> with Sing
                           final key = entry.value;
                           final label = AppHelper.translate(key).toTitleCase();
                           final icon = {
-                            'study_program': EvaIcons.fileTextOutline,
-                            'question_bank': EvaIcons.questionMarkCircleOutline,
+                            'user': EvaIcons.personOutline,
+                            'department': EvaIcons.briefcaseOutline,
+                            'classroom': EvaIcons.homeOutline,
+                            'subject': EvaIcons.bookOpenOutline,
+                            'teaching_assignment': EvaIcons.editOutline,
+                            'student_admission': EvaIcons.personAddOutline,
+                            'graduation': EvaIcons.awardOutline,
+                            'schedule': EvaIcons.clockOutline,
+                            'community': EvaIcons.peopleOutline,
                           }[key]!;
                           final isSelected = _activeTabIndex.value == index;
                           return InkWell(
@@ -238,8 +281,15 @@ class _StudyManagementScreenState extends State<StudyManagementScreen> with Sing
                       physics: NeverScrollableScrollPhysics(),
                       controller: _tabController,
                       children: [
-                        StudyProgramListScreen(),
-                        QuestionListScreen(),
+                        UserManagementScreen(),
+                        DepartmentManagementScreen(),
+                        ClassroomManagementScreen(),
+                        SubjectManagementScreen(),
+                        TeachingAssignmentManagementScreen(),
+                        StudentAdmissionManagementScreen(),
+                        GraduationManagementScreen(),
+                        ScheduleManagementScreen(),
+                        LearningCenterManagementScreen(),
                       ],
                     ),
                   ),

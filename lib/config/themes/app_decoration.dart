@@ -13,7 +13,7 @@ class AppDecoration {
   }) {
     return InputDecoration(
       hintText: hintText,
-      label: labelText == null ? null : Text(labelText, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w700)),
+      label: labelText == null ? null : Text(labelText, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600)),
       hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
       floatingLabelBehavior: FloatingLabelBehavior.always,
       prefixIcon: prefixIcon,

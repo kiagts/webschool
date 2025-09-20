@@ -26,16 +26,13 @@ class QuestionGroupController extends GetxController {
   final totalItems = RxInt(0);
   final currentPage = 1.obs;
   final hasMorePages = RxBool(false);
-  final pageSize = 2;
-  final searchController = TextEditingController();
+  final pageSize = 20;
   final titleController = TextEditingController();
 
   @override
   void onInit() {
     super.onInit();
-    searchController.addListener(() {
-      searchQuery.value = searchController.text;
-    });
+
     searchQuery.listen((query) {
       if (query != _lastSearchQuery) {
         _lastSearchQuery = query;
@@ -50,15 +47,13 @@ class QuestionGroupController extends GetxController {
   @override
   void onClose() {
     titleController.dispose();
-    searchController.dispose();
     super.onClose();
   }
 
-  String _lastSearchQuery = '';
+  final searchQuery = ''.obs; // Reactive variable for search query
+  String _lastSearchQuery = ''; // Track last search query to detect changes
 
   bool get isAdmin => user?.role == 'admin';
-
-  RxString get searchQuery => searchController.text.obs;
 
   Future<void> getData() async {
     if (isLoading.value) return;
@@ -132,7 +127,6 @@ class QuestionGroupController extends GetxController {
     items.clear();
     displayItems.clear();
     teachers.clear();
-    searchController.clear();
     await getData();
   }
 

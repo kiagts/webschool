@@ -4,6 +4,7 @@ import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:flutter_sticky_header/flutter_sticky_header.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shimmer/shimmer.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
@@ -15,7 +16,6 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_floating_menu_button.dart';
-import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/pagination_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -57,12 +57,9 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
       _isUpdatingFab = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final offset = _scrollController.offset;
-        //debugPrint('Parent scroll offset: $offset, FAB visible: ${isFabVisible.value}');
         if (offset <= 150 && !isFabVisible.value) {
-          //debugPrint('Showing FAB');
           isFabVisible.value = true;
         } else if (offset > 150 && isFabVisible.value) {
-          //debugPrint('Hiding FAB');
           isFabVisible.value = false;
         }
         _isUpdatingFab = false;
@@ -105,7 +102,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
           sliver: SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
-              child: _buildPostList(isMobile: true),
+              child: _buildPostList(),
             ),
           ),
         ),
@@ -151,7 +148,6 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
             ),
           ),
         ],
-
         SliverToBoxAdapter(child: SafeArea(top: false, child: SizedBox())),
       ],
     ),
@@ -178,7 +174,6 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                   Container(
                     margin: EdgeInsets.symmetric(horizontal: kSpacing * 2),
                     padding: EdgeInsets.symmetric(vertical: 10),
-                    //decoration: BoxDecoration(color: Theme.of(context).canvasColor),
                     child: Row(
                       children: [
                         buildTabsAndFilter(),
@@ -195,7 +190,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                         Expanded(
                           child: Column(
                             children: [
-                              _buildPostList(isMobile: false),
+                              _buildPostList(),
                               SizedBox(height: 10),
                               Obx(
                                 () => controller.totalPages > 1 && !controller.firstLoading.value
@@ -270,9 +265,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
           child: TextField(
             controller: controller.searchController,
             onChanged: (value) {
-              controller.fetchPosts(
-                page: 1,
-              );
+              controller.fetchPosts(page: 1);
             },
             decoration: AppDecoration.customInputDecoration(
               context,
@@ -362,7 +355,10 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                 controller.fetchPosts(page: 1);
               },
               itemBuilder: (context) {
-                TextStyle? textStyle(itemValue) => Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: itemValue == controller.selectedSort.value ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.6));
+                TextStyle? textStyle(itemValue) => Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontSize: 13,
+                  color: itemValue == controller.selectedSort.value ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                );
                 return [
                   PopupMenuItem(
                     value: 'highest_score',
@@ -370,10 +366,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                   ),
                   PopupMenuItem(
                     value: 'most_frequent',
-                    child: Text(
-                      AppHelper.translate('most_frequent').toSentenceCase(),
-                      style: textStyle('most_frequent'),
-                    ),
+                    child: Text(AppHelper.translate('most_frequent').toSentenceCase(), style: textStyle('most_frequent')),
                   ),
                 ];
               },
@@ -388,7 +381,10 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                   children: [
                     Text(
                       AppHelper.translate('more').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: ['highest_score', 'most_frequent'].contains(controller.selectedSort.value) ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontSize: 13,
+                        color: ['highest_score', 'most_frequent'].contains(controller.selectedSort.value) ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                      ),
                     ),
                     const SizedBox(width: 4),
                     Icon(Icons.arrow_drop_down, size: 16, color: ['highest_score', 'most_frequent'].contains(controller.selectedSort.value) ? Theme.of(context).primaryColor : null),
@@ -421,31 +417,62 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
           ),
           child: Text(
             label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: controller.selectedSort.value == value ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              fontSize: 13,
+              color: controller.selectedSort.value == value ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildPostList({bool isMobile = true}) {
+  Widget _buildPostList() {
     return Obx(
       () => controller.firstLoading.value
-          ? SizedBox(height: 300, child: LoadingAnimationWidget())
+          ? StaggeredGrid.count(
+              crossAxisCount: ResponsiveBuilder.isMobile(context) ? 1 : 2,
+              mainAxisSpacing: kSpacing,
+              crossAxisSpacing: kSpacing,
+              children: List.generate(
+                6,
+                (index) => StaggeredGridTile.fit(
+                  crossAxisCellCount: 1,
+                  child: Shimmer.fromColors(
+                    baseColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.05),
+                    highlightColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+                      ),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: [200.0, 180.0, 190.0, 260.0, 200.0, 220.0][index], // Varying heights
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            )
           : controller.posts.isEmpty
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text(AppHelper.translate('no_questions_found').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15)),
+              child: Text(
+                AppHelper.translate('no_questions_found').toTitleCase(),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15),
+              ),
             )
           : StaggeredGrid.count(
-              crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
+              crossAxisCount: ResponsiveBuilder.isMobile(context) ? 1 : 2,
               mainAxisSpacing: kSpacing,
               crossAxisSpacing: kSpacing,
               children: controller.posts.map((post) {
                 UserModel? author = controller.authors[post.authorId];
                 return StaggeredGridTile.fit(
                   crossAxisCellCount: 1,
-                  child: isMobile
+                  child: ResponsiveBuilder.isMobile(context)
                       ? Column(
                           children: [
                             PostCard(post: post, author: author),
@@ -486,7 +513,11 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                   onTap: () => context.go('${AppUrl.forum}/details?id=${post.id}'),
                   child: Text(
                     post.title,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -504,13 +535,22 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(AppHelper.translate('trending_tags').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.bold)),
+        Text(
+          AppHelper.translate('trending_tags').toSentenceCase(),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 12),
-        Text(AppHelper.translate('today').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold)),
+        Text(
+          AppHelper.translate('today').toSentenceCase(),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 10),
         Obx(() {
           if (controller.dailyTags.isEmpty) {
-            return Text(AppHelper.translate('no_tags_available').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13));
+            return Text(
+              AppHelper.translate('no_tags_available').toSentenceCase(),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+            );
           }
           return Wrap(
             spacing: 10,
@@ -522,18 +562,28 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                 onTap: () => context.go('${AppUrl.forum}/tags?value=${tagData['tag']}'),
                 child: Text(
                   '#${tagData['tag']} ${tagData['count']}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                  ),
                 ),
               );
             }).toList(),
           );
         }),
         const SizedBox(height: 12),
-        Text(AppHelper.translate('weekly').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold)),
+        Text(
+          AppHelper.translate('weekly').toSentenceCase(),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 10),
         Obx(() {
           if (controller.weeklyTags.isEmpty) {
-            return Text(AppHelper.translate('no_tags_available').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13));
+            return Text(
+              AppHelper.translate('no_tags_available').toSentenceCase(),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+            );
           }
           return Wrap(
             spacing: 10,
@@ -545,18 +595,28 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                 onTap: () => context.go('${AppUrl.forum}/tags?value=${tagData['tag']}'),
                 child: Text(
                   '#${tagData['tag']} ${tagData['count']}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                  ),
                 ),
               );
             }).toList(),
           );
         }),
         const SizedBox(height: 12),
-        Text(AppHelper.translate('monthly').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold)),
+        Text(
+          AppHelper.translate('monthly').toSentenceCase(),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 10),
         Obx(() {
           if (controller.monthlyTags.isEmpty) {
-            return Text(AppHelper.translate('no_tags_available').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13));
+            return Text(
+              AppHelper.translate('no_tags_available').toSentenceCase(),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+            );
           }
           return Wrap(
             spacing: 10,
@@ -568,7 +628,11 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                 onTap: () => context.go('${AppUrl.forum}/tags?value=${tagData['tag']}'),
                 child: Text(
                   '#${tagData['tag']} ${tagData['count']}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                  ),
                 ),
               );
             }).toList(),

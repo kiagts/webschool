@@ -165,7 +165,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> with AutomaticK
                 )
               : SingleChildScrollView(
                   padding: EdgeInsets.all(kSpacing),
-                  child: listItems(isMobile: true),
+                  child: listItems(),
                 ),
         ),
       ],
@@ -316,10 +316,10 @@ class _QuestionListScreenState extends State<QuestionListScreen> with AutomaticK
     );
   }
 
-  Widget listItems({bool isMobile = false}) => Column(
+  Widget listItems() => Column(
     children: [
       StaggeredGrid.count(
-        crossAxisCount: isMobile ? 1 : 2,
+        crossAxisCount: ResponsiveBuilder.isMobile(context) ? 1 : 2,
         mainAxisSpacing: kSpacing,
         crossAxisSpacing: kSpacing,
         children: List.generate(

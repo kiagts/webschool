@@ -118,7 +118,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Au
                 )
               : SingleChildScrollView(
                   padding: EdgeInsets.all(kSpacing),
-                  child: listItems(isMobile: true),
+                  child: listItems(),
                 ),
         ),
       ],
@@ -217,10 +217,14 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Au
     );
   }
 
-  Widget listItems({bool isMobile = false}) => Column(
+  Widget listItems() => Column(
     children: [
       StaggeredGrid.count(
-        crossAxisCount: isMobile ? 1 : 3,
+        crossAxisCount: ResponsiveBuilder.isMobile(context)
+            ? 1
+            : ResponsiveBuilder.isTablet(context)
+            ? 2
+            : 3,
         mainAxisSpacing: kSpacing,
         crossAxisSpacing: kSpacing,
         children: List.generate(

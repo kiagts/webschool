@@ -10,6 +10,8 @@ class DynamicButton extends StatelessWidget {
   final EdgeInsets padding;
   final Size minimumSize;
   final BorderRadius borderRadius;
+  final bool isLoading;
+  final Color loadingColor;
 
   const DynamicButton({
     super.key,
@@ -19,10 +21,11 @@ class DynamicButton extends StatelessWidget {
     required this.hoverColor,
     this.strokeColor,
     this.hoverStrokeColor,
-
     this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 18),
     this.minimumSize = const Size(10, 10),
     this.borderRadius = const BorderRadius.all(Radius.circular(5)),
+    this.isLoading = false,
+    this.loadingColor = Colors.white,
   });
 
   @override
@@ -36,12 +39,11 @@ class DynamicButton extends StatelessWidget {
         valueListenable: isHovered,
         builder: (context, hovered, _) {
           return ElevatedButton(
-            onPressed: onTap,
+            onPressed: isLoading ? null : onTap,
             style: ButtonStyle(
               minimumSize: WidgetStateProperty.all(minimumSize),
               backgroundColor: WidgetStateProperty.all(hovered ? hoverColor : backgroundColor),
               elevation: WidgetStateProperty.all(0),
-
               overlayColor: WidgetStateProperty.resolveWith<Color?>(
                 (states) {
                   return hoverColor;
@@ -55,7 +57,7 @@ class DynamicButton extends StatelessWidget {
               ),
               padding: WidgetStateProperty.all(padding),
             ),
-            child: builder(hovered),
+            child: isLoading ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: loadingColor, strokeWidth: 2)) : builder(hovered),
           );
         },
       ),

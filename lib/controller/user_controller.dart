@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -11,7 +12,6 @@ import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/routes/navigation_service.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
-
 import '../reference/firebase_reference.dart';
 
 class UserController extends GetxController {
@@ -51,10 +51,11 @@ class UserController extends GetxController {
     }
   }
 
-  /// 🔹 Save user to cache
+  /// 🔹 Save user to cache, excluding sensitive data
   Future<void> _cacheUser(UserModel user) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_userCacheKey, user.toJson());
+    final userMap = user.toMap(); // Exclude password field
+    await prefs.setString(_userCacheKey, jsonEncode(userMap));
   }
 
   /// 🔹 Clear cache

@@ -7,6 +7,6 @@ class AppUrl {
   static const classroom = '/classroom';
   static const community = '/community';
   static const studyProgram = '/study-program';
-  static const studyManagement = '/study-management';
+  static const learningManagement = '/learning-management';
   static const academyManagement = '/academy-management';
 }

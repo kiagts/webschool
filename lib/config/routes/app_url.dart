@@ -9,4 +9,7 @@ class AppUrl {
   static const studyProgram = '/study-program';
   static const learningManagement = '/learning-management';
   static const academyManagement = '/academy-management';
+  static const setting = '/setting';
+  static const frontedSetting = '/fronted-setting';
+  static const contentManagement = '/content-management';
 }

@@ -17,6 +17,7 @@ class UserModel {
   final String? email;
   final String? phone;
   final String? regId;
+  final String? teacherCode;
   final String? role;
   final List<String>? searchIndex;
   final bool online;
@@ -39,6 +40,7 @@ class UserModel {
     this.email,
     this.phone,
     this.regId,
+    this.teacherCode,
     this.role,
     this.searchIndex,
     this.online = false,
@@ -66,6 +68,7 @@ class UserModel {
       email: data['email'] as String?,
       phone: data['phone'] as String?,
       regId: data['reg_id'] as String?,
+      teacherCode: data['teacher_code'] as String?,
       role: data['role'] as String?,
       searchIndex: (data['search_index'] as List?)?.map((e) => e.toString()).toList(),
       online: data['online'] as bool? ?? false,
@@ -92,6 +95,7 @@ class UserModel {
       'email': email,
       'phone': phone,
       'reg_id': regId,
+      'teacher_code': teacherCode,
       'role': role,
       'search_index': searchIndex,
       'online': online,
@@ -118,6 +122,7 @@ class UserModel {
       'email': email,
       'phone': phone,
       'reg_id': regId,
+      'teacher_code': teacherCode,
       'role': role,
       'search_index': searchIndex,
       'online': online,
@@ -144,6 +149,7 @@ class UserModel {
       email: data['email'],
       phone: data['phone'],
       regId: data['reg_id'],
+      teacherCode: data['teacher_code'],
       role: data['role'],
       searchIndex: (data['search_index'] as List?)?.map((e) => e.toString()).toList(),
       online: data['online'] ?? false,
@@ -169,6 +175,7 @@ class UserModel {
     String? email,
     String? phone,
     String? regId,
+    String? teacherCode,
     String? role,
     List<String>? searchIndex,
     bool? online,
@@ -192,6 +199,7 @@ class UserModel {
       email: email ?? this.email,
       phone: phone ?? this.phone,
       regId: regId ?? this.regId,
+      teacherCode: teacherCode ?? this.teacherCode,
       role: role ?? this.role,
       searchIndex: searchIndex ?? this.searchIndex,
       online: online ?? this.online,

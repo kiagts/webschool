@@ -8,6 +8,7 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_form_screen.dart';
+import 'package:skulhub/features/backend/learning_center/views/learning_center_manage_admin_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -348,7 +349,7 @@ class _LearningCenterManagementScreenState extends State<LearningCenterManagemen
                         },
                       );
                     } else if (value == 'manage_admins') {
-                      //await context.push('/manage-learning-center-admins', extra: learningCenter);
+                      await AppRoutes.pushGlobalScreen(child: LearningCenterManageAdminScreen(learningCenter: learningCenter));
                       await controller.refreshData();
                     }
                   },

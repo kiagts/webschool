@@ -178,7 +178,14 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
                 children: [
                   Stack(
                     children: [
-                      ImageWidget(imageUrl: lc.image ?? '', height: 50, width: 50, borderRadius: 40),
+                      ImageWidget(
+                        imageUrl: lc.image ?? '',
+                        height: 50,
+                        width: 50,
+                        borderRadius: 40,
+                        bgColor: AppHelper.getBgImageColor(lc.id),
+                        initial: AppHelper.getInitials(lc.name),
+                      ),
                       Positioned(
                         bottom: 0,
                         right: 0,

@@ -17,6 +17,7 @@ import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_w
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/imaget_picker_sheet.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -61,249 +62,251 @@ class _UserFormScreenState extends State<UserFormScreen> {
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
-        body: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
-          child: Container(
-            padding: EdgeInsets.symmetric(vertical: kSpacing),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(kBorderRadius),
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(kSpacing),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  FormBuilder(
-                    key: userFormController.formKey,
-                    child: StaggeredGrid.count(
-                      crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
-                      crossAxisSpacing: kSpacing,
-                      mainAxisSpacing: kSpacing * 2,
+        body: userFormController.firstLoading.value
+            ? LoadingAnimationWidget()
+            : SingleChildScrollView(
+                padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
+                child: Container(
+                  padding: EdgeInsets.symmetric(vertical: kSpacing),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(kBorderRadius),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(kSpacing),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildImageField()),
-                        StaggeredGridTile.fit(
-                          crossAxisCellCount: 2,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: _userType(),
-                          ),
-                        ),
-                        StaggeredGridTile.fit(
-                          crossAxisCellCount: 1,
-                          child: FormBuilderTextField(
-                            name: 'name',
-                            controller: userFormController.nameController,
-                            decoration: AppDecoration.customInputDecoration(
-                              context,
-                              labelText: '${AppHelper.translate('name').toTitleCase()}*',
-                              hintText: AppHelper.translate('name').toTitleCase(),
-                              prefixIcon: Icon(EvaIcons.personOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-                            ),
-                            style: AppDecoration.inputTextStyle(context),
-                            validator: FormBuilderValidators.compose([
-                              FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                            ]),
-                          ),
-                        ),
-                        if (widget.user == null)
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 1,
-                            child: FormBuilderTextField(
-                              name: 'email',
-                              controller: userFormController.emailController,
-                              enabled: widget.user == null,
-                              decoration: AppDecoration.customInputDecoration(
-                                context,
-                                labelText: '${AppHelper.translate('email').toTitleCase()}*',
-                                hintText: AppHelper.translate('email').toTitleCase(),
-                                prefixIcon: Icon(EvaIcons.emailOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                        FormBuilder(
+                          key: userFormController.formKey,
+                          child: StaggeredGrid.count(
+                            crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
+                            crossAxisSpacing: kSpacing,
+                            mainAxisSpacing: kSpacing * 2,
+                            children: [
+                              StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildImageField()),
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                  child: _userType(),
+                                ),
                               ),
-                              style: AppDecoration.inputTextStyle(context),
-                              validator: FormBuilderValidators.compose([
-                                FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                                FormBuilderValidators.email(errorText: AppHelper.translate('enter_valid_email_address').toSentenceCase()),
-                              ]),
-                            ),
-                          ),
-                        if (widget.user == null)
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 1,
-                            child: ValueListenableBuilder(
-                              valueListenable: userFormController.passwordController,
-                              builder: (context, value, child) {
-                                return FormBuilderTextField(
-                                  name: 'password',
-                                  controller: userFormController.passwordController,
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 1,
+                                child: FormBuilderTextField(
+                                  name: 'name',
+                                  controller: userFormController.nameController,
                                   decoration: AppDecoration.customInputDecoration(
                                     context,
-                                    labelText: '${AppHelper.translate('password').toTitleCase()}*',
-                                    hintText: AppHelper.translate('enter_your_password').toSentenceCase(),
-                                    prefixIcon: Icon(EvaIcons.shieldOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                                    labelText: '${AppHelper.translate('name').toTitleCase()}*',
+                                    hintText: AppHelper.translate('name').toTitleCase(),
+                                    prefixIcon: Icon(EvaIcons.personOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                                   ),
                                   style: AppDecoration.inputTextStyle(context),
                                   validator: FormBuilderValidators.compose([
                                     FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                                    FormBuilderValidators.minLength(8, errorText: AppHelper.translate('password_validation_digit', args: ['8']).toSentenceCase()),
                                   ]),
-                                );
-                              },
-                            ),
-                          ),
-                        StaggeredGridTile.fit(
-                          crossAxisCellCount: 1,
-                          child: FormBuilderTextField(
-                            name: 'phone',
-                            controller: userFormController.phoneController,
-                            decoration: AppDecoration.customInputDecoration(
-                              context,
-                              hintText: AppHelper.translate('phone').toTitleCase(),
-                              labelText: AppHelper.translate('phone').toTitleCase(),
-                              prefixIcon: Icon(EvaIcons.phoneCallOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-                            ),
-                            style: AppDecoration.inputTextStyle(context),
-                          ),
-                        ),
-                        StaggeredGridTile.fit(crossAxisCellCount: 1, child: _gender()),
-                        StaggeredGridTile.fit(crossAxisCellCount: 1, child: _birthdateField()),
-                        StaggeredGridTile.fit(
-                          crossAxisCellCount: 2,
-                          child: FormBuilderTextField(
-                            name: 'address',
-                            controller: userFormController.addressController,
-                            decoration: AppDecoration.customInputDecoration(
-                              context,
-                              labelText: AppHelper.translate('address').toTitleCase(),
-                              hintText: AppHelper.translate('address').toTitleCase(),
-                              prefixIcon: Icon(Remix.map_pin_2_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-                            ),
-                            style: AppDecoration.inputTextStyle(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  getExtraField(),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      '* ${AppHelper.translate('is_required')}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500, fontStyle: FontStyle.italic),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.topRight,
-                    child: Obx(
-                      () => DynamicButton(
-                        isLoading: userFormController.isLoading.value,
-                        onTap: widget.user == null ? () => userFormController.addUser(context: context) : () => userFormController.editUser(context: context),
-                        builder: (isHovered) => Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(EvaIcons.paperPlaneOutline, color: Colors.white),
-                            SizedBox(width: 5),
-                            Text(
-                              AppHelper.translate('save').toTitleCase(),
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
-                            ),
-                          ],
-                        ),
-                        backgroundColor: Theme.of(context).primaryColor,
-                        hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                        padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                    ),
-                  ),
-                  if (widget.user != null) ...[
-                    Divider(height: kSpacing * 4, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        FormBuilder(
-                          key: userFormController.formUpdatePasswordKey,
-                          child: ValueListenableBuilder(
-                            valueListenable: userFormController.updatePasswordController,
-                            builder: (context, value, child) {
-                              return FormBuilderTextField(
-                                name: 'update_password',
-                                controller: userFormController.updatePasswordController,
-                                decoration: AppDecoration.customInputDecoration(
-                                  context,
-                                  labelText: AppHelper.translate('update_password').toTitleCase(),
-                                  hintText: AppHelper.translate('enter_new_password').toSentenceCase(),
-                                  prefixIcon: Icon(EvaIcons.shieldOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                                 ),
-                                style: AppDecoration.inputTextStyle(context),
-                                validator: FormBuilderValidators.compose([
-                                  FormBuilderValidators.minLength(8, errorText: AppHelper.translate('password_validation_digit', args: ['8']).toSentenceCase()),
-                                ]),
-                              );
-                            },
+                              ),
+                              if (widget.user == null)
+                                StaggeredGridTile.fit(
+                                  crossAxisCellCount: 1,
+                                  child: FormBuilderTextField(
+                                    name: 'email',
+                                    controller: userFormController.emailController,
+                                    enabled: widget.user == null,
+                                    decoration: AppDecoration.customInputDecoration(
+                                      context,
+                                      labelText: '${AppHelper.translate('email').toTitleCase()}*',
+                                      hintText: AppHelper.translate('email').toTitleCase(),
+                                      prefixIcon: Icon(EvaIcons.emailOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                                    ),
+                                    style: AppDecoration.inputTextStyle(context),
+                                    validator: FormBuilderValidators.compose([
+                                      FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                                      FormBuilderValidators.email(errorText: AppHelper.translate('enter_valid_email_address').toSentenceCase()),
+                                    ]),
+                                  ),
+                                ),
+                              if (widget.user == null)
+                                StaggeredGridTile.fit(
+                                  crossAxisCellCount: 1,
+                                  child: ValueListenableBuilder(
+                                    valueListenable: userFormController.passwordController,
+                                    builder: (context, value, child) {
+                                      return FormBuilderTextField(
+                                        name: 'password',
+                                        controller: userFormController.passwordController,
+                                        decoration: AppDecoration.customInputDecoration(
+                                          context,
+                                          labelText: '${AppHelper.translate('password').toTitleCase()}*',
+                                          hintText: AppHelper.translate('enter_your_password').toSentenceCase(),
+                                          prefixIcon: Icon(EvaIcons.shieldOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                                        ),
+                                        style: AppDecoration.inputTextStyle(context),
+                                        validator: FormBuilderValidators.compose([
+                                          FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                                          FormBuilderValidators.minLength(8, errorText: AppHelper.translate('password_validation_digit', args: ['8']).toSentenceCase()),
+                                        ]),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 1,
+                                child: FormBuilderTextField(
+                                  name: 'phone',
+                                  controller: userFormController.phoneController,
+                                  decoration: AppDecoration.customInputDecoration(
+                                    context,
+                                    hintText: AppHelper.translate('phone').toTitleCase(),
+                                    labelText: AppHelper.translate('phone').toTitleCase(),
+                                    prefixIcon: Icon(EvaIcons.phoneCallOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                                  ),
+                                  style: AppDecoration.inputTextStyle(context),
+                                ),
+                              ),
+                              StaggeredGridTile.fit(crossAxisCellCount: 1, child: _gender()),
+                              StaggeredGridTile.fit(crossAxisCellCount: 1, child: _birthdateField()),
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: FormBuilderTextField(
+                                  name: 'address',
+                                  controller: userFormController.addressController,
+                                  decoration: AppDecoration.customInputDecoration(
+                                    context,
+                                    labelText: AppHelper.translate('address').toTitleCase(),
+                                    hintText: AppHelper.translate('address').toTitleCase(),
+                                    prefixIcon: Icon(Remix.map_pin_2_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                                  ),
+                                  style: AppDecoration.inputTextStyle(context),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: kSpacing * 2),
-                        DynamicButton(
-                          isLoading: userFormController.updateLoading.value,
-                          onTap: () => userFormController.updatePassword(context: context),
-                          builder: (isHovered) => Text(
-                            AppHelper.translate('update_password').toTitleCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
+                        getExtraField(),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            '* ${AppHelper.translate('is_required')}',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500, fontStyle: FontStyle.italic),
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.topRight,
+                          child: Obx(
+                            () => DynamicButton(
+                              isLoading: userFormController.isLoading.value,
+                              onTap: widget.user == null ? () => userFormController.addUser(context: context) : () => userFormController.editUser(context: context),
+                              builder: (isHovered) => Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(EvaIcons.paperPlaneOutline, color: Colors.white),
+                                  SizedBox(width: 5),
+                                  Text(
+                                    AppHelper.translate('save').toTitleCase(),
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                                  ),
+                                ],
+                              ),
+                              backgroundColor: Theme.of(context).primaryColor,
+                              hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                              padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+                              borderRadius: BorderRadius.circular(5),
                             ),
                           ),
-                          backgroundColor: Colors.orange,
-                          hoverColor: Colors.orange.withOpacity(0.8),
-                          padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                          borderRadius: BorderRadius.circular(5),
                         ),
-                        const SizedBox(height: kSpacing * 4),
-                        FormBuilder(
-                          key: userFormController.formUpdateEmailKey,
+                        if (widget.user != null) ...[
+                          Divider(height: kSpacing * 4, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              FormBuilder(
+                                key: userFormController.formUpdatePasswordKey,
+                                child: ValueListenableBuilder(
+                                  valueListenable: userFormController.updatePasswordController,
+                                  builder: (context, value, child) {
+                                    return FormBuilderTextField(
+                                      name: 'update_password',
+                                      controller: userFormController.updatePasswordController,
+                                      decoration: AppDecoration.customInputDecoration(
+                                        context,
+                                        labelText: AppHelper.translate('update_password').toTitleCase(),
+                                        hintText: AppHelper.translate('enter_new_password').toSentenceCase(),
+                                        prefixIcon: Icon(EvaIcons.shieldOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                                      ),
+                                      style: AppDecoration.inputTextStyle(context),
+                                      validator: FormBuilderValidators.compose([
+                                        FormBuilderValidators.minLength(8, errorText: AppHelper.translate('password_validation_digit', args: ['8']).toSentenceCase()),
+                                      ]),
+                                    );
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: kSpacing * 2),
+                              DynamicButton(
+                                isLoading: userFormController.updateLoading.value,
+                                onTap: () => userFormController.updatePassword(context: context),
+                                builder: (isHovered) => Text(
+                                  AppHelper.translate('update_password').toTitleCase(),
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                backgroundColor: Colors.orange,
+                                hoverColor: Colors.orange.withOpacity(0.8),
+                                padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              const SizedBox(height: kSpacing * 4),
+                              FormBuilder(
+                                key: userFormController.formUpdateEmailKey,
 
-                          child: ValueListenableBuilder(
-                            valueListenable: userFormController.updateEmailController,
-                            builder: (context, value, child) {
-                              return FormBuilderTextField(
-                                name: 'update_email',
-                                controller: userFormController.updateEmailController,
-                                decoration: AppDecoration.customInputDecoration(
-                                  context,
-                                  labelText: AppHelper.translate('update_email').toTitleCase(),
-                                  hintText: AppHelper.translate('enter_new_email').toSentenceCase(),
-                                  prefixIcon: const Icon(Remix.mail_line, color: Colors.grey),
+                                child: ValueListenableBuilder(
+                                  valueListenable: userFormController.updateEmailController,
+                                  builder: (context, value, child) {
+                                    return FormBuilderTextField(
+                                      name: 'update_email',
+                                      controller: userFormController.updateEmailController,
+                                      decoration: AppDecoration.customInputDecoration(
+                                        context,
+                                        labelText: AppHelper.translate('update_email').toTitleCase(),
+                                        hintText: AppHelper.translate('enter_new_email').toSentenceCase(),
+                                        prefixIcon: const Icon(Remix.mail_line, color: Colors.grey),
+                                      ),
+                                      style: AppDecoration.inputTextStyle(context),
+                                      validator: FormBuilderValidators.compose([
+                                        FormBuilderValidators.email(errorText: AppHelper.translate('enter_valid_email_address').toSentenceCase()),
+                                      ]),
+                                    );
+                                  },
                                 ),
-                                style: AppDecoration.inputTextStyle(context),
-                                validator: FormBuilderValidators.compose([
-                                  FormBuilderValidators.email(errorText: AppHelper.translate('enter_valid_email_address').toSentenceCase()),
-                                ]),
-                              );
-                            },
+                              ),
+                              const SizedBox(height: kSpacing * 2),
+                              DynamicButton(
+                                onTap: () => userFormController.updateEmail(context: context),
+                                isLoading: userFormController.updateEmailLoading.value,
+                                builder: (isHovered) => Text(
+                                  AppHelper.translate('update_email').toTitleCase(),
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                                ),
+                                backgroundColor: Colors.green,
+                                hoverColor: Colors.green.withOpacity(0.8),
+                                padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(height: kSpacing * 2),
-                        DynamicButton(
-                          onTap: () => userFormController.updateEmail(context: context),
-                          isLoading: userFormController.updateEmailLoading.value,
-                          builder: (isHovered) => Text(
-                            AppHelper.translate('update_email').toTitleCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
-                          ),
-                          backgroundColor: Colors.green,
-                          hoverColor: Colors.green.withOpacity(0.8),
-                          padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                          borderRadius: BorderRadius.circular(5),
-                        ),
+                        ],
                       ],
                     ),
-                  ],
-                ],
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -438,16 +441,43 @@ class _UserFormScreenState extends State<UserFormScreen> {
 
   Widget teacherFields() => Padding(
     padding: const EdgeInsets.only(top: kSpacing * 2),
-    child: FormBuilderTextField(
-      name: 'registration_id',
-      controller: userFormController.regIdController,
-      decoration: AppDecoration.customInputDecoration(
-        context,
-        labelText: AppHelper.translate('registration_id').toTitleCase(),
-        hintText: AppHelper.translate('registration_id').toTitleCase(),
-        prefixIcon: Icon(EvaIcons.behanceOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-      ),
-      style: AppDecoration.inputTextStyle(context),
+    child: StaggeredGrid.count(
+      crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
+      crossAxisSpacing: kSpacing,
+      mainAxisSpacing: kSpacing * 2,
+      children: [
+        StaggeredGridTile.fit(
+          crossAxisCellCount: 1,
+          child: FormBuilderTextField(
+            name: 'registration_id',
+            controller: userFormController.regIdController,
+            decoration: AppDecoration.customInputDecoration(
+              context,
+              labelText: AppHelper.translate('registration_id').toTitleCase(),
+              hintText: AppHelper.translate('registration_id').toTitleCase(),
+              prefixIcon: Icon(EvaIcons.behanceOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+            ),
+            style: AppDecoration.inputTextStyle(context),
+          ),
+        ),
+        StaggeredGridTile.fit(
+          crossAxisCellCount: 1,
+          child: FormBuilderTextField(
+            name: 'teacher_code',
+            controller: userFormController.teacherCodeController,
+            decoration: AppDecoration.customInputDecoration(
+              context,
+              labelText: AppHelper.translate('teacher_code').toTitleCase(),
+              hintText: AppHelper.translate('teacher_code').toTitleCase(),
+              prefixIcon: Icon(EvaIcons.code, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+            ),
+            style: AppDecoration.inputTextStyle(context),
+            validator: FormBuilderValidators.compose([
+              FormBuilderValidators.maxLength(4, errorText: AppHelper.translate('teacher_code_max_length', args: ['4']).toSentenceCase()),
+            ]),
+          ),
+        ),
+      ],
     ),
   );
 

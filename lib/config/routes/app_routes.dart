@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/features/backend/academy_management/academy_management_screen.dart';
 import 'package:skulhub/features/backend/classroom/views/classroom_screen.dart';
+import 'package:skulhub/features/backend/content_management/content_management_screen.dart';
 import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/features/backend/event/views/event_screen.dart';
@@ -9,9 +10,11 @@ import 'package:skulhub/features/backend/forum/views/forum_detail_screen.dart';
 import 'package:skulhub/features/backend/forum/views/forum_screen.dart';
 import 'package:skulhub/features/backend/forum/views/my_post_screen.dart';
 import 'package:skulhub/features/backend/forum/views/tag_post_screen.dart';
+import 'package:skulhub/features/backend/fronted_management/views/frontend_management_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_detail_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_screen.dart';
 import 'package:skulhub/features/backend/learning_management/learning_management_screen.dart';
+import 'package:skulhub/features/backend/setting/setting_management_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/features/login_screen.dart';
 import 'package:skulhub/shared_components/error_screen.dart';
@@ -142,6 +145,45 @@ class AppRoutes {
                 path: AppUrl.academyManagement,
                 pageBuilder: (context, state) => buildPageWithTransition(
                   const AcademyManagementScreen(),
+                  state,
+                ),
+              ),
+            ],
+          ),
+
+          // Setting Management
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.setting,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const SettingManagementScreen(),
+                  state,
+                ),
+              ),
+            ],
+          ),
+
+          // Setting Management
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.frontedSetting,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const FrontendManagementScreen(),
+                  state,
+                ),
+              ),
+            ],
+          ),
+
+          // Content Management
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.contentManagement,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const ContentManagementScreen(),
                   state,
                 ),
               ),

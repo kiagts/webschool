@@ -55,7 +55,9 @@ class Sidebar extends StatelessWidget {
   final List<_NavItemData> adminItems = [
     _NavItemData(activeIcon: EvaIcons.archive, icon: EvaIcons.archiveOutline, label: "Learning Management", route: AppUrl.learningManagement),
     _NavItemData(activeIcon: EvaIcons.briefcase, icon: EvaIcons.briefcaseOutline, label: "Academy Management", route: AppUrl.academyManagement),
-    _NavItemData(activeIcon: EvaIcons.settings, icon: EvaIcons.settingsOutline, label: "School Setting", route: '/setting'),
+    _NavItemData(activeIcon: EvaIcons.layers, icon: EvaIcons.layersOutline, label: "Content Management", route: AppUrl.contentManagement),
+    _NavItemData(activeIcon: EvaIcons.browser, icon: EvaIcons.browserOutline, label: "Fronted Management", route: AppUrl.frontedSetting),
+    _NavItemData(activeIcon: EvaIcons.settings, icon: EvaIcons.settingsOutline, label: "School Setting", route: AppUrl.setting),
   ];
 
   @override
@@ -150,20 +152,20 @@ class Sidebar extends StatelessWidget {
           ListTile(
             leading: Icon(
               size: 22,
-              c.isAdminExpanded.value ? EvaIcons.cube : EvaIcons.cubeOutline,
-              color: c.isAdminExpanded.value ? Theme.of(context).colorScheme.primary : null,
+              c.isAdminExpanded.value || adminItems.map((e) => e.route).contains(currentLocation) ? EvaIcons.cube : EvaIcons.cubeOutline,
+              color: c.isAdminExpanded.value || adminItems.map((e) => e.route).contains(currentLocation) ? Theme.of(context).colorScheme.primary : null,
             ),
             title: Text(
               "Management",
               style: TextStyle(
                 fontSize: 14,
-                color: c.isAdminExpanded.value ? Theme.of(context).colorScheme.primary : null,
+                color: c.isAdminExpanded.value || adminItems.map((e) => e.route).contains(currentLocation) ? Theme.of(context).colorScheme.primary : null,
                 fontWeight: FontWeight.w500,
               ),
             ),
             trailing: Icon(
               size: 20,
-              color: c.isAdminExpanded.value ? Theme.of(context).colorScheme.primary : null,
+              color: c.isAdminExpanded.value || adminItems.map((e) => e.route).contains(currentLocation) ? Theme.of(context).colorScheme.primary : null,
               c.isAdminExpanded.value ? EvaIcons.arrowIosDownward : EvaIcons.arrowIosForward,
             ),
             onTap: () => c.toggleAdmin(),

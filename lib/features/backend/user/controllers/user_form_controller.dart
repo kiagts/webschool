@@ -31,6 +31,7 @@ class UserFormController extends GetxController {
   GlobalKey<FormBuilderState> formUpdateEmailKey = GlobalKey<FormBuilderState>();
   TextEditingController nameController = TextEditingController();
   TextEditingController regIdController = TextEditingController();
+  TextEditingController teacherCodeController = TextEditingController();
   TextEditingController occupationController = TextEditingController();
   TextEditingController descriptionController = TextEditingController();
   TextEditingController phoneController = TextEditingController();
@@ -56,6 +57,8 @@ class UserFormController extends GetxController {
   final updateLoading = RxBool(false);
   final updateEmailLoading = RxBool(false);
 
+  final firstLoading = RxBool(true);
+
   @override
   void onReady() {
     super.onReady();
@@ -78,6 +81,7 @@ class UserFormController extends GetxController {
 
       nameController.text = userData!.name ?? '';
       regIdController.text = userData!.regId ?? '';
+      teacherCodeController.text = userData!.teacherCode ?? '';
       occupationController.text = userData!.occupation ?? '';
       descriptionController.text = userData!.description ?? '';
       addressController.text = userData!.address ?? '';
@@ -101,11 +105,14 @@ class UserFormController extends GetxController {
       getParentAccount(type: ParentType.mother, studentId: userData!.id);
       getParentAccount(type: ParentType.guardian, studentId: userData!.id);
     }
+
+    firstLoading.value = false;
   }
 
   void clearData() {
     nameController.text = '';
     regIdController.text = '';
+    teacherCodeController.text = '';
     occupationController.text = '';
     descriptionController.text = '';
     addressController.text = '';
@@ -170,6 +177,7 @@ class UserFormController extends GetxController {
         image: imageUrl.value,
         phone: phoneController.text.trim(),
         regId: regIdController.text.trim(),
+        teacherCode: userType.value == UserType.teacher ? teacherCodeController.text.trim() : null,
         address: addressController.text,
         status: UserStatus.active,
       );
@@ -253,6 +261,7 @@ class UserFormController extends GetxController {
         image: imageUrl.value,
         phone: phoneController.text.trim(),
         regId: regIdController.text.trim(),
+        teacherCode: userType.value == UserType.teacher ? teacherCodeController.text.trim() : null,
         address: addressController.text,
       );
 

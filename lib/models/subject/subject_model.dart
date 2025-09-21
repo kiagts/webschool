@@ -1,9 +1,9 @@
-// subject_model.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class SubjectModel {
   final String? id;
   String? name;
+  String? code;
   String? image;
   String? runningYear;
   String? status;
@@ -13,6 +13,7 @@ class SubjectModel {
   SubjectModel({
     this.id,
     this.name,
+    this.code,
     this.image,
     this.runningYear,
     this.status,
@@ -25,6 +26,7 @@ class SubjectModel {
     return SubjectModel(
       id: data['id'] as String? ?? '',
       name: data['name'] as String? ?? '',
+      code: data['code'] as String? ?? '',
       image: data['image'] as String?,
       runningYear: data['running_year'] as String? ?? '',
       status: data['status'] as String? ?? '',
@@ -37,6 +39,7 @@ class SubjectModel {
     final Map<String, dynamic> jsonMap = {
       'id': id,
       'name': name,
+      'code': code,
       'image': image,
       'running_year': runningYear,
       'status': status,

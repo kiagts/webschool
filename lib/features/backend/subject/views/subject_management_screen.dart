@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/subject/views/subject_form_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
@@ -159,7 +161,7 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> with 
           onPressed: () {
             _searchTextController.clear();
             controller.searchText.text = '';
-            controller.updateDisplayItems();
+            controller.refreshData();
           },
           icon: Icon(EvaIcons.refreshOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
         ),
@@ -175,7 +177,7 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> with 
       children: [
         DynamicButton(
           onTap: () async {
-            final result = await context.push('/subject-form');
+            final result = await AppRoutes.pushGlobalScreen(child: SubjectFormScreen());
             if (result != null) await controller.refreshData();
           },
           builder: (isHovered) => Row(
@@ -236,13 +238,17 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> with 
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                         ),
                       ),
+                      Text(
+                        subject.code ?? '',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                      ),
                     ],
                   ),
                 ),
                 PopupMenuButton<String>(
                   onSelected: (value) async {
                     if (value == 'edit') {
-                      final result = await context.push('/subject-form', extra: subject);
+                      final result = await AppRoutes.pushGlobalScreen(child: SubjectFormScreen(subject: subject));
                       if (result != null) await controller.refreshData();
                     } else if (value == 'delete') {
                       AppDialog.show(

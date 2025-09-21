@@ -1,15 +1,23 @@
 import 'dart:async';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/features/backend/user/views/user_form_screen.dart';
+import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/learning_center/views/learning_center_form_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/ui/app_dialog.dart';
+import 'package:skulhub/utils/ui/app_modal.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:badges/badges.dart' as badges;
+import '../controllers/learning_center_list_controller.dart';
 
 class LearningCenterManagementScreen extends StatefulWidget {
   const LearningCenterManagementScreen({super.key});
@@ -21,54 +29,45 @@ class LearningCenterManagementScreen extends StatefulWidget {
 class _LearningCenterManagementScreenState extends State<LearningCenterManagementScreen> with AutomaticKeepAliveClientMixin {
   late TextEditingController _searchTextController;
   Timer? _debounceTimer;
+  late LearningCenterListController controller;
 
   @override
-  bool get wantKeepAlive => true; // Keep the state alive across tab switches
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
-    // Initialize TextEditingController
     _searchTextController = TextEditingController();
+    controller = Get.put(LearningCenterListController(context: context));
+    _searchTextController.addListener(() {
+      _onSearchTextChanged(_searchTextController.text);
+    });
   }
 
-  // Handle search text changes with debounce
   void _onSearchTextChanged(String text) {
-    // Cancel any existing timer
     _debounceTimer?.cancel();
-    // Update search query
-    //controller.searchQuery.value = text;
-    // Set a new timer to debounce updates
-    _debounceTimer = Timer(Duration(milliseconds: 500), () {
-      //controller.updateDisplayItems();
+    _debounceTimer = Timer(const Duration(milliseconds: 500), () {
+      controller.searchText.text = text;
+      controller.currentPage.value = 1;
+      controller.lastDocument = null;
+      controller.getData();
     });
   }
 
   @override
   void dispose() {
-    // Cancel debounce timer
     _debounceTimer?.cancel();
-    // Dispose TextEditingController
     _searchTextController.dispose();
-    // Defer controller deletion to after the current frame
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // if (Get.isRegistered<StudyProgramListController>(tag: 'list')) {
-      //   Get.delete<StudyProgramListController>(tag: 'list', force: true);
-      // }
-    });
+    Get.delete<LearningCenterListController>();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    super.build(context); // Required for AutomaticKeepAliveClientMixin
+    super.build(context);
     return ResponsiveBuilder(
-      mobileBuilder: (context, constraints) {
-        return mobileBuilder();
-      },
-      desktopBuilder: (context, constraints) {
-        return desktopBuilder();
-      },
+      mobileBuilder: (context, constraints) => mobileBuilder(),
+      desktopBuilder: (context, constraints) => desktopBuilder(),
     );
   }
 
@@ -86,24 +85,29 @@ class _LearningCenterManagementScreenState extends State<LearningCenterManagemen
             ],
           ),
         ),
-        // Obx(
-        //       () => controller.isLoading.value
-        //       ? SizedBox(height: 160, child: LoadingAnimationWidget())
-        //       : controller.displayItems.isEmpty
-        //       ? SizedBox(
-        //     height: 250,
-        //     child: Center(
-        //       child: Text(
-        //         AppHelper.translate('no_study_programs').toSentenceCase(),
-        //         style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
-        //       ),
-        //     ),
-        //   )
-        //       : SingleChildScrollView(
-        //     padding: EdgeInsets.all(kSpacing),
-        //     child: listItems(),
-        //   ),
-        // ),
+        Obx(
+          () => controller.firstLoading.value
+              ? SizedBox(height: 200, child: LoadingAnimationWidget())
+              : controller.displayItems.isEmpty
+              ? SizedBox(
+                  height: 200,
+                  child: Center(
+                    child: Text(
+                      AppHelper.translate('no_learning_centers_found').toSentenceCase(),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                )
+              : Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(kSpacing),
+                      child: _buildLearningCenterList(),
+                    ),
+                    SafeArea(top: false, child: _buildPagination()),
+                  ],
+                ),
+        ),
       ],
     );
   }
@@ -122,23 +126,28 @@ class _LearningCenterManagementScreenState extends State<LearningCenterManagemen
             ],
           ),
         ),
-        // Expanded(
-        //   child: Obx(
-        //         () => controller.isLoading.value
-        //         ? LoadingAnimationWidget()
-        //         : controller.displayItems.isEmpty
-        //         ? Center(
-        //       child: Text(
-        //         AppHelper.translate('no_study_programs').toSentenceCase(),
-        //         style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
-        //       ),
-        //     )
-        //         : SingleChildScrollView(
-        //       padding: EdgeInsets.all(kSpacing),
-        //       child: listItems(),
-        //     ),
-        //   ),
-        // ),
+        Expanded(
+          child: Obx(
+            () => controller.firstLoading.value
+                ? LoadingAnimationWidget()
+                : controller.displayItems.isEmpty
+                ? Center(
+                    child: Text(
+                      AppHelper.translate('no_learning_centers_found').toSentenceCase(),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  )
+                : SingleChildScrollView(
+                    padding: EdgeInsets.all(kSpacing),
+                    child: Column(
+                      children: [
+                        _buildLearningCenterList(),
+                        _buildPagination(),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
       ],
     );
   }
@@ -147,7 +156,6 @@ class _LearningCenterManagementScreenState extends State<LearningCenterManagemen
     height: 38,
     child: TextField(
       controller: _searchTextController,
-      onChanged: _onSearchTextChanged,
       style: AppDecoration.inputTextStyle(context),
       decoration: AppDecoration.customInputDecoration(
         context,
@@ -158,9 +166,8 @@ class _LearningCenterManagementScreenState extends State<LearningCenterManagemen
         suffixIcon: IconButton(
           onPressed: () {
             _searchTextController.clear();
-            //controller.searchQuery.value = '';
-            _debounceTimer?.cancel();
-            //controller.updateDisplayItems();
+            controller.searchText.text = '';
+            controller.refreshData();
           },
           icon: Icon(EvaIcons.refreshOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
         ),
@@ -171,52 +178,334 @@ class _LearningCenterManagementScreenState extends State<LearningCenterManagemen
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
     TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+
     return Wrap(
       spacing: kSpacing,
       children: [
         DynamicButton(
           onTap: () async {
-            final result = await AppRoutes.pushGlobalScreen(
-              child: const UserFormScreen(),
-            );
-            //if (result != null) await controller.refreshData();
+            await AppRoutes.pushGlobalScreen(child: LearningCenterFormScreen());
+            controller.refreshData();
           },
-          builder: (isHovered) {
-            return Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(EvaIcons.plus, color: Colors.white),
-                if (!isMobile) ...[
-                  SizedBox(width: 4),
-                  Text(AppHelper.translate('add_new').toTitleCase(), style: body?.copyWith(color: Colors.white, fontSize: 13)),
-                ],
+          builder: (isHovered) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(EvaIcons.plus, color: Colors.white),
+              if (!isMobile) ...[
+                SizedBox(width: 4),
+                Text(AppHelper.translate('add_new').toTitleCase(), style: body?.copyWith(color: Colors.white, fontSize: 13)),
               ],
-            );
-          },
+            ],
+          ),
           backgroundColor: primary,
           hoverColor: primary.withOpacity(0.8),
         ),
-        DynamicButton(
-          onTap: () async {
-            final result = await AppRoutes.pushGlobalScreen(
-              child: const UserFormScreen(),
-            );
-            //if (result != null) await controller.refreshData();
-          },
-          builder: (isHovered) {
-            return Row(
-              mainAxisSize: MainAxisSize.min,
+        Obx(
+          () => PopupMenuButton<String>(
+            onSelected: (value) async {
+              if (value == 'visibility') {
+                AppModal.show(
+                  context: context,
+                  builder: (ctx) => VisibilityPickerDialog(
+                    selectedVisibility: controller.selectedVisibility,
+                    onVisibilitySelected: (visibility) {
+                      controller.selectedVisibility.value = visibility;
+                      controller.refreshData();
+                    },
+                  ),
+                );
+              } else if (value == 'reset') {
+                if (controller.selectedVisibility.value != null) {
+                  controller.selectedVisibility.value = null;
+                  controller.refreshData();
+                }
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'visibility',
+                child: Obx(
+                  () => Row(
+                    children: [
+                      Icon(Remix.eye_line, size: 20, color: controller.selectedVisibility.value != null ? Theme.of(context).colorScheme.primary : null),
+                      const SizedBox(width: 8),
+                      Text(
+                        AppHelper.translate('select_visibility').toSentenceCase(),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: controller.selectedVisibility.value != null ? Theme.of(context).colorScheme.primary : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'reset',
+                child: Row(
+                  children: [
+                    const Icon(Remix.refresh_line, size: 20),
+                    const SizedBox(width: 8),
+                    Text(AppHelper.translate('reset').toSentenceCase()),
+                  ],
+                ),
+              ),
+            ],
+            icon: badges.Badge(
+              showBadge: controller.selectedVisibility.value != null,
+              badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: Theme.of(context).colorScheme.primary),
+              child: Icon(EvaIcons.funnelOutline, size: 22, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLearningCenterList() {
+    return Obx(
+      () => Column(
+        children: controller.displayItems.asMap().entries.map((entry) {
+          final learningCenter = entry.value;
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Remix.file_excel_2_line, color: Colors.white),
-                if (!isMobile) ...[
-                  SizedBox(width: 4),
-                  Text(AppHelper.translate('bulk_import').toTitleCase(), style: body?.copyWith(color: Colors.white, fontSize: 13)),
-                ],
+                Container(
+                  width: 45,
+                  height: 45,
+                  decoration: BoxDecoration(
+                    color: AppHelper.getBgImageColor(learningCenter.id ?? ''),
+                    borderRadius: BorderRadius.circular(45),
+                  ),
+                  child: Center(
+                    child: Text(
+                      AppHelper.getInitials(learningCenter.name ?? ''),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        learningCenter.name ?? AppHelper.translate('unknown'),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        learningCenter.description ?? AppHelper.translate('unknown'),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                        ),
+                      ),
+                      Text(
+                        learningCenter.visibility?.toTitleCase() ?? AppHelper.translate('unknown'),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  onSelected: (value) async {
+                    if (value == 'edit') {
+                      await AppRoutes.pushGlobalScreen(child: LearningCenterFormScreen(learningCenter: learningCenter));
+                      await controller.refreshData();
+                    } else if (value == 'delete') {
+                      AppDialog.show(
+                        context: context,
+                        title: AppHelper.translate('delete_confirmation').toSentenceCase(),
+                        content: AppHelper.translate('delete_item_confirmation').toSentenceCase(),
+                        confirmText: AppHelper.translate('yes').toSentenceCase(),
+                        cancelText: AppHelper.translate('cancel').toSentenceCase(),
+                        onConfirm: () async {
+                          bool success = await controller.deleteData(data: learningCenter, context: context);
+                          if (success) {
+                            AppSnackbar.success(context, AppHelper.translate('learning_center_deleted').toSentenceCase());
+                            await controller.refreshData();
+                          } else {
+                            AppSnackbar.error(context, AppHelper.translate('error_deleting_learning_center').toSentenceCase());
+                          }
+                        },
+                      );
+                    } else if (value == 'manage_admins') {
+                      //await context.push('/manage-learning-center-admins', extra: learningCenter);
+                      await controller.refreshData();
+                    }
+                  },
+                  itemBuilder: (context) {
+                    final currentUser = Get.find<UserController>().userData.value;
+                    List<PopupMenuItem<String>> items = [];
+                    if (currentUser?.role == 'admin') {
+                      items.addAll([
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Row(
+                            children: [
+                              const Icon(Remix.pencil_line, size: 20, color: Colors.orange),
+                              const SizedBox(width: 8),
+                              Text(AppHelper.translate('edit').toSentenceCase()),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              const Icon(Remix.delete_bin_4_line, size: 20, color: Colors.red),
+                              const SizedBox(width: 8),
+                              Text(AppHelper.translate('delete').toSentenceCase()),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'manage_admins',
+                          child: Row(
+                            children: [
+                              const Icon(Remix.user_settings_line, size: 20),
+                              const SizedBox(width: 8),
+                              Text(AppHelper.translate('manage_admins').toSentenceCase()),
+                            ],
+                          ),
+                        ),
+                      ]);
+                    }
+                    return items;
+                  },
+                  icon: Icon(EvaIcons.moreVertical, size: 22, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                ),
               ],
-            );
-          },
-          backgroundColor: Colors.blueAccent,
-          hoverColor: Colors.blueAccent.withOpacity(0.8),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildPagination() {
+    return Obx(
+      () => Padding(
+        padding: const EdgeInsets.all(8.0),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              AppHelper.translate(
+                'showing_entries',
+                args: [
+                  ((controller.currentPage.value - 1) * controller.pageSize + 1).toString(),
+                  (controller.currentPage.value * controller.pageSize).clamp(0, controller.totalItems.value).toString(),
+                  controller.totalItems.value.toString(),
+                ],
+              ).toSentenceCase(),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+            ),
+            Row(
+              children: [
+                DynamicButton(
+                  onTap: controller.currentPage.value > 1 ? () => controller.previousPage() : null,
+                  builder: (isHovered) => Icon(
+                    Remix.arrow_left_s_line,
+                    color: Colors.white,
+                  ),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${controller.currentPage.value}',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                ),
+                const SizedBox(width: 8),
+                DynamicButton(
+                  onTap: controller.hasMorePages.value ? () => controller.nextPage() : null,
+                  builder: (isHovered) => Icon(
+                    Remix.arrow_right_s_line,
+                    color: Colors.white,
+                  ),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class VisibilityPickerDialog extends StatelessWidget {
+  final RxnString selectedVisibility;
+  final Function(String?) onVisibilitySelected;
+
+  const VisibilityPickerDialog({
+    super.key,
+    required this.selectedVisibility,
+    required this.onVisibilitySelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(AppHelper.translate('select_visibility').toSentenceCase()),
+      content: Obx(
+        () => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RadioListTile<String?>(
+              title: Text(AppHelper.translate('all').toSentenceCase()),
+              value: null,
+              groupValue: selectedVisibility.value,
+              onChanged: (value) {
+                onVisibilitySelected(value);
+                Navigator.pop(context);
+              },
+            ),
+            RadioListTile<String>(
+              title: Text(AppHelper.translate('public').toSentenceCase()),
+              value: 'public',
+              groupValue: selectedVisibility.value,
+              onChanged: (value) {
+                onVisibilitySelected(value);
+                Navigator.pop(context);
+              },
+            ),
+            RadioListTile<String>(
+              title: Text(AppHelper.translate('private').toSentenceCase()),
+              value: 'private',
+              groupValue: selectedVisibility.value,
+              onChanged: (value) {
+                onVisibilitySelected(value);
+                Navigator.pop(context);
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(AppHelper.translate('cancel').toSentenceCase()),
         ),
       ],
     );

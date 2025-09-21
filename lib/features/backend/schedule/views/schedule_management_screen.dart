@@ -1,15 +1,14 @@
-import 'dart:async';
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:remixicon_updated/remixicon_updated.dart';
-import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/features/backend/user/views/user_form_screen.dart';
-import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:flutter_sticky_header/flutter_sticky_header.dart';
+import 'package:get/get.dart';
+import 'package:loading_overlay/loading_overlay.dart';
+import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
-import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
+
+import '../../../../models/schedule/teacher_schedule_model.dart';
+import '../controllers/schedule_management_controller.dart';
 
 class ScheduleManagementScreen extends StatefulWidget {
   const ScheduleManagementScreen({super.key});
@@ -19,206 +18,545 @@ class ScheduleManagementScreen extends StatefulWidget {
 }
 
 class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> with AutomaticKeepAliveClientMixin {
-  late TextEditingController _searchTextController;
-  Timer? _debounceTimer;
+  final controller = Get.put(ScheduleManagementController());
+  final ScrollController headerHorizontalController = ScrollController();
+  final ScrollController contentHorizontalController = ScrollController();
 
   @override
-  bool get wantKeepAlive => true; // Keep the state alive across tab switches
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
-    // Initialize TextEditingController
-    _searchTextController = TextEditingController();
-  }
+    headerHorizontalController.addListener(() {
+      if (headerHorizontalController.hasClients && contentHorizontalController.hasClients) {
+        if (contentHorizontalController.offset != headerHorizontalController.offset) {
+          contentHorizontalController.jumpTo(headerHorizontalController.offset);
+        }
+      }
+    });
 
-  // Handle search text changes with debounce
-  void _onSearchTextChanged(String text) {
-    // Cancel any existing timer
-    _debounceTimer?.cancel();
-    // Update search query
-    //controller.searchQuery.value = text;
-    // Set a new timer to debounce updates
-    _debounceTimer = Timer(Duration(milliseconds: 500), () {
-      //controller.updateDisplayItems();
+    contentHorizontalController.addListener(() {
+      if (contentHorizontalController.hasClients && headerHorizontalController.hasClients) {
+        if (headerHorizontalController.offset != contentHorizontalController.offset) {
+          headerHorizontalController.jumpTo(contentHorizontalController.offset);
+        }
+      }
     });
   }
 
   @override
   void dispose() {
-    // Cancel debounce timer
-    _debounceTimer?.cancel();
-    // Dispose TextEditingController
-    _searchTextController.dispose();
-    // Defer controller deletion to after the current frame
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // if (Get.isRegistered<StudyProgramListController>(tag: 'list')) {
-      //   Get.delete<StudyProgramListController>(tag: 'list', force: true);
-      // }
-    });
+    headerHorizontalController.dispose();
+    contentHorizontalController.dispose();
+    Get.delete<ScheduleManagementController>();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    super.build(context); // Required for AutomaticKeepAliveClientMixin
+    super.build(context);
     return ResponsiveBuilder(
-      mobileBuilder: (context, constraints) {
-        return mobileBuilder();
-      },
-      desktopBuilder: (context, constraints) {
-        return desktopBuilder();
-      },
+      mobileBuilder: (context, constraints) => mobileBuilder(context),
+      desktopBuilder: (context, constraints) => desktopBuilder(context),
     );
   }
 
-  Widget mobileBuilder() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(kSpacing),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget mobileBuilder(BuildContext context) {
+    return Obx(() {
+      return controller.isLoading.value
+          ? LoadingAnimationWidget()
+          : LoadingOverlay(
+              isLoading: controller.isLoadingOperation.value,
+              color: Theme.of(context).cardColor.withOpacity(0.5),
+              progressIndicator: LoadingAnimationWidget(),
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(
+                  scrollbars: true,
+                  dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse},
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SingleChildScrollView(
+                            controller: headerHorizontalController,
+                            scrollDirection: Axis.horizontal,
+                            child: _buildHeader(controller),
+                          ),
+                          SingleChildScrollView(
+                            controller: contentHorizontalController,
+                            scrollDirection: Axis.horizontal,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: List.generate(
+                                controller.dayConfigs.length,
+                                (dayIndex) => controller.dayConfigs[dayIndex].isActive ? _buildDayRows(controller, dayIndex, context) : const SizedBox.shrink(),
+                              ),
+                            ),
+                          ),
+                          SafeArea(
+                            top: false,
+                            child: SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    //_buildTeacherPool(controller, context),
+                  ],
+                ),
+              ),
+            );
+    });
+  }
+
+  Widget desktopBuilder(BuildContext context) {
+    return Obx(() {
+      return controller.isLoading.value
+          ? LoadingAnimationWidget()
+          : LoadingOverlay(
+              isLoading: controller.isLoadingOperation.value,
+              color: Colors.white.withOpacity(0.5),
+              progressIndicator: LoadingAnimationWidget(),
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(
+                  scrollbars: true,
+                  dragDevices: {
+                    PointerDeviceKind.touch,
+                    PointerDeviceKind.mouse,
+                  },
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: CustomScrollView(
+                        slivers: [
+                          SliverStickyHeader(
+                            header: SingleChildScrollView(
+                              controller: headerHorizontalController,
+                              scrollDirection: Axis.horizontal,
+                              child: _buildHeader(controller),
+                            ),
+                            sliver: SliverToBoxAdapter(
+                              child: SingleChildScrollView(
+                                controller: contentHorizontalController,
+                                scrollDirection: Axis.horizontal,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: List.generate(
+                                    controller.dayConfigs.length,
+                                    (dayIndex) => controller.dayConfigs[dayIndex].isActive ? _buildDayRows(controller, dayIndex, context) : const SizedBox.shrink(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _buildTeacherPool(controller, context),
+                  ],
+                ),
+              ),
+            );
+    });
+  }
+
+  Widget _buildSlot(ScheduleManagementController controller, int rowIndex, int colIndex, BuildContext context) {
+    final index = rowIndex * controller.classes.length + colIndex;
+    final slot = controller.schedule[rowIndex][colIndex];
+
+    return Obx(() {
+      final isEmpty = slot.value.isEmpty;
+      final teacherName = isEmpty ? '' : controller.teachers[slot.value.teacherId]?.name ?? 'Unknown';
+      final subjectName = isEmpty ? '' : controller.subjects[slot.value.subjectId]?.name ?? 'Unknown';
+      final color = isEmpty ? Colors.grey[200]! : controller.teacherSubjectColors['${slot.value.teacherId}:${slot.value.subjectId}'] ?? Colors.teal[200]!;
+      return Draggable<int>(
+        data: index,
+        feedback: Transform.scale(
+          scale: 1.1,
+          child: Material(
+            elevation: 6.0,
+            borderRadius: BorderRadius.circular(8.0),
+            child: Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: color,
+                border: Border.all(color: isEmpty ? Colors.grey.shade300 : color),
+              ),
+              child: Center(
+                child: Text(
+                  isEmpty ? 'Empty' : '$teacherName\n$subjectName',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, color: isEmpty ? null : Colors.white),
+                ),
+              ),
+            ),
+          ),
+        ),
+        childWhenDragging: Container(
+          width: 60,
+          height: 60,
+          margin: const EdgeInsets.all(2),
+          color: Colors.grey[300],
+          child: Center(child: Text('Dragging', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10))),
+        ),
+        child: GestureDetector(
+          onLongPress: () => controller.deleteSlot(rowIndex, colIndex),
+          child: Stack(
             children: [
-              SizedBox(width: 180, child: searchWidget()),
-              topMenu(isMobile: true),
+              Container(
+                width: 60,
+                height: 60,
+                margin: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: color,
+                  border: Border.all(color: isEmpty ? Colors.grey.shade300 : color),
+                ),
+                child: Center(
+                  child: Text(
+                    isEmpty ? 'Empty' : '$teacherName\n$subjectName',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, color: isEmpty ? null : Colors.white),
+                  ),
+                ),
+              ),
+              DragTarget<int>(
+                onWillAccept: (data) => data != null && data != index,
+                onAccept: (data) => controller.handleReorder(context, data, index),
+                builder: (context, candidateData, rejectedData) => const SizedBox(width: 60, height: 60),
+              ),
+              DragTarget<ScheduleSlot>(
+                onWillAccept: (data) {
+                  if (data == null) return false;
+                  TeachingAssignmentModel? assignment = controller.availableAssignments.firstWhereOrNull(
+                    (a) => a.teacherId == data.teacherId && a.classroomId == data.classroomId,
+                  );
+                  return assignment != null;
+                },
+                onAccept: (data) {
+                  String targetClassroomId = controller.classrooms.entries.firstWhere((entry) => entry.value.name == controller.classes[colIndex]).key;
+                  TeachingAssignmentModel? assignment = controller.availableAssignments.firstWhereOrNull(
+                    (a) => a.teacherId == data.teacherId && a.classroomId == data.classroomId,
+                  );
+
+                  if (assignment == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Invalid assignment data.'),
+                        backgroundColor: Colors.red,
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                    debugPrint('Rejected drop: No valid assignment found');
+                    return;
+                  }
+
+                  String key = '${assignment.teacherId}:${assignment.classroomId}';
+                  int currentCount = controller.teacherAssignmentCounts[key] ?? 0;
+                  int maxMeetings = assignment.weeklyMeetings ?? 0;
+                  if (currentCount >= maxMeetings) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Teacher ${controller.teachers[assignment.teacherId!]?.name ?? 'Unknown'} has reached the maximum weekly meetings ($maxMeetings).',
+                        ),
+                        backgroundColor: Colors.red,
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                    debugPrint('Rejected drop: Max meetings reached - $currentCount >= $maxMeetings');
+                    return;
+                  }
+
+                  if (assignment.classroomId != targetClassroomId) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Cannot assign ${controller.teachers[assignment.teacherId!]?.name ?? 'Unknown'} to ${controller.classes[colIndex]} (Assigned to ${controller.classrooms[assignment.classroomId!]?.name ?? 'Unknown'})',
+                        ),
+                        backgroundColor: Colors.red,
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                    debugPrint('Rejected drop: Classroom mismatch - ${assignment.classroomId} != $targetClassroomId');
+                    return;
+                  }
+
+                  if (controller.hasTeacherConflict(assignment.teacherId!, rowIndex, colIndex)) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Teacher ${controller.teachers[assignment.teacherId!]?.name ?? 'Unknown'} has a scheduling conflict',
+                        ),
+                        backgroundColor: Colors.red,
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                    debugPrint('Rejected drop: Teacher conflict for ${assignment.teacherId} at row $rowIndex, col $colIndex');
+                    return;
+                  }
+
+                  controller.schedule[rowIndex][colIndex].value = ScheduleSlot(
+                    teacherId: data.teacherId,
+                    subjectId: data.subjectId,
+                    classroomId: targetClassroomId,
+                  );
+
+                  controller.teacherAssignmentCounts.clear();
+                  int currentRow = 0;
+                  for (int dayIndex = 0; dayIndex < controller.dayConfigs.length; dayIndex++) {
+                    if (!controller.dayConfigs[dayIndex].isActive) continue;
+                    final slotsPerDay = controller.dayConfigs[dayIndex].slots;
+                    for (int slotNum = 1; slotNum <= slotsPerDay; slotNum++) {
+                      final row = currentRow + slotNum - 1;
+                      for (int col = 0; col < controller.classes.length; col++) {
+                        final slot = controller.schedule[row][col].value;
+                        if (!slot.isEmpty) {
+                          String key = '${slot.teacherId}:${slot.classroomId}';
+                          controller.teacherAssignmentCounts[key] = (controller.teacherAssignmentCounts[key] ?? 0) + 1;
+                        }
+                      }
+                    }
+                    currentRow += slotsPerDay;
+                  }
+                  controller.refreshTeacherPool();
+                  debugPrint('Updated schedule in-memory: Teacher ${assignment.teacherId} at row $rowIndex, col $colIndex');
+                },
+                builder: (context, candidateData, rejectedData) => const SizedBox(width: 60, height: 60),
+              ),
             ],
           ),
         ),
-        // Obx(
-        //       () => controller.isLoading.value
-        //       ? SizedBox(height: 160, child: LoadingAnimationWidget())
-        //       : controller.displayItems.isEmpty
-        //       ? SizedBox(
-        //     height: 250,
-        //     child: Center(
-        //       child: Text(
-        //         AppHelper.translate('no_study_programs').toSentenceCase(),
-        //         style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
-        //       ),
-        //     ),
-        //   )
-        //       : SingleChildScrollView(
-        //     padding: EdgeInsets.all(kSpacing),
-        //     child: listItems(),
-        //   ),
-        // ),
+      );
+    });
+  }
+
+  Widget _buildHeader(ScheduleManagementController controller) {
+    return Container(
+      height: 40,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: Colors.grey.shade300)),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 100),
+          ...controller.classes.map(
+            (className) => Container(
+              width: 60,
+              height: 40,
+              margin: const EdgeInsets.all(2),
+              child: Center(
+                child: Text(
+                  className,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDayRows(ScheduleManagementController controller, int dayIndex, BuildContext context) {
+    final startRow = controller.dayConfigs.take(dayIndex).fold(0, (sum, config) => sum + (config.isActive ? config.slots : 0));
+    final slotsPerDay = controller.dayConfigs[dayIndex].slots;
+    final breaks = controller.dayConfigs[dayIndex].breaks;
+    final totalWidth = 100 + (controller.classes.length * 64);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: totalWidth.toDouble(),
+          color: Theme.of(context).colorScheme.primary,
+          padding: const EdgeInsets.all(4),
+          child: Text(
+            controller.dayConfigs[dayIndex].day,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+        ),
+        ...List.generate(slotsPerDay, (slotIndex) {
+          final rowIndex = startRow + slotIndex;
+          final timeRange = controller.getTimeRangeForSlot(rowIndex);
+          return Column(
+            children: [
+              Row(
+                children: [
+                  SizedBox(
+                    width: 100,
+                    height: 60,
+                    child: Center(
+                      child: Text(
+                        'Slot ${slotIndex + 1}\n${timeRange.format(context)}',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                  ...List.generate(
+                    controller.classes.length,
+                    (colIndex) => _buildSlot(controller, rowIndex, colIndex, context),
+                  ),
+                ],
+              ),
+              ...breaks
+                  .where((b) => b.afterSlot == slotIndex)
+                  .map(
+                    (breakConfig) => Container(
+                      width: totalWidth.toDouble(),
+                      height: 20,
+                      color: breakConfig.color,
+                      child: Center(
+                        child: Text(
+                          breakConfig.name,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ),
+            ],
+          );
+        }),
       ],
     );
   }
 
-  Widget desktopBuilder() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(kSpacing),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              SizedBox(width: 240, child: searchWidget()),
-              topMenu(),
-            ],
-          ),
-        ),
-        // Expanded(
-        //   child: Obx(
-        //         () => controller.isLoading.value
-        //         ? LoadingAnimationWidget()
-        //         : controller.displayItems.isEmpty
-        //         ? Center(
-        //       child: Text(
-        //         AppHelper.translate('no_study_programs').toSentenceCase(),
-        //         style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
-        //       ),
-        //     )
-        //         : SingleChildScrollView(
-        //       padding: EdgeInsets.all(kSpacing),
-        //       child: listItems(),
-        //     ),
-        //   ),
-        // ),
-      ],
-    );
-  }
+  Widget _buildTeacherPool(ScheduleManagementController controller, BuildContext context) {
+    return Container(
+      width: 200,
+      color: Colors.grey[100],
+      child: Obx(
+        () => Column(
+          children: [
+            Expanded(
+              child: ListView.builder(
+                itemCount: controller.availableAssignments.length,
+                itemBuilder: (context, index) {
+                  final assignment = controller.availableAssignments[index];
+                  final teacherName = controller.teachers[assignment.teacherId!]?.name ?? 'Unknown';
+                  final subjectName = controller.subjects[assignment.subjectId!]?.name ?? 'Unknown';
+                  final classroomName = controller.classrooms[assignment.classroomId!]?.name ?? 'Unknown';
+                  final weeklyMeetings = assignment.weeklyMeetings ?? 0;
+                  final remainingHours = controller.getRemainingHours(assignment.teacherId!, assignment.classroomId!);
+                  final isExhausted = remainingHours <= 0;
+                  final baseColor = controller.teacherSubjectColors['${assignment.teacherId}:${assignment.subjectId}']!;
+                  final tileColor = isExhausted ? Colors.grey[300]! : baseColor;
+                  final slot = ScheduleSlot(
+                    teacherId: assignment.teacherId,
+                    subjectId: assignment.subjectId,
+                    classroomId: assignment.classroomId,
+                  );
 
-  Widget searchWidget() => SizedBox(
-    height: 38,
-    child: TextField(
-      controller: _searchTextController,
-      onChanged: _onSearchTextChanged,
-      style: AppDecoration.inputTextStyle(context),
-      decoration: AppDecoration.customInputDecoration(
-        context,
-        bgColor: Theme.of(context).canvasColor,
-        hintText: AppHelper.translate('search_here').toSentenceCase(),
-        borderRadius: 30,
-        prefixIcon: Icon(EvaIcons.searchOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-        suffixIcon: IconButton(
-          onPressed: () {
-            _searchTextController.clear();
-            //controller.searchQuery.value = '';
-            _debounceTimer?.cancel();
-            //controller.updateDisplayItems();
-          },
-          icon: Icon(EvaIcons.refreshOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                  Widget teacherTile = Container(
+                    margin: const EdgeInsets.all(4),
+                    padding: const EdgeInsets.all(8),
+                    color: tileColor,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '$teacherName - $subjectName',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontSize: 12,
+                            color: isExhausted ? Colors.grey[700] : Colors.white,
+                          ),
+                        ),
+                        Text(
+                          '$classroomName ($remainingHours/$weeklyMeetings hrs left)',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontSize: 10,
+                            color: isExhausted ? Colors.grey[600] : Colors.white70,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+
+                  if (isExhausted) {
+                    return teacherTile;
+                  }
+
+                  return Draggable<ScheduleSlot>(
+                    data: slot,
+                    feedback: Material(
+                      elevation: 6.0,
+                      child: Container(
+                        width: 180,
+                        height: 60,
+                        color: tileColor,
+                        child: Center(
+                          child: Text(
+                            '$teacherName\n$subjectName\n$classroomName ($remainingHours/$weeklyMeetings)',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, color: Colors.white),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ),
+                    childWhenDragging: Container(
+                      margin: const EdgeInsets.all(4),
+                      padding: const EdgeInsets.all(8),
+                      color: Colors.grey[300],
+                      child: Text(
+                        '$teacherName - $subjectName',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12),
+                      ),
+                    ),
+                    child: teacherTile,
+                    onDragCompleted: () {
+                      controller.refreshTeacherPool();
+                    },
+                  );
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.save),
+                    color: Colors.black,
+                    iconSize: 24,
+                    onPressed: () async => await controller.saveAllSlotsToFirestore(context),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.refresh),
+                    color: Colors.black,
+                    iconSize: 24,
+                    onPressed: () => controller.resetSchedule(context),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.auto_awesome),
+                    color: Colors.black,
+                    iconSize: 24,
+                    onPressed: () => controller.autoOrderSchedule(context),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.settings),
+                    color: Colors.black,
+                    iconSize: 24,
+                    onPressed: () => controller.showSettingsDialog(context),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
-    ),
-  );
-
-  Widget topMenu({bool isMobile = false}) {
-    Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
-    return Wrap(
-      spacing: kSpacing,
-      children: [
-        DynamicButton(
-          onTap: () async {
-            final result = await AppRoutes.pushGlobalScreen(
-              child: const UserFormScreen(),
-            );
-            //if (result != null) await controller.refreshData();
-          },
-          builder: (isHovered) {
-            return Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(EvaIcons.plus, color: Colors.white),
-                if (!isMobile) ...[
-                  SizedBox(width: 4),
-                  Text(AppHelper.translate('add_new').toTitleCase(), style: body?.copyWith(color: Colors.white, fontSize: 13)),
-                ],
-              ],
-            );
-          },
-          backgroundColor: primary,
-          hoverColor: primary.withOpacity(0.8),
-        ),
-        DynamicButton(
-          onTap: () async {
-            final result = await AppRoutes.pushGlobalScreen(
-              child: const UserFormScreen(),
-            );
-            //if (result != null) await controller.refreshData();
-          },
-          builder: (isHovered) {
-            return Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Remix.file_excel_2_line, color: Colors.white),
-                if (!isMobile) ...[
-                  SizedBox(width: 4),
-                  Text(AppHelper.translate('bulk_import').toTitleCase(), style: body?.copyWith(color: Colors.white, fontSize: 13)),
-                ],
-              ],
-            );
-          },
-          backgroundColor: Colors.blueAccent,
-          hoverColor: Colors.blueAccent.withOpacity(0.8),
-        ),
-      ],
     );
   }
 }

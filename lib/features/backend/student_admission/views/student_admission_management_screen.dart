@@ -6,7 +6,6 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -19,6 +18,7 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:badges/badges.dart' as badges;
 import '../components/classroom_picker_dialog.dart';
 import '../controllers/student_admission_list_controller.dart';
+import 'student_admission_form_screen.dart';
 
 class StudentAdmissionManagementScreen extends StatefulWidget {
   const StudentAdmissionManagementScreen({super.key});
@@ -183,10 +183,10 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
       children: [
         DynamicButton(
           onTap: () async {
-            // final result = await AppRoutes.pushGlobalScreen(
-            //   child: const StudentAdmissionFormScreen(),
-            // );
-            // if (result != null) await controller.refreshData();
+            final result = await AppRoutes.pushGlobalScreen(
+              child: const StudentAdmissionFormScreen(),
+            );
+            if (result != null) await controller.refreshData();
           },
           builder: (isHovered) => Row(
             mainAxisSize: MainAxisSize.min,

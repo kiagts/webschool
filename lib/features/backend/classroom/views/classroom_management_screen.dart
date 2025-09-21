@@ -7,7 +7,6 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
-import 'package:skulhub/features/backend/department/views/department_form_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -17,6 +16,7 @@ import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../controllers/classroom_list_controller.dart';
+import 'classroom_form_screen.dart';
 
 class ClassroomManagementScreen extends StatefulWidget {
   const ClassroomManagementScreen({super.key});
@@ -176,7 +176,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> w
       children: [
         DynamicButton(
           onTap: () async {
-            await AppRoutes.pushGlobalScreen(child: DepartmentFormScreen());
+            await AppRoutes.pushGlobalScreen(child: ClassroomFormScreen());
             controller.refreshData();
           },
           builder: (isHovered) => Row(
@@ -247,13 +247,17 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> w
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                         ),
                       ),
+                      Text(
+                        classroom.code ?? '',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                      ),
                     ],
                   ),
                 ),
                 PopupMenuButton<String>(
                   onSelected: (value) async {
                     if (value == 'edit') {
-                      //await AppRoutes.pushGlobalScreen(child: DepartmentFormScreen(department: department));
+                      await AppRoutes.pushGlobalScreen(child: ClassroomFormScreen(classroom: classroom));
                       await controller.refreshData();
                     } else if (value == 'delete') {
                       AppDialog.show(

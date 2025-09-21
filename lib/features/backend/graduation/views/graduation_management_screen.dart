@@ -153,7 +153,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
         () => Padding(
           padding: const EdgeInsets.symmetric(horizontal: kSpacing),
           child: Checkbox(
-            value: controller.selectedStudents.length == controller.displayItems.length && controller.displayItems.isNotEmpty,
+            value: controller.selectedStudents.length == controller.displayItems.where((e) => e.admissionStatus == 'active').length && controller.displayItems.isNotEmpty,
             side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
             onChanged: (bool? value) {
               if (value != null) {
@@ -332,15 +332,26 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Checkbox(
-                  value: controller.selectedStudents.contains(item.id),
-                  side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-                  onChanged: (bool? value) {
-                    if (value != null) {
-                      controller.toggleSelection(item.id ?? '');
-                    }
-                  },
-                ),
+                if (item.admissionStatus == 'active')
+                  Checkbox(
+                    value: controller.selectedStudents.contains(item.id),
+                    side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                    onChanged: (bool? value) {
+                      if (value != null) {
+                        controller.toggleSelection(item.id ?? '');
+                      }
+                    },
+                  ),
+                if (item.admissionStatus == 'graduated')
+                  Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Icon(EvaIcons.awardOutline, color: Colors.green),
+                  ),
+                if (item.admissionStatus == 'terminated')
+                  Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Icon(EvaIcons.stopCircleOutline, color: Colors.amber),
+                  ),
                 Container(
                   width: 45,
                   height: 45,

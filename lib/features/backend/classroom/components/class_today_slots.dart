@@ -7,6 +7,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/school_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
+import 'package:skulhub/models/schedule/teacher_schedule_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -480,121 +481,6 @@ class ClassTodaySlotsController extends GetxController {
     return TimeRange(
       startTime: TimeOfDay(hour: 7 + slotNum - 1, minute: 0),
       endTime: TimeOfDay(hour: 7 + slotNum, minute: 0),
-    );
-  }
-}
-
-class ScheduleSlot {
-  String? subjectId;
-  String? teacherId;
-  int? slotNumber;
-
-  ScheduleSlot({this.subjectId, this.teacherId, this.slotNumber});
-
-  bool get isEmpty => subjectId == null || subjectId!.isEmpty;
-
-  factory ScheduleSlot.fromJson(Map<String, dynamic> json) {
-    return ScheduleSlot(
-      subjectId: json['subjectId'] as String?,
-      teacherId: json['teacherId'] as String?,
-    );
-  }
-}
-
-class DayConfig {
-  final String day;
-  bool isActive;
-  int slots;
-  List<TimeRange> timeRanges;
-  List<BreakConfig> breaks;
-
-  DayConfig({
-    required this.day,
-    this.isActive = true,
-    this.slots = 10,
-    List<TimeRange>? timeRanges,
-    List<BreakConfig>? breaks,
-  }) : timeRanges = timeRanges ?? [],
-       breaks = breaks ?? [];
-
-  void ensureTimeRanges() {
-    if (timeRanges.isEmpty && slots > 0) {
-      timeRanges = List.generate(
-        slots,
-        (index) => TimeRange(
-          startTime: TimeOfDay(hour: 7 + index ~/ 2, minute: index % 2 == 0 ? 0 : 30),
-          endTime: TimeOfDay(hour: 7 + (index + 1) ~/ 2, minute: (index + 1) % 2 == 0 ? 0 : 30),
-        ),
-      );
-    }
-  }
-
-  Map<String, dynamic> toJson() => {
-    'day': day,
-    'isActive': isActive,
-    'slots': slots,
-    'timeRanges': timeRanges.map((range) => range.toJson()).toList(),
-    'breaks': breaks.map((b) => b.toJson()).toList(),
-  };
-
-  factory DayConfig.fromJson(Map<String, dynamic> json) {
-    return DayConfig(
-      day: json['day'] ?? '',
-      isActive: json['isActive'] ?? true,
-      slots: json['slots'] ?? 10,
-      timeRanges: json['timeRanges'] != null ? (json['timeRanges'] as List<dynamic>).map((e) => TimeRange.fromJson(e)).toList() : [],
-      breaks: json['breaks'] != null ? (json['breaks'] as List<dynamic>).map((e) => BreakConfig.fromJson(e)).toList() : [],
-    );
-  }
-}
-
-class TimeRange {
-  final TimeOfDay startTime;
-  final TimeOfDay endTime;
-
-  TimeRange({required this.startTime, required this.endTime});
-
-  String format(BuildContext context) {
-    return '${startTime.format(context)} - ${endTime.format(context)}';
-  }
-
-  Map<String, dynamic> toJson() => {
-    'startHour': startTime.hour,
-    'startMinute': startTime.minute,
-    'endHour': endTime.hour,
-    'endMinute': endTime.minute,
-  };
-
-  factory TimeRange.fromJson(Map<String, dynamic> json) {
-    return TimeRange(
-      startTime: TimeOfDay(hour: json['startHour'] ?? 7, minute: json['startMinute'] ?? 0),
-      endTime: TimeOfDay(hour: json['endHour'] ?? 8, minute: json['endMinute'] ?? 0),
-    );
-  }
-}
-
-class BreakConfig {
-  final int afterSlot;
-  final String name;
-  final Color color;
-
-  BreakConfig({
-    required this.afterSlot,
-    required this.name,
-    required this.color,
-  });
-
-  Map<String, dynamic> toJson() => {
-    'afterSlot': afterSlot,
-    'name': name,
-    'color': color.value,
-  };
-
-  factory BreakConfig.fromJson(Map<String, dynamic> json) {
-    return BreakConfig(
-      afterSlot: json['afterSlot'] ?? 0,
-      name: json['name'] ?? 'Break',
-      color: Color(json['color'] ?? Colors.grey[400]!.value),
     );
   }
 }

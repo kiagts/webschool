@@ -7,6 +7,7 @@ import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import 'firebase_service.dart';
 
@@ -104,5 +105,28 @@ class AcademyService {
       listIds: listId,
       fromFirestore: (DocumentSnapshot doc) => ClassroomModel.fromFirestore(doc),
     );
+  }
+
+  static Future<List<TeachingAssignmentModel>> getTAByClassIdSubjectList({
+    required List subjectListId,
+    required String classroomId,
+  }) async {
+    subjectListId.removeWhere((element) => element == null);
+    if (subjectListId.isEmpty || classroomId == '') return [];
+    List<TeachingAssignmentModel> taList = [];
+    List chuckedList = AppHelper.chunkList(subjectListId, 10);
+    for (List list in chuckedList) {
+      list = list.toSet().toList();
+      QuerySnapshot querySnapshot = await dbRefs.teachingAssignmentRef.where('subject_id', whereIn: list).where('classroom_id', isEqualTo: classroomId).get();
+      taList.addAll(
+        await Future.wait(
+          querySnapshot.docs.map((doc) async {
+            await Future.delayed(const Duration(microseconds: 1));
+            return TeachingAssignmentModel.fromFirestore(doc);
+          }),
+        ),
+      );
+    }
+    return taList;
   }
 }

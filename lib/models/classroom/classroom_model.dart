@@ -6,6 +6,7 @@ enum ClassroomStatus { active, inactive }
 class ClassroomModel {
   String? id;
   String? name;
+  String? code;
   String? image;
   String? runningYear;
   String? status;
@@ -16,6 +17,7 @@ class ClassroomModel {
   ClassroomModel({
     this.id,
     this.name,
+    this.code,
     this.image,
     this.runningYear,
     this.status,
@@ -29,6 +31,7 @@ class ClassroomModel {
     return ClassroomModel(
       id: data['id'] as String? ?? '',
       name: data['name'] as String? ?? '',
+      code: data['code'] as String? ?? '',
       image: data['image'] as String?,
       runningYear: data['running_year'] as String? ?? '2024-2025',
       status: data['status'] as String? ?? classroomStatusString(ClassroomStatus.active),
@@ -42,6 +45,7 @@ class ClassroomModel {
     final Map<String, dynamic> jsonMap = {
       'id': id,
       'name': name,
+      'code': code,
       'image': image,
       'running_year': runningYear,
       'status': status,

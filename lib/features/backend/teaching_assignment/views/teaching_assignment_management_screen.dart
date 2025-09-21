@@ -2,11 +2,12 @@ import 'dart:async';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/teaching_assignment/views/teaching_assignment_form_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -183,8 +184,8 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
       children: [
         DynamicButton(
           onTap: () async {
-            final result = await context.push('/teaching-assignment-form');
-            if (result != null) await controller.refreshData();
+            await AppRoutes.pushGlobalScreen(child: TeachingAssignmentFormScreen());
+            controller.refreshData();
           },
           builder: (isHovered) => Row(
             mainAxisSize: MainAxisSize.min,
@@ -380,7 +381,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                 PopupMenuButton<String>(
                   onSelected: (value) async {
                     if (value == 'edit') {
-                      final result = await context.push('/teaching-assignment-form', extra: assignment);
+                      final result = await AppRoutes.pushGlobalScreen(child: TeachingAssignmentFormScreen(ta: assignment));
                       if (result != null) await controller.refreshData();
                     } else if (value == 'delete') {
                       AppDialog.show(

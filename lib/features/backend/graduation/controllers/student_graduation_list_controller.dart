@@ -70,7 +70,7 @@ class GraduationListController extends GetxController {
     isLoading.value = true;
 
     try {
-      Query query = dbRefs.studentAdmissionRef.where('admission_status', isEqualTo: StudentAdmissionModel.studentAdmissionStatusString(StudentAdmissionStatus.active)).orderBy('user_id');
+      Query query = dbRefs.studentAdmissionRef.orderBy('user_id');
       if (selectedRunningYear.value != null) {
         query = query.where('running_year', isEqualTo: selectedRunningYear.value);
       }
@@ -88,10 +88,7 @@ class GraduationListController extends GetxController {
       }
 
       // Fetch total count for pagination
-      Query countQuery = dbRefs.studentAdmissionRef.where(
-        'admission_status',
-        isEqualTo: StudentAdmissionModel.studentAdmissionStatusString(StudentAdmissionStatus.active),
-      );
+      Query countQuery = dbRefs.studentAdmissionRef;
       if (selectedRunningYear.value != null) {
         countQuery = countQuery.where('running_year', isEqualTo: selectedRunningYear.value);
       }
@@ -147,7 +144,7 @@ class GraduationListController extends GetxController {
 
   void toggleSelectAll(bool selectAll) {
     if (selectAll) {
-      selectedStudents.assignAll(displayItems.map((s) => s.id!));
+      selectedStudents.assignAll(displayItems.where((e) => e.admissionStatus == 'active').map((s) => s.id!));
     } else {
       selectedStudents.clear();
     }
@@ -196,6 +193,7 @@ class GraduationListController extends GetxController {
     selectedStudents.clear();
     classroomMap.clear();
     if (reset) searchQuery.value = '';
+    isLoading.value = false;
     await fetchActiveStudents();
   }
 

@@ -209,6 +209,7 @@ class StudentAdmissionListController extends GetxController {
   }
 
   Future<void> refreshData({bool reset = false}) async {
+    isLoading.value = false;
     firstLoading.value = true;
     currentPage.value = 1;
     _lastDocument = null;

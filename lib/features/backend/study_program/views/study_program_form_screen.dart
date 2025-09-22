@@ -1,42 +1,63 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_form_builder/flutter_form_builder.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/study_program/controllers/study_program_form_controller.dart';
+import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/imaget_picker_sheet.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
+import 'package:skulhub/utils/ui/app_modal.dart';
 
-class StudyProgramFormScreen extends StatelessWidget {
+class StudyProgramFormScreen extends StatefulWidget {
   final String? studyProgramId;
 
   const StudyProgramFormScreen({super.key, this.studyProgramId});
 
   @override
+  State<StudyProgramFormScreen> createState() => _StudyProgramFormScreenState();
+}
+
+class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
+  StudyProgramFormController get controller => Get.put(StudyProgramFormController(spId: widget.studyProgramId), tag: 'form_${widget.studyProgramId}');
+
+  @override
+  void dispose() {
+    // TODO: implement dispose
+    super.dispose();
+    Get.delete<StudyProgramFormController>(tag: 'form_${widget.studyProgramId}');
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final controller = Get.put(StudyProgramFormController(spId: studyProgramId), tag: 'form_$studyProgramId');
     return Obx(
       () => Scaffold(
-        backgroundColor: Colors.transparent,
-        // appBar: AppBar(
-        //   title: Text(
-        //     AppHelper.translate(studyProgramId == null ? 'add_study_program' : 'edit_study_program').toTitleCase(),
-        //     style: Theme.of(context).textTheme.titleMedium,
-        //   ),
-        //   actions: studyProgramId != null
-        //       ? [
-        //           IconButton(
-        //             icon: const Icon(Icons.book),
-        //             onPressed: () => context.go('/curriculum/$studyProgramId'),
-        //             tooltip: AppHelper.translate('manage_curriculum').toTitleCase(),
-        //           ),
-        //         ]
-        //       : null,
-        // ),
+        appBar: AppBar(
+          title: Text(
+            AppHelper.translate(widget.studyProgramId == null ? 'add_study_program' : 'edit_study_program').toTitleCase(),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+          ),
+          actions: widget.studyProgramId != null
+              ? [
+                  IconButton(
+                    icon: const Icon(Icons.book),
+                    onPressed: () => context.go('/curriculum/${widget.studyProgramId}'),
+                    tooltip: AppHelper.translate('manage_curriculum').toTitleCase(),
+                  ),
+                ]
+              : null,
+        ),
         body: controller.firstLoading.value || !controller.firestoreRefs.isInitialized.value
             ? LoadingAnimationWidget()
             : SingleChildScrollView(
@@ -44,220 +65,318 @@ class StudyProgramFormScreen extends StatelessWidget {
                   vertical: kSpacing,
                   horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextField(
-                      controller: controller.titleController,
-                      decoration: AppDecoration.customInputDecoration(
-                        context,
-                        labelText: AppHelper.translate('title').toTitleCase(),
-                        hintText: AppHelper.translate('enter_study_program_title').toTitleCase(),
-                      ),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
-                    ),
-                    const SizedBox(height: kSpacing * 2),
-                    TextField(
-                      controller: controller.academicYearController,
-                      decoration: AppDecoration.customInputDecoration(
-                        context,
-                        labelText: AppHelper.translate('academic_year').toTitleCase(),
-                        hintText: AppHelper.translate('enter_academic_year').toTitleCase(),
-                      ),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
-                    ),
-                    const SizedBox(height: kSpacing * 2),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: controller.syllabusUrlController,
-                            decoration: AppDecoration.customInputDecoration(
-                              context,
-                              labelText: AppHelper.translate('syllabus_url').toTitleCase(),
-                              hintText: AppHelper.translate('enter_syllabus_url').toTitleCase(),
-                            ),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.upload_file),
-                          onPressed: () async {
-                            final file = await StorageService.pickFile(allowedType: ['pdf', 'doc', 'docx']);
-                            if (file != null) {
-                              controller.syllabusFile.value = file;
-                              controller.syllabusUrlController.text = file.name;
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: kSpacing),
-                    Obx(
-                      () => Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                child: Container(
+                  padding: EdgeInsets.symmetric(vertical: kSpacing),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(kBorderRadius),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(kSpacing),
+                    child: FormBuilder(
+                      key: controller.formKey,
+                      child: StaggeredGrid.count(
+                        crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
+                        crossAxisSpacing: kSpacing,
+                        mainAxisSpacing: kSpacing * 2,
                         children: [
-                          Text(
-                            AppHelper.translate('subject').toSentenceCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 8),
-                          SizedBox(
-                            height: 40,
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: controller.subjects.map((subject) {
-                                  return Padding(
-                                    padding: const EdgeInsets.only(right: 8),
-                                    child: ChoiceChip(
-                                      showCheckmark: false,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(kBorderRadius),
-                                        side: BorderSide(
-                                          color: controller.selectedSubjectId.value == subject['id'] ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-                                        ),
-                                      ),
-                                      label: Text(
-                                        subject['title'] ?? 'Unknown Subject',
-                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                          color: controller.selectedSubjectId.value == subject['id'] ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                        ),
-                                      ),
-                                      selected: controller.selectedSubjectId.value == subject['id'],
-                                      onSelected: (selected) {
-                                        if (selected) {
-                                          controller.selectedSubjectId.value = subject['id'];
-                                        } else {
-                                          controller.selectedSubjectId.value = '';
-                                        }
-                                      },
-                                      selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                                      backgroundColor: Theme.of(context).cardColor,
-                                    ),
-                                  );
-                                }).toList(),
+                          StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildImageField(controller)),
+                          StaggeredGridTile.fit(
+                            crossAxisCellCount: 2,
+                            child: FormBuilderTextField(
+                              name: 'title',
+                              controller: controller.titleController,
+                              decoration: AppDecoration.customInputDecoration(
+                                context,
+                                labelText: '${AppHelper.translate('title').toTitleCase()}*',
+                                hintText: AppHelper.translate('enter_study_program_title').toTitleCase(),
+                                prefixIcon: Icon(Remix.text, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                               ),
+                              style: AppDecoration.inputTextStyle(context),
+                              validator: FormBuilderValidators.compose([
+                                FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                              ]),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: kSpacing),
-                    Obx(
-                      () => Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            AppHelper.translate('assigned_classes').toSentenceCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 8),
-                          SizedBox(
-                            height: 40,
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: controller.classes.map((c) {
-                                  return Padding(
-                                    padding: const EdgeInsets.only(right: 8),
-                                    child: ChoiceChip(
-                                      showCheckmark: false,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(kBorderRadius),
-                                        side: BorderSide(
-                                          color: controller.selectedClassIds.contains(c['id']) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-                                        ),
-                                      ),
-                                      label: Text(
-                                        c['name'] ?? 'Unknown Class',
-                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                          color: controller.selectedClassIds.contains(c['id']) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                        ),
-                                      ),
-                                      selected: controller.selectedClassIds.contains(c['id']),
-                                      onSelected: (selected) {
-                                        if (selected) {
-                                          controller.selectedClassIds.add(c['id']);
-                                        } else {
-                                          controller.selectedClassIds.remove(c['id']);
-                                        }
-                                      },
-                                      selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                                      backgroundColor: Theme.of(context).cardColor,
-                                    ),
-                                  );
-                                }).toList(),
+                          StaggeredGridTile.fit(
+                            crossAxisCellCount: 2,
+                            child: FormBuilderTextField(
+                              name: 'academic_year',
+                              controller: controller.academicYearController,
+                              decoration: AppDecoration.customInputDecoration(
+                                context,
+                                labelText: '${AppHelper.translate('academic_year').toTitleCase()}*',
+                                hintText: AppHelper.translate('enter_academic_year').toTitleCase(),
+                                prefixIcon: Icon(Remix.calendar_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                               ),
+                              style: AppDecoration.inputTextStyle(context),
+                              validator: FormBuilderValidators.compose([
+                                FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                              ]),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: kSpacing),
-                    // Dynamic TextFields for Objectives
-                    Text(
-                      AppHelper.translate('objectives').toTitleCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: kSpacing),
-                    Obx(
-                      () => Column(
-                        children: [
-                          for (int i = 0; i < controller.objectives.length; i++) ...[
-                            Row(
+                          StaggeredGridTile.fit(
+                            crossAxisCellCount: 2,
+                            child: Row(
                               children: [
                                 Expanded(
-                                  child: TextField(
-                                    controller: TextEditingController(text: controller.objectives[i]),
-                                    onChanged: (value) => controller.objectives[i] = value,
+                                  child: FormBuilderTextField(
+                                    name: 'syllabus_url',
+                                    controller: controller.syllabusUrlController,
                                     decoration: AppDecoration.customInputDecoration(
                                       context,
-                                      labelText: '${AppHelper.translate('objective')} ${i + 1}',
-                                      hintText: AppHelper.translate('enter_learning_objective').toTitleCase() ?? 'Enter learning objective...',
+                                      labelText: AppHelper.translate('syllabus_url').toTitleCase(),
+                                      hintText: AppHelper.translate('enter_syllabus_url').toTitleCase(),
+                                      prefixIcon: Icon(Remix.file_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                                     ),
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      color: Theme.of(context).colorScheme.onSurface,
-                                      fontSize: 13,
-                                    ),
+                                    style: AppDecoration.inputTextStyle(context),
                                   ),
                                 ),
+                                SizedBox(width: 8),
                                 IconButton(
-                                  icon: const Icon(Icons.delete_outline, color: Colors.red),
-                                  onPressed: () => controller.removeObjective(i),
-                                  tooltip: AppHelper.translate('remove').toTitleCase(),
+                                  icon: const Icon(EvaIcons.cloudUpload),
+                                  onPressed: () async {
+                                    final file = await StorageService.pickFile(allowedType: ['pdf', 'doc', 'docx']);
+                                    if (file != null) {
+                                      controller.syllabusFile.value = file;
+                                      controller.syllabusUrlController.text = file.name;
+                                    }
+                                  },
                                 ),
                               ],
                             ),
-                            const SizedBox(height: kSpacing),
-                          ],
-                          if (controller.objectives.isEmpty)
-                            Text(
-                              AppHelper.translate('no_objectives_added').toTitleCase() ?? 'No objectives added yet.',
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                              ),
+                          ),
+
+                          StaggeredGridTile.fit(
+                            crossAxisCellCount: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppHelper.translate('subject').toSentenceCase(),
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 8),
+                                SizedBox(
+                                  height: 40,
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      children: controller.subjects.map((subject) {
+                                        return Padding(
+                                          padding: const EdgeInsets.only(right: 8),
+                                          child: ChoiceChip(
+                                            showCheckmark: false,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(kBorderRadius),
+                                              side: BorderSide(
+                                                color: controller.selectedSubjectId.value == subject['id'] ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+                                              ),
+                                            ),
+                                            label: Text(
+                                              subject['title'] ?? 'Unknown Subject',
+                                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                color: controller.selectedSubjectId.value == subject['id'] ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                              ),
+                                            ),
+                                            selected: controller.selectedSubjectId.value == subject['id'],
+                                            onSelected: (selected) {
+                                              if (selected) {
+                                                controller.selectedSubjectId.value = subject['id'];
+                                              } else {
+                                                controller.selectedSubjectId.value = '';
+                                              }
+                                            },
+                                            selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+                                            backgroundColor: Theme.of(context).cardColor,
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: controller.isLoading.value ? null : controller.addObjective,
-                              icon: const Icon(Icons.add),
-                              label: Text(AppHelper.translate('add_objective').toTitleCase() ?? 'Add Objective'),
+                          ),
+                          StaggeredGridTile.fit(
+                            crossAxisCellCount: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppHelper.translate('assigned_classes').toSentenceCase(),
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 8),
+                                SizedBox(
+                                  height: 40,
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      children: controller.classes.map((c) {
+                                        return Padding(
+                                          padding: const EdgeInsets.only(right: 8),
+                                          child: ChoiceChip(
+                                            showCheckmark: false,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(kBorderRadius),
+                                              side: BorderSide(
+                                                color: controller.selectedClassIds.contains(c['id']) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+                                              ),
+                                            ),
+                                            label: Text(
+                                              c['name'] ?? 'Unknown Class',
+                                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                color: controller.selectedClassIds.contains(c['id']) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                              ),
+                                            ),
+                                            selected: controller.selectedClassIds.contains(c['id']),
+                                            onSelected: (selected) {
+                                              if (selected) {
+                                                controller.selectedClassIds.add(c['id']);
+                                              } else {
+                                                controller.selectedClassIds.remove(c['id']);
+                                              }
+                                            },
+                                            selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+                                            backgroundColor: Theme.of(context).cardColor,
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          StaggeredGridTile.fit(
+                            crossAxisCellCount: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppHelper.translate('objectives').toTitleCase(),
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: kSpacing),
+                                Obx(
+                                  () => Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      for (int i = 0; i < controller.objectives.length; i++) ...[
+                                        FormBuilderTextField(
+                                          name: 'objective_$i',
+                                          initialValue: controller.objectives[i],
+                                          onChanged: (value) => controller.objectives[i] = value ?? '',
+                                          decoration: AppDecoration.customInputDecoration(
+                                            context,
+                                            labelText: '${AppHelper.translate('objective').toSentenceCase()} ${i + 1}',
+                                            hintText: AppHelper.translate('enter_learning_objective').toTitleCase(),
+                                          ),
+                                          style: AppDecoration.inputTextStyle(context),
+                                        ),
+                                        const SizedBox(height: kSpacing),
+                                      ],
+                                      if (controller.objectives.isEmpty)
+                                        Text(
+                                          AppHelper.translate('no_objectives_added').toTitleCase(),
+                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                          ),
+                                        ),
+                                      DynamicButton(
+                                        isLoading: false,
+                                        onTap: controller.addObjective,
+                                        builder: (isHovered) => Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Remix.add_line, color: Colors.white),
+                                            SizedBox(width: 5),
+                                            Text(
+                                              AppHelper.translate('add_objective').toTitleCase(),
+                                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        backgroundColor: Theme.of(context).primaryColor,
+                                        hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                                        padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          StaggeredGridTile.fit(
+                            crossAxisCellCount: 2,
+                            child: Align(
+                              alignment: Alignment.topRight,
+                              child: DynamicButton(
+                                isLoading: controller.isLoading.value,
+                                onTap: () => controller.saveData(context),
+                                builder: (isHovered) => Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(EvaIcons.paperPlaneOutline, color: Colors.white),
+                                    SizedBox(width: 5),
+                                    Text(
+                                      AppHelper.translate(widget.studyProgramId == null ? 'add_study_program' : 'update_study_program').toTitleCase(),
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                backgroundColor: Theme.of(context).primaryColor,
+                                hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                                padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: kSpacing),
-                    ElevatedButton(
-                      onPressed: controller.isLoading.value ? null : () => controller.saveData(context),
-                      child: Text(AppHelper.translate(studyProgramId == null ? 'add_study_program' : 'update_study_program').toTitleCase()),
-                    ),
-                  ],
+                  ),
                 ),
               ),
       ),
     );
   }
+
+  Widget _buildImageField(StudyProgramFormController controller) => Center(
+    child: ImageFieldWidget(
+      imageUrl: controller.imageUrl.value,
+      fileImage: controller.imageFile.value,
+      width: 100,
+      height: 100,
+      borderRadius: 100,
+      onTap: () => AppModal.show(
+        context: context,
+        builder: (ctx) => ImagePickerSheet(
+          cameraTap: () async {
+            Navigator.pop(ctx);
+            var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
+            if (getImage == null) return;
+            controller.imageFile.value = getImage;
+          },
+          galleryTap: () async {
+            Navigator.pop(ctx);
+            var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
+            if (getImage == null) return;
+            controller.imageFile.value = getImage;
+          },
+        ),
+        alignment: Alignment.bottomCenter,
+      ),
+    ),
+  );
 }

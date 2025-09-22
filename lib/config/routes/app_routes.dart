@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/features/backend/academy_management/academy_management_screen.dart';
 import 'package:skulhub/features/backend/classroom/views/classroom_screen.dart';
-import 'package:skulhub/features/backend/content_management/content_management_screen.dart';
+import 'package:skulhub/features/backend/content_management/views/content_management_screen.dart';
 import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/features/backend/event/views/event_screen.dart';
@@ -14,7 +14,7 @@ import 'package:skulhub/features/backend/fronted_management/views/frontend_manag
 import 'package:skulhub/features/backend/learning_center/views/learning_center_detail_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_screen.dart';
 import 'package:skulhub/features/backend/learning_management/learning_management_screen.dart';
-import 'package:skulhub/features/backend/setting/setting_management_screen.dart';
+import 'package:skulhub/features/backend/setting/views/setting_management_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/features/login_screen.dart';
 import 'package:skulhub/shared_components/error_screen.dart';

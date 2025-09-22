@@ -33,6 +33,18 @@ class PostFormController extends GetxController {
     return date.difference(yearStart).inDays + 1;
   }
 
+  @override
+  void onReady() {
+    initData();
+    super.onReady();
+  }
+
+  Future<void> initData() async {
+    await fetchTopics();
+    await initValueEditForm();
+    firstLoading.value = false;
+  }
+
   Future<void> fetchTopics() async {
     try {
       QuerySnapshot query = await dbRefs.forumTopicRef.where('status', isEqualTo: 'active').get();
@@ -345,17 +357,5 @@ class PostFormController extends GetxController {
       {'reputation_points': FieldValue.increment(10)},
       SetOptions(merge: true),
     );
-  }
-
-  Future<void> initData() async {
-    await fetchTopics();
-    await initValueEditForm();
-    firstLoading.value = false;
-  }
-
-  @override
-  void onReady() {
-    initData();
-    super.onReady();
   }
 }

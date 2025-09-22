@@ -2,18 +2,21 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:skulhub/models/study_program.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:flutter_form_builder/flutter_form_builder.dart';
 
 class StudyProgramFormController extends GetxController {
   final FirestoreReferences firestoreRefs = FirestoreReferences.instance;
   final String? spId;
   final RxBool isLoading = false.obs;
   final RxBool firstLoading = true.obs;
+  final GlobalKey<FormBuilderState> formKey = GlobalKey<FormBuilderState>();
 
   // Form fields
   final TextEditingController titleController = TextEditingController();
@@ -23,6 +26,8 @@ class StudyProgramFormController extends GetxController {
   final RxList<String> objectives = <String>[].obs;
   final RxList<String> selectedClassIds = <String>[].obs;
   final RxString selectedSubjectId = ''.obs;
+  final RxString imageUrl = ''.obs;
+  final Rxn<XFile> imageFile = Rxn<XFile>();
 
   // Stored StudyProgram data for edits
   Timestamp? existingCreatedAt;
@@ -74,9 +79,8 @@ class StudyProgramFormController extends GetxController {
       subjects.assignAll(
         snapshot.docs.map((doc) {
           final data = doc.data() as Map<String, dynamic>? ?? {};
-          // Try 'name' first, then 'title', for subject field
           final subjectName = data['name'] as String? ?? data['title'] as String? ?? 'Unknown Subject';
-          print('Subject doc ${doc.id}: $data'); // Debug log
+          print('Subject doc ${doc.id}: $data');
           return {
             'id': doc.id,
             'title': subjectName,
@@ -100,6 +104,7 @@ class StudyProgramFormController extends GetxController {
         titleController.text = studyProgram.name;
         academicYearController.text = studyProgram.academicYear;
         syllabusUrlController.text = studyProgram.syllabusUrl ?? '';
+        imageUrl.value = studyProgram.image ?? '';
         objectives.assignAll(studyProgram.objectives);
         selectedClassIds.assignAll(studyProgram.assignedClassIds);
         selectedSubjectId.value = studyProgram.subjectId;
@@ -126,14 +131,33 @@ class StudyProgramFormController extends GetxController {
     return await taskSnapshot.ref.getDownloadURL();
   }
 
+  Future<String?> uploadImage() async {
+    if (imageFile.value == null) return imageUrl.value.isNotEmpty ? imageUrl.value : null;
+    final fileName = DateTime.now().millisecondsSinceEpoch.toString();
+    final extension = '.jpg';
+    final path = 'study_program/${spId ?? firestoreRefs.studyProgramRef.doc().id}/$fileName$extension';
+    final taskSnapshot = await StorageService.uploadFile(file: imageFile.value!, path: path, contentType: 'image/jpeg');
+    if (taskSnapshot == null) {
+      print('Error uploading image');
+      return null;
+    }
+    return await taskSnapshot.ref.getDownloadURL();
+  }
+
   Future<void> saveData(BuildContext context) async {
-    if (titleController.text.isEmpty || academicYearController.text.isEmpty || selectedSubjectId.value.isEmpty) {
-      AppSnackbar.error(context, AppHelper.translate('required_fields_missing'));
+    if (isLoading.value) return;
+    if (!formKey.currentState!.validate()) {
+      AppSnackbar.error(context, AppHelper.translate('fill_required_field'));
+      return;
+    }
+    if (selectedSubjectId.value.isEmpty) {
+      AppSnackbar.error(context, AppHelper.translate('subject_required'));
       return;
     }
     isLoading.value = true;
     try {
       final syllabusUrl = await uploadSyllabus();
+      final imageUrl = await uploadImage();
       final now = Timestamp.now();
       final studyProgram = StudyProgram(
         id: spId ?? firestoreRefs.studyProgramRef.doc().id,
@@ -142,6 +166,7 @@ class StudyProgramFormController extends GetxController {
         name: titleController.text,
         academicYear: academicYearController.text,
         syllabusUrl: syllabusUrl,
+        image: imageUrl,
         objectives: objectives,
         assignedClassIds: selectedClassIds,
         createdAt: spId == null ? now : existingCreatedAt ?? now,
@@ -172,17 +197,19 @@ class StudyProgramFormController extends GetxController {
     academicYearController.clear();
     syllabusUrlController.clear();
     syllabusFile.value = null;
+    imageUrl.value = '';
+    imageFile.value = null;
     objectives.clear();
     selectedClassIds.clear();
     selectedSubjectId.value = '';
     existingCreatedAt = null;
   }
 
-  @override
-  void onClose() {
-    titleController.dispose();
-    academicYearController.dispose();
-    syllabusUrlController.dispose();
-    super.onClose();
-  }
+  // @override
+  // void onClose() {
+  //   titleController.dispose();
+  //   academicYearController.dispose();
+  //   syllabusUrlController.dispose();
+  //   super.onClose();
+  // }
 }

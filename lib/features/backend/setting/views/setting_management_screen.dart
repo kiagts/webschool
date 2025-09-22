@@ -3,33 +3,36 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/features/backend/question/views/question_list_screen.dart';
+import 'package:skulhub/features/backend/setting/views/general_setting_screen.dart';
+import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
-class ContentManagementScreen extends StatefulWidget {
-  const ContentManagementScreen({super.key});
+class SettingManagementScreen extends StatefulWidget {
+  const SettingManagementScreen({super.key});
 
   @override
-  State<ContentManagementScreen> createState() => _ContentManagementScreenState();
+  State<SettingManagementScreen> createState() => _SettingManagementScreenState();
 }
 
-class _ContentManagementScreenState extends State<ContentManagementScreen> with SingleTickerProviderStateMixin {
+class _SettingManagementScreenState extends State<SettingManagementScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   ScrollController? _scrollController;
   final List<String> _tabKeys = [
-    'event',
-    'noticeboard',
-    'gallery',
+    'general_setting',
+    // 'api_setting',
+    // 'payment_setting',
   ];
   final RxInt _activeTabIndex = 0.obs; // GetX reactive variable for active tab
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 1, vsync: this);
     _tabController.addListener(_handleTabChange);
   }
 
@@ -128,9 +131,9 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
                       children: [
                         Icon(
                           {
-                            'event': EvaIcons.calendarOutline,
-                            'noticeboard': EvaIcons.fileTextOutline,
-                            'gallery': EvaIcons.imageOutline,
+                            'general_setting': EvaIcons.settingsOutline,
+                            'api_setting': EvaIcons.code,
+                            'payment_setting': EvaIcons.creditCardOutline,
                           }[key]!,
                           size: 18,
                         ),
@@ -149,9 +152,9 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
             physics: NeverScrollableScrollPhysics(),
             controller: _tabController,
             children: [
-              Container(),
-              NoticeboardScreen(),
-              GalleryScreen(),
+              GeneralSettingScreen(),
+              // QuestionListScreen(),
+              // PaymentSettingScreen(),
             ],
           ),
         ),
@@ -186,9 +189,9 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
                           final key = entry.value;
                           final label = AppHelper.translate(key).toTitleCase();
                           final icon = {
-                            'event': EvaIcons.calendarOutline,
-                            'noticeboard': EvaIcons.fileTextOutline,
-                            'gallery': EvaIcons.imageOutline,
+                            'general_setting': EvaIcons.settingsOutline,
+                            'api_setting': EvaIcons.code,
+                            'payment_setting': EvaIcons.creditCardOutline,
                           }[key]!;
                           final isSelected = _activeTabIndex.value == index;
                           return InkWell(
@@ -240,9 +243,9 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
                       physics: NeverScrollableScrollPhysics(),
                       controller: _tabController,
                       children: [
-                        Container(),
-                        NoticeboardScreen(),
-                        GalleryScreen(),
+                        GeneralSettingScreen(),
+                        // QuestionListScreen(),
+                        // PaymentSettingScreen(),
                       ],
                     ),
                   ),
@@ -256,31 +259,14 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
   }
 }
 
-class NoticeboardScreen extends StatelessWidget {
-  const NoticeboardScreen({super.key});
+class PaymentSettingScreen extends StatelessWidget {
+  const PaymentSettingScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Text(
-        AppHelper.translate('noticeboard').toTitleCase(),
-        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-      ),
-    );
-  }
-}
-
-class GalleryScreen extends StatelessWidget {
-  const GalleryScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Text(
-        AppHelper.translate('gallery').toTitleCase(),
+        AppHelper.translate('payment_setting').toTitleCase(),
         style: Theme.of(context).textTheme.headlineSmall?.copyWith(
           fontWeight: FontWeight.w600,
           color: Theme.of(context).colorScheme.onSurface,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
@@ -9,28 +11,33 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
-class HomePageSettingController extends GetxController {
+class FeaturePageSettingController extends GetxController {
   final BuildContext context;
-  HomePageSettingController({required this.context});
+  FeaturePageSettingController({required this.context});
 
   final formKey = GlobalKey<FormBuilderState>();
   final isLoading = true.obs;
   final isSaving = false.obs;
 
-  final titleController = TextEditingController();
-  final subtitleController = TextEditingController();
-  final subtitle2Controller = TextEditingController();
-  final bannerImageController = TextEditingController();
-  final bannerImage = Rxn<XFile>();
-  final dbRefs = Get.find<FirestoreReferences>();
-
-  final featureBlocks = <Map<String, dynamic>>[].obs;
-  final List<TextEditingController> featureTitleControllers = [];
-  final List<TextEditingController> featureDescriptionControllers = [];
-  final List<TextEditingController> featureImageControllers = [];
-  final List<Rx<XFile?>> featureImages = [Rxn<XFile>(), Rxn<XFile>(), Rxn<XFile>()];
+  final mainFeatureTitleController = TextEditingController(text: 'Feature');
+  final mainFeatureSubtitleController = TextEditingController(text: 'Hardware . Software . We Care');
+  final mainFeatureDescriptionController = TextEditingController();
+  final teamExperienceTextController = TextEditingController();
+  final headerImageController = TextEditingController();
+  final teamExperienceImageController = TextEditingController();
+  final technologyBeliefs = <Map<String, dynamic>>[].obs;
+  final List<TextEditingController> beliefTitleControllers = [];
+  final List<TextEditingController> beliefSubtitleControllers = [];
+  final List<TextEditingController> beliefDescriptionControllers = [];
+  final List<TextEditingController> beliefImageControllers = [];
+  final List<Rx<XFile?>> beliefImages = [];
+  final List<Rx<Color>> beliefColors = [];
+  final Rx<XFile?> headerImage = Rxn<XFile>();
+  final Rx<XFile?> teamExperienceImage = Rxn<XFile>();
 
   final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
+  final dbRefs = Get.find<FirestoreReferences>();
+  StreamSubscription? _settingSubscription;
 
   @override
   void onReady() {
@@ -39,44 +46,121 @@ class HomePageSettingController extends GetxController {
   }
 
   void _loadDataFromSchoolSetting() {
-    final settings = schoolSettingController.homePageSettings.value;
+    final settings = schoolSettingController.featurePageSettings.value;
     if (settings != null) {
-      titleController.text = settings['banner_title'] ?? '';
-      subtitleController.text = settings['banner_subtitle'] ?? '';
-      subtitle2Controller.text = settings['banner_subtitle2'] ?? '';
-      bannerImageController.text = settings['banner_image'] ?? '';
+      mainFeatureTitleController.text = settings['main_feature_title'] ?? 'Feature';
+      mainFeatureSubtitleController.text = settings['main_feature_subtitle'] ?? 'Hardware . Software . We Care';
+      mainFeatureDescriptionController.text = settings['main_feature_description'] ?? '';
+      teamExperienceTextController.text = settings['team_experience_text'] ?? '';
+      headerImageController.text = settings['header_image'] ?? '';
+      teamExperienceImageController.text = settings['team_experience_image'] ?? '';
 
-      if (settings['feature_blocks'] != null) {
-        featureBlocks.value = (List<Map<String, dynamic>>.from(settings['feature_blocks'])).take(3).toList();
-        featureBlocks.sort((a, b) => (a['order'] as int).compareTo(b['order'] as int));
-        featureBlocks.asMap().forEach((i, block) {
-          while (featureTitleControllers.length <= i) {
-            featureTitleControllers.add(TextEditingController());
-            featureDescriptionControllers.add(TextEditingController());
-            featureImageControllers.add(TextEditingController());
+      if (settings['technology_beliefs'] != null) {
+        technologyBeliefs.value = List<Map<String, dynamic>>.from(settings['technology_beliefs']);
+        technologyBeliefs.sort((a, b) => (a['id'] as String).compareTo(b['id'] as String));
+        technologyBeliefs.asMap().forEach((i, belief) {
+          while (beliefTitleControllers.length <= i) {
+            beliefTitleControllers.add(TextEditingController());
+            beliefSubtitleControllers.add(TextEditingController());
+            beliefDescriptionControllers.add(TextEditingController());
+            beliefImageControllers.add(TextEditingController());
+            beliefImages.add(Rxn<XFile>());
+            beliefColors.add(Rx<Color>(Colors.blue));
           }
-          featureTitleControllers[i].text = block['title'] ?? '';
-          featureDescriptionControllers[i].text = block['description'] ?? '';
-          featureImageControllers[i].text = block['image'] ?? '';
+          beliefTitleControllers[i].text = belief['title'] ?? '';
+          beliefSubtitleControllers[i].text = belief['subtitle'] ?? '';
+          beliefDescriptionControllers[i].text = belief['description'] ?? '';
+          beliefImageControllers[i].text = belief['image'] ?? '';
+          beliefColors[i].value = Color(belief['color'] ?? Colors.blue.value);
         });
+      } else {
+        technologyBeliefs.value = [
+          {
+            'id': '1',
+            'title': 'Biometric',
+            'subtitle': 'Abensi Kehadiran',
+            'description': 'Default biometric belief description',
+            'image': '',
+            'color': Colors.blue.value,
+          },
+        ];
+        beliefTitleControllers.add(TextEditingController(text: 'Biometric'));
+        beliefSubtitleControllers.add(TextEditingController(text: 'Abensi Kehadiran'));
+        beliefDescriptionControllers.add(TextEditingController(text: 'Default biometric belief description'));
+        beliefImageControllers.add(TextEditingController());
+        beliefImages.add(Rxn<XFile>());
+        beliefColors.add(Rx<Color>(Colors.blue));
       }
+    } else {
+      _settingSubscription?.cancel();
+      _settingSubscription = schoolSettingController.featurePageSettings.listen((newSetting) {
+        if (newSetting == null) return;
+        mainFeatureTitleController.text = newSetting['main_feature_title'] ?? 'Feature';
+        mainFeatureSubtitleController.text = newSetting['main_feature_subtitle'] ?? 'Hardware . Software . We Care';
+        mainFeatureDescriptionController.text = newSetting['main_feature_description'] ?? '';
+        teamExperienceTextController.text = newSetting['team_experience_text'] ?? '';
+        headerImageController.text = newSetting['header_image'] ?? '';
+        teamExperienceImageController.text = newSetting['team_experience_image'] ?? '';
+
+        if (newSetting['technology_beliefs'] != null) {
+          technologyBeliefs.value = List<Map<String, dynamic>>.from(newSetting['technology_beliefs']);
+          technologyBeliefs.sort((a, b) => (a['id'] as String).compareTo(b['id'] as String));
+          technologyBeliefs.asMap().forEach((i, belief) {
+            while (beliefTitleControllers.length <= i) {
+              beliefTitleControllers.add(TextEditingController());
+              beliefSubtitleControllers.add(TextEditingController());
+              beliefDescriptionControllers.add(TextEditingController());
+              beliefImageControllers.add(TextEditingController());
+              beliefImages.add(Rxn<XFile>());
+              beliefColors.add(Rx<Color>(Colors.blue));
+            }
+            beliefTitleControllers[i].text = belief['title'] ?? '';
+            beliefSubtitleControllers[i].text = belief['subtitle'] ?? '';
+            beliefDescriptionControllers[i].text = belief['description'] ?? '';
+            beliefImageControllers[i].text = belief['image'] ?? '';
+            beliefColors[i].value = Color(belief['color'] ?? Colors.blue.value);
+          });
+        }
+      });
     }
     isLoading.value = false;
   }
 
-  void addFeatureBlock() {
-    if (featureBlocks.length >= 3) return;
-    featureBlocks.add({
-      'id': '${featureBlocks.length + 1}',
-      'title': 'Feature ${featureBlocks.length + 1}',
-      'description': 'Default description ${featureBlocks.length + 1}',
-      'order': featureBlocks.length + 1,
+  void addTechnologyBelief() {
+    if (technologyBeliefs.length >= 3) return;
+    final newId = (technologyBeliefs.length + 1).toString();
+    technologyBeliefs.add({
+      'id': newId,
+      'title': 'Belief $newId',
+      'subtitle': 'Default subtitle $newId',
+      'description': 'Default description $newId',
       'image': '',
+      'color': Colors.blue.value,
     });
-    featureTitleControllers.add(TextEditingController(text: 'Feature ${featureBlocks.length}'));
-    featureDescriptionControllers.add(TextEditingController(text: 'Default description ${featureBlocks.length}'));
-    featureImageControllers.add(TextEditingController());
-    featureImages.add(Rxn<XFile>());
+    beliefTitleControllers.add(TextEditingController(text: 'Belief $newId'));
+    beliefSubtitleControllers.add(TextEditingController(text: 'Default subtitle $newId'));
+    beliefDescriptionControllers.add(TextEditingController(text: 'Default description $newId'));
+    beliefImageControllers.add(TextEditingController());
+    beliefImages.add(Rxn<XFile>());
+    beliefColors.add(Rx<Color>(Colors.blue));
+  }
+
+  void removeTechnologyBelief(int index) {
+    if (technologyBeliefs.length <= 1) {
+      AppSnackbar.error(context, AppHelper.translate('at_least_one_belief_required'));
+      return;
+    }
+    technologyBeliefs.removeAt(index);
+    beliefTitleControllers[index].dispose();
+    beliefSubtitleControllers[index].dispose();
+    beliefDescriptionControllers[index].dispose();
+    beliefImageControllers[index].dispose();
+    beliefTitleControllers.removeAt(index);
+    beliefSubtitleControllers.removeAt(index);
+    beliefDescriptionControllers.removeAt(index);
+    beliefImageControllers.removeAt(index);
+    beliefImages.removeAt(index);
+    beliefColors.removeAt(index);
   }
 
   Future<void> save({required BuildContext context}) async {
@@ -85,43 +169,53 @@ class HomePageSettingController extends GetxController {
 
     isSaving.value = true;
     try {
-      String bannerImageUrl = bannerImageController.text;
-      if (bannerImage.value != null) {
-        bannerImageUrl = await _uploadImage(bannerImage.value!, 'banner');
+      String headerImageUrl = headerImageController.text;
+      if (headerImage.value != null) {
+        headerImageUrl = await _uploadImage(headerImage.value!, 'header');
       }
 
-      for (int i = 0; i < featureBlocks.length; i++) {
-        featureBlocks[i]['title'] = featureTitleControllers[i].text;
-        featureBlocks[i]['description'] = featureDescriptionControllers[i].text;
-        if (featureImages[i].value != null) {
-          featureBlocks[i]['image'] = await _uploadImage(featureImages[i].value!, 'feature_$i');
+      String teamExperienceImageUrl = teamExperienceImageController.text;
+      if (teamExperienceImage.value != null) {
+        teamExperienceImageUrl = await _uploadImage(teamExperienceImage.value!, 'team_experience');
+      }
+
+      for (int i = 0; i < technologyBeliefs.length; i++) {
+        technologyBeliefs[i]['title'] = beliefTitleControllers[i].text;
+        technologyBeliefs[i]['subtitle'] = beliefSubtitleControllers[i].text;
+        technologyBeliefs[i]['description'] = beliefDescriptionControllers[i].text;
+        if (beliefImages[i].value != null) {
+          technologyBeliefs[i]['image'] = await _uploadImage(beliefImages[i].value!, 'belief_$i');
         } else {
-          featureBlocks[i]['image'] = featureImageControllers[i].text;
+          technologyBeliefs[i]['image'] = beliefImageControllers[i].text;
         }
+        technologyBeliefs[i]['color'] = beliefColors[i].value.value;
       }
 
       final settings = {
-        'banner_title': titleController.text,
-        'banner_subtitle': subtitleController.text,
-        'banner_subtitle2': subtitle2Controller.text,
-        'banner_image': bannerImageUrl,
-        'feature_blocks': featureBlocks
+        'main_feature_title': mainFeatureTitleController.text,
+        'main_feature_subtitle': mainFeatureSubtitleController.text,
+        'main_feature_description': mainFeatureDescriptionController.text,
+        'header_image': headerImageUrl,
+        'team_experience_text': teamExperienceTextController.text,
+        'team_experience_image': teamExperienceImageUrl,
+        'technology_beliefs': technologyBeliefs
             .map(
-              (block) => {
-                'id': block['id'],
-                'title': block['title'],
-                'description': block['description'],
-                'order': block['order'],
-                'image': block['image'],
-              },
-            )
+              (belief) => {
+            'id': belief['id'],
+            'title': belief['title'],
+            'subtitle': belief['subtitle'],
+            'description': belief['description'],
+            'image': belief['image'],
+            'color': belief['color'],
+          },
+        )
             .toList(),
       };
 
       await dbRefs.frontendSettingsRef.doc('feature_page').set(settings, SetOptions(merge: true));
       AppSnackbar.success(context, AppHelper.translate('settings_saved'));
     } catch (e) {
-      debugPrint('Error saving home page settings: $e');
+      debugPrint('Error saving feature page settings: $e');
       AppSnackbar.error(context, AppHelper.translate('error_saving_settings'));
     } finally {
       isSaving.value = false;
@@ -137,19 +231,25 @@ class HomePageSettingController extends GetxController {
 
   @override
   void onClose() {
-    titleController.dispose();
-    subtitleController.dispose();
-    subtitle2Controller.dispose();
-    bannerImageController.dispose();
-    for (var controller in featureTitleControllers) {
-      controller.dispose();
-    }
-    for (var controller in featureDescriptionControllers) {
-      controller.dispose();
-    }
-    for (var controller in featureImageControllers) {
-      controller.dispose();
-    }
+    _settingSubscription?.cancel();
+    // mainFeatureTitleController.dispose();
+    // mainFeatureSubtitleController.dispose();
+    // mainFeatureDescriptionController.dispose();
+    // teamExperienceTextController.dispose();
+    // headerImageController.dispose();
+    // teamExperienceImageController.dispose();
+    // for (var controller in beliefTitleControllers) {
+    //   controller.dispose();
+    // }
+    // for (var controller in beliefSubtitleControllers) {
+    //   controller.dispose();
+    // }
+    // for (var controller in beliefDescriptionControllers) {
+    //   controller.dispose();
+    // }
+    // for (var controller in beliefImageControllers) {
+    //   controller.dispose();
+    // }
     super.onClose();
   }
 }

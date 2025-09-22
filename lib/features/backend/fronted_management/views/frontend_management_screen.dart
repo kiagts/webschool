@@ -3,6 +3,10 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/features/backend/fronted_management/views/about_setting_screen.dart';
+import 'package:skulhub/features/backend/fronted_management/views/contact_setting_screen.dart';
+import 'package:skulhub/features/backend/fronted_management/views/feature_setting_screen.dart';
+import 'package:skulhub/features/backend/fronted_management/views/home_setting_screen.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -151,10 +155,10 @@ class _FrontendManagementScreenState extends State<FrontendManagementScreen> wit
             physics: NeverScrollableScrollPhysics(),
             controller: _tabController,
             children: [
-              HomePageScreen(),
-              FeaturePageScreen(),
-              AboutPageScreen(),
-              ContactPageScreen(),
+              HomeSettingScreen(),
+              FeatureSettingScreen(),
+              AboutSettingScreen(),
+              ContactSettingScreen(),
             ],
           ),
         ),
@@ -244,10 +248,10 @@ class _FrontendManagementScreenState extends State<FrontendManagementScreen> wit
                       physics: NeverScrollableScrollPhysics(),
                       controller: _tabController,
                       children: [
-                        HomePageScreen(),
-                        FeaturePageScreen(),
-                        AboutPageScreen(),
-                        ContactPageScreen(),
+                        HomeSettingScreen(),
+                        FeatureSettingScreen(),
+                        AboutSettingScreen(),
+                        ContactSettingScreen(),
                       ],
                     ),
                   ),
@@ -257,74 +261,6 @@ class _FrontendManagementScreenState extends State<FrontendManagementScreen> wit
           ),
         ),
       ],
-    );
-  }
-}
-
-class HomePageScreen extends StatelessWidget {
-  const HomePageScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Text(
-        AppHelper.translate('home_page').toTitleCase(),
-        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-      ),
-    );
-  }
-}
-
-class FeaturePageScreen extends StatelessWidget {
-  const FeaturePageScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Text(
-        AppHelper.translate('feature_page').toTitleCase(),
-        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-      ),
-    );
-  }
-}
-
-class AboutPageScreen extends StatelessWidget {
-  const AboutPageScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Text(
-        AppHelper.translate('about_page').toTitleCase(),
-        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-      ),
-    );
-  }
-}
-
-class ContactPageScreen extends StatelessWidget {
-  const ContactPageScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Text(
-        AppHelper.translate('contact_page').toTitleCase(),
-        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-      ),
     );
   }
 }

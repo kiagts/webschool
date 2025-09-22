@@ -317,13 +317,13 @@ class _UserFormScreenState extends State<UserFormScreen> {
         context: context,
         builder: (ctx) => ImagePickerSheet(
           cameraTap: () async {
-            Navigator.pop(context);
+            Navigator.pop(ctx);
             var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
             if (getImage == null) return;
             userFormController.fileImage.value = getImage;
           },
           galleryTap: () async {
-            Navigator.pop(context);
+            Navigator.pop(ctx);
             var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
             if (getImage == null) return;
             userFormController.fileImage.value = getImage;

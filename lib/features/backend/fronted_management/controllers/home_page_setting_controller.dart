@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
@@ -31,6 +33,7 @@ class HomePageSettingController extends GetxController {
   final List<Rx<XFile?>> featureImages = [Rxn<XFile>(), Rxn<XFile>(), Rxn<XFile>()];
 
   final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
+  StreamSubscription? _settingSubscription;
 
   @override
   void onReady() {
@@ -60,6 +63,30 @@ class HomePageSettingController extends GetxController {
           featureImageControllers[i].text = block['image'] ?? '';
         });
       }
+    } else {
+      _settingSubscription?.cancel();
+      _settingSubscription = schoolSettingController.homePageSettings.listen((newSetting) {
+        if (newSetting == null) return;
+        titleController.text = newSetting['banner_title'] ?? '';
+        subtitleController.text = newSetting['banner_subtitle'] ?? '';
+        subtitle2Controller.text = newSetting['banner_subtitle2'] ?? '';
+        bannerImageController.text = newSetting['banner_image'] ?? '';
+
+        if (newSetting['feature_blocks'] != null) {
+          featureBlocks.value = (List<Map<String, dynamic>>.from(newSetting['feature_blocks'])).take(3).toList();
+          featureBlocks.sort((a, b) => (a['order'] as int).compareTo(b['order'] as int));
+          featureBlocks.asMap().forEach((i, block) {
+            while (featureTitleControllers.length <= i) {
+              featureTitleControllers.add(TextEditingController());
+              featureDescriptionControllers.add(TextEditingController());
+              featureImageControllers.add(TextEditingController());
+            }
+            featureTitleControllers[i].text = block['title'] ?? '';
+            featureDescriptionControllers[i].text = block['description'] ?? '';
+            featureImageControllers[i].text = block['image'] ?? '';
+          });
+        }
+      });
     }
     isLoading.value = false;
   }
@@ -137,19 +164,23 @@ class HomePageSettingController extends GetxController {
 
   @override
   void onClose() {
-    titleController.dispose();
-    subtitleController.dispose();
-    subtitle2Controller.dispose();
-    bannerImageController.dispose();
-    for (var controller in featureTitleControllers) {
-      controller.dispose();
-    }
-    for (var controller in featureDescriptionControllers) {
-      controller.dispose();
-    }
-    for (var controller in featureImageControllers) {
-      controller.dispose();
-    }
+    _settingSubscription?.cancel();
+    // WidgetsBinding.instance.addPostFrameCallback((_) {
+    //   titleController.dispose();
+    //   subtitleController.dispose();
+    //   subtitle2Controller.dispose();
+    //   bannerImageController.dispose();
+    //   for (var controller in featureTitleControllers) {
+    //     controller.dispose();
+    //   }
+    //   for (var controller in featureDescriptionControllers) {
+    //     controller.dispose();
+    //   }
+    //   for (var controller in featureImageControllers) {
+    //     controller.dispose();
+    //   }
+    // });
+
     super.onClose();
   }
 }

@@ -171,16 +171,16 @@ class _LearningCenterFormScreenState extends State<LearningCenterFormScreen> {
         context: context,
         builder: (ctx) => ImagePickerSheet(
           cameraTap: () async {
-            Navigator.pop(context);
             var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
             if (getImage == null) return;
             controller.fileImage.value = getImage;
+            Navigator.pop(ctx);
           },
           galleryTap: () async {
-            Navigator.pop(context);
             var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
             if (getImage == null) return;
             controller.fileImage.value = getImage;
+            Navigator.pop(ctx);
           },
         ),
         alignment: Alignment.bottomCenter,

@@ -235,7 +235,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                               fileImage: fileImage.value,
                               onTap: () => showModalBottomSheet(
                                 context: context,
-                                builder: (context) => Container(
+                                builder: (ctx) => Container(
                                   padding: const EdgeInsets.all(16),
                                   decoration: BoxDecoration(
                                     color: Theme.of(context).cardColor,
@@ -257,7 +257,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                                           ),
                                         ),
                                         onTap: () async {
-                                          Navigator.pop(context);
+                                          Navigator.pop(ctx);
                                           var getImage = await StorageService.getImage(
                                             source: ImageSource.camera,
                                             context: context,
@@ -280,7 +280,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                                           ),
                                         ),
                                         onTap: () async {
-                                          Navigator.pop(context);
+                                          Navigator.pop(ctx);
                                           var getImage = await StorageService.getImage(
                                             source: ImageSource.gallery,
                                             context: context,

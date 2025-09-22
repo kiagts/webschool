@@ -1,8 +1,10 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -14,6 +16,7 @@ class AboutPageSettingController extends GetxController {
   final formKey = GlobalKey<FormBuilderState>();
   final isLoading = true.obs;
   final isSaving = false.obs;
+  final dbRefs = Get.find<FirestoreReferences>();
 
   final mainAboutTitleController = TextEditingController(text: 'About');
   final mainAboutSubtitleController = TextEditingController(text: 'Hardware . Software . We Care');
@@ -136,8 +139,7 @@ class AboutPageSettingController extends GetxController {
         'team_experience_image': teamExperienceImageUrl,
       };
 
-      await schoolSettingController.updateAboutPageSettings(settings);
-      await dbRefs.frontendSettingsRef.doc('feature_page').set(settings, SetOptions(merge: true));
+      await dbRefs.frontendSettingsRef.doc('about_page').set(settings, SetOptions(merge: true));
       AppSnackbar.success(context, AppHelper.translate('settings_saved'));
     } catch (e) {
       debugPrint('Error saving about page settings: $e');
@@ -156,16 +158,16 @@ class AboutPageSettingController extends GetxController {
 
   @override
   void onClose() {
-    mainAboutTitleController.dispose();
-    mainAboutSubtitleController.dispose();
-    mainAboutDescriptionController.dispose();
-    teamExperienceTextController.dispose();
-    headerImageController.dispose();
-    teamExperienceImageController.dispose();
-    for (var controller in aboutItemTitleControllers) controller.dispose();
-    for (var controller in aboutItemSubtitleControllers) controller.dispose();
-    for (var controller in aboutItemDescriptionControllers) controller.dispose();
-    for (var controller in aboutItemImageControllers) controller.dispose();
+    // mainAboutTitleController.dispose();
+    // mainAboutSubtitleController.dispose();
+    // mainAboutDescriptionController.dispose();
+    // teamExperienceTextController.dispose();
+    // headerImageController.dispose();
+    // teamExperienceImageController.dispose();
+    // for (var controller in aboutItemTitleControllers) controller.dispose();
+    // for (var controller in aboutItemSubtitleControllers) controller.dispose();
+    // for (var controller in aboutItemDescriptionControllers) controller.dispose();
+    // for (var controller in aboutItemImageControllers) controller.dispose();
     super.onClose();
   }
 }

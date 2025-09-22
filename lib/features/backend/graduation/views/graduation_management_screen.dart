@@ -515,7 +515,7 @@ class _RunningYearPickerDialog extends StatelessWidget {
                 height: 1,
                 color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
               ),
-              itemBuilder: (context, index) {
+              itemBuilder: (ctx, index) {
                 if (index == 0) {
                   final isSelected = selectedRunningYear.value == null;
                   return ListTile(
@@ -553,7 +553,7 @@ class _RunningYearPickerDialog extends StatelessWidget {
                     groupValue: selectedRunningYear.value,
                     onChanged: (value) {
                       onRunningYearSelected(value);
-                      Navigator.pop(context);
+                      Navigator.pop(ctx);
                     },
                   ),
                 );

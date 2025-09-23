@@ -666,7 +666,6 @@
   "failed_to_generate_csv": "Failed to generate CSV: {}",
   "bulk_import": "Bulk Import",
   "select_user_type": "Select User Type",
-  "classroom_required": "{}*",
   "upload_csv_file": "Upload CSV File",
   "import_preview": "Import Preview",
   "row_number": "{}",

@@ -7,9 +7,12 @@ import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:shimmer/shimmer.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/study_program/controllers/study_program_form_controller.dart';
+import 'package:skulhub/models/user/user_model.dart';
+import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/imaget_picker_sheet.dart';
@@ -18,6 +21,7 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
+import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 
 class StudyProgramFormScreen extends StatefulWidget {
@@ -34,7 +38,6 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
 
   @override
   void dispose() {
-    // TODO: implement dispose
     super.dispose();
     Get.delete<StudyProgramFormController>(tag: 'form_${widget.studyProgramId}');
   }
@@ -48,15 +51,6 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
             AppHelper.translate(widget.studyProgramId == null ? 'add_study_program' : 'edit_study_program').toTitleCase(),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
-          actions: widget.studyProgramId != null
-              ? [
-                  IconButton(
-                    icon: const Icon(Icons.book),
-                    onPressed: () => context.go('/curriculum/${widget.studyProgramId}'),
-                    tooltip: AppHelper.translate('manage_curriculum').toTitleCase(),
-                  ),
-                ]
-              : null,
         ),
         body: controller.firstLoading.value || !controller.firestoreRefs.isInitialized.value
             ? LoadingAnimationWidget()
@@ -98,25 +92,10 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                               ]),
                             ),
                           ),
+                          if (controller.userController.userData.value?.role == 'admin') StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildTeacherField(controller)),
+                          StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildRunningYearField(controller)),
                           StaggeredGridTile.fit(
-                            crossAxisCellCount: 2,
-                            child: FormBuilderTextField(
-                              name: 'academic_year',
-                              controller: controller.academicYearController,
-                              decoration: AppDecoration.customInputDecoration(
-                                context,
-                                labelText: '${AppHelper.translate('academic_year').toTitleCase()}*',
-                                hintText: AppHelper.translate('enter_academic_year').toTitleCase(),
-                                prefixIcon: Icon(Remix.calendar_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-                              ),
-                              style: AppDecoration.inputTextStyle(context),
-                              validator: FormBuilderValidators.compose([
-                                FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                              ]),
-                            ),
-                          ),
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 2,
+                            crossAxisCellCount: 1,
                             child: Row(
                               children: [
                                 Expanded(
@@ -146,109 +125,134 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                               ],
                             ),
                           ),
-
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 2,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  AppHelper.translate('subject').toSentenceCase(),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
-                                ),
-                                const SizedBox(height: 8),
-                                SizedBox(
-                                  height: 40,
-                                  child: SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: Row(
-                                      children: controller.subjects.map((subject) {
-                                        return Padding(
-                                          padding: const EdgeInsets.only(right: 8),
-                                          child: ChoiceChip(
-                                            showCheckmark: false,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(kBorderRadius),
-                                              side: BorderSide(
-                                                color: controller.selectedSubjectId.value == subject['id'] ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+                          if (controller.selectedTeacher.value != null)
+                            StaggeredGridTile.fit(
+                              crossAxisCellCount: 2,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    AppHelper.translate('subject').toSentenceCase(),
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  SizedBox(
+                                    height: 40,
+                                    child: SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: Obx(
+                                        () => controller.fetchingSubjects.value
+                                            ? _buildShimmerPlaceholder(context)
+                                            : controller.subjects.isEmpty
+                                            ? Text(
+                                                AppHelper.translate('no_subjects_associated').toSentenceCase(),
+                                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                                ),
+                                              )
+                                            : Row(
+                                                children: controller.subjects.map((subject) {
+                                                  return Padding(
+                                                    padding: const EdgeInsets.only(right: 8),
+                                                    child: ChoiceChip(
+                                                      showCheckmark: false,
+                                                      shape: RoundedRectangleBorder(
+                                                        borderRadius: BorderRadius.circular(kBorderRadius),
+                                                        side: BorderSide(
+                                                          color: controller.selectedSubject.value?.id == subject.id ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+                                                        ),
+                                                      ),
+                                                      label: Text(
+                                                        subject.name ?? 'Unknown Subject',
+                                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                          color: controller.selectedSubject.value?.id == subject.id ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                                        ),
+                                                      ),
+                                                      selected: controller.selectedSubject.value?.id == subject.id,
+                                                      onSelected: (selected) {
+                                                        if (selected) {
+                                                          controller.selectedSubject.value = subject;
+                                                          controller.loadClasses();
+                                                        } else {
+                                                          controller.selectedSubject.value = null;
+                                                          controller.classes.clear();
+                                                        }
+                                                      },
+                                                      selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+                                                      backgroundColor: Theme.of(context).cardColor,
+                                                    ),
+                                                  );
+                                                }).toList(),
                                               ),
-                                            ),
-                                            label: Text(
-                                              subject['title'] ?? 'Unknown Subject',
-                                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                                color: controller.selectedSubjectId.value == subject['id'] ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                              ),
-                                            ),
-                                            selected: controller.selectedSubjectId.value == subject['id'],
-                                            onSelected: (selected) {
-                                              if (selected) {
-                                                controller.selectedSubjectId.value = subject['id'];
-                                              } else {
-                                                controller.selectedSubjectId.value = '';
-                                              }
-                                            },
-                                            selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                                            backgroundColor: Theme.of(context).cardColor,
-                                          ),
-                                        );
-                                      }).toList(),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 2,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  AppHelper.translate('assigned_classes').toSentenceCase(),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
-                                ),
-                                const SizedBox(height: 8),
-                                SizedBox(
-                                  height: 40,
-                                  child: SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: Row(
-                                      children: controller.classes.map((c) {
-                                        return Padding(
-                                          padding: const EdgeInsets.only(right: 8),
-                                          child: ChoiceChip(
-                                            showCheckmark: false,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(kBorderRadius),
-                                              side: BorderSide(
-                                                color: controller.selectedClassIds.contains(c['id']) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+                          if (controller.selectedTeacher.value != null && controller.selectedSubject.value != null)
+                            StaggeredGridTile.fit(
+                              crossAxisCellCount: 2,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    AppHelper.translate('assigned_classes').toSentenceCase(),
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  SizedBox(
+                                    height: 40,
+                                    child: SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: Obx(
+                                        () => controller.fetchingClasses.value
+                                            ? _buildShimmerPlaceholder(context)
+                                            : controller.classes.isEmpty
+                                            ? Text(
+                                                AppHelper.translate('no_classes_associated').toSentenceCase(),
+                                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                                ),
+                                              )
+                                            : Row(
+                                                children: controller.classes.map((c) {
+                                                  return Padding(
+                                                    padding: const EdgeInsets.only(right: 8),
+                                                    child: ChoiceChip(
+                                                      showCheckmark: false,
+                                                      shape: RoundedRectangleBorder(
+                                                        borderRadius: BorderRadius.circular(kBorderRadius),
+                                                        side: BorderSide(
+                                                          color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+                                                        ),
+                                                      ),
+                                                      label: Text(
+                                                        c.name ?? 'Unknown Class',
+                                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                          color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                                        ),
+                                                      ),
+                                                      selected: controller.selectedClassIds.contains(c.id),
+                                                      onSelected: (selected) {
+                                                        if (selected) {
+                                                          controller.selectedClassIds.add(c.id ?? '');
+                                                        } else {
+                                                          controller.selectedClassIds.remove(c.id);
+                                                        }
+                                                      },
+                                                      selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+                                                      backgroundColor: Theme.of(context).cardColor,
+                                                    ),
+                                                  );
+                                                }).toList(),
                                               ),
-                                            ),
-                                            label: Text(
-                                              c['name'] ?? 'Unknown Class',
-                                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                                color: controller.selectedClassIds.contains(c['id']) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                              ),
-                                            ),
-                                            selected: controller.selectedClassIds.contains(c['id']),
-                                            onSelected: (selected) {
-                                              if (selected) {
-                                                controller.selectedClassIds.add(c['id']);
-                                              } else {
-                                                controller.selectedClassIds.remove(c['id']);
-                                              }
-                                            },
-                                            selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                                            backgroundColor: Theme.of(context).cardColor,
-                                          ),
-                                        );
-                                      }).toList(),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
                           StaggeredGridTile.fit(
                             crossAxisCellCount: 2,
                             child: Column(
@@ -376,6 +380,76 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
           },
         ),
         alignment: Alignment.bottomCenter,
+      ),
+    ),
+  );
+
+  Widget _buildRunningYearField(StudyProgramFormController controller) => Obx(
+    () => FormBuilderDropdown<String>(
+      name: 'running_year',
+      decoration: AppDecoration.customInputDecoration(
+        context,
+        labelText: '${AppHelper.translate('running_year').toTitleCase()}*',
+        hintText: AppHelper.translate('select_running_year').toSentenceCase(),
+        prefixIcon: Icon(Remix.calendar_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+      ),
+      items: controller.runningYears.map((year) {
+        return DropdownMenuItem<String>(
+          value: year,
+          child: Text(year, style: AppDecoration.inputTextStyle(context)),
+        );
+      }).toList(),
+      initialValue: controller.selectedRunningYear.value,
+      onChanged: (value) {
+        controller.selectedRunningYear.value = value;
+        controller.loadSubjects();
+      },
+      validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+    ),
+  );
+
+  Widget _buildTeacherField(StudyProgramFormController controller) => Obx(
+    () => DropdownSearchFieldWidget<UserModel>(
+      labelText: '${AppHelper.translate('teacher').toTitleCase()}*',
+      hintText: AppHelper.translate('select_teacher').toSentenceCase(),
+      selectedValue: controller.selectedTeacher.value,
+      asyncItems: (filter) async => UserService.getUserByType('teacher'),
+      itemAsString: (UserModel item) => item.name ?? '',
+      dropdownBuilder: (context, selectedItem) => Text(
+        controller.selectedTeacher.value?.name ?? AppHelper.translate('select_teacher').toSentenceCase(),
+        style: AppDecoration.inputTextStyle(context),
+      ),
+      onChanged: (item) {
+        controller.selectedTeacher.value = item;
+        controller.subjects.clear();
+        controller.classes.clear();
+        controller.selectedSubject.value = null;
+        controller.selectedClassIds.clear();
+        controller.fetchingSubjects.value = false;
+        controller.fetchingClasses.value = false;
+        controller.loadSubjects();
+      },
+      compareFn: (i, s) => i.id == s.id,
+    ),
+  );
+
+  Widget _buildShimmerPlaceholder(BuildContext context) => Shimmer.fromColors(
+    baseColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.05),
+    highlightColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+    child: Row(
+      children: List.generate(
+        3,
+        (index) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Container(
+            width: 100,
+            height: 32,
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(kBorderRadius),
+            ),
+          ),
+        ),
       ),
     ),
   );

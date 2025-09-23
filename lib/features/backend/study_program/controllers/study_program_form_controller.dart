@@ -3,94 +3,130 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/study_program.dart';
+import 'package:skulhub/models/subject/subject_model.dart';
+import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
+import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
+import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 
 class StudyProgramFormController extends GetxController {
-  final FirestoreReferences firestoreRefs = FirestoreReferences.instance;
+  final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
+  final UserController userController = Get.find<UserController>();
+  final SchoolSettingController settingController = Get.find<SchoolSettingController>();
   final String? spId;
   final RxBool isLoading = false.obs;
   final RxBool firstLoading = true.obs;
+  final RxBool fetchingSubjects = false.obs;
+  final RxBool fetchingClasses = false.obs;
   final GlobalKey<FormBuilderState> formKey = GlobalKey<FormBuilderState>();
 
   // Form fields
   final TextEditingController titleController = TextEditingController();
-  final TextEditingController academicYearController = TextEditingController();
   final TextEditingController syllabusUrlController = TextEditingController();
   final Rx<PlatformFile?> syllabusFile = Rx<PlatformFile?>(null);
   final RxList<String> objectives = <String>[].obs;
   final RxList<String> selectedClassIds = <String>[].obs;
-  final RxString selectedSubjectId = ''.obs;
+  final selectedSubject = Rxn<SubjectModel>();
   final RxString imageUrl = ''.obs;
   final Rxn<XFile> imageFile = Rxn<XFile>();
+  final RxList<String> runningYears = <String>[].obs;
+  final Rx<String?> selectedRunningYear = Rx<String?>(null);
+  final Rxn<UserModel> selectedTeacher = Rxn<UserModel>();
 
   // Stored StudyProgram data for edits
   Timestamp? existingCreatedAt;
 
   // Data lists
-  final RxList<Map<String, dynamic>> classes = <Map<String, dynamic>>[].obs;
-  final RxList<Map<String, dynamic>> subjects = <Map<String, dynamic>>[].obs;
+  final RxList<ClassroomModel> classes = <ClassroomModel>[].obs;
+  final RxList<SubjectModel> subjects = <SubjectModel>[].obs;
 
   StudyProgramFormController({this.spId});
 
   @override
   void onInit() {
     super.onInit();
-    firestoreRefs.init().then((_) {
-      loadClasses();
-      loadSubjects();
-      if (spId != null) {
-        loadStudyProgram();
-      } else {
-        firstLoading.value = false;
-      }
-    });
+    initData();
   }
 
-  Future<void> loadClasses() async {
-    try {
-      isLoading.value = true;
-      final snapshot = await firestoreRefs.classroomRef.get();
-      classes.assignAll(
-        snapshot.docs.map((doc) {
-          final data = doc.data() as Map<String, dynamic>? ?? {};
-          return {
-            'id': doc.id,
-            'name': data['name'] as String? ?? 'Unknown Class',
-          };
-        }).toList(),
-      );
-    } catch (e) {
-      print('Error loading classes: $e');
-    } finally {
-      isLoading.value = false;
+  initData() async {
+    _generateRunningYears();
+    selectedRunningYear.value = settingController.schoolSetting.value?.runningYear ?? _getDefaultRunningYear();
+    if (userController.userData.value?.role == 'teacher') {
+      selectedTeacher.value = await UserService.getUserById(userController.userData.value?.id ?? 'xxx');
     }
+
+    if (spId != null) {
+      loadStudyProgram();
+    } else {
+      firstLoading.value = false;
+      loadSubjects();
+    }
+  }
+
+  void _generateRunningYears() {
+    final currentYear = DateTime.now().year;
+    for (int i = -4; i <= 4; i++) {
+      final startYear = currentYear + i;
+      final endYear = startYear + 1;
+      runningYears.add('$startYear-$endYear');
+    }
+  }
+
+  String _getDefaultRunningYear() {
+    final currentYear = DateTime.now().year;
+    return '$currentYear-${currentYear + 1}';
   }
 
   Future<void> loadSubjects() async {
     try {
-      isLoading.value = true;
-      final snapshot = await firestoreRefs.subjectRef.get();
-      subjects.assignAll(
-        snapshot.docs.map((doc) {
-          final data = doc.data() as Map<String, dynamic>? ?? {};
-          final subjectName = data['name'] as String? ?? data['title'] as String? ?? 'Unknown Subject';
-          print('Subject doc ${doc.id}: $data');
-          return {
-            'id': doc.id,
-            'title': subjectName,
-          };
-        }).toList(),
-      );
+      fetchingSubjects.value = true;
+      final runningYear = selectedRunningYear.value ?? settingController.schoolSetting.value?.runningYear ?? _getDefaultRunningYear();
+
+      if (selectedTeacher.value == null) {
+        // Fetch all subjects for the running year when no teacher is selected
+        // final subjectList = await AcademyService.getSubject('');
+        // subjects.assignAll(subjectList.where((s) => s.runningYear == runningYear).toList());
+      } else {
+        // Fetch subjects based on teaching assignments
+        final teachingAssignments = await firestoreRefs.teachingAssignmentRef.where('teacher_id', isEqualTo: selectedTeacher.value?.id ?? 'xxx').where('running_year', isEqualTo: runningYear).get();
+        final subjectIds = teachingAssignments.docs.map((doc) => TeachingAssignmentModel.fromFirestore(doc).subjectId).where((id) => id != null).cast<String>().toSet().toList();
+        final subjectList = await AcademyService.getSubjectByListId(subjectIds);
+        subjects.assignAll(subjectList);
+      }
     } catch (e) {
       print('Error loading subjects: $e');
     } finally {
-      isLoading.value = false;
+      fetchingSubjects.value = false;
+    }
+  }
+
+  Future<void> loadClasses() async {
+    try {
+      fetchingClasses.value = true;
+      final runningYear = selectedRunningYear.value ?? settingController.schoolSetting.value?.runningYear ?? _getDefaultRunningYear();
+
+      if (selectedTeacher.value == null || selectedSubject.value?.id == null) {
+        classes.clear();
+        return;
+      }
+      final teachingAssignments = await firestoreRefs.teachingAssignmentRef.where('teacher_id', isEqualTo: selectedTeacher.value?.id ?? 'xxx').where('subject_id', isEqualTo: selectedSubject.value?.id).where('running_year', isEqualTo: runningYear).get();
+      final classIds = teachingAssignments.docs.map((doc) => TeachingAssignmentModel.fromFirestore(doc).classroomId).where((id) => id != null).cast<String>().toSet().toList();
+      final classList = await AcademyService.getClassroomByListId(classIds);
+      classes.assignAll(classList);
+    } catch (e) {
+      print('Error loading classes: $e');
+    } finally {
+      fetchingClasses.value = false;
     }
   }
 
@@ -102,13 +138,26 @@ class StudyProgramFormController extends GetxController {
       if (doc.exists) {
         final studyProgram = StudyProgram.fromFirestore(doc);
         titleController.text = studyProgram.name;
-        academicYearController.text = studyProgram.academicYear;
+        selectedRunningYear.value = studyProgram.academicYear;
         syllabusUrlController.text = studyProgram.syllabusUrl ?? '';
         imageUrl.value = studyProgram.image ?? '';
         objectives.assignAll(studyProgram.objectives);
         selectedClassIds.assignAll(studyProgram.assignedClassIds);
-        selectedSubjectId.value = studyProgram.subjectId;
+        if (studyProgram.subjectId.isNotEmpty) {
+          final subjectDoc = await firestoreRefs.subjectRef.doc(studyProgram.subjectId).get();
+          if (subjectDoc.exists) {
+            selectedSubject.value = SubjectModel.fromFirestore(subjectDoc);
+          }
+        }
         existingCreatedAt = studyProgram.createdAt;
+        if (studyProgram.userId.isNotEmpty) {
+          final teacherDoc = await firestoreRefs.userRef.doc(studyProgram.userId).get();
+          if (teacherDoc.exists) {
+            selectedTeacher.value = UserModel.fromFirestore(teacherDoc);
+          }
+        }
+        await loadSubjects();
+        await loadClasses();
       } else {
         print('Study program not found');
       }
@@ -150,10 +199,23 @@ class StudyProgramFormController extends GetxController {
       AppSnackbar.error(context, AppHelper.translate('fill_required_field'));
       return;
     }
-    if (selectedSubjectId.value.isEmpty) {
+
+    if (selectedTeacher.value == null) {
+      AppSnackbar.error(context, AppHelper.translate('teacher_required'));
+      return;
+    }
+
+    if (selectedSubject.value == null) {
       AppSnackbar.error(context, AppHelper.translate('subject_required'));
       return;
     }
+
+    print('is class selected ${selectedClassIds.isEmpty}');
+    if (selectedClassIds.isEmpty) {
+      AppSnackbar.error(context, AppHelper.translate('none_of_class_selected'));
+      return;
+    }
+
     isLoading.value = true;
     try {
       final syllabusUrl = await uploadSyllabus();
@@ -161,10 +223,10 @@ class StudyProgramFormController extends GetxController {
       final now = Timestamp.now();
       final studyProgram = StudyProgram(
         id: spId ?? firestoreRefs.studyProgramRef.doc().id,
-        userId: firestoreRefs.auth.currentUser?.uid ?? '',
-        subjectId: selectedSubjectId.value,
+        userId: selectedTeacher.value?.id ?? '',
+        subjectId: selectedSubject.value?.id ?? '',
         name: titleController.text,
-        academicYear: academicYearController.text,
+        academicYear: selectedRunningYear.value ?? settingController.schoolSetting.value?.runningYear ?? _getDefaultRunningYear(),
         syllabusUrl: syllabusUrl,
         image: imageUrl,
         objectives: objectives,
@@ -172,8 +234,8 @@ class StudyProgramFormController extends GetxController {
         createdAt: spId == null ? now : existingCreatedAt ?? now,
         updatedAt: now,
       );
-      await firestoreRefs.studyProgramRef.doc(studyProgram.id).set(studyProgram.toFirestore());
-      context.pop();
+      await firestoreRefs.studyProgramRef.doc(studyProgram.id).set(studyProgram.toFirestore(), SetOptions(merge: true));
+      context.pop(true);
       AppSnackbar.success(context, AppHelper.translate(spId == null ? 'study_program_added' : 'study_program_updated'));
     } catch (e) {
       AppSnackbar.error(context, AppHelper.translate('Failed to save study program: $e'));
@@ -194,22 +256,26 @@ class StudyProgramFormController extends GetxController {
 
   void resetForm() {
     titleController.clear();
-    academicYearController.clear();
     syllabusUrlController.clear();
     syllabusFile.value = null;
     imageUrl.value = '';
     imageFile.value = null;
     objectives.clear();
     selectedClassIds.clear();
-    selectedSubjectId.value = '';
+    selectedSubject.value = null;
+    selectedRunningYear.value = settingController.schoolSetting.value?.runningYear ?? _getDefaultRunningYear();
+    selectedTeacher.value = null;
+    classes.clear();
+    subjects.clear();
+    fetchingSubjects.value = false;
+    fetchingClasses.value = false;
     existingCreatedAt = null;
   }
 
-  // @override
-  // void onClose() {
-  //   titleController.dispose();
-  //   academicYearController.dispose();
-  //   syllabusUrlController.dispose();
-  //   super.onClose();
-  // }
+  @override
+  void onClose() {
+    // titleController.dispose();
+    // syllabusUrlController.dispose();
+    super.onClose();
+  }
 }

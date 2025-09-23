@@ -177,7 +177,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Au
             _searchTextController.clear();
             controller.searchQuery.value = '';
             _debounceTimer?.cancel();
-            controller.updateDisplayItems();
+            controller.refreshData();
           },
           icon: Icon(EvaIcons.refreshOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
         ),
@@ -193,9 +193,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Au
       children: [
         DynamicButton(
           onTap: () async {
-            final result = await AppRoutes.pushGlobalScreen(
-              child: const StudyProgramFormScreen(),
-            );
+            final result = await AppRoutes.pushGlobalScreen(child: const StudyProgramFormScreen());
             if (result != null) await controller.refreshData();
           },
           builder: (isHovered) {
@@ -356,22 +354,42 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Au
                           },
                           itemBuilder: (BuildContext context) => [
                             PopupMenuItem<String>(
+                              value: 'curriculum',
+                              child: Row(
+                                children: [
+                                  Icon(EvaIcons.gridOutline, size: 20),
+                                  SizedBox(width: 8),
+                                  Text(AppHelper.translate('curriculum').toTitleCase()),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<String>(
+                              value: 'report',
+                              child: Row(
+                                children: [
+                                  Icon(EvaIcons.pieChartOutline, size: 20),
+                                  SizedBox(width: 8),
+                                  Text(AppHelper.translate('report').toTitleCase()),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<String>(
                               value: 'edit',
                               child: Row(
                                 children: [
-                                  Icon(Icons.edit, size: 20),
+                                  Icon(EvaIcons.editOutline, size: 20, color: Colors.orange),
                                   SizedBox(width: 8),
                                   Text(AppHelper.translate('edit').toTitleCase()),
                                 ],
                               ),
                             ),
                             PopupMenuItem<String>(
-                              value: 'curriculum',
+                              value: 'delete',
                               child: Row(
                                 children: [
-                                  Icon(Icons.book, size: 20),
+                                  Icon(EvaIcons.trashOutline, size: 20, color: Colors.red),
                                   SizedBox(width: 8),
-                                  Text(AppHelper.translate('manage_curriculum').toTitleCase()),
+                                  Text(AppHelper.translate('delete').toTitleCase()),
                                 ],
                               ),
                             ),

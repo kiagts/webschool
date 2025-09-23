@@ -6,34 +6,102 @@ import 'package:skulhub/models/module.dart';
 import 'package:skulhub/models/learning_unit.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:skulhub/controller/user_controller.dart';
+import 'package:flutter_fancy_tree_view2/flutter_fancy_tree_view2.dart';
+import '../components/curriculum_entity.dart';
 
 import '../../activity/views/activity_form_screen.dart';
 import '../../learning_unit/views/learning_unit_form_screen.dart';
 import '../../module/views/module_form_screen.dart';
 
-enum CurriculumEntityType { module, learningUnit, activity }
-
 class StudyProgramCurriculumController extends GetxController {
   final String studyProgramId;
   final FirestoreReferences firestoreRefs = FirestoreReferences.instance;
+  final UserController userController = Get.find<UserController>();
   final RxBool isLoading = false.obs;
   final RxBool firstLoading = true.obs;
-  final RxString sortBy = 'order'.obs;
-  final RxBool sortAscending = true.obs;
+  final RxBool fetchingEntities = false.obs;
+  final RxBool isRefreshing = false.obs;
 
-  // Data lists
-  final RxList<Map<String, dynamic>> entities = <Map<String, dynamic>>[].obs;
+  final RxList<CurriculumEntity> roots = <CurriculumEntity>[].obs;
+  late final TreeController<CurriculumEntity> treeController;
+  final RxString studyProgramName = 'Study Program'.obs;
   final RxList<Map<String, dynamic>> classes = <Map<String, dynamic>>[].obs;
 
-  StudyProgramCurriculumController(this.studyProgramId);
+  // Map to store expansion state of nodes
+  final Map<String, bool> _expansionState = {};
+
+  StudyProgramCurriculumController(this.studyProgramId) {
+    treeController = TreeController<CurriculumEntity>(
+      roots: roots,
+      childrenProvider: (CurriculumEntity node) => node.children,
+      parentProvider: (CurriculumEntity node) => node.parent,
+    );
+  }
 
   @override
   void onInit() {
     super.onInit();
     firestoreRefs.init().then((_) {
+      loadStudyProgramName();
       loadClasses();
       loadEntities();
     });
+  }
+
+  @override
+  void onClose() {
+    treeController.dispose();
+    super.onClose();
+  }
+
+  // Save the current expansion state of all nodes
+  void _saveExpansionState() {
+    _expansionState.clear();
+    void traverse(CurriculumEntity node) {
+      _expansionState[node.id] = treeController.getExpansionState(node);
+      for (var child in node.children) {
+        traverse(child);
+      }
+    }
+
+    for (var root in roots) {
+      traverse(root);
+    }
+  }
+
+  // Restore the expansion state of all nodes, defaulting to expanded if no prior state
+  void _restoreExpansionState() {
+    void traverse(CurriculumEntity node) {
+      // Default to expanded if no prior state exists
+      if (!_expansionState.containsKey(node.id) || _expansionState[node.id]!) {
+        treeController.expand(node);
+      } else {
+        treeController.collapse(node);
+      }
+      for (var child in node.children) {
+        traverse(child);
+      }
+    }
+
+    for (var root in roots) {
+      traverse(root);
+    }
+  }
+
+  Future<void> loadStudyProgramName() async {
+    try {
+      final doc = await firestoreRefs.studyProgramRef.doc(studyProgramId).get();
+      if (doc.exists) {
+        final data = doc.data() as Map<String, dynamic>? ?? {};
+        studyProgramName.value = data['name'] as String? ?? 'Study Program';
+      }
+    } catch (e) {
+      print('Error loading study program name: $e');
+    }
   }
 
   Future<void> loadClasses() async {
@@ -59,55 +127,45 @@ class StudyProgramCurriculumController extends GetxController {
 
   Future<void> loadEntities() async {
     try {
-      isLoading.value = true;
+      // Save expansion state before rebuilding
+      _saveExpansionState();
+
+      fetchingEntities.value = true;
       final moduleSnapshot = await firestoreRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).get();
       final unitSnapshot = await firestoreRefs.learningUnitRef.where('studyProgramId', isEqualTo: studyProgramId).get();
       final activitySnapshot = await firestoreRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).get();
 
-      final List<Map<String, dynamic>> modules = moduleSnapshot.docs.map((doc) {
+      final List<CurriculumEntity> modules = moduleSnapshot.docs.map((doc) {
         final module = Module.fromFirestore(doc);
-        return {
-          'id': module.id ?? 'unknown_${doc.id}',
-          'type': 'module',
-          'data': module,
-          'title': module.title.isNotEmpty ? module.title : 'Untitled Module',
-          'order': module.order ?? 0,
-          'level': 1,
-          'parentId': null,
-          'children': <Map<String, dynamic>>[],
-          'moduleId': '',
-        };
+        return ModuleEntity(
+          id: module.id ?? 'unknown_${doc.id}',
+          title: module.title.isNotEmpty ? module.title : 'Untitled Module',
+          order: module.order ?? 0,
+          data: module,
+        );
       }).toList();
 
-      final List<Map<String, dynamic>> units = unitSnapshot.docs.map((doc) {
+      final List<CurriculumEntity> units = unitSnapshot.docs.map((doc) {
         final unit = LearningUnit.fromFirestore(doc);
-        return {
-          'id': unit.id ?? 'unknown_${doc.id}',
-          'type': 'learningUnit',
-          'data': unit,
-          'title': unit.title.isNotEmpty ? unit.title : 'Untitled Unit',
-          'order': unit.order ?? 0,
-          'moduleId': unit.moduleId ?? '',
-          'level': (unit.moduleId ?? '').isNotEmpty ? 2 : 1,
-          'parentId': null,
-          'children': <Map<String, dynamic>>[],
-        };
+        return LearningUnitEntity(
+          id: unit.id ?? 'unknown_${doc.id}',
+          title: unit.title.isNotEmpty ? unit.title : 'Untitled Unit',
+          order: unit.order ?? 0,
+          moduleId: unit.moduleId ?? '',
+          data: unit,
+        );
       }).toList();
 
-      final List<Map<String, dynamic>> activities = activitySnapshot.docs.map((doc) {
+      final List<CurriculumEntity> activities = activitySnapshot.docs.map((doc) {
         final activity = Activity.fromFirebase(doc);
-        return {
-          'id': activity.id ?? 'unknown_${doc.id}',
-          'type': 'activity',
-          'data': activity,
-          'title': activity.title.isNotEmpty ? activity.title : 'Untitled Activity',
-          'order': activity.order ?? 0,
-          'moduleId': activity.moduleId ?? '',
-          'unitId': activity.unitId ?? '',
-          'level': (activity.unitId ?? '').isNotEmpty ? 3 : ((activity.moduleId ?? '').isNotEmpty ? 2 : 1),
-          'parentId': null,
-          'children': <Map<String, dynamic>>[],
-        };
+        return ActivityEntity(
+          id: activity.id ?? 'unknown_${doc.id}',
+          title: activity.title.isNotEmpty ? activity.title : 'Untitled Activity',
+          order: activity.order ?? 0,
+          moduleId: activity.moduleId ?? '',
+          unitId: activity.unitId ?? '',
+          data: activity,
+        );
       }).toList();
 
       print('Loaded ${modules.length} modules, ${units.length} units, ${activities.length} activities');
@@ -116,239 +174,265 @@ class StudyProgramCurriculumController extends GetxController {
     } catch (e) {
       print('Error loading entities: $e');
     } finally {
-      isLoading.value = false;
+      fetchingEntities.value = false;
       firstLoading.value = false;
-      entities.refresh();
+      roots.refresh();
+      // Restore expansion state after rebuilding
+      _restoreExpansionState();
     }
   }
 
-  void buildHierarchy(List<Map<String, dynamic>> modules, List<Map<String, dynamic>> units, List<Map<String, dynamic>> activities) {
-    modules.sort((a, b) => sortAscending.value ? (a['order'] as int).compareTo(b['order'] as int) : (b['order'] as int).compareTo(a['order'] as int));
+  void buildHierarchy(List<CurriculumEntity> modules, List<CurriculumEntity> units, List<CurriculumEntity> activities) {
+    final root = StudyProgramEntity(id: studyProgramId, title: studyProgramName.value, order: 0);
+    modules.sort((a, b) => (a.order).compareTo(b.order));
+    units.sort((a, b) => (a.order).compareTo(b.order));
+    activities.sort((a, b) => (a.order).compareTo(b.order));
 
-    final unassignedUnits = <Map<String, dynamic>>[];
+    final unassignedUnits = <CurriculumEntity>[];
+    final unassignedActivities = <CurriculumEntity>[];
+
     for (var unit in units) {
-      final moduleId = unit['moduleId'] as String;
+      final moduleId = (unit as LearningUnitEntity).moduleId;
       if (moduleId.isNotEmpty) {
-        final module = modules.firstWhereOrNull((m) => m['id'] == moduleId);
+        final module = modules.firstWhereOrNull((m) => m.id == moduleId);
         if (module != null) {
-          unit['level'] = 2;
-          unit['parentId'] = module['id'];
-          (module['children'] as List<Map<String, dynamic>>).add(unit);
+          unit.parent = module;
+          module.children.add(unit);
         } else {
-          unit['level'] = 1;
-          unit['parentId'] = null;
           unassignedUnits.add(unit);
         }
       } else {
-        unit['level'] = 1;
-        unit['parentId'] = null;
         unassignedUnits.add(unit);
       }
     }
 
-    for (var module in modules) {
-      final children = module['children'] as List<Map<String, dynamic>>;
-      children.sort((a, b) => sortAscending.value ? (a['order'] as int).compareTo(b['order'] as int) : (b['order'] as int).compareTo(a['order'] as int));
-      print('Module ${module['id']} has ${children.length} children (units)');
-    }
-
-    final unassignedActivities = <Map<String, dynamic>>[];
     for (var activity in activities) {
-      final unitId = activity['unitId'] as String;
-      final moduleId = activity['moduleId'] as String;
+      final unitId = (activity as ActivityEntity).unitId;
+      final moduleId = (activity as ActivityEntity).moduleId;
       bool assigned = false;
 
       if (unitId.isNotEmpty) {
-        bool found = false;
-        for (var module in modules) {
-          final unit = (module['children'] as List<Map<String, dynamic>>).firstWhereOrNull((u) => u['id'] == unitId);
-          if (unit != null) {
-            activity['level'] = 3;
-            activity['parentId'] = unit['id'];
-            (unit['children'] as List<Map<String, dynamic>>).add(activity);
-            assigned = true;
-            found = true;
-            break;
-          }
-        }
-        if (!found) {
-          final unit = unassignedUnits.firstWhereOrNull((u) => u['id'] == unitId);
-          if (unit != null) {
-            activity['level'] = unit['level'] + 1;
-            activity['parentId'] = unit['id'];
-            (unit['children'] as List<Map<String, dynamic>>).add(activity);
-            assigned = true;
-          }
-        }
-      } else if (moduleId.isNotEmpty) {
-        final module = modules.firstWhereOrNull((m) => m['id'] == moduleId);
-        if (module != null) {
-          activity['level'] = 2;
-          activity['parentId'] = module['id'];
-          (module['children'] as List<Map<String, dynamic>>).add(activity);
+        final unit = units.firstWhereOrNull((u) => u.id == unitId);
+        if (unit != null) {
+          activity.parent = unit;
+          unit.children.add(activity);
           assigned = true;
         }
       }
-
+      if (!assigned && moduleId.isNotEmpty) {
+        final module = modules.firstWhereOrNull((m) => m.id == moduleId);
+        if (module != null) {
+          activity.parent = module;
+          module.children.add(activity);
+          assigned = true;
+        }
+      }
       if (!assigned) {
-        activity['level'] = 1;
-        activity['parentId'] = null;
         unassignedActivities.add(activity);
       }
     }
 
     for (var module in modules) {
-      for (var child in module['children'] as List<Map<String, dynamic>>) {
-        if (child['type'] == 'learningUnit') {
-          final unitChildren = child['children'] as List<Map<String, dynamic>>;
-          unitChildren.sort((a, b) => sortAscending.value ? (a['order'] as int).compareTo(b['order'] as int) : (b['order'] as int).compareTo(a['order'] as int));
-          print('Unit ${child['id']} has ${unitChildren.length} children (activities)');
-        }
-      }
+      module.parent = root;
+      root.children.add(module);
     }
 
-    unassignedUnits.sort((a, b) => sortAscending.value ? (a['order'] as int).compareTo(b['order'] as int) : (b['order'] as int).compareTo(a['order'] as int));
-    unassignedActivities.sort((a, b) => sortAscending.value ? (a['order'] as int).compareTo(b['order'] as int) : (b['order'] as int).compareTo(a['order'] as int));
-
-    entities.assignAll([...modules, ...unassignedUnits, ...unassignedActivities]);
-    entities.sort((a, b) => sortAscending.value ? (a['order'] as int).compareTo(b['order'] as int) : (b['order'] as int).compareTo(a['order'] as int));
-
-    print('Total top-level entities: ${entities.length}');
-    print('Unassigned units: ${unassignedUnits.length}, Unassigned activities: ${unassignedActivities.length}');
-  }
-
-  Future<void> updateAllToFirestore(List<Map<String, dynamic>> list) async {
-    try {
-      isLoading.value = true;
-      for (var e in list) {
-        final docRef = getDocRef(e);
-        if (docRef != null) {
-          Map<String, dynamic> updateData = {
-            'order': e['order'],
-            'moduleId': e['moduleId'] ?? '',
-            if (e['type'] == 'activity') 'unitId': e['unitId'] ?? '',
-          };
-          await docRef.update(updateData);
-        }
-        if (e['children'] != null && e['children'].isNotEmpty) {
-          await updateAllToFirestore(e['children'] as List<Map<String, dynamic>>);
-        }
-      }
-    } catch (e) {
-      print('Error updating to Firestore: $e');
-    } finally {
-      isLoading.value = false;
+    for (var unit in unassignedUnits) {
+      unit.parent = root;
+      root.children.add(unit);
     }
+
+    for (var activity in unassignedActivities) {
+      activity.parent = root;
+      root.children.add(activity);
+    }
+
+    roots.clear();
+    roots.add(root);
+
+    // Expand all nodes by default after building hierarchy
+    treeController.expandAll();
+    treeController.rebuild();
+    print('Hierarchy built: ${root.children.length} top-level nodes');
   }
 
-  Map<String, dynamic>? findEntityById(String id, List<Map<String, dynamic>> entities) {
-    for (var entity in entities) {
-      if (entity['id'] == id) return entity;
-      if (entity['children'] != null && (entity['children'] as List).isNotEmpty) {
-        final found = findEntityById(id, entity['children'] as List<Map<String, dynamic>>);
-        if (found != null) return found;
-      }
+  CurriculumEntity? findEntityById(String id, CurriculumEntity node) {
+    if (node.id == id) return node;
+    for (var child in node.children) {
+      final found = findEntityById(id, child);
+      if (found != null) return found;
     }
     return null;
   }
 
-  Future<void> removeFromParent(Map<String, dynamic> entity) async {
-    final parentId = entity['parentId'] as String?;
-    if (parentId == null || parentId.isEmpty) return;
-    final oldParent = findEntityById(parentId, entities);
-    if (oldParent != null) {
-      (oldParent['children'] as List<Map<String, dynamic>>).removeWhere((e) => e['id'] == entity['id']);
-      await updateSiblingsOrder(oldParent['children'] as List<Map<String, dynamic>>);
+  Future<void> moveUp(CurriculumEntity entity, BuildContext context) async {
+    if (entity.type == CurriculumEntityType.studyProgram) {
+      AppSnackbar.error(context, 'Cannot move the study program root');
+      return;
     }
-  }
+    final parent = entity.parent;
+    if (parent == null) {
+      AppSnackbar.error(context, 'No parent found for this entity');
+      return;
+    }
 
-  Future<void> updateSiblingsOrder(List<Map<String, dynamic>> siblings) async {
+    final siblings = parent.children;
+    final currentIndex = siblings.indexWhere((node) => node.id == entity.id);
+    if (currentIndex <= 0) {
+      AppSnackbar.info(context, 'Already at the top');
+      return;
+    }
+
+    final prevNode = siblings[currentIndex - 1];
+    if (entity.level != prevNode.level) {
+      AppSnackbar.error(context, 'Cannot move: Items must be at the same level (${entity.level} vs ${prevNode.level})');
+      print('Move up failed: Entity ${entity.id} (level ${entity.level}) cannot swap with ${prevNode.id} (level ${prevNode.level})');
+      return;
+    }
+
     try {
-      WriteBatch batch = FirebaseFirestore.instance.batch();
-      for (int i = 0; i < siblings.length; i++) {
-        final entity = siblings[i];
-        if (entity['order'] != i) {
-          entity['order'] = i;
-          final docRef = getDocRef(entity);
-          if (docRef != null) {
-            batch.update(docRef, {'order': i});
-          }
-        }
+      isRefreshing.value = true;
+      final batch = FirebaseFirestore.instance.batch();
+      final currentDocRef = getDocRef(entity);
+      final prevDocRef = getDocRef(prevNode);
+
+      if (currentDocRef != null && prevDocRef != null) {
+        batch.update(currentDocRef, {'order': currentIndex - 1});
+        batch.update(prevDocRef, {'order': currentIndex});
       }
+
+      siblings.remove(entity);
+      siblings.insert(currentIndex - 1, entity);
+
       await batch.commit();
+      treeController.rebuild();
+      print('Firestore updated for move up: ${entity.id}');
     } catch (e) {
-      print('Error updating siblings order: $e');
+      print('Error moving up: $e');
+      AppSnackbar.error(context, 'Error moving up: $e');
+    } finally {
+      isRefreshing.value = false;
     }
   }
 
-  void editEntity(Map<String, dynamic> entity) {
-    final data = entity['data'];
-    switch (entity['type']) {
-      case 'module':
+  Future<void> moveDown(CurriculumEntity entity, BuildContext context) async {
+    if (entity.type == CurriculumEntityType.studyProgram) {
+      AppSnackbar.error(context, 'Cannot move the study program root');
+      return;
+    }
+    final parent = entity.parent;
+    if (parent == null) {
+      AppSnackbar.error(context, 'No parent found for this entity');
+      return;
+    }
+
+    final siblings = parent.children;
+    final currentIndex = siblings.indexWhere((node) => node.id == entity.id);
+    if (currentIndex >= siblings.length - 1) {
+      AppSnackbar.info(context, 'Already at the bottom');
+      return;
+    }
+
+    final nextNode = siblings[currentIndex + 1];
+    if (entity.level != nextNode.level) {
+      AppSnackbar.error(context, 'Cannot move: Items must be at the same level (${entity.level} vs ${nextNode.level})');
+      print('Move down failed: Entity ${entity.id} (level ${entity.level}) cannot swap with ${nextNode.id} (level ${nextNode.level})');
+      return;
+    }
+
+    try {
+      isRefreshing.value = true;
+      final batch = FirebaseFirestore.instance.batch();
+      final currentDocRef = getDocRef(entity);
+      final nextDocRef = getDocRef(nextNode);
+
+      if (currentDocRef != null && nextDocRef != null) {
+        batch.update(currentDocRef, {'order': currentIndex + 1});
+        batch.update(nextDocRef, {'order': currentIndex});
+      }
+
+      siblings.remove(entity);
+      siblings.insert(currentIndex + 1, entity);
+
+      await batch.commit();
+      treeController.rebuild();
+      print('Firestore updated for move down: ${entity.id}');
+    } catch (e) {
+      print('Error moving down: $e');
+      AppSnackbar.error(context, 'Error moving down: $e');
+    } finally {
+      isRefreshing.value = false;
+    }
+  }
+
+  void editEntity(CurriculumEntity entity) {
+    final data = entity.data;
+    final type = entity.type;
+    switch (type) {
+      case CurriculumEntityType.module:
         AppRoutes.pushGlobalScreen(
           child: ModuleFormScreen(studyProgramId: studyProgramId, moduleId: data.id),
           type: TransitionType.slideFromBottom,
-        ).then((_) => loadEntities()); // Reload entities after edit to refresh UI
+        ).then((_) => loadEntities());
         break;
-      case 'learningUnit':
+      case CurriculumEntityType.learningUnit:
         AppRoutes.pushGlobalScreen(
           child: LearningUnitFormScreen(studyProgramId: studyProgramId, learningUnitId: data.id),
           type: TransitionType.slideFromBottom,
-        ).then((_) => loadEntities()); // Reload entities after edit to refresh UI
+        ).then((_) => loadEntities());
         break;
-      case 'activity':
+      case CurriculumEntityType.activity:
         AppRoutes.pushGlobalScreen(
           child: ActivityFormScreen(studyProgramId: studyProgramId, activityId: data.id),
           type: TransitionType.slideFromBottom,
-        ).then((_) => loadEntities()); // Reload entities after edit to refresh UI
+        ).then((_) => loadEntities());
+        break;
+      default:
         break;
     }
   }
 
-  Future<void> updateEntity(Map<String, dynamic> entity, String? newParentId, String newParentType) async {
+  Future<bool> deleteEntity({required CurriculumEntity entity, required BuildContext context}) async {
     try {
+      if (entity.type == CurriculumEntityType.studyProgram) {
+        AppSnackbar.error(context, 'Cannot move the study program root');
+        return false;
+      }
       final docRef = getDocRef(entity);
-      if (docRef == null) return;
-
-      if (entity['type'] == 'module') return;
-
-      Map<String, dynamic> updateData = {};
-
-      if (newParentType == 'root') {
-        updateData['moduleId'] = '';
-        if (entity['type'] == 'activity') updateData['unitId'] = '';
-      } else if (newParentType == 'module') {
-        updateData['moduleId'] = newParentId ?? '';
-        if (entity['type'] == 'activity') updateData['unitId'] = '';
-      } else if (newParentType == 'learningUnit' && entity['type'] == 'activity') {
-        updateData['unitId'] = newParentId ?? '';
-        final parent = findEntityById(newParentId!, entities);
-        updateData['moduleId'] = parent?['moduleId'] ?? '';
+      if (docRef == null) {
+        print('Error: No document reference found for entity ${entity.id}');
+        return false;
       }
 
-      if (updateData.isNotEmpty) {
-        await docRef.update(updateData);
+      if (entity.children.isNotEmpty) {
+        AppSnackbar.error(context, AppHelper.translate('cannot_delete_entity_with_children').toSentenceCase());
+        return false;
       }
+
+      entity.parent?.children.remove(entity);
+      await docRef.delete();
+
+      await loadEntities();
+      print('Successfully deleted ${entity.type} with ID ${entity.id}');
+      return true;
     } catch (e) {
-      print('Error updating entity: $e');
+      print('Error deleting entity: $e');
+      return false;
     }
   }
 
-  DocumentReference? getDocRef(Map<String, dynamic> entity) {
-    final data = entity['data'];
-    switch (entity['type']) {
-      case 'module':
+  DocumentReference? getDocRef(CurriculumEntity node) {
+    final data = node.data;
+    final type = node.type;
+    switch (type) {
+      case CurriculumEntityType.module:
         return firestoreRefs.learningModuleRef.doc(data.id);
-      case 'learningUnit':
+      case CurriculumEntityType.learningUnit:
         return firestoreRefs.learningUnitRef.doc(data.id);
-      case 'activity':
+      case CurriculumEntityType.activity:
         return firestoreRefs.activityRef.doc(data.id);
       default:
         return null;
     }
-  }
-
-  void refreshEntities() {
-    entities.refresh();
   }
 }

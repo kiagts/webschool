@@ -21,19 +21,26 @@ class LearningUnitFormController extends GetxController {
   final RxList<String> selectedClassIds = <String>[].obs;
   final Rx<PlatformFile?> lessonPlanFile = Rx<PlatformFile?>(null);
   final RxBool isLoading = false.obs;
+  final RxBool firstLoading = true.obs;
   final RxList<Map<String, dynamic>> classes = <Map<String, dynamic>>[].obs;
   final RxList<Map<String, dynamic>> modules = <Map<String, dynamic>>[].obs;
 
   LearningUnitFormController({required this.studyProgramId, this.learningUnitId});
 
   @override
-  void onInit() {
-    super.onInit();
-    loadClasses();
-    loadModules();
+  void onReady() {
+    super.onReady();
+    initData();
+  }
+
+  initData() async {
+    await loadClasses();
+    await loadModules();
     if (learningUnitId != null) {
-      loadLearningUnitData();
+      await loadLearningUnitData();
     }
+
+    firstLoading.value = false;
   }
 
   Future<void> loadClasses() async {
@@ -148,10 +155,10 @@ class LearningUnitFormController extends GetxController {
 
   @override
   void onClose() {
-    titleController.dispose();
-    lessonPlanUrlController.dispose();
-    lessonPlanContentController.dispose();
-    orderController.dispose();
+    // titleController.dispose();
+    // lessonPlanUrlController.dispose();
+    // lessonPlanContentController.dispose();
+    // orderController.dispose();
     super.onClose();
   }
 }

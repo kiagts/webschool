@@ -13,7 +13,7 @@ class ActivityFormController extends GetxController {
   final String? activityId;
   final FirestoreReferences firestoreRefs = FirestoreReferences.instance;
 
-  final RxString typeController = ''.obs;
+  final typeController = ''.obs;
   final RxString selectedModuleId = ''.obs;
   final RxString selectedUnitId = ''.obs;
   final RxString selectedClassId = ''.obs;

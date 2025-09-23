@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/module.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
@@ -13,6 +14,7 @@ class ModuleFormController extends GetxController {
   final String? moduleId;
   final FirestoreReferences firestoreRefs = FirestoreReferences.instance;
 
+  final GlobalKey<FormBuilderState> formKey = GlobalKey<FormBuilderState>();
   final TextEditingController titleController = TextEditingController();
   final TextEditingController lessonPlanUrlController = TextEditingController();
   final TextEditingController lessonPlanContentController = TextEditingController();
@@ -20,17 +22,24 @@ class ModuleFormController extends GetxController {
   final RxList<String> selectedClassIds = <String>[].obs;
   final Rx<PlatformFile?> lessonPlanFile = Rx<PlatformFile?>(null);
   final RxBool isLoading = false.obs;
+  final RxBool firstLoading = true.obs;
   final RxList<Map<String, dynamic>> classes = <Map<String, dynamic>>[].obs;
 
   ModuleFormController({required this.studyProgramId, this.moduleId});
 
   @override
-  void onInit() {
-    super.onInit();
-    loadClasses();
+  void onReady() {
+    super.onReady();
+    initData();
+  }
+
+  initData() async {
+    await loadClasses();
     if (moduleId != null) {
-      loadModuleData();
+      await loadModuleData();
     }
+
+    firstLoading.value = false;
   }
 
   Future<void> loadClasses() async {
@@ -74,7 +83,7 @@ class ModuleFormController extends GetxController {
   }
 
   Future<void> saveData(BuildContext context) async {
-    if (titleController.text.isEmpty || orderController.text.isEmpty) {
+    if (!formKey.currentState!.saveAndValidate()) {
       AppSnackbar.error(context, AppHelper.translate('required_fields_missing'));
       return;
     }
@@ -92,6 +101,7 @@ class ModuleFormController extends GetxController {
         assignedClassIds: selectedClassIds,
       );
       await firestoreRefs.learningModuleRef.doc(module.id).set(module.toFirestore());
+      AppRoutes.goBack(context: context);
       AppSnackbar.success(context, AppHelper.translate('saved_successfully'));
     } catch (e) {
       AppSnackbar.error(context, 'Failed to save: $e');
@@ -118,6 +128,7 @@ class ModuleFormController extends GetxController {
     orderController.clear();
     selectedClassIds.clear();
     lessonPlanFile.value = null;
+    formKey.currentState?.reset();
   }
 
   @override

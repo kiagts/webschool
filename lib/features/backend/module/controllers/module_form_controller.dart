@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/module.dart';
+import 'package:skulhub/models/study_program.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/services/academy_service.dart';
+import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:file_picker/file_picker.dart';
@@ -23,7 +27,8 @@ class ModuleFormController extends GetxController {
   final Rx<PlatformFile?> lessonPlanFile = Rx<PlatformFile?>(null);
   final RxBool isLoading = false.obs;
   final RxBool firstLoading = true.obs;
-  final RxList<Map<String, dynamic>> classes = <Map<String, dynamic>>[].obs;
+  final classes = RxList<ClassroomModel>([]);
+  final studyProgram = Rxn<StudyProgram>();
 
   ModuleFormController({required this.studyProgramId, this.moduleId});
 
@@ -37,6 +42,8 @@ class ModuleFormController extends GetxController {
     await loadClasses();
     if (moduleId != null) {
       await loadModuleData();
+    } else {
+      selectedClassIds.assignAll(classes.map((e) => e.id ?? 'xxx').toList());
     }
 
     firstLoading.value = false;
@@ -45,16 +52,19 @@ class ModuleFormController extends GetxController {
   Future<void> loadClasses() async {
     try {
       isLoading.value = true;
-      final snapshot = await firestoreRefs.classroomRef.get();
-      classes.assignAll(
-        snapshot.docs.map((doc) {
-          final data = doc.data() as Map<String, dynamic>? ?? {};
-          return {
-            'id': doc.id,
-            'name': data['name'] as String? ?? 'Unknown Class',
-          };
-        }).toList(),
+
+      studyProgram.value = await FirebaseService.getItemById<StudyProgram>(
+        collectionRef: Get.find<FirestoreReferences>().studyProgramRef,
+        id: studyProgramId,
+        fromFirestore: (doc) => StudyProgram.fromFirestore(doc),
       );
+
+      if (studyProgram.value == null) {
+        isLoading.value = false;
+        return;
+      }
+
+      classes.assignAll(await AcademyService.getClassroomByListId(studyProgram.value!.assignedClassIds));
     } catch (e) {
       print('Error loading classes: $e');
     } finally {

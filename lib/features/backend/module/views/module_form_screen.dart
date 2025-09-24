@@ -201,21 +201,21 @@ class _ModuleFormScreenState extends State<ModuleFormScreen> {
                                                     shape: RoundedRectangleBorder(
                                                       borderRadius: BorderRadius.circular(kBorderRadius),
                                                       side: BorderSide(
-                                                        color: controller.selectedClassIds.contains(c['id']) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+                                                        color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
                                                       ),
                                                     ),
                                                     label: Text(
-                                                      c['name'] ?? 'Unknown Class',
+                                                      c.name ?? 'Unknown Class',
                                                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                                        color: controller.selectedClassIds.contains(c['id']) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                                        color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                                                       ),
                                                     ),
-                                                    selected: controller.selectedClassIds.contains(c['id']),
+                                                    selected: controller.selectedClassIds.contains(c.id),
                                                     onSelected: (selected) {
                                                       if (selected) {
-                                                        controller.selectedClassIds.add(c['id']);
+                                                        controller.selectedClassIds.add(c.id ?? 'xxx');
                                                       } else {
-                                                        controller.selectedClassIds.remove(c['id']);
+                                                        controller.selectedClassIds.remove(c.id);
                                                       }
                                                     },
                                                     selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),

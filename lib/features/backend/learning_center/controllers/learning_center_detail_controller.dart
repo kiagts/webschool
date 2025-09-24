@@ -98,7 +98,7 @@ class LearningCenterDetailController extends GetxController {
       isLoading.value = true;
       final center = await FirebaseService.getItemById<LearningCenter>(
         collectionRef: Get.find<FirestoreReferences>().learningCentersRef,
-        id: learningCenterId!,
+        id: learningCenterId,
         fromFirestore: (doc) => LearningCenter.fromFirestore(doc),
       );
       learningCenter.value = center;

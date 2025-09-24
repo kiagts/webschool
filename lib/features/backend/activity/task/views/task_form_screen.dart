@@ -9,8 +9,9 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
+import 'package:skulhub/models/module.dart';
+import 'package:skulhub/models/learning_unit.dart';
 import 'package:skulhub/models/user/user_model.dart';
-import 'package:skulhub/shared_components/backend/widget/custom_content_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
@@ -20,12 +21,15 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 import '../controllers/task_form_controller.dart';
 import 'package:skulhub/constans/app_constants.dart';
 
 class TaskFormScreen extends StatefulWidget {
+  final String studyProgramId;
   final Activity? activity;
-  const TaskFormScreen({super.key, this.activity});
+
+  const TaskFormScreen({super.key, required this.studyProgramId, this.activity});
 
   @override
   State<TaskFormScreen> createState() => _TaskFormScreenState();
@@ -37,13 +41,194 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   @override
   void initState() {
     super.initState();
-    controller = Get.put(TaskFormController(activity: widget.activity, context: context));
+    controller = Get.put(
+      TaskFormController(
+        studyProgramId: widget.studyProgramId,
+        activity: widget.activity,
+        context: context,
+      ),
+      tag: 'form_${widget.activity?.id ?? widget.studyProgramId}',
+    );
   }
 
   @override
   void dispose() {
-    Get.delete<TaskFormController>();
+    Get.delete<TaskFormController>(tag: 'form_${widget.activity?.id ?? widget.studyProgramId}');
     super.dispose();
+  }
+
+  Future<void> showClassSelectionDialog(BuildContext context) async {
+    final selectedClass = Rxn<ClassroomModel>();
+    final formKey = GlobalKey<FormBuilderState>();
+
+    await AppModal.show(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(AppHelper.translate('select_class').toTitleCase()),
+        content: SingleChildScrollView(
+          child: FormBuilder(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownSearchFieldWidget<ClassroomModel>(
+                  labelText: AppHelper.translate('select_class').toTitleCase(),
+                  hintText: AppHelper.translate('select_class').toSentenceCase(),
+                  selectedValue: selectedClass.value,
+                  asyncItems: (filter) async => controller.classes.where((c) => !controller.classSchedules.containsKey(c.id)).toList(),
+                  itemAsString: (item) => item.name ?? 'Unknown Class',
+                  dropdownBuilder: (context, selectedItem) => Text(
+                    selectedItem?.name ?? AppHelper.translate('select_class').toSentenceCase(),
+                    style: AppDecoration.inputTextStyle(context),
+                  ),
+                  onChanged: (item) {
+                    selectedClass.value = item;
+                  },
+                  compareFn: (i, s) => i.id == s.id,
+                  //validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(AppHelper.translate('cancel').toTitleCase()),
+          ),
+          TextButton(
+            onPressed: () async {
+              if (formKey.currentState!.saveAndValidate() && selectedClass.value != null) {
+                Navigator.pop(ctx);
+                await _showDateTimePickerDialog(context, selectedClass.value!);
+              } else {
+                AppSnackbar.error(context, AppHelper.translate('required_fields_missing'));
+              }
+            },
+            child: Text(AppHelper.translate('select').toTitleCase()),
+          ),
+        ],
+      ),
+      alignment: Alignment.center,
+    );
+  }
+
+  Future<void> _showDateTimePickerDialog(
+    BuildContext context,
+    ClassroomModel selectedClass, {
+    DateTime? initialStartTime,
+    DateTime? initialEndTime,
+  }) async {
+    final startTime = Rxn<DateTime>(initialStartTime);
+    final endTime = Rxn<DateTime>(initialEndTime);
+    final formKey = GlobalKey<FormBuilderState>();
+
+    await AppModal.show(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          '${AppHelper.translate(initialStartTime == null ? 'select_schedule_for_class' : 'edit_schedule_for_class').toTitleCase()} ${selectedClass.name ?? ''}',
+        ),
+        content: SingleChildScrollView(
+          child: FormBuilder(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FormBuilderDateTimePicker(
+                  name: 'start_time',
+                  initialValue: initialStartTime,
+                  decoration: AppDecoration.customInputDecoration(
+                    context,
+                    labelText: AppHelper.translate('start_time').toTitleCase(),
+                    hintText: AppHelper.translate('select_start_time').toSentenceCase(),
+                  ),
+                  onChanged: (value) {
+                    startTime.value = value;
+                  },
+                  validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                ),
+                SizedBox(height: kSpacing),
+                FormBuilderDateTimePicker(
+                  name: 'end_time',
+                  initialValue: initialEndTime,
+                  decoration: AppDecoration.customInputDecoration(
+                    context,
+                    labelText: AppHelper.translate('end_time').toTitleCase(),
+                    hintText: AppHelper.translate('select_end_time').toSentenceCase(),
+                  ),
+                  onChanged: (value) {
+                    endTime.value = value;
+                  },
+                  validator: FormBuilderValidators.compose([
+                    FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                    (value) {
+                      if (value != null && startTime.value != null && value.isBefore(startTime.value!)) {
+                        return AppHelper.translate('end_time_must_be_after_start_time');
+                      }
+                      return null;
+                    },
+                  ]),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(AppHelper.translate('cancel').toTitleCase()),
+          ),
+          TextButton(
+            onPressed: () {
+              if (formKey.currentState!.saveAndValidate()) {
+                controller.setClassSchedule(
+                  selectedClass.id!,
+                  startTime: Timestamp.fromDate(startTime.value!),
+                  endTime: Timestamp.fromDate(endTime.value!),
+                );
+                if (initialStartTime == null) {
+                  controller.loadClassMembers(selectedClass.id!);
+                }
+                Navigator.pop(ctx);
+              }
+            },
+            child: Text(AppHelper.translate('save').toTitleCase()),
+          ),
+        ],
+      ),
+      alignment: Alignment.center,
+    );
+  }
+
+  Future<void> _showGroupSelectionDialog(UserModel student, String classId) async {
+    await AppModal.show(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(AppHelper.translate('assign_to_group').toTitleCase()),
+        content: SingleChildScrollView(
+          child: Column(
+            children: List.generate(
+              controller.groupCount.value,
+              (index) => ListTile(
+                title: Text(AppHelper.translate('group_x', args: ['${index + 1}'])),
+                onTap: () {
+                  controller.assignStudentToGroup(classId, index, student.id!);
+                  Navigator.pop(ctx);
+                },
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(AppHelper.translate('cancel').toTitleCase()),
+          ),
+        ],
+      ),
+      alignment: Alignment.center,
+    );
   }
 
   @override
@@ -76,6 +261,9 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                   crossAxisSpacing: kSpacing,
                   mainAxisSpacing: kSpacing * 2,
                   children: [
+                    StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildModuleField()),
+                    StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildLearningUnitField()),
+                    StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildImageField()),
                     StaggeredGridTile.fit(
                       crossAxisCellCount: 1,
                       child: FormBuilderTextField(
@@ -90,38 +278,38 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                         validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
                       ),
                     ),
-                    StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildContentField()),
-                    StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildImageField()),
-                    StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildRubricField()),
                     StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildPriorityField()),
                     StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildPassingGradeField()),
-                    StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildTeacherField()),
                     StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildClassScheduleField()),
                     StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildGroupAssignmentField()),
+                    StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildRubricField()),
                     StaggeredGridTile.fit(
-                      crossAxisCellCount: 1,
-                      child: DynamicButton(
-                        isLoading: controller.isLoading.value,
-                        onTap: () => controller.saveData(context),
-                        builder: (isHovered) => Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Remix.save_line, color: Colors.white),
-                            SizedBox(width: 5),
-                            Text(
-                              AppHelper.translate('save').toTitleCase(),
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
+                      crossAxisCellCount: 2,
+                      child: Align(
+                        alignment: Alignment.topRight,
+                        child: DynamicButton(
+                          isLoading: controller.isLoading.value,
+                          onTap: () => controller.saveData(context),
+                          builder: (isHovered) => Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Remix.save_line, color: Colors.white),
+                              SizedBox(width: 5),
+                              Text(
+                                AppHelper.translate('save').toTitleCase(),
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
+                          backgroundColor: Theme.of(context).primaryColor,
+                          hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                          padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+                          borderRadius: BorderRadius.circular(5),
                         ),
-                        backgroundColor: Theme.of(context).primaryColor,
-                        hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                        padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                        borderRadius: BorderRadius.circular(5),
                       ),
                     ),
                   ],
@@ -134,51 +322,44 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     );
   }
 
-  Widget _buildContentField() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        AppHelper.translate('content').toTitleCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+  Widget _buildModuleField() => DropdownSearchFieldWidget<Module>(
+    labelText: '${AppHelper.translate('module').toTitleCase()}*',
+    hintText: AppHelper.translate('select_module').toSentenceCase(),
+    selectedValue: controller.selectedModule.value,
+    asyncItems: (filter) async => controller.modules,
+    itemAsString: (Module item) => item.title ?? 'Unknown Module',
+    dropdownBuilder: (context, selectedItem) => Text(
+      selectedItem?.title ?? AppHelper.translate('select_module').toSentenceCase(),
+      style: AppDecoration.inputTextStyle(context),
+    ),
+    onChanged: (module) async {
+      controller.selectedModule.value = module;
+      controller.selectedLearningUnit.value = null;
+      await controller.loadLearningUnits();
+      await controller.loadClasses();
+    },
+    compareFn: (i, s) => i.id == s.id,
+  );
+
+  Widget _buildLearningUnitField() => Obx(
+    () => DropdownSearchFieldWidget<LearningUnit>(
+      labelText: '${AppHelper.translate('learning_unit').toTitleCase()}*',
+      hintText: AppHelper.translate('select_learning_unit').toSentenceCase(),
+      selectedValue: controller.selectedLearningUnit.value,
+      asyncItems: (filter) async => controller.learningUnits,
+      itemAsString: (LearningUnit item) => item.title ?? 'Unknown Learning Unit',
+      dropdownBuilder: (context, selectedItem) => Text(
+        selectedItem?.title ?? AppHelper.translate('select_learning_unit').toSentenceCase(),
+        style: AppDecoration.inputTextStyle(context),
       ),
-      SizedBox(height: kSpacing),
-      // Container(
-      //   decoration: BoxDecoration(
-      //     border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.2)),
-      //     borderRadius: BorderRadius.circular(5),
-      //   ),
-      //   child: QuillEditor.basic(
-      //     configurations: QuillEditorConfigurations(
-      //       controller: controller.quillController,
-      //       placeholder: AppHelper.translate('enter_task_content').toSentenceCase(),
-      //     ),
-      //   ),
-      // ),
-      SizedBox(height: kSpacing),
-      DynamicButton(
-        onTap: controller.addContent,
-        builder: (isHovered) => Text(
-          AppHelper.translate('add_content').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white),
-        ),
-        backgroundColor: Theme.of(context).primaryColor,
-        hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-        padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 10),
-        borderRadius: BorderRadius.circular(5),
-      ),
-      SizedBox(height: kSpacing),
-      Obx(
-        () => Column(
-          children: controller.taskContent.map((content) {
-            return CustomContentWidget(data: content);
-          }).toList(),
-        ),
-      ),
-    ],
+      onChanged: (unit) {
+        controller.selectedLearningUnit.value = unit;
+      },
+      compareFn: (i, s) => i.id == s.id,
+    ),
   );
 
   Widget _buildImageField() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
         AppHelper.translate('image').toTitleCase(),
@@ -311,80 +492,19 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     ]),
   );
 
-  Widget _buildTeacherField() => Obx(
-    () => DropdownSearchFieldWidget<UserModel>(
-      labelText: '${AppHelper.translate('teacher').toTitleCase()}*',
-      hintText: AppHelper.translate('select_teacher').toSentenceCase(),
-      selectedValue: controller.selectedTeacher.value,
-      asyncItems: (filter) async => controller.fetchTeachers(),
-      itemAsString: (item) => item.name ?? '',
-      dropdownBuilder: (context, selectedItem) => Text(
-        selectedItem?.name ?? AppHelper.translate('select_teacher').toSentenceCase(),
-        style: AppDecoration.inputTextStyle(context),
-      ),
-      onChanged: (item) => controller.selectedTeacher.value = item,
-      compareFn: (i, s) => i.id == s.id,
-    ),
-  );
-
   Widget _buildClassScheduleField() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
-        AppHelper.translate('class_schedules').toTitleCase(),
+        AppHelper.translate('assigned_classes').toTitleCase(),
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
       ),
       SizedBox(height: kSpacing),
-      DropdownSearchFieldWidget<ClassroomModel>(
-        labelText: AppHelper.translate('select_class').toTitleCase(),
-        hintText: AppHelper.translate('select_class').toSentenceCase(),
-        selectedValue: null,
-        asyncItems: (filter) async => controller.classes,
-        itemAsString: (item) => item.name ?? 'Unknown Class',
-        dropdownBuilder: (context, selectedItem) => Text(
-          AppHelper.translate('select_class').toSentenceCase(),
-          style: AppDecoration.inputTextStyle(context),
-        ),
-        onChanged: (item) async {
-          if (item != null) {
-            controller.selectedClassId.value = item.id!;
-            await controller.loadClassMembers(item.id!);
-          }
-        },
-        compareFn: (i, s) => i.id == s.id,
+      TextButton.icon(
+        icon: Icon(Icons.add),
+        label: Text(AppHelper.translate('add_class').toSentenceCase()),
+        onPressed: () => showClassSelectionDialog(context),
       ),
-      SizedBox(height: kSpacing),
-      if (controller.selectedClassId.value.isNotEmpty) ...[
-        FormBuilderDateTimePicker(
-          name: 'start_time_${controller.selectedClassId.value}',
-          decoration: AppDecoration.customInputDecoration(
-            context,
-            labelText: AppHelper.translate('start_time').toTitleCase(),
-            hintText: AppHelper.translate('select_start_time').toSentenceCase(),
-          ),
-          initialValue: controller.classSchedules[controller.selectedClassId.value]?['startTime']?.toDate(),
-          onChanged: (value) {
-            if (value != null) {
-              controller.setClassSchedule(controller.selectedClassId.value, startTime: Timestamp.fromDate(value));
-            }
-          },
-        ),
-        SizedBox(height: kSpacing),
-        FormBuilderDateTimePicker(
-          name: 'end_time_${controller.selectedClassId.value}',
-          decoration: AppDecoration.customInputDecoration(
-            context,
-            labelText: AppHelper.translate('end_time').toTitleCase(),
-            hintText: AppHelper.translate('select_end_time').toSentenceCase(),
-          ),
-          initialValue: controller.classSchedules[controller.selectedClassId.value]?['endTime']?.toDate(),
-          onChanged: (value) {
-            if (value != null) {
-              controller.setClassSchedule(controller.selectedClassId.value, endTime: Timestamp.fromDate(value));
-            }
-          },
-        ),
-      ],
       SizedBox(height: kSpacing),
       Obx(
         () => Column(
@@ -401,12 +521,33 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
               title: Text(
                 '$className: ${AppHelper.dateFormat(timestamp: schedule['startTime'], format: 'dd MMM yyyy, hh:mm a')} - ${AppHelper.dateFormat(timestamp: schedule['endTime'], format: 'dd MMM yyyy, hh:mm a')}',
               ),
-              trailing: IconButton(
-                icon: Icon(Icons.delete, color: Theme.of(context).colorScheme.error),
-                onPressed: () {
-                  controller.classSchedules.remove(classId);
-                  controller.taskGroups.remove(classId); // Remove associated groups
-                },
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: Icon(Icons.edit, color: Theme.of(context).primaryColor),
+                    onPressed: () {
+                      final selectedClass = controller.classes.firstWhere(
+                        (c) => c.id == classId,
+                        orElse: () => ClassroomModel(name: 'Unknown Class'),
+                      );
+                      _showDateTimePickerDialog(
+                        context,
+                        selectedClass,
+                        initialStartTime: (schedule['startTime'] as Timestamp?)?.toDate(),
+                        initialEndTime: (schedule['endTime'] as Timestamp?)?.toDate(),
+                      );
+                    },
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.delete, color: Theme.of(context).colorScheme.error),
+                    onPressed: () {
+                      controller.classSchedules.remove(classId);
+                      controller.taskGroups.clear();
+                      controller.loadClassMembers('');
+                    },
+                  ),
+                ],
               ),
             );
           }).toList(),
@@ -428,79 +569,136 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
           name: 'is_group_task',
           title: Text(AppHelper.translate('is_group_task').toSentenceCase()),
           initialValue: controller.isGroupTask.value,
-          onChanged: (value) => controller.isGroupTask.value = value ?? false,
+          onChanged: (value) {
+            controller.isGroupTask.value = value ?? false;
+            if (!controller.isGroupTask.value) {
+              controller.taskGroups.clear();
+              controller.groupCount.value = 0;
+              controller.groupCountController.text = '';
+            }
+          },
         ),
       ),
-      if (controller.isGroupTask.value && controller.selectedClassId.value.isNotEmpty) ...[
+      if (controller.isGroupTask.value && controller.classSchedules.isNotEmpty) ...[
         SizedBox(height: kSpacing),
-        FormBuilderTextField(
-          name: 'group_count',
-          controller: controller.groupCountController,
-          decoration: AppDecoration.customInputDecoration(
-            context,
-            labelText: AppHelper.translate('number_of_groups').toTitleCase(),
-            hintText: AppHelper.translate('enter_number_of_groups').toSentenceCase(),
-          ),
-          keyboardType: TextInputType.number,
-          validator: FormBuilderValidators.compose([
-            FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-            FormBuilderValidators.numeric(),
-          ]),
-          onChanged: (value) {
-            controller.groupCount.value = int.tryParse(value ?? '0') ?? 0;
-            controller.updateGroups();
-          },
+        Row(
+          children: [
+            Expanded(
+              child: FormBuilderTextField(
+                name: 'group_count',
+                controller: controller.groupCountController,
+                decoration: AppDecoration.customInputDecoration(
+                  context,
+                  labelText: AppHelper.translate('number_of_groups').toTitleCase(),
+                  hintText: AppHelper.translate('enter_number_of_groups').toSentenceCase(),
+                ),
+                keyboardType: TextInputType.number,
+                validator: FormBuilderValidators.compose([
+                  FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                  FormBuilderValidators.numeric(),
+                ]),
+                onChanged: (value) {
+                  int? count = int.tryParse(value ?? '0');
+                  if (count != null && count > 0) {
+                    controller.groupCount.value = count;
+                    controller.initializeGroups(controller.classSchedules.keys.first);
+                  }
+                },
+              ),
+            ),
+            SizedBox(width: kSpacing),
+            DynamicButton(
+              onTap: () => controller.autoArrangeGroups(controller.classSchedules.keys.first),
+              builder: (isHovered) => Text(
+                AppHelper.translate('auto_arrange').toSentenceCase(),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              backgroundColor: Theme.of(context).primaryColor,
+              hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+              padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 10),
+              borderRadius: BorderRadius.circular(5),
+            ),
+          ],
         ),
         SizedBox(height: kSpacing),
         Obx(
           () => Column(
-            children: controller.groups.map((group) {
-              final index = controller.groups.indexOf(group);
-              return ExpansionTile(
-                title: Text(AppHelper.translate('group_x', args: ['${index + 1}'])),
+            children: controller.classSchedules.keys.map((classId) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ...controller.classMembers.map((student) {
-                    final isSelected = (group['studentIds'] as List<String>).contains(student.id);
-                    return CheckboxListTile(
-                      title: Text(student.name ?? student.id!),
-                      value: isSelected,
-                      onChanged: (value) {
-                        if (value == true) {
-                          controller.addStudentToGroup(controller.selectedClassId.value, index, student.id!);
-                        } else {
-                          controller.removeStudentFromGroup(controller.selectedClassId.value, index, student.id!);
-                        }
-                      },
-                    );
-                  }).toList(),
-                  ListTile(
-                    title: Text(AppHelper.translate('select_leader').toSentenceCase()),
-                    trailing: DropdownSearchFieldWidget<String>(
-                      compareFn: (i, s) => i == s,
-                      labelText: AppHelper.translate('select_leader').toSentenceCase(),
-                      hintText: AppHelper.translate('select_leader').toSentenceCase(),
-                      selectedValue: group['leaderId'],
-                      asyncItems: (filter) async => group['studentIds'],
-                      itemAsString: (id) =>
-                          controller.classMembers
-                              .firstWhere(
-                                (s) => s.id == id,
-                                orElse: () => UserModel(id: '', name: 'None'),
-                              )
-                              .name ??
-                          id,
-                      dropdownBuilder: (context, selectedItem) => Text(
-                        controller.classMembers
-                                .firstWhere(
-                                  (s) => s.id == selectedItem,
-                                  orElse: () => UserModel(id: '', name: 'None'),
-                                )
-                                .name ??
-                            'None',
-                        style: AppDecoration.inputTextStyle(context),
-                      ),
-                      onChanged: (id) => controller.setGroupLeader(controller.selectedClassId.value, index, id!),
-                    ),
+                  Text(
+                    controller.classes
+                            .firstWhere(
+                              (c) => c.id == classId,
+                              orElse: () => ClassroomModel(name: 'Unknown Class'),
+                            )
+                            .name ??
+                        'Unknown Class',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  SizedBox(height: kSpacing),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      int crossAxisCount = ResponsiveBuilder.isMobile(context) ? 2 : 6;
+                      return StaggeredGrid.count(
+                        crossAxisCount: crossAxisCount,
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                        children: List.generate(
+                          controller.groupCount.value,
+                          (index) => StaggeredGridTile.fit(
+                            crossAxisCellCount: 1,
+                            child: DragTarget<UserModel>(
+                              onAccept: (student) {
+                                controller.assignStudentToGroup(classId, index, student.id!);
+                              },
+                              builder: (context, candidateData, rejectedData) => _buildGroupColumn(classId, index),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  SizedBox(height: kSpacing),
+                  Text(
+                    AppHelper.translate('unassigned_students').toTitleCase(),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  SizedBox(height: kSpacing),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: controller.classMembers
+                        .where((student) => !controller.taskGroups.any((g) => g['studentIds'].contains(student.id)))
+                        .map(
+                          (student) => Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Draggable<UserModel>(
+                                data: student,
+                                feedback: Material(
+                                  elevation: 4,
+                                  child: Chip(label: Text(student.name ?? '')),
+                                ),
+                                childWhenDragging: Opacity(
+                                  opacity: 0.5,
+                                  child: Chip(label: Text(student.name ?? '')),
+                                ),
+                                child: Chip(label: Text(student.name ?? '')),
+                              ),
+                              SizedBox(width: 5),
+                              IconButton(
+                                icon: Icon(Icons.add, size: 16),
+                                onPressed: () => _showGroupSelectionDialog(student, classId),
+                              ),
+                            ],
+                          ),
+                        )
+                        .toList(),
                   ),
                 ],
               );
@@ -509,5 +707,60 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
         ),
       ],
     ],
+  );
+
+  Widget _buildGroupColumn(String classId, int groupIndex) => Obx(
+    () => Container(
+      padding: EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Column(
+        children: [
+          Text(
+            AppHelper.translate('group_x', args: ['${groupIndex + 1}']),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          SizedBox(height: 5),
+          ...controller.taskGroups[groupIndex]['studentIds'].map((studentId) {
+            UserModel? student = controller.classMembers.firstWhere(
+              (s) => s.id == studentId,
+              orElse: () => UserModel(id: '', name: 'Unknown'),
+            );
+            return Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    student.name ?? '',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (controller.taskGroups[groupIndex]['leaderId'] == studentId)
+                  IconButton(
+                    icon: Icon(Icons.star, size: 16, color: Theme.of(context).primaryColor),
+                    onPressed: null,
+                  )
+                else
+                  IconButton(
+                    icon: Icon(Icons.star_border, size: 16),
+                    onPressed: () {
+                      controller.setGroupLeader(classId, groupIndex, studentId);
+                    },
+                  ),
+                IconButton(
+                  icon: Icon(Icons.remove_circle, size: 16, color: Theme.of(context).colorScheme.error),
+                  onPressed: () {
+                    controller.removeStudentFromGroup(classId, groupIndex, studentId);
+                  },
+                ),
+              ],
+            );
+          }).toList(),
+        ],
+      ),
+    ),
   );
 }

@@ -6,6 +6,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/activity/task/views/task_form_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -166,13 +167,21 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
   }
 
   void _gotoCreateActivity({required String category}) {
-    // AppRoutes.pushGlobalScreen(
-    //   child: ActivityFormScreen(
-    //     studyProgramId: widget.studyProgramId,
-    //     activityType: category, // Pass the selected activity type
-    //   ),
-    //   type: TransitionType.slideFromBottom,
-    // ).then((_) => controller.loadEntities());
+    Widget? widgetData;
+
+    switch (category) {
+      case ('task'):
+        widgetData = TaskFormScreen(studyProgramId: widget.studyProgramId);
+        break;
+      default:
+        widgetData = TaskFormScreen(studyProgramId: widget.studyProgramId);
+        break;
+    }
+
+    AppRoutes.pushGlobalScreen(
+      child: widgetData,
+      type: TransitionType.slideFromBottom,
+    ).then((_) => controller.loadEntities());
   }
 
   @override

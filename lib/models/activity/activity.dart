@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
 part 'lock_settings.dart';
+part 'group_assignment.dart';
 
 enum ActivityType { lessonPlan, textLesson, readingMaterial, youtubeVideo, quiz, task, slideDeck, assignmentGrader }
 
@@ -15,7 +16,7 @@ class Activity {
   final int order;
   final Map<String, LockSettings> lockSettingsByClass;
   final String? assignedClassId;
-  final Map<String, Map<String, Timestamp>>? classSchedules; // New field for class-specific start/end times
+  final Map<String, Map<String, Timestamp>>? classSchedules;
   // Lesson-specific fields (for textLesson, readingMaterial, youtubeVideo)
   final List<dynamic>? lessonTextContent;
   final String? lessonVideoUrl;
@@ -43,7 +44,7 @@ class Activity {
   final String? taskSubmissionType;
   final int? taskMaxFileSizeMB;
   final List<String>? taskAllowedFileTypes;
-  final Map<String, List<String>>? taskGroups;
+  final Map<String, List<GroupAssignment>>? taskGroups;
   final int? taskPassingGrade;
   // AI-specific fields (for slideDeck, assignmentGrader)
   final List<RubricItem>? aiRubricItems;
@@ -140,7 +141,7 @@ class Activity {
       'taskSubmissionType': taskSubmissionType,
       'taskMaxFileSizeMB': taskMaxFileSizeMB,
       'taskAllowedFileTypes': taskAllowedFileTypes,
-      'taskGroups': taskGroups,
+      'taskGroups': taskGroups?.map((key, value) => MapEntry(key, value.map((group) => group.toFirebase()).toList())),
       'taskPassingGrade': taskPassingGrade,
       'aiRubricItems': aiRubricItems?.map((item) => item.toFirestore()).toList(),
       'aiSlides': aiSlides?.map((item) => item.toFirestore()).toList(),
@@ -166,52 +167,44 @@ class Activity {
       order: data['order'] ?? 0,
       lockSettingsByClass: (data['lockSettingsByClass'] as Map<String, dynamic>? ?? {}).map((key, value) => MapEntry(key, LockSettings.fromFirebase(value))),
       assignedClassId: data['assignedClassId'],
-      classSchedules: data['classSchedules'] is Map
-          ? (data['classSchedules'] as Map<String, dynamic>).map(
-              (key, value) => MapEntry(
-                key,
-                Map<String, Timestamp>.from(
-                  {
-                    'startTime': value['startTime'] is Timestamp ? value['startTime'] : null,
-                    'endTime': value['endTime'] is Timestamp ? value['endTime'] : null,
-                  }..removeWhere((k, v) => v == null),
-                ),
-              ),
-            )
-          : null,
-      lessonTextContent: data['lessonTextContent'] is List ? List<dynamic>.from(data['lessonTextContent']) : [],
+      classSchedules: data['classSchedules'] is Map ? Map<String, Map<String, Timestamp>>.from(data['classSchedules'].map((k, v) => MapEntry(k, Map<String, Timestamp>.from(v)))) : null,
+      lessonTextContent: data['lessonTextContent'],
       lessonVideoUrl: data['lessonVideoUrl'],
       lessonVideoDuration: data['lessonVideoDuration'],
       lessonDocumentUrl: data['lessonDocumentUrl'],
       lessonDocumentName: data['lessonDocumentName'],
-      lessonDocumentSize: int.tryParse('${data['lessonDocumentSize']}') ?? 0,
+      lessonDocumentSize: data['lessonDocumentSize'],
       lessonNote: data['lessonNote'],
       quizInstruction: data['quizInstruction'],
-      quizNumberOfQuestion: int.tryParse('${data['quizNumberOfQuestion']}') ?? 0,
-      quizQuestions: data['quizQuestions'] is List ? List<dynamic>.from(data['quizQuestions']) : [],
-      quizRandomQuestion: data['quizRandomQuestion'] ?? false,
-      quizSuspiciousProtection: data['quizSuspiciousProtection'] ?? false,
-      quizDuration: int.tryParse('${data['quizDuration']}') ?? 0,
-      quizQuestionTimer: data['quizQuestionTimer'] ?? false,
-      quizNumberOfAttempt: int.tryParse('${data['quizNumberOfAttempt']}') ?? 0,
-      quizPassingGrade: int.tryParse('${data['quizPassingGrade']}') ?? 0,
-      quizSuspiciousTolerance: int.tryParse('${data['quizSuspiciousTolerance']}') ?? 0,
-      taskContent: data['taskContent'] is List ? List<Map<String, dynamic>>.from(data['taskContent'].map((e) => Map<String, dynamic>.from(e))) : [],
-      taskRubric: data['taskRubric'] is List ? List<Map<String, dynamic>>.from(data['taskRubric'].map((e) => Map<String, dynamic>.from(e))) : [],
+      quizNumberOfQuestion: data['quizNumberOfQuestion'],
+      quizQuestions: data['quizQuestions'],
+      quizRandomQuestion: data['quizRandomQuestion'],
+      quizSuspiciousProtection: data['quizSuspiciousProtection'],
+      quizDuration: data['quizDuration'],
+      quizQuestionTimer: data['quizQuestionTimer'],
+      quizNumberOfAttempt: data['quizNumberOfAttempt'],
+      quizPassingGrade: data['quizPassingGrade'],
+      quizSuspiciousTolerance: data['quizSuspiciousTolerance'],
+      taskContent: data['taskContent'] is List ? List<Map<String, dynamic>>.from(data['taskContent'].map((item) => Map<String, dynamic>.from(item))) : null,
+      taskRubric: data['taskRubric'] is List ? List<Map<String, dynamic>>.from(data['taskRubric'].map((item) => Map<String, dynamic>.from(item))) : null,
       taskPriority: data['taskPriority'],
-      taskIsGroupTask: data['taskIsGroupTask'] ?? false,
+      taskIsGroupTask: data['taskIsGroupTask'],
       taskSubmissionType: data['taskSubmissionType'],
-      taskMaxFileSizeMB: int.tryParse('${data['taskMaxFileSizeMB']}') ?? 0,
-      taskAllowedFileTypes: data['taskAllowedFileTypes'] is List ? List<String>.from(data['taskAllowedFileTypes']) : [],
-      taskGroups: data['taskGroups'] is Map ? (data['taskGroups'] as Map<String, dynamic>).map((key, value) => MapEntry(key, value is List ? List<String>.from(value) : [])) : null,
-      taskPassingGrade: int.tryParse('${data['taskPassingGrade']}') ?? 0,
-      aiRubricItems: data['aiRubricItems'] is List ? (data['aiRubricItems'] as List<dynamic>).map((item) => RubricItem.fromFirestore(item as Map<String, dynamic>)).toList() : [],
-      aiSlides: data['aiSlides'] is List ? (data['aiSlides'] as List<dynamic>).map((item) => SlideItem.fromFirestore(item)).toList() : [],
-      aiLanguage: data['aiLanguage'] ?? 'en',
-      aiCategory: data['aiCategory'] ?? 'General',
+      taskMaxFileSizeMB: data['taskMaxFileSizeMB'],
+      taskAllowedFileTypes: data['taskAllowedFileTypes'] is List ? List<String>.from(data['taskAllowedFileTypes']) : null,
+      taskGroups: data['taskGroups'] is Map
+          ? Map<String, List<GroupAssignment>>.from(
+              data['taskGroups'].map((key, value) => MapEntry(key, List<Map<String, dynamic>>.from(value).map((group) => GroupAssignment.fromFirebase(group)).toList())),
+            )
+          : null,
+      taskPassingGrade: data['taskPassingGrade'],
+      aiRubricItems: data['aiRubricItems'] is List ? List<RubricItem>.from(data['aiRubricItems'].map((item) => RubricItem.fromFirestore(item))) : null,
+      aiSlides: data['aiSlides'] is List ? List<SlideItem>.from(data['aiSlides'].map((item) => SlideItem.fromFirestore(item))) : null,
+      aiLanguage: data['aiLanguage'],
+      aiCategory: data['aiCategory'],
       aiAssignmentGraderDetails: data['aiAssignmentGraderDetails'],
       aiAssignmentGraderInstructions: data['aiAssignmentGraderInstructions'],
-      aiAllowAssignmentGraderSubmission: data['aiAllowAssignmentGraderSubmission'] ?? false,
+      aiAllowAssignmentGraderSubmission: data['aiAllowAssignmentGraderSubmission'],
       aiSearchIndex: data['aiSearchIndex'],
     );
   }
@@ -252,7 +245,7 @@ class Activity {
     String? taskSubmissionType,
     int? taskMaxFileSizeMB,
     List<String>? taskAllowedFileTypes,
-    Map<String, List<String>>? taskGroups,
+    Map<String, List<GroupAssignment>>? taskGroups,
     int? taskPassingGrade,
     List<RubricItem>? aiRubricItems,
     List<SlideItem>? aiSlides,

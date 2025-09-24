@@ -6,6 +6,8 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
+import 'package:skulhub/models/module.dart';
+import 'package:skulhub/models/learning_unit.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
@@ -16,34 +18,41 @@ import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class TaskFormController extends GetxController {
+  final String studyProgramId;
   final Activity? activity;
   final BuildContext context;
   final FirestoreReferences dbRefs = FirestoreReferences.instance;
   final formKey = GlobalKey<FormBuilderState>();
 
-  final TextEditingController titleController = TextEditingController();
-  final QuillController quillController = QuillController.basic();
-  final TextEditingController passingGradeController = TextEditingController();
-  final TextEditingController groupCountController = TextEditingController();
-  final RxString priority = 'Medium'.obs;
-  final Rxn<UserModel> selectedTeacher = Rxn<UserModel>();
-  final RxString selectedClassId = ''.obs;
-  final RxList<Map<String, dynamic>> rubricItems = <Map<String, dynamic>>[].obs;
-  final RxList<Map<String, dynamic>> taskContent = <Map<String, dynamic>>[].obs;
-  final RxMap<String, Map<String, Timestamp>> classSchedules = <String, Map<String, Timestamp>>{}.obs;
-  final RxMap<String, List<String>> taskGroups = <String, List<String>>{}.obs;
-  final RxList<Map<String, dynamic>> groups = <Map<String, dynamic>>[].obs;
-  final RxInt groupCount = 0.obs;
-  final RxBool isGroupTask = false.obs;
-  final RxBool isLoading = false.obs;
-  final RxBool firstLoading = true.obs;
-  final RxList<ClassroomModel> classes = <ClassroomModel>[].obs;
-  final RxList<SubjectModel> subjects = <SubjectModel>[].obs;
-  final RxList<UserModel> classMembers = <UserModel>[].obs;
-  final Rxn<XFile> fileImage = Rxn<XFile>();
-  final RxString imageUrl = ''.obs;
+  final titleController = TextEditingController();
+  final quillController = QuillController.basic();
+  final passingGradeController = TextEditingController();
+  final groupCountController = TextEditingController();
+  final priority = RxString('Medium');
+  final selectedTeacher = Rxn<UserModel>();
+  final selectedModule = Rxn<Module>();
+  final selectedLearningUnit = Rxn<LearningUnit>();
+  final rubricItems = RxList<Map<String, dynamic>>();
+  final taskContent = RxList<Map<String, dynamic>>();
+  final classSchedules = RxMap<String, Map<String, Timestamp>>();
+  final taskGroups = RxList<Map<String, dynamic>>([]);
+  final groupCount = RxInt(0);
+  final isGroupTask = RxBool(false);
+  final isLoading = RxBool(false);
+  final firstLoading = RxBool(true);
+  final classes = RxList<ClassroomModel>();
+  final modules = RxList<Module>();
+  final learningUnits = RxList<LearningUnit>();
+  final subjects = RxList<SubjectModel>();
+  final classMembers = RxList<UserModel>();
+  final fileImage = Rxn<XFile>();
+  final imageUrl = RxString('');
 
-  TaskFormController({this.activity, required this.context});
+  TaskFormController({
+    required this.studyProgramId,
+    this.activity,
+    required this.context,
+  });
 
   @override
   void onInit() {
@@ -55,6 +64,7 @@ class TaskFormController extends GetxController {
     firstLoading.value = true;
     await dbRefs.waitForInitialization();
     await Future.wait([
+      loadModules(),
       loadClasses(),
       loadSubjects(),
       if (activity != null) loadActivity(),
@@ -65,9 +75,57 @@ class TaskFormController extends GetxController {
     firstLoading.value = false;
   }
 
+  Future<void> loadModules() async {
+    try {
+      isLoading.value = true;
+      final snapshot = await dbRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).get();
+      modules.value = snapshot.docs.map((doc) => Module.fromFirestore(doc)).toList();
+    } catch (e) {
+      AppSnackbar.error(context, 'Error loading modules: $e');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> loadLearningUnits() async {
+    try {
+      isLoading.value = true;
+      learningUnits.clear();
+      if (selectedModule.value != null) {
+        final snapshot = await dbRefs.learningUnitRef.where('moduleId', isEqualTo: selectedModule.value!.id).where('studyProgramId', isEqualTo: studyProgramId).get();
+        learningUnits.value = snapshot.docs.map((doc) => LearningUnit.fromFirestore(doc)).toList();
+      }
+    } catch (e) {
+      AppSnackbar.error(context, 'Error loading learning units: $e');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
   Future<void> loadClasses() async {
-    final classDocs = await dbRefs.classroomRef.get();
-    classes.value = classDocs.docs.map((doc) => ClassroomModel.fromFirestore(doc)).toList();
+    try {
+      isLoading.value = true;
+      classes.clear();
+      if (selectedModule.value == null) {
+        final snapshot = await dbRefs.classroomRef.get();
+        classes.value = snapshot.docs.map((doc) => ClassroomModel.fromFirestore(doc)).toList();
+        return;
+      }
+      final assignedClassIds = selectedModule.value!.assignedClassIds;
+      if (assignedClassIds.isNotEmpty) {
+        final classroomList = await Future.wait(
+          assignedClassIds.map((id) async {
+            final doc = await dbRefs.classroomRef.doc(id).get();
+            return doc.exists ? ClassroomModel.fromFirestore(doc) : null;
+          }),
+        );
+        classes.value = classroomList.where((c) => c != null).cast<ClassroomModel>().toList();
+      }
+    } catch (e) {
+      AppSnackbar.error(context, 'Error loading classes: $e');
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   Future<void> loadSubjects() async {
@@ -78,6 +136,10 @@ class TaskFormController extends GetxController {
   Future<void> loadClassMembers(String classId) async {
     if (classId.isNotEmpty) {
       classMembers.value = await UserService.getStudentByClass(classId);
+      classMembers.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+      if (isGroupTask.value && groupCount.value > 0) {
+        initializeGroups(classId);
+      }
     } else {
       classMembers.value = [];
     }
@@ -144,71 +206,73 @@ class TaskFormController extends GetxController {
   }
 
   void setClassSchedule(String classId, {Timestamp? startTime, Timestamp? endTime}) {
-    classSchedules.update(
-      classId,
-      (value) => {
-        if (startTime != null) 'startTime': startTime,
-        if (endTime != null) 'endTime': endTime,
-        ...value,
-      }..removeWhere((k, v) => v == null),
-      ifAbsent: () => {
-        if (startTime != null) 'startTime': startTime,
-        if (endTime != null) 'endTime': endTime,
-      }..removeWhere((k, v) => v == null),
-    );
-    if (classSchedules[classId]!.isEmpty) {
+    if (startTime != null && endTime != null) {
+      classSchedules[classId] = {
+        'startTime': startTime,
+        'endTime': endTime,
+      };
+      classSchedules.refresh();
+    } else if (classSchedules.containsKey(classId)) {
       classSchedules.remove(classId);
+      classSchedules.refresh();
     }
   }
 
-  void updateGroups() {
-    final newCount = groupCount.value;
-    while (groups.length < newCount) {
-      groups.add({
-        'studentIds': <String>[],
-        'leaderId': '',
-      });
-    }
-    while (groups.length > newCount) {
-      groups.removeLast();
-    }
-  }
-
-  void addStudentToGroup(String classId, int groupIndex, String studentId) {
-    if (groupIndex < groups.length) {
-      final studentIds = List<String>.from(groups[groupIndex]['studentIds']);
-      if (!studentIds.contains(studentId)) {
-        studentIds.add(studentId);
-        groups[groupIndex]['studentIds'] = studentIds;
-        if (groups[groupIndex]['leaderId'].isEmpty && studentIds.isNotEmpty) {
-          groups[groupIndex]['leaderId'] = studentIds.first;
-        }
-        taskGroups.update(classId, (value) => studentIds, ifAbsent: () => studentIds);
-        groups.refresh();
+  void initializeGroups(String classId) {
+    taskGroups.clear();
+    if (isGroupTask.value && classMembers.isNotEmpty && groupCount.value > 0) {
+      for (int i = 0; i < groupCount.value; i++) {
+        taskGroups.add({
+          'studentIds': <String>[],
+          'leaderId': '',
+        });
       }
     }
+  }
+
+  void autoArrangeGroups(String classId) {
+    if (!isGroupTask.value || groupCount.value <= 0 || classMembers.isEmpty) return;
+    taskGroups.clear();
+    initializeGroups(classId);
+
+    List<UserModel> shuffledStudents = List.from(classMembers)..shuffle();
+    int studentsPerGroup = (classMembers.length / groupCount.value).ceil();
+
+    for (int i = 0; i < groupCount.value; i++) {
+      int startIndex = i * studentsPerGroup;
+      int endIndex = (i + 1) * studentsPerGroup;
+      if (endIndex > shuffledStudents.length) endIndex = shuffledStudents.length;
+
+      List<String> groupStudentIds = shuffledStudents.sublist(startIndex, endIndex).map((s) => s.id!).toList();
+      taskGroups[i]['studentIds'] = groupStudentIds;
+      taskGroups[i]['leaderId'] = groupStudentIds.isNotEmpty ? groupStudentIds.first : '';
+    }
+    taskGroups.refresh();
+  }
+
+  void assignStudentToGroup(String classId, int groupIndex, String studentId) {
+    if (taskGroups[groupIndex]['studentIds'].contains(studentId) || taskGroups.any((g) => g['studentIds'].contains(studentId))) return;
+    taskGroups[groupIndex]['studentIds'].add(studentId);
+    if (taskGroups[groupIndex]['leaderId'].isEmpty && taskGroups[groupIndex]['studentIds'].isNotEmpty) {
+      taskGroups[groupIndex]['leaderId'] = studentId;
+    }
+    taskGroups.refresh();
   }
 
   void removeStudentFromGroup(String classId, int groupIndex, String studentId) {
-    if (groupIndex < groups.length) {
-      final studentIds = List<String>.from(groups[groupIndex]['studentIds'])..remove(studentId);
-      groups[groupIndex]['studentIds'] = studentIds;
-      if (groups[groupIndex]['leaderId'] == studentId) {
-        groups[groupIndex]['leaderId'] = studentIds.isNotEmpty ? studentIds.first : '';
+    if (groupIndex < taskGroups.length) {
+      taskGroups[groupIndex]['studentIds'].remove(studentId);
+      if (taskGroups[groupIndex]['leaderId'] == studentId) {
+        taskGroups[groupIndex]['leaderId'] = taskGroups[groupIndex]['studentIds'].isNotEmpty ? taskGroups[groupIndex]['studentIds'].first : '';
       }
-      taskGroups.update(classId, (value) => studentIds, ifAbsent: () => []);
-      if (taskGroups[classId]!.isEmpty) {
-        taskGroups.remove(classId);
-      }
-      groups.refresh();
+      taskGroups.refresh();
     }
   }
 
   void setGroupLeader(String classId, int groupIndex, String leaderId) {
-    if (groupIndex < groups.length) {
-      groups[groupIndex]['leaderId'] = leaderId;
-      taskGroups[classId] = List<String>.from(groups[groupIndex]['studentIds']);
-      groups.refresh();
+    if (groupIndex < taskGroups.length) {
+      taskGroups[groupIndex]['leaderId'] = leaderId;
+      taskGroups.refresh();
     }
   }
 
@@ -229,21 +293,35 @@ class TaskFormController extends GetxController {
               .toList() ??
           [];
       classSchedules.value = activity!.classSchedules ?? {};
-      taskGroups.value = activity!.taskGroups ?? {};
       isGroupTask.value = activity!.taskIsGroupTask ?? false;
       groupCount.value = activity!.taskGroups != null && activity!.taskGroups!.isNotEmpty ? activity!.taskGroups!.values.first.length : 0;
       groupCountController.text = groupCount.value.toString();
-      groups.value =
-          activity!.taskGroups?.entries.first.value
+      if (activity!.taskGroups != null && activity!.taskGroups!.isNotEmpty) {
+        taskGroups.assignAll(
+          activity!.taskGroups!.values.first
               .map(
-                (studentId) => {
-                  'studentIds': [studentId],
-                  'leaderId': studentId,
+                (g) => {
+                  'studentIds': g.memberIds,
+                  'leaderId': g.leaderId,
                 },
               )
-              .toList() ??
-          [];
+              .toList(),
+        );
+      }
       selectedTeacher.value = await UserService.getUserById(activity!.userId);
+      if (activity!.moduleId != null) {
+        final moduleDoc = await dbRefs.learningModuleRef.doc(activity!.moduleId).get();
+        if (moduleDoc.exists) {
+          selectedModule.value = Module.fromFirestore(moduleDoc);
+          await loadLearningUnits();
+        }
+      }
+      if (activity!.unitId != null) {
+        final unitDoc = await dbRefs.learningUnitRef.doc(activity!.unitId).get();
+        if (unitDoc.exists) {
+          selectedLearningUnit.value = LearningUnit.fromFirestore(unitDoc);
+        }
+      }
       if (activity!.assignedClassId != null) {
         await loadClassMembers(activity!.assignedClassId!);
       }
@@ -255,8 +333,12 @@ class TaskFormController extends GetxController {
       AppSnackbar.error(context, AppHelper.translate('form_validation_failed'));
       return;
     }
-    if (isGroupTask.value && taskGroups.entries.any((entry) => entry.value.isEmpty)) {
+    if (isGroupTask.value && taskGroups.any((g) => g['studentIds'].isEmpty)) {
       AppSnackbar.error(context, AppHelper.translate('all_groups_must_have_students'));
+      return;
+    }
+    if (selectedModule.value == null || selectedLearningUnit.value == null) {
+      AppSnackbar.error(context, AppHelper.translate('required_fields_missing'));
       return;
     }
     isLoading.value = true;
@@ -273,18 +355,32 @@ class TaskFormController extends GetxController {
       final activityData = Activity(
         id: activity?.id ?? dbRefs.activityRef.doc().id,
         userId: selectedTeacher.value?.id ?? dbRefs.auth.currentUser!.uid,
-        studyProgramId: 'default_study_program', // Adjust based on your schema
+        studyProgramId: studyProgramId,
+        moduleId: selectedModule.value!.id,
+        unitId: selectedLearningUnit.value!.id,
         type: ActivityType.task,
         title: titleController.text,
-        order: 0, // Adjust if needed
-        lockSettingsByClass: {}, // Adjust if needed
+        order: 0,
+        lockSettingsByClass: {},
         assignedClassId: classSchedules.isNotEmpty ? classSchedules.keys.first : null,
-        classSchedules: classSchedules.isNotEmpty ? classSchedules : null,
-        taskContent: taskContent.isNotEmpty ? taskContent : null,
+        classSchedules: classSchedules.isNotEmpty ? classSchedules.value : null,
+        taskContent: taskContent.isNotEmpty ? taskContent.value : null,
         taskRubric: rubric.isNotEmpty ? rubric : null,
         taskPriority: priority.value,
         taskIsGroupTask: isGroupTask.value,
-        taskGroups: taskGroups.isNotEmpty ? taskGroups : null,
+        taskGroups: isGroupTask.value && taskGroups.isNotEmpty
+            ? {
+                classSchedules.keys.first: taskGroups
+                    .map(
+                      (g) => GroupAssignment(
+                        groupId: 'group_${taskGroups.indexOf(g) + 1}',
+                        memberIds: List<String>.from(g['studentIds']),
+                        leaderId: g['leaderId'],
+                      ),
+                    )
+                    .toList(),
+              }
+            : null,
         taskPassingGrade: int.tryParse(passingGradeController.text),
       );
       await dbRefs.activityRef.doc(activityData.id).set(activityData.toFirebase(), SetOptions(merge: true));

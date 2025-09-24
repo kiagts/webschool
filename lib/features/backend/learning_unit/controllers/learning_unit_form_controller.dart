@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/learning_unit.dart';
 import 'package:skulhub/models/module.dart';
+import 'package:skulhub/models/study_program.dart';
+import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/services/academy_service.dart';
+import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:file_picker/file_picker.dart';
@@ -13,7 +19,7 @@ class LearningUnitFormController extends GetxController {
   final String? learningUnitId;
   final FirestoreReferences firestoreRefs = FirestoreReferences.instance;
 
-  final RxString selectedModuleId = ''.obs;
+  final Rxn<Module> selectedModule = Rxn<Module>();
   final TextEditingController titleController = TextEditingController();
   final TextEditingController lessonPlanUrlController = TextEditingController();
   final TextEditingController lessonPlanContentController = TextEditingController();
@@ -22,8 +28,8 @@ class LearningUnitFormController extends GetxController {
   final Rx<PlatformFile?> lessonPlanFile = Rx<PlatformFile?>(null);
   final RxBool isLoading = false.obs;
   final RxBool firstLoading = true.obs;
-  final RxList<Map<String, dynamic>> classes = <Map<String, dynamic>>[].obs;
-  final RxList<Map<String, dynamic>> modules = <Map<String, dynamic>>[].obs;
+  final RxList<ClassroomModel> classes = RxList<ClassroomModel>([]);
+  final RxList<Module> modules = RxList<Module>([]);
 
   LearningUnitFormController({required this.studyProgramId, this.learningUnitId});
 
@@ -33,34 +39,16 @@ class LearningUnitFormController extends GetxController {
     initData();
   }
 
-  initData() async {
-    await loadClasses();
+  Future<void> initData() async {
     await loadModules();
     if (learningUnitId != null) {
       await loadLearningUnitData();
+    } else if (modules.isNotEmpty) {
+      // Pre-select first module for new learning units
+      selectedModule.value = modules.first;
+      await loadClasses(); // Load classes for the pre-selected module
     }
-
     firstLoading.value = false;
-  }
-
-  Future<void> loadClasses() async {
-    try {
-      isLoading.value = true;
-      final snapshot = await firestoreRefs.classroomRef.get();
-      classes.assignAll(
-        snapshot.docs.map((doc) {
-          final data = doc.data() as Map<String, dynamic>? ?? {};
-          return {
-            'id': doc.id,
-            'name': data['name'] as String? ?? 'Unknown Class',
-          };
-        }).toList(),
-      );
-    } catch (e) {
-      print('Error loading classes: $e');
-    } finally {
-      isLoading.value = false;
-    }
   }
 
   Future<void> loadModules() async {
@@ -68,16 +56,42 @@ class LearningUnitFormController extends GetxController {
       isLoading.value = true;
       final snapshot = await firestoreRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).get();
       modules.assignAll(
-        snapshot.docs.map((doc) {
-          final module = Module.fromFirestore(doc);
-          return {
-            'id': module.id,
-            'title': module.title,
-          };
-        }).toList(),
+        snapshot.docs.map((doc) => Module.fromFirestore(doc)).toList(),
       );
     } catch (e) {
       print('Error loading modules: $e');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> loadClasses() async {
+    try {
+      isLoading.value = true;
+      classes.clear(); // Clear existing classes
+
+      if (selectedModule.value == null) {
+        // Fallback to StudyProgram classes if no module is selected
+        final studyProgram = await FirebaseService.getItemById<StudyProgram>(
+          collectionRef: firestoreRefs.studyProgramRef,
+          id: studyProgramId,
+          fromFirestore: (doc) => StudyProgram.fromFirestore(doc),
+        );
+        if (studyProgram != null && studyProgram.assignedClassIds.isNotEmpty) {
+          final classroomList = await AcademyService.getClassroomByListId(studyProgram.assignedClassIds);
+          classes.assignAll(classroomList);
+        }
+        return;
+      }
+
+      // Fetch classes based on selected module's assignedClassIds
+      final assignedClassIds = selectedModule.value!.assignedClassIds;
+      if (assignedClassIds.isNotEmpty) {
+        final classroomList = await AcademyService.getClassroomByListId(assignedClassIds);
+        classes.assignAll(classroomList);
+      }
+    } catch (e) {
+      print('Error loading classes: $e');
     } finally {
       isLoading.value = false;
     }
@@ -90,12 +104,14 @@ class LearningUnitFormController extends GetxController {
       final doc = await firestoreRefs.learningUnitRef.doc(learningUnitId).get();
       if (doc.exists) {
         final unit = LearningUnit.fromFirestore(doc);
-        selectedModuleId.value = unit.moduleId ?? '';
+        selectedModule.value = modules.firstWhereOrNull((module) => module.id == unit.moduleId);
         titleController.text = unit.title;
         lessonPlanUrlController.text = unit.lessonPlanUrl ?? '';
         lessonPlanContentController.text = unit.lessonPlanContent ?? '';
         orderController.text = unit.order.toString();
         selectedClassIds.assignAll(unit.assignedClassIds ?? []);
+        // Load classes for the selected module
+        await loadClasses();
       }
     } catch (e) {
       print('Error loading learning unit data: $e');
@@ -105,7 +121,7 @@ class LearningUnitFormController extends GetxController {
   }
 
   Future<void> saveData(BuildContext context) async {
-    if (titleController.text.isEmpty || orderController.text.isEmpty) {
+    if (titleController.text.isEmpty || orderController.text.isEmpty || selectedModule.value == null) {
       AppSnackbar.error(context, AppHelper.translate('required_fields_missing'));
       return;
     }
@@ -116,7 +132,7 @@ class LearningUnitFormController extends GetxController {
         id: learningUnitId ?? firestoreRefs.learningUnitRef.doc().id,
         userId: firestoreRefs.auth.currentUser?.uid ?? '',
         studyProgramId: studyProgramId,
-        moduleId: selectedModuleId.value.isEmpty ? null : selectedModuleId.value,
+        moduleId: selectedModule.value!.id,
         title: titleController.text,
         lessonPlanUrl: lessonPlanUrl,
         lessonPlanContent: lessonPlanContentController.text.isEmpty ? null : lessonPlanContentController.text,
@@ -124,7 +140,13 @@ class LearningUnitFormController extends GetxController {
         assignedClassIds: selectedClassIds,
       );
       await firestoreRefs.learningUnitRef.doc(learningUnit.id).set(learningUnit.toFirestore());
-      AppSnackbar.success(context, AppHelper.translate('saved_successfully'));
+      // Defer navigation to avoid widget tree lock
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          AppRoutes.goBack(context: context);
+          AppSnackbar.success(context, AppHelper.translate('saved_successfully'));
+        }
+      });
     } catch (e) {
       AppSnackbar.error(context, 'Failed to save: $e');
     } finally {
@@ -144,7 +166,7 @@ class LearningUnitFormController extends GetxController {
   }
 
   void resetForm() {
-    selectedModuleId.value = '';
+    selectedModule.value = null;
     titleController.clear();
     lessonPlanUrlController.clear();
     lessonPlanContentController.clear();
@@ -155,10 +177,10 @@ class LearningUnitFormController extends GetxController {
 
   @override
   void onClose() {
-    // titleController.dispose();
-    // lessonPlanUrlController.dispose();
-    // lessonPlanContentController.dispose();
-    // orderController.dispose();
+    titleController.dispose();
+    lessonPlanUrlController.dispose();
+    lessonPlanContentController.dispose();
+    orderController.dispose();
     super.onClose();
   }
 }

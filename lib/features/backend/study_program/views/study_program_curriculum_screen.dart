@@ -13,10 +13,11 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:flutter_fancy_tree_view2/flutter_fancy_tree_view2.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:skulhub/shared_components/backend/widget/chip_button_widget.dart';
 import '../components/curriculum_entity.dart';
 import '../controllers/study_program_curriculum_controller.dart';
 
-import '../../activity/views/activity_form_screen.dart';
 import '../../learning_unit/views/learning_unit_form_screen.dart';
 import '../../module/views/module_form_screen.dart';
 
@@ -38,6 +39,140 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Get.delete<StudyProgramCurriculumController>(tag: widget.studyProgramId);
     });
+  }
+
+  void _showCreateActivityDialog() {
+    showDialog(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        contentPadding: const EdgeInsets.all(25),
+        insetPadding: const EdgeInsets.all(15),
+        backgroundColor: Theme.of(context).cardColor,
+        title: Center(
+          child: Text(
+            AppHelper.translate('create_activity').toTitleCase(),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+        ),
+        surfaceTintColor: Theme.of(context).cardColor,
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        AppHelper.translate('activity_types').toUpperCase(),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(child: Divider(color: Theme.of(context).colorScheme.outline.withOpacity(0.1))),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8.0,
+                    runSpacing: 8.0,
+                    children: [
+                      _buildCategoryButton(
+                        dialogContext,
+                        'assets/images/vector/lesson_plan_icon.svg',
+                        'lesson_plan',
+                        Colors.indigo,
+                      ),
+                      _buildCategoryButton(
+                        dialogContext,
+                        'assets/images/vector/summary_note_icon.svg',
+                        'text_lesson',
+                        Colors.deepOrange,
+                      ),
+                      _buildCategoryButton(
+                        dialogContext,
+                        'assets/images/vector/reading_activity_icon.svg',
+                        'reading_material',
+                        Colors.indigoAccent,
+                      ),
+                      _buildCategoryButton(
+                        dialogContext,
+                        'assets/images/vector/youtube_icon.svg',
+                        'youtube_video',
+                        Colors.red,
+                      ),
+                      _buildCategoryButton(
+                        dialogContext,
+                        'assets/images/vector/quiz_maker_icon.svg',
+                        'quiz',
+                        Colors.pink,
+                      ),
+                      _buildCategoryButton(
+                        dialogContext,
+                        'assets/images/vector/note_icon.svg',
+                        'task',
+                        Colors.purple,
+                      ),
+                      _buildCategoryButton(dialogContext, 'assets/images/vector/slide_deck_icon.svg', 'slide_deck', Colors.blue),
+                      _buildCategoryButton(dialogContext, 'assets/images/vector/grading_icon.svg', 'assignment_grader', Colors.orange),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryButton(BuildContext dialogContext, String icon, String category, Color color) {
+    return ChipButtonWidget(
+      onTap: () {
+        Navigator.pop(dialogContext);
+        _gotoCreateActivity(category: category);
+      },
+      hoverStrokeColor: color,
+      strokeColor: color,
+
+      bgColor: color.withOpacity(0.05),
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: color),
+          ),
+          child: SvgPicture.asset(
+            icon,
+            semanticsLabel: category,
+            height: 18,
+            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          AppHelper.translate(category).replaceAll('_', ' ').toTitleCase(),
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      ],
+    );
+  }
+
+  void _gotoCreateActivity({required String category}) {
+    // AppRoutes.pushGlobalScreen(
+    //   child: ActivityFormScreen(
+    //     studyProgramId: widget.studyProgramId,
+    //     activityType: category, // Pass the selected activity type
+    //   ),
+    //   type: TransitionType.slideFromBottom,
+    // ).then((_) => controller.loadEntities());
   }
 
   @override
@@ -131,12 +266,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                                 hoverColor: Colors.green.withOpacity(0.8),
                               ),
                               DynamicButton(
-                                onTap: () {
-                                  AppRoutes.pushGlobalScreen(
-                                    child: ActivityFormScreen(studyProgramId: widget.studyProgramId),
-                                    type: TransitionType.slideFromBottom,
-                                  ).then((_) => controller.loadEntities());
-                                },
+                                onTap: _showCreateActivityDialog,
                                 builder: (isHovered) => Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -168,7 +298,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                                     indent: 20,
                                     color: Theme.of(context).colorScheme.outline.withOpacity(0.5),
                                     thickness: 1,
-                                    origin: 0.9,
+                                    origin: 0.6,
                                     strokeCap: StrokeCap.round,
                                   ),
                                   child: AnimatedTreeView<CurriculumEntity>(

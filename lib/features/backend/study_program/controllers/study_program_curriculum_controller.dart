@@ -13,7 +13,6 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:flutter_fancy_tree_view2/flutter_fancy_tree_view2.dart';
 import '../components/curriculum_entity.dart';
 
-import '../../activity/views/activity_form_screen.dart';
 import '../../learning_unit/views/learning_unit_form_screen.dart';
 import '../../module/views/module_form_screen.dart';
 
@@ -382,10 +381,10 @@ class StudyProgramCurriculumController extends GetxController {
         ).then((_) => loadEntities());
         break;
       case CurriculumEntityType.activity:
-        AppRoutes.pushGlobalScreen(
-          child: ActivityFormScreen(studyProgramId: studyProgramId, activityId: data.id),
-          type: TransitionType.slideFromBottom,
-        ).then((_) => loadEntities());
+        // AppRoutes.pushGlobalScreen(
+        //   child: ActivityFormScreen(studyProgramId: studyProgramId, activityId: data.id),
+        //   type: TransitionType.slideFromBottom,
+        // ).then((_) => loadEntities());
         break;
       default:
         break;

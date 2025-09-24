@@ -223,9 +223,7 @@ class _LearningUnitFormScreenState extends State<LearningUnitFormScreen> {
                               alignment: Alignment.topRight,
                               child: DynamicButton(
                                 isLoading: controller.isLoading.value,
-                                onTap: () => controller.saveData(context).then((_) {
-                                  AppRoutes.goBack(context: context);
-                                }),
+                                onTap: () => controller.saveData(context),
                                 builder: (isHovered) => Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [

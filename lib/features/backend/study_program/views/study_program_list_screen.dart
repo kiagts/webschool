@@ -363,16 +363,16 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Au
                                 ],
                               ),
                             ),
-                            PopupMenuItem<String>(
-                              value: 'report',
-                              child: Row(
-                                children: [
-                                  Icon(EvaIcons.pieChartOutline, size: 20),
-                                  SizedBox(width: 8),
-                                  Text(AppHelper.translate('report').toTitleCase()),
-                                ],
-                              ),
-                            ),
+                            // PopupMenuItem<String>(
+                            //   value: 'report',
+                            //   child: Row(
+                            //     children: [
+                            //       Icon(EvaIcons.pieChartOutline, size: 20),
+                            //       SizedBox(width: 8),
+                            //       Text(AppHelper.translate('report').toTitleCase()),
+                            //     ],
+                            //   ),
+                            // ),
                             PopupMenuItem<String>(
                               value: 'edit',
                               child: Row(

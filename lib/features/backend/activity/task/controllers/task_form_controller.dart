@@ -11,6 +11,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -30,12 +31,13 @@ class TaskFormController extends GetxController {
   final selectedTeacher = Rxn<UserModel>();
   final selectedModule = Rxn<Module>();
   final selectedLearningUnit = Rxn<LearningUnit>();
-  final rubricItems = RxList<Map<String, dynamic>>();
+  final rubricItems = RxList<Map<String, TextEditingController>>();
   final taskContent = RxList<Map<String, dynamic>>();
   final classSchedules = RxMap<String, Map<String, dynamic>>();
   final classMembers = RxList<UserModel>();
   final attachmentFile = Rxn<PlatformFile>();
   final isLoading = RxBool(false);
+  final classLoading = RxBool(false);
   final firstLoading = RxBool(true);
   final classes = RxList<ClassroomModel>();
   final modules = RxList<Module>();
@@ -51,22 +53,28 @@ class TaskFormController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    // Debug: Log controller initialization
+    // Debounce selectedLearningUnit changes to prevent multiple loadClasses calls
     loadInitialData();
   }
 
   Future<void> loadInitialData() async {
     firstLoading.value = true;
-    await dbRefs.waitForInitialization();
-    await Future.wait([
-      loadModules(),
-      loadClasses(),
-      loadSubjects(),
-      if (activity != null) loadActivity(),
-    ]);
-    if (rubricItems.isEmpty) {
-      addRubricItem();
+    try {
+      await dbRefs.waitForInitialization();
+      await Future.wait([
+        loadModules(),
+        if (activity != null) loadActivity(),
+      ]);
+      if (rubricItems.isEmpty) {
+        addRubricItem();
+      }
+      // Log final state
+    } catch (e) {
+      AppSnackbar.error(context, 'Error loading initial data: $e');
+    } finally {
+      firstLoading.value = false;
     }
-    firstLoading.value = false;
   }
 
   Future<void> loadModules() async {
@@ -81,14 +89,20 @@ class TaskFormController extends GetxController {
     }
   }
 
-  Future<void> loadLearningUnits() async {
+  Future<void> loadLearningUnits({bool isUserTriggered = false}) async {
     try {
       isLoading.value = true;
       learningUnits.clear();
+      selectedLearningUnit.value = null;
+      if (isUserTriggered) {
+        classes.clear();
+        classSchedules.clear();
+        classSchedules.refresh();
+      }
       if (selectedModule.value != null) {
         final snapshot = await dbRefs.learningUnitRef.where('moduleId', isEqualTo: selectedModule.value!.id).where('studyProgramId', isEqualTo: studyProgramId).get();
         learningUnits.value = snapshot.docs.map((doc) => LearningUnit.fromFirestore(doc)).toList();
-      }
+      } else {}
     } catch (e) {
       AppSnackbar.error(context, 'Error loading learning units: $e');
     } finally {
@@ -98,47 +112,30 @@ class TaskFormController extends GetxController {
 
   Future<void> loadClasses() async {
     try {
-      isLoading.value = true;
-      classes.clear();
-      if (selectedModule.value == null) {
-        final snapshot = await dbRefs.classroomRef.get();
-        classes.value = snapshot.docs.map((doc) => ClassroomModel.fromFirestore(doc)).toList();
+      if (classLoading.value) {
         return;
       }
-      final assignedClassIds = selectedModule.value!.assignedClassIds;
-      if (assignedClassIds.isNotEmpty) {
-        final classroomList = await Future.wait(
-          assignedClassIds.map((id) async {
-            final doc = await dbRefs.classroomRef.doc(id).get();
-            return doc.exists ? ClassroomModel.fromFirestore(doc) : null;
-          }),
-        );
-        classes.value = classroomList.where((c) => c != null).cast<ClassroomModel>().toList();
+      classLoading.value = true;
+
+      // Collect unique class IDs from learning unit and classSchedules
+      final classIds = <String>{};
+      if (selectedLearningUnit.value != null && selectedLearningUnit.value!.assignedClassIds != null && selectedLearningUnit.value!.assignedClassIds!.isNotEmpty) {
+        classIds.addAll(selectedLearningUnit.value!.assignedClassIds!);
       }
+
+      if (classIds.isNotEmpty) {
+        final loadedClasses = await AcademyService.getClassroomByListId(classIds.toList());
+        classes.assignAll(loadedClasses);
+      } else {
+        classes.clear();
+      }
+
+      classSchedules.refresh();
     } catch (e) {
       AppSnackbar.error(context, 'Error loading classes: $e');
     } finally {
-      isLoading.value = false;
+      classLoading.value = false;
     }
-  }
-
-  Future<void> loadSubjects() async {
-    final subjectDocs = await dbRefs.subjectRef.get();
-    subjects.value = subjectDocs.docs.map((doc) => SubjectModel.fromFirestore(doc)).toList();
-  }
-
-  Future<void> loadClassMembers(String classId) async {
-    if (classId.isNotEmpty) {
-      classMembers.value = await UserService.getStudentByClass(classId);
-      classMembers.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
-    } else {
-      classMembers.value = [];
-    }
-  }
-
-  Future<List<UserModel>> fetchTeachers() async {
-    final userDocs = await dbRefs.userRef.where('role', isEqualTo: 'teacher').get();
-    return userDocs.docs.map((doc) => UserModel.fromFirestore(doc)).toList();
   }
 
   void addRubricItem() {
@@ -146,14 +143,26 @@ class TaskFormController extends GetxController {
       'criterion': TextEditingController(),
       'points': TextEditingController(),
     });
+    rubricItems.refresh();
+    updateFormState();
   }
 
-  void removeRubricItem(Map<String, dynamic> item) {
+  void removeRubricItem(Map<String, TextEditingController> item) {
     rubricItems.remove(item);
+    rubricItems.refresh();
+    updateFormState();
+  }
+
+  void updateFormState() {
+    formKey.currentState?.patchValue({
+      for (var i = 0; i < rubricItems.length; i++) 'criterion_$i': rubricItems[i]['criterion']?.text ?? '',
+      for (var i = 0; i < rubricItems.length; i++) 'points_$i': rubricItems[i]['points']?.text ?? '',
+    });
   }
 
   void removeContent(Map<String, dynamic> content) {
     taskContent.remove(content);
+    taskContent.refresh();
   }
 
   void setClassSchedule(
@@ -172,7 +181,6 @@ class TaskFormController extends GetxController {
       'groups': groups ?? [],
     };
     classSchedules.refresh();
-    loadClassMembers(classId);
   }
 
   Future<String?> uploadAttachment(PlatformFile? file, String url) async {
@@ -183,65 +191,84 @@ class TaskFormController extends GetxController {
       AppSnackbar.error(context, 'Error uploading attachment');
       return null;
     }
-    return await taskSnapshot.ref.getDownloadURL();
+    final downloadUrl = await taskSnapshot.ref.getDownloadURL();
+    return downloadUrl;
   }
 
   Future<void> loadActivity() async {
     if (activity != null) {
-      titleController.text = activity!.title;
-      attachmentController.text = activity!.attachment ?? '';
-      passingGradeController.text = activity!.taskPassingGrade?.toString() ?? '';
-      priority.value = activity!.taskPriority ?? 'Medium';
-      taskContent.value = activity!.taskContent ?? [];
-      rubricItems.value =
-          activity!.taskRubric
-              ?.map(
-                (r) => {
-                  'criterion': TextEditingController(text: r['description']),
-                  'points': TextEditingController(text: r['score'].toString()),
-                },
-              )
-              .toList() ??
-          [];
-      if (activity!.classSchedules != null) {
-        classSchedules.value = activity!.classSchedules!.map(
-          (key, value) => MapEntry(
-            key,
-            {
-              'startTime': value['startTime'],
-              'endTime': value['endTime'],
-              'isGroupTask': activity!.taskIsGroupTask?[key] ?? false,
-              'groupCount': activity!.taskGroups?[key]?.length ?? 0,
-              'groups':
-                  activity!.taskGroups?[key]
-                      ?.map(
-                        (g) => {
-                          'studentIds': g.memberIds,
-                          'leaderId': g.leaderId,
-                        },
-                      )
-                      .toList() ??
-                  <Map<String, dynamic>>[],
-            },
-          ),
-        );
-      }
-      selectedTeacher.value = await UserService.getUserById(activity!.userId);
-      if (activity!.moduleId != null) {
-        final moduleDoc = await dbRefs.learningModuleRef.doc(activity!.moduleId).get();
-        if (moduleDoc.exists) {
-          selectedModule.value = Module.fromFirestore(moduleDoc);
-          await loadLearningUnits();
+      isLoading.value = true;
+      try {
+        // Set classSchedules early to preserve existing assignments
+        if (activity!.classSchedules != null) {
+          classSchedules.value = activity!.classSchedules!.map(
+            (key, value) => MapEntry(
+              key,
+              {
+                'startTime': value['startTime'],
+                'endTime': value['endTime'],
+                'isGroupTask': activity!.taskIsGroupTask?[key] ?? false,
+                'groupCount': activity!.taskGroups?[key]?.length ?? 0,
+                'groups':
+                    activity!.taskGroups?[key]
+                        ?.map(
+                          (g) => {
+                            'studentIds': g.memberIds,
+                            'leaderId': g.leaderId,
+                          },
+                        )
+                        .toList() ??
+                    <Map<String, dynamic>>[],
+              },
+            ),
+          );
         }
-      }
-      if (activity!.unitId != null) {
-        final unitDoc = await dbRefs.learningUnitRef.doc(activity!.unitId).get();
-        if (unitDoc.exists) {
-          selectedLearningUnit.value = LearningUnit.fromFirestore(unitDoc);
+
+        titleController.text = activity!.title;
+        attachmentController.text = activity!.attachment ?? '';
+        passingGradeController.text = activity!.taskPassingGrade?.toString() ?? '';
+        priority.value = activity!.taskPriority ?? 'Medium';
+        taskContent.value = activity!.taskContent ?? [];
+        rubricItems.value =
+            activity!.taskRubric
+                ?.map(
+                  (r) => {
+                    'criterion': TextEditingController(text: r['description']),
+                    'points': TextEditingController(text: r['score'].toString()),
+                  },
+                )
+                .toList() ??
+            [];
+        selectedTeacher.value = await UserService.getUserById(activity!.userId);
+
+        // Load module
+        if (activity!.moduleId != null) {
+          final moduleDoc = await dbRefs.learningModuleRef.doc(activity!.moduleId).get();
+          if (moduleDoc.exists) {
+            selectedModule.value = Module.fromFirestore(moduleDoc);
+            await loadLearningUnits(isUserTriggered: false);
+          } else {
+            AppSnackbar.warning(context, 'Module not found for this task. Please select a new module.');
+          }
         }
-      }
-      if (activity!.assignedClassIds != null && activity!.assignedClassIds!.isNotEmpty) {
-        await loadClassMembers(activity!.assignedClassIds!.first);
+
+        // Load learning unit
+        if (activity!.unitId != null) {
+          final unitDoc = await dbRefs.learningUnitRef.doc(activity!.unitId).get();
+          if (unitDoc.exists) {
+            selectedLearningUnit.value = LearningUnit.fromFirestore(unitDoc);
+          } else {
+            AppSnackbar.warning(context, 'Learning unit not found for this task. Please select a new learning unit.');
+          }
+        }
+
+        // Load classes after setting module and learning unit
+        await loadClasses();
+        updateFormState();
+      } catch (e) {
+        AppSnackbar.error(context, 'Error loading activity: $e');
+      } finally {
+        isLoading.value = false;
       }
     }
   }
@@ -249,6 +276,25 @@ class TaskFormController extends GetxController {
   Future<void> saveData(BuildContext context) async {
     if (!formKey.currentState!.saveAndValidate()) {
       AppSnackbar.error(context, AppHelper.translate('form_validation_failed'));
+      return;
+    }
+    if (selectedModule.value == null || selectedLearningUnit.value == null) {
+      AppSnackbar.error(context, AppHelper.translate('required_fields_missing'));
+      return;
+    }
+    // Check for invalid class IDs in classSchedules
+    final invalidClassIds = classSchedules.keys.where((classId) => !classes.any((c) => c.id == classId)).toList();
+    if (invalidClassIds.isNotEmpty) {
+      final invalidClassNames = await Future.wait(
+        invalidClassIds.map((id) async {
+          final doc = await dbRefs.classroomRef.doc(id).get();
+          return doc.exists ? ClassroomModel.fromFirestore(doc).name ?? 'Unknown Class' : 'Unknown Class ($id)';
+        }),
+      );
+      AppSnackbar.error(
+        context,
+        'The following classes are not available in the current module or learning unit: ${invalidClassNames.join(', ')}. Please remove them before saving.',
+      );
       return;
     }
     for (var classId in classSchedules.keys) {
@@ -261,18 +307,14 @@ class TaskFormController extends GetxController {
         }
       }
     }
-    if (selectedModule.value == null || selectedLearningUnit.value == null) {
-      AppSnackbar.error(context, AppHelper.translate('required_fields_missing'));
-      return;
-    }
     isLoading.value = true;
     try {
       await dbRefs.waitForInitialization();
       final rubric = rubricItems
           .map(
             (item) => {
-              'description': item['criterion'].text,
-              'score': int.parse(item['points'].text),
+              'description': item['criterion']?.text ?? '',
+              'score': int.tryParse(item['points']?.text ?? '') ?? 0,
             },
           )
           .toList();

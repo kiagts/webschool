@@ -15,6 +15,7 @@ class AppSnackbar {
       backgroundColor: Colors.transparent,
       content: AwesomeSnackbarContent(
         title: title,
+
         message: message,
         contentType: type,
       ),

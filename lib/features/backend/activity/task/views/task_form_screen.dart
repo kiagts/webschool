@@ -58,7 +58,8 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
 
   Future<void> showClassSelectionDialog(BuildContext context) async {
     final selectedClass = Rxn<ClassroomModel>();
-    final formKey = GlobalKey<FormBuilderState>();
+
+    print(controller.classes.map((e) => e.name));
 
     await AppModal.show(
       context: context,
@@ -70,28 +71,25 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
         content: ConstrainedBox(
           constraints: BoxConstraints(minWidth: 400),
           child: SingleChildScrollView(
-            child: FormBuilder(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownSearchFieldWidget<ClassroomModel>(
-                    labelText: AppHelper.translate('select_class').toTitleCase(),
-                    hintText: AppHelper.translate('select_class').toSentenceCase(),
-                    selectedValue: selectedClass.value,
-                    asyncItems: (filter) async => controller.classes.where((c) => !controller.classSchedules.containsKey(c.id)).toList(),
-                    itemAsString: (item) => item.name ?? 'Unknown Class',
-                    dropdownBuilder: (context, selectedItem) => Text(
-                      selectedItem?.name ?? AppHelper.translate('select_class').toSentenceCase(),
-                      style: AppDecoration.inputTextStyle(context),
-                    ),
-                    onChanged: (item) {
-                      selectedClass.value = item;
-                    },
-                    compareFn: (i, s) => i.id == s.id,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownSearchFieldWidget<ClassroomModel>(
+                  labelText: AppHelper.translate('select_class').toTitleCase(),
+                  hintText: AppHelper.translate('select_class').toSentenceCase(),
+                  selectedValue: selectedClass.value,
+                  asyncItems: (filter) async => controller.classes.where((c) => !controller.classSchedules.containsKey(c.id)).toList(),
+                  itemAsString: (item) => item.name ?? 'Unknown Class',
+                  dropdownBuilder: (context, selectedItem) => Text(
+                    selectedItem?.name ?? AppHelper.translate('select_class').toSentenceCase(),
+                    style: AppDecoration.inputTextStyle(context),
                   ),
-                ],
-              ),
+                  onChanged: (item) {
+                    selectedClass.value = item;
+                  },
+                  compareFn: (i, s) => i.id == s.id,
+                ),
+              ],
             ),
           ),
         ),
@@ -102,7 +100,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
           ),
           TextButton(
             onPressed: () async {
-              if (formKey.currentState!.saveAndValidate() && selectedClass.value != null) {
+              if (selectedClass.value != null) {
                 Navigator.pop(ctx);
                 await Navigator.push(
                   context,
@@ -182,7 +180,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       controller.selectedModule.value = item;
       await controller.loadLearningUnits();
       controller.selectedLearningUnit.value = null;
-      await controller.loadClasses();
+      controller.classes.clear();
     },
     compareFn: (i, s) => i.id == s.id,
   );
@@ -197,8 +195,9 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       selectedItem?.title ?? AppHelper.translate('select_learning_unit').toSentenceCase(),
       style: AppDecoration.inputTextStyle(context),
     ),
-    onChanged: (item) {
+    onChanged: (item) async {
       controller.selectedLearningUnit.value = item;
+      await controller.loadClasses();
     },
     compareFn: (i, s) => i.id == s.id,
   );
@@ -336,15 +335,17 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          controller.classes
-                                  .firstWhere(
-                                    (c) => c.id == entry.key,
-                                    orElse: () => ClassroomModel(name: 'Unknown Class'),
-                                  )
-                                  .name ??
-                              'Unknown Class',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        Obx(
+                          () {
+                            final classModel = controller.classes.firstWhereOrNull((c) => c.id == entry.key);
+                            return Text(
+                              classModel?.name ?? '...',
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: classModel == null ? Theme.of(context).colorScheme.error : null,
+                              ),
+                            );
+                          },
                         ),
                         Row(
                           mainAxisSize: MainAxisSize.min,
@@ -358,7 +359,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                               onPressed: () async {
                                 final selectedClass = controller.classes.firstWhere(
                                   (c) => c.id == entry.key,
-                                  orElse: () => ClassroomModel(name: 'Unknown Class'),
+                                  orElse: () => ClassroomModel(id: entry.key, name: 'Unknown Class (${entry.key})'),
                                 );
                                 await Navigator.push(
                                   context,
@@ -393,7 +394,6 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                               ),
                               onPressed: () {
                                 controller.classSchedules.remove(entry.key);
-                                controller.loadClassMembers('');
                               },
                             ),
                           ],
@@ -408,13 +408,13 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                     if (entry.value['isGroupTask'] == true) ...[
                       SizedBox(height: kSpacing),
                       Text(
-                        AppHelper.translate('group_division').toTitleCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        AppHelper.translate('group_task').toTitleCase(),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
                       ),
                       SizedBox(height: kSpacing),
                       Text(
-                        '${AppHelper.translate('group_count').toSentenceCase()} ${entry.value['groupCount']}',
-                        style: Theme.of(context).textTheme.bodyMedium,
+                        '${AppHelper.translate('number_of_group').toSentenceCase()}: ${entry.value['groupCount']}',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500, fontSize: 12),
                       ),
                     ],
                   ],

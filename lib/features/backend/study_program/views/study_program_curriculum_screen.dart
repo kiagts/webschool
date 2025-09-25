@@ -7,6 +7,7 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/activity/task/views/task_form_screen.dart';
+import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -138,7 +139,6 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
       },
       hoverStrokeColor: color,
       strokeColor: color,
-
       bgColor: color.withOpacity(0.05),
       children: [
         Container(
@@ -166,22 +166,46 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
     );
   }
 
-  void _gotoCreateActivity({required String category}) {
+  void _gotoCreateActivity({required String category, Activity? activity}) {
+    print(category);
     Widget? widgetData;
-
     switch (category) {
       case ('task'):
-        widgetData = TaskFormScreen(studyProgramId: widget.studyProgramId);
+        widgetData = TaskFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
         break;
       default:
-        widgetData = TaskFormScreen(studyProgramId: widget.studyProgramId);
+        widgetData = TaskFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
         break;
     }
-
     AppRoutes.pushGlobalScreen(
       child: widgetData,
       type: TransitionType.slideFromBottom,
     ).then((_) => controller.loadEntities());
+  }
+
+  void editEntity(CurriculumEntity entity) {
+    final data = entity.data;
+    final type = entity.type;
+    switch (type) {
+      case CurriculumEntityType.module:
+        AppRoutes.pushGlobalScreen(
+          child: ModuleFormScreen(studyProgramId: widget.studyProgramId, moduleId: data.id),
+          type: TransitionType.slideFromBottom,
+        ).then((_) => controller.loadEntities());
+        break;
+      case CurriculumEntityType.learningUnit:
+        AppRoutes.pushGlobalScreen(
+          child: LearningUnitFormScreen(studyProgramId: widget.studyProgramId, learningUnitId: data.id),
+          type: TransitionType.slideFromBottom,
+        ).then((_) => controller.loadEntities());
+        break;
+      case CurriculumEntityType.activity:
+        String category = Activity.activityTypeString(data.type) ?? 'task';
+        _gotoCreateActivity(category: category, activity: data);
+        break;
+      default:
+        break;
+    }
   }
 
   @override
@@ -344,28 +368,39 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(width: 6), // Consistent spacing for leaf nodes
+              const SizedBox(width: 6),
               _getNodeIcon(entry),
               const SizedBox(width: 8.0),
               Expanded(
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: entry.node.level == NodeLevel.level3 ? CrossAxisAlignment.start : CrossAxisAlignment.center,
                   children: [
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           entry.node.title,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: ResponsiveBuilder.isDesktop(context) ? 15 : 13, fontWeight: FontWeight.w600),
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontSize: ResponsiveBuilder.isDesktop(context) ? 15 : 13,
+                            fontWeight: entry.node.level == NodeLevel.level3 ? FontWeight.w500 : FontWeight.w600,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        Text(
-                          AppHelper.translate(entry.node.type.toString().split('.').last).toTitleCase(),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11, fontWeight: FontWeight.w400),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        if (entry.node.level == NodeLevel.level3) ...[
+                          Row(
+                            children: [
+                              _getActivityIcon(Activity.activityTypeString(entry.node.data.type) ?? 'task'),
+                              const SizedBox(width: 2),
+                              Text(
+                                AppHelper.translate(Activity.activityTypeString(entry.node.data.type) ?? 'task').toTitleCase(),
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11, fontWeight: FontWeight.w400, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ],
@@ -376,7 +411,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                 PopupMenuButton<String>(
                   onSelected: (value) async {
                     if (value == 'edit') {
-                      controller.editEntity(entry.node);
+                      editEntity(entry.node);
                     } else if (value == 'delete') {
                       AppDialog.show(
                         context: context,
@@ -489,6 +524,46 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
           color: Colors.orange,
         );
     }
+  }
+
+  Widget _getActivityIcon(String category) {
+    String icon;
+    Color color;
+    switch (category) {
+      case 'lesson_plan':
+        icon = 'assets/images/vector/lesson_plan_icon.svg';
+        break;
+      case 'text_lesson':
+        icon = 'assets/images/vector/summary_note_icon.svg';
+        break;
+      case 'reading_material':
+        icon = 'assets/images/vector/reading_activity_icon.svg';
+        break;
+      case 'youtube_video':
+        icon = 'assets/images/vector/youtube_icon.svg';
+        break;
+      case 'quiz':
+        icon = 'assets/images/vector/quiz_maker_icon.svg';
+        break;
+      case 'task':
+        icon = 'assets/images/vector/note_icon.svg';
+        break;
+      case 'slide_deck':
+        icon = 'assets/images/vector/slide_deck_icon.svg';
+        break;
+      case 'assignment_grader':
+        icon = 'assets/images/vector/grading_icon.svg';
+        break;
+      default:
+        icon = 'assets/images/vector/note_icon.svg';
+        break;
+    }
+    return SvgPicture.asset(
+      icon,
+      semanticsLabel: category,
+      height: 14,
+      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+    );
   }
 
   Widget _buildShimmerPlaceholder(BuildContext context) {

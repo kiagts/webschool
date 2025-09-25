@@ -364,33 +364,6 @@ class StudyProgramCurriculumController extends GetxController {
     }
   }
 
-  void editEntity(CurriculumEntity entity) {
-    final data = entity.data;
-    final type = entity.type;
-    switch (type) {
-      case CurriculumEntityType.module:
-        AppRoutes.pushGlobalScreen(
-          child: ModuleFormScreen(studyProgramId: studyProgramId, moduleId: data.id),
-          type: TransitionType.slideFromBottom,
-        ).then((_) => loadEntities());
-        break;
-      case CurriculumEntityType.learningUnit:
-        AppRoutes.pushGlobalScreen(
-          child: LearningUnitFormScreen(studyProgramId: studyProgramId, learningUnitId: data.id),
-          type: TransitionType.slideFromBottom,
-        ).then((_) => loadEntities());
-        break;
-      case CurriculumEntityType.activity:
-        // AppRoutes.pushGlobalScreen(
-        //   child: ActivityFormScreen(studyProgramId: studyProgramId, activityId: data.id),
-        //   type: TransitionType.slideFromBottom,
-        // ).then((_) => loadEntities());
-        break;
-      default:
-        break;
-    }
-  }
-
   Future<bool> deleteEntity({required CurriculumEntity entity, required BuildContext context}) async {
     try {
       if (entity.type == CurriculumEntityType.studyProgram) {

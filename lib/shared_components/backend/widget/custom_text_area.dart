@@ -126,7 +126,7 @@ class _CustomTextAreaState extends State<CustomTextArea> {
   Widget build(BuildContext context) {
     return Container(
       margin: EdgeInsets.zero,
-      padding: const EdgeInsets.all(16),
+      //padding: const EdgeInsets.all(16),
       constraints: BoxConstraints(maxHeight: widget.maxHeight ?? double.infinity),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,

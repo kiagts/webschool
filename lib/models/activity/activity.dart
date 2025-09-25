@@ -15,8 +15,10 @@ class Activity {
   final String title;
   final int order;
   final Map<String, LockSettings> lockSettingsByClass;
-  final String? assignedClassId;
+  final List<String>? assignedClassIds;
   final Map<String, Map<String, Timestamp>>? classSchedules;
+  final Map<String, bool>? taskIsGroupTask;
+  final String? attachment;
   // Lesson-specific fields (for textLesson, readingMaterial, youtubeVideo)
   final List<dynamic>? lessonTextContent;
   final String? lessonVideoUrl;
@@ -40,7 +42,6 @@ class Activity {
   final List<Map<String, dynamic>>? taskContent;
   final List<Map<String, dynamic>>? taskRubric;
   final String? taskPriority;
-  final bool? taskIsGroupTask;
   final String? taskSubmissionType;
   final int? taskMaxFileSizeMB;
   final List<String>? taskAllowedFileTypes;
@@ -66,8 +67,10 @@ class Activity {
     required this.title,
     required this.order,
     this.lockSettingsByClass = const {},
-    this.assignedClassId,
+    this.assignedClassIds,
     this.classSchedules,
+    this.taskIsGroupTask,
+    this.attachment,
     this.lessonTextContent,
     this.lessonVideoUrl,
     this.lessonVideoDuration,
@@ -88,7 +91,6 @@ class Activity {
     this.taskContent,
     this.taskRubric,
     this.taskPriority,
-    this.taskIsGroupTask,
     this.taskSubmissionType,
     this.taskMaxFileSizeMB,
     this.taskAllowedFileTypes,
@@ -115,8 +117,10 @@ class Activity {
       'title': title,
       'order': order,
       'lockSettingsByClass': lockSettingsByClass.map((key, value) => MapEntry(key, value.toFirebase())),
-      'assignedClassId': assignedClassId,
+      'assignedClassIds': assignedClassIds,
       'classSchedules': classSchedules,
+      'taskIsGroupTask': taskIsGroupTask,
+      'attachment': attachment,
       'lessonTextContent': lessonTextContent,
       'lessonVideoUrl': lessonVideoUrl,
       'lessonVideoDuration': lessonVideoDuration,
@@ -137,7 +141,6 @@ class Activity {
       'taskContent': taskContent,
       'taskRubric': taskRubric,
       'taskPriority': taskPriority,
-      'taskIsGroupTask': taskIsGroupTask,
       'taskSubmissionType': taskSubmissionType,
       'taskMaxFileSizeMB': taskMaxFileSizeMB,
       'taskAllowedFileTypes': taskAllowedFileTypes,
@@ -166,8 +169,10 @@ class Activity {
       title: data['title'] ?? '',
       order: data['order'] ?? 0,
       lockSettingsByClass: (data['lockSettingsByClass'] as Map<String, dynamic>? ?? {}).map((key, value) => MapEntry(key, LockSettings.fromFirebase(value))),
-      assignedClassId: data['assignedClassId'],
+      assignedClassIds: data['assignedClassIds'] is List ? List<String>.from(data['assignedClassIds']) : null,
       classSchedules: data['classSchedules'] is Map ? Map<String, Map<String, Timestamp>>.from(data['classSchedules'].map((k, v) => MapEntry(k, Map<String, Timestamp>.from(v)))) : null,
+      taskIsGroupTask: data['taskIsGroupTask'] is Map ? Map<String, bool>.from(data['taskIsGroupTask']) : null,
+      attachment: data['attachment'] ?? '',
       lessonTextContent: data['lessonTextContent'],
       lessonVideoUrl: data['lessonVideoUrl'],
       lessonVideoDuration: data['lessonVideoDuration'],
@@ -188,7 +193,6 @@ class Activity {
       taskContent: data['taskContent'] is List ? List<Map<String, dynamic>>.from(data['taskContent'].map((item) => Map<String, dynamic>.from(item))) : null,
       taskRubric: data['taskRubric'] is List ? List<Map<String, dynamic>>.from(data['taskRubric'].map((item) => Map<String, dynamic>.from(item))) : null,
       taskPriority: data['taskPriority'],
-      taskIsGroupTask: data['taskIsGroupTask'],
       taskSubmissionType: data['taskSubmissionType'],
       taskMaxFileSizeMB: data['taskMaxFileSizeMB'],
       taskAllowedFileTypes: data['taskAllowedFileTypes'] is List ? List<String>.from(data['taskAllowedFileTypes']) : null,
@@ -219,8 +223,9 @@ class Activity {
     String? title,
     int? order,
     Map<String, LockSettings>? lockSettingsByClass,
-    String? assignedClassId,
+    List<String>? assignedClassIds,
     Map<String, Map<String, Timestamp>>? classSchedules,
+    Map<String, bool>? taskIsGroupTask,
     List<dynamic>? lessonTextContent,
     String? lessonVideoUrl,
     String? lessonVideoDuration,
@@ -241,7 +246,6 @@ class Activity {
     List<Map<String, dynamic>>? taskContent,
     List<Map<String, dynamic>>? taskRubric,
     String? taskPriority,
-    bool? taskIsGroupTask,
     String? taskSubmissionType,
     int? taskMaxFileSizeMB,
     List<String>? taskAllowedFileTypes,
@@ -266,8 +270,9 @@ class Activity {
       title: title ?? this.title,
       order: order ?? this.order,
       lockSettingsByClass: lockSettingsByClass ?? this.lockSettingsByClass,
-      assignedClassId: assignedClassId ?? this.assignedClassId,
+      assignedClassIds: assignedClassIds ?? this.assignedClassIds,
       classSchedules: classSchedules ?? this.classSchedules,
+      taskIsGroupTask: taskIsGroupTask ?? this.taskIsGroupTask,
       lessonTextContent: lessonTextContent ?? this.lessonTextContent,
       lessonVideoUrl: lessonVideoUrl ?? this.lessonVideoUrl,
       lessonVideoDuration: lessonVideoDuration ?? this.lessonVideoDuration,
@@ -288,7 +293,6 @@ class Activity {
       taskContent: taskContent ?? this.taskContent,
       taskRubric: taskRubric ?? this.taskRubric,
       taskPriority: taskPriority ?? this.taskPriority,
-      taskIsGroupTask: taskIsGroupTask ?? this.taskIsGroupTask,
       taskSubmissionType: taskSubmissionType ?? this.taskSubmissionType,
       taskMaxFileSizeMB: taskMaxFileSizeMB ?? this.taskMaxFileSizeMB,
       taskAllowedFileTypes: taskAllowedFileTypes ?? this.taskAllowedFileTypes,

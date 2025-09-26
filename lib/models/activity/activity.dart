@@ -5,6 +5,34 @@ part 'group_assignment.dart';
 
 enum ActivityType { lessonPlan, textLesson, readingMaterial, youtubeVideo, quiz, task, slideDeck, assignmentGrader }
 
+class ProcedureStep {
+  final String title;
+  final String description;
+  final String? duration;
+
+  ProcedureStep({
+    required this.title,
+    required this.description,
+    this.duration,
+  });
+
+  Map<String, dynamic> toFirebase() {
+    return {
+      'title': title,
+      'description': description,
+      'duration': duration,
+    }..removeWhere((key, value) => value == null);
+  }
+
+  factory ProcedureStep.fromFirebase(Map<String, dynamic> data) {
+    return ProcedureStep(
+      title: data['title'] ?? '',
+      description: data['description'] ?? '',
+      duration: data['duration'],
+    );
+  }
+}
+
 class Activity {
   final String id;
   final String userId;
@@ -28,9 +56,10 @@ class Activity {
   final int? lessonDocumentSize;
   final String? lessonNote;
   // Lesson Plan-specific fields
+  final String? lessonPlanOverview;
   final String? lessonPlanObjectives;
   final String? lessonPlanMaterials;
-  final List<Map<String, String>>? lessonPlanProcedure;
+  final List<ProcedureStep>? lessonPlanProcedure;
   final String? lessonPlanAssessment;
   final String? lessonPlanHomework;
   // Quiz-specific fields
@@ -85,6 +114,7 @@ class Activity {
     this.lessonDocumentSize,
     this.lessonNote,
     // Lesson Plan fields
+    this.lessonPlanOverview,
     this.lessonPlanObjectives,
     this.lessonPlanMaterials,
     this.lessonPlanProcedure,
@@ -140,9 +170,10 @@ class Activity {
     int? lessonDocumentSize,
     String? lessonNote,
     // Lesson Plan fields
+    String? lessonPlanOverview,
     String? lessonPlanObjectives,
     String? lessonPlanMaterials,
-    List<Map<String, String>>? lessonPlanProcedure,
+    List<ProcedureStep>? lessonPlanProcedure,
     String? lessonPlanAssessment,
     String? lessonPlanHomework,
     String? quizInstruction,
@@ -194,6 +225,7 @@ class Activity {
       lessonDocumentSize: lessonDocumentSize ?? this.lessonDocumentSize,
       lessonNote: lessonNote ?? this.lessonNote,
       // Lesson Plan fields
+      lessonPlanOverview: lessonPlanOverview ?? this.lessonPlanOverview,
       lessonPlanObjectives: lessonPlanObjectives ?? this.lessonPlanObjectives,
       lessonPlanMaterials: lessonPlanMaterials ?? this.lessonPlanMaterials,
       lessonPlanProcedure: lessonPlanProcedure ?? this.lessonPlanProcedure,
@@ -251,9 +283,10 @@ class Activity {
       'lessonDocumentSize': lessonDocumentSize,
       'lessonNote': lessonNote,
       // Lesson Plan fields
+      'lessonPlanOverview': lessonPlanOverview,
       'lessonPlanObjectives': lessonPlanObjectives,
       'lessonPlanMaterials': lessonPlanMaterials,
-      'lessonPlanProcedure': lessonPlanProcedure,
+      'lessonPlanProcedure': lessonPlanProcedure?.map((step) => step.toFirebase()).toList(),
       'lessonPlanAssessment': lessonPlanAssessment,
       'lessonPlanHomework': lessonPlanHomework,
       'quizInstruction': quizInstruction,
@@ -309,9 +342,10 @@ class Activity {
       lessonDocumentSize: data['lessonDocumentSize'],
       lessonNote: data['lessonNote'],
       // Lesson Plan fields
+      lessonPlanOverview: data['lessonPlanOverview'],
       lessonPlanObjectives: data['lessonPlanObjectives'],
       lessonPlanMaterials: data['lessonPlanMaterials'],
-      lessonPlanProcedure: data['lessonPlanProcedure'] is List ? List<Map<String, String>>.from(data['lessonPlanProcedure'].map((item) => Map<String, String>.from(item))) : null,
+      lessonPlanProcedure: data['lessonPlanProcedure'] is List ? (data['lessonPlanProcedure'] as List).map((item) => ProcedureStep.fromFirebase(item as Map<String, dynamic>)).toList() : null,
       lessonPlanAssessment: data['lessonPlanAssessment'],
       lessonPlanHomework: data['lessonPlanHomework'],
       quizInstruction: data['quizInstruction'],

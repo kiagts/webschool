@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/module.dart';
 import 'package:skulhub/models/learning_unit.dart';
 import 'package:skulhub/models/activity/activity.dart';
@@ -12,9 +11,6 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:flutter_fancy_tree_view2/flutter_fancy_tree_view2.dart';
 import '../components/curriculum_entity.dart';
-
-import '../../learning_unit/views/learning_unit_form_screen.dart';
-import '../../module/views/module_form_screen.dart';
 
 class StudyProgramCurriculumController extends GetxController {
   final String studyProgramId;

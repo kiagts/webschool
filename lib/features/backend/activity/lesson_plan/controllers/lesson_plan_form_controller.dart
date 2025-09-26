@@ -20,12 +20,15 @@ class LessonPlanFormController extends GetxController {
   final formKey = GlobalKey<FormBuilderState>();
 
   final titleController = TextEditingController();
+  final overviewController = TextEditingController();
   final objectivesController = TextEditingController();
   final materialsController = TextEditingController();
   final assessmentController = TextEditingController();
   final homeworkController = TextEditingController();
-  final procedureSteps = RxList<Map<String, String>>();
-  final procedureControllers = RxList<TextEditingController>();
+  final procedureSteps = RxList<ProcedureStep>();
+  final procedureTitleControllers = RxList<TextEditingController>();
+  final procedureDescriptionControllers = RxList<TextEditingController>();
+  final procedureDurationControllers = RxList<TextEditingController>();
   final selectedModule = Rxn<Module>();
   final selectedLearningUnit = Rxn<LearningUnit>();
   final selectedClassIds = RxList<String>();
@@ -54,26 +57,40 @@ class LessonPlanFormController extends GetxController {
   }
 
   void addProcedureStep() {
-    procedureSteps.add({'step': ''});
-    procedureControllers.add(TextEditingController());
+    procedureSteps.add(ProcedureStep(title: '', description: ''));
+    procedureTitleControllers.add(TextEditingController());
+    procedureDescriptionControllers.add(TextEditingController());
+    procedureDurationControllers.add(TextEditingController());
     procedureSteps.refresh();
-    procedureControllers.refresh();
+    procedureTitleControllers.refresh();
+    procedureDescriptionControllers.refresh();
+    procedureDurationControllers.refresh();
   }
 
   void removeProcedureStep(int index) {
     if (procedureSteps.length > 1) {
       procedureSteps.removeAt(index);
-      procedureControllers[index].dispose();
-      procedureControllers.removeAt(index);
+      procedureTitleControllers[index].dispose();
+      procedureDescriptionControllers[index].dispose();
+      procedureDurationControllers[index].dispose();
+      procedureTitleControllers.removeAt(index);
+      procedureDescriptionControllers.removeAt(index);
+      procedureDurationControllers.removeAt(index);
       procedureSteps.refresh();
-      procedureControllers.refresh();
+      procedureTitleControllers.refresh();
+      procedureDescriptionControllers.refresh();
+      procedureDurationControllers.refresh();
     } else {
       AppSnackbar.warning(context, 'At least one procedure step is required.');
     }
   }
 
-  void updateProcedureStep(int index, String value) {
-    procedureSteps[index] = {'step': value};
+  void updateProcedureStep(int index, {String? title, String? description, String? duration}) {
+    procedureSteps[index] = ProcedureStep(
+      title: title ?? procedureSteps[index].title,
+      description: description ?? procedureSteps[index].description,
+      duration: duration ?? procedureSteps[index].duration,
+    );
     procedureSteps.refresh();
   }
 
@@ -187,6 +204,7 @@ class LessonPlanFormController extends GetxController {
           selectedClassIds.addAll(activity!.assignedClassIds ?? []);
         }
         titleController.text = activity!.title;
+        overviewController.text = activity!.lessonPlanOverview ?? '';
         objectivesController.text = activity!.lessonPlanObjectives ?? '';
         materialsController.text = activity!.lessonPlanMaterials ?? '';
         assessmentController.text = activity!.lessonPlanAssessment ?? '';
@@ -194,8 +212,14 @@ class LessonPlanFormController extends GetxController {
         // Load procedure steps
         if (activity!.lessonPlanProcedure != null && activity!.lessonPlanProcedure!.isNotEmpty) {
           procedureSteps.assignAll(activity!.lessonPlanProcedure!);
-          procedureControllers.assignAll(
-            activity!.lessonPlanProcedure!.map((step) => TextEditingController(text: step['step'] ?? '')).toList(),
+          procedureTitleControllers.assignAll(
+            activity!.lessonPlanProcedure!.map((step) => TextEditingController(text: step.title)).toList(),
+          );
+          procedureDescriptionControllers.assignAll(
+            activity!.lessonPlanProcedure!.map((step) => TextEditingController(text: step.description)).toList(),
+          );
+          procedureDurationControllers.assignAll(
+            activity!.lessonPlanProcedure!.map((step) => TextEditingController(text: step.duration ?? '')).toList(),
           );
         } else {
           addProcedureStep();
@@ -236,8 +260,12 @@ class LessonPlanFormController extends GetxController {
       AppSnackbar.error(context, AppHelper.translate('required_fields_missing'));
       return;
     }
-    if (procedureSteps.isEmpty || procedureSteps.any((step) => step['step']!.isEmpty)) {
-      AppSnackbar.error(context, 'At least one non-empty procedure step is required.');
+    if (procedureSteps.isEmpty || procedureSteps.any((step) => step.title.isEmpty || step.description.isEmpty)) {
+      AppSnackbar.error(context, 'At least one procedure step with a title and description is required.');
+      return;
+    }
+    if (overviewController.text.isEmpty) {
+      AppSnackbar.error(context, 'Overview is required.');
       return;
     }
     final invalidClassIds = classSchedules.keys.where((classId) => !classes.any((c) => c.id == classId)).toList();
@@ -276,6 +304,7 @@ class LessonPlanFormController extends GetxController {
                 }),
               )
             : null,
+        lessonPlanOverview: overviewController.text.isNotEmpty ? overviewController.text : null,
         lessonPlanObjectives: objectivesController.text.isNotEmpty ? objectivesController.text : null,
         lessonPlanMaterials: materialsController.text.isNotEmpty ? materialsController.text : null,
         lessonPlanProcedure: procedureSteps.isNotEmpty ? procedureSteps.toList() : null,
@@ -295,11 +324,18 @@ class LessonPlanFormController extends GetxController {
   @override
   void onClose() {
     titleController.dispose();
+    overviewController.dispose();
     objectivesController.dispose();
     materialsController.dispose();
     assessmentController.dispose();
     homeworkController.dispose();
-    for (var controller in procedureControllers) {
+    for (var controller in procedureTitleControllers) {
+      controller.dispose();
+    }
+    for (var controller in procedureDescriptionControllers) {
+      controller.dispose();
+    }
+    for (var controller in procedureDurationControllers) {
       controller.dispose();
     }
     super.onClose();

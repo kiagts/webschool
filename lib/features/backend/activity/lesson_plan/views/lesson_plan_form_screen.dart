@@ -173,6 +173,19 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
     ),
   );
 
+  Widget _buildOverviewField() => FormBuilderTextField(
+    name: 'overview',
+    controller: controller.overviewController,
+    decoration: AppDecoration.customInputDecoration(
+      context,
+      labelText: '${AppHelper.translate('overview').toTitleCase()}*',
+      hintText: AppHelper.translate('enter_lesson_overview').toSentenceCase(),
+    ),
+    style: AppDecoration.inputTextStyle(context),
+    maxLines: 3,
+    validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+  );
+
   Widget _buildObjectivesField() => FormBuilderTextField(
     name: 'objectives',
     controller: controller.objectivesController,
@@ -214,20 +227,23 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
           ),
           DynamicButton(
             onTap: controller.addProcedureStep,
-            builder: (isHovered) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Remix.add_line, color: Colors.white, size: 16),
-                SizedBox(width: 5),
-                Text(
-                  AppHelper.translate('add_step').toTitleCase(),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
+            builder: (isHovered) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Remix.add_line, color: Colors.white, size: 16),
+                  SizedBox(width: 5),
+                  Text(
+                    AppHelper.translate('add_step').toTitleCase(),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             backgroundColor: Theme.of(context).primaryColor,
             hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
@@ -243,27 +259,73 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
           physics: NeverScrollableScrollPhysics(),
           itemCount: controller.procedureSteps.length,
           itemBuilder: (context, index) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: FormBuilderTextField(
-                    name: 'procedure_$index',
-                    controller: controller.procedureControllers[index],
-                    decoration: AppDecoration.customInputDecoration(
-                      context,
-                      labelText: '${AppHelper.translate('step').toTitleCase()} ${index + 1}*',
-                      hintText: AppHelper.translate('enter_procedure_step').toSentenceCase(),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '${AppHelper.translate('step').toTitleCase()} ${index + 1}',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                    style: AppDecoration.inputTextStyle(context),
-                    maxLines: 3,
-                    validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                    onChanged: (value) => controller.updateProcedureStep(index, value ?? ''),
-                  ),
+                    IconButton(
+                      icon: Icon(Remix.delete_bin_line, color: Theme.of(context).colorScheme.error),
+                      onPressed: () => controller.removeProcedureStep(index),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  icon: Icon(Remix.delete_bin_line, color: Theme.of(context).colorScheme.error),
-                  onPressed: () => controller.removeProcedureStep(index),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FormBuilderTextField(
+                        name: 'procedure_title_$index',
+                        controller: controller.procedureTitleControllers[index],
+                        decoration: AppDecoration.customInputDecoration(
+                          context,
+                          labelText: '${AppHelper.translate('step_title').toTitleCase()}*',
+                          hintText: AppHelper.translate('enter_step_title').toSentenceCase(),
+                        ),
+                        style: AppDecoration.inputTextStyle(context),
+                        validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                        onChanged: (value) => controller.updateProcedureStep(index, title: value),
+                      ),
+                    ),
+                    SizedBox(width: kSpacing),
+                    SizedBox(
+                      width: 120,
+                      child: FormBuilderTextField(
+                        name: 'procedure_duration_$index',
+                        controller: controller.procedureDurationControllers[index],
+                        decoration: AppDecoration.customInputDecoration(
+                          context,
+                          labelText: AppHelper.translate('duration').toTitleCase(),
+                          hintText: AppHelper.translate('ex. 30 min').toSentenceCase(),
+                        ),
+                        style: AppDecoration.inputTextStyle(context),
+                        onChanged: (value) => controller.updateProcedureStep(index, duration: value),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                FormBuilderTextField(
+                  name: 'procedure_description_$index',
+                  controller: controller.procedureDescriptionControllers[index],
+                  decoration: AppDecoration.customInputDecoration(
+                    context,
+                    labelText: '${AppHelper.translate('description').toTitleCase()}*',
+                    hintText: AppHelper.translate('enter_step_description').toSentenceCase(),
+                  ),
+                  style: AppDecoration.inputTextStyle(context),
+                  maxLines: 4,
+                  validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                  onChanged: (value) => controller.updateProcedureStep(index, description: value),
                 ),
               ],
             ),
@@ -344,6 +406,7 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
                               validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
                             ),
                           ),
+                          StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildOverviewField()),
                           StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildModuleField()),
                           StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildLearningUnitField()),
                           StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildObjectivesField()),

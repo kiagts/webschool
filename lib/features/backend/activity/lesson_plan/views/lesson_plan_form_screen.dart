@@ -260,74 +260,77 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
           itemCount: controller.procedureSteps.length,
           itemBuilder: (context, index) => Padding(
             padding: const EdgeInsets.only(bottom: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '${AppHelper.translate('step').toTitleCase()} ${index + 1}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Remix.delete_bin_line, color: Theme.of(context).colorScheme.error),
-                      onPressed: () => controller.removeProcedureStep(index),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FormBuilderTextField(
-                        name: 'procedure_title_$index',
-                        controller: controller.procedureTitleControllers[index],
-                        decoration: AppDecoration.customInputDecoration(
-                          context,
-                          labelText: '${AppHelper.translate('step_title').toTitleCase()}*',
-                          hintText: AppHelper.translate('enter_step_title').toSentenceCase(),
+            child: Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '${AppHelper.translate('step').toTitleCase()} ${index + 1}',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                         ),
-                        style: AppDecoration.inputTextStyle(context),
-                        validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                        onChanged: (value) => controller.updateProcedureStep(index, title: value),
                       ),
-                    ),
-                    SizedBox(width: kSpacing),
-                    SizedBox(
-                      width: 120,
-                      child: FormBuilderTextField(
-                        name: 'procedure_duration_$index',
-                        controller: controller.procedureDurationControllers[index],
-                        decoration: AppDecoration.customInputDecoration(
-                          context,
-                          labelText: AppHelper.translate('duration').toTitleCase(),
-                          hintText: AppHelper.translate('ex. 30 min').toSentenceCase(),
-                        ),
-                        style: AppDecoration.inputTextStyle(context),
-                        onChanged: (value) => controller.updateProcedureStep(index, duration: value),
+                      IconButton(
+                        icon: Icon(Remix.delete_bin_line, color: Theme.of(context).colorScheme.error),
+                        onPressed: () => controller.removeProcedureStep(index),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                FormBuilderTextField(
-                  name: 'procedure_description_$index',
-                  controller: controller.procedureDescriptionControllers[index],
-                  decoration: AppDecoration.customInputDecoration(
-                    context,
-                    labelText: '${AppHelper.translate('description').toTitleCase()}*',
-                    hintText: AppHelper.translate('enter_step_description').toSentenceCase(),
+                    ],
                   ),
-                  style: AppDecoration.inputTextStyle(context),
-                  maxLines: 4,
-                  validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                  onChanged: (value) => controller.updateProcedureStep(index, description: value),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FormBuilderTextField(
+                          name: 'procedure_title_$index',
+                          controller: controller.procedureTitleControllers[index],
+                          decoration: AppDecoration.customInputDecoration(
+                            context,
+                            labelText: '${AppHelper.translate('step_title').toTitleCase()}*',
+                            hintText: AppHelper.translate('enter_step_title').toSentenceCase(),
+                          ),
+                          style: AppDecoration.inputTextStyle(context),
+                          validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                          onChanged: (value) => controller.updateProcedureStep(index, title: value),
+                        ),
+                      ),
+                      SizedBox(width: kSpacing),
+                      SizedBox(
+                        width: 120,
+                        child: FormBuilderTextField(
+                          name: 'procedure_duration_$index',
+                          controller: controller.procedureDurationControllers[index],
+                          decoration: AppDecoration.customInputDecoration(
+                            context,
+                            labelText: AppHelper.translate('duration').toTitleCase(),
+                            hintText: AppHelper.translate('ex. 30 min').toSentenceCase(),
+                          ),
+                          style: AppDecoration.inputTextStyle(context),
+                          onChanged: (value) => controller.updateProcedureStep(index, duration: value),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  FormBuilderTextField(
+                    name: 'procedure_description_$index',
+                    controller: controller.procedureDescriptionControllers[index],
+                    decoration: AppDecoration.customInputDecoration(
+                      context,
+                      labelText: '${AppHelper.translate('description').toTitleCase()}*',
+                      hintText: AppHelper.translate('enter_step_description').toSentenceCase(),
+                    ),
+                    style: AppDecoration.inputTextStyle(context),
+                    maxLines: 4,
+                    validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                    onChanged: (value) => controller.updateProcedureStep(index, description: value),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

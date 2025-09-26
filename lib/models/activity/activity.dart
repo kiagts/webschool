@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
+
+import 'slide_deck_item.dart';
 part 'lock_settings.dart';
 part 'group_assignment.dart';
 
@@ -91,6 +93,11 @@ class Activity {
   final String? aiAssignmentGraderInstructions;
   final bool? aiAllowAssignmentGraderSubmission;
   final String? aiSearchIndex;
+  // Slide Deck-specific fields
+  final String? slideDeckTopic;
+  final String? slideDeckInstructions;
+  final String? slideCountRange;
+  final String? slideDeckTheme;
 
   Activity({
     required this.id,
@@ -113,7 +120,6 @@ class Activity {
     this.lessonDocumentName,
     this.lessonDocumentSize,
     this.lessonNote,
-    // Lesson Plan fields
     this.lessonPlanOverview,
     this.lessonPlanObjectives,
     this.lessonPlanMaterials,
@@ -146,6 +152,10 @@ class Activity {
     this.aiAssignmentGraderInstructions,
     this.aiAllowAssignmentGraderSubmission,
     this.aiSearchIndex,
+    this.slideDeckTopic,
+    this.slideDeckInstructions,
+    this.slideCountRange,
+    this.slideDeckTheme,
   });
 
   Activity copyWith({
@@ -169,7 +179,6 @@ class Activity {
     String? lessonDocumentName,
     int? lessonDocumentSize,
     String? lessonNote,
-    // Lesson Plan fields
     String? lessonPlanOverview,
     String? lessonPlanObjectives,
     String? lessonPlanMaterials,
@@ -202,6 +211,10 @@ class Activity {
     String? aiAssignmentGraderInstructions,
     bool? aiAllowAssignmentGraderSubmission,
     String? aiSearchIndex,
+    String? slideDeckTopic,
+    String? slideDeckInstructions,
+    String? slideCountRange,
+    String? slideDeckTheme,
   }) {
     return Activity(
       id: id ?? this.id,
@@ -224,7 +237,6 @@ class Activity {
       lessonDocumentName: lessonDocumentName ?? this.lessonDocumentName,
       lessonDocumentSize: lessonDocumentSize ?? this.lessonDocumentSize,
       lessonNote: lessonNote ?? this.lessonNote,
-      // Lesson Plan fields
       lessonPlanOverview: lessonPlanOverview ?? this.lessonPlanOverview,
       lessonPlanObjectives: lessonPlanObjectives ?? this.lessonPlanObjectives,
       lessonPlanMaterials: lessonPlanMaterials ?? this.lessonPlanMaterials,
@@ -257,6 +269,10 @@ class Activity {
       aiAssignmentGraderInstructions: aiAssignmentGraderInstructions ?? this.aiAssignmentGraderInstructions,
       aiAllowAssignmentGraderSubmission: aiAllowAssignmentGraderSubmission ?? this.aiAllowAssignmentGraderSubmission,
       aiSearchIndex: aiSearchIndex ?? this.aiSearchIndex,
+      slideDeckTopic: slideDeckTopic ?? this.slideDeckTopic,
+      slideDeckInstructions: slideDeckInstructions ?? this.slideDeckInstructions,
+      slideCountRange: slideCountRange ?? this.slideCountRange,
+      slideDeckTheme: slideDeckTheme ?? this.slideDeckTheme,
     );
   }
 
@@ -282,7 +298,6 @@ class Activity {
       'lessonDocumentName': lessonDocumentName,
       'lessonDocumentSize': lessonDocumentSize,
       'lessonNote': lessonNote,
-      // Lesson Plan fields
       'lessonPlanOverview': lessonPlanOverview,
       'lessonPlanObjectives': lessonPlanObjectives,
       'lessonPlanMaterials': lessonPlanMaterials,
@@ -315,6 +330,10 @@ class Activity {
       'aiAssignmentGraderInstructions': aiAssignmentGraderInstructions,
       'aiAllowAssignmentGraderSubmission': aiAllowAssignmentGraderSubmission,
       'aiSearchIndex': aiSearchIndex,
+      'slideDeckTopic': slideDeckTopic,
+      'slideDeckInstructions': slideDeckInstructions,
+      'slideCountRange': slideCountRange,
+      'slideDeckTheme': slideDeckTheme,
     }..removeWhere((key, value) => value == null);
   }
 
@@ -331,7 +350,7 @@ class Activity {
       order: data['order'] ?? 0,
       lockSettingsByClass: (data['lockSettingsByClass'] as Map<String, dynamic>? ?? {}).map((key, value) => MapEntry(key, LockSettings.fromFirebase(value))),
       assignedClassIds: data['assignedClassIds'] is List ? List<String>.from(data['assignedClassIds']) : null,
-      classSchedules: data['classSchedules'] is Map ? Map<String, Map<String, Timestamp>>.from(data['classSchedules'].map((k, v) => MapEntry(k, Map<String, Timestamp>.from(v)))) : null,
+      classSchedules: data['classSchedules'] is Map ? Map<String, Map<String, Timestamp?>>.from(data['classSchedules'].map((k, v) => MapEntry(k, Map<String, Timestamp?>.from(v)))) : null,
       taskIsGroupTask: data['taskIsGroupTask'] is Map ? Map<String, bool>.from(data['taskIsGroupTask']) : null,
       attachment: data['attachment'] ?? '',
       lessonTextContent: data['lessonTextContent'] is List ? List<Map<String, dynamic>>.from(data['lessonTextContent'].map((item) => Map<String, dynamic>.from(item))) : null,
@@ -341,7 +360,6 @@ class Activity {
       lessonDocumentName: data['lessonDocumentName'],
       lessonDocumentSize: data['lessonDocumentSize'],
       lessonNote: data['lessonNote'],
-      // Lesson Plan fields
       lessonPlanOverview: data['lessonPlanOverview'],
       lessonPlanObjectives: data['lessonPlanObjectives'],
       lessonPlanMaterials: data['lessonPlanMaterials'],
@@ -374,6 +392,10 @@ class Activity {
       aiAssignmentGraderInstructions: data['aiAssignmentGraderInstructions'],
       aiAllowAssignmentGraderSubmission: data['aiAllowAssignmentGraderSubmission'],
       aiSearchIndex: data['aiSearchIndex'],
+      slideDeckTopic: data['slideDeckTopic'],
+      slideDeckInstructions: data['slideDeckInstructions'],
+      slideCountRange: data['slideCountRange'],
+      slideDeckTheme: data['slideDeckTheme'],
     );
   }
 
@@ -426,81 +448,5 @@ class RubricItem {
       'description': description,
       'score': score,
     };
-  }
-}
-
-class SlideItem {
-  final String id;
-  String title;
-  String? description;
-  String? image;
-  String? imagePosition;
-  String? imageQuery;
-  List<String>? availableImages;
-  Map<String, double>? titleOffset;
-  Map<String, double>? titleSize;
-  Map<String, double>? descriptionOffset;
-  Map<String, double>? descriptionSize;
-  Map<String, double>? imageOffset;
-  Map<String, double>? imageSize;
-  double? imageRotation;
-  int? backgroundIndex;
-
-  SlideItem({
-    String? id,
-    required this.title,
-    this.description,
-    this.image,
-    this.imagePosition,
-    this.imageQuery,
-    this.availableImages,
-    this.titleOffset,
-    this.titleSize,
-    this.descriptionOffset,
-    this.descriptionSize,
-    this.imageOffset,
-    this.imageSize,
-    this.imageRotation,
-    this.backgroundIndex,
-  }) : id = id ?? DateTime.now().millisecondsSinceEpoch.toString();
-
-  factory SlideItem.fromFirestore(Map<String, dynamic> data) {
-    return SlideItem(
-      id: data['id'] as String? ?? DateTime.now().millisecondsSinceEpoch.toString(),
-      title: data['title'] as String? ?? '',
-      description: data['description'] as String?,
-      image: data['image'] as String?,
-      imagePosition: data['imagePosition'] as String?,
-      imageQuery: data['imageQuery'] as String?,
-      availableImages: data['availableImages'] is List ? List<String>.from(data['availableImages']) : [],
-      titleOffset: data['titleOffset'] is Map ? Map<String, double>.from(data['titleOffset'].map((k, v) => MapEntry(k as String, double.tryParse('$v') ?? 0.0))) : null,
-      titleSize: data['titleSize'] is Map ? Map<String, double>.from(data['titleSize'].map((k, v) => MapEntry(k as String, double.tryParse('$v') ?? 0.0))) : null,
-      descriptionOffset: data['descriptionOffset'] is Map ? Map<String, double>.from(data['descriptionOffset'].map((k, v) => MapEntry(k as String, double.tryParse('$v') ?? 0.0))) : null,
-      descriptionSize: data['descriptionSize'] is Map ? Map<String, double>.from(data['descriptionSize'].map((k, v) => MapEntry(k as String, double.tryParse('$v') ?? 0.0))) : null,
-      imageOffset: data['imageOffset'] is Map ? Map<String, double>.from(data['imageOffset'].map((k, v) => MapEntry(k as String, double.tryParse('$v') ?? 0.0))) : null,
-      imageSize: data['imageSize'] is Map ? Map<String, double>.from(data['imageSize'].map((k, v) => MapEntry(k as String, double.tryParse('$v') ?? 0.0))) : null,
-      imageRotation: data['imageRotation'] != null ? double.tryParse('${data['imageRotation']}') ?? 0.0 : null,
-      backgroundIndex: data['backgroundIndex'] != null ? int.tryParse('${data['backgroundIndex']}') ?? 0 : null,
-    );
-  }
-
-  Map<String, dynamic> toFirestore() {
-    return {
-      'id': id,
-      'title': title,
-      'description': description,
-      'image': image,
-      'imagePosition': imagePosition,
-      'imageQuery': imageQuery,
-      'availableImages': availableImages,
-      'titleOffset': titleOffset,
-      'titleSize': titleSize,
-      'descriptionOffset': descriptionOffset,
-      'descriptionSize': descriptionSize,
-      'imageOffset': imageOffset,
-      'imageSize': imageSize,
-      'imageRotation': imageRotation,
-      'backgroundIndex': backgroundIndex,
-    }..removeWhere((key, value) => value == null);
   }
 }

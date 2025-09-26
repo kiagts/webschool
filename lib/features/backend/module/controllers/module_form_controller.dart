@@ -66,7 +66,7 @@ class ModuleFormController extends GetxController {
 
       classes.assignAll(await AcademyService.getClassroomByListId(studyProgram.value!.assignedClassIds));
     } catch (e) {
-      print('Error loading classes: $e');
+      debugPrint('Error loading classes: $e');
     } finally {
       isLoading.value = false;
     }
@@ -86,7 +86,7 @@ class ModuleFormController extends GetxController {
         selectedClassIds.assignAll(module.assignedClassIds);
       }
     } catch (e) {
-      print('Error loading module data: $e');
+      debugPrint('Error loading module data: $e');
     } finally {
       isLoading.value = false;
     }
@@ -108,7 +108,7 @@ class ModuleFormController extends GetxController {
         lessonPlanUrl: lessonPlanUrl,
         lessonPlanContent: lessonPlanContentController.text.isEmpty ? null : lessonPlanContentController.text,
         order: int.parse(orderController.text),
-        assignedClassIds: selectedClassIds,
+        assignedClassIds: selectedClassIds.where((e) => ((studyProgram.value?.assignedClassIds ?? [])).contains(e)).toList(),
       );
       await firestoreRefs.learningModuleRef.doc(module.id).set(module.toFirestore());
       AppRoutes.goBack(context: context);
@@ -125,7 +125,7 @@ class ModuleFormController extends GetxController {
     final path = 'lesson_plans/$studyProgramId/${DateTime.now().millisecondsSinceEpoch}_${file.name}';
     final taskSnapshot = await StorageService.uploadDocumentFile(path: path, file: file);
     if (taskSnapshot == null) {
-      print('Error uploading lesson plan');
+      debugPrint('Error uploading lesson plan');
       return null;
     }
     return await taskSnapshot.ref.getDownloadURL();

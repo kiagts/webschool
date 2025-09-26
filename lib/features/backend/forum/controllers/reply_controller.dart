@@ -112,14 +112,10 @@ class ReplyController extends GetxController {
 
       // Fetch authors for the replies
       final authorIdsToFetch = replies.map((reply) => reply.authorId).toSet().toList(); // Get unique author IDs
-
-      print('comment author ID $authorIdsToFetch');
       if (authorIdsToFetch.isNotEmpty) {
         final newAuthorIds = authorIdsToFetch.where((id) => !authors.containsKey(id)).toList();
         if (newAuthorIds.isNotEmpty) {
           final List<UserModel> fetchedAuthors = await UserService.getUserByListId(newAuthorIds);
-          print(fetchedAuthors.length);
-          print('featch Author ${fetchedAuthors.map((e) => e.toMap())}');
 
           for (var author in fetchedAuthors) {
             authors[author.id ?? ''] = author;

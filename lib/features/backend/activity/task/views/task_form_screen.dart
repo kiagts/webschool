@@ -59,8 +59,6 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   Future<void> showClassSelectionDialog(BuildContext context) async {
     final selectedClass = Rxn<ClassroomModel>();
 
-    print(controller.classes.map((e) => e.name));
-
     await AppModal.show(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -476,10 +474,8 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                   crossAxisSpacing: kSpacing,
                   mainAxisSpacing: kSpacing * 2,
                   children: [
-                    StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildModuleField()),
-                    StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildLearningUnitField()),
                     StaggeredGridTile.fit(
-                      crossAxisCellCount: 1,
+                      crossAxisCellCount: 2,
                       child: FormBuilderTextField(
                         name: 'title',
                         controller: controller.titleController,
@@ -492,9 +488,12 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                         validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
                       ),
                     ),
+                    StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildModuleField()),
+                    StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildLearningUnitField()),
+
                     StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildPriorityField()),
                     StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildPassingGradeField()),
-                    StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildAttachmentField()),
+                    StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildAttachmentField()),
                     StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildContentField()),
                     StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildClassSubFormField()),
                     StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildRubricField()),

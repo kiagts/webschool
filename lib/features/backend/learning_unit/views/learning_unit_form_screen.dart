@@ -48,7 +48,7 @@ class _LearningUnitFormScreenState extends State<LearningUnitFormScreen> {
   void dispose() {
     // Defer controller deletion to avoid conflicts during navigation
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      print('Disposing LearningUnitFormScreen for learningUnitId: ${widget.learningUnitId}');
+      debugPrint('Disposing LearningUnitFormScreen for learningUnitId: ${widget.learningUnitId}');
       Get.delete<LearningUnitFormController>(tag: 'form_${widget.learningUnitId}');
     });
     super.dispose();

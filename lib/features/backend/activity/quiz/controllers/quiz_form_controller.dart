@@ -1,0 +1,259 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_form_builder/flutter_form_builder.dart';
+import 'package:get/get.dart';
+import 'package:skulhub/models/activity/activity.dart';
+import 'package:skulhub/models/classroom/classroom_model.dart';
+import 'package:skulhub/models/module.dart';
+import 'package:skulhub/models/learning_unit.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/services/academy_service.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
+
+class QuizFormController extends GetxController {
+  final String studyProgramId;
+  final Activity? activity;
+  final BuildContext context;
+  final FirestoreReferences dbRefs = FirestoreReferences.instance;
+  final formKey = GlobalKey<FormBuilderState>();
+
+  final titleController = TextEditingController();
+  final instructionController = TextEditingController();
+  final numberOfQuestionsController = TextEditingController();
+  final durationController = TextEditingController();
+  final numberOfAttemptsController = TextEditingController();
+  final passingGradeController = TextEditingController();
+  final suspiciousToleranceController = TextEditingController();
+  final randomQuestion = RxBool(false);
+  final suspiciousProtection = RxBool(false);
+  final questionTimer = RxBool(false);
+  final selectedModule = Rxn<Module>();
+  final selectedLearningUnit = Rxn<LearningUnit>();
+  final quizQuestions = RxList<Map<String, dynamic>>();
+  final classSchedules = RxMap<String, Map<String, dynamic>>();
+  final classes = RxList<ClassroomModel>();
+  final modules = RxList<Module>();
+  final learningUnits = RxList<LearningUnit>();
+  final isLoading = RxBool(false);
+  final classLoading = RxBool(false);
+  final firstLoading = RxBool(true);
+
+  QuizFormController({
+    required this.studyProgramId,
+    this.activity,
+    required this.context,
+  });
+
+  @override
+  void onInit() {
+    super.onInit();
+    loadInitialData();
+  }
+
+  Future<void> loadInitialData() async {
+    firstLoading.value = true;
+    try {
+      await dbRefs.waitForInitialization();
+      await Future.wait([
+        loadModules(),
+        if (activity != null) loadActivity(),
+      ]);
+    } catch (e) {
+      AppSnackbar.error(context, 'Error loading initial data: $e');
+    } finally {
+      firstLoading.value = false;
+    }
+  }
+
+  Future<void> loadModules() async {
+    try {
+      isLoading.value = true;
+      final snapshot = await dbRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).get();
+      modules.value = snapshot.docs.map((doc) => Module.fromFirestore(doc)).toList();
+    } catch (e) {
+      AppSnackbar.error(context, 'Error loading modules: $e');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> loadLearningUnits({bool isUserTriggered = false}) async {
+    try {
+      isLoading.value = true;
+      learningUnits.clear();
+      selectedLearningUnit.value = null;
+      if (isUserTriggered) {
+        classes.clear();
+        classSchedules.clear();
+        classSchedules.refresh();
+      }
+      if (selectedModule.value != null) {
+        final snapshot = await dbRefs.learningUnitRef.where('moduleId', isEqualTo: selectedModule.value!.id).where('studyProgramId', isEqualTo: studyProgramId).get();
+        learningUnits.value = snapshot.docs.map((doc) => LearningUnit.fromFirestore(doc)).toList();
+      }
+    } catch (e) {
+      AppSnackbar.error(context, 'Error loading learning units: $e');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> loadClasses() async {
+    try {
+      if (classLoading.value) return;
+      classLoading.value = true;
+      final classIds = <String>{};
+      if (selectedLearningUnit.value != null && selectedLearningUnit.value!.assignedClassIds != null && selectedLearningUnit.value!.assignedClassIds!.isNotEmpty) {
+        classIds.addAll(selectedLearningUnit.value!.assignedClassIds!);
+      }
+      if (classIds.isNotEmpty) {
+        final loadedClasses = await AcademyService.getClassroomByListId(classIds.toList());
+        classes.assignAll(loadedClasses);
+      } else {
+        classes.clear();
+      }
+      classSchedules.refresh();
+    } catch (e) {
+      AppSnackbar.error(context, 'Error loading classes: $e');
+    } finally {
+      classLoading.value = false;
+    }
+  }
+
+  void setClassSchedule(
+    String classId, {
+    Timestamp? startTime,
+    Timestamp? endTime,
+  }) {
+    classSchedules[classId] = {
+      'startTime': startTime,
+      'endTime': endTime,
+    };
+    classSchedules.refresh();
+  }
+
+  void updateQuizQuestions(List<Map<String, dynamic>> updatedQuestions) {
+    quizQuestions.assignAll(updatedQuestions);
+  }
+
+  Future<void> loadActivity() async {
+    if (activity != null) {
+      isLoading.value = true;
+      try {
+        if (activity!.classSchedules != null) {
+          classSchedules.value = activity!.classSchedules!.map(
+            (key, value) => MapEntry(
+              key,
+              {
+                'startTime': value['startTime'],
+                'endTime': value['endTime'],
+              },
+            ),
+          );
+        }
+        titleController.text = activity!.title;
+        instructionController.text = activity!.quizInstruction ?? '';
+        numberOfQuestionsController.text = activity!.quizNumberOfQuestion?.toString() ?? '';
+        durationController.text = activity!.quizDuration?.toString() ?? '';
+        numberOfAttemptsController.text = activity!.quizNumberOfAttempt?.toString() ?? '';
+        passingGradeController.text = activity!.quizPassingGrade?.toString() ?? '';
+        suspiciousToleranceController.text = activity!.quizSuspiciousTolerance?.toString() ?? '';
+        randomQuestion.value = activity!.quizRandomQuestion ?? false;
+        suspiciousProtection.value = activity!.quizSuspiciousProtection ?? false;
+        questionTimer.value = activity!.quizQuestionTimer ?? false;
+        quizQuestions.value = activity!.quizQuestions?.cast<Map<String, dynamic>>() ?? [];
+
+        if (activity!.moduleId != null) {
+          final moduleDoc = await dbRefs.learningModuleRef.doc(activity!.moduleId).get();
+          if (moduleDoc.exists) {
+            selectedModule.value = Module.fromFirestore(moduleDoc);
+            await loadLearningUnits(isUserTriggered: false);
+          } else {
+            AppSnackbar.warning(context, 'Module not found for this quiz. Please select a new module.');
+          }
+        }
+        if (activity!.unitId != null) {
+          final unitDoc = await dbRefs.learningUnitRef.doc(activity!.unitId).get();
+          if (unitDoc.exists) {
+            selectedLearningUnit.value = LearningUnit.fromFirestore(unitDoc);
+          } else {
+            AppSnackbar.warning(context, 'Learning unit not found for this quiz. Please select a new learning unit.');
+          }
+        }
+        await loadClasses();
+      } catch (e) {
+        AppSnackbar.error(context, 'Error loading activity: $e');
+      } finally {
+        isLoading.value = false;
+      }
+    }
+  }
+
+  Future<void> saveData(BuildContext context) async {
+    if (!formKey.currentState!.saveAndValidate()) {
+      AppSnackbar.error(context, AppHelper.translate('form_validation_failed'));
+      return;
+    }
+    if (selectedModule.value == null || selectedLearningUnit.value == null) {
+      AppSnackbar.error(context, AppHelper.translate('required_fields_missing'));
+      return;
+    }
+    final invalidClassIds = classSchedules.keys.where((classId) => !classes.any((c) => c.id == classId)).toList();
+    if (invalidClassIds.isNotEmpty) {
+      final invalidClassNames = await Future.wait(
+        invalidClassIds.map((id) async {
+          final doc = await dbRefs.classroomRef.doc(id).get();
+          return doc.exists ? ClassroomModel.fromFirestore(doc).name ?? 'Unknown Class' : 'Unknown Class ($id)';
+        }),
+      );
+      AppSnackbar.error(
+        context,
+        'The following classes are not available in the current module or learning unit: ${invalidClassNames.join(', ')}. Please remove them before saving.',
+      );
+      return;
+    }
+    isLoading.value = true;
+    try {
+      await dbRefs.waitForInitialization();
+      final activityData = Activity(
+        id: activity?.id ?? dbRefs.activityRef.doc().id,
+        userId: dbRefs.auth.currentUser!.uid,
+        studyProgramId: studyProgramId,
+        moduleId: selectedModule.value!.id,
+        unitId: selectedLearningUnit.value!.id,
+        type: ActivityType.quiz,
+        title: titleController.text,
+        order: 0,
+        lockSettingsByClass: {},
+        assignedClassIds: classSchedules.keys.toList(),
+        classSchedules: classSchedules.isNotEmpty
+            ? classSchedules.map(
+                (key, value) => MapEntry(key, {
+                  'startTime': value['startTime'],
+                  'endTime': value['endTime'],
+                }),
+              )
+            : null,
+        quizInstruction: instructionController.text,
+        quizNumberOfQuestion: int.tryParse(numberOfQuestionsController.text),
+        quizQuestions: quizQuestions.isNotEmpty ? quizQuestions.value : null,
+        quizRandomQuestion: randomQuestion.value,
+        quizSuspiciousProtection: suspiciousProtection.value,
+        quizDuration: int.tryParse(durationController.text),
+        quizQuestionTimer: questionTimer.value,
+        quizNumberOfAttempt: int.tryParse(numberOfAttemptsController.text),
+        quizPassingGrade: int.tryParse(passingGradeController.text),
+        quizSuspiciousTolerance: suspiciousProtection.value ? int.tryParse(suspiciousToleranceController.text) : null,
+      );
+      await dbRefs.activityRef.doc(activityData.id).set(activityData.toFirebase(), SetOptions(merge: true));
+      AppSnackbar.success(context, AppHelper.translate('quiz_saved').toSentenceCase());
+      Navigator.pop(context, activityData);
+    } catch (e) {
+      AppSnackbar.error(context, 'Error: $e');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+}

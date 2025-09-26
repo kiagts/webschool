@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/models/learning_unit.dart';
 import 'package:skulhub/models/module.dart';
-import 'package:skulhub/models/study_program.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
+import 'package:skulhub/models/study_program.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
@@ -30,6 +29,7 @@ class LearningUnitFormController extends GetxController {
   final RxBool firstLoading = true.obs;
   final RxList<ClassroomModel> classes = RxList<ClassroomModel>([]);
   final RxList<Module> modules = RxList<Module>([]);
+  final studyProgram = Rxn<StudyProgram>();
 
   LearningUnitFormController({required this.studyProgramId, this.learningUnitId});
 
@@ -53,15 +53,18 @@ class LearningUnitFormController extends GetxController {
 
   Future<void> loadModules() async {
     try {
-      isLoading.value = true;
+      studyProgram.value = await FirebaseService.getItemById<StudyProgram>(
+        collectionRef: Get.find<FirestoreReferences>().studyProgramRef,
+        id: studyProgramId,
+        fromFirestore: (doc) => StudyProgram.fromFirestore(doc),
+      );
+
       final snapshot = await firestoreRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).get();
       modules.assignAll(
         snapshot.docs.map((doc) => Module.fromFirestore(doc)).toList(),
       );
     } catch (e) {
-      print('Error loading modules: $e');
-    } finally {
-      isLoading.value = false;
+      debugPrint('Error loading modules: $e');
     }
   }
 
@@ -70,19 +73,19 @@ class LearningUnitFormController extends GetxController {
       isLoading.value = true;
       classes.clear(); // Clear existing classes
 
-      if (selectedModule.value == null) {
-        // Fallback to StudyProgram classes if no module is selected
-        final studyProgram = await FirebaseService.getItemById<StudyProgram>(
-          collectionRef: firestoreRefs.studyProgramRef,
-          id: studyProgramId,
-          fromFirestore: (doc) => StudyProgram.fromFirestore(doc),
-        );
-        if (studyProgram != null && studyProgram.assignedClassIds.isNotEmpty) {
-          final classroomList = await AcademyService.getClassroomByListId(studyProgram.assignedClassIds);
-          classes.assignAll(classroomList);
-        }
-        return;
-      }
+      // if (selectedModule.value == null) {
+      //   // Fallback to StudyProgram classes if no module is selected
+      //   final studyProgram = await FirebaseService.getItemById<StudyProgram>(
+      //     collectionRef: firestoreRefs.studyProgramRef,
+      //     id: studyProgramId,
+      //     fromFirestore: (doc) => StudyProgram.fromFirestore(doc),
+      //   );
+      //   if (studyProgram != null && studyProgram.assignedClassIds.isNotEmpty) {
+      //     final classroomList = await AcademyService.getClassroomByListId(studyProgram.assignedClassIds);
+      //     classes.assignAll(classroomList);
+      //   }
+      //   return;
+      // }
 
       // Fetch classes based on selected module's assignedClassIds
       final assignedClassIds = selectedModule.value!.assignedClassIds;
@@ -91,7 +94,7 @@ class LearningUnitFormController extends GetxController {
         classes.assignAll(classroomList);
       }
     } catch (e) {
-      print('Error loading classes: $e');
+      debugPrint('Error loading classes: $e');
     } finally {
       isLoading.value = false;
     }
@@ -114,7 +117,7 @@ class LearningUnitFormController extends GetxController {
         await loadClasses();
       }
     } catch (e) {
-      print('Error loading learning unit data: $e');
+      debugPrint('Error loading learning unit data: $e');
     } finally {
       isLoading.value = false;
     }
@@ -137,7 +140,7 @@ class LearningUnitFormController extends GetxController {
         lessonPlanUrl: lessonPlanUrl,
         lessonPlanContent: lessonPlanContentController.text.isEmpty ? null : lessonPlanContentController.text,
         order: int.parse(orderController.text),
-        assignedClassIds: selectedClassIds,
+        assignedClassIds: selectedClassIds.where((e) => (selectedModule.value?.assignedClassIds ?? []).contains(e) && (studyProgram.value?.assignedClassIds ?? []).contains(e)).toList(),
       );
       await firestoreRefs.learningUnitRef.doc(learningUnit.id).set(learningUnit.toFirestore());
       // Defer navigation to avoid widget tree lock
@@ -159,7 +162,7 @@ class LearningUnitFormController extends GetxController {
     final path = 'lesson_plans/$studyProgramId/${DateTime.now().millisecondsSinceEpoch}_${file.name}';
     final taskSnapshot = await StorageService.uploadDocumentFile(path: path, file: file);
     if (taskSnapshot == null) {
-      print('Error uploading lesson plan');
+      debugPrint('Error uploading lesson plan');
       return null;
     }
     return await taskSnapshot.ref.getDownloadURL();

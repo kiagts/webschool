@@ -99,7 +99,7 @@ class StudyProgramCurriculumController extends GetxController {
         studyProgramName.value = data['name'] as String? ?? 'Study Program';
       }
     } catch (e) {
-      print('Error loading study program name: $e');
+      debugPrint('Error loading study program name: $e');
     }
   }
 
@@ -116,9 +116,9 @@ class StudyProgramCurriculumController extends GetxController {
           };
         }).toList(),
       );
-      print('Loaded ${classes.length} classes');
+      debugPrint('Loaded ${classes.length} classes');
     } catch (e) {
-      print('Error loading classes: $e');
+      debugPrint('Error loading classes: $e');
     } finally {
       isLoading.value = false;
     }
@@ -167,11 +167,11 @@ class StudyProgramCurriculumController extends GetxController {
         );
       }).toList();
 
-      print('Loaded ${modules.length} modules, ${units.length} units, ${activities.length} activities');
+      debugPrint('Loaded ${modules.length} modules, ${units.length} units, ${activities.length} activities');
 
       buildHierarchy(modules, units, activities);
     } catch (e) {
-      print('Error loading entities: $e');
+      debugPrint('Error loading entities: $e');
     } finally {
       fetchingEntities.value = false;
       firstLoading.value = false;
@@ -252,7 +252,7 @@ class StudyProgramCurriculumController extends GetxController {
     // Expand all nodes by default after building hierarchy
     treeController.expandAll();
     treeController.rebuild();
-    print('Hierarchy built: ${root.children.length} top-level nodes');
+    debugPrint('Hierarchy built: ${root.children.length} top-level nodes');
   }
 
   CurriculumEntity? findEntityById(String id, CurriculumEntity node) {
@@ -285,7 +285,7 @@ class StudyProgramCurriculumController extends GetxController {
     final prevNode = siblings[currentIndex - 1];
     if (entity.level != prevNode.level) {
       AppSnackbar.error(context, 'Cannot move: Items must be at the same level (${entity.level} vs ${prevNode.level})');
-      print('Move up failed: Entity ${entity.id} (level ${entity.level}) cannot swap with ${prevNode.id} (level ${prevNode.level})');
+      debugPrint('Move up failed: Entity ${entity.id} (level ${entity.level}) cannot swap with ${prevNode.id} (level ${prevNode.level})');
       return;
     }
 
@@ -305,9 +305,9 @@ class StudyProgramCurriculumController extends GetxController {
 
       await batch.commit();
       treeController.rebuild();
-      print('Firestore updated for move up: ${entity.id}');
+      debugPrint('Firestore updated for move up: ${entity.id}');
     } catch (e) {
-      print('Error moving up: $e');
+      debugPrint('Error moving up: $e');
       AppSnackbar.error(context, 'Error moving up: $e');
     } finally {
       isRefreshing.value = false;
@@ -335,7 +335,7 @@ class StudyProgramCurriculumController extends GetxController {
     final nextNode = siblings[currentIndex + 1];
     if (entity.level != nextNode.level) {
       AppSnackbar.error(context, 'Cannot move: Items must be at the same level (${entity.level} vs ${nextNode.level})');
-      print('Move down failed: Entity ${entity.id} (level ${entity.level}) cannot swap with ${nextNode.id} (level ${nextNode.level})');
+      debugPrint('Move down failed: Entity ${entity.id} (level ${entity.level}) cannot swap with ${nextNode.id} (level ${nextNode.level})');
       return;
     }
 
@@ -355,9 +355,9 @@ class StudyProgramCurriculumController extends GetxController {
 
       await batch.commit();
       treeController.rebuild();
-      print('Firestore updated for move down: ${entity.id}');
+      debugPrint('Firestore updated for move down: ${entity.id}');
     } catch (e) {
-      print('Error moving down: $e');
+      debugPrint('Error moving down: $e');
       AppSnackbar.error(context, 'Error moving down: $e');
     } finally {
       isRefreshing.value = false;
@@ -372,7 +372,7 @@ class StudyProgramCurriculumController extends GetxController {
       }
       final docRef = getDocRef(entity);
       if (docRef == null) {
-        print('Error: No document reference found for entity ${entity.id}');
+        debugPrint('Error: No document reference found for entity ${entity.id}');
         return false;
       }
 
@@ -385,10 +385,10 @@ class StudyProgramCurriculumController extends GetxController {
       await docRef.delete();
 
       await loadEntities();
-      print('Successfully deleted ${entity.type} with ID ${entity.id}');
+      debugPrint('Successfully deleted ${entity.type} with ID ${entity.id}');
       return true;
     } catch (e) {
-      print('Error deleting entity: $e');
+      debugPrint('Error deleting entity: $e');
       return false;
     }
   }

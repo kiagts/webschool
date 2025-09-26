@@ -23,8 +23,6 @@ class _OverviewHeaderState extends State<OverviewHeader> {
   final Rx<TaskType?> task = Rxn(null);
   @override
   Widget build(BuildContext context) {
-    print('overview');
-
     return Obx(
       () => (widget.axis == Axis.horizontal)
           ? Row(

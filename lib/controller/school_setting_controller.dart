@@ -126,7 +126,7 @@ class SchoolSettingController extends GetxController {
       // Fetch main school settings
       DocumentSnapshot schoolSnapshot = await _dbRefs.schoolsRef.doc(_dbRefs.schoolId.value).get();
 
-      print('is school exist ${schoolSnapshot.exists}');
+      debugPrint('is school exist ${schoolSnapshot.exists}');
 
       if (schoolSnapshot.exists) {
         final setting = SchoolSettingModel.fromFirestore(schoolSnapshot);

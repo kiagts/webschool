@@ -6,7 +6,11 @@ import 'package:shimmer/shimmer.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/activity/quiz/views/quiz_form_screen.dart';
+import 'package:skulhub/features/backend/activity/reading_material/views/reading_material_form_screen.dart';
 import 'package:skulhub/features/backend/activity/task/views/task_form_screen.dart';
+import 'package:skulhub/features/backend/activity/text_lesson/views/text_lesson_form_screen.dart';
+import 'package:skulhub/features/backend/activity/youtube_video/views/youtube_video_form_screen.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -84,25 +88,25 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                       _buildCategoryButton(
                         dialogContext,
                         'assets/images/vector/lesson_plan_icon.svg',
-                        'lesson_plan',
+                        'lessonPlan',
                         Colors.indigo,
                       ),
                       _buildCategoryButton(
                         dialogContext,
                         'assets/images/vector/summary_note_icon.svg',
-                        'text_lesson',
+                        'textLesson',
                         Colors.deepOrange,
                       ),
                       _buildCategoryButton(
                         dialogContext,
                         'assets/images/vector/reading_activity_icon.svg',
-                        'reading_material',
+                        'readingMaterial',
                         Colors.indigoAccent,
                       ),
                       _buildCategoryButton(
                         dialogContext,
                         'assets/images/vector/youtube_icon.svg',
-                        'youtube_video',
+                        'youtubeVideo',
                         Colors.red,
                       ),
                       _buildCategoryButton(
@@ -117,8 +121,8 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                         'task',
                         Colors.purple,
                       ),
-                      _buildCategoryButton(dialogContext, 'assets/images/vector/slide_deck_icon.svg', 'slide_deck', Colors.blue),
-                      _buildCategoryButton(dialogContext, 'assets/images/vector/grading_icon.svg', 'assignment_grader', Colors.orange),
+                      _buildCategoryButton(dialogContext, 'assets/images/vector/slide_deck_icon.svg', 'slideDeck', Colors.blue),
+                      _buildCategoryButton(dialogContext, 'assets/images/vector/grading_icon.svg', 'assignmentGrader', Colors.orange),
                     ],
                   ),
                   const SizedBox(height: 20),
@@ -167,11 +171,22 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
   }
 
   void _gotoCreateActivity({required String category, Activity? activity}) {
-    print(category);
     Widget? widgetData;
     switch (category) {
       case ('task'):
         widgetData = TaskFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
+        break;
+      case ('quiz'):
+        widgetData = QuizFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
+        break;
+      case ('textLesson'):
+        widgetData = TextLessonFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
+        break;
+      case ('readingMaterial'):
+        widgetData = ReadingMaterialFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
+        break;
+      case ('youtubeVideo'):
+        widgetData = YoutubeVideoFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
         break;
       default:
         widgetData = TaskFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
@@ -203,6 +218,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
         String category = Activity.activityTypeString(data.type) ?? 'task';
         _gotoCreateActivity(category: category, activity: data);
         break;
+
       default:
         break;
     }
@@ -530,16 +546,16 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
     String icon;
     Color color;
     switch (category) {
-      case 'lesson_plan':
+      case 'lessonPlan':
         icon = 'assets/images/vector/lesson_plan_icon.svg';
         break;
-      case 'text_lesson':
+      case 'textLesson':
         icon = 'assets/images/vector/summary_note_icon.svg';
         break;
-      case 'reading_material':
+      case 'readingMaterial':
         icon = 'assets/images/vector/reading_activity_icon.svg';
         break;
-      case 'youtube_video':
+      case 'youtubeVideo':
         icon = 'assets/images/vector/youtube_icon.svg';
         break;
       case 'quiz':
@@ -548,10 +564,10 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
       case 'task':
         icon = 'assets/images/vector/note_icon.svg';
         break;
-      case 'slide_deck':
+      case 'slideDeck':
         icon = 'assets/images/vector/slide_deck_icon.svg';
         break;
-      case 'assignment_grader':
+      case 'assignmentGrader':
         icon = 'assets/images/vector/grading_icon.svg';
         break;
       default:

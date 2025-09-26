@@ -104,7 +104,7 @@ class StudyProgramFormController extends GetxController {
         subjects.assignAll(subjectList);
       }
     } catch (e) {
-      print('Error loading subjects: $e');
+      debugPrint('Error loading subjects: $e');
     } finally {
       fetchingSubjects.value = false;
     }
@@ -124,7 +124,7 @@ class StudyProgramFormController extends GetxController {
       final classList = await AcademyService.getClassroomByListId(classIds);
       classes.assignAll(classList);
     } catch (e) {
-      print('Error loading classes: $e');
+      debugPrint('Error loading classes: $e');
     } finally {
       fetchingClasses.value = false;
     }
@@ -159,10 +159,10 @@ class StudyProgramFormController extends GetxController {
         await loadSubjects();
         await loadClasses();
       } else {
-        print('Study program not found');
+        debugPrint('Study program not found');
       }
     } catch (e) {
-      print('Error loading study program: $e');
+      debugPrint('Error loading study program: $e');
     } finally {
       isLoading.value = false;
       firstLoading.value = false;
@@ -174,7 +174,7 @@ class StudyProgramFormController extends GetxController {
     final path = 'syllabus/${spId ?? firestoreRefs.studyProgramRef.doc().id}/${DateTime.now().millisecondsSinceEpoch}_${syllabusFile.value!.name}';
     final taskSnapshot = await StorageService.uploadDocumentFile(path: path, file: syllabusFile.value!);
     if (taskSnapshot == null) {
-      print('Error uploading syllabus');
+      debugPrint('Error uploading syllabus');
       return null;
     }
     return await taskSnapshot.ref.getDownloadURL();
@@ -187,7 +187,7 @@ class StudyProgramFormController extends GetxController {
     final path = 'study_program/${spId ?? firestoreRefs.studyProgramRef.doc().id}/$fileName$extension';
     final taskSnapshot = await StorageService.uploadFile(file: imageFile.value!, path: path, contentType: 'image/jpeg');
     if (taskSnapshot == null) {
-      print('Error uploading image');
+      debugPrint('Error uploading image');
       return null;
     }
     return await taskSnapshot.ref.getDownloadURL();
@@ -210,7 +210,7 @@ class StudyProgramFormController extends GetxController {
       return;
     }
 
-    print('is class selected ${selectedClassIds.isEmpty}');
+    debugPrint('is class selected ${selectedClassIds.isEmpty}');
     if (selectedClassIds.isEmpty) {
       AppSnackbar.error(context, AppHelper.translate('none_of_class_selected'));
       return;

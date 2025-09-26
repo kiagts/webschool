@@ -190,7 +190,6 @@ class _LearningCenterFormScreenState extends State<LearningCenterFormScreen> {
 
   Widget _buildVisibilityField() => Obx(
     () {
-      print('visibility ${controller.selectedVisibility.value}');
       return FormBuilderDropdown<String>(
         name: 'visibility',
         decoration: AppDecoration.customInputDecoration(

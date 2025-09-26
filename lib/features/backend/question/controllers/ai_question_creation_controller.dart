@@ -68,8 +68,6 @@ class AiQuestionCreationController extends GetxController {
   Future<void> _initializeOpenAI() async {
     final apiKey = Get.find<SchoolSettingController>().schoolSetting.value?.gptApiKey ?? '';
 
-    print(Get.find<SchoolSettingController>().schoolSetting.value?.toFirestore());
-
     if (apiKey.isNotEmpty) {
       openAIClient = OpenAIClient(apiKey: apiKey);
     } else {

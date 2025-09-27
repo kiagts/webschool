@@ -15,7 +15,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../../../../models/schedule/teacher_schedule_model.dart';
 
 class ScheduleManagementController extends GetxController {
-  final firestoreRefs = FirestoreReferences.instance;
+  final firestoreRefs = Get.find<FirestoreReferences>();
   final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
   final List<String> days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   final RxList<DayConfig> dayConfigs = <DayConfig>[].obs;
@@ -88,7 +88,6 @@ class ScheduleManagementController extends GetxController {
   Future<void> fetchDataFromFirestore() async {
     try {
       isLoading.value = true;
-      await firestoreRefs.waitForInitialization();
       if (!firestoreRefs.isAuthenticated) {
         debugPrint('User not authenticated, cannot fetch data');
         isLoading.value = false;

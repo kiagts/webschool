@@ -41,7 +41,7 @@ class ClassRoutineController extends GetxController {
 
   final UserController userController = Get.find<UserController>();
   final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
-  final FirestoreReferences firestoreRefs = FirestoreReferences.instance;
+  final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
   final RxList<ClassRoutineEntry> routine = <ClassRoutineEntry>[].obs;
   final RxBool isLoading = true.obs;
   final RxList<DayConfig> dayConfigs = <DayConfig>[].obs;

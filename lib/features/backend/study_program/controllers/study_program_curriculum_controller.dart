@@ -14,7 +14,7 @@ import '../components/curriculum_entity.dart';
 
 class StudyProgramCurriculumController extends GetxController {
   final String studyProgramId;
-  final FirestoreReferences firestoreRefs = FirestoreReferences.instance;
+  final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
   final UserController userController = Get.find<UserController>();
   final RxBool isLoading = false.obs;
   final RxBool firstLoading = true.obs;

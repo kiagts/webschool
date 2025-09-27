@@ -6,12 +6,14 @@ import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/module.dart';
 import 'package:skulhub/models/learning_unit.dart';
+import 'package:skulhub/models/study_program.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
+import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -21,14 +23,13 @@ class TaskFormController extends GetxController {
   final String studyProgramId;
   final Activity? activity;
   final BuildContext context;
-  final FirestoreReferences dbRefs = FirestoreReferences.instance;
+  final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
   final formKey = GlobalKey<FormBuilderState>();
 
   final titleController = TextEditingController();
   final attachmentController = TextEditingController();
   final passingGradeController = TextEditingController();
   final priority = RxString('Medium');
-  final selectedTeacher = Rxn<UserModel>();
   final selectedModule = Rxn<Module>();
   final selectedLearningUnit = Rxn<LearningUnit>();
   final rubricItems = RxList<Map<String, TextEditingController>>();
@@ -43,6 +44,7 @@ class TaskFormController extends GetxController {
   final modules = RxList<Module>();
   final learningUnits = RxList<LearningUnit>();
   final subjects = RxList<SubjectModel>();
+  final studyProgram = Rxn<StudyProgram>();
 
   TaskFormController({
     required this.studyProgramId,
@@ -61,7 +63,18 @@ class TaskFormController extends GetxController {
   Future<void> loadInitialData() async {
     firstLoading.value = true;
     try {
-      await dbRefs.waitForInitialization();
+      studyProgram.value = await FirebaseService.getItemById<StudyProgram>(
+        collectionRef: Get.find<FirestoreReferences>().studyProgramRef,
+        id: studyProgramId,
+        fromFirestore: (doc) => StudyProgram.fromFirestore(doc),
+      );
+
+      if (studyProgram.value == null) {
+        isLoading.value = false;
+        firstLoading.value = false;
+        return;
+      }
+
       await Future.wait([
         loadModules(),
         if (activity != null) loadActivity(),
@@ -239,7 +252,6 @@ class TaskFormController extends GetxController {
                 )
                 .toList() ??
             [];
-        selectedTeacher.value = await UserService.getUserById(activity!.userId);
 
         // Load module
         if (activity!.moduleId != null) {
@@ -309,13 +321,9 @@ class TaskFormController extends GetxController {
     }
     isLoading.value = true;
     try {
-      await dbRefs.waitForInitialization();
       final rubric = rubricItems
           .map(
-            (item) => {
-              'description': item['criterion']?.text ?? '',
-              'score': int.tryParse(item['points']?.text ?? '') ?? 0,
-            },
+            (item) => {'description': item['criterion']?.text ?? '', 'score': int.tryParse(item['points']?.text ?? '') ?? 0},
           )
           .toList();
       final taskGroups = classSchedules.map((classId, schedule) {
@@ -340,23 +348,27 @@ class TaskFormController extends GetxController {
       });
       final taskIsGroupTask = classSchedules.map((classId, schedule) => MapEntry(classId, schedule['isGroupTask'] as bool));
       final attachmentUrl = await uploadAttachment(attachmentFile.value, attachmentController.text);
+
+      final validClassIds = classSchedules.keys
+          .where(
+            (e) => (selectedModule.value?.assignedClassIds ?? []).contains(e) && (studyProgram.value?.assignedClassIds ?? []).contains(e) && (selectedLearningUnit.value?.assignedClassIds ?? []).contains(e),
+          )
+          .toList();
+
       final activityData = Activity(
         id: activity?.id ?? dbRefs.activityRef.doc().id,
-        userId: selectedTeacher.value?.id ?? dbRefs.auth.currentUser!.uid,
+        userId: studyProgram.value?.userId ?? dbRefs.auth.currentUser!.uid,
         studyProgramId: studyProgramId,
         moduleId: selectedModule.value!.id,
         unitId: selectedLearningUnit.value!.id,
         type: ActivityType.task,
         title: titleController.text,
-        order: 0,
+        order: activity?.order ?? 0,
         lockSettingsByClass: {},
-        assignedClassIds: classSchedules.keys.toList(),
+        assignedClassIds: validClassIds,
         classSchedules: classSchedules.isNotEmpty
-            ? classSchedules.map(
-                (key, value) => MapEntry(key, {
-                  'startTime': value['startTime'],
-                  'endTime': value['endTime'],
-                }),
+            ? Map.fromEntries(
+                classSchedules.entries.where((entry) => validClassIds.contains(entry.key)).map((entry) => MapEntry(entry.key, {'startTime': entry.value['startTime'], 'endTime': entry.value['endTime']})),
               )
             : null,
         taskIsGroupTask: taskIsGroupTask.isNotEmpty ? taskIsGroupTask : null,

@@ -16,7 +16,7 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class AiQuestionCreationController extends GetxController {
   final UserController userController = Get.find<UserController>();
-  final FirestoreReferences _firestoreRef = FirestoreReferences.instance;
+  final FirestoreReferences _firestoreRef = Get.find<FirestoreReferences>();
   final TextEditingController topicController = TextEditingController();
   final RxInt numQuestions = 5.obs;
   final Rxn<QuestionGroupModel> selectedQuestionGroup = Rxn<QuestionGroupModel>();

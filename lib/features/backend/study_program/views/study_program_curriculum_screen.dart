@@ -9,6 +9,7 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/activity/lesson_plan/views/lesson_plan_form_screen.dart';
 import 'package:skulhub/features/backend/activity/quiz/views/quiz_form_screen.dart';
 import 'package:skulhub/features/backend/activity/reading_material/views/reading_material_form_screen.dart';
+import 'package:skulhub/features/backend/activity/slide_deck/views/slide_deck_form_screen.dart';
 import 'package:skulhub/features/backend/activity/task/views/task_form_screen.dart';
 import 'package:skulhub/features/backend/activity/text_lesson/views/text_lesson_form_screen.dart';
 import 'package:skulhub/features/backend/activity/youtube_video/views/youtube_video_form_screen.dart';
@@ -191,6 +192,9 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
         break;
       case ('lessonPlan'):
         widgetData = LessonPlanFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
+        break;
+      case ('slideDeck'):
+        widgetData = SlideDeckFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
         break;
       default:
         widgetData = TaskFormScreen(studyProgramId: widget.studyProgramId, activity: activity);

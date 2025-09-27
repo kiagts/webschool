@@ -42,7 +42,7 @@ class Activity {
   final String? moduleId;
   final String? unitId;
   final ActivityType type;
-  final String title;
+  String title;
   final int order;
   final Map<String, LockSettings> lockSettingsByClass;
   final List<String>? assignedClassIds;
@@ -87,17 +87,17 @@ class Activity {
   // AI-specific fields (for slideDeck, assignmentGrader)
   final List<RubricItem>? aiRubricItems;
   final List<SlideItem>? aiSlides;
+  String? aiDescription;
   final String? aiLanguage;
-  final String? aiCategory;
   final String? aiAssignmentGraderDetails;
   final String? aiAssignmentGraderInstructions;
   final bool? aiAllowAssignmentGraderSubmission;
-  final String? aiSearchIndex;
+  List? aiSearchIndex;
   // Slide Deck-specific fields
   final String? slideDeckTopic;
   final String? slideDeckInstructions;
   final String? slideCountRange;
-  final String? slideDeckTheme;
+  String? slideDeckTheme;
 
   Activity({
     required this.id,
@@ -147,11 +147,11 @@ class Activity {
     this.aiRubricItems,
     this.aiSlides,
     this.aiLanguage,
-    this.aiCategory,
     this.aiAssignmentGraderDetails,
     this.aiAssignmentGraderInstructions,
     this.aiAllowAssignmentGraderSubmission,
     this.aiSearchIndex,
+    this.aiDescription,
     this.slideDeckTopic,
     this.slideDeckInstructions,
     this.slideCountRange,
@@ -206,12 +206,12 @@ class Activity {
     List<RubricItem>? aiRubricItems,
     List<SlideItem>? aiSlides,
     String? aiLanguage,
-    String? aiCategory,
     String? aiAssignmentGraderDetails,
     String? aiAssignmentGraderInstructions,
     bool? aiAllowAssignmentGraderSubmission,
-    String? aiSearchIndex,
+    List? aiSearchIndex,
     String? slideDeckTopic,
+    String? aiDescription,
     String? slideDeckInstructions,
     String? slideCountRange,
     String? slideDeckTheme,
@@ -264,11 +264,11 @@ class Activity {
       aiRubricItems: aiRubricItems ?? this.aiRubricItems,
       aiSlides: aiSlides ?? this.aiSlides,
       aiLanguage: aiLanguage ?? this.aiLanguage,
-      aiCategory: aiCategory ?? this.aiCategory,
       aiAssignmentGraderDetails: aiAssignmentGraderDetails ?? this.aiAssignmentGraderDetails,
       aiAssignmentGraderInstructions: aiAssignmentGraderInstructions ?? this.aiAssignmentGraderInstructions,
       aiAllowAssignmentGraderSubmission: aiAllowAssignmentGraderSubmission ?? this.aiAllowAssignmentGraderSubmission,
       aiSearchIndex: aiSearchIndex ?? this.aiSearchIndex,
+      aiDescription: aiDescription ?? this.aiDescription,
       slideDeckTopic: slideDeckTopic ?? this.slideDeckTopic,
       slideDeckInstructions: slideDeckInstructions ?? this.slideDeckInstructions,
       slideCountRange: slideCountRange ?? this.slideCountRange,
@@ -325,7 +325,6 @@ class Activity {
       'aiRubricItems': aiRubricItems?.map((item) => item.toFirestore()).toList(),
       'aiSlides': aiSlides?.map((item) => item.toFirestore()).toList(),
       'aiLanguage': aiLanguage,
-      'aiCategory': aiCategory,
       'aiAssignmentGraderDetails': aiAssignmentGraderDetails,
       'aiAssignmentGraderInstructions': aiAssignmentGraderInstructions,
       'aiAllowAssignmentGraderSubmission': aiAllowAssignmentGraderSubmission,
@@ -387,7 +386,6 @@ class Activity {
       aiRubricItems: data['aiRubricItems'] is List ? (data['aiRubricItems'] as List).map((item) => RubricItem.fromFirestore(item as Map<String, dynamic>)).toList() : null,
       aiSlides: data['aiSlides'] is List ? (data['aiSlides'] as List).map((item) => SlideItem.fromFirestore(item as Map<String, dynamic>)).toList() : null,
       aiLanguage: data['aiLanguage'],
-      aiCategory: data['aiCategory'],
       aiAssignmentGraderDetails: data['aiAssignmentGraderDetails'],
       aiAssignmentGraderInstructions: data['aiAssignmentGraderInstructions'],
       aiAllowAssignmentGraderSubmission: data['aiAllowAssignmentGraderSubmission'],

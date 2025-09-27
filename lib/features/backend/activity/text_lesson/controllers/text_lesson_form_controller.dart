@@ -6,17 +6,19 @@ import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/module.dart';
 import 'package:skulhub/models/learning_unit.dart';
+import 'package:skulhub/models/study_program.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
+import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class TextLessonFormController extends GetxController {
   final String studyProgramId;
   final Activity? activity;
   final BuildContext context;
-  final FirestoreReferences dbRefs = FirestoreReferences.instance;
+  final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
   final formKey = GlobalKey<FormBuilderState>();
 
   final titleController = TextEditingController();
@@ -31,6 +33,7 @@ class TextLessonFormController extends GetxController {
   final isLoading = RxBool(false);
   final classLoading = RxBool(false);
   final firstLoading = RxBool(true);
+  final studyProgram = Rxn<StudyProgram>();
 
   TextLessonFormController({
     required this.studyProgramId,
@@ -47,7 +50,17 @@ class TextLessonFormController extends GetxController {
   Future<void> loadInitialData() async {
     firstLoading.value = true;
     try {
-      await dbRefs.waitForInitialization();
+      studyProgram.value = await FirebaseService.getItemById<StudyProgram>(
+        collectionRef: Get.find<FirestoreReferences>().studyProgramRef,
+        id: studyProgramId,
+        fromFirestore: (doc) => StudyProgram.fromFirestore(doc),
+      );
+
+      if (studyProgram.value == null) {
+        isLoading.value = false;
+        firstLoading.value = false;
+        return;
+      }
       await Future.wait([
         loadModules(),
         if (activity != null) loadActivity(),
@@ -207,24 +220,25 @@ class TextLessonFormController extends GetxController {
     }
     isLoading.value = true;
     try {
-      await dbRefs.waitForInitialization();
+      final validClassIds = selectedClassIds
+          .where(
+            (e) => (selectedModule.value?.assignedClassIds ?? []).contains(e) && (studyProgram.value?.assignedClassIds ?? []).contains(e) && (selectedLearningUnit.value?.assignedClassIds ?? []).contains(e),
+          )
+          .toList();
       final activityData = Activity(
         id: activity?.id ?? dbRefs.activityRef.doc().id,
-        userId: dbRefs.auth.currentUser!.uid,
+        userId: studyProgram.value?.userId ?? dbRefs.auth.currentUser!.uid,
         studyProgramId: studyProgramId,
         moduleId: selectedModule.value!.id,
         unitId: selectedLearningUnit.value!.id,
         type: ActivityType.textLesson,
         title: titleController.text,
-        order: 0,
+        order: activity?.order ?? 0,
         lockSettingsByClass: {},
-        assignedClassIds: selectedClassIds.toList(),
+        assignedClassIds: validClassIds,
         classSchedules: classSchedules.isNotEmpty
-            ? classSchedules.map(
-                (key, value) => MapEntry(key, {
-                  'startTime': value['startTime'],
-                  'endTime': value['endTime'],
-                }),
+            ? Map.fromEntries(
+                classSchedules.entries.where((entry) => validClassIds.contains(entry.key)).map((entry) => MapEntry(entry.key, {'startTime': entry.value['startTime'], 'endTime': entry.value['endTime']})),
               )
             : null,
         lessonTextContent: lessonTextContent,

@@ -1,36 +1,42 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:openai_dart/openai_dart.dart';
 import 'package:get/get.dart';
+import 'package:pexels_client/pexels_client.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/slide_deck_item.dart';
 import 'package:skulhub/models/activity/slide_deck_theme.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
-import 'package:skulhub/models/module.dart';
 import 'package:skulhub/models/learning_unit.dart';
+import 'package:skulhub/models/module.dart';
+import 'package:skulhub/models/study_program.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
+import 'package:skulhub/utils/services/firebase_service.dart';
+import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class SlideDeckFormController extends GetxController {
   final String studyProgramId;
   final Activity? activity;
   final BuildContext context;
-  final FirestoreReferences dbRefs = FirestoreReferences.instance;
-  final formKey = GlobalKey<FormBuilderState>();
 
+  SlideDeckFormController({
+    required this.studyProgramId,
+    this.activity,
+    required this.context,
+  });
+
+  final formKey = GlobalKey<FormBuilderState>();
   final titleController = TextEditingController();
-  final topicController = TextEditingController();
-  final instructionsController = TextEditingController();
-  final slideCountRange = RxString('Below 10');
-  final outputLanguage = RxString('en');
-  final selectedTheme = RxnString();
-  final themes = RxList<SlideDeckTheme>();
-  final slides = RxList<SlideItem>();
-  final slideTitleControllers = RxList<TextEditingController>();
-  final slideDescriptionControllers = RxList<TextEditingController>();
   final selectedModule = Rxn<Module>();
   final selectedLearningUnit = Rxn<LearningUnit>();
   final selectedClassIds = RxList<String>();
@@ -41,44 +47,85 @@ class SlideDeckFormController extends GetxController {
   final isLoading = RxBool(false);
   final classLoading = RxBool(false);
   final firstLoading = RxBool(true);
-  final isThemesLoading = RxBool(false);
+  final slides = RxList<SlideItem>();
+  final localActivity = Rxn<Activity>();
+  final studyProgram = Rxn<StudyProgram>();
 
-  final List<String> slideCountRanges = ['Below 10', '10 to 15', '16 to 20'];
+  final UserController userController = Get.find<UserController>();
+  final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
+  final RxString result = ''.obs;
+  final RxBool isGenerating = false.obs;
+  final RxBool isSavingSlideDeck = false.obs;
+  final RxBool isThemesLoaded = false.obs;
+  final RxInt progress = 0.obs;
+  final RxInt regeneratingSlideIndex = (-1).obs;
+  final TextEditingController topicController = TextEditingController();
+  final TextEditingController additionalInstructionsController = TextEditingController();
+  final TextEditingController noteController = TextEditingController();
+
+  final RxString slideCountRange = 'Below 10'.obs;
+  final RxString outputLanguage = 'en'.obs;
+  final selectedTheme = RxnString();
+  final RxInt hoverIndex = (-1).obs;
+  final RxMap<String, TextEditingController> titleControllers = <String, TextEditingController>{}.obs;
+  final RxMap<String, TextEditingController> descriptionControllers = <String, TextEditingController>{}.obs;
+  final RxMap<String, FocusNode> titleFocusNodes = <String, FocusNode>{}.obs;
+  final RxMap<String, FocusNode> descriptionFocusNodes = <String, FocusNode>{}.obs;
+  final RxMap<String, GlobalKey<EditableTextState>> titleEditableTextKeys = <String, GlobalKey<EditableTextState>>{}.obs;
+  final RxMap<String, GlobalKey<EditableTextState>> descriptionEditableTextKeys = <String, GlobalKey<EditableTextState>>{}.obs;
+  final RxMap<String, bool> isEditingDescription = <String, bool>{}.obs;
+
+  // For image search dialog
+  final TextEditingController imageSearchController = TextEditingController();
+  final RxBool isSearchingImages = false.obs;
+  final RxList<String> pexelsSearchResults = <String>[].obs;
+  final RxInt pexelsPage = 1.obs;
+  final RxBool isLoadingMore = false.obs;
+  final RxBool isUploading = false.obs;
+
+  final themes = RxList<SlideDeckTheme>();
+
   final List<Map<String, String>> languages = [
     {'code': 'id', 'name': 'Indonesia'},
     {'code': 'en', 'name': 'English'},
     {'code': 'ar', 'name': 'Arabic'},
   ];
 
-  SlideDeckFormController({
-    required this.studyProgramId,
-    this.activity,
-    required this.context,
-  });
+  final List<String> slideCountRanges = [
+    'Below 10',
+    '10 to 15',
+    '16 to 20',
+  ];
+
+  OpenAIClient? openAIClient;
+  PexelsClient? pexelsClient;
 
   @override
   void onInit() {
     super.onInit();
-    if (activity == null) {
-      addSlide();
-    }
-    loadInitialData();
+    initData();
   }
 
-  Future<void> loadInitialData() async {
-    firstLoading.value = true;
-    try {
-      await dbRefs.waitForInitialization();
-      await Future.wait([
-        loadModules(),
-        loadThemes(),
-        if (activity != null) loadActivity(),
-      ]);
-    } catch (e) {
-      AppSnackbar.error(context, 'Error loading initial data: $e');
-    } finally {
+  initData() async {
+    await _getSlideThemes();
+    await _initializeOpenAI();
+    await _initializePexels();
+    studyProgram.value = await FirebaseService.getItemById<StudyProgram>(
+      collectionRef: Get.find<FirestoreReferences>().studyProgramRef,
+      id: studyProgramId,
+      fromFirestore: (doc) => StudyProgram.fromFirestore(doc),
+    );
+
+    if (studyProgram.value == null) {
+      isLoading.value = false;
       firstLoading.value = false;
+      return;
     }
+    loadModules();
+    if (activity != null) {
+      await loadActivity();
+    }
+    firstLoading.value = false;
   }
 
   Future<void> loadModules() async {
@@ -138,7 +185,7 @@ class SlideDeckFormController extends GetxController {
             'endTime': now,
           };
         }
-        classSchedules.refresh();
+        //classSchedules.refresh();
       }
     } catch (e) {
       AppSnackbar.error(context, 'Error loading classes: $e');
@@ -147,27 +194,25 @@ class SlideDeckFormController extends GetxController {
     }
   }
 
-  Future<void> loadThemes() async {
-    isThemesLoading.value = true;
-    try {
-      final querySnapshot = await dbRefs.slideDeckRef.get();
-      themes.value = querySnapshot.docs.map((doc) => SlideDeckTheme.fromFirestore(doc)).toList();
-      if (themes.isNotEmpty) {
-        selectedTheme.value = themes.first.id;
-      }
-    } catch (e) {
-      AppSnackbar.error(context, 'Error loading themes: $e');
-    } finally {
-      isThemesLoading.value = false;
-    }
+  void setClassSchedule(
+    String classId, {
+    Timestamp? startTime,
+    Timestamp? endTime,
+  }) {
+    classSchedules[classId] = {
+      'startTime': startTime ?? classSchedules[classId]?['startTime'],
+      'endTime': endTime ?? classSchedules[classId]?['endTime'],
+    };
+    //classSchedules.refresh();
   }
 
   Future<void> loadActivity() async {
     if (activity != null) {
       isLoading.value = true;
+      localActivity.value = activity!.copyWith();
       try {
-        if (activity!.classSchedules != null) {
-          classSchedules.value = activity!.classSchedules!.map(
+        if (localActivity.value!.classSchedules != null) {
+          classSchedules.value = localActivity.value!.classSchedules!.map(
             (key, value) => MapEntry(
               key,
               {
@@ -176,42 +221,43 @@ class SlideDeckFormController extends GetxController {
               },
             ),
           );
-          selectedClassIds.addAll(activity!.assignedClassIds ?? []);
+          selectedClassIds.addAll(localActivity.value!.assignedClassIds ?? []);
         }
-        titleController.text = activity!.title;
-        topicController.text = activity!.slideDeckTopic ?? '';
-        instructionsController.text = activity!.slideDeckInstructions ?? '';
-        slideCountRange.value = activity!.slideCountRange ?? 'Below 10';
-        outputLanguage.value = activity!.aiLanguage ?? 'en';
-        selectedTheme.value = activity!.slideDeckTheme ?? (themes.isNotEmpty ? themes.first.id : '');
-        if (activity!.aiSlides != null && activity!.aiSlides!.isNotEmpty) {
-          slides.assignAll(activity!.aiSlides!);
-          slideTitleControllers.assignAll(
-            activity!.aiSlides!.map((slide) => TextEditingController(text: slide.title)).toList(),
-          );
-          slideDescriptionControllers.assignAll(
-            activity!.aiSlides!.map((slide) => TextEditingController(text: slide.description ?? '')).toList(),
-          );
-        } else {
-          addSlide();
+        titleController.text = localActivity.value!.title;
+        topicController.text = localActivity.value!.slideDeckTopic ?? '';
+        noteController.text = localActivity.value!.lessonNote ?? '';
+        additionalInstructionsController.text = localActivity.value!.slideDeckInstructions ?? '';
+        outputLanguage.value = localActivity.value!.aiLanguage ?? 'en';
+        slideCountRange.value = localActivity.value!.slideCountRange ?? 'Below 10';
+        selectedTheme.value = localActivity.value!.slideDeckTheme ?? (themes.isNotEmpty ? themes.first.id : 'minimalist');
+        slides.assignAll(localActivity.value!.aiSlides ?? []);
+
+        for (var slide in slides) {
+          titleControllers[slide.id] = TextEditingController(text: slide.title);
+          descriptionControllers[slide.id] = TextEditingController(text: slide.description ?? '');
+          titleFocusNodes[slide.id] = FocusNode();
+          descriptionFocusNodes[slide.id] = FocusNode();
+          titleEditableTextKeys[slide.id] = GlobalKey<EditableTextState>();
+          descriptionEditableTextKeys[slide.id] = GlobalKey<EditableTextState>();
+          isEditingDescription[slide.id] = false;
         }
 
-        if (activity!.moduleId != null) {
-          final moduleDoc = await dbRefs.learningModuleRef.doc(activity!.moduleId).get();
+        if (localActivity.value!.moduleId != null) {
+          final moduleDoc = await dbRefs.learningModuleRef.doc(localActivity.value!.moduleId).get();
           if (moduleDoc.exists) {
             selectedModule.value = Module.fromFirestore(moduleDoc);
             await loadLearningUnits(isUserTriggered: false);
           } else {
-            AppSnackbar.warning(context, 'Module not found for this slide deck. Please select a new module.');
+            AppSnackbar.warning(context, 'Module not found for this lesson. Please select a new module.');
           }
         }
-        if (activity!.unitId != null) {
-          final unitDoc = await dbRefs.learningUnitRef.doc(activity!.unitId).get();
+        if (localActivity.value!.unitId != null) {
+          final unitDoc = await dbRefs.learningUnitRef.doc(localActivity.value!.unitId).get();
           if (unitDoc.exists) {
             selectedLearningUnit.value = LearningUnit.fromFirestore(unitDoc);
             await loadClasses();
           } else {
-            AppSnackbar.warning(context, 'Learning unit not found for this slide deck. Please select a new learning unit.');
+            AppSnackbar.warning(context, 'Learning unit not found for this lesson. Please select a new learning unit.');
           }
         }
       } catch (e) {
@@ -222,136 +268,638 @@ class SlideDeckFormController extends GetxController {
     }
   }
 
-  void addSlide() {
-    final slide = SlideItem(title: '');
-    slides.add(slide);
-    slideTitleControllers.add(TextEditingController());
-    slideDescriptionControllers.add(TextEditingController());
-    slides.refresh();
-    slideTitleControllers.refresh();
-    slideDescriptionControllers.refresh();
-  }
-
-  void removeSlide(int index) {
-    if (slides.length > 1) {
-      slides.removeAt(index);
-      slideTitleControllers[index].dispose();
-      slideDescriptionControllers[index].dispose();
-      slideTitleControllers.removeAt(index);
-      slideDescriptionControllers.removeAt(index);
-      slides.refresh();
-      slideTitleControllers.refresh();
-      slideDescriptionControllers.refresh();
+  Future<void> _initializePexels() async {
+    const apiKey = '0CPci2JGTOV1dHmLlaCcyf1w8jAJTq38bGVc9a1uU6hkjRJf6tvtZGcF';
+    if (apiKey.isNotEmpty) {
+      pexelsClient = PexelsClient(apiKey: apiKey);
     } else {
-      AppSnackbar.warning(context, 'At least one slide is required.');
+      debugPrint('Pexels API key not found');
     }
   }
 
-  void updateSlide(int index, {String? title, String? description}) {
-    slides[index] = slides[index].copyWith(
-      title: title ?? slides[index].title,
-      description: description ?? slides[index].description,
-    );
-    slides.refresh();
+  Future<void> _getSlideThemes() async {
+    isThemesLoaded.value = false;
+    try {
+      QuerySnapshot querySnapshot = await dbRefs.slideDeckRef.get();
+      themes.value = querySnapshot.docs.map<SlideDeckTheme>((document) {
+        final data = SlideDeckTheme.fromFirestore(document);
+        return data;
+      }).toList();
+
+      if (themes.isNotEmpty) {
+        selectedTheme.value = themes.first.id;
+      } else {
+        selectedTheme.value = '';
+      }
+      isThemesLoaded.value = true;
+    } catch (e) {
+      result.value = tr('error_loading_themes', namedArgs: {'error': e.toString()});
+      debugPrint('Error loading slide themes: $e');
+      isThemesLoaded.value = true;
+    }
   }
 
-  void setClassSchedule(String classId, {Timestamp? startTime, Timestamp? endTime}) {
-    classSchedules[classId] = {
-      'startTime': startTime ?? classSchedules[classId]?['startTime'] ?? Timestamp.now(),
-      'endTime': endTime ?? classSchedules[classId]?['endTime'] ?? Timestamp.now(),
-    };
-    classSchedules.refresh();
+  Future<void> _initializeOpenAI() async {
+    final apiKey = Get.find<SchoolSettingController>().schoolSetting.value?.gptApiKey ?? '';
+    if (apiKey.isNotEmpty) {
+      openAIClient = OpenAIClient(apiKey: apiKey);
+    }
   }
 
   void setSlideCountRange(String? value) {
-    if (value != null) {
-      slideCountRange.value = value;
-    }
+    if (value != null) slideCountRange.value = value;
   }
 
   void setOutputLanguage(String? value) {
-    if (value != null) {
-      outputLanguage.value = value;
+    if (value != null) outputLanguage.value = value;
+  }
+
+  void setTheme(String theme) {
+    selectedTheme.value = theme;
+    // Validate and reset backgroundIndex for all slides if theme changes
+
+    final themeData = themes.firstWhereOrNull((t) => t.id == theme);
+    final slideTheme = themeData?.slides ?? [];
+    for (var slide in slides) {
+      if (slide.backgroundIndex != null && slide.backgroundIndex! >= slideTheme.length) {
+        slide.backgroundIndex = null;
+      }
     }
   }
 
-  Future<void> saveData(BuildContext context) async {
-    if (!formKey.currentState!.saveAndValidate()) {
-      AppSnackbar.error(context, AppHelper.translate('form_validation_failed'));
+  void setHoverIndex(int index) {
+    hoverIndex.value = index;
+  }
+
+  void setBackgroundIndex(int slideIndex, int backgroundIndex) {
+    if (slideIndex >= 0 && slideIndex < (slides.length)) {
+      final theme = themes.firstWhereOrNull((t) => t.id == selectedTheme.value);
+      final slideTheme = theme?.slides ?? [];
+      print(backgroundIndex);
+      if (backgroundIndex >= 0 && backgroundIndex < slideTheme.length) {
+        SlideItem currentSlide = slides[slideIndex];
+        currentSlide.backgroundIndex = backgroundIndex;
+
+        slides[slideIndex] = currentSlide;
+      }
+    }
+  }
+
+  void updateBoundingBox(
+    int index, {
+    required String category,
+    Offset? position,
+    Size? size,
+  }) {
+    if (index >= 0 && index < (slides.length)) {
+      final currentSlide = slides[index];
+
+      if (category == 'title') {
+        currentSlide
+          ..titleOffset = {
+            'x': position!.dx,
+            'y': position.dy,
+          }
+          ..titleSize = {
+            'width': size!.width,
+            'height': size.height,
+          };
+      } else if (category == 'description') {
+        currentSlide
+          ..descriptionOffset = {
+            'x': position!.dx,
+            'y': position.dy,
+          }
+          ..descriptionSize = {
+            'width': size!.width,
+            'height': size.height,
+          };
+      } else if (category == 'image') {
+        currentSlide
+          ..imageOffset = {
+            'x': position!.dx,
+            'y': position.dy,
+          }
+          ..imageSize = {
+            'width': size!.width,
+            'height': size.height,
+          };
+      }
+    }
+  }
+
+  void updateSlide(int index, {String? image, String? imagePosition, String? imageQuery, List<String>? availableImages, int? backgroundIndex}) {
+    if (index >= 0 && index < (slides.length)) {
+      final currentSlide = slides[index];
+      final String title = titleControllers[currentSlide.id]?.text ?? currentSlide.title;
+      final String description = descriptionControllers[currentSlide.id]?.text ?? currentSlide.description ?? '';
+      final theme = themes.firstWhereOrNull((t) => t.id == selectedTheme.value);
+      final slideTheme = theme?.slides ?? [];
+
+      // Validate backgroundIndex
+      final validatedBackgroundIndex = backgroundIndex != null && backgroundIndex >= 0 && backgroundIndex < slideTheme.length ? backgroundIndex : currentSlide.backgroundIndex;
+
+      currentSlide
+        ..title = title
+        ..description = description
+        ..image = image
+        ..imagePosition = imagePosition ?? currentSlide.imagePosition ?? 'right'
+        ..imageQuery = imageQuery ?? currentSlide.imageQuery
+        ..availableImages = availableImages ?? currentSlide.availableImages
+        ..backgroundIndex = validatedBackgroundIndex;
+
+      titleControllers[currentSlide.id]?.text = title;
+      descriptionControllers[currentSlide.id]?.text = description;
+      slides[index] = currentSlide;
+    }
+  }
+
+  void deleteSlide(int index) {
+    if (index >= 0 && index < (slides.length)) {
+      final slideId = slides[index].id;
+      slides.removeAt(index);
+      titleControllers.remove(slideId);
+      descriptionControllers.remove(slideId);
+      titleFocusNodes.remove(slideId);
+      descriptionFocusNodes.remove(slideId);
+      titleEditableTextKeys.remove(slideId);
+      descriptionEditableTextKeys.remove(slideId);
+      isEditingDescription.remove(slideId);
+    }
+  }
+
+  void reorderSlide(int index, bool moveUp) {
+    if (slides.isEmpty) return;
+    if (moveUp && index > 0) {
+      final item = slides.removeAt(index);
+      slides.insert(index - 1, item);
+    } else if (!moveUp && index < slides.length - 1) {
+      final item = slides.removeAt(index);
+      slides.insert(index + 1, item);
+    } else {
       return;
     }
-    if (selectedModule.value == null || selectedLearningUnit.value == null) {
-      AppSnackbar.error(context, AppHelper.translate('required_fields_missing'));
-      return;
+  }
+
+  (int, int) getExpectedSlideCount() {
+    switch (slideCountRange.value) {
+      case 'Below 10':
+        return (1, 10);
+      case '10 to 15':
+        return (10, 15);
+      case '16 to 20':
+        return (16, 20);
+      default:
+        return (1, 10);
     }
-    if (slides.isEmpty || slides.any((slide) => slide.title.isEmpty)) {
-      AppSnackbar.error(context, 'At least one slide with a title is required.');
-      return;
+  }
+
+  Future<List<String>?> _fetchPexelsImages(String query, {int page = 1}) async {
+    if (pexelsClient == null) {
+      debugPrint('Pexels client not initialized');
+      return null;
     }
-    final invalidClassIds = classSchedules.keys.where((classId) => !classes.any((c) => c.id == classId)).toList();
-    if (invalidClassIds.isNotEmpty) {
-      final invalidClassNames = await Future.wait(
-        invalidClassIds.map((id) async {
-          final doc = await dbRefs.classroomRef.doc(id).get();
-          return doc.exists ? ClassroomModel.fromFirestore(doc).name ?? 'Unknown Class' : 'Unknown Class ($id)';
-        }),
-      );
-      AppSnackbar.error(
-        context,
-        'The following classes are not available in the current module or learning unit: ${invalidClassNames.join(', ')}. Please remove them before saving.',
-      );
-      return;
-    }
-    isLoading.value = true;
     try {
-      await dbRefs.waitForInitialization();
-      final activityData = Activity(
+      final response = await pexelsClient!.searchPhotos(query: query, size: PhotoSize.medium, page: page);
+      if (response?.photos == null || response!.photos!.isEmpty) {
+        return null;
+      }
+      return response.photos!.map((photo) => photo.src?.medium ?? photo.src?.original).where((url) => url != null).cast<String>().toList();
+    } catch (e) {
+      debugPrint('Error fetching Pexels images for query "$query": $e');
+      return null;
+    }
+  }
+
+  Future<void> searchPexelsImages(String query) async {
+    if (query.isEmpty) {
+      pexelsSearchResults.clear();
+      return;
+    }
+    isSearchingImages.value = true;
+    pexelsPage.value = 1;
+    pexelsSearchResults.clear();
+    try {
+      final results = await _fetchPexelsImages(query, page: pexelsPage.value);
+      if (results != null) {
+        pexelsSearchResults.assignAll(results);
+      }
+    } catch (e) {
+      debugPrint("Error searching pexels images: $e");
+    } finally {
+      isSearchingImages.value = false;
+    }
+  }
+
+  Future<void> loadMorePexelsImages() async {
+    if (isLoadingMore.value || imageSearchController.text.isEmpty) return;
+
+    isLoadingMore.value = true;
+    pexelsPage.value++;
+    try {
+      final results = await _fetchPexelsImages(imageSearchController.text, page: pexelsPage.value);
+      if (results != null) {
+        pexelsSearchResults.addAll(results);
+      }
+    } catch (e) {
+      debugPrint("Error loading more pexels images: $e");
+    } finally {
+      isLoadingMore.value = false;
+    }
+  }
+
+  Future<void> uploadImage(int slideIndex, BuildContext context) async {
+    if (isUploading.value) return;
+
+    try {
+      final XFile? imageFile = await StorageService.getImage(source: ImageSource.gallery, context: context, disableCrop: true);
+      if (imageFile == null) return;
+
+      final slideId = slides[slideIndex].id;
+      final path = 'slide_decks/${localActivity.value?.id}/$slideId/${DateTime.now().millisecondsSinceEpoch}';
+
+      isUploading.value = true;
+
+      final uploadTask = await StorageService.uploadFile(path: path, file: imageFile);
+
+      if (uploadTask != null) {
+        final imageUrl = await uploadTask.ref.getDownloadURL();
+        updateSlide(slideIndex, image: imageUrl);
+        if (context.mounted) {
+          AppRoutes.goBack(context: context);
+        }
+      } else {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Image upload failed.')));
+        }
+      }
+    } catch (e) {
+      debugPrint("Error uploading image: $e");
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('An error occurred: $e')));
+      }
+    } finally {
+      isUploading.value = false;
+    }
+  }
+
+  Future<bool> createSlideDeck(BuildContext context) async {
+    final localContext = context;
+
+    if (topicController.text.trim().isEmpty) {
+      result.value = tr('please_provide_topic');
+      if (localContext.mounted) {
+        ScaffoldMessenger.of(localContext).showSnackBar(SnackBar(content: Text(result.value)));
+      }
+      return false;
+    }
+
+    if (selectedModule.value == null || selectedLearningUnit.value == null) {
+      result.value = tr('module_and_learning_unit_must_not_be_empty').toSentenceCase();
+      if (localContext.mounted) {
+        ScaffoldMessenger.of(localContext).showSnackBar(SnackBar(content: Text(result.value)));
+      }
+      return false;
+    }
+
+    isGenerating.value = true;
+    progress.value = 0;
+    result.value = '';
+    localActivity.value = Activity(
+      id: localActivity.value?.id ?? dbRefs.activityRef.doc().id,
+      title: titleController.text.trim().isEmpty ? 'Untitled Slide Deck' : titleController.text.trim(),
+      aiSearchIndex: AppHelper.searchIndexGenerator(titleController.text.trim().isEmpty ? 'Untitled Slide Deck' : titleController.text.trim()),
+      slideDeckTopic: topicController.text.trim(),
+      slideDeckInstructions: additionalInstructionsController.text.trim(),
+      aiSlides: [],
+      slideCountRange: slideCountRange.value,
+      slideDeckTheme: selectedTheme.value,
+      userId: studyProgram.value?.userId ?? dbRefs.auth.currentUser!.uid,
+      type: ActivityType.slideDeck,
+      aiLanguage: outputLanguage.value,
+      lessonNote: noteController.text,
+      order: localActivity.value?.order ?? 0,
+      studyProgramId: studyProgramId,
+    );
+
+    try {
+      if (openAIClient == null) {
+        throw Exception('OpenAI client not initialized');
+      }
+
+      final (minSlides, maxSlides) = getExpectedSlideCount();
+      final singlePrompt =
+          '''
+Generate a PowerPoint slide deck in ${languages.firstWhere((lang) => lang['code'] == outputLanguage.value, orElse: () => {'name': 'English'})['name']!}. 
+Topic: "${topicController.text.trim()}".
+Additional Instructions: "${additionalInstructionsController.text.trim()}".
+Generate a slide deck with an appropriate number of slides between $minSlides and $maxSlides, ensuring the count is an integer.
+Each slide must be professional, educationally appropriate, and self-contained, with content that supports the topic and additional instructions.
+If the topic specifies a particular story (e.g., "Cinderella"), each slide's description must include a complete, detailed version of that story, fully embedded and self-contained within the description field, formatted in well-structured Markdown. The story should be comprehensive, covering key events and details, and must not rely on external references.
+Each slide must include:
+- A "title" field (string, concise and relevant to the topic, without numbering or labels like "Slide 1").
+- A "description" field (string, medium-length, one paragraph, formatted in well-structured Markdown, using bullet points, bold, or italic text where appropriate for readability, supporting the title without restating it). The description must not include options, correct answers, or explanations.
+- An "imageQuery" field (string, a single-word or short phrase in English for image search, relevant to the slide content, unique across slides).
+Return a JSON object with a "count" field (integer, the number of slides) and a "slides" field containing an array of objects, each with "title", "description", and "imageQuery" fields. The JSON must strictly adhere to the schema provided.
+''';
+
+      final completion = await openAIClient!.createChatCompletion(
+        request: CreateChatCompletionRequest(
+          model: ChatCompletionModel.modelId('gpt-4o-mini'),
+          messages: [
+            ChatCompletionMessage.system(
+              content:
+                  'You are an AI assistant that generates a complete PowerPoint slide deck in JSON format, with slide titles, Markdown-formatted descriptions, and unique image search queries. Strictly follow the provided instructions to ensure descriptions contain only the content and any specified story, with no options, correct answers, or explanations.',
+            ),
+            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(singlePrompt)),
+          ],
+          temperature: 0.7,
+          responseFormat: ResponseFormat.jsonSchema(
+            jsonSchema: JsonSchemaObject(
+              name: 'SlideDeck',
+              description: 'A complete PowerPoint slide deck with titles, descriptions, and image queries',
+              strict: true,
+              schema: {
+                'type': 'object',
+                'properties': {
+                  'count': {'type': 'integer', 'minimum': minSlides, 'maximum': maxSlides},
+                  'slides': {
+                    'type': 'array',
+                    'items': {
+                      'type': 'object',
+                      'properties': {
+                        'title': {'type': 'string'},
+                        'description': {'type': 'string'},
+                        'imageQuery': {'type': 'string'},
+                      },
+                      'required': ['title', 'description', 'imageQuery'],
+                      'additionalProperties': false,
+                    },
+                    'minItems': minSlides,
+                    'maxItems': maxSlides,
+                  },
+                },
+                'required': ['count', 'slides'],
+                'additionalProperties': false,
+              },
+            ),
+          ),
+        ),
+      );
+
+      final response = completion.choices.first.message.content;
+      final decodedResponse = AppHelper.jsonDecodeHelper(response);
+      final int slideCount = decodedResponse['count'] as int;
+      final List<dynamic> slidesData = decodedResponse['slides'] as List<dynamic>;
+
+      if (slideCount < minSlides || slideCount > maxSlides || slidesData.length != slideCount) {
+        throw Exception('Invalid slide count ($slideCount) or slides list length (${slidesData.length})');
+      }
+
+      for (int i = 0; i < slideCount; i++) {
+        final slide = slidesData[i] as Map<String, dynamic>;
+        final String title = slide['title'] as String;
+        final String description = slide['description'] ?? '';
+        final String imageQuery = slide['imageQuery'] ?? 'default';
+        final List<String>? imageUrls = await _fetchPexelsImages(imageQuery, page: 1);
+
+        slides.add(
+          SlideItem(
+            id: DateTime.now().millisecondsSinceEpoch.toString() + i.toString(),
+            title: title,
+            description: description,
+            image: imageUrls?.isNotEmpty ?? false ? imageUrls!.first : null,
+            imagePosition: 'right',
+            imageQuery: imageQuery,
+            availableImages: imageUrls,
+            backgroundIndex: i < ((themes.firstWhereOrNull((t) => t.id == selectedTheme.value)?.slides) ?? []).length ? i : null,
+          ),
+        );
+        titleControllers[slides.last.id] = TextEditingController(text: title);
+        descriptionControllers[slides.last.id] = TextEditingController(text: description);
+        titleFocusNodes[slides.last.id] = FocusNode();
+        descriptionFocusNodes[slides.last.id] = FocusNode();
+        titleEditableTextKeys[slides.last.id] = GlobalKey<EditableTextState>();
+        descriptionEditableTextKeys[slides.last.id] = GlobalKey<EditableTextState>();
+        isEditingDescription[slides.last.id] = false;
+        progress.value = i + 1;
+        await Future.delayed(const Duration(milliseconds: 200));
+      }
+
+      progress.value = slideCount;
+      result.value = 'Slide deck generated successfully';
+      return true;
+    } catch (e) {
+      result.value = AppHelper.translate('error_processing_slide_deck');
+      if (localContext.mounted) {
+        ScaffoldMessenger.of(localContext).showSnackBar(SnackBar(content: Text(result.value)));
+      }
+      return false;
+    } finally {
+      isGenerating.value = false;
+    }
+  }
+
+  Future<void> saveSlideDeck() async {
+    BuildContext localContext = context;
+
+    if (isSavingSlideDeck.value && localActivity.value == null) return;
+
+    isSavingSlideDeck.value = true;
+    try {
+      for (int i = 0; i < slides.length; i++) {
+        final slide = slides[i];
+        final newTitle = titleControllers[slide.id]?.text ?? slide.title;
+        final newDescription = descriptionControllers[slide.id]?.text ?? slide.description ?? '';
+        slide
+          ..title = newTitle
+          ..description = newDescription;
+
+        slides[i] = slide;
+      }
+
+      final validClassIds = selectedClassIds
+          .where(
+            (e) => (selectedModule.value?.assignedClassIds ?? []).contains(e) && (studyProgram.value?.assignedClassIds ?? []).contains(e) && (selectedLearningUnit.value?.assignedClassIds ?? []).contains(e),
+          )
+          .toList();
+
+      final activityData = localActivity.value!.copyWith(
         id: activity?.id ?? dbRefs.activityRef.doc().id,
-        userId: dbRefs.auth.currentUser!.uid,
+        userId: studyProgram.value?.userId ?? dbRefs.auth.currentUser!.uid,
         studyProgramId: studyProgramId,
         moduleId: selectedModule.value!.id,
         unitId: selectedLearningUnit.value!.id,
-        type: ActivityType.slideDeck,
         title: titleController.text,
-        order: 0,
+        order: activity?.order ?? 0,
         lockSettingsByClass: {},
-        assignedClassIds: selectedClassIds.toList(),
+        assignedClassIds: validClassIds,
         classSchedules: classSchedules.isNotEmpty
-            ? classSchedules.map(
-                (key, value) => MapEntry(key, {
-                  'startTime': value['startTime'],
-                  'endTime': value['endTime'],
-                }),
+            ? Map.fromEntries(
+                classSchedules.entries.where((entry) => validClassIds.contains(entry.key)).map((entry) => MapEntry(entry.key, {'startTime': entry.value['startTime'], 'endTime': entry.value['endTime']})),
               )
             : null,
-        aiSlides: slides.isNotEmpty ? slides.toList() : null,
-        aiLanguage: outputLanguage.value,
-        slideDeckTopic: topicController.text.isNotEmpty ? topicController.text : null,
-        slideDeckInstructions: instructionsController.text.isNotEmpty ? instructionsController.text : null,
-        slideCountRange: slideCountRange.value,
         slideDeckTheme: selectedTheme.value,
+        aiSearchIndex: AppHelper.searchIndexGenerator(titleController.text.trim().toLowerCase()),
+        aiLanguage: outputLanguage.value,
+        aiSlides: slides,
+        lessonNote: noteController.text,
       );
-      await dbRefs.activityRef.doc(activityData.id).set(activityData.toFirebase(), SetOptions(merge: true));
-      AppSnackbar.success(context, AppHelper.translate('slide_deck_saved').toSentenceCase());
-      Navigator.pop(context, activityData);
+
+      final firestoreRef = dbRefs.activityRef.doc(activityData.id);
+      await firestoreRef.set(activityData.toFirebase(), SetOptions(merge: true));
+      result.value = 'Slide deck saved successfully';
+      if (localContext.mounted) {
+        AppSnackbar.success(context, AppHelper.translate('saved_successfully').toSentenceCase());
+        AppRoutes.goBack(context: localContext);
+      }
     } catch (e) {
-      AppSnackbar.error(context, 'Error: $e');
+      result.value = AppHelper.translate('error_saving_slide_deck');
+      if (localContext.mounted) {
+        ScaffoldMessenger.of(localContext).showSnackBar(SnackBar(content: Text(result.value)));
+      }
     } finally {
-      isLoading.value = false;
+      isSavingSlideDeck.value = false;
+    }
+  }
+
+  Future<void> regenerateSlide(int index, BuildContext context) async {
+    if (index < 0 || index >= slides.length) return;
+
+    regeneratingSlideIndex.value = index;
+    isGenerating.value = true;
+    try {
+      final slide = slides[index];
+      final prompt =
+          'Generate content for a PowerPoint slide in Markdown format, along with an image search query in "English word". '
+          'Slide Title: "${titleControllers[slide.id]?.text ?? slide.title}". '
+          'The content must be a medium-length description, straight to the point, formatted in Markdown, with a maximum of one paragraph. '
+          'Use Markdown features such as bullet points, bold text, or other formatting where appropriate to enhance readability. '
+          'Do not include or repeat the slide title in the description. '
+          'Focus on content that supports the slide title without restating it. '
+          'Provide a single-word or short phrase image search query relevant to the slide content, ensuring it is unique compared to other slides. '
+          'Topic: "${topicController.text.trim()}". '
+          'Additional instructions: "${additionalInstructionsController.text.trim()}". '
+          'Description Output language: ${languages.firstWhere((lang) => lang['code'] == outputLanguage.value, orElse: () => {'name': 'English'})['name']!}. '
+          'Return a JSON object with "title", "description", and "imageQuery" fields, where the description is in Markdown format.';
+
+      final completion = await openAIClient!.createChatCompletion(
+        request: CreateChatCompletionRequest(
+          model: ChatCompletionModel.modelId('gpt-4o-mini'),
+          messages: [
+            ChatCompletionMessage.system(content: 'You are an AI assistant that generates concise PowerPoint slide descriptions and unique image search queries in Markdown format within a JSON object.'),
+            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
+          ],
+          temperature: 0.7,
+          responseFormat: ResponseFormat.jsonSchema(
+            jsonSchema: JsonSchemaObject(
+              name: 'Slide',
+              description: 'A single PowerPoint slide with Markdown-formatted description and image query',
+              strict: true,
+              schema: {
+                'type': 'object',
+                'properties': {
+                  'title': {'type': 'string'},
+                  'description': {'type': 'string'},
+                  'imageQuery': {'type': 'string'},
+                },
+                'required': ['title', 'description', 'imageQuery'],
+                'additionalProperties': false,
+              },
+            ),
+          ),
+        ),
+      );
+
+      final response = completion.choices.first.message.content;
+      final decodedResponse = AppHelper.jsonDecodeHelper(response);
+      final String title = decodedResponse['title'] ?? 'Untitled Slide';
+      final String description = decodedResponse['description'] ?? '';
+      final String imageQuery = decodedResponse['imageQuery'] ?? 'default';
+
+      final String uniqueImageQuery = '$imageQuery slide${index}_${DateTime.now().millisecondsSinceEpoch}';
+      List<String>? imageUrls = await _fetchPexelsImages(uniqueImageQuery, page: 1);
+
+      final existingImages = slides.asMap().entries.where((entry) => entry.key != index && entry.value.image != null).map((entry) => entry.value.image).toList();
+      int page = 2;
+      while (imageUrls != null && imageUrls.isNotEmpty && imageUrls.every((url) => existingImages.contains(url)) && page <= 5) {
+        imageUrls = await _fetchPexelsImages(uniqueImageQuery, page: page);
+        page++;
+      }
+
+      updateSlide(
+        index,
+        image: imageUrls?.isNotEmpty ?? false ? imageUrls!.first : slide.image,
+        imagePosition: slide.imagePosition ?? 'right',
+        imageQuery: imageQuery,
+        availableImages: imageUrls,
+        backgroundIndex: slide.backgroundIndex,
+      );
+      titleControllers[slide.id]?.text = title;
+      descriptionControllers[slide.id]?.text = description;
+      result.value = 'Slide $index regenerated successfully';
+    } catch (e) {
+      result.value = AppHelper.translate('error_processing_slide');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.value)));
+      }
+    } finally {
+      regeneratingSlideIndex.value = -1;
+      isGenerating.value = false;
+    }
+  }
+
+  Future<void> regenerateSlideImage(int index, String query, BuildContext context) async {
+    if (index < 0 || index >= slides.length) return;
+
+    regeneratingSlideIndex.value = index;
+    isGenerating.value = true;
+    try {
+      final slide = slides[index];
+      final String uniqueImageQuery = '$query slide${index}_${DateTime.now().millisecondsSinceEpoch}';
+      List<String>? imageUrls = await _fetchPexelsImages(uniqueImageQuery, page: 1);
+
+      final existingImages = slides.asMap().entries.where((entry) => entry.key != index && entry.value.image != null).map((entry) => entry.value.image).toList();
+      int page = 2;
+      while (imageUrls != null && imageUrls.isNotEmpty && imageUrls.every((url) => existingImages.contains(url)) && page <= 5) {
+        imageUrls = await _fetchPexelsImages(uniqueImageQuery, page: page);
+        page++;
+      }
+
+      updateSlide(
+        index,
+        image: imageUrls?.isNotEmpty ?? false ? imageUrls!.first : null,
+        imagePosition: slide.imagePosition ?? 'right',
+        imageQuery: query,
+        availableImages: imageUrls,
+        backgroundIndex: slide.backgroundIndex,
+      );
+      result.value = 'Image for slide $index added successfully';
+    } catch (e) {
+      result.value = AppHelper.translate('error_processing_slide');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.value)));
+      }
+    } finally {
+      regeneratingSlideIndex.value = -1;
+      isGenerating.value = false;
     }
   }
 
   @override
-  void onClose() {
-    titleController.dispose();
+  void dispose() {
     topicController.dispose();
-    instructionsController.dispose();
-    for (var controller in slideTitleControllers) {
-      controller.dispose();
-    }
-    for (var controller in slideDescriptionControllers) {
-      controller.dispose();
-    }
-    super.onClose();
+    additionalInstructionsController.dispose();
+    titleController.dispose();
+    imageSearchController.dispose();
+    titleControllers.forEach((_, controller) => controller.dispose());
+    descriptionControllers.forEach((_, controller) => controller.dispose());
+    titleFocusNodes.forEach((_, focusNode) => focusNode.dispose());
+    descriptionFocusNodes.forEach((_, focusNode) => focusNode.dispose());
+    super.dispose();
+  }
+
+  void toggleEditingDescription(String slideId) {
+    isEditingDescription[slideId] = !isEditingDescription[slideId]!;
   }
 }

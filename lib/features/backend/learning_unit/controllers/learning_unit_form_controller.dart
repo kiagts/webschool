@@ -16,7 +16,7 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 class LearningUnitFormController extends GetxController {
   final String studyProgramId;
   final String? learningUnitId;
-  final FirestoreReferences firestoreRefs = FirestoreReferences.instance;
+  final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
 
   final Rxn<Module> selectedModule = Rxn<Module>();
   final TextEditingController titleController = TextEditingController();
@@ -133,7 +133,7 @@ class LearningUnitFormController extends GetxController {
       final lessonPlanUrl = await uploadLessonPlan(lessonPlanFile.value, lessonPlanUrlController.text);
       final learningUnit = LearningUnit(
         id: learningUnitId ?? firestoreRefs.learningUnitRef.doc().id,
-        userId: firestoreRefs.auth.currentUser?.uid ?? '',
+        userId: studyProgram.value?.userId ?? '',
         studyProgramId: studyProgramId,
         moduleId: selectedModule.value!.id,
         title: titleController.text,

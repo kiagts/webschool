@@ -16,6 +16,7 @@ class AppDecoration {
       label: labelText == null ? null : Text(labelText, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600)),
       hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
       floatingLabelBehavior: FloatingLabelBehavior.always,
+      floatingLabelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
       prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
       filled: true,

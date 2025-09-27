@@ -135,6 +135,7 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
                           StaggeredGridTile.fit(crossAxisCellCount: 1, child: _languageOutput()),
                           StaggeredGridTile.fit(crossAxisCellCount: 1, child: _slideCountField()),
                           StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildModuleField()),
+                          StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildLearningUnitField()),
                           StaggeredGridTile.fit(
                             crossAxisCellCount: 2,
                             child: FormBuilderTextField(
@@ -142,14 +143,14 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
                               controller: controller.noteController,
                               decoration: AppDecoration.customInputDecoration(
                                 context,
-                                labelText: AppHelper.translate('additional_instruction').toTitleCase(),
+                                labelText: AppHelper.translate('lesson_note').toTitleCase(),
                                 hintText: AppHelper.translate('note_description_about_the_lesson').toSentenceCase(),
                               ),
                               style: AppDecoration.inputTextStyle(context),
                               maxLines: 4,
                             ),
                           ),
-                          StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildLearningUnitField()),
+
                           StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildClassSubFormField()),
                           if (controller.localActivity.value != null) StaggeredGridTile.fit(crossAxisCellCount: 2, child: SlideDeckPreviewComponent(controller: controller)),
                           StaggeredGridTile.fit(

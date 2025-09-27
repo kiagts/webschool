@@ -731,7 +731,7 @@ Return a JSON object with a "count" field (integer, the number of slides) and a 
         moduleId: selectedModule.value!.id,
         unitId: selectedLearningUnit.value!.id,
         title: titleController.text,
-        order: activity?.order ?? 0,
+        order: localActivity.value?.order ?? 0,
         lockSettingsByClass: {},
         assignedClassIds: validClassIds,
         classSchedules: classSchedules.isNotEmpty

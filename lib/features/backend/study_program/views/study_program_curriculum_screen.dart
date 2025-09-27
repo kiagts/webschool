@@ -6,12 +6,14 @@ import 'package:shimmer/shimmer.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/activity/assignment_grader/views/assignment_grader_form_screen.dart';
 import 'package:skulhub/features/backend/activity/lesson_plan/views/lesson_plan_form_screen.dart';
 import 'package:skulhub/features/backend/activity/quiz/views/quiz_form_screen.dart';
 import 'package:skulhub/features/backend/activity/reading_material/views/reading_material_form_screen.dart';
 import 'package:skulhub/features/backend/activity/slide_deck/views/slide_deck_form_screen.dart';
 import 'package:skulhub/features/backend/activity/task/views/task_form_screen.dart';
 import 'package:skulhub/features/backend/activity/text_lesson/views/text_lesson_form_screen.dart';
+import 'package:skulhub/features/backend/activity/whiteboard/views/whiteboard_form_screen.dart';
 import 'package:skulhub/features/backend/activity/youtube_video/views/youtube_video_form_screen.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
@@ -119,11 +121,12 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                       ),
                       _buildCategoryButton(
                         dialogContext,
-                        'assets/images/vector/note_icon.svg',
+                        'assets/images/vector/task.svg',
                         'task',
                         Colors.purple,
                       ),
                       _buildCategoryButton(dialogContext, 'assets/images/vector/slide_deck_icon.svg', 'slideDeck', Colors.blue),
+                      _buildCategoryButton(dialogContext, 'assets/images/vector/whiteboard.svg', 'whiteboard', Colors.greenAccent),
                       _buildCategoryButton(dialogContext, 'assets/images/vector/grading_icon.svg', 'assignmentGrader', Colors.orange),
                     ],
                   ),
@@ -195,6 +198,12 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
         break;
       case ('slideDeck'):
         widgetData = SlideDeckFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
+        break;
+      case ('assignmentGrader'):
+        widgetData = AssignmentGraderFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
+        break;
+      case ('whiteboard'):
+        widgetData = WhiteboardFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
         break;
       default:
         widgetData = TaskFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
@@ -570,13 +579,16 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
         icon = 'assets/images/vector/quiz_maker_icon.svg';
         break;
       case 'task':
-        icon = 'assets/images/vector/note_icon.svg';
+        icon = 'assets/images/vector/task.svg';
         break;
       case 'slideDeck':
         icon = 'assets/images/vector/slide_deck_icon.svg';
         break;
       case 'assignmentGrader':
         icon = 'assets/images/vector/grading_icon.svg';
+        break;
+      case 'whiteboard':
+        icon = 'assets/images/vector/whiteboard.svg';
         break;
       default:
         icon = 'assets/images/vector/note_icon.svg';
@@ -585,7 +597,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
     return SvgPicture.asset(
       icon,
       semanticsLabel: category,
-      height: 14,
+      height: 20,
       color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
     );
   }

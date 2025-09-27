@@ -5,7 +5,7 @@ import 'slide_deck_item.dart';
 part 'lock_settings.dart';
 part 'group_assignment.dart';
 
-enum ActivityType { lessonPlan, textLesson, readingMaterial, youtubeVideo, quiz, task, slideDeck, assignmentGrader }
+enum ActivityType { lessonPlan, textLesson, readingMaterial, youtubeVideo, quiz, task, slideDeck, assignmentGrader, whiteboard }
 
 class ProcedureStep {
   final String title;
@@ -85,15 +85,16 @@ class Activity {
   final Map<String, List<GroupAssignment>>? taskGroups;
   final int? taskPassingGrade;
   // AI-specific fields (for slideDeck, assignmentGrader)
-  final List<RubricItem>? aiRubricItems;
-  final List<SlideItem>? aiSlides;
+  List? aiSearchIndex;
   String? aiDescription;
   final String? aiLanguage;
+  // Slide Deck-specific fields
+  final List<RubricItem>? aiRubricItems;
   final String? aiAssignmentGraderDetails;
   final String? aiAssignmentGraderInstructions;
   final bool? aiAllowAssignmentGraderSubmission;
-  List? aiSearchIndex;
   // Slide Deck-specific fields
+  final List<SlideItem>? aiSlides;
   final String? slideDeckTopic;
   final String? slideDeckInstructions;
   final String? slideCountRange;
@@ -325,6 +326,7 @@ class Activity {
       'aiRubricItems': aiRubricItems?.map((item) => item.toFirestore()).toList(),
       'aiSlides': aiSlides?.map((item) => item.toFirestore()).toList(),
       'aiLanguage': aiLanguage,
+      'aiDescription': aiDescription,
       'aiAssignmentGraderDetails': aiAssignmentGraderDetails,
       'aiAssignmentGraderInstructions': aiAssignmentGraderInstructions,
       'aiAllowAssignmentGraderSubmission': aiAllowAssignmentGraderSubmission,
@@ -386,6 +388,7 @@ class Activity {
       aiRubricItems: data['aiRubricItems'] is List ? (data['aiRubricItems'] as List).map((item) => RubricItem.fromFirestore(item as Map<String, dynamic>)).toList() : null,
       aiSlides: data['aiSlides'] is List ? (data['aiSlides'] as List).map((item) => SlideItem.fromFirestore(item as Map<String, dynamic>)).toList() : null,
       aiLanguage: data['aiLanguage'],
+      aiDescription: data['aiDescription'],
       aiAssignmentGraderDetails: data['aiAssignmentGraderDetails'],
       aiAssignmentGraderInstructions: data['aiAssignmentGraderInstructions'],
       aiAllowAssignmentGraderSubmission: data['aiAllowAssignmentGraderSubmission'],

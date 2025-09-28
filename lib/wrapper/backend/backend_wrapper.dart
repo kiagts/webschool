@@ -32,7 +32,7 @@ class _BackendWrapperState extends State<BackendWrapper> {
     super.initState();
     //Lazy put of ForumController for better experiences
     Get.lazyPut(() => ForumController());
-    Get.lazyPut(() => ClassroomController());
+    Get.lazyPut(() => ClassroomController(context: context));
   }
 
   @override

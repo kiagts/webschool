@@ -77,13 +77,33 @@ class AppRoutes {
 
           // Classroom
           StatefulShellBranch(
+            navigatorKey: classroomNavigatorKey,
             routes: [
-              GoRoute(
-                path: AppUrl.classroom,
-                pageBuilder: (context, state) => buildPageWithTransition(
-                  const ClassroomScreen(),
-                  state,
-                ),
+              ShellRoute(
+                builder: (context, state, child) {
+                  String? id;
+                  final uri = Uri.parse(state.matchedLocation);
+                  if (uri.pathSegments.length > 1) {
+                    id = uri.pathSegments.last;
+                  }
+                  return ClassroomScreen();
+                },
+                routes: [
+                  GoRoute(
+                    path: AppUrl.classroom,
+                    pageBuilder: (context, state) => buildPageWithTransition(
+                      const SizedBox.shrink(),
+                      state,
+                    ),
+                  ),
+                  GoRoute(
+                    path: '${AppUrl.classroom}/:id',
+                    pageBuilder: (context, state) => buildPageWithTransition(
+                      const SizedBox.shrink(),
+                      state,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -164,7 +184,7 @@ class AppRoutes {
             ],
           ),
 
-          // Setting Management
+          // Frontend Management
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -190,7 +210,7 @@ class AppRoutes {
             ],
           ),
 
-          // Study Program
+          // Study Program List
           StatefulShellBranch(
             routes: [
               GoRoute(

@@ -53,7 +53,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                   ),
                   menuChildren: controller.classrooms.map((classroom) {
                     return MenuItemButton(
-                      onPressed: () => controller.selectedClassroom.value = classroom,
+                      onPressed: () => controller.selectClassroom(classroom),
                       child: Padding(
                         padding: const EdgeInsets.all(8.0),
                         child: Text(classroom.name ?? ''),
@@ -152,9 +152,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                                     alignment: Alignment.center,
                                     color: Colors.transparent,
                                     child: InkWell(
-                                      onTap: () {
-                                        controller.selectedClassroom.value = classroom;
-                                      },
+                                      onTap: () => controller.selectClassroom(classroom),
                                       splashFactory: InkRipple.splashFactory,
                                       customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
                                       child: ImageWidget(
@@ -192,7 +190,12 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                     VerticalDivider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
                     Obx(
                       () => Expanded(
-                        child: controller.selectedClassroom.value == null ? placeHolderEmptyClass() : ClassroomDetailScreen(classroom: controller.selectedClassroom.value!, key: ValueKey(controller.selectedClassroom.value)),
+                        child: controller.selectedClassroom.value == null
+                            ? placeHolderEmptyClass()
+                            : ClassroomDetailScreen(
+                                classroom: controller.selectedClassroom.value!,
+                                key: ValueKey(controller.selectedClassroom.value),
+                              ),
                       ),
                     ),
                   ],

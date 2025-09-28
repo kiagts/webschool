@@ -10,9 +10,10 @@ class Module {
   final String title;
   final String? lessonPlanUrl;
   final String? lessonPlanContent;
+  final String? briefDescription; // Added briefDescription field
   final int order;
   final List<String> assignedClassIds;
-  final DocumentReference? reference; // Stores the Firestore document reference for easy updates/deletes.
+  final DocumentReference? reference;
 
   Module({
     required this.id,
@@ -21,13 +22,12 @@ class Module {
     required this.title,
     this.lessonPlanUrl,
     this.lessonPlanContent,
+    this.briefDescription, // Added to constructor
     required this.order,
     this.assignedClassIds = const [],
-    this.reference, // Optional, populated during fromFirestore.
+    this.reference,
   });
 
-  /// Converts the object to a Map for saving to Firestore.
-  /// Skips null fields to optimize storage.
   Map<String, dynamic> toFirestore() {
     final jsonMap = {
       'userId': userId,
@@ -35,31 +35,30 @@ class Module {
       'title': title,
       'lessonPlanUrl': lessonPlanUrl,
       'lessonPlanContent': lessonPlanContent,
+      'briefDescription': briefDescription, // Added to Firestore map
       'order': order,
       'assignedClassIds': assignedClassIds,
     };
-    jsonMap.removeWhere((key, value) => value == null); // Remove any null values.
+    jsonMap.removeWhere((key, value) => value == null);
     return jsonMap;
   }
 
-  /// Factory constructor to create an instance from a Firestore DocumentSnapshot.
-  /// Handles missing data with default values to prevent crashes.
   factory Module.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>? ?? {}; // Fallback to empty map if data is null.
+    final data = doc.data() as Map<String, dynamic>? ?? {};
     return Module(
-      id: doc.id, // Use doc.id instead of data['id'] for accuracy.
-      userId: data['userId'] as String? ?? '', // Default to empty string if missing.
+      id: doc.id,
+      userId: data['userId'] as String? ?? '',
       studyProgramId: data['studyProgramId'] as String? ?? '',
       title: data['title'] as String? ?? '',
       lessonPlanUrl: data['lessonPlanUrl'] as String?,
       lessonPlanContent: data['lessonPlanContent'] as String?,
+      briefDescription: data['briefDescription'] as String?, // Added to fromFirestore
       order: data['order'] as int? ?? 0,
       assignedClassIds: List<String>.from(data['assignedClassIds'] ?? []),
-      reference: doc.reference, // Store the document reference.
+      reference: doc.reference,
     );
   }
 
-  /// Creates a copy of the object with optional overrides (immutable update pattern).
   Module copyWith({
     String? id,
     String? userId,
@@ -67,6 +66,7 @@ class Module {
     String? title,
     String? lessonPlanUrl,
     String? lessonPlanContent,
+    String? briefDescription, // Added to copyWith
     int? order,
     List<String>? assignedClassIds,
     DocumentReference? reference,
@@ -78,13 +78,13 @@ class Module {
       title: title ?? this.title,
       lessonPlanUrl: lessonPlanUrl ?? this.lessonPlanUrl,
       lessonPlanContent: lessonPlanContent ?? this.lessonPlanContent,
+      briefDescription: briefDescription ?? this.briefDescription, // Added to copyWith
       order: order ?? this.order,
       assignedClassIds: assignedClassIds ?? this.assignedClassIds,
       reference: reference ?? this.reference,
     );
   }
 
-  // Overrides equality for comparing objects (based on key fields).
   @override
   bool operator ==(Object other) => identical(this, other) || other is Module && runtimeType == other.runtimeType && id == other.id && userId == other.userId && studyProgramId == other.studyProgramId && title == other.title && order == other.order;
 

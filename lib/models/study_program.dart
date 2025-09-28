@@ -9,12 +9,13 @@ class StudyProgram {
   final String name;
   final String academicYear;
   final String? syllabusUrl;
-  final String? image; // Added image field
+  final String? image;
+  final String? briefDescription; // Added briefDescription field
   final List<String> objectives;
   final List<String> assignedClassIds;
   final Timestamp createdAt;
   final Timestamp updatedAt;
-  final DocumentReference? reference; // Stores the Firestore document reference for easy updates/deletes.
+  final DocumentReference? reference;
 
   StudyProgram({
     required this.id,
@@ -23,16 +24,15 @@ class StudyProgram {
     required this.name,
     required this.academicYear,
     this.syllabusUrl,
-    this.image, // Added to constructor
+    this.image,
+    this.briefDescription, // Added to constructor
     this.objectives = const [],
     this.assignedClassIds = const [],
     required this.createdAt,
     required this.updatedAt,
-    this.reference, // Optional, populated during fromFirestore.
+    this.reference,
   });
 
-  /// Converts the object to a Map for saving to Firestore.
-  /// Skips null fields to optimize storage.
   Map<String, dynamic> toFirestore() {
     final jsonMap = {
       'userId': userId,
@@ -40,37 +40,36 @@ class StudyProgram {
       'name': name,
       'academicYear': academicYear,
       'syllabusUrl': syllabusUrl,
-      'image': image, // Added to Firestore map
+      'image': image,
+      'briefDescription': briefDescription, // Added to Firestore map
       'objectives': objectives,
       'assignedClassIds': assignedClassIds,
       'createdAt': createdAt,
       'updatedAt': updatedAt,
     };
-    jsonMap.removeWhere((key, value) => value == null); // Remove any null values
+    jsonMap.removeWhere((key, value) => value == null);
     return jsonMap;
   }
 
-  /// Factory constructor to create an instance from a Firestore DocumentSnapshot.
-  /// Handles missing data with default values to prevent crashes.
   factory StudyProgram.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>? ?? {}; // Fallback to empty map if data is null.
+    final data = doc.data() as Map<String, dynamic>? ?? {};
     return StudyProgram(
       id: doc.id,
-      userId: data['userId'] as String? ?? '', // Default to empty string if missing.
+      userId: data['userId'] as String? ?? '',
       subjectId: data['subjectId'] as String? ?? '',
       name: data['name'] as String? ?? '',
       academicYear: data['academicYear'] as String? ?? '',
       syllabusUrl: data['syllabusUrl'] as String?,
-      image: data['image'] as String?, // Added image field
+      image: data['image'] as String?,
+      briefDescription: data['briefDescription'] as String?, // Added to fromFirestore
       objectives: List<String>.from(data['objectives'] ?? []),
       assignedClassIds: List<String>.from(data['assignedClassIds'] ?? []),
       createdAt: data['createdAt'] as Timestamp? ?? Timestamp.now(),
       updatedAt: data['updatedAt'] as Timestamp? ?? Timestamp.now(),
-      reference: doc.reference, // Store the document reference.
+      reference: doc.reference,
     );
   }
 
-  /// Creates a copy of the object with optional overrides (immutable update pattern).
   StudyProgram copyWith({
     String? id,
     String? userId,
@@ -78,7 +77,8 @@ class StudyProgram {
     String? name,
     String? academicYear,
     String? syllabusUrl,
-    String? image, // Added to copyWith
+    String? image,
+    String? briefDescription, // Added to copyWith
     List<String>? objectives,
     List<String>? assignedClassIds,
     Timestamp? createdAt,
@@ -92,7 +92,8 @@ class StudyProgram {
       name: name ?? this.name,
       academicYear: academicYear ?? this.academicYear,
       syllabusUrl: syllabusUrl ?? this.syllabusUrl,
-      image: image ?? this.image, // Added to copyWith
+      image: image ?? this.image,
+      briefDescription: briefDescription ?? this.briefDescription, // Added to copyWith
       objectives: objectives ?? this.objectives,
       assignedClassIds: assignedClassIds ?? this.assignedClassIds,
       createdAt: createdAt ?? this.createdAt,
@@ -101,7 +102,6 @@ class StudyProgram {
     );
   }
 
-  // Overrides equality for comparing objects (based on key fields).
   @override
   bool operator ==(Object other) => identical(this, other) || other is StudyProgram && runtimeType == other.runtimeType && id == other.id && userId == other.userId && subjectId == other.subjectId && name == other.name && academicYear == other.academicYear;
 

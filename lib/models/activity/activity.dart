@@ -43,6 +43,7 @@ class Activity {
   final String? unitId;
   final ActivityType type;
   String title;
+  final String? briefDescription; // Added briefDescription field
   final int order;
   final Map<String, LockSettings> lockSettingsByClass;
   final List<String>? assignedClassIds;
@@ -108,6 +109,7 @@ class Activity {
     this.unitId,
     required this.type,
     required this.title,
+    this.briefDescription, // Added to constructor
     required this.order,
     this.lockSettingsByClass = const {},
     this.assignedClassIds,
@@ -167,6 +169,7 @@ class Activity {
     String? unitId,
     ActivityType? type,
     String? title,
+    String? briefDescription,
     int? order,
     Map<String, LockSettings>? lockSettingsByClass,
     List<String>? assignedClassIds,
@@ -225,6 +228,7 @@ class Activity {
       unitId: unitId ?? this.unitId,
       type: type ?? this.type,
       title: title ?? this.title,
+      briefDescription: briefDescription ?? this.briefDescription,
       order: order ?? this.order,
       lockSettingsByClass: lockSettingsByClass ?? this.lockSettingsByClass,
       assignedClassIds: assignedClassIds ?? this.assignedClassIds,
@@ -286,6 +290,7 @@ class Activity {
       'unitId': unitId,
       'type': activityTypeString(type),
       'title': title,
+      'briefDescription': briefDescription,
       'order': order,
       'lockSettingsByClass': lockSettingsByClass.map((key, value) => MapEntry(key, value.toFirebase())),
       'assignedClassIds': assignedClassIds,
@@ -348,6 +353,7 @@ class Activity {
       unitId: data['unitId'],
       type: activityTypeEnum(data['type'] ?? '') ?? ActivityType.lessonPlan,
       title: data['title'] ?? '',
+      briefDescription: data['briefDescription'] as String? ?? '',
       order: data['order'] ?? 0,
       lockSettingsByClass: (data['lockSettingsByClass'] as Map<String, dynamic>? ?? {}).map((key, value) => MapEntry(key, LockSettings.fromFirebase(value))),
       assignedClassIds: data['assignedClassIds'] is List ? List<String>.from(data['assignedClassIds']) : null,

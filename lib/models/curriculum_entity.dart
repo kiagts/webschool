@@ -5,6 +5,7 @@ enum NodeLevel { root, level1, level2, level3 }
 abstract class CurriculumEntity {
   final String id;
   final String title;
+  final String? briefDescription; // Added briefDescription field
   final int order;
   final dynamic data;
   final NodeLevel level;
@@ -14,6 +15,7 @@ abstract class CurriculumEntity {
   CurriculumEntity({
     required this.id,
     required this.title,
+    this.briefDescription, // Added to constructor
     required this.order,
     this.data,
     required this.level,
@@ -46,6 +48,7 @@ class StudyProgramEntity extends CurriculumEntity {
   StudyProgramEntity({
     required super.id,
     required super.title,
+    super.briefDescription, // Added to constructor
     required super.order,
     super.data,
     super.parent,
@@ -59,6 +62,7 @@ class ModuleEntity extends CurriculumEntity {
   ModuleEntity({
     required super.id,
     required super.title,
+    super.briefDescription, // Added to constructor
     required super.order,
     super.data,
     super.parent,
@@ -74,6 +78,7 @@ class LearningUnitEntity extends CurriculumEntity {
   LearningUnitEntity({
     required super.id,
     required super.title,
+    super.briefDescription, // Added to constructor
     required super.order,
     required this.moduleId,
     super.data,
@@ -91,6 +96,7 @@ class ActivityEntity extends CurriculumEntity {
   ActivityEntity({
     required super.id,
     required super.title,
+    super.briefDescription, // Added to constructor
     required super.order,
     required this.moduleId,
     required this.unitId,

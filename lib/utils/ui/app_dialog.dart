@@ -13,30 +13,35 @@ class AppDialog {
     return showDialog<T>(
       context: context,
       builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: Theme.of(context).canvasColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: Text(title, style: Theme.of(context).textTheme.titleMedium),
-          content: Text(content, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
-          actions: [
-            if (cancelText != null)
-              TextButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  onCancel?.call();
-                },
-                child: Text(cancelText),
+        return Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 500),
+            child: AlertDialog(
+              backgroundColor: Theme.of(context).canvasColor,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
               ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                onConfirm?.call();
-              },
-              child: Text(confirmText),
+              title: Text(title, style: Theme.of(context).textTheme.titleMedium),
+              content: Text(content, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
+              actions: [
+                if (cancelText != null)
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      onCancel?.call();
+                    },
+                    child: Text(cancelText),
+                  ),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    onConfirm?.call();
+                  },
+                  child: Text(confirmText),
+                ),
+              ],
             ),
-          ],
+          ),
         );
       },
     );

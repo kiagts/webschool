@@ -8,6 +8,8 @@ import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
+import 'package:skulhub/utils/ui/app_dialog.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class StudyProgramListController extends GetxController {
   final BuildContext context;
@@ -111,6 +113,101 @@ class StudyProgramListController extends GetxController {
       final newSubjects = await AcademyService.getSubjectByListId(subjectIds);
       subjects.addAll(newSubjects); // Add new subjects to the subjects list
     }
+  }
+
+  // Check for associated data (modules, learning units, activities)
+  Future<Map<String, dynamic>> checkAssociatedData(String studyProgramId) async {
+    try {
+      // Fetch modules
+      final moduleSnapshot = await dbRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).get();
+      final modules = moduleSnapshot.docs;
+
+      // Fetch learning units
+      final learningUnitSnapshot = await dbRefs.learningUnitRef.where('studyProgramId', isEqualTo: studyProgramId).get();
+      final learningUnits = learningUnitSnapshot.docs;
+
+      // Fetch activities
+      final activitySnapshot = await dbRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).get();
+      final activities = activitySnapshot.docs;
+
+      return {
+        'modules': modules,
+        'learningUnits': learningUnits,
+        'activities': activities,
+      };
+    } catch (e) {
+      debugPrint('Error checking associated data: $e');
+      return {'modules': [], 'learningUnits': [], 'activities': []};
+    }
+  }
+
+  // Delete study program with double confirmation
+  Future<void> deleteStudyProgram(String studyProgramId, BuildContext context) async {
+    // First confirmation dialog
+    AppDialog.show(
+      context: context,
+      title: 'Confirm Deletion',
+      content: 'Do you really want to delete this study program? All associated data will be deleted and this action is permanent.',
+      confirmText: 'Yes',
+      cancelText: 'No',
+      onConfirm: () async {
+        // Check associated data
+        final associatedData = await checkAssociatedData(studyProgramId);
+
+        final modules = associatedData['modules'] as List<QueryDocumentSnapshot>;
+        final learningUnits = associatedData['learningUnits'] as List<QueryDocumentSnapshot>;
+        final activities = associatedData['activities'] as List<QueryDocumentSnapshot>;
+
+        if (activities.isNotEmpty) {
+          // Show error if activities exist
+          AppSnackbar.error(context, 'Cannot delete study program because it has active activities.');
+          return;
+        }
+
+        // Second confirmation dialog if only modules and learning units exist
+        AppDialog.show(
+          context: context,
+          title: 'Final Confirmation',
+          content: 'Are you sure you want to delete this study program and its associated modules and learning units? This action cannot be undone.',
+          confirmText: 'Delete',
+          cancelText: 'Cancel',
+          onConfirm: () async {
+            try {
+              isLoading.value = true;
+
+              // Perform deletion using a batch operation
+              final batch = FirebaseFirestore.instance.batch();
+
+              // Delete study program
+              batch.delete(dbRefs.studyProgramRef.doc(studyProgramId));
+
+              // Delete associated modules
+              for (var module in modules) {
+                batch.delete(dbRefs.learningModuleRef.doc(module.id));
+              }
+
+              // Delete associated learning units
+              for (var unit in learningUnits) {
+                batch.delete(dbRefs.learningUnitRef.doc(unit.id));
+              }
+
+              await batch.commit();
+
+              // Refresh data after deletion
+              isLoading.value = false;
+              await refreshData();
+
+              AppSnackbar.success(context, 'Study program and associated data deleted successfully.');
+            } catch (e) {
+              debugPrint('Error deleting study program: $e');
+              AppSnackbar.error(context, 'Failed to delete study program: $e');
+            } finally {
+              isLoading.value = false;
+            }
+          },
+        );
+      },
+    );
   }
 
   // Refresh data

@@ -11,9 +11,10 @@ class LearningUnit {
   final String title;
   final String? lessonPlanUrl;
   final String? lessonPlanContent;
+  final String? briefDescription; // Added briefDescription field
   final int order;
-  final List<String>? assignedClassIds; // Added to allow class-specific assignments.
-  final DocumentReference? reference; // Stores the Firestore document reference for easy updates/deletes.
+  final List<String>? assignedClassIds;
+  final DocumentReference? reference;
 
   LearningUnit({
     required this.id,
@@ -23,13 +24,12 @@ class LearningUnit {
     required this.title,
     this.lessonPlanUrl,
     this.lessonPlanContent,
+    this.briefDescription, // Added to constructor
     required this.order,
-    this.assignedClassIds, // Optional, allows null or empty list for unassigned units.
-    this.reference, // Optional, populated during fromFirestore.
+    this.assignedClassIds,
+    this.reference,
   });
 
-  /// Converts the object to a Map for saving to Firestore.
-  /// Skips null fields to optimize storage.
   Map<String, dynamic> toFirestore() {
     final jsonMap = {
       'id': id,
@@ -39,32 +39,31 @@ class LearningUnit {
       'title': title,
       'lessonPlanUrl': lessonPlanUrl,
       'lessonPlanContent': lessonPlanContent,
+      'briefDescription': briefDescription, // Added to Firestore map
       'order': order,
-      'assignedClassIds': assignedClassIds, // Include assignedClassIds, null is valid.
+      'assignedClassIds': assignedClassIds,
     };
-    jsonMap.removeWhere((key, value) => value == null); // Remove any null values.
+    jsonMap.removeWhere((key, value) => value == null);
     return jsonMap;
   }
 
-  /// Factory constructor to create an instance from a Firestore DocumentSnapshot.
-  /// Handles missing data with default values to prevent crashes.
   factory LearningUnit.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>? ?? {}; // Fallback to empty map if data is null.
+    final data = doc.data() as Map<String, dynamic>? ?? {};
     return LearningUnit(
-      id: doc.id, // Use doc.id for accuracy.
-      userId: data['userId'] as String? ?? '', // Default to empty string if missing.
+      id: doc.id,
+      userId: data['userId'] as String? ?? '',
       studyProgramId: data['studyProgramId'] as String? ?? '',
       moduleId: data['moduleId'] as String? ?? '',
       title: data['title'] as String? ?? '',
       lessonPlanUrl: data['lessonPlanUrl'] as String?,
       lessonPlanContent: data['lessonPlanContent'] as String?,
+      briefDescription: data['briefDescription'] as String?, // Added to fromFirestore
       order: data['order'] as int? ?? 0,
-      assignedClassIds: data['assignedClassIds'] != null ? List<String>.from(data['assignedClassIds']) : null, // Handle null or populated assignedClassIds.
-      reference: doc.reference, // Store the document reference.
+      assignedClassIds: data['assignedClassIds'] != null ? List<String>.from(data['assignedClassIds']) : null,
+      reference: doc.reference,
     );
   }
 
-  /// Creates a copy of the object with optional overrides (immutable update pattern).
   LearningUnit copyWith({
     String? id,
     String? studyProgramId,
@@ -73,6 +72,7 @@ class LearningUnit {
     String? title,
     String? lessonPlanUrl,
     String? lessonPlanContent,
+    String? briefDescription, // Added to copyWith
     int? order,
     List<String>? assignedClassIds,
     DocumentReference? reference,
@@ -85,13 +85,13 @@ class LearningUnit {
       title: title ?? this.title,
       lessonPlanUrl: lessonPlanUrl ?? this.lessonPlanUrl,
       lessonPlanContent: lessonPlanContent ?? this.lessonPlanContent,
+      briefDescription: briefDescription ?? this.briefDescription, // Added to copyWith
       order: order ?? this.order,
       assignedClassIds: assignedClassIds ?? this.assignedClassIds,
       reference: reference ?? this.reference,
     );
   }
 
-  // Overrides equality for comparing objects (based on key fields).
   @override
   bool operator ==(Object other) => identical(this, other) || other is LearningUnit && runtimeType == other.runtimeType && id == other.id && userId == other.userId && moduleId == other.moduleId && title == other.title && order == other.order;
 

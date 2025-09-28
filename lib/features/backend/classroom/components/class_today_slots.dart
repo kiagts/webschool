@@ -337,8 +337,6 @@ class ClassTodaySlotsController extends GetxController {
       final userRole = userController.userData.value?.role ?? '';
       final userId = userController.userData.value?.id ?? '';
 
-      debugPrint('Fetching slots for running_year: $runningYear, day: $_todayDay, classroomId: $classroomId');
-
       // Fetch day configurations
       final days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
       DocumentSnapshot settingsDoc = await dbRefs.scheduleRef.doc(runningYear).get();

@@ -353,6 +353,8 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Au
                               AppRoutes.pushGlobalScreen(
                                 child: StudyProgramCurriculumScreen(studyProgramId: program.id),
                               );
+                            } else if (value == 'delete') {
+                              await controller.deleteStudyProgram(program.id, context);
                             }
                           },
                           itemBuilder: (BuildContext context) => [

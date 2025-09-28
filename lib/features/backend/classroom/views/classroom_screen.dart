@@ -162,7 +162,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                                         bgColor: AppHelper.getBgImageColor(classroom.id),
                                         initial: AppHelper.getInitials(classroom.name),
                                         initialFontSize: 16,
-                                        borderRadius: kBorderRadius,
+                                        borderRadius: 25,
                                       ),
                                     ),
                                   ),

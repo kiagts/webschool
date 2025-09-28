@@ -11,6 +11,7 @@ import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -46,7 +47,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
           ),
         ),
         body: controller.isLoading.value
-            ? const Center(child: CircularProgressIndicator())
+            ? const LoadingAnimationWidget()
             : SingleChildScrollView(
                 padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
 

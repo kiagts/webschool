@@ -12,6 +12,7 @@ import 'package:skulhub/models/module.dart';
 import 'package:skulhub/models/learning_unit.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -186,7 +187,7 @@ class _WhiteboardFormScreenState extends State<WhiteboardFormScreen> {
           ),
         ),
         body: controller.firstLoading.value
-            ? Center(child: CircularProgressIndicator())
+            ? LoadingAnimationWidget()
             : SingleChildScrollView(
                 padding: EdgeInsets.symmetric(
                   vertical: kSpacing,

@@ -48,24 +48,20 @@ class UserAccess {
 
 class LastUpdatedBy {
   final String userId;
-  final String name;
 
   LastUpdatedBy({
     required this.userId,
-    required this.name,
   });
 
   factory LastUpdatedBy.fromMap(Map<String, dynamic> map) {
     return LastUpdatedBy(
       userId: map['userId'] as String? ?? '',
-      name: map['name'] as String? ?? '',
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
       'userId': userId,
-      'name': name,
     };
   }
 }
@@ -75,7 +71,6 @@ class Whiteboard {
   final String title;
   final List<Slide> slides;
   final String adminUserId;
-  final String? adminName;
   final int currentSlideIndex;
   final List<String> userDrawingAccess;
   final Timestamp timestamp;
@@ -87,7 +82,6 @@ class Whiteboard {
     required this.title,
     required this.slides,
     required this.adminUserId,
-    this.adminName,
     required this.currentSlideIndex,
     required this.userDrawingAccess,
     required this.timestamp,
@@ -107,7 +101,6 @@ class Whiteboard {
               .map((slide) => Slide.fromMap(slide as Map<String, dynamic>))
               .toList(),
       adminUserId: map['adminUserId'] as String? ?? '',
-      adminName: map['adminName'] as String?,
       currentSlideIndex: map['currentSlideIndex'] as int? ?? 0,
       userDrawingAccess: List<String>.from(map['userDrawingAccess'] ?? []),
       timestamp: Timestamp.fromDate(DateTime.parse(map['timestamp'] as String? ?? DateTime.now().toIso8601String())),
@@ -122,7 +115,6 @@ class Whiteboard {
       'title': title,
       'slides': slides.map((slide) => slide.toMap()).toList(),
       'adminUserId': adminUserId,
-      'adminName': adminName,
       'currentSlideIndex': currentSlideIndex,
       'userDrawingAccess': userDrawingAccess,
       'timestamp': timestamp.toDate().toIso8601String(),

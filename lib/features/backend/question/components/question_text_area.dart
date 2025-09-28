@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:get/get.dart';
@@ -213,6 +214,7 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
             () => Flexible(
               child: ReorderableListView(
                 shrinkWrap: true,
+                buildDefaultDragHandles: false,
                 children: widget.controller.questionContent
                     .asMap()
                     .entries
@@ -299,6 +301,17 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
                                     ),
                                   ),
                                 ],
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            top: -10,
+                            right: -10,
+                            child: ReorderableDragStartListener(
+                              index: entry.key,
+                              child: Padding(
+                                padding: const EdgeInsets.all(15),
+                                child: Icon(EvaIcons.moveOutline, size: 20),
                               ),
                             ),
                           ),

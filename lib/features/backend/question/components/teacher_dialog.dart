@@ -2,6 +2,7 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/models/user/user_model.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/user_service.dart';
@@ -93,7 +94,7 @@ class _TeacherDialogState extends State<TeacherDialog> {
         SizedBox(
           height: 300,
           child: _isLoading
-              ? const Center(child: CircularProgressIndicator())
+              ? const LoadingAnimationWidget()
               : ListView.separated(
                   itemCount: _filteredTeachers.length + 1,
                   separatorBuilder: (context, index) => Divider(height: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),

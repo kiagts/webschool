@@ -229,7 +229,6 @@ class WhiteboardFormController extends GetxController {
           .toList();
       final activityId = activity?.id ?? dbRefs.activityRef.doc().id;
       final userId = dbRefs.auth.currentUser!.uid;
-      final userName = dbRefs.auth.currentUser!.displayName ?? 'Unknown User';
 
       final activityData = Activity(
         id: activityId,
@@ -260,13 +259,12 @@ class WhiteboardFormController extends GetxController {
           title: titleController.text,
           slides: [Slide(drawingJson: null)],
           adminUserId: studyProgram.value?.userId ?? userId,
-          adminName: userName,
           currentSlideIndex: 0,
           userDrawingAccess: [
             studyProgram.value?.userId ?? userId,
           ],
           timestamp: Timestamp.now(),
-          lastUpdatedBy: LastUpdatedBy(userId: studyProgram.value?.userId ?? userId, name: userName),
+          lastUpdatedBy: LastUpdatedBy(userId: studyProgram.value?.userId ?? userId),
           accessedBy: [],
         );
 

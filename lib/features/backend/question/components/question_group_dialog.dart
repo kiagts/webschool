@@ -8,6 +8,7 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/question/question_group_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
@@ -91,7 +92,7 @@ class _QuestionGroupDialogState extends State<QuestionGroupDialog> {
           const SizedBox(height: 16),
           Obx(
             () => isLoading.value
-                ? const Center(child: CircularProgressIndicator())
+                ? const LoadingAnimationWidget()
                 : SizedBox(
                     height: 300,
                     child: Scrollbar(

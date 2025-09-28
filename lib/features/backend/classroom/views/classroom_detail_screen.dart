@@ -6,6 +6,7 @@ import 'package:photo_viewer/photo_viewer.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/classroom/components/class_study_program.dart';
 import 'package:skulhub/features/backend/classroom/components/class_today_slots.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -51,6 +52,8 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
               classroomId: widget.classroom.id ?? '',
               key: ValueKey(widget.classroom.id),
             ),
+            const SizedBox(height: kSpacing * 2),
+            ClassStudyProgram(classroomId: widget.classroom.id ?? ''),
           ],
         ),
       ),
@@ -81,6 +84,8 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
             classroomId: widget.classroom.id ?? '',
             key: ValueKey(widget.classroom.id),
           ),
+          const SizedBox(height: kSpacing * 2),
+          ClassStudyProgram(classroomId: widget.classroom.id ?? ''),
         ],
       ),
     ),

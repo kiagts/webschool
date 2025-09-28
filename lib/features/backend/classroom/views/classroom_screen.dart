@@ -42,8 +42,9 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
         SliverStickyHeader.builder(
           builder: (context, state) {
             return Obx(
-              () => Padding(
-                padding: const EdgeInsets.all(kSpacing),
+              () => Container(
+                color: Theme.of(context).cardColor,
+                padding: EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, 0),
                 child: MenuAnchor(
                   style: MenuStyle(
                     shape: WidgetStateProperty.all(
@@ -59,7 +60,6 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                       ),
                     );
                   }).toList(),
-
                   builder: (context, menuController, child) {
                     return Obx(
                       () => InkWell(

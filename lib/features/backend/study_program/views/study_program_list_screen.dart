@@ -219,7 +219,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Au
     children: [
       StaggeredGrid.count(
         crossAxisCount: ResponsiveBuilder.isMobile(context)
-            ? 1
+            ? 2
             : ResponsiveBuilder.isTablet(context)
             ? 2
             : 3,
@@ -270,17 +270,17 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Au
                   // Name (start-aligned)
                   Text(
                     program.name,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13, fontWeight: FontWeight.w600),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
                   // Academic Year
                   Text(
-                    '${AppHelper.translate('academic_year').toSentenceCase()}: ${program.academicYear}',
+                    program.academicYear,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
                       color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                     ),
                   ),
@@ -288,14 +288,16 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Au
                   // Subject
                   if (subject != null)
                     Text(
-                      '${AppHelper.translate('subject').toSentenceCase()}: ${subject.name ?? ''}',
+                      subject.name ?? '',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                         color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                       ),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
                     ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   // User Info
                   if (user != null)
                     Row(
@@ -309,35 +311,36 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Au
                           initial: AppHelper.getInitials(user.name),
                         ),
                         SizedBox(width: 5),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              user.name ?? '',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontSize: 12,
-                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                fontWeight: FontWeight.w600,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                user.name ?? '',
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  fontSize: 12,
+                                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            Container(
-                              margin: EdgeInsets.only(top: 2),
-                              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: AppHelper.getBgImageColor(user.id),
-                                borderRadius: BorderRadius.circular(30),
+                              Container(
+                                margin: EdgeInsets.only(top: 2),
+                                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: AppHelper.getBgImageColor(user.id),
+                                  borderRadius: BorderRadius.circular(30),
+                                ),
+                                child: Text(
+                                  user.role ?? '',
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, color: Colors.white),
+                                ),
                               ),
-                              child: Text(
-                                user.role ?? '',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, color: Colors.white),
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                        Spacer(),
-                        // Popup Menu for Actions
+
                         PopupMenuButton<String>(
                           icon: Icon(Icons.more_vert, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                           onSelected: (value) async {

@@ -60,7 +60,7 @@ class _LoginScreenState extends State<LoginScreen> {
           constraints: const BoxConstraints(maxWidth: 400),
           child: Card(
             elevation: 0,
-            color: Theme.of(context).cardColor,
+            color: Theme.of(context).cardColor.withOpacity(0.9),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -74,12 +74,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       SizedBox(height: 20),
                       ImageWidget(
                         imageUrl: schoolSettingController.schoolSetting.value?.logo ?? '',
-                        height: 70,
+                        height: 100,
                       ),
-                      const SizedBox(height: 16),
-                      Text("Welcome Back", style: theme.textTheme.bodyLarge),
+                      Text(schoolSettingController.schoolSetting.value?.name ?? '', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15)),
                       const SizedBox(height: 24),
-
                       // Email
                       FormBuilderTextField(
                         name: "email",
@@ -87,6 +85,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                         decoration: AppDecoration.customInputDecoration(
                           context,
+                          bgColor: Theme.of(context).cardColor.withOpacity(0.8),
                           hintText: AppHelper.translate('email').toTitleCase(),
                           prefixIcon: Icon(Icons.email_outlined, size: 20),
                         ),
@@ -105,6 +104,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                         decoration: AppDecoration.customInputDecoration(
                           context,
+                          bgColor: Theme.of(context).cardColor.withOpacity(0.8),
                           hintText: AppHelper.translate('password').toTitleCase(),
                           prefixIcon: Icon(Icons.lock_outlined, size: 20),
                           suffixIcon: IconButton(
@@ -181,23 +181,11 @@ class _LoginScreenState extends State<LoginScreen> {
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) {
         return Scaffold(
+          backgroundColor: Colors.deepPurple,
           body: Container(
             decoration: const BoxDecoration(
               image: DecorationImage(
-                image: AssetImage("assets/images/raster/login-bg1.jpeg"),
-                fit: BoxFit.cover,
-              ),
-            ),
-            child: _buildLoginForm(context),
-          ),
-        );
-      },
-      tabletBuilder: (context, constraints) {
-        return Scaffold(
-          body: Container(
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage("assets/images/raster/login-bg1.jpeg"),
+                image: AssetImage("assets/images/raster/login-bg.jpg"),
                 fit: BoxFit.cover,
               ),
             ),
@@ -207,10 +195,11 @@ class _LoginScreenState extends State<LoginScreen> {
       },
       desktopBuilder: (context, constraints) {
         return Scaffold(
+          backgroundColor: Colors.deepPurple,
           body: Container(
             decoration: const BoxDecoration(
               image: DecorationImage(
-                image: AssetImage("assets/images/raster/login-bg1.jpeg"),
+                image: AssetImage("assets/images/raster/login-bg.jpg"),
                 fit: BoxFit.cover,
               ),
             ),
@@ -219,7 +208,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 // Kiri → Lottie
                 Expanded(
                   flex: 4,
-                  child: Image.asset('assets/images/raster/login-image.png'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(40),
+                    child: Image.asset('assets/images/raster/login-image.png'),
+                  ),
                 ),
                 // Kanan → Form login
                 Expanded(

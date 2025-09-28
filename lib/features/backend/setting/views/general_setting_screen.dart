@@ -198,6 +198,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> with Automa
             crossAxisCellCount: 2,
             child: FormBuilderDropdown<String>(
               name: 'running_year',
+              style: AppDecoration.inputTextStyle(context),
               decoration: AppDecoration.customInputDecoration(
                 context,
                 labelText: '${AppHelper.translate('running_year').toTitleCase()}*',
@@ -266,11 +267,6 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> with Automa
 
   Widget _buildImageField(String name, TextEditingController urlController, Rx<XFile?> fileImage, String label, bool textLogo) => Column(
     children: [
-      Text(
-        label,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
-      ),
-      const SizedBox(height: kSpacing),
       ImageFieldWidget(
         imageUrl: urlController.text,
         fileImage: fileImage.value,
@@ -281,12 +277,12 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> with Automa
           context: context,
           builder: (ctx) => ImagePickerSheet(
             cameraTap: () async {
-              Navigator.pop(context);
+              Navigator.pop(ctx);
               var getImage = await StorageService.getImage(source: ImageSource.camera, context: context, disableCrop: true);
               if (getImage != null) fileImage.value = getImage;
             },
             galleryTap: () async {
-              Navigator.pop(context);
+              Navigator.pop(ctx);
               var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context, disableCrop: true);
               if (getImage != null) fileImage.value = getImage;
             },

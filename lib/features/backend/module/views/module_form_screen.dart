@@ -103,6 +103,25 @@ class _ModuleFormScreenState extends State<ModuleFormScreen> {
                           ),
                           StaggeredGridTile.fit(
                             crossAxisCellCount: 2,
+                            child: FormBuilderTextField(
+                              name: 'brief_description',
+                              controller: controller.briefDescriptionController,
+                              decoration: AppDecoration.customInputDecoration(
+                                context,
+                                labelText: '${AppHelper.translate('brief_description').toTitleCase()}*',
+                                hintText: AppHelper.translate('enter_brief_description').toTitleCase(),
+                              ),
+                              style: AppDecoration.inputTextStyle(context),
+                              maxLines: 3,
+                              validator: FormBuilderValidators.compose([
+                                FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                                FormBuilderValidators.minWordsCount(20, errorText: AppHelper.translate('minimum_20_words')),
+                                FormBuilderValidators.maxWordsCount(100, errorText: AppHelper.translate('maximum_100_words')),
+                              ]),
+                            ),
+                          ),
+                          StaggeredGridTile.fit(
+                            crossAxisCellCount: 2,
                             child: Row(
                               children: [
                                 Expanded(

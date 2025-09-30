@@ -32,6 +32,7 @@ class StudyProgramFormController extends GetxController {
 
   // Form fields
   final TextEditingController titleController = TextEditingController();
+  final TextEditingController briefDescriptionController = TextEditingController();
   final TextEditingController syllabusUrlController = TextEditingController();
   final Rx<PlatformFile?> syllabusFile = Rx<PlatformFile?>(null);
   final RxList<String> objectives = <String>[].obs;
@@ -138,6 +139,7 @@ class StudyProgramFormController extends GetxController {
       if (doc.exists) {
         final studyProgram = StudyProgram.fromFirestore(doc);
         titleController.text = studyProgram.name;
+        briefDescriptionController.text = studyProgram.briefDescription ?? '';
         selectedRunningYear.value = studyProgram.academicYear;
         syllabusUrlController.text = studyProgram.syllabusUrl ?? '';
         imageUrl.value = studyProgram.image ?? '';
@@ -210,7 +212,6 @@ class StudyProgramFormController extends GetxController {
       return;
     }
 
-    debugPrint('is class selected ${selectedClassIds.isEmpty}');
     if (selectedClassIds.isEmpty) {
       AppSnackbar.error(context, AppHelper.translate('none_of_class_selected'));
       return;
@@ -226,6 +227,7 @@ class StudyProgramFormController extends GetxController {
         userId: selectedTeacher.value?.id ?? '',
         subjectId: selectedSubject.value?.id ?? '',
         name: titleController.text,
+        briefDescription: briefDescriptionController.text,
         academicYear: selectedRunningYear.value ?? settingController.schoolSetting.value?.runningYear ?? _getDefaultRunningYear(),
         syllabusUrl: syllabusUrl,
         image: imageUrl,
@@ -256,6 +258,7 @@ class StudyProgramFormController extends GetxController {
 
   void resetForm() {
     titleController.clear();
+    briefDescriptionController.clear();
     syllabusUrlController.clear();
     syllabusFile.value = null;
     imageUrl.value = '';
@@ -275,6 +278,7 @@ class StudyProgramFormController extends GetxController {
   @override
   void onClose() {
     // titleController.dispose();
+    // briefDescriptionController.dispose();
     // syllabusUrlController.dispose();
     super.onClose();
   }

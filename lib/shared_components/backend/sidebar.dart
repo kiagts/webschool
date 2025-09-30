@@ -64,7 +64,7 @@ class Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        //borderRadius: insideDrawer ? null : BorderRadius.circular(kBorderRadius),
+        borderRadius: insideDrawer ? null : BorderRadius.circular(kBorderRadius),
         color: Theme.of(context).cardColor,
         border: insideDrawer ? null : Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
       ),

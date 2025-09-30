@@ -224,7 +224,10 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> with AutomaticKee
             final user = controller.authors.firstWhereOrNull((u) => u.id == program.userId);
             final subject = controller.subjects.firstWhereOrNull((s) => s.id == program.subjectId);
             return InkWell(
-              onTap: () => AppRoutes.pushGlobalScreen(child: StudyProgramDetailScreen(studyProgramId: program.id)),
+              onTap: () => AppRoutes.pushScreen(
+                context: context,
+                child: StudyProgramDetailScreen(studyProgramId: program.id, classroomId: widget.classroomId),
+              ),
               child: Container(
                 decoration: BoxDecoration(
                   color: Theme.of(context).cardColor,

@@ -20,6 +20,7 @@ class LearningUnitFormController extends GetxController {
 
   final Rxn<Module> selectedModule = Rxn<Module>();
   final TextEditingController titleController = TextEditingController();
+  final TextEditingController briefDescriptionController = TextEditingController();
   final TextEditingController lessonPlanUrlController = TextEditingController();
   final TextEditingController lessonPlanContentController = TextEditingController();
   final TextEditingController orderController = TextEditingController();
@@ -44,9 +45,8 @@ class LearningUnitFormController extends GetxController {
     if (learningUnitId != null) {
       await loadLearningUnitData();
     } else if (modules.isNotEmpty) {
-      // Pre-select first module for new learning units
       selectedModule.value = modules.first;
-      await loadClasses(); // Load classes for the pre-selected module
+      await loadClasses();
     }
     firstLoading.value = false;
   }
@@ -71,23 +71,8 @@ class LearningUnitFormController extends GetxController {
   Future<void> loadClasses() async {
     try {
       isLoading.value = true;
-      classes.clear(); // Clear existing classes
+      classes.clear();
 
-      // if (selectedModule.value == null) {
-      //   // Fallback to StudyProgram classes if no module is selected
-      //   final studyProgram = await FirebaseService.getItemById<StudyProgram>(
-      //     collectionRef: firestoreRefs.studyProgramRef,
-      //     id: studyProgramId,
-      //     fromFirestore: (doc) => StudyProgram.fromFirestore(doc),
-      //   );
-      //   if (studyProgram != null && studyProgram.assignedClassIds.isNotEmpty) {
-      //     final classroomList = await AcademyService.getClassroomByListId(studyProgram.assignedClassIds);
-      //     classes.assignAll(classroomList);
-      //   }
-      //   return;
-      // }
-
-      // Fetch classes based on selected module's assignedClassIds
       final assignedClassIds = selectedModule.value!.assignedClassIds;
       if (assignedClassIds.isNotEmpty) {
         final classroomList = await AcademyService.getClassroomByListId(assignedClassIds);
@@ -109,11 +94,11 @@ class LearningUnitFormController extends GetxController {
         final unit = LearningUnit.fromFirestore(doc);
         selectedModule.value = modules.firstWhereOrNull((module) => module.id == unit.moduleId);
         titleController.text = unit.title;
+        briefDescriptionController.text = unit.briefDescription ?? '';
         lessonPlanUrlController.text = unit.lessonPlanUrl ?? '';
         lessonPlanContentController.text = unit.lessonPlanContent ?? '';
         orderController.text = unit.order.toString();
         selectedClassIds.assignAll(unit.assignedClassIds ?? []);
-        // Load classes for the selected module
         await loadClasses();
       }
     } catch (e) {
@@ -124,7 +109,7 @@ class LearningUnitFormController extends GetxController {
   }
 
   Future<void> saveData(BuildContext context) async {
-    if (titleController.text.isEmpty || orderController.text.isEmpty || selectedModule.value == null) {
+    if (titleController.text.isEmpty || orderController.text.isEmpty || selectedModule.value == null || briefDescriptionController.text.isEmpty) {
       AppSnackbar.error(context, AppHelper.translate('required_fields_missing'));
       return;
     }
@@ -137,13 +122,13 @@ class LearningUnitFormController extends GetxController {
         studyProgramId: studyProgramId,
         moduleId: selectedModule.value!.id,
         title: titleController.text,
+        briefDescription: briefDescriptionController.text.isEmpty ? null : briefDescriptionController.text,
         lessonPlanUrl: lessonPlanUrl,
         lessonPlanContent: lessonPlanContentController.text.isEmpty ? null : lessonPlanContentController.text,
         order: int.parse(orderController.text),
         assignedClassIds: selectedClassIds.where((e) => (selectedModule.value?.assignedClassIds ?? []).contains(e) && (studyProgram.value?.assignedClassIds ?? []).contains(e)).toList(),
       );
       await firestoreRefs.learningUnitRef.doc(learningUnit.id).set(learningUnit.toFirestore());
-      // Defer navigation to avoid widget tree lock
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted) {
           AppRoutes.goBack(context: context);
@@ -171,6 +156,7 @@ class LearningUnitFormController extends GetxController {
   void resetForm() {
     selectedModule.value = null;
     titleController.clear();
+    briefDescriptionController.clear();
     lessonPlanUrlController.clear();
     lessonPlanContentController.clear();
     orderController.clear();
@@ -181,6 +167,7 @@ class LearningUnitFormController extends GetxController {
   @override
   void onClose() {
     titleController.dispose();
+    briefDescriptionController.dispose();
     lessonPlanUrlController.dispose();
     lessonPlanContentController.dispose();
     orderController.dispose();

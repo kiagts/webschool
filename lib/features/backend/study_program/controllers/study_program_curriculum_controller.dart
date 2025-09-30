@@ -9,7 +9,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/controller/user_controller.dart';
-import 'package:flutter_fancy_tree_view2/flutter_fancy_tree_view2.dart';
+import 'package:skulhub/package/flutter_fancy_tree_view/flutter_fancy_tree_view2.dart';
 import '../../../../models/curriculum_entity.dart';
 
 class StudyProgramCurriculumController extends GetxController {
@@ -24,7 +24,6 @@ class StudyProgramCurriculumController extends GetxController {
   final RxList<CurriculumEntity> roots = <CurriculumEntity>[].obs;
   late final TreeController<CurriculumEntity> treeController;
   final RxString studyProgramName = 'Study Program'.obs;
-  final RxList<Map<String, dynamic>> classes = <Map<String, dynamic>>[].obs;
 
   // Map to store expansion state of nodes
   final Map<String, bool> _expansionState = {};
@@ -42,7 +41,6 @@ class StudyProgramCurriculumController extends GetxController {
     super.onInit();
     firestoreRefs.init().then((_) {
       loadStudyProgramName();
-      loadClasses();
       loadEntities();
     });
   }
@@ -96,27 +94,6 @@ class StudyProgramCurriculumController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error loading study program name: $e');
-    }
-  }
-
-  Future<void> loadClasses() async {
-    try {
-      isLoading.value = true;
-      final snapshot = await firestoreRefs.classroomRef.get();
-      classes.assignAll(
-        snapshot.docs.map((doc) {
-          final data = doc.data() as Map<String, dynamic>? ?? {};
-          return {
-            'id': doc.id,
-            'name': data['name'] as String? ?? 'Unknown Class',
-          };
-        }).toList(),
-      );
-      debugPrint('Loaded ${classes.length} classes');
-    } catch (e) {
-      debugPrint('Error loading classes: $e');
-    } finally {
-      isLoading.value = false;
     }
   }
 

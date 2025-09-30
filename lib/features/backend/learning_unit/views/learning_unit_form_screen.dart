@@ -6,11 +6,9 @@ import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/module.dart';
-import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -18,7 +16,6 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
-import 'package:file_picker/file_picker.dart';
 
 import '../controllers/learning_unit_form_controller.dart';
 
@@ -46,7 +43,6 @@ class _LearningUnitFormScreenState extends State<LearningUnitFormScreen> {
 
   @override
   void dispose() {
-    // Defer controller deletion to avoid conflicts during navigation
     WidgetsBinding.instance.addPostFrameCallback((_) {
       debugPrint('Disposing LearningUnitFormScreen for learningUnitId: ${widget.learningUnitId}');
       Get.delete<LearningUnitFormController>(tag: 'form_${widget.learningUnitId}');
@@ -101,6 +97,25 @@ class _LearningUnitFormScreenState extends State<LearningUnitFormScreen> {
                             ),
                             style: AppDecoration.inputTextStyle(context),
                             validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                          ),
+                        ),
+                        StaggeredGridTile.fit(
+                          crossAxisCellCount: 2,
+                          child: FormBuilderTextField(
+                            name: 'brief_description',
+                            controller: controller.briefDescriptionController,
+                            decoration: AppDecoration.customInputDecoration(
+                              context,
+                              labelText: '${AppHelper.translate('brief_description').toTitleCase()}*',
+                              hintText: AppHelper.translate('enter_brief_description').toTitleCase(),
+                            ),
+                            style: AppDecoration.inputTextStyle(context),
+                            maxLines: 3,
+                            validator: FormBuilderValidators.compose([
+                              FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                              FormBuilderValidators.minWordsCount(20, errorText: AppHelper.translate('minimum_20_words')),
+                              FormBuilderValidators.maxWordsCount(100, errorText: AppHelper.translate('maximum_100_words')),
+                            ]),
                           ),
                         ),
                         StaggeredGridTile.fit(
@@ -274,7 +289,6 @@ class _LearningUnitFormScreenState extends State<LearningUnitFormScreen> {
     labelText: '${AppHelper.translate('module').toTitleCase()}*',
     hintText: AppHelper.translate('select_module').toSentenceCase(),
     selectedValue: controller.selectedModule.value,
-    //enable: widget.learningUnitId == null || widget.learningUnitId!.isEmpty,
     asyncItems: (filter) async => controller.modules,
     itemAsString: (Module item) => item.title ?? 'Unknown Module',
     dropdownBuilder: (context, selectedItem) => Text(
@@ -283,10 +297,9 @@ class _LearningUnitFormScreenState extends State<LearningUnitFormScreen> {
     ),
     onChanged: (module) async {
       controller.selectedModule.value = module;
-      await controller.loadClasses(); // Refresh classes on module change
+      await controller.loadClasses();
     },
     compareFn: (i, s) => i.id == s.id,
-    //validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
   );
 
   Widget _buildShimmerPlaceholder(BuildContext context) => Shimmer.fromColors(

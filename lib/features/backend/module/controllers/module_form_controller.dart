@@ -20,6 +20,7 @@ class ModuleFormController extends GetxController {
 
   final GlobalKey<FormBuilderState> formKey = GlobalKey<FormBuilderState>();
   final TextEditingController titleController = TextEditingController();
+  final TextEditingController briefDescriptionController = TextEditingController();
   final TextEditingController lessonPlanUrlController = TextEditingController();
   final TextEditingController lessonPlanContentController = TextEditingController();
   final TextEditingController orderController = TextEditingController();
@@ -80,6 +81,7 @@ class ModuleFormController extends GetxController {
       if (doc.exists) {
         final module = Module.fromFirestore(doc);
         titleController.text = module.title;
+        briefDescriptionController.text = module.briefDescription ?? '';
         lessonPlanUrlController.text = module.lessonPlanUrl ?? '';
         lessonPlanContentController.text = module.lessonPlanContent ?? '';
         orderController.text = module.order.toString();
@@ -105,6 +107,7 @@ class ModuleFormController extends GetxController {
         userId: studyProgram.value?.userId ?? '',
         studyProgramId: studyProgramId,
         title: titleController.text,
+        briefDescription: briefDescriptionController.text.isEmpty ? null : briefDescriptionController.text,
         lessonPlanUrl: lessonPlanUrl,
         lessonPlanContent: lessonPlanContentController.text.isEmpty ? null : lessonPlanContentController.text,
         order: int.parse(orderController.text),
@@ -133,6 +136,7 @@ class ModuleFormController extends GetxController {
 
   void resetForm() {
     titleController.clear();
+    briefDescriptionController.clear();
     lessonPlanUrlController.clear();
     lessonPlanContentController.clear();
     orderController.clear();
@@ -144,6 +148,7 @@ class ModuleFormController extends GetxController {
   @override
   void onClose() {
     titleController.dispose();
+    briefDescriptionController.dispose();
     lessonPlanUrlController.dispose();
     lessonPlanContentController.dispose();
     orderController.dispose();

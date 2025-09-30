@@ -91,6 +91,26 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                               ]),
                             ),
                           ),
+                          StaggeredGridTile.fit(
+                            crossAxisCellCount: 2,
+                            child: FormBuilderTextField(
+                              name: 'brief_description',
+                              controller: controller.briefDescriptionController,
+                              decoration: AppDecoration.customInputDecoration(
+                                context,
+                                labelText: '${AppHelper.translate('brief_description').toTitleCase()}*',
+                                hintText: AppHelper.translate('enter_brief_description').toTitleCase(),
+                                prefixIcon: Icon(Remix.file_text_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                              ),
+                              style: AppDecoration.inputTextStyle(context),
+                              maxLines: 3,
+                              validator: FormBuilderValidators.compose([
+                                FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                                FormBuilderValidators.minWordsCount(50, errorText: AppHelper.translate('minimum_50_words')),
+                                FormBuilderValidators.maxWordsCount(150, errorText: AppHelper.translate('maximum_150_words')),
+                              ]),
+                            ),
+                          ),
                           if (controller.userController.userData.value?.role == 'admin') StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildTeacherField(controller)),
                           StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildRunningYearField(controller)),
                           StaggeredGridTile.fit(

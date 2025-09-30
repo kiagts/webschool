@@ -22,7 +22,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
-import 'package:flutter_fancy_tree_view2/flutter_fancy_tree_view2.dart';
+import 'package:skulhub/package/flutter_fancy_tree_view/flutter_fancy_tree_view2.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:skulhub/shared_components/backend/widget/chip_button_widget.dart';
 import '../../../../models/curriculum_entity.dart';
@@ -349,7 +349,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                               ),
                             ],
                           ),
-                          SizedBox(height: 5),
+                          SizedBox(height: kSpacing * 2),
                           controller.roots.isEmpty
                               ? Center(
                                   child: Text(
@@ -393,7 +393,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
     return TreeIndentation(
       entry: entry,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.only(bottom: 10),
         child: InkWell(
           splashColor: Colors.transparent,
           hoverColor: Colors.transparent,

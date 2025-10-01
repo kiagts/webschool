@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/features/backend/academy_management/academy_management_screen.dart';
+import 'package:skulhub/features/backend/activity/activity_detail_wrapper.dart';
 import 'package:skulhub/features/backend/classroom/views/classroom_screen.dart';
 import 'package:skulhub/features/backend/content_management/views/content_management_screen.dart';
 import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
@@ -111,13 +112,20 @@ class AppRoutes {
                           String? activityId = state.uri.queryParameters['activity'] ?? '';
                           if (activityId != '') {
                             return buildPageWithTransition(
-                              Scaffold(appBar: AppBar()),
+                              ActivityDetailWrapper(
+                                studyProgramId: state.pathParameters['programId'] ?? 'xxx',
+                                classroomId: state.pathParameters['classId'] ?? 'xxx',
+                                activityId: activityId,
+                              ),
                               state,
                             );
                           }
 
                           return buildPageWithTransition(
-                            StudyProgramDetailScreen(studyProgramId: state.pathParameters['programId'] ?? 'xxx', classroomId: state.pathParameters['classId'] ?? 'xxx'),
+                            StudyProgramDetailScreen(
+                              studyProgramId: state.pathParameters['programId'] ?? 'xxx',
+                              classroomId: state.pathParameters['classId'] ?? 'xxx',
+                            ),
                             state,
                           );
                         },

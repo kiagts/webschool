@@ -24,7 +24,11 @@ class StudyProgramDetailScreen extends StatefulWidget {
   final String studyProgramId;
   final String classroomId;
 
-  const StudyProgramDetailScreen({super.key, required this.studyProgramId, required this.classroomId});
+  const StudyProgramDetailScreen({
+    super.key,
+    required this.studyProgramId,
+    required this.classroomId,
+  });
 
   @override
   State<StudyProgramDetailScreen> createState() => _StudyProgramDetailScreenState();

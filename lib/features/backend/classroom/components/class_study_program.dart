@@ -226,6 +226,8 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> with AutomaticKee
             final user = controller.authors.firstWhereOrNull((u) => u.id == program.userId);
             final subject = controller.subjects.firstWhereOrNull((s) => s.id == program.subjectId);
             return InkWell(
+              splashColor: Colors.transparent,
+              hoverColor: Colors.transparent,
               onTap: () {
                 context.push('${AppUrl.classroom}/${widget.classroomId}/study-program/${program.id}');
 

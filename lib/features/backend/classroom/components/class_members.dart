@@ -1,9 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/features/backend/user/views/student_profile_screen.dart';
+import 'package:skulhub/features/backend/user/views/teacher_profile_screen.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
@@ -92,6 +95,13 @@ class _ClassMembersState extends State<ClassMembers> {
                       } else if (item is MemberItem) {
                         return ListTile(
                           visualDensity: VisualDensity(vertical: -3),
+                          onTap: () {
+                            if (item.user.role == 'student') {
+                              AppRoutes.pushGlobalScreen(child: StudentProfileScreen(userData: item.user));
+                            } else if (item.user.role == 'teacher') {
+                              AppRoutes.pushGlobalScreen(child: TeacherProfileScreen(userData: item.user));
+                            }
+                          },
                           leading: ImageWidget(
                             imageUrl: item.user.image,
                             borderRadius: 30,

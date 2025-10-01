@@ -20,8 +20,8 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Remix.arrow_left_s_line)),
         title: Text(
           '${AppHelper.translate('parent').toTitleCase()} ${AppHelper.translate('profile').toTitleCase()}',
           style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
@@ -37,7 +37,14 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
                 borderRadius: BorderRadius.circular(100),
                 border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
               ),
-              child: ImageWidget(imageUrl: widget.userData.image, bgColor: AppHelper.getBgImageColor(widget.userData.id), initial: AppHelper.getInitials(widget.userData.name), height: 100, width: 100, borderRadius: 100,)
+              child: ImageWidget(
+                imageUrl: widget.userData.image,
+                bgColor: AppHelper.getBgImageColor(widget.userData.id),
+                initial: AppHelper.getInitials(widget.userData.name),
+                height: 100,
+                width: 100,
+                borderRadius: 100,
+              ),
             ),
           ),
           const SizedBox(height: 20),
@@ -67,7 +74,10 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
     widthFactor: ResponsiveBuilder.isDesktop(context) ? .5 : 1,
     child: Row(
       children: [
-        Expanded(flex: 1, child: Text(field.toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 13))),
+        Expanded(
+          flex: 1,
+          child: Text(field.toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 13)),
+        ),
         Expanded(flex: 2, child: Text(': $description', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13))),
       ],
     ),

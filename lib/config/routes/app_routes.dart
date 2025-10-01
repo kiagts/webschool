@@ -15,6 +15,7 @@ import 'package:skulhub/features/backend/learning_center/views/learning_center_d
 import 'package:skulhub/features/backend/learning_center/views/learning_center_screen.dart';
 import 'package:skulhub/features/backend/learning_management/learning_management_screen.dart';
 import 'package:skulhub/features/backend/setting/views/setting_management_screen.dart';
+import 'package:skulhub/features/backend/study_program/views/study_program_detail_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/features/login_screen.dart';
 import 'package:skulhub/shared_components/error_screen.dart';
@@ -97,11 +98,31 @@ class AppRoutes {
                     ),
                   ),
                   GoRoute(
-                    path: '${AppUrl.classroom}/:id',
+                    path: '${AppUrl.classroom}/:classId',
                     pageBuilder: (context, state) => buildPageWithTransition(
                       const SizedBox.shrink(),
                       state,
                     ),
+                    routes: [
+                      GoRoute(
+                        parentNavigatorKey: rootNavigatorKey,
+                        path: 'study-program/:programId',
+                        pageBuilder: (context, state) {
+                          String? activityId = state.uri.queryParameters['activity'] ?? '';
+                          if (activityId != '') {
+                            return buildPageWithTransition(
+                              Scaffold(appBar: AppBar()),
+                              state,
+                            );
+                          }
+
+                          return buildPageWithTransition(
+                            StudyProgramDetailScreen(studyProgramId: state.pathParameters['programId'] ?? 'xxx', classroomId: state.pathParameters['classId'] ?? 'xxx'),
+                            state,
+                          );
+                        },
+                      ),
+                    ],
                   ),
                 ],
               ),

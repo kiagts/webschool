@@ -4,7 +4,9 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -224,10 +226,13 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> with AutomaticKee
             final user = controller.authors.firstWhereOrNull((u) => u.id == program.userId);
             final subject = controller.subjects.firstWhereOrNull((s) => s.id == program.subjectId);
             return InkWell(
-              onTap: () => AppRoutes.pushScreen(
-                context: context,
-                child: StudyProgramDetailScreen(studyProgramId: program.id, classroomId: widget.classroomId),
-              ),
+              onTap: () {
+                context.push('${AppUrl.classroom}/${widget.classroomId}/study-program/${program.id}');
+
+                //   AppRoutes.pushGlobalScreen(
+                //   child: StudyProgramDetailScreen(studyProgramId: program.id, classroomId: widget.classroomId),
+                // );
+              },
               child: Container(
                 decoration: BoxDecoration(
                   color: Theme.of(context).cardColor,
@@ -244,7 +249,7 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> with AutomaticKee
                       Padding(
                         padding: const EdgeInsets.only(bottom: kSpacing),
                         child: AspectRatio(
-                          aspectRatio: 16 / 7,
+                          aspectRatio: 3 / 2,
                           child: ClipRRect(
                             borderRadius: BorderRadiusGeometry.vertical(top: Radius.circular(kBorderRadius - (kSpacing / 2))),
                             child: ImageWidget(imageUrl: program.image!, height: 100),
@@ -255,7 +260,7 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> with AutomaticKee
                       Padding(
                         padding: const EdgeInsets.only(bottom: kSpacing),
                         child: AspectRatio(
-                          aspectRatio: 16 / 7,
+                          aspectRatio: 3 / 2,
                           child: ClipRRect(
                             borderRadius: BorderRadiusGeometry.vertical(top: Radius.circular(kBorderRadius - (kSpacing / 2))),
                             child: Image.asset('assets/images/raster/course_bg.webp', fit: BoxFit.cover),

@@ -1,66 +1,64 @@
 import 'package:flutter/material.dart';
 
-class CustomAlignedExpansionTile extends StatefulWidget {
-  final Widget? leading;
-  final Widget title;
-  final Widget? trailing;
+class CustomAlignedExpansionTile extends StatelessWidget {
+  final Widget Function(bool expanded)? leadingBuilder;
+  final Widget Function(bool expanded) titleBuilder;
+  final Widget Function(bool expanded)? trailingBuilder;
   final List<Widget> children;
+  final ValueNotifier<bool> isExpanded;
+  final ValueChanged<bool>? onExpansionChanged;
 
-  const CustomAlignedExpansionTile({
+  CustomAlignedExpansionTile({
     super.key,
-    this.leading,
-    required this.title,
-    this.trailing,
+    this.leadingBuilder,
+    required this.titleBuilder,
+    this.trailingBuilder,
     required this.children,
-  });
-
-  @override
-  State<CustomAlignedExpansionTile> createState() => _CustomAlignedExpansionTileState();
-}
-
-class _CustomAlignedExpansionTileState extends State<CustomAlignedExpansionTile> {
-  bool _isExpanded = false;
+    ValueNotifier<bool>? isExpanded,
+    this.onExpansionChanged,
+  }) : isExpanded = isExpanded ?? ValueNotifier<bool>(true); // default true
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
-        // Set to null to fully customize the header
-        trailing: const SizedBox(),
-        iconColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-        collapsedIconColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-        tilePadding: EdgeInsets.zero, // Remove default padding
-        childrenPadding: EdgeInsets.only(left: 25),
-        title: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Use the dynamic leading widget if provided
-            if (widget.leading != null) ...[
-              widget.leading!,
-              const SizedBox(width: 10),
-            ],
-            // Use the dynamic title widget
-            Expanded(
-              child: widget.title,
+    return ValueListenableBuilder<bool>(
+      valueListenable: isExpanded,
+      builder: (context, expanded, _) {
+        return Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            key: PageStorageKey(isExpanded),
+            initiallyExpanded: expanded,
+            onExpansionChanged: (bool value) {
+              isExpanded.value = value; // update notifier
+              onExpansionChanged?.call(value); // external callback
+            },
+            //trailing: const SizedBox.shrink(), // we override with builder below
+            showTrailingIcon: false,
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(left: 28),
+            iconColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+            collapsedIconColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+            title: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (leadingBuilder != null) ...[
+                  leadingBuilder!(expanded),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(child: titleBuilder(expanded)),
+                const SizedBox(width: 10),
+                if (trailingBuilder != null) ...[
+                  trailingBuilder!(expanded),
+                ] else ...[
+                  Icon(expanded ? Icons.expand_less : Icons.expand_more, size: 20),
+                ],
+              ],
             ),
-            const SizedBox(width: 10),
-            // Use the dynamic trailing widget if provided
-            if (widget.trailing != null) ...[
-              widget.trailing!,
-            ] else ...[
-              // Or use a default trailing icon if none is provided
-              Icon(_isExpanded ? Icons.expand_less : Icons.expand_more),
-            ],
-          ],
-        ),
-        children: widget.children,
-        onExpansionChanged: (bool value) {
-          setState(() {
-            _isExpanded = value;
-          });
-        },
-      ),
+
+            children: children,
+          ),
+        );
+      },
     );
   }
 }

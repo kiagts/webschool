@@ -6,6 +6,7 @@ import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/package/flutter_fancy_tree_view/flutter_fancy_tree_view2.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import '../../../../models/curriculum_entity.dart';
@@ -19,13 +20,24 @@ class StudyProgramDetailController extends GetxController {
   final RxBool firstLoading = true.obs;
   final RxBool fetchingEntities = false.obs;
   final studyProgram = Rxn<StudyProgram>();
-  final subject = Rxn<SubjectModel>();
-  final author = Rxn<UserModel>();
+  final subject = Rxn<SubjectModel>(); // Add subject
+  final author = Rxn<UserModel>(); // Add subject
+
   final RxList<CurriculumEntity> roots = <CurriculumEntity>[].obs;
+  late final TreeController<CurriculumEntity> treeController;
   final RxString studyProgramName = 'Study Program'.obs;
   final RxList<Map<String, dynamic>> classes = <Map<String, dynamic>>[].obs;
 
-  StudyProgramDetailController({required this.studyProgramId, required this.classroomId});
+  // Map to store expansion state of nodes
+  final Map<String, bool> _expansionState = {};
+
+  StudyProgramDetailController({required this.studyProgramId, required this.classroomId}) {
+    treeController = TreeController<CurriculumEntity>(
+      roots: roots,
+      childrenProvider: (CurriculumEntity node) => node.children,
+      parentProvider: (CurriculumEntity node) => node.parent,
+    );
+  }
 
   @override
   void onInit() {
@@ -37,6 +49,45 @@ class StudyProgramDetailController extends GetxController {
     });
   }
 
+  @override
+  void onClose() {
+    treeController.dispose();
+    super.onClose();
+  }
+
+  // Save the current expansion state of all nodes
+  void _saveExpansionState() {
+    _expansionState.clear();
+    void traverse(CurriculumEntity node) {
+      _expansionState[node.id] = treeController.getExpansionState(node);
+      for (var child in node.children) {
+        traverse(child);
+      }
+    }
+
+    for (var root in roots) {
+      traverse(root);
+    }
+  }
+
+  // Restore the expansion state of all nodes, defaulting to expanded if no prior state
+  void _restoreExpansionState() {
+    void traverse(CurriculumEntity node) {
+      if (!_expansionState.containsKey(node.id) || _expansionState[node.id]!) {
+        treeController.expand(node);
+      } else {
+        treeController.collapse(node);
+      }
+      for (var child in node.children) {
+        traverse(child);
+      }
+    }
+
+    for (var root in roots) {
+      traverse(root);
+    }
+  }
+
   Future<void> loadStudyProgram() async {
     try {
       final doc = await firestoreRefs.studyProgramRef.doc(studyProgramId).get();
@@ -45,6 +96,7 @@ class StudyProgramDetailController extends GetxController {
         studyProgram.value = studyProgramData;
         studyProgramName.value = studyProgramData.name.isNotEmpty ? studyProgramData.name : 'Study Program';
 
+        // Fetch subject using subjectId from StudyProgram
         if (studyProgramData.subjectId.isNotEmpty) {
           final subjectData = await FirebaseService.getItemById(
             collectionRef: firestoreRefs.subjectRef,
@@ -86,10 +138,11 @@ class StudyProgramDetailController extends GetxController {
 
   Future<void> loadEntities() async {
     try {
+      _saveExpansionState();
       fetchingEntities.value = true;
-      final moduleSnapshot = await firestoreRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).where('assignedClassIds', arrayContains: classroomId).get();
-      final unitSnapshot = await firestoreRefs.learningUnitRef.where('studyProgramId', isEqualTo: studyProgramId).where('assignedClassIds', arrayContains: classroomId).get();
-      final activitySnapshot = await firestoreRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).where('assignedClassIds', arrayContains: classroomId).get();
+      final moduleSnapshot = await firestoreRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).get();
+      final unitSnapshot = await firestoreRefs.learningUnitRef.where('studyProgramId', isEqualTo: studyProgramId).get();
+      final activitySnapshot = await firestoreRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).get();
 
       final List<CurriculumEntity> modules = moduleSnapshot.docs.map((doc) {
         final module = Module.fromFirestore(doc);
@@ -136,6 +189,7 @@ class StudyProgramDetailController extends GetxController {
       fetchingEntities.value = false;
       firstLoading.value = false;
       roots.refresh();
+      _restoreExpansionState();
     }
   }
 
@@ -193,6 +247,8 @@ class StudyProgramDetailController extends GetxController {
     roots.addAll(unassignedUnits);
     roots.addAll(unassignedActivities);
 
+    treeController.expandAll();
+    treeController.rebuild();
     debugPrint('Hierarchy built: ${roots.length} top-level nodes');
   }
 }

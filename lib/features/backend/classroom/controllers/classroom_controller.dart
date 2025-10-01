@@ -40,7 +40,7 @@ class ClassroomController extends GetxController {
 
       // Check for classId in the URL path parameters
       final state = GoRouterState.of(context);
-      final classId = state.pathParameters['id'];
+      final classId = state.pathParameters['classId'];
       if (classId != null) {
         final selected = classrooms.firstWhereOrNull((classroom) => classroom.id == classId);
         if (selected != null) {

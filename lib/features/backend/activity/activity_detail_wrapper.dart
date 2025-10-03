@@ -1,4 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:get/Get.dart';
+import 'package:skulhub/features/backend/activity/assignment_grader/views/assignment_grader_detail_screen.dart';
+import 'package:skulhub/features/backend/activity/reading_material/views/reading_material_detail_screen.dart';
+import 'package:skulhub/features/backend/activity/text_lesson/views/text_lesson_detail_screen.dart';
+import 'package:skulhub/models/activity/activity.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/services/firebase_service.dart';
+
+import 'lesson_plan/views/lesson_plan_detail_screen.dart';
+import 'youtube_video/views/youtube_video_detail_screen.dart';
 
 class ActivityDetailWrapper extends StatefulWidget {
   final String studyProgramId;
@@ -16,11 +29,58 @@ class ActivityDetailWrapper extends StatefulWidget {
 }
 
 class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> {
+  final activity = Rxn<Activity>();
+  final firstLoading = RxBool(true);
+
+  fetchActivity() async {
+    activity.value = await FirebaseService.getItemById<Activity>(
+      collectionRef: Get.find<FirestoreReferences>().activityRef,
+      id: widget.activityId,
+      fromFirestore: (doc) => Activity.fromFirebase(doc),
+    );
+    firstLoading.value = false;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    fetchActivity();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(),
-      body: Center(child: Text(widget.activityId)),
+    return Obx(
+      () => firstLoading.value
+          ? Scaffold(
+              backgroundColor: Theme.of(context).cardColor,
+              body: LoadingAnimationWidget(),
+            )
+          : (activity.value == null ? Scaffold(body: emptyData()) : buildActivity()),
     );
+  }
+
+  Widget emptyData() => Center(
+    child: Text(AppHelper.translate('data_not_exist').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium),
+  );
+
+  Widget buildActivity() {
+    switch (activity.value!.type) {
+      case ActivityType.textLesson:
+        return TextLessonDetailScreen(activity: activity.value!);
+      case ActivityType.lessonPlan:
+        return LessonPlanDetailScreen(activity: activity.value!);
+      case ActivityType.readingMaterial:
+        return ReadingMaterialDetailScreen(activity: activity.value!);
+      case ActivityType.youtubeVideo:
+        return YoutubeVideoDetailScreen(activity: activity.value!);
+      case ActivityType.assignmentGrader:
+        return AssignmentGraderDetailScreen(
+          activity: activity.value!,
+          classroomId: widget.classroomId,
+          programId: widget.studyProgramId,
+        );
+      default:
+        return SizedBox();
+    }
   }
 }

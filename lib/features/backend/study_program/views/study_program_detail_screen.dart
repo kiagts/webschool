@@ -314,7 +314,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
           indent: 16,
           color: Theme.of(context).colorScheme.outline.withOpacity(0.3),
           thickness: 1,
-          origin: 0.5,
+          origin: 0.3,
           connectBranches: true,
           strokeCap: StrokeCap.round,
         ),
@@ -499,9 +499,9 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
       case NodeLevel.level1:
       case NodeLevel.level2:
         return Icon(
-          entry.isExpanded ? Icons.arrow_drop_down : Icons.arrow_right,
-          size: 18,
-          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+          entry.isExpanded ? EvaIcons.folderOutline : EvaIcons.folder,
+          size: 22,
+          color: Theme.of(context).colorScheme.onSurface,
         );
       case NodeLevel.level3:
         return Padding(
@@ -563,7 +563,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
       icon,
       semanticsLabel: category,
       height: 20,
-      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+      color: Theme.of(context).colorScheme.onSurface,
     );
   }
 

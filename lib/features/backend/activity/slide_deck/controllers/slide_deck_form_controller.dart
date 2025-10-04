@@ -37,6 +37,7 @@ class SlideDeckFormController extends GetxController {
 
   final formKey = GlobalKey<FormBuilderState>();
   final titleController = TextEditingController();
+  final briefDescriptionController = TextEditingController();
   final selectedModule = Rxn<Module>();
   final selectedLearningUnit = Rxn<LearningUnit>();
   final selectedClassIds = RxList<String>();
@@ -224,6 +225,7 @@ class SlideDeckFormController extends GetxController {
           selectedClassIds.addAll(localActivity.value!.assignedClassIds ?? []);
         }
         titleController.text = localActivity.value!.title;
+        briefDescriptionController.text = localActivity.value!.briefDescription ?? '';
         topicController.text = localActivity.value!.slideDeckTopic ?? '';
         noteController.text = localActivity.value!.lessonNote ?? '';
         additionalInstructionsController.text = localActivity.value!.slideDeckInstructions ?? '';
@@ -731,6 +733,7 @@ Return a JSON object with a "count" field (integer, the number of slides) and a 
         moduleId: selectedModule.value!.id,
         unitId: selectedLearningUnit.value!.id,
         title: titleController.text,
+        briefDescription: briefDescriptionController.text,
         order: localActivity.value?.order ?? 0,
         lockSettingsByClass: {},
         assignedClassIds: validClassIds,

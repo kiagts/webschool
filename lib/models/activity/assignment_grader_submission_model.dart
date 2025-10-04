@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AssignmentGraderSubmissionModel {
   final String id;
+  final String classroomId;
   final String assignmentId;
   final String userId;
   final String? userName;
@@ -12,6 +13,7 @@ class AssignmentGraderSubmissionModel {
 
   AssignmentGraderSubmissionModel({
     required this.id,
+    required this.classroomId,
     required this.assignmentId,
     required this.userId,
     this.userName,
@@ -24,7 +26,8 @@ class AssignmentGraderSubmissionModel {
   factory AssignmentGraderSubmissionModel.fromFirestore(DocumentSnapshot doc) {
     Map<String, dynamic> data = doc.exists ? doc.data() as Map<String, dynamic> : {};
     return AssignmentGraderSubmissionModel(
-      id: doc.id,
+      id: data['id'] ?? doc.id,
+      classroomId: data['classroom_id'] as String? ?? '',
       assignmentId: data['assignment_id'] as String? ?? '',
       userId: data['user_id'] as String? ?? '',
       userName: data['user_name'] as String?,
@@ -37,6 +40,8 @@ class AssignmentGraderSubmissionModel {
 
   Map<String, dynamic> toFirestore() {
     final Map<String, dynamic> jsonMap = {
+      'id': id,
+      'classroom_id': classroomId,
       'assignment_id': assignmentId,
       'user_id': userId,
       'user_name': userName,

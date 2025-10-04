@@ -89,7 +89,7 @@ class Activity {
   List? aiSearchIndex;
   String? aiDescription;
   final String? aiLanguage;
-  // Slide Deck-specific fields
+  // Assignment grader fields
   final List<RubricItem>? aiRubricItems;
   final String? aiAssignmentGraderDetails;
   final String? aiAssignmentGraderInstructions;

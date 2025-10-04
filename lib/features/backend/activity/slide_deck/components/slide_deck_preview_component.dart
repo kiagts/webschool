@@ -22,7 +22,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
   final SlideDeckFormController controller;
   final String? slideDeckId;
 
-  SlideDeckPreviewComponent({
+  const SlideDeckPreviewComponent({
     super.key,
     required this.controller,
     this.slideDeckId,

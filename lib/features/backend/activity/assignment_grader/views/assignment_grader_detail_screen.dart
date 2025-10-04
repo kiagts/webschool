@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/activity/assignment_grader/views/assignment_grader_management_screen.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/error_screen.dart';
@@ -26,9 +27,9 @@ class _AssignmentGraderDetailScreenState extends State<AssignmentGraderDetailScr
   @override
   Widget build(BuildContext context) {
     if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
-      return SizedBox();
+      return AssignmentGraderManagementScreen(activity: widget.activity, classroomId: widget.classroomId, programId: widget.programId);
     } else if (user.value?.role == 'student') {
-      return AssignmentGraderSubmissionScreen(activity: widget.activity);
+      return AssignmentGraderSubmissionScreen(activity: widget.activity, classroomId: widget.classroomId, programId: widget.programId,);
     }
     return ErrorScreen();
   }

@@ -4,14 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:get/get.dart';
-import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
-import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -25,8 +23,14 @@ import '../controllers/assignment_grader_submission_controller.dart';
 
 class AssignmentGraderSubmissionScreen extends StatefulWidget {
   final Activity activity;
-
-  const AssignmentGraderSubmissionScreen({super.key, required this.activity});
+  final String classroomId;
+  final String programId;
+  const AssignmentGraderSubmissionScreen({
+    super.key,
+    required this.activity,
+    required this.classroomId,
+    required this.programId,
+  });
 
   @override
   State<AssignmentGraderSubmissionScreen> createState() => _AssignmentGraderSubmissionScreenState();
@@ -43,7 +47,10 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
   @override
   void initState() {
     super.initState();
-    controller = Get.put(AssignmentGraderSubmissionController(activity: widget.activity), tag: widget.activity.id);
+    controller = Get.put(
+      AssignmentGraderSubmissionController(activity: widget.activity, programId: widget.programId, classroomId: widget.classroomId),
+      tag: widget.activity.id,
+    );
     // Listen to feedbackStream for typewriter effect
     controller.feedbackStream.listen((feedback) {
       if (controller.isStreaming.value) {
@@ -566,7 +573,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                                       controller: controller.submissionTextController,
                                       decoration: AppDecoration.customInputDecoration(
                                         context,
-                                        labelText: AppHelper.translate('submission').toTitleCase(),
+                                        //labelText: AppHelper.translate('submission').toTitleCase(),
                                         hintText: AppHelper.translate('enter_your_submission').toSentenceCase(),
                                       ),
                                       style: AppDecoration.inputTextStyle(context),

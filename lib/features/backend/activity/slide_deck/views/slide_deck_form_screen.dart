@@ -5,7 +5,6 @@ import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:get/get.dart';
-import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/features/backend/activity/slide_deck/components/slide_deck_preview_component.dart';
@@ -101,6 +100,20 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
                               ),
                               style: AppDecoration.inputTextStyle(context),
                               validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                            ),
+                          ),
+                          StaggeredGridTile.fit(
+                            crossAxisCellCount: 2,
+                            child: FormBuilderTextField(
+                              name: 'brief_description',
+                              controller: controller.briefDescriptionController,
+                              decoration: AppDecoration.customInputDecoration(
+                                context,
+                                labelText: AppHelper.translate('brief_description').toTitleCase(),
+                                hintText: AppHelper.translate('enter_brief_description').toSentenceCase(),
+                              ),
+                              style: AppDecoration.inputTextStyle(context),
+                              maxLines: 3,
                             ),
                           ),
                           StaggeredGridTile.fit(

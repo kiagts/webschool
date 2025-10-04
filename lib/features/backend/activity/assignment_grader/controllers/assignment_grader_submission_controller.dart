@@ -12,10 +12,17 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class AssignmentGraderSubmissionController extends GetxController {
   final Activity activity;
-  AssignmentGraderSubmissionController({required this.activity});
+  final String classroomId;
+  final String programId;
+  AssignmentGraderSubmissionController({
+    required this.activity,
+    required this.classroomId,
+    required this.programId,
+  });
 
   final UserController userController = Get.find<UserController>();
   final FirestoreReferences _firestoreRef = Get.find<FirestoreReferences>();
@@ -99,7 +106,7 @@ class AssignmentGraderSubmissionController extends GetxController {
     if (userController.userData.value == null) {
       errorMessage.value = 'Please log in to submit an assignment';
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorMessage.value)));
+        AppSnackbar.error(context, errorMessage.value);
       }
       return;
     }
@@ -107,7 +114,7 @@ class AssignmentGraderSubmissionController extends GetxController {
     if (submissionTextController.text.isEmpty && uploadedFile.value == null) {
       errorMessage.value = 'Please provide text or upload a file';
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorMessage.value)));
+        AppSnackbar.error(context, errorMessage.value);
       }
       return;
     }
@@ -119,6 +126,7 @@ class AssignmentGraderSubmissionController extends GetxController {
     try {
       final submission = AssignmentGraderSubmissionModel(
         id: ref.id,
+        classroomId: classroomId,
         assignmentId: activity.id,
         userId: userController.userData.value?.id ?? '',
         content: submissionTextController.text,
@@ -135,7 +143,7 @@ class AssignmentGraderSubmissionController extends GetxController {
     } catch (e) {
       errorMessage.value = 'Error submitting assignment: $e';
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorMessage.value)));
+        AppSnackbar.error(context, errorMessage.value);
       }
     } finally {
       isLoading.value = false;

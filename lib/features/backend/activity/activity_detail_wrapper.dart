@@ -11,6 +11,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 
 import 'lesson_plan/views/lesson_plan_detail_screen.dart';
+import 'slide_deck/views/slide_deck_detail_screen.dart';
 import 'youtube_video/views/youtube_video_detail_screen.dart';
 
 class ActivityDetailWrapper extends StatefulWidget {
@@ -73,12 +74,10 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> {
         return ReadingMaterialDetailScreen(activity: activity.value!);
       case ActivityType.youtubeVideo:
         return YoutubeVideoDetailScreen(activity: activity.value!);
+      case ActivityType.slideDeck:
+        return SlideDeckDetailScreen(activity: activity.value!);
       case ActivityType.assignmentGrader:
-        return AssignmentGraderDetailScreen(
-          activity: activity.value!,
-          classroomId: widget.classroomId,
-          programId: widget.studyProgramId,
-        );
+        return AssignmentGraderDetailScreen(activity: activity.value!, classroomId: widget.classroomId, programId: widget.studyProgramId);
       default:
         return SizedBox();
     }

@@ -200,6 +200,18 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
     validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
   );
 
+  Widget _buildBriefDescriptionField() => FormBuilderTextField(
+    name: 'brief_description',
+    controller: controller.briefDescriptionController,
+    decoration: AppDecoration.customInputDecoration(
+      context,
+      labelText: AppHelper.translate('brief_description').toTitleCase(),
+      hintText: AppHelper.translate('enter_brief_description').toSentenceCase(),
+    ),
+    style: AppDecoration.inputTextStyle(context),
+    maxLines: 3,
+  );
+
   Widget _buildRubricItemsField() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -396,6 +408,7 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
                               validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
                             ),
                           ),
+                          StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildBriefDescriptionField()),
                           StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildAssignmentDetailsField()),
                           StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildGradingInstructionsField()),
                           StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildRubricItemsField()),

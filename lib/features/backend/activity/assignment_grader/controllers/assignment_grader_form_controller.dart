@@ -26,6 +26,7 @@ class AssignmentGraderFormController extends GetxController {
   final titleController = TextEditingController();
   final assignmentDetailsController = TextEditingController();
   final gradingInstructionsController = TextEditingController();
+  final briefDescriptionController = TextEditingController();
   final rubricItems = RxList<RubricItem>();
   final rubricContentControllers = RxList<TextEditingController>();
   final rubricDescriptionControllers = RxList<TextEditingController>();
@@ -239,6 +240,7 @@ class AssignmentGraderFormController extends GetxController {
         titleController.text = activity!.title;
         assignmentDetailsController.text = activity!.aiAssignmentGraderDetails ?? '';
         gradingInstructionsController.text = activity!.aiAssignmentGraderInstructions ?? '';
+        briefDescriptionController.text = activity!.briefDescription ?? '';
         outputLanguage.value = activity!.aiLanguage ?? 'en';
 
         if (activity!.aiRubricItems != null && activity!.aiRubricItems!.isNotEmpty) {
@@ -372,7 +374,7 @@ class AssignmentGraderFormController extends GetxController {
           )
           .toList();
 
-      final aiDescription = await generateAIDescription();
+      //final aiDescription = await generateAIDescription() ?? '';
 
       final activityData = Activity(
         id: activity?.id ?? dbRefs.activityRef.doc().id,
@@ -395,7 +397,7 @@ class AssignmentGraderFormController extends GetxController {
         aiRubricItems: rubricItems.isNotEmpty ? rubricItems.toList() : null,
         aiLanguage: outputLanguage.value,
         aiAllowAssignmentGraderSubmission: true,
-        aiDescription: aiDescription,
+        briefDescription: briefDescriptionController.text,
       );
       await dbRefs.activityRef.doc(activityData.id).set(activityData.toFirebase(), SetOptions(merge: true));
       AppSnackbar.success(context, AppHelper.translate('assignment_grader_saved').toSentenceCase());

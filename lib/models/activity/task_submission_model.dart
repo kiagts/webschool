@@ -107,9 +107,9 @@ class SubmissionLog {
 // Updated TaskSubmission class
 class TaskSubmission {
   String? id;
-  String? classroomId;
-  String? activityId;
-  String? studyProgramId;
+  final String classroomId; // Made non-nullable
+  final String activityId; // Made non-nullable
+  final String programId; // Made non-nullable
   List<String>? studentIds;
   String? submittedBy;
   List<SubmissionData>? submissionData;
@@ -124,12 +124,14 @@ class TaskSubmission {
   String? feedback;
   List<Map<String, dynamic>>? rubrics;
   String? runningYear;
+  String? groupId; // New field for group ID
+  bool? isGroupTask; // New field to indicate group task
 
   TaskSubmission({
     this.id,
-    this.classroomId,
-    this.activityId,
-    this.studyProgramId,
+    required this.classroomId,
+    required this.activityId,
+    required this.programId,
     this.studentIds,
     this.submittedBy,
     this.submissionData,
@@ -144,6 +146,8 @@ class TaskSubmission {
     this.feedback,
     this.rubrics,
     this.runningYear,
+    this.groupId,
+    this.isGroupTask,
   });
 
   factory TaskSubmission.fromFirestore(DocumentSnapshot doc) {
@@ -152,7 +156,7 @@ class TaskSubmission {
       id: doc.id,
       classroomId: data['classroomId'] as String? ?? '',
       activityId: data['activityId'] as String? ?? '',
-      studyProgramId: data['studyProgramId'] as String? ?? '',
+      programId: data['studyProgramId'] as String? ?? '',
       studentIds: data['studentIds'] is List ? List<String>.from(data['studentIds'].map((e) => e as String? ?? '')) : null,
       submittedBy: data['submittedBy'] as String? ?? '',
       submissionData: data['submissionData'] is List ? List<SubmissionData>.from(data['submissionData'].map((e) => SubmissionData.fromMap(e as Map<String, dynamic>))) : null,
@@ -167,6 +171,8 @@ class TaskSubmission {
       feedback: data['feedback'] as String?,
       rubrics: data['rubrics'] is List ? List<Map<String, dynamic>>.from(data['rubrics'].map((e) => Map<String, dynamic>.from(e as Map))) : null,
       runningYear: data['runningYear'] as String? ?? '',
+      groupId: data['groupId'] as String?,
+      isGroupTask: data['isGroupTask'] as bool?,
     );
   }
 
@@ -174,7 +180,7 @@ class TaskSubmission {
     final Map<String, dynamic> jsonMap = {
       'classroomId': classroomId,
       'activityId': activityId,
-      'studyProgramId': studyProgramId,
+      'studyProgramId': programId,
       'studentIds': studentIds,
       'submittedBy': submittedBy,
       'submissionData': submissionData?.map((e) => e.toMap()).toList(),
@@ -189,6 +195,8 @@ class TaskSubmission {
       'feedback': feedback,
       'rubrics': rubrics,
       'runningYear': runningYear,
+      'groupId': groupId,
+      'isGroupTask': isGroupTask,
     };
     jsonMap.removeWhere((key, value) => value == null);
     return jsonMap;
@@ -198,7 +206,7 @@ class TaskSubmission {
     String? id,
     String? classroomId,
     String? activityId,
-    String? studyProgramId,
+    String? programId,
     List<String>? studentIds,
     String? submittedBy,
     List<SubmissionData>? submissionData,
@@ -213,12 +221,14 @@ class TaskSubmission {
     String? feedback,
     List<Map<String, dynamic>>? rubrics,
     String? runningYear,
+    String? groupId,
+    bool? isGroupTask,
   }) {
     return TaskSubmission(
       id: id ?? this.id,
       classroomId: classroomId ?? this.classroomId,
       activityId: activityId ?? this.activityId,
-      studyProgramId: studyProgramId ?? this.studyProgramId,
+      programId: programId ?? this.programId,
       studentIds: studentIds ?? this.studentIds,
       submittedBy: submittedBy ?? this.submittedBy,
       submissionData: submissionData ?? this.submissionData,
@@ -233,6 +243,8 @@ class TaskSubmission {
       feedback: feedback ?? this.feedback,
       rubrics: rubrics ?? this.rubrics,
       runningYear: runningYear ?? this.runningYear,
+      groupId: groupId ?? this.groupId,
+      isGroupTask: isGroupTask ?? this.isGroupTask,
     );
   }
 }

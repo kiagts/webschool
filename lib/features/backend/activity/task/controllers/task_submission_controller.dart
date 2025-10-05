@@ -112,13 +112,23 @@ class TaskSubmissionController extends GetxController {
     try {
       final now = Timestamp.now();
       final isGroupTask = activity.taskIsGroupTask?[classroomId] ?? false;
-      final group = isGroupTask ? (activity.taskGroups?[classroomId])?.firstWhereOrNull((g) => g.leaderId == user.id || g.memberIds.contains(user.id)) : null;
+      final group = isGroupTask
+          ? (activity.taskGroups?[classroomId])?.firstWhereOrNull(
+              (g) => g.leaderId == user.id || g.memberIds.contains(user.id),
+            )
+          : null;
+
+      // Generate groupId as the index of the group in taskGroups (or use group.id if available)
+      String? groupId;
+      if (isGroupTask && group != null) {
+        groupId = group.groupId; // Assuming no explicit group.id field
+      }
 
       final submission = TaskSubmission(
         id: existingSubmission?.id ?? firestoreRef.taskSubmissionsRef.doc().id,
         classroomId: classroomId,
         activityId: activity.id,
-        studyProgramId: programId,
+        programId: programId,
         studentIds: isGroupTask ? group?.memberIds ?? [] : [user.id ?? ''],
         submittedBy: user.id,
         submissionData: submissionData,
@@ -136,6 +146,8 @@ class TaskSubmissionController extends GetxController {
         editedAt: now,
         status: 'pending',
         runningYear: settingController.schoolSetting.value?.runningYear,
+        groupId: groupId,
+        isGroupTask: isGroupTask,
       );
 
       await firestoreRef.taskSubmissionsRef.doc(submission.id).set(submission.toFirestore());

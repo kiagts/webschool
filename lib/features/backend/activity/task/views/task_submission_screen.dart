@@ -622,6 +622,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                           CustomTextArea(
                             contents: submissionContent,
                             isEditing: isEditing,
+
                             onSaveContent: (content) async {
                               //submissionContent.add(content);
                             },

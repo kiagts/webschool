@@ -17,6 +17,7 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../controllers/task_management_controller.dart';
+import 'task_review_screen.dart';
 
 class TaskManagementScreen extends StatefulWidget {
   final Activity activity;
@@ -90,6 +91,26 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _navigateToReviewScreen(TaskSubmission submission) {
+    AppRoutes.pushScreen(
+      context: context,
+      child: TaskReviewScreen(
+        activity: widget.activity,
+        classroomId: widget.classroomId,
+        programId: widget.programId,
+        submission: submission,
+        onSubmissionUpdated: (updatedSubmission) {
+          // Update the submission in the controller's list
+          final index = controller.submissions.indexWhere((s) => s.id == updatedSubmission.id);
+          if (index != -1) {
+            controller.submissions[index] = updatedSubmission;
+            controller.submissions.refresh();
+          }
+        },
       ),
     );
   }
@@ -542,7 +563,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                             itemCount: widget.activity.taskGroups![widget.classroomId]!.length,
                             itemBuilder: (context, index) {
                               final group = widget.activity.taskGroups![widget.classroomId]![index];
-                              final submission = controller.submissions.firstWhereOrNull((e) => e.submittedBy == group.leaderId);
+                              final submission = controller.submissions.firstWhereOrNull((e) => e.groupId == group.groupId);
                               return Container(
                                 padding: const EdgeInsets.all(kSpacing),
                                 margin: const EdgeInsets.only(bottom: kSpacing),
@@ -630,11 +651,27 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                                       color: Theme.of(context).cardColor,
                                                       constraints: const BoxConstraints(minWidth: 180, maxWidth: 220),
                                                       onSelected: (value) {
-                                                        if (value == 'delete') {
+                                                        if (value == 'review') {
+                                                          _navigateToReviewScreen(submission);
+                                                        } else if (value == 'delete') {
                                                           _showDeleteSubmissionDialog(submission);
                                                         }
                                                       },
                                                       itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                                                        PopupMenuItem<String>(
+                                                          value: 'review',
+                                                          enabled: controller.isTeacherOrAdmin(),
+                                                          child: Row(
+                                                            children: [
+                                                              const Icon(EvaIcons.editOutline, size: 18),
+                                                              const SizedBox(width: 8),
+                                                              Text(
+                                                                AppHelper.translate('review').toTitleCase(),
+                                                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
                                                         PopupMenuItem<String>(
                                                           value: 'delete',
                                                           enabled: controller.isTeacherOrAdmin(),
@@ -667,7 +704,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                             itemCount: controller.students.length,
                             itemBuilder: (context, index) {
                               final student = controller.students[index];
-                              final submission = controller.submissions.firstWhereOrNull((e) => e.submittedBy == student.id);
+                              final submission = controller.submissions.firstWhereOrNull((e) => (e.studentIds ?? []).contains(student.id));
                               return Container(
                                 padding: const EdgeInsets.all(kSpacing),
                                 margin: const EdgeInsets.only(bottom: kSpacing),
@@ -723,11 +760,27 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                                   color: Theme.of(context).cardColor,
                                                   constraints: const BoxConstraints(minWidth: 180, maxWidth: 220),
                                                   onSelected: (value) {
-                                                    if (value == 'delete') {
+                                                    if (value == 'review') {
+                                                      _navigateToReviewScreen(submission);
+                                                    } else if (value == 'delete') {
                                                       _showDeleteSubmissionDialog(submission);
                                                     }
                                                   },
                                                   itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                                                    PopupMenuItem<String>(
+                                                      value: 'review',
+                                                      enabled: controller.isTeacherOrAdmin(),
+                                                      child: Row(
+                                                        children: [
+                                                          const Icon(EvaIcons.editOutline, size: 18),
+                                                          const SizedBox(width: 8),
+                                                          Text(
+                                                            AppHelper.translate('review').toTitleCase(),
+                                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
                                                     PopupMenuItem<String>(
                                                       value: 'delete',
                                                       enabled: controller.isTeacherOrAdmin(),
@@ -779,6 +832,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                         ),
                       ),
                     ],
+                    const SizedBox(height: kSpacing * 2),
                   ],
                 ),
               ),

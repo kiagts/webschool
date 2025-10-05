@@ -633,7 +633,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                                         maxLines: 2,
                                                         overflow: TextOverflow.ellipsis,
                                                       ),
-                                                      if (submission != null)
+                                                      if (submission != null && submission.status != 'pending')
                                                         Text(
                                                           _getSubmissionScoreText(submission),
                                                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -722,6 +722,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                   border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
                                 ),
                                 child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     ImageWidget(
                                       width: 40,
@@ -744,13 +745,13 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                             ),
                                           ),
                                           Text(
-                                            submission?.status ?? AppHelper.translate('not_submit_yet').toSentenceCase(),
+                                            (submission?.status ?? AppHelper.translate('not_submit_yet')).toSentenceCase(),
                                             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                               fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
                                               fontWeight: FontWeight.w400,
                                             ),
                                           ),
-                                          if (submission != null)
+                                          if (submission != null && submission.status != 'pending')
                                             Text(
                                               _getSubmissionScoreText(submission),
                                               style: Theme.of(context).textTheme.bodyMedium?.copyWith(

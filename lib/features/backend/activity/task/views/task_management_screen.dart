@@ -373,7 +373,6 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                         ),
                       ),
                       const SizedBox(height: kSpacing / 2),
-
                       Container(
                         decoration: BoxDecoration(
                           border: Border.all(

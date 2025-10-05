@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/global_controller.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/learning_center/controllers/learning_center_controller.dart';
+import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/upgrade_premium_card.dart';
 import 'sidebar_header.dart';
 
@@ -16,6 +18,7 @@ class Sidebar extends StatelessWidget {
   Sidebar({super.key, required this.currentLocation, this.insideDrawer = false});
 
   final SidebarController c = Get.put(SidebarController());
+  Rxn<UserModel> user = Get.find<UserController>().userData;
 
   // Moved navItems to class level for accessibility
   final List<_NavItemData> navItems = [
@@ -52,12 +55,14 @@ class Sidebar extends StatelessWidget {
     ),
   ];
 
-  final List<_NavItemData> adminItems = [
+  List<_NavItemData> get adminItems => [
     _NavItemData(activeIcon: EvaIcons.archive, icon: EvaIcons.archiveOutline, label: "Learning Management", route: AppUrl.learningManagement),
-    _NavItemData(activeIcon: EvaIcons.briefcase, icon: EvaIcons.briefcaseOutline, label: "Academy Management", route: AppUrl.academyManagement),
-    _NavItemData(activeIcon: EvaIcons.layers, icon: EvaIcons.layersOutline, label: "Content Management", route: AppUrl.contentManagement),
-    _NavItemData(activeIcon: EvaIcons.browser, icon: EvaIcons.browserOutline, label: "Fronted Management", route: AppUrl.frontedSetting),
-    _NavItemData(activeIcon: EvaIcons.settings, icon: EvaIcons.settingsOutline, label: "School Setting", route: AppUrl.setting),
+    if (user.value?.role == 'admin') ...[
+      _NavItemData(activeIcon: EvaIcons.briefcase, icon: EvaIcons.briefcaseOutline, label: "Academy Management", route: AppUrl.academyManagement),
+      _NavItemData(activeIcon: EvaIcons.layers, icon: EvaIcons.layersOutline, label: "Content Management", route: AppUrl.contentManagement),
+      _NavItemData(activeIcon: EvaIcons.browser, icon: EvaIcons.browserOutline, label: "Fronted Management", route: AppUrl.frontedSetting),
+      _NavItemData(activeIcon: EvaIcons.settings, icon: EvaIcons.settingsOutline, label: "School Setting", route: AppUrl.setting),
+    ],
   ];
 
   @override
@@ -71,19 +76,24 @@ class Sidebar extends StatelessWidget {
       height: double.infinity,
       child: SingleChildScrollView(
         padding: EdgeInsets.zero,
-        child: Column(
-          children: [
-            Padding(padding: const EdgeInsets.all(kSpacing), child: SidebarHeader()),
-            Divider(thickness: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-            _buildNavItems(),
-            Divider(thickness: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-            _buildAdminMenu(context),
-            const SizedBox(height: kSpacing * 2),
-            UpgradePremiumCard(
-              backgroundColor: Theme.of(context).canvasColor.withOpacity(.4),
-              onPressed: () {},
-            ),
-          ],
+        child: Obx(
+          () => Column(
+            children: [
+              Padding(padding: const EdgeInsets.all(kSpacing), child: SidebarHeader()),
+              Divider(thickness: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+              _buildNavItems(),
+              if (user.value?.role == 'admin' || user.value?.role == 'teacher') ...[
+                Divider(thickness: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+                _buildAdminMenu(context),
+              ],
+
+              const SizedBox(height: kSpacing * 2),
+              UpgradePremiumCard(
+                backgroundColor: Theme.of(context).canvasColor.withOpacity(.4),
+                onPressed: () {},
+              ),
+            ],
+          ),
         ),
       ),
     );

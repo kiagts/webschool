@@ -50,8 +50,20 @@ class TaskSubmissionController extends GetxController {
   Future<void> loadGroupStudents() async {
     try {
       isLoading.value = true;
+      final user = userController.userData.value;
+      if (user == null) {
+        errorMessage.value = 'User not authenticated';
+        return;
+      }
       final groupAssignments = activity.taskGroups?[classroomId] ?? [];
-      final studentIds = groupAssignments.expand((group) => [group.leaderId, ...group.memberIds]).toSet().toList();
+      final userGroup = groupAssignments.firstWhereOrNull(
+        (group) => group.leaderId == user.id || group.memberIds.contains(user.id),
+      );
+      if (userGroup == null) {
+        isStudentLoaded.value = true;
+        return;
+      }
+      final studentIds = {userGroup.leaderId, ...userGroup.memberIds}.toList();
       students.assignAll(await UserService.getUserByListId(studentIds));
       students.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
       isStudentLoaded.value = true;

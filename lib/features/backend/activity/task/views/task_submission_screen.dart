@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -11,11 +12,13 @@ import 'package:skulhub/models/activity/task_submission_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_content_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_text_area.dart';
+import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 import '../controllers/task_submission_controller.dart';
 
 class TaskSubmissionScreen extends StatefulWidget {
@@ -160,6 +163,27 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
     isEditing.value = true;
     editingSubmission = submission;
     submissionContent.assignAll(submission.submissionData?.map((data) => data.toMap()) ?? []);
+  }
+
+  void _downloadAttachment() async {
+    if (widget.activity.attachment != null && widget.activity.attachment!.isNotEmpty) {
+      try {
+        await FileSaver.instance.saveFile(
+          name: "task_attachment_${widget.activity.title}",
+          link: LinkDetails(link: widget.activity.attachment!),
+          fileExtension: 'pdf',
+          includeExtension: true,
+          mimeType: MimeType.other,
+        );
+        if (context.mounted) {
+          AppSnackbar.success(context, 'Attachment downloaded successfully');
+        }
+      } catch (e) {
+        if (context.mounted) {
+          AppSnackbar.error(context, 'Error downloading attachment: $e');
+        }
+      }
+    }
   }
 
   @override
@@ -382,6 +406,168 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                       ],
                     ),
                   ),
+                  if (widget.activity.attachment != null && widget.activity.attachment!.isNotEmpty) ...[
+                    SizedBox(height: kSpacing),
+                    DynamicButton(
+                      onTap: _downloadAttachment,
+                      builder: (isHovered) => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(EvaIcons.download, size: 18, color: Colors.white),
+                          const SizedBox(width: 8),
+                          Text(
+                            AppHelper.translate('download_attachment').toTitleCase(),
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                      backgroundColor: Theme.of(context).primaryColor,
+                      hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                    ),
+                  ],
+                  SizedBox(height: kSpacing * 2),
+                  Text(
+                    AppHelper.translate('instruction').toTitleCase(),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Container(
+                    padding: EdgeInsets.all(kSpacing),
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+                      ),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: (widget.activity.taskContent ?? []).map((content) {
+                        return CustomContentWidget(data: content);
+                      }).toList(),
+                    ),
+                  ),
+                  if ((widget.activity.taskRubric ?? []).isNotEmpty) ...[
+                    const SizedBox(height: kSpacing * 2),
+                    Text(
+                      AppHelper.translate('rubric').toTitleCase(),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: kSpacing / 2),
+                    Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+                          width: 1,
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+                                ),
+                              ),
+                            ),
+                            child: IntrinsicHeight(
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    flex: 3,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                      child: Text(
+                                        AppHelper.translate('description').toTitleCase(),
+                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: ResponsiveBuilder.isDesktop(context) ? 15 : 13,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  VerticalDivider(
+                                    width: 1,
+                                    thickness: 1,
+                                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+                                  ),
+                                  SizedBox(
+                                    width: 100,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                      child: Text(
+                                        AppHelper.translate('score').toTitleCase(),
+                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: ResponsiveBuilder.isDesktop(context) ? 15 : 13,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          ...widget.activity.taskRubric!.map((item) {
+                            return Container(
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+                                  ),
+                                ),
+                              ),
+                              child: IntrinsicHeight(
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      flex: 3,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                        child: Text(
+                                          item['description'] ?? '',
+                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                            fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    VerticalDivider(
+                                      width: 1,
+                                      thickness: 1,
+                                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+                                    ),
+                                    SizedBox(
+                                      width: 100,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                        child: Text(
+                                          item['score'].toString(),
+                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                            fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
+                                          ),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (controller.isGroupTask()) ...[
                     SizedBox(height: kSpacing * 2),
                     Text(
@@ -406,7 +592,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                             ),
                     ),
                   ],
-                  SizedBox(height: kSpacing * 2),
+                  SizedBox(height: kSpacing * 4),
                   Text(
                     AppHelper.translate('your_submission').toTitleCase(),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -416,7 +602,8 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                   ),
                   SizedBox(height: kSpacing),
                   Obx(() {
-                    if (controller.isGroupTask() && !_canSubmit() && _getStudentSubmission() == null) {
+                    final submission = _getStudentSubmission();
+                    if (controller.isGroupTask() && !_canSubmit() && submission == null) {
                       final group = _getStudentGroup();
                       final leaderName = _getStudent(group?.leaderId ?? '')?.name ?? 'Unknown';
                       return Text(
@@ -431,7 +618,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (_canSubmit())
+                        if (_canSubmit() && (submission == null || isEditing.value))
                           CustomTextArea(
                             contents: submissionContent,
                             isEditing: isEditing,
@@ -457,7 +644,6 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                               editingSubmission = null;
                             },
                             hintText: 'Enter your submission here...',
-                            //enableYoutube: true,
                             enableImageButtons: true,
                             enableAudio: false,
                           ),
@@ -466,6 +652,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                       ],
                     );
                   }),
+                  SizedBox(height: kSpacing * 2),
                 ],
               ),
             ),
@@ -489,6 +676,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
     }
 
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(kSpacing),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(5),
@@ -558,6 +746,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
     }
 
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(kSpacing),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(5),
@@ -566,25 +755,27 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Submission Content:',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
-              fontWeight: FontWeight.w600,
+          if (!isEditing.value) ...[
+            Text(
+              AppHelper.translate('submission_content').toTitleCase(),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 16,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-          ...submission.submissionData?.map(
-                (data) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: kSpacing / 2),
-                  child: CustomContentWidget(data: data.toMap(), fontSize: 13),
-                ),
-              ) ??
-              [],
+            ...submission.submissionData?.map(
+                  (data) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: kSpacing / 2),
+                    child: CustomContentWidget(data: data.toMap(), fontSize: 13),
+                  ),
+                ) ??
+                [],
+          ],
           if (submission.revisionData?.isNotEmpty ?? false) ...[
             Text(
-              'Revision Content:',
+              AppHelper.translate('revision_content').toTitleCase(),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
+                fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 16,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -597,9 +788,9 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
           ],
           if (submission.attachments?.isNotEmpty ?? false) ...[
             Text(
-              'Attachments:',
+              AppHelper.translate('attachment').toTitleCase(),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
+                fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 16,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -612,9 +803,9 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
           ],
           if (submission.rubrics?.isNotEmpty ?? false) ...[
             Text(
-              'Rubrics:',
+              AppHelper.translate('grading_rubrics').toTitleCase(),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
+                fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 16,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -664,63 +855,32 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
             'Status: ${submission.status?.toSentenceCase() ?? AppHelper.translate('not_submit_yet').toSentenceCase()}',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
-              fontWeight: FontWeight.w400,
+              fontWeight: FontWeight.w700,
+              fontStyle: FontStyle.italic,
             ),
           ),
-          if (submission.status != 'accepted' && (controller.isTeacherOrAdmin() || submission.submittedBy == userController.userData.value?.id))
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                PopupMenuButton<String>(
-                  icon: Icon(
-                    EvaIcons.moreVertical,
-                    color: Theme.of(context).colorScheme.onSurface,
-                    size: 20,
+          if (!isEditing.value && submission.status == 'pending' && (controller.isTeacherOrAdmin() || submission.submittedBy == userController.userData.value?.id))
+            Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.only(top: kSpacing),
+                child: DynamicButton(
+                  onTap: () => _editSubmission(submission),
+                  builder: (isHovered) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(EvaIcons.editOutline, size: 18, color: Colors.white),
+                      const SizedBox(width: 8),
+                      Text(
+                        AppHelper.translate('edit_response').toTitleCase(),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
+                      ),
+                    ],
                   ),
-                  surfaceTintColor: Theme.of(context).cardColor,
-                  color: Theme.of(context).cardColor,
-                  constraints: const BoxConstraints(minWidth: 180, maxWidth: 220),
-                  onSelected: (value) {
-                    if (value == 'edit' && (controller.isTeacherOrAdmin() || submission.submittedBy == userController.userData.value?.id)) {
-                      _editSubmission(submission);
-                    } else if (value == 'delete' && controller.isTeacherOrAdmin()) {
-                      _showDeleteSubmissionDialog(submission);
-                    }
-                  },
-                  itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                    if (controller.isTeacherOrAdmin() || submission.submittedBy == userController.userData.value?.id)
-                      PopupMenuItem<String>(
-                        value: 'edit',
-                        enabled: controller.isTeacherOrAdmin() || (submission.submittedBy == userController.userData.value?.id && submission.status != 'accepted'),
-                        child: Row(
-                          children: [
-                            const Icon(EvaIcons.editOutline, size: 18),
-                            const SizedBox(width: 8),
-                            Text(
-                              AppHelper.translate('edit_response').toTitleCase(),
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (controller.isTeacherOrAdmin())
-                      PopupMenuItem<String>(
-                        value: 'delete',
-                        enabled: controller.isTeacherOrAdmin(),
-                        child: Row(
-                          children: [
-                            const Icon(EvaIcons.trash2Outline, color: Colors.red, size: 18),
-                            const SizedBox(width: 8),
-                            Text(
-                              AppHelper.translate('delete_response').toTitleCase(),
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, color: Colors.red),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
+                  backgroundColor: Theme.of(context).primaryColor,
+                  hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
                 ),
-              ],
+              ),
             ),
         ],
       ),

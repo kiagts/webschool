@@ -405,37 +405,32 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
               _getNodeIcon(entry),
               const SizedBox(width: 8.0),
               Expanded(
-                child: Row(
-                  crossAxisAlignment: entry.node.level == NodeLevel.level3 ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          entry.node.title,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontSize: ResponsiveBuilder.isDesktop(context) ? 15 : 13,
-                            fontWeight: entry.node.level == NodeLevel.level3 ? FontWeight.w500 : FontWeight.w600,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (entry.node.level == NodeLevel.level3) ...[
-                          Row(
-                            children: [
-                              _getActivityIcon(Activity.activityTypeString(entry.node.data.type) ?? 'task'),
-                              const SizedBox(width: 2),
-                              Text(
-                                AppHelper.translate(Activity.activityTypeString(entry.node.data.type) ?? 'task').toTitleCase(),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11, fontWeight: FontWeight.w400, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+                    Text(
+                      entry.node.title,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontSize: ResponsiveBuilder.isDesktop(context) ? 15 : 13,
+                        fontWeight: entry.node.level == NodeLevel.level3 ? FontWeight.w500 : FontWeight.w600,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (entry.node.level == NodeLevel.level3) ...[
+                      Row(
+                        children: [
+                          _getActivityIcon(Activity.activityTypeString(entry.node.data.type) ?? 'task'),
+                          const SizedBox(width: 2),
+                          Text(
+                            AppHelper.translate(Activity.activityTypeString(entry.node.data.type) ?? 'task').toTitleCase(),
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11, fontWeight: FontWeight.w400, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
-                      ],
-                    ),
+                      ),
+                    ],
                   ],
                 ),
               ),

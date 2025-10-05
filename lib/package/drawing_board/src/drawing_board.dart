@@ -89,11 +89,11 @@ class DrawingBoard extends StatefulWidget {
   }
 
   static Widget buildDefaultActions(DrawingController controller, VoidCallback centerCallback) {
-    return _DrawingBoardState.buildDefaultActions(controller, centerCallback);
+    return _DrawingBoardState().buildDefaultActions(controller, centerCallback);
   }
 
   static Widget buildDefaultTools(DrawingController controller, {DefaultToolsBuilder? defaultToolsBuilder, Axis axis = Axis.horizontal}) {
-    return _DrawingBoardState.buildDefaultTools(controller, defaultToolsBuilder: defaultToolsBuilder, axis: axis);
+    return _DrawingBoardState().buildDefaultTools(controller, defaultToolsBuilder: defaultToolsBuilder, axis: axis);
   }
 
   @override
@@ -201,6 +201,7 @@ class _DrawingBoardState extends State<DrawingBoard> {
               onChange: _setInteractiveViewerViewportSize,
               child: InteractiveViewer(
                 maxScale: widget.maxScale,
+
                 minScale: widget.minScale,
                 // A reasonable boundary margin, e.g., 50% of the board's largest side
                 // or a fixed large value to allow panning beyond edges.
@@ -227,7 +228,7 @@ class _DrawingBoardState extends State<DrawingBoard> {
                 child: FloatingActionButton(
                   onPressed: _centerAndFitContent,
                   mini: true,
-                  child: const Icon(Icons.center_focus_strong_outlined),
+                  child: const Icon(Icons.center_focus_strong_outlined, color: Colors.white),
                 ),
               ),
             ),
@@ -310,9 +311,9 @@ class _DrawingBoardState extends State<DrawingBoard> {
     );
   }
 
-  static Widget buildDefaultActions(DrawingController controller, VoidCallback centerCallback) {
+  Widget buildDefaultActions(DrawingController controller, VoidCallback centerCallback) {
     return Container(
-      color: Colors.white,
+      color: Theme.of(context).cardColor,
       alignment: Alignment.center,
       width: double.infinity,
       child: SingleChildScrollView(
@@ -328,6 +329,7 @@ class _DrawingBoardState extends State<DrawingBoard> {
                   width: 160,
                   child: Slider(
                     value: config.strokeWidth,
+                    inactiveColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
                     max: 50,
                     min: 1,
                     onChanged: controller.isBoardEnable ? (double v) => controller.setStyle(strokeWidth: v) : null,
@@ -338,14 +340,14 @@ class _DrawingBoardState extends State<DrawingBoard> {
             IconButton(
               icon: Icon(
                 CupertinoIcons.arrow_turn_up_left,
-                color: controller.canUndo() ? null : Colors.grey,
+                color: controller.canUndo() ? null : Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
               ),
               onPressed: controller.isBoardEnable && controller.canUndo() ? () => controller.undo() : null,
             ),
             IconButton(
               icon: Icon(
                 CupertinoIcons.arrow_turn_up_right,
-                color: controller.canRedo() ? null : Colors.grey,
+                color: controller.canRedo() ? null : Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
               ),
               onPressed: controller.isBoardEnable && controller.canRedo() ? () => controller.redo() : null,
             ),
@@ -363,13 +365,13 @@ class _DrawingBoardState extends State<DrawingBoard> {
     );
   }
 
-  static Widget buildDefaultTools(
+  Widget buildDefaultTools(
     DrawingController controller, {
     DefaultToolsBuilder? defaultToolsBuilder,
     Axis axis = Axis.horizontal,
   }) {
     return Container(
-      color: Colors.white,
+      color: Theme.of(context).cardColor,
       width: double.infinity,
       alignment: Alignment.center,
       child: SingleChildScrollView(
@@ -396,7 +398,7 @@ class DefToolItem {
     required this.isActive,
     this.onTap,
     this.color,
-    this.activeColor = Colors.blue,
+    this.activeColor,
     this.iconSize,
   });
 
@@ -405,7 +407,7 @@ class DefToolItem {
   final IconData icon;
   final double? iconSize;
   final Color? color;
-  final Color activeColor;
+  final Color? activeColor;
 }
 
 class _DefToolItemWidget extends StatelessWidget {
@@ -421,9 +423,9 @@ class _DefToolItemWidget extends StatelessWidget {
       icon: Icon(
         item.icon,
         color: !controller.isBoardEnable
-            ? Colors.grey
+            ? Theme.of(context).colorScheme.onSurface.withOpacity(0.4)
             : item.isActive
-            ? item.activeColor
+            ? (item.activeColor ?? Theme.of(context).primaryColor)
             : item.color,
         size: item.iconSize,
       ),

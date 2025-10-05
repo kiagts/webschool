@@ -7,7 +7,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_content_widget.dart';
-import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
@@ -20,6 +19,9 @@ class CustomTextArea extends StatefulWidget {
   final String hintText;
   final double? borderRadius;
   final double? maxHeight;
+  final bool enableYoutube;
+  final bool enableAudio;
+  final bool enableImageButtons;
 
   const CustomTextArea({
     super.key,
@@ -30,6 +32,9 @@ class CustomTextArea extends StatefulWidget {
     required this.hintText,
     this.borderRadius,
     this.maxHeight,
+    this.enableYoutube = false,
+    this.enableAudio = false,
+    this.enableImageButtons = true,
   });
 
   @override
@@ -313,26 +318,43 @@ class _CustomTextAreaState extends State<CustomTextArea> {
             ),
             child: Row(
               children: [
-                IconButton(
-                  onPressed: () async {
-                    var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
-                    if (getImage == null) return;
-                    contentImage.value = getImage;
-                    await saveContent('image');
-                  },
-                  icon: const Icon(Icons.image, size: 20),
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-                IconButton(
-                  onPressed: () async {
-                    var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
-                    if (getImage == null) return;
-                    contentImage.value = getImage;
-                    await saveContent('image');
-                  },
-                  icon: const Icon(Icons.camera_alt, size: 20),
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
+                if (widget.enableImageButtons) ...[
+                  IconButton(
+                    onPressed: () async {
+                      var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
+                      if (getImage == null) return;
+                      contentImage.value = getImage;
+                      await saveContent('image');
+                    },
+                    icon: const Icon(Icons.image, size: 20),
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                  IconButton(
+                    onPressed: () async {
+                      var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
+                      if (getImage == null) return;
+                      contentImage.value = getImage;
+                      await saveContent('image');
+                    },
+                    icon: const Icon(Icons.camera_alt, size: 20),
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ],
+                if (widget.enableAudio) ...[
+                  IconButton(
+                    onPressed: () async {},
+                    icon: const Icon(Icons.audio_file, size: 20),
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ],
+                if (widget.enableYoutube) ...[
+                  IconButton(
+                    onPressed: () async {},
+                    icon: const Icon(Icons.play_circle_outline, size: 20),
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ],
+
                 const Spacer(),
                 ValueListenableBuilder<bool>(
                   valueListenable: isQuillContentNotEmpty,

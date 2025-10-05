@@ -262,7 +262,7 @@ class QuizFormController extends GetxController {
         quizPassingGrade: int.tryParse(passingGradeController.text),
         quizSuspiciousTolerance: suspiciousProtection.value ? int.tryParse(suspiciousToleranceController.text) : null,
       );
-      await dbRefs.activityRef.doc(activityData.id).set(activityData.toFirebase(), SetOptions(merge: true));
+      await dbRefs.activityRef.doc(activityData.id).set(activityData.toFirebase());
       AppSnackbar.success(context, AppHelper.translate('quiz_saved').toSentenceCase());
       Navigator.pop(context, activityData);
     } catch (e) {

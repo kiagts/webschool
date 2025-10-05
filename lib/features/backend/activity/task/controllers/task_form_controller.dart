@@ -355,6 +355,8 @@ class TaskFormController extends GetxController {
           )
           .toList();
 
+      print('class schedule ${classSchedules}');
+
       final activityData = Activity(
         id: activity?.id ?? dbRefs.activityRef.doc().id,
         userId: studyProgram.value?.userId ?? dbRefs.auth.currentUser!.uid,
@@ -379,7 +381,7 @@ class TaskFormController extends GetxController {
         taskGroups: taskGroups.isNotEmpty ? taskGroups : null,
         taskPassingGrade: int.tryParse(passingGradeController.text),
       );
-      await dbRefs.activityRef.doc(activityData.id).set(activityData.toFirebase(), SetOptions(merge: true));
+      await dbRefs.activityRef.doc(activityData.id).set(activityData.toFirebase());
       AppSnackbar.success(context, AppHelper.translate('task_saved').toSentenceCase());
       Navigator.pop(context, activityData);
     } catch (e) {

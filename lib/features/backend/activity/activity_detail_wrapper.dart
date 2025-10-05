@@ -3,6 +3,7 @@ import 'package:get/Get.dart';
 import 'package:skulhub/features/backend/activity/assignment_grader/views/assignment_grader_detail_screen.dart';
 import 'package:skulhub/features/backend/activity/reading_material/views/reading_material_detail_screen.dart';
 import 'package:skulhub/features/backend/activity/text_lesson/views/text_lesson_detail_screen.dart';
+import 'package:skulhub/features/backend/activity/whiteboard/views/whiteboard_detail_screen.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -12,6 +13,7 @@ import 'package:skulhub/utils/services/firebase_service.dart';
 
 import 'lesson_plan/views/lesson_plan_detail_screen.dart';
 import 'slide_deck/views/slide_deck_detail_screen.dart';
+import 'task/views/task_detail_screen.dart';
 import 'youtube_video/views/youtube_video_detail_screen.dart';
 
 class ActivityDetailWrapper extends StatefulWidget {
@@ -78,6 +80,10 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> {
         return SlideDeckDetailScreen(activity: activity.value!);
       case ActivityType.assignmentGrader:
         return AssignmentGraderDetailScreen(activity: activity.value!, classroomId: widget.classroomId, programId: widget.studyProgramId);
+      case ActivityType.whiteboard:
+        return WhiteboardDetailScreen(activity: activity.value!, classroomId: widget.classroomId, programId: widget.studyProgramId);
+      case ActivityType.task:
+        return TaskDetailScreen(activity: activity.value!, classroomId: widget.classroomId, programId: widget.studyProgramId);
       default:
         return SizedBox();
     }

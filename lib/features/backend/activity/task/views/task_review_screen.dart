@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
@@ -23,7 +24,7 @@ class TaskReviewScreen extends StatefulWidget {
   final String classroomId;
   final String programId;
   final TaskSubmission submission;
-  final Function(TaskSubmission) onSubmissionUpdated; // Callback for updated submission
+  final Function(TaskSubmission) onSubmissionUpdated;
 
   const TaskReviewScreen({
     super.key,
@@ -43,7 +44,6 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
   late final TaskReviewController controller;
   final ScrollController _scrollController = ScrollController();
   final ValueNotifier<bool> _showTitleInAppBar = ValueNotifier<bool>(false);
-  final TextEditingController _feedbackController = TextEditingController();
 
   @override
   void initState() {
@@ -58,7 +58,6 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
       tag: widget.submission.id,
     );
     _scrollController.addListener(_onScroll);
-    _feedbackController.text = controller.feedback.value;
   }
 
   void _onScroll() {
@@ -71,7 +70,6 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _showTitleInAppBar.dispose();
-    _feedbackController.dispose();
     super.dispose();
   }
 
@@ -374,6 +372,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                             ...controller.rubrics.asMap().entries.map((entry) {
                               final index = entry.key;
                               final rubric = entry.value;
+                              final maxScore = widget.activity.taskRubric != null && index < widget.activity.taskRubric!.length ? (widget.activity.taskRubric![index]['score'] as num?)?.toInt() ?? 0 : 0;
                               return Padding(
                                 padding: const EdgeInsets.symmetric(vertical: kSpacing / 2),
                                 child: Row(
@@ -390,17 +389,14 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                                     SizedBox(
                                       width: 100,
                                       child: TextField(
+                                        controller: controller.rubricScoreControllers[index],
                                         keyboardType: TextInputType.number,
-                                        decoration: InputDecoration(
-                                          labelText: 'Points',
-                                          border: OutlineInputBorder(),
-                                        ),
-                                        onChanged: (value) {
-                                          final points = int.tryParse(value) ?? 0;
-                                          controller.updateRubricPoints(index, points);
-                                        },
-                                        controller: TextEditingController(
-                                          text: rubric['points']?.toString() ?? '',
+                                        style: AppDecoration.inputTextStyle(context),
+                                        decoration: AppDecoration.customInputDecoration(
+                                          context,
+
+                                          hintText: AppHelper.translate('score').toSentenceCase(),
+                                          labelText: 'Max: $maxScore',
                                         ),
                                       ),
                                     ),
@@ -417,22 +413,38 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                             ),
                           ),
                           TextField(
-                            controller: _feedbackController,
+                            controller: controller.feedbackController,
                             maxLines: 4,
-                            decoration: InputDecoration(
-                              hintText: 'Enter feedback here...',
-                              border: OutlineInputBorder(),
-                            ),
-                            onChanged: (value) => controller.feedback.value = value,
+                            style: AppDecoration.inputTextStyle(context),
+                            decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('enter_your_feedback').toSentenceCase()),
                           ),
                           SizedBox(height: kSpacing),
                           Align(
                             alignment: Alignment.centerRight,
                             child: DynamicButton(
+                              isLoading: controller.isLoading.value,
                               onTap: () async {
-                                final updatedSubmission = await controller.updateSubmission(context);
-                                if (updatedSubmission != null) {
-                                  widget.onSubmissionUpdated(updatedSubmission);
+                                controller.isLoading.value = true;
+                                try {
+                                  // Collect rubric scores
+                                  final List<Map<String, dynamic>> updatedRubrics = controller.rubrics.asMap().entries.map((entry) {
+                                    final index = entry.key;
+                                    final rubric = entry.value;
+                                    final score = int.tryParse(controller.rubricScoreControllers[index].text) ?? 0;
+                                    return {...rubric, 'score': score};
+                                  }).toList();
+
+                                  final updatedSubmission = await controller.updateSubmission(
+                                    context: context,
+                                    feedback: controller.feedbackController.text,
+                                    rubrics: updatedRubrics,
+                                  );
+                                  if (updatedSubmission != null) {
+                                    widget.onSubmissionUpdated(updatedSubmission);
+                                  }
+                                } catch (_) {
+                                } finally {
+                                  controller.isLoading.value = true;
                                 }
                               },
                               builder: (isHovered) => Row(
@@ -455,11 +467,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                               ),
                               backgroundColor: Theme.of(context).primaryColor,
                               hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                              padding: EdgeInsets.symmetric(
-                                vertical: 10,
-                                horizontal: 15,
-                              ),
-                              minimumSize: Size(120, 40),
+                              minimumSize: Size(50, 50),
                             ),
                           ),
                         ],
@@ -472,12 +480,6 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
             ),
           ],
         ),
-        bottomNavigationBar: controller.isLoading.value
-            ? SizedBox(
-                height: 120,
-                child: LoadingAnimationWidget(),
-              )
-            : null,
       ),
     );
   }

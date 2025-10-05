@@ -186,6 +186,15 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
     }
   }
 
+  // Helper method to calculate scores and percentage
+  String _getSubmissionScoreText(TaskSubmission submission) {
+    final totalRubricScore = widget.activity.taskRubric?.fold<int>(0, (sum, item) => sum + (item['score'] as int)) ?? 0;
+    final submissionScore = submission.rubrics?.fold<int>(0, (sum, item) => sum + (item['score'] as int)) ?? 0;
+    final percentage = totalRubricScore > 0 ? (submissionScore / totalRubricScore * 100).round() : 0;
+    final isPassing = percentage >= (widget.activity.taskPassingGrade ?? 0);
+    return '$submissionScore/$totalRubricScore ($percentage% - ${isPassing ? 'Passed' : 'Failed'})';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -622,7 +631,6 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                           CustomTextArea(
                             contents: submissionContent,
                             isEditing: isEditing,
-
                             onSaveContent: (content) async {
                               //submissionContent.add(content);
                             },
@@ -773,6 +781,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                 [],
           ],
           if (submission.revisionData?.isNotEmpty ?? false) ...[
+            SizedBox(height: kSpacing * 2),
             Text(
               AppHelper.translate('revision_content').toTitleCase(),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -788,6 +797,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
             ),
           ],
           if (submission.attachments?.isNotEmpty ?? false) ...[
+            SizedBox(height: kSpacing * 2),
             Text(
               AppHelper.translate('attachment').toTitleCase(),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -803,6 +813,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
             ),
           ],
           if (submission.rubrics?.isNotEmpty ?? false) ...[
+            SizedBox(height: kSpacing * 2),
             Text(
               AppHelper.translate('grading_rubrics').toTitleCase(),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -814,25 +825,40 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
               (rubric) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: kSpacing / 2),
                 child: Row(
+                  spacing: kSpacing,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: Text(
-                        rubric['criterion'] ?? '',
+                        rubric['description'] ?? '',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
                           fontWeight: FontWeight.w400,
                         ),
                       ),
                     ),
-                    Text(
-                      'Points: ${rubric['points']}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
-                        fontWeight: FontWeight.w600,
+                    SizedBox(
+                      width: 60,
+                      child: Center(
+                        child: Text(
+                          '${rubric['score']}',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontSize: ResponsiveBuilder.isDesktop(context) ? 16 : 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
+              ),
+            ),
+            Text(
+              _getSubmissionScoreText(submission),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
+                fontWeight: FontWeight.w600,
+                color: (submission.rubrics?.fold<int>(0, (sum, item) => sum + (item['score'] as int)) ?? 0) / (widget.activity.taskRubric?.fold<int>(0, (sum, item) => sum + (item['score'] as int)) ?? 1) * 100 >= (widget.activity.taskPassingGrade ?? 0) ? Colors.green : Colors.red,
               ),
             ),
           ],

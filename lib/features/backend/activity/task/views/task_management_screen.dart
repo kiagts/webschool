@@ -104,7 +104,6 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
         programId: widget.programId,
         submission: submission,
         onSubmissionUpdated: (updatedSubmission) {
-          // Update the submission in the controller's list
           final index = controller.submissions.indexWhere((s) => s.id == updatedSubmission.id);
           if (index != -1) {
             controller.submissions[index] = updatedSubmission;
@@ -124,16 +123,23 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
     super.dispose();
   }
 
-  // Helper method to format Timestamp to readable date
   String _formatTimestamp(Timestamp? timestamp) {
     if (timestamp == null) return 'Not set';
     final dateTime = timestamp.toDate();
     return DateFormat('dd MMM yyyy, hh:mm a').format(dateTime);
   }
 
-  // Helper method to get student by ID
   UserModel? _getStudent(String userId) {
     return controller.students.firstWhereOrNull((s) => s.id == userId);
+  }
+
+  // Helper method to calculate scores and percentage
+  String _getSubmissionScoreText(TaskSubmission submission) {
+    final totalRubricScore = widget.activity.taskRubric?.fold<int>(0, (sum, item) => sum + (item['score'] as int)) ?? 0;
+    final submissionScore = submission.rubrics?.fold<int>(0, (sum, item) => sum + (item['score'] as int)) ?? 0;
+    final percentage = totalRubricScore > 0 ? (submissionScore / totalRubricScore * 100).round() : 0;
+    final isPassing = percentage >= (widget.activity.taskPassingGrade ?? 0);
+    return '$submissionScore/$totalRubricScore ($percentage% - ${isPassing ? 'Passed' : 'Failed'})';
   }
 
   @override
@@ -219,7 +225,6 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                       ),
                       child: Column(
                         children: [
-                          // Row 1: Start Date & End Date
                           IntrinsicHeight(
                             child: Row(
                               children: [
@@ -292,7 +297,6 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                             thickness: 1,
                             color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
                           ),
-                          // Row 2: Passing Grade & Task Type
                           IntrinsicHeight(
                             child: Row(
                               children: [
@@ -405,7 +409,6 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // Header Row
                             Container(
                               decoration: BoxDecoration(
                                 border: Border(
@@ -415,7 +418,6 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                 ),
                               ),
                               child: IntrinsicHeight(
-                                // ensures VerticalDivider fills the full height
                                 child: Row(
                                   children: [
                                     Expanded(
@@ -454,8 +456,6 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                 ),
                               ),
                             ),
-
-                            // Body Rows
                             ...widget.activity.taskRubric!.map((item) {
                               return Container(
                                 decoration: BoxDecoration(
@@ -520,14 +520,12 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                         ),
                       ),
                     SizedBox(height: kSpacing * 2),
-                    // Submission Count
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Obx(
                           () {
                             if (widget.activity.taskIsGroupTask != null && widget.activity.taskIsGroupTask![widget.classroomId] == true && widget.activity.taskGroups != null && widget.activity.taskGroups!.containsKey(widget.classroomId)) {
-                              // Group task: count submissions by group leaders
                               final groupLeaderIds = widget.activity.taskGroups![widget.classroomId]!.map((group) => group.leaderId).toList();
                               final submissions = controller.submissions.where((e) => groupLeaderIds.contains(e.submittedBy)).toList();
                               return Text(
@@ -538,7 +536,6 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                 ),
                               );
                             } else {
-                              // Individual task: count submissions by students
                               final studentIds = controller.students.map((e) => e.id).toList();
                               final submissions = controller.submissions.where((e) => studentIds.contains(e.submittedBy)).toList();
                               return Text(
@@ -554,7 +551,6 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                       ],
                     ),
                     const SizedBox(height: kSpacing),
-                    // Submission List
                     widget.activity.taskIsGroupTask != null && widget.activity.taskIsGroupTask![widget.classroomId] == true && widget.activity.taskGroups != null && widget.activity.taskGroups!.containsKey(widget.classroomId)
                         ? ListView.builder(
                             shrinkWrap: true,
@@ -577,7 +573,6 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                       : Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            // Group Header
                                             Text(
                                               'Group: ${index + 1}',
                                               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -593,7 +588,6 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                               ),
                                             ),
                                             const SizedBox(height: kSpacing),
-                                            // Members List
                                             Wrap(
                                               spacing: kSpacing,
                                               runSpacing: kSpacing,
@@ -622,20 +616,35 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                                 );
                                               }).toList(),
                                             ),
-                                            // Submission Content
                                             const SizedBox(height: kSpacing),
                                             Row(
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
                                                 Expanded(
-                                                  child: Text(
-                                                    submission?.status ?? AppHelper.translate('not_submit_yet').toSentenceCase(),
-                                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                                      fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
-                                                      fontWeight: FontWeight.w400,
-                                                    ),
-                                                    maxLines: 2,
-                                                    overflow: TextOverflow.ellipsis,
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      Text(
+                                                        (submission?.status ?? AppHelper.translate('not_submit_yet')).toSentenceCase(),
+                                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                          fontSize: 13,
+                                                          fontWeight: FontWeight.w600,
+                                                        ),
+                                                        maxLines: 2,
+                                                        overflow: TextOverflow.ellipsis,
+                                                      ),
+                                                      if (submission != null)
+                                                        Text(
+                                                          _getSubmissionScoreText(submission),
+                                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                            fontSize: ResponsiveBuilder.isDesktop(context) ? 15 : 14,
+                                                            fontWeight: FontWeight.w600,
+                                                            color: (submission.rubrics?.fold<int>(0, (sum, item) => sum + (item['score'] as int)) ?? 0) / (widget.activity.taskRubric?.fold<int>(0, (sum, item) => sum + (item['score'] as int)) ?? 1) * 100 >= (widget.activity.taskPassingGrade ?? 0)
+                                                                ? Colors.green
+                                                                : Colors.red,
+                                                          ),
+                                                        ),
+                                                    ],
                                                   ),
                                                 ),
                                                 if (submission != null)
@@ -741,6 +750,17 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                               fontWeight: FontWeight.w400,
                                             ),
                                           ),
+                                          if (submission != null)
+                                            Text(
+                                              _getSubmissionScoreText(submission),
+                                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
+                                                fontWeight: FontWeight.w400,
+                                                color: (submission.rubrics?.fold<int>(0, (sum, item) => sum + (item['score'] as int)) ?? 0) / (widget.activity.taskRubric?.fold<int>(0, (sum, item) => sum + (item['score'] as int)) ?? 1) * 100 >= (widget.activity.taskPassingGrade ?? 0)
+                                                    ? Colors.green
+                                                    : Colors.red,
+                                              ),
+                                            ),
                                         ],
                                       ),
                                     ),

@@ -124,31 +124,42 @@ class TaskSubmissionController extends GetxController {
         groupId = group.groupId; // Assuming no explicit group.id field
       }
 
-      final submission = TaskSubmission(
-        id: existingSubmission?.id ?? firestoreRef.taskSubmissionsRef.doc().id,
-        classroomId: classroomId,
-        activityId: activity.id,
-        programId: programId,
-        studentIds: isGroupTask ? group?.memberIds ?? [] : [user.id ?? ''],
-        submittedBy: user.id,
-        submissionData: submissionData,
-        revisionData: existingSubmission?.revisionData,
-        submissionLog: [
-          ...(existingSubmission?.submissionLog ?? []),
-          SubmissionLog(
-            status: existingSubmission == null ? 'initial_submit' : 'resubmitted',
-            timestamp: now,
-            userId: user.id ?? '',
-          ),
-        ],
-        attachments: existingSubmission?.attachments,
-        submittedAt: existingSubmission?.submittedAt ?? now,
-        editedAt: now,
-        status: 'pending',
-        runningYear: settingController.schoolSetting.value?.runningYear,
-        groupId: groupId,
-        isGroupTask: isGroupTask,
-      );
+      final submission = existingSubmission != null
+          ? existingSubmission.copyWith(
+              submissionData: submissionData,
+              submissionLog: [
+                ...(existingSubmission.submissionLog ?? []),
+                SubmissionLog(
+                  status: 'resubmitted',
+                  timestamp: now,
+                  userId: user.id ?? '',
+                ),
+              ],
+              editedAt: now,
+              status: 'pending',
+            )
+          : TaskSubmission(
+              id: firestoreRef.taskSubmissionsRef.doc().id,
+              classroomId: classroomId,
+              activityId: activity.id,
+              programId: programId,
+              studentIds: isGroupTask ? group?.memberIds ?? [] : [user.id ?? ''],
+              submittedBy: user.id,
+              submissionData: submissionData,
+              submissionLog: [
+                SubmissionLog(
+                  status: 'initial_submit',
+                  timestamp: now,
+                  userId: user.id ?? '',
+                ),
+              ],
+              submittedAt: now,
+              editedAt: now,
+              status: 'pending',
+              runningYear: settingController.schoolSetting.value?.runningYear,
+              groupId: groupId,
+              isGroupTask: isGroupTask,
+            );
 
       await firestoreRef.taskSubmissionsRef.doc(submission.id).set(submission.toFirestore());
       submissions.removeWhere((s) => s.id == submission.id);

@@ -31,6 +31,8 @@ class TaskReviewController extends GetxController {
   final RxList<UserModel> students = <UserModel>[].obs;
   final RxList<Map<String, dynamic>> rubrics = <Map<String, dynamic>>[].obs;
   final RxString feedback = ''.obs;
+  final TextEditingController feedbackController = TextEditingController();
+  final List<TextEditingController> rubricScoreControllers = [];
 
   @override
   void onInit() {
@@ -39,10 +41,53 @@ class TaskReviewController extends GetxController {
       errorMessage.value = 'Invalid activity type';
       return;
     }
-    rubrics.assignAll(submission.rubrics ?? activity.taskRubric?.map((rubric) => Map<String, dynamic>.from(rubric)) ?? []);
+    // Initialize rubrics with submission.rubrics or activity.taskRubric with score set to 0
+    final initialRubrics = submission.rubrics?.isNotEmpty == true
+        ? submission.rubrics!
+        : (activity.taskRubric?.map(
+                (rubric) => {
+                  'description': rubric['description'] ?? 'No description',
+                  'score': 0,
+                },
+              ) ??
+              []);
+    rubrics.assignAll(
+      initialRubrics
+          .map(
+            (rubric) => {
+              'description': rubric['description'] ?? 'No description',
+              'score': rubric['score'] ?? 0,
+            },
+          )
+          .toList(),
+    );
     feedback.value = submission.feedback ?? '';
+    feedbackController.text = feedback.value;
+    // Initialize rubric score controllers
+    _initializeRubricControllers();
+    // Listen for changes in rubrics to update controllers
+    rubrics.listen((_) => _updateRubricControllers());
     selectedStatus.value = submission.status ?? 'pending';
     loadStudents();
+  }
+
+  void _initializeRubricControllers() {
+    rubricScoreControllers.clear();
+    for (var rubric in rubrics) {
+      rubricScoreControllers.add(
+        TextEditingController(text: rubric['score']?.toString() ?? '0'),
+      );
+    }
+  }
+
+  void _updateRubricControllers() {
+    if (rubricScoreControllers.length != rubrics.length) {
+      _initializeRubricControllers();
+    } else {
+      for (int i = 0; i < rubrics.length; i++) {
+        rubricScoreControllers[i].text = rubrics[i]['score']?.toString() ?? '0';
+      }
+    }
   }
 
   Future<void> loadStudents() async {
@@ -59,9 +104,22 @@ class TaskReviewController extends GetxController {
     return user != null && (user.role == 'teacher' || user.role == 'admin');
   }
 
-  Future<TaskSubmission?> updateSubmission(BuildContext context) async {
+  @override
+  void onClose() {
+    feedbackController.dispose();
+    for (var controller in rubricScoreControllers) {
+      controller.dispose();
+    }
+    super.onClose();
+  }
+
+  Future<TaskSubmission?> updateSubmission({
+    required BuildContext context,
+    required String feedback,
+    required List<Map<String, dynamic>> rubrics,
+  }) async {
     if (!isTeacherOrAdmin()) {
-      errorMessage.value = 'Only teachers or admins can revise submissions';
+      errorMessage.value = 'Only teachers or admins can review submissions';
       if (context.mounted) {
         AppSnackbar.error(context, errorMessage.value);
       }
@@ -70,16 +128,54 @@ class TaskReviewController extends GetxController {
 
     isLoading.value = true;
     try {
+      final user = userController.userData.value;
+      if (user == null) {
+        errorMessage.value = 'User not authenticated';
+        if (context.mounted) {
+          AppSnackbar.error(context, errorMessage.value);
+        }
+        return null;
+      }
+
+      // Validate rubric scores against activity.taskRubric
+      final taskRubrics = activity.taskRubric ?? [];
+      for (var entry in rubrics.asMap().entries) {
+        final index = entry.key;
+        final rubric = entry.value;
+        final inputScore = (rubric['score'] as num?)?.toInt() ?? 0;
+        final maxScore = taskRubrics.length > index ? (taskRubrics[index]['score'] as num?)?.toInt() ?? 0 : 0;
+        if (inputScore < 0 || inputScore > maxScore) {
+          errorMessage.value = 'Score for "${rubric['description'] ?? 'Rubric ${index + 1}'}" must be between 0 and $maxScore';
+          if (context.mounted) {
+            AppSnackbar.error(context, errorMessage.value);
+          }
+          return null;
+        }
+      }
+
+      // If validation passes, proceed with update
+      final now = Timestamp.now();
       final updatedSubmission = submission.copyWith(
         status: selectedStatus.value,
-        rubrics: rubrics.toList(),
-        feedback: feedback.value.isNotEmpty ? feedback.value : null,
-        reviewedAt: Timestamp.now(),
+        rubrics: rubrics,
+        feedback: feedback.isNotEmpty ? feedback : null,
+        reviewedAt: now,
+        submissionLog: [
+          ...(submission.submissionLog ?? []),
+          SubmissionLog(
+            status: 'reviewed_${selectedStatus.value}',
+            timestamp: now,
+            userId: user.id ?? '',
+          ),
+        ],
       );
 
       await firestoreRef.taskSubmissionsRef.doc(submission.id).update(updatedSubmission.toFirestore());
+      // Update local rubrics and feedback to reflect saved values
+      this.rubrics.assignAll(rubrics);
+      this.feedback.value = feedback;
       if (context.mounted) {
-        AppSnackbar.success(context, 'Submission updated successfully');
+        AppSnackbar.success(context, 'Submission reviewed successfully');
       }
       AppRoutes.goBack(context: context);
       return updatedSubmission;
@@ -91,13 +187,6 @@ class TaskReviewController extends GetxController {
       return null;
     } finally {
       isLoading.value = false;
-    }
-  }
-
-  void updateRubricPoints(int index, int points) {
-    if (index >= 0 && index < rubrics.length) {
-      rubrics[index] = {...rubrics[index], 'points': points};
-      rubrics.refresh();
     }
   }
 }

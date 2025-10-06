@@ -12,6 +12,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 
 import 'lesson_plan/views/lesson_plan_detail_screen.dart';
+import 'quiz/views/quiz_detail_screen.dart';
 import 'slide_deck/views/slide_deck_detail_screen.dart';
 import 'task/views/task_detail_screen.dart';
 import 'youtube_video/views/youtube_video_detail_screen.dart';
@@ -67,7 +68,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> {
   );
 
   Widget buildActivity() {
-    switch (activity.value!.type) {
+    switch (activity.value?.type) {
       case ActivityType.textLesson:
         return TextLessonDetailScreen(activity: activity.value!);
       case ActivityType.lessonPlan:
@@ -84,6 +85,8 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> {
         return WhiteboardDetailScreen(activity: activity.value!, classroomId: widget.classroomId, programId: widget.studyProgramId);
       case ActivityType.task:
         return TaskDetailScreen(activity: activity.value!, classroomId: widget.classroomId, programId: widget.studyProgramId);
+      case ActivityType.quiz:
+        return QuizDetailScreen(activity: activity.value!, classroomId: widget.classroomId, programId: widget.studyProgramId);
       default:
         return SizedBox();
     }

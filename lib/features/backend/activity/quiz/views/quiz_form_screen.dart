@@ -5,7 +5,9 @@ import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
+import 'package:skulhub/features/backend/activity/quiz/views/quiz_question_management_screen.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/module.dart';
@@ -127,15 +129,13 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
   }
 
   Future<void> navigateToQuestionManagement() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => QuizQuestionManagementScreen(
-          questions: controller.quizQuestions,
-          onSave: (updatedQuestions) {
-            controller.updateQuizQuestions(updatedQuestions);
-          },
-        ),
+    if (controller.studyProgram.value == null) return;
+    AppRoutes.pushScreen(
+      context: context,
+      child: QuizQuestionManagementScreen(
+        program: controller.studyProgram.value!,
+        questions: controller.quizQuestions,
+        onSave: (q) => controller.quizQuestions.assignAll(q),
       ),
     );
   }
@@ -189,16 +189,18 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
           DynamicButton(
             onTap: () => showClassSelectionDialog(context),
             builder: (isHovered) => Text(
-              AppHelper.translate('add_class').toSentenceCase(),
+              AppHelper.translate('add_class').toTitleCase(),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Colors.white,
-                fontWeight: FontWeight.w600,
+                fontSize: 13,
+                fontWeight: FontWeight.w400,
               ),
             ),
             backgroundColor: Theme.of(context).primaryColor,
             hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
             padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 10),
             borderRadius: BorderRadius.circular(5),
+            minimumSize: Size(50, 50),
           ),
         ],
       ),
@@ -309,14 +311,16 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
           DynamicButton(
             onTap: navigateToQuestionManagement,
             builder: (isHovered) => Text(
-              AppHelper.translate('manage_questions').toSentenceCase(),
+              AppHelper.translate('manage_questions').toTitleCase(),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Colors.white,
-                fontWeight: FontWeight.w600,
+                fontSize: 13,
+                fontWeight: FontWeight.w400,
               ),
             ),
             backgroundColor: Theme.of(context).primaryColor,
             hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+            minimumSize: Size(50, 50),
             padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 10),
             borderRadius: BorderRadius.circular(5),
           ),
@@ -573,32 +577,6 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class QuizQuestionManagementScreen extends StatelessWidget {
-  final List<Map<String, dynamic>> questions;
-  final void Function(List<Map<String, dynamic>> updatedQuestions) onSave;
-
-  const QuizQuestionManagementScreen({
-    super.key,
-    required this.questions,
-    required this.onSave,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          AppHelper.translate('manage_questions').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
-        ),
-      ),
-      body: Center(
-        child: Text(AppHelper.translate('question_management_placeholder').toSentenceCase()),
       ),
     );
   }

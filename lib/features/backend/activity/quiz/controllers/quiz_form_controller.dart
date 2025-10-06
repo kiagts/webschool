@@ -33,7 +33,7 @@ class QuizFormController extends GetxController {
   final questionTimer = RxBool(false);
   final selectedModule = Rxn<Module>();
   final selectedLearningUnit = Rxn<LearningUnit>();
-  final quizQuestions = RxList<Map<String, dynamic>>();
+  final quizQuestions = RxList();
   final classSchedules = RxMap<String, Map<String, dynamic>>();
   final classes = RxList<ClassroomModel>();
   final modules = RxList<Module>();
@@ -177,7 +177,7 @@ class QuizFormController extends GetxController {
         randomQuestion.value = activity!.quizRandomQuestion ?? false;
         suspiciousProtection.value = activity!.quizSuspiciousProtection ?? false;
         questionTimer.value = activity!.quizQuestionTimer ?? false;
-        quizQuestions.value = activity!.quizQuestions?.cast<Map<String, dynamic>>() ?? [];
+        quizQuestions.value = activity!.quizQuestions ?? [];
 
         if (activity!.moduleId != null) {
           final moduleDoc = await dbRefs.learningModuleRef.doc(activity!.moduleId).get();
@@ -252,6 +252,7 @@ class QuizFormController extends GetxController {
               )
             : null,
         quizInstruction: instructionController.text,
+
         quizNumberOfQuestion: int.tryParse(numberOfQuestionsController.text),
         quizQuestions: quizQuestions.isNotEmpty ? quizQuestions.value : null,
         quizRandomQuestion: randomQuestion.value,

@@ -13,9 +13,10 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 class QuestionGroupDialog extends StatefulWidget {
+  final String? authorId;
   final Function(QuestionGroupModel) onGroupSelected;
 
-  const QuestionGroupDialog({super.key, required this.onGroupSelected});
+  const QuestionGroupDialog({super.key, required this.onGroupSelected, this.authorId});
 
   @override
   State<QuestionGroupDialog> createState() => _QuestionGroupDialogState();
@@ -49,8 +50,8 @@ class _QuestionGroupDialogState extends State<QuestionGroupDialog> {
   Future<void> fetchQuestionGroups() async {
     isLoading.value = true;
     Query query = dbRefs.questionGroupRef;
-    if (user?.role != 'admin') {
-      query = query.where('author_id', isEqualTo: user?.id);
+    if ((widget.authorId ?? '') != '') {
+      query = query.where('author_id', isEqualTo: widget.authorId);
     }
     final groupSnapshot = await query.get();
     questionGroups.assignAll(groupSnapshot.docs.map((doc) => QuestionGroupModel.fromFirestore(doc)).toList());

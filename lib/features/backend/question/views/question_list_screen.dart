@@ -99,6 +99,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> with AutomaticK
           content: SizedBox(
             width: double.maxFinite.clamp(0, 800),
             child: QuestionGroupDialog(
+              authorId: user?.role == 'admin' ? null : user?.id,
               onGroupSelected: (group) {
                 controller.selectedQuestionGroup.value = group;
                 controller.refreshData();

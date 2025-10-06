@@ -9,6 +9,7 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -84,13 +85,21 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
     await AppModal.show(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(AppHelper.translate('assign_to_group').toTitleCase()),
+        backgroundColor: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+        title: Text(
+          AppHelper.translate('assign_to_group').toTitleCase(),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
         content: SingleChildScrollView(
           child: Column(
             children: [
               for (int index = 0; index < controller.groupCount.value; index++)
                 ListTile(
-                  title: Text(AppHelper.translate('group_x').toSentenceCase() + ' ${index + 1}'),
+                  title: Text(
+                    '${AppHelper.translate('group').toSentenceCase()} ${index + 1}',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
                   onTap: () {
                     controller.assignStudentToGroup(index, student.id!);
                     Navigator.pop(ctx);
@@ -122,26 +131,33 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
       return Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          border: Border.all(color: Theme.of(context).colorScheme.outline),
+          border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
           borderRadius: BorderRadius.circular(5),
         ),
         child: Column(
           children: [
             Text(
-              AppHelper.translate('group_x').toSentenceCase() + ' ${groupIndex + 1}',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              '${AppHelper.translate('group').toSentenceCase()} ${groupIndex + 1}',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 15),
             ),
             const SizedBox(height: 5),
             ...(controller.groups[groupIndex]['studentIds'] as List<dynamic>? ?? []).map((studentId) {
-              UserModel? student = controller.classMembers.firstWhere(
-                (s) => s.id == studentId,
-                orElse: () => UserModel(id: '', name: 'Unknown'),
-              );
+              UserModel? student = controller.classMembers.firstWhereOrNull((s) => s.id == studentId);
               return Row(
                 children: [
+                  ImageWidget(
+                    imageUrl: student?.image ?? '',
+                    height: 30,
+                    width: 30,
+                    initialFontSize: 12,
+                    borderRadius: 30,
+                    initial: AppHelper.getInitials(student?.name ?? AppHelper.generateRandomString(2)),
+                    bgColor: AppHelper.getBgImageColor(student?.id ?? AppHelper.generateRandomString(5)),
+                  ),
+                  SizedBox(width: kSpacing),
                   Expanded(
                     child: Text(
-                      student.name ?? '',
+                      student?.name ?? AppHelper.translate('student').toTitleCase(),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -149,12 +165,16 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
                   ),
                   if (controller.groups[groupIndex]['leaderId'] == studentId)
                     IconButton(
-                      icon: Icon(Icons.star, size: 16, color: Theme.of(context).primaryColor),
+                      icon: Icon(Icons.star, size: 22, color: Colors.amber),
                       onPressed: null,
                     )
                   else
                     IconButton(
-                      icon: const Icon(Icons.star_border, size: 16),
+                      icon: Icon(
+                        Icons.star_border,
+                        size: 22,
+                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                      ),
                       onPressed: () {
                         controller.setGroupLeader(groupIndex, studentId);
                       },
@@ -167,7 +187,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
                   ),
                 ],
               );
-            }).toList(),
+            }),
           ],
         ),
       );
@@ -180,7 +200,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
       () => Scaffold(
         appBar: AppBar(
           title: Text(
-            AppHelper.translate(widget.initialStartTime == null ? 'configure_class' : 'edit_class_config') + ' ${widget.classroom.name ?? ''}',
+            '${AppHelper.translate(widget.initialStartTime == null ? 'configure_class' : 'edit_class_config').toTitleCase()} ${widget.classroom.name ?? ''}',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
@@ -283,35 +303,39 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
                                 ]),
                               ),
                             ),
-                            SizedBox(width: kSpacing),
+                            SizedBox(width: kSpacing / 2),
                             DynamicButton(
                               onTap: controller.groupCount.value > 0 ? () => controller.autoArrangeGroups() : () => AppSnackbar.error(context, AppHelper.translate('set_group_count_first')),
                               builder: (isHovered) => Text(
                                 AppHelper.translate('auto_arrange').toSentenceCase(),
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                   color: Colors.white,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w400,
                                 ),
                               ),
-                              backgroundColor: controller.groupCount.value > 0 ? Theme.of(context).primaryColor : Colors.grey,
-                              hoverColor: controller.groupCount.value > 0 ? Theme.of(context).primaryColor.withOpacity(0.8) : Colors.grey.withOpacity(0.8),
+                              backgroundColor: controller.groupCount.value > 0 ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
+                              hoverColor: controller.groupCount.value > 0 ? Theme.of(context).primaryColor.withOpacity(0.8) : Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
                               padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 10),
                               borderRadius: BorderRadius.circular(5),
+                              minimumSize: Size(55, 55),
                             ),
-                            SizedBox(width: kSpacing),
+                            SizedBox(width: kSpacing / 2),
                             DynamicButton(
                               onTap: controller.groupCount.value > 0 ? () => controller.resetGroups() : () => AppSnackbar.error(context, AppHelper.translate('set_group_count_first')),
                               builder: (isHovered) => Text(
                                 AppHelper.translate('reset').toSentenceCase(),
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                   color: Colors.white,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w400,
                                 ),
                               ),
-                              backgroundColor: controller.groupCount.value > 0 ? Theme.of(context).colorScheme.error : Colors.grey,
-                              hoverColor: controller.groupCount.value > 0 ? Theme.of(context).colorScheme.error.withOpacity(0.8) : Colors.grey.withOpacity(0.8),
+                              backgroundColor: controller.groupCount.value > 0 ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
+                              hoverColor: controller.groupCount.value > 0 ? Theme.of(context).colorScheme.error.withOpacity(0.8) : Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
                               padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 10),
                               borderRadius: BorderRadius.circular(5),
+                              minimumSize: Size(55, 55),
                             ),
                           ],
                         ),
@@ -328,7 +352,11 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
                             SizedBox(height: kSpacing),
                             Obx(
                               () => StaggeredGrid.count(
-                                crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 3 : 2,
+                                crossAxisCount: ResponsiveBuilder.isDesktop(context)
+                                    ? 3
+                                    : ResponsiveBuilder.isTablet(context)
+                                    ? 2
+                                    : 1,
                                 crossAxisSpacing: kSpacing,
                                 mainAxisSpacing: kSpacing,
                                 children: [
@@ -358,32 +386,12 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
                                 children: controller.classMembers
                                     .where((student) => !_isStudentAssigned(student.id!))
                                     .map(
-                                      (student) => Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Draggable<UserModel>(
-                                            data: student,
-                                            feedback: Material(
-                                              elevation: 4,
-                                              child: Chip(label: Text(student.name ?? '')),
-                                            ),
-                                            childWhenDragging: Opacity(
-                                              opacity: 0.5,
-                                              child: Chip(label: Text(student.name ?? '')),
-                                            ),
-                                            child: Chip(label: Text(student.name ?? '')),
-                                            onDragStarted: controller.groupCount.value == 0 ? () => AppSnackbar.error(context, AppHelper.translate('set_group_count_first')) : null,
-                                          ),
-                                          SizedBox(width: 5),
-                                          IconButton(
-                                            icon: Icon(
-                                              Remix.add_line,
-                                              size: 16,
-                                              color: controller.groupCount.value > 0 ? null : Colors.grey,
-                                            ),
-                                            onPressed: controller.groupCount.value > 0 ? () => _showGroupSelectionDialog(student) : () => AppSnackbar.error(context, AppHelper.translate('set_group_count_first')),
-                                          ),
-                                        ],
+                                      (student) => Draggable<UserModel>(
+                                        data: student,
+                                        feedback: studentDraggableItem(student),
+                                        childWhenDragging: studentDraggableItem(student),
+                                        onDragStarted: controller.groupCount.value == 0 ? () => AppSnackbar.error(context, AppHelper.translate('set_group_count_first')) : null,
+                                        child: studentDraggableItem(student),
                                       ),
                                     )
                                     .toList(),
@@ -446,4 +454,28 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
       ),
     );
   }
+
+  Widget studentDraggableItem(UserModel student) => Container(
+    padding: EdgeInsets.symmetric(horizontal: kSpacing),
+    decoration: BoxDecoration(
+      color: Theme.of(context).cardColor,
+      borderRadius: BorderRadius.circular(5),
+      border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 5,
+      children: [
+        Text(student.name ?? '', style: Theme.of(context).textTheme.bodyMedium),
+        IconButton(
+          icon: Icon(
+            Remix.add_line,
+            size: 16,
+            color: controller.groupCount.value > 0 ? null : Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+          ),
+          onPressed: controller.groupCount.value > 0 ? () => _showGroupSelectionDialog(student) : () => AppSnackbar.error(context, AppHelper.translate('set_group_count_first')),
+        ),
+      ],
+    ),
+  );
 }

@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/features/backend/activity/quiz/views/quiz_management_screen.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/quiz_result_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
@@ -551,6 +553,35 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                                           ),
                                       ],
                                     ),
+                            ),
+                          ] else if (controller.user.value?.role == 'admin' || controller.user.value?.role == 'teacher') ...[
+                            SizedBox(height: kSpacing * 2),
+                            Align(
+                              alignment: Alignment.center,
+                              child: DynamicButton(
+                                onTap: () => AppRoutes.pushGlobalScreen(
+                                  child: QuizManagementScreen(activityId: widget.activity.id, classroomId: widget.classroomId, programId: widget.programId),
+                                ),
+                                builder: (isHovered) => Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: 5,
+                                  children: [
+                                    Icon(EvaIcons.layersOutline, color: Colors.white, size: 20),
+                                    Text(
+                                      AppHelper.translate('manage_quiz_result').toTitleCase(),
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
+                                        fontWeight: FontWeight.w400,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                backgroundColor: Theme.of(context).colorScheme.primary,
+                                hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                                minimumSize: Size(50, 50),
+                                isLoading: controller.isLoading.value,
+                              ),
                             ),
                           ],
                           SizedBox(height: kSpacing * 2),

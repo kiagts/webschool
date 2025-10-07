@@ -95,6 +95,7 @@ class _SubjectiveQuestionQuizStartState extends State<SubjectiveQuestionQuizStar
         Divider(height: kSpacing * 3, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
         TextField(
           controller: answerController,
+          maxLines: 4,
           decoration: AppDecoration.customInputDecoration(
             context,
             //labelText: AppHelper.translate('answer').toTitleCase(),

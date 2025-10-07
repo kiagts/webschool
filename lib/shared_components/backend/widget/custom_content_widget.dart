@@ -24,6 +24,7 @@ class CustomContentWidget extends StatelessWidget {
             placeholder: (p0, p1) {
               return LoadingAnimationWidget();
             },
+
             imageUrl: data['content'] ?? '',
             fit: BoxFit.cover,
           ),

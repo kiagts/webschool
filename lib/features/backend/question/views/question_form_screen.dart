@@ -178,19 +178,16 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: kSpacing),
                       child: DynamicButton(
+                        isLoading: formController.isLoading.value,
                         onTap: formController.isLoading.value ? null : () => formController.saveData(context),
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-                        builder: (isHovered) => formController.isLoading.value
-                            ? const LoadingAnimationWidget(
-                                height: 24,
-                              )
-                            : Text(
-                                AppHelper.translate('save').toSentenceCase(),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  color: isHovered ? Colors.white70 : Colors.white,
-                                ),
-                              ),
+                        builder: (isHovered) => Text(
+                          AppHelper.translate('save').toSentenceCase(),
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: isHovered ? Colors.white70 : Colors.white,
+                          ),
+                        ),
                       ),
                     ),
                   ),

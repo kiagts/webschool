@@ -11,6 +11,7 @@ class AppDialog {
     VoidCallback? onCancel,
   }) {
     return showDialog<T>(
+      barrierDismissible: false,
       context: context,
       builder: (ctx) {
         return Center(

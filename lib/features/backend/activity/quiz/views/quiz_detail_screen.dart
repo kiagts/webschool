@@ -2,10 +2,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/activity/activity.dart';
+import 'package:skulhub/models/activity/quiz_result_model.dart';
+import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -41,6 +43,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
         activity: widget.activity,
         classroomId: widget.classroomId,
         programId: widget.programId,
+        context: context,
       ),
       tag: widget.activity.id,
     );
@@ -51,6 +54,12 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     _showTitleInAppBar.value = _scrollController.offset > 50;
   }
 
+  String _formatTimestamp(Timestamp? timestamp) {
+    if (timestamp == null) return 'Not set';
+    final dateTime = timestamp.toDate();
+    return DateFormat('dd MMM yyyy, hh:mm a').format(dateTime);
+  }
+
   @override
   void dispose() {
     Get.delete<QuizDetailController>(tag: widget.activity.id);
@@ -58,12 +67,6 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
     _scrollController.dispose();
     _showTitleInAppBar.dispose();
     super.dispose();
-  }
-
-  String _formatTimestamp(Timestamp? timestamp) {
-    if (timestamp == null) return 'Not set';
-    final dateTime = timestamp.toDate();
-    return DateFormat('dd MMM yyyy, hh:mm a').format(dateTime);
   }
 
   @override
@@ -87,7 +90,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                     EvaIcons.close,
                     color: Theme.of(context).colorScheme.onSurface,
                   ),
-                  onPressed: () => AppRoutes.goBack(context: context),
+                  onPressed: () => context.pop(),
                 ),
               ),
             ],
@@ -401,60 +404,155 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                             ),
                           ],
                           SizedBox(height: kSpacing * 2),
-                          Text(
-                            AppHelper.translate('settings').toTitleCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          SizedBox(height: kSpacing),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(kSpacing),
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-                              ),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${AppHelper.translate('randomize_questions').toTitleCase()}: ${widget.activity.quizRandomQuestion == true ? AppHelper.translate('yes').toSentenceCase() : AppHelper.translate('no').toSentenceCase()}',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
-                                    fontWeight: FontWeight.w400,
-                                  ),
-                                ),
-                                SizedBox(height: kSpacing / 2),
-                                Text(
-                                  '${AppHelper.translate('question_timer').toTitleCase()}: ${widget.activity.quizQuestionTimer == true ? AppHelper.translate('enabled').toSentenceCase() : AppHelper.translate('disabled').toSentenceCase()}',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
-                                    fontWeight: FontWeight.w400,
-                                  ),
-                                ),
-                                SizedBox(height: kSpacing / 2),
-                                Text(
-                                  '${AppHelper.translate('suspicious_protection').toTitleCase()}: ${widget.activity.quizSuspiciousProtection == true ? AppHelper.translate('enabled').toSentenceCase() : AppHelper.translate('disabled').toSentenceCase()}',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
-                                    fontWeight: FontWeight.w400,
-                                  ),
-                                ),
-                                if (widget.activity.quizSuspiciousProtection == true)
-                                  Text(
-                                    '${AppHelper.translate('suspicious_tolerance').toTitleCase()}: ${widget.activity.quizSuspiciousTolerance ?? 'Not set'}',
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
-                                      fontWeight: FontWeight.w400,
+                          if (controller.user.value?.role == 'student') ...[
+                            SizedBox(height: kSpacing * 2),
+                            Obx(
+                              () => controller.isFetchingQuizResults.value
+                                  ? SizedBox(
+                                      height: 120,
+                                      child: LoadingAnimationWidget(),
+                                    )
+                                  : Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        if (!controller.hasPendingOrInProgressQuiz() && controller.canStartQuiz.value)
+                                          Align(
+                                            alignment: Alignment.center,
+                                            child: DynamicButton(
+                                              onTap: () {
+                                                controller.triggerStartQuiz();
+                                              },
+                                              builder: (isHovered) => Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                spacing: 5,
+                                                children: [
+                                                  Icon(EvaIcons.paperPlaneOutline, color: Colors.white, size: 20),
+                                                  Text(
+                                                    AppHelper.translate('start_quiz').toTitleCase(),
+                                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                      fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
+                                                      fontWeight: FontWeight.w400,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              backgroundColor: Theme.of(context).colorScheme.primary,
+                                              hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                                              minimumSize: Size(50, 50),
+                                              isLoading: controller.isLoading.value,
+                                            ),
+                                          ),
+                                        SizedBox(height: kSpacing * 2),
+                                        Text(
+                                          AppHelper.translate('quiz_history').toTitleCase(),
+                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                            fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 16,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        SizedBox(height: kSpacing),
+                                        if (controller.quizResults.isEmpty)
+                                          Text(
+                                            AppHelper.translate('no_quiz_results').toSentenceCase(),
+                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                              fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
+                                              fontWeight: FontWeight.w400,
+                                            ),
+                                          )
+                                        else
+                                          ListView.builder(
+                                            shrinkWrap: true,
+                                            physics: NeverScrollableScrollPhysics(),
+                                            itemCount: controller.quizResults.length,
+                                            itemBuilder: (context, index) {
+                                              final result = controller.quizResults[index];
+                                              return Container(
+                                                margin: EdgeInsets.only(bottom: kSpacing),
+                                                padding: EdgeInsets.all(kSpacing),
+                                                decoration: BoxDecoration(
+                                                  color: Theme.of(context).cardColor,
+                                                  borderRadius: BorderRadius.circular(5),
+                                                  border: Border.all(
+                                                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+                                                  ),
+                                                ),
+                                                child: ListTile(
+                                                  contentPadding: EdgeInsets.zero,
+                                                  title: Text(
+                                                    'Attempt ${index + 1} - ${result.status?.name.toTitleCase() ?? "Unknown"}',
+                                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                      fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
+                                                      fontWeight: FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                  subtitle: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      Text(
+                                                        'Started: ${_formatTimestamp(result.startAt)}',
+                                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                          fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 12,
+                                                          fontWeight: FontWeight.w400,
+                                                        ),
+                                                      ),
+                                                      if (result.finishAt != null)
+                                                        Text(
+                                                          'Finished: ${_formatTimestamp(result.finishAt)}',
+                                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                            fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 12,
+                                                            fontWeight: FontWeight.w400,
+                                                          ),
+                                                        ),
+                                                      Text(
+                                                        'Score: ${result.totalMark?.toStringAsFixed(1) ?? "N/A"} / ${result.maxMark?.toStringAsFixed(1) ?? "N/A"} (${result.markPercentage?.toStringAsFixed(1) ?? "N/A"}%)',
+                                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                          fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 12,
+                                                          fontWeight: FontWeight.w400,
+                                                        ),
+                                                      ),
+                                                      Text(
+                                                        'Passing: ${result.passingStatus?.name.toTitleCase() ?? "N/A"}',
+                                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                          fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 12,
+                                                          fontWeight: FontWeight.w400,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  trailing: (result.status == QuizResultStatus.pending || result.status == QuizResultStatus.progress)
+                                                      ? DynamicButton(
+                                                          onTap: () {
+                                                            controller.triggerResumeQuiz(result.id);
+                                                          },
+                                                          builder: (isHovered) => Row(
+                                                            mainAxisSize: MainAxisSize.min,
+                                                            spacing: 5,
+                                                            children: [
+                                                              Icon(Icons.play_arrow, color: Colors.white, size: 20),
+                                                              Text(
+                                                                AppHelper.translate('resume').toTitleCase(),
+                                                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                                  fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
+                                                                  fontWeight: FontWeight.w400,
+                                                                  color: Colors.white,
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                          backgroundColor: Colors.amber,
+                                                          hoverColor: Colors.amber.withOpacity(0.8),
+                                                          isLoading: controller.isLoading.value,
+                                                        )
+                                                      : null,
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                      ],
                                     ),
-                                  ),
-                              ],
                             ),
-                          ),
+                          ],
                           SizedBox(height: kSpacing * 2),
                         ],
                       ),

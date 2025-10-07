@@ -97,7 +97,7 @@ dependencies:
   pdf: ^3.11.3
   screenshot: ^3.0.0
   qr_flutter: ^4.1.0
-  
+  word_search_safety: ^0.1.2-nullsafety.1
   
   
 dependency_overrides:

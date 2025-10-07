@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:skulhub/features/backend/dashboard/admin/components/active_project_card.dart';
 import 'package:skulhub/features/backend/dashboard/admin/components/task_overview.dart';
+import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/project_card.dart';
@@ -10,8 +11,10 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import '../../../../../constans/app_constants.dart';
 import '../../../../../constans/assets_path.dart';
 import '../../../../../shared_components/backend/widget/list_profil_image.dart';
+import '../../announcement_tile_component.dart';
 import '../components/progress_card.dart';
 import '../components/progress_report_card.dart';
+import '../components/stats_tile_card.dart';
 import '../components/team_member.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -48,6 +51,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: ResponsiveBuilder.isDesktop(context) ? null : Theme.of(context).cardColor,
       body: ResponsiveBuilder(
         mobileBuilder: (context, constraints) => mobileBuilder(),
         desktopBuilder: (context, constraints) => desktopBuilder(),
@@ -61,13 +65,32 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         slivers: [
           MobileSliverAppbar(),
           SliverToBoxAdapter(child: const SizedBox(height: kSpacing)),
-          SliverToBoxAdapter(child: _buildProgress(axis: Axis.vertical)),
-          SliverToBoxAdapter(child: const SizedBox(height: kSpacing * 2)),
           SliverToBoxAdapter(
-            child: _buildTeamMember(data: [AssetImage(ImageRasterPath.avatar1), AssetImage(ImageRasterPath.avatar2), AssetImage(ImageRasterPath.avatar3), AssetImage(ImageRasterPath.avatar4), AssetImage(ImageRasterPath.avatar5), AssetImage(ImageRasterPath.avatar6)]),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+              child: StatsTileCard(),
+            ),
           ),
+          SliverToBoxAdapter(child: const SizedBox(height: kSpacing)),
           SliverToBoxAdapter(
-            child: TaskOverview(axis: Axis.vertical, crossAxisCount: 1, crossAxisCellCount: 6, onSelected: (value) {}),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+              child: AnnouncementTilePage(),
+            ),
+          ),
+          SliverToBoxAdapter(child: const SizedBox(height: kSpacing)),
+          SliverToBoxAdapter(
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: kSpacing),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(kBorderRadius),
+                border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(kBorderRadius),
+                child: CalendarComponent(),
+              ),
+            ),
           ),
           SliverToBoxAdapter(child: const SizedBox(height: kSpacing * 2)),
           // SliverToBoxAdapter(
@@ -96,20 +119,46 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
               child: SingleChildScrollView(
                 padding: EdgeInsets.all(kSpacing * 2),
-                child: StaggeredGrid.count(
-                  crossAxisCount: 3,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: kSpacing * 2,
                   children: [
-                    StaggeredGridTile.fit(
-                      crossAxisCellCount: 2,
-                      child: _buildProgress(axis: Axis.horizontal),
+                    Flexible(
+                      flex: 3,
+                      child: Column(
+                        spacing: kSpacing,
+                        children: [StatsTileCard(), AnnouncementTilePage()],
+                      ),
+                      // child: StaggeredGrid.count(
+                      //   crossAxisCount: 3,
+                      //   children: [
+                      //     StaggeredGridTile.fit(
+                      //       crossAxisCellCount: 3,
+                      //       child: _buildProgress(axis: Axis.horizontal),
+                      //     ),
+                      //     StaggeredGridTile.fit(
+                      //       crossAxisCellCount: 1,
+                      //       child: Container(),
+                      //     ),
+                      //     StaggeredGridTile.fit(
+                      //       crossAxisCellCount: 3,
+                      //       child: TaskOverview(axis: Axis.vertical, crossAxisCount: 4, crossAxisCellCount: 6, onSelected: (value) {}),
+                      //     ),
+                      //   ],
+                      // ),
                     ),
-                    StaggeredGridTile.fit(
-                      crossAxisCellCount: 1,
-                      child: Container(),
-                    ),
-                    StaggeredGridTile.fit(
-                      crossAxisCellCount: 3,
-                      child: TaskOverview(axis: Axis.vertical, crossAxisCount: 4, crossAxisCellCount: 6, onSelected: (value) {}),
+                    Flexible(
+                      flex: 2,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(kBorderRadius),
+                          border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(kBorderRadius),
+                          child: CalendarComponent(),
+                        ),
+                      ),
                     ),
                   ],
                 ),

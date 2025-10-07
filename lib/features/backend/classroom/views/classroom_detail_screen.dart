@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
 import 'package:photo_viewer/photo_viewer.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/classroom/components/class_study_program.dart';
 import 'package:skulhub/features/backend/classroom/components/class_today_slots.dart';
+import 'package:skulhub/features/backend/classroom/views/class_subject_screen.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
@@ -17,6 +19,7 @@ import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../components/class_members.dart';
+import 'class_routine_screen.dart';
 
 class ClassroomDetailScreen extends StatefulWidget {
   final ClassroomModel classroom;
@@ -173,27 +176,27 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                   minimumSize: Size(50, 50),
                   borderRadius: BorderRadius.circular(50),
 
-                  onTap: () {},
+                  onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: widget.classroom)),
                   builder: (isHovered) {
                     return Icon(EvaIcons.bookOutline, color: Theme.of(context).colorScheme.primary, size: 22);
                   },
                   backgroundColor: Colors.white,
                   hoverColor: Colors.white.withOpacity(0.8),
                 ),
+                // DynamicButton(
+                //   minimumSize: Size(50, 50),
+                //   borderRadius: BorderRadius.circular(50),
+                //   onTap: () {},
+                //   builder: (isHovered) {
+                //     return Icon(EvaIcons.calendarOutline, color: Theme.of(context).colorScheme.primary, size: 22);
+                //   },
+                //   backgroundColor: Colors.white,
+                //   hoverColor: Colors.white.withOpacity(0.8),
+                // ),
                 DynamicButton(
                   minimumSize: Size(50, 50),
                   borderRadius: BorderRadius.circular(50),
-                  onTap: () {},
-                  builder: (isHovered) {
-                    return Icon(EvaIcons.calendarOutline, color: Theme.of(context).colorScheme.primary, size: 22);
-                  },
-                  backgroundColor: Colors.white,
-                  hoverColor: Colors.white.withOpacity(0.8),
-                ),
-                DynamicButton(
-                  minimumSize: Size(50, 50),
-                  borderRadius: BorderRadius.circular(50),
-                  onTap: () {},
+                  onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx')),
                   builder: (isHovered) {
                     return Icon(EvaIcons.clockOutline, color: Theme.of(context).colorScheme.primary, size: 22);
                   },

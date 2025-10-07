@@ -149,19 +149,19 @@ class _LoginScreenState extends State<LoginScreen> {
                           },
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      DynamicButton(
-                        onTap: () => navigationService.replaceTo('/'),
-                        backgroundColor: theme.primaryColor,
-                        hoverColor: theme.primaryColorDark,
-                        borderRadius: BorderRadius.circular(12),
-                        minimumSize: Size(50, 50),
-                        padding: EdgeInsets.all(15),
-                        builder: (hovered) {
-                          return Icon(EvaIcons.home);
-                        },
-                      ),
 
+                      // const SizedBox(height: 16),
+                      // DynamicButton(
+                      //   onTap: () => navigationService.replaceTo('/'),
+                      //   backgroundColor: theme.primaryColor,
+                      //   hoverColor: theme.primaryColorDark,
+                      //   borderRadius: BorderRadius.circular(12),
+                      //   minimumSize: Size(50, 50),
+                      //   padding: EdgeInsets.all(15),
+                      //   builder: (hovered) {
+                      //     return Icon(EvaIcons.home);
+                      //   },
+                      // ),
                       SizedBox(height: 20),
 
                       // const SizedBox(height: 16),

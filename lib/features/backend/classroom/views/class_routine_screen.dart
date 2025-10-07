@@ -4,12 +4,16 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/school_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../../../../models/schedule/teacher_schedule_model.dart';
 
@@ -231,17 +235,17 @@ class ClassRoutineController extends GetxController {
   }
 }
 
-// ClassRoutineSection Widget
-class ClassRoutineSection extends StatefulWidget {
+// ClassRoutineScreen Widget
+class ClassRoutineScreen extends StatefulWidget {
   final String classroomId;
 
-  const ClassRoutineSection({super.key, required this.classroomId});
+  const ClassRoutineScreen({super.key, required this.classroomId});
 
   @override
-  State<ClassRoutineSection> createState() => _ClassRoutineSectionState();
+  State<ClassRoutineScreen> createState() => _ClassRoutineScreenState();
 }
 
-class _ClassRoutineSectionState extends State<ClassRoutineSection> {
+class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
   late ClassRoutineController controller;
   final ScrollController headerHorizontalController = ScrollController();
   final ScrollController contentHorizontalController = ScrollController();
@@ -279,54 +283,67 @@ class _ClassRoutineSectionState extends State<ClassRoutineSection> {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(
-      () {
-        if (controller.isLoading.value) {
-          return const Center(child: LoadingAnimationWidget());
-        }
+    return Scaffold(
+      backgroundColor: Theme.of(context).cardColor,
+      appBar: AppBar(
+        title: Text(
+          AppHelper.translate('class_routine').toTitleCase(),
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+        ),
+      ),
+      body: Obx(
+        () {
+          if (controller.isLoading.value) {
+            return const Center(child: LoadingAnimationWidget());
+          }
 
-        final days = controller.dayConfigs.where((config) => config.isActive).map((config) => config.day).toList();
-        if (days.isEmpty) {
-          return Center(child: Text(tr('no_active_days')));
-        }
+          final days = controller.dayConfigs.where((config) => config.isActive).map((config) => config.day).toList();
+          if (days.isEmpty) {
+            return Center(child: Text(tr('no_active_days')));
+          }
 
-        if (controller.routine.isEmpty) {
-          return Center(child: Text(tr('no_routine_available')));
-        }
+          if (controller.routine.isEmpty) {
+            return Center(child: Text(tr('no_routine_available')));
+          }
 
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final defaultColumnWidth = constraints.maxWidth < 600 ? 120.0 : 200.0;
-            final columnWidth = _calculateColumnWidth(context, days, defaultColumnWidth, constraints.maxWidth);
-            final adjustedTotalWidth = days.length * (columnWidth + 4);
+          return SingleChildScrollView(
+            padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing, vertical: kSpacing),
 
-            return ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context).copyWith(
-                scrollbars: true,
-                dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse},
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SingleChildScrollView(
-                    controller: headerHorizontalController,
-                    scrollDirection: Axis.horizontal,
-                    child: _buildHeader(days, columnWidth, adjustedTotalWidth),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final defaultColumnWidth = constraints.maxWidth < 600 ? 120.0 : 200.0;
+                final columnWidth = _calculateColumnWidth(context, days, defaultColumnWidth, constraints.maxWidth);
+                final adjustedTotalWidth = days.length * (columnWidth + 4);
+
+                return ScrollConfiguration(
+                  behavior: ScrollConfiguration.of(context).copyWith(
+                    scrollbars: true,
+                    dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse},
                   ),
-                  SingleChildScrollView(
-                    controller: contentHorizontalController,
-                    scrollDirection: Axis.horizontal,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.vertical,
-                      child: _buildRoutineTable(context, days, columnWidth, adjustedTotalWidth),
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SingleChildScrollView(
+                        controller: headerHorizontalController,
+                        scrollDirection: Axis.horizontal,
+                        child: _buildHeader(days, columnWidth, adjustedTotalWidth),
+                      ),
+                      SingleChildScrollView(
+                        controller: contentHorizontalController,
+                        scrollDirection: Axis.horizontal,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.vertical,
+                          child: _buildRoutineTable(context, days, columnWidth, adjustedTotalWidth),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+                );
+              },
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -336,8 +353,8 @@ class _ClassRoutineSectionState extends State<ClassRoutineSection> {
       width: totalWidth,
       height: 40,
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Colors.grey.shade300)),
+        color: Theme.of(context).cardColor,
+        border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1))),
       ),
       child: Row(
         children: days
@@ -347,16 +364,13 @@ class _ClassRoutineSectionState extends State<ClassRoutineSection> {
                 height: 40,
                 margin: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
-                  color: day == today ? Theme.of(context).colorScheme.primary.withOpacity(0.1) : Colors.white,
+                  color: day == today ? Theme.of(context).colorScheme.primary.withOpacity(0.1) : Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Center(
                   child: Text(
                     day,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: day == today ? FontWeight.bold : FontWeight.normal,
-                      color: day == today ? Theme.of(context).colorScheme.primary : Colors.black87,
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: day == today ? FontWeight.bold : FontWeight.normal, color: day == today ? Theme.of(context).colorScheme.primary : null),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -459,7 +473,7 @@ class _ClassRoutineSectionState extends State<ClassRoutineSection> {
                   width: columnWidth,
                   height: 60,
                   margin: const EdgeInsets.all(2),
-                  color: Colors.white,
+                  color: Theme.of(context).cardColor,
                 );
               }
 
@@ -479,7 +493,7 @@ class _ClassRoutineSectionState extends State<ClassRoutineSection> {
                     width: columnWidth,
                     height: 60,
                     margin: const EdgeInsets.all(2),
-                    color: Colors.grey[700],
+                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
                   );
                 }
 
@@ -488,24 +502,24 @@ class _ClassRoutineSectionState extends State<ClassRoutineSection> {
                   height: 60,
                   margin: const EdgeInsets.all(2),
                   padding: const EdgeInsets.all(4),
-                  color: Colors.grey[400],
+                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         tr('unassigned'),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(),
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
                         tr('na'),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10, color: Colors.white),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10),
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
                         _getTimeRangeForSlot(slotCount, day)?.format(context) ?? tr('na'),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10, color: Colors.white),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],

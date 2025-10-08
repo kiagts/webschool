@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 
 class DynamicButton extends StatelessWidget {
   final VoidCallback? onTap;
@@ -7,7 +8,7 @@ class DynamicButton extends StatelessWidget {
   final Color hoverColor;
   final Color? strokeColor;
   final Color? hoverStrokeColor;
-  final EdgeInsets padding;
+  final EdgeInsets? padding;
   final Size minimumSize;
   final BorderRadius borderRadius;
   final bool isLoading;
@@ -21,7 +22,7 @@ class DynamicButton extends StatelessWidget {
     required this.hoverColor,
     this.strokeColor,
     this.hoverStrokeColor,
-    this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 18),
+    this.padding,
     this.minimumSize = const Size(10, 10),
     this.borderRadius = const BorderRadius.all(Radius.circular(5)),
     this.isLoading = false,
@@ -55,7 +56,7 @@ class DynamicButton extends StatelessWidget {
                   side: strokeColor == null && hoverStrokeColor == null ? BorderSide.none : BorderSide(color: (hovered ? (hoverStrokeColor ?? strokeColor ?? Colors.white) : (strokeColor ?? Colors.white)), width: 1),
                 ),
               ),
-              padding: WidgetStateProperty.all(padding),
+              padding: WidgetStateProperty.all(padding ?? (ResponsiveBuilder.isDesktop(context) ? EdgeInsets.symmetric(horizontal: 10, vertical: 18) : EdgeInsets.symmetric(horizontal: 4, vertical: 4))),
             ),
             child: isLoading ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: loadingColor, strokeWidth: 2)) : builder(hovered),
           );

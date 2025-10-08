@@ -319,6 +319,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
           strokeCap: StrokeCap.round,
         ),
         child: AnimatedTreeView<CurriculumEntity>(
+          physics: NeverScrollableScrollPhysics(),
           treeController: controller.treeController,
           padding: EdgeInsets.zero,
           shrinkWrap: true,

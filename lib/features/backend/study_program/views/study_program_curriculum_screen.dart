@@ -369,6 +369,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                                   ),
                                   child: AnimatedTreeView<CurriculumEntity>(
                                     treeController: controller.treeController,
+                                    physics: NeverScrollableScrollPhysics(),
                                     shrinkWrap: true,
                                     nodeBuilder: (BuildContext context, TreeEntry<CurriculumEntity> entry) {
                                       return _buildNodeTile(

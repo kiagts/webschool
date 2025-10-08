@@ -411,7 +411,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
                         }).toList(),
                       ),
                     ),
-                    SizedBox(height: kSpacing * 2),
+                    SizedBox(height: kSpacing),
                     bottomButton(),
                   ],
                 ),

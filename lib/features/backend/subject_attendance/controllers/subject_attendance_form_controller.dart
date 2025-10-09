@@ -179,60 +179,104 @@ class SubjectAttendanceFormController extends GetxController {
   Future<void> checkCurrentSlot(BuildContext context) async {
     try {
       isLoading.value = true;
-      final serverTime = await AppService.getInternetTime();
-      final now = serverTime ?? DateTime.now();
+      final serverTime = await AppService.getInternetTime() ?? DateTime.now();
+      final now = serverTime;
       final currentDay = DateFormat('EEEE').format(now);
-      final attendanceDate = attendance?.dateTime?.toDate() ?? now;
-      final attendanceDateOnly = DateTime(attendanceDate.year, attendanceDate.month, attendanceDate.day);
-      final currentDateOnly = DateTime(now.year, now.month, now.day);
 
-      await fetchAvailableSlots(currentDay, attendanceDate);
+      if (attendance != null) {
+        final attendanceDate = attendance!.dateTime!.toDate();
+        final attendanceDay = DateFormat('EEEE').format(attendanceDate);
+        final attendanceDateOnly = DateTime(attendanceDate.year, attendanceDate.month, attendanceDate.day);
+        final currentDateOnly = DateTime(now.year, now.month, now.day);
 
-      if (isAdmin.value) {
+        // Check for invalid slots
+        if (attendance!.slotNumbers != null && attendance!.slotNumbers!.isNotEmpty) {
+          final currentSlotNumbers = attendance!.slotNumbers!;
+          final validSlots = teacherSlots.where((slot) => slot.day == attendanceDay && slot.classroomId == classroom.id && slot.subjectId == subject.id && slot.slotNumber != null && currentSlotNumbers.contains(slot.slotNumber)).map((slot) => slot.slotNumber!).toSet();
+
+          if (currentSlotNumbers.any((slotNumber) => !validSlots.contains(slotNumber))) {
+            hasInvalidSlots.value = true;
+            canEditAttendance.value = false;
+            AppSnackbar.error(context, tr('invalid_slots_detected'));
+            return;
+          }
+        }
+
+        // Allow same-day editing for teachers
+        if (attendanceDateOnly.isAtSameMomentAs(currentDateOnly)) {
+          canEditAttendance.value = isAdmin.value || true;
+          await fetchAvailableSlots(attendanceDay, attendanceDate);
+          return;
+        }
+
+        // For non-same-day editing
+        if (!isAdmin.value) {
+          final currentWeekStart = now.subtract(Duration(days: now.weekday - 1));
+          final weekStartDate = DateTime(currentWeekStart.year, currentWeekStart.month, currentWeekStart.day);
+          final attendanceWeekStart = attendanceDate.subtract(Duration(days: attendanceDate.weekday - 1));
+          final attendanceWeekStartDate = DateTime(attendanceWeekStart.year, attendanceWeekStart.month, attendanceWeekStart.day);
+
+          if (weekStartDate != attendanceWeekStartDate) {
+            canEditAttendance.value = false;
+            AppSnackbar.error(context, tr('cannot_edit_attendance_from_different_week'));
+            return;
+          }
+
+          await fetchAvailableSlots(attendanceDay, attendanceDate);
+          bool slotActive = false;
+          for (var slot in availableSlots) {
+            final timeRange = slot['timeRange'] as TimeRange;
+            final slotNumber = slot['slotNumber'] as int;
+            if (!(attendance!.slotNumbers ?? []).contains(slotNumber)) continue;
+
+            final startTime = DateTime(
+              attendanceDate.year,
+              attendanceDate.month,
+              attendanceDate.day,
+              timeRange.startTime.hour,
+              timeRange.startTime.minute,
+            );
+            final endTime = DateTime(
+              attendanceDate.year,
+              attendanceDate.month,
+              attendanceDate.day,
+              timeRange.endTime.hour,
+              timeRange.endTime.minute,
+            );
+            if (now.isAfter(startTime) && now.isBefore(endTime)) {
+              slotActive = true;
+              break;
+            }
+          }
+          canEditAttendance.value = slotActive || availableSlots.isNotEmpty;
+          if (!canEditAttendance.value && !hasInvalidSlots.value) {
+            AppSnackbar.error(
+              context,
+              noSlotsScheduled.value
+                  ? tr('no_slots_scheduled')
+                  : slotsExhausted.value
+                  ? tr('slots_exhausted')
+                  : tr('no_active_time_slot_for_subject_and_classroom'),
+            );
+          }
+          return;
+        }
+        await fetchAvailableSlots(attendanceDay, attendanceDate);
         canEditAttendance.value = true;
         return;
       }
 
-      if (attendanceDateOnly.isAtSameMomentAs(currentDateOnly)) {
-        final dayConfig = dayConfigs.firstWhereOrNull((config) => config.day == currentDay && config.isActive);
-        if (dayConfig == null) {
-          canEditAttendance.value = false;
-          return;
-        }
-
-        bool isValidTime = false;
-        for (var slot in teacherSlots) {
-          if (slot.day == currentDay && slot.classroomId == classroom.id && slot.subjectId == subject.id && slot.slotNumber != null) {
-            final slotIndex = slot.slotNumber! - 1;
-            if (slotIndex >= 0 && slotIndex < dayConfig.timeRanges.length) {
-              final timeRange = dayConfig.timeRanges[slotIndex];
-              final slotStart = DateTime(
-                now.year,
-                now.month,
-                now.day,
-                timeRange.startTime.hour,
-                timeRange.startTime.minute,
-              );
-              final slotEnd = DateTime(
-                now.year,
-                now.month,
-                now.day,
-                timeRange.endTime.hour,
-                timeRange.endTime.minute,
-              );
-              if (now.isAfter(slotStart) && now.isBefore(slotEnd)) {
-                isValidTime = true;
-                break;
-              }
-            }
-          }
-        }
-        canEditAttendance.value = isValidTime && !slotsExhausted.value && !noSlotsScheduled.value;
-      } else {
+      await fetchAvailableSlots(currentDay, now);
+      if (availableSlots.isEmpty && !isAdmin.value) {
         canEditAttendance.value = false;
+        AppSnackbar.error(
+          context,
+          noSlotsScheduled.value ? tr('no_slots_scheduled') : tr('slots_exhausted'),
+        );
+      } else {
+        dateTime.value = Timestamp.fromDate(serverTime);
+        canEditAttendance.value = true;
       }
-    } catch (e) {
-      debugPrint('Error checking current slot: $e');
     } finally {
       isLoading.value = false;
     }
@@ -280,7 +324,7 @@ class SubjectAttendanceFormController extends GetxController {
   }
 
   Future<void> selectDateTime(BuildContext context) async {
-    final now = await AppService.getInternetTime() ?? DateTime.now();
+    final now = dateTime.value?.toDate() ?? DateTime.now();
     final date = await showDatePicker(
       context: context,
       initialDate: now,
@@ -293,11 +337,12 @@ class SubjectAttendanceFormController extends GetxController {
     if (time == null) return;
 
     final newDateTime = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+
+    print('new date time $newDateTime');
     dateTime.value = Timestamp.fromDate(newDateTime);
 
     final currentDay = DateFormat('EEEE').format(newDateTime);
     await fetchAvailableSlots(currentDay, newDateTime);
-    await checkCurrentSlot(context);
   }
 
   void changeStatusAll(String status) {
@@ -423,6 +468,8 @@ class SubjectAttendanceFormController extends GetxController {
       } else {
         dateTime.value = Timestamp.fromDate((await AppService.getInternetTime() ?? DateTime.now()));
       }
+
+      print('date time ${dateTime.value!.toDate()}');
 
       await checkCurrentSlot(context);
     } catch (e) {

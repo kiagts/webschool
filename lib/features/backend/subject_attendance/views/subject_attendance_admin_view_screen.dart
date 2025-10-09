@@ -395,7 +395,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                         children: [
                           // ===== Header Row =====
                           TableRow(
-                            decoration: const BoxDecoration(color: Color(0xFFEFEFEF)),
+                            decoration: BoxDecoration(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.06)),
                             children: [
                               _buildCell(AppHelper.translate('no').toTitleCase(), isHeader: true, alignCenter: true),
                               _buildCell(AppHelper.translate('name').toTitleCase(), isHeader: true),

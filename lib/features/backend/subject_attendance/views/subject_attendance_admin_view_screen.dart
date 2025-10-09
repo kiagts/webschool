@@ -275,7 +275,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                     ),
                   ],
                 ),
-                Divider(height: kSpacing * 3, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+                SizedBox(height: kSpacing * 2),
 
                 if (controller.isLoading.value || controller.gettingStudent.value) ...[
                   SizedBox(height: 250, width: double.infinity, child: LoadingAnimationWidget()),
@@ -288,6 +288,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                         borderRadius: BorderRadius.circular(kSpacing),
                       ),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -314,13 +315,17 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                               ),
                             ],
                           ),
+                          Text(
+                            controller.listData[controller.index.value].title ?? '',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
+                          ),
                           Obx(
                             () => Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
                                   controller.formatSlots(controller.listData[controller.index.value], context),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.white, fontStyle: FontStyle.italic),
                                 ),
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -532,30 +537,6 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
     );
   }
 
-  Widget _teacherField() => DropdownSearchFieldWidget<UserModel>(
-    labelText: '${AppHelper.translate('teacher').toTitleCase()}*',
-    hintText: AppHelper.translate('select_teacher').toSentenceCase(),
-    hideLabel: true,
-    selectedValue: controller.selectedTeacher.value,
-    asyncItems: (filter) async {
-      return UserService.getTeacherByClass(widget.classroom.id!);
-    },
-    dropdownBuilder: (context, selectedItem) {
-      return Text(
-        controller.selectedTeacher.value?.name ?? AppHelper.translate('select_teacher').toSentenceCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      );
-    },
-    itemAsString: (UserModel item) => item.name ?? '',
-    onChanged: (item) {
-      controller.selectedSubject.value = null;
-      controller.selectedTeacher.value = item;
-    },
-    compareFn: (i, s) => i.id == s.id,
-  );
-
   Widget _subjectField() => Obx(
     () => DropdownSearchFieldWidget<SubjectModel>(
       hintText: AppHelper.translate('select_subject').toSentenceCase(),
@@ -619,7 +600,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
       ),
       child: Text(
         text,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.white),
       ),
     );
   }

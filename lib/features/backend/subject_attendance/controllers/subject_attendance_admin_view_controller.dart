@@ -8,30 +8,33 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/school_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/subject_attendance/views/subject_attendance_form_screen.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/schedule/teacher_schedule_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
+import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class SubjectAttendanceAdminViewController extends GetxController {
   final ClassroomModel classroom;
-
   SubjectAttendanceAdminViewController({required this.classroom});
 
   final firestoreRefs = FirestoreReferences.instance;
   final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
   Rxn<UserModel> get user => Get.find<UserController>().userData;
 
-  final selectedTeacher = Rxn<UserModel>();
+  //final selectedTeacherId = Rxn<String>();
   String? runningYear;
-
+  final teachingAssignments = RxList<TeachingAssignmentModel>();
+  final subjects = RxList<SubjectModel>();
   final listData = RxList<SubjectAttendanceModel>();
   final selectedSubject = Rxn<SubjectModel>();
   final listStudent = RxList<UserModel>();
@@ -46,13 +49,22 @@ class SubjectAttendanceAdminViewController extends GetxController {
   @override
   void onReady() {
     super.onReady();
-    if (user.value?.role == 'teacher') {
-      selectedTeacher.value = user.value?.copyWith();
-    } else {
-      selectedTeacher.value = null; // Ensure no teacher is set for admins
-    }
     runningYear = schoolSettingController.schoolSetting.value?.runningYear ?? '';
     initData();
+  }
+
+  Future<void> fetchSubjectsTeachingAssignments() async {
+    String? teacherId = user.value?.role == 'admin' ? null : user.value?.id;
+    Query query = firestoreRefs.teachingAssignmentRef;
+    if (teacherId != '') {
+      query = query.where('teacher_id', isEqualTo: teacherId);
+    }
+    query = query.where('classroom_id', isEqualTo: classroom.id ?? 'xxx');
+    query = query.where('running_year', isEqualTo: runningYear);
+    QuerySnapshot snapshot = await query.get();
+
+    teachingAssignments.assignAll(snapshot.docs.map<TeachingAssignmentModel>((document) => TeachingAssignmentModel.fromFirestore(document)));
+    subjects.assignAll(await AcademyService.getSubjectByListId(teachingAssignments.map((e) => e.subjectId).toSet().toList()));
   }
 
   Future<Timestamp> getServerTime() async {
@@ -91,19 +103,6 @@ class SubjectAttendanceAdminViewController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error fetching day configs: $e');
-    }
-  }
-
-  Future<void> fetchTeacherSchedule() async {
-    if (selectedTeacher.value == null || runningYear == null) return;
-
-    try {
-      QuerySnapshot scheduleSnapshot = await firestoreRefs.scheduleRef.doc(runningYear).collection('timeslot').where('teacherId', isEqualTo: selectedTeacher.value!.id).get();
-
-      teacherSlots.value = scheduleSnapshot.docs.map((doc) => ScheduleSlot.fromJson(doc.data() as Map<String, dynamic>)).toList();
-      await validateAllAttendanceSlots();
-    } catch (e) {
-      debugPrint('Error fetching teacher schedule: $e');
     }
   }
 
@@ -202,7 +201,7 @@ class SubjectAttendanceAdminViewController extends GetxController {
   Future<void> initData() async {
     isLoading.value = true;
     await fetchDayConfigs();
-    fetchTeacherSchedule();
+    await fetchSubjectsTeachingAssignments();
     getClassStudent();
     isLoading.value = false;
     index.value = 0;
@@ -266,19 +265,20 @@ class SubjectAttendanceAdminViewController extends GetxController {
   }
 
   void getToAdd(BuildContext context) async {
-    debugPrint(selectedSubject.toString());
     if (selectedSubject.value == null) {
       AppSnackbar.error(context, AppHelper.translate('select_subject').toSentenceCase());
       isLoading.value = false;
       return;
     }
-    final add = await await AppRoutes.pushGlobalScreen(
-      child: Scaffold(),
-      // SubjectAttendanceFormPage(
-      //   classroom: classroom.value!,
-      //   subject: selectedSubject.value!,
-      //   selectedTeacher: selectedTeacher.value!,
-      // ),
+    String? teacherId = teachingAssignments.firstWhereOrNull((e) => e.subjectId == selectedSubject.value?.id)?.teacherId;
+    if (teacherId == null) return;
+
+    final add = await AppRoutes.pushGlobalScreen(
+      child: SubjectAttendanceFormScreen(
+        classroom: classroom,
+        subject: selectedSubject.value!,
+        teacherId: teacherId,
+      ),
     );
     if (add != null) {
       listData.add(add);
@@ -305,14 +305,16 @@ class SubjectAttendanceAdminViewController extends GetxController {
     }
 
     final attendance = listData[index.value];
+    String? teacherId = teachingAssignments.firstWhereOrNull((e) => e.subjectId == selectedSubject.value?.id)?.teacherId;
+    if (teacherId == null) return;
+
     final edit = await AppRoutes.pushGlobalScreen(
-      child: Scaffold(),
-      // SubjectAttendanceFormPage(
-      //   classroom: classroom.value!,
-      //   subject: selectedSubject.value!,
-      //   attendance: attendance,
-      //   selectedTeacher: selectedTeacher.value!,
-      // ),
+      child: SubjectAttendanceFormScreen(
+        classroom: classroom,
+        subject: selectedSubject.value!,
+        teacherId: teacherId,
+        attendance: attendance,
+      ),
     );
 
     if (edit != null) {

@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:excel/excel.dart' as excel_package;
 import 'package:file_saver/file_saver.dart';
@@ -20,8 +19,6 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:skulhub/utils/services/academy_service.dart';
-import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
@@ -76,6 +73,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
       builder: (p0) {
         return SingleChildScrollView(
           child: Container(
+            margin: EdgeInsets.all(kSpacing),
             constraints: BoxConstraints(maxWidth: 500),
             padding: const EdgeInsets.all(kSpacing * 2),
             decoration: BoxDecoration(
@@ -321,11 +319,16 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                           ),
                           Obx(
                             () => Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              spacing: 10,
                               children: [
-                                Text(
-                                  controller.formatSlots(controller.listData[controller.index.value], context),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.white, fontStyle: FontStyle.italic),
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Text(
+                                      controller.formatSlots(controller.listData[controller.index.value], context),
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.white, fontStyle: FontStyle.italic),
+                                    ),
+                                  ),
                                 ),
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -542,10 +545,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
       hintText: AppHelper.translate('select_subject').toSentenceCase(),
       hideLabel: true,
       selectedValue: controller.selectedSubject.value,
-
-      asyncItems: (filter) async {
-        return AcademyService.getSubjectTAByClass(classId: widget.classroom.id ?? 'xxx', teacherId: controller.selectedTeacher.value?.id);
-      },
+      asyncItems: (filter) async => controller.subjects,
       dropdownBuilder: (context, selectedItem) {
         return Text(
           controller.selectedSubject.value?.name ?? AppHelper.translate('select_subject').toSentenceCase(),

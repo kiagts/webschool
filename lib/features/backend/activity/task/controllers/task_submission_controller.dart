@@ -9,6 +9,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:skulhub/utils/services/app_service.dart'; // Import AppService
 
 class TaskSubmissionController extends GetxController {
   final Activity activity;
@@ -45,6 +46,27 @@ class TaskSubmissionController extends GetxController {
 
   bool isGroupTask() {
     return activity.taskIsGroupTask?[classroomId] ?? false;
+  }
+
+  Future<bool> isSubmissionWindowOpen() async {
+    final currentTime = await AppService.getInternetTime();
+    if (currentTime == null) {
+      errorMessage.value = 'Unable to fetch current time';
+      return false;
+    }
+
+    final startTime = activity.classSchedules?[classroomId]?['startTime'];
+    final endTime = activity.classSchedules?[classroomId]?['endTime'];
+
+    if (startTime == null || endTime == null) {
+      errorMessage.value = 'Invalid schedule configuration';
+      return false;
+    }
+
+    final startDateTime = startTime.toDate();
+    final endDateTime = endTime.toDate();
+
+    return currentTime.isAfter(startDateTime) && currentTime.isBefore(endDateTime);
   }
 
   Future<void> loadGroupStudents() async {
@@ -118,10 +140,9 @@ class TaskSubmissionController extends GetxController {
             )
           : null;
 
-      // Generate groupId as the index of the group in taskGroups (or use group.id if available)
       String? groupId;
       if (isGroupTask && group != null) {
-        groupId = group.groupId; // Assuming no explicit group.id field
+        groupId = group.groupId;
       }
 
       final submission = existingSubmission != null

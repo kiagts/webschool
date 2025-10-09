@@ -1,0 +1,104 @@
+// global_wrapper.dart
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:lottie/lottie.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
+import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/user/user_model.dart';
+import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/services/web_service.dart';
+import '../reference/reference.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class GlobalWrapper extends StatefulWidget {
+  final Widget child;
+  const GlobalWrapper({super.key, required this.child});
+
+  @override
+  State<GlobalWrapper> createState() => _GlobalWrapperState();
+}
+
+class _GlobalWrapperState extends State<GlobalWrapper> {
+  Rxn<UserModel> user = Get.find<UserController>().userData;
+  final FirestoreReferences _dbRefs = Get.find<FirestoreReferences>();
+  final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
+  final TextEditingController urlText = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Update title, favicon, and manifest when the widget initializes
+    if (kIsWeb) {
+      if (schoolSettingController.schoolSetting.value?.id != null) {
+        WebService().updatePageTitleFaviconAndManifest(schoolSettingController.schoolSetting.value);
+      }
+
+      if (schoolSettingController.schoolSetting.value != null) {
+        WebService().updatePageTitleFaviconAndManifest(schoolSettingController.schoolSetting.value);
+      }
+
+      // Listen to schoolSetting changes
+      ever(schoolSettingController.schoolSetting, (sc) {
+        if (sc != null) WebService().updatePageTitleFaviconAndManifest(schoolSettingController.schoolSetting.value);
+      });
+    }
+  }
+
+  Widget noSchoolIdWidget() => kIsWeb ? Scaffold(body: Center(child: Image.asset('assets/images/404.png'))) : setUrlWidget();
+
+  Widget setUrlWidget() => Scaffold(
+    backgroundColor: Theme.of(context).cardColor,
+    body: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisSize: MainAxisSize.max,
+        // mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Lottie.asset('assets/lottie/community.json'),
+          TextField(
+            controller: urlText,
+            style: AppDecoration.inputTextStyle(context),
+            decoration: AppDecoration.customInputDecoration(context, suffixIcon: Text('https://')),
+          ),
+          SizedBox(height: 15),
+          DynamicButton(
+            onTap: () async {
+              String url = urlText.text;
+              if (url.isNotEmpty) {
+                try {
+                  String domain = url.toLowerCase().trim();
+                  QuerySnapshot querySnapshot = await _dbRefs.schoolsRef.where('domain', isEqualTo: domain).limit(1).get();
+                  if (querySnapshot.size > 0) {
+                    String schoolId = querySnapshot.docs.first.id;
+                    await _dbRefs.setSchoolId(schoolId, domain);
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No school found for domain: $domain')));
+                  }
+                } catch (e) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Invalid URL: $e')));
+                }
+              }
+            },
+            builder: (isHovered) => Text(
+              AppHelper.translate('submit').toTitleCase(),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w400, color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(
+      () => !_dbRefs.isInitialized.value ? Scaffold(body: LoadingAnimationWidget(), backgroundColor: Theme.of(context).cardColor) : (_dbRefs.schoolId.value == null ? noSchoolIdWidget() : widget.child),
+    );
+  }
+}

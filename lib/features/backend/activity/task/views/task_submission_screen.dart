@@ -45,6 +45,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
   final RxList<Map<String, dynamic>> submissionContent = <Map<String, dynamic>>[].obs;
   final RxBool isEditing = false.obs;
   TaskSubmission? editingSubmission;
+  final RxBool isSubmissionWindowOpen = false.obs; // New state for submission window
 
   @override
   void initState() {
@@ -58,6 +59,11 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
       tag: widget.activity.id,
     );
     _scrollController.addListener(_onScroll);
+    _checkSubmissionWindow(); // Check submission window on init
+  }
+
+  void _checkSubmissionWindow() async {
+    isSubmissionWindowOpen.value = await controller.isSubmissionWindowOpen();
   }
 
   void _onScroll() {
@@ -186,7 +192,6 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
     }
   }
 
-  // Helper method to calculate scores and percentage
   String _getSubmissionScoreText(TaskSubmission submission) {
     final totalRubricScore = widget.activity.taskRubric?.fold<int>(0, (sum, item) => sum + (item['score'] as int)) ?? 0;
     final submissionScore = submission.rubrics?.fold<int>(0, (sum, item) => sum + (item['score'] as int)) ?? 0;
@@ -628,33 +633,44 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         if (_canSubmit() && (submission == null || isEditing.value))
-                          CustomTextArea(
-                            contents: submissionContent,
-                            isEditing: isEditing,
-                            onSaveContent: (content) async {
-                              //submissionContent.add(content);
-                            },
-                            submit: () async {
-                              final submissionData = submissionContent
-                                  .map(
-                                    (content) => SubmissionData(
-                                      content: content['content'] ?? '',
-                                      type: content['type'] ?? '',
-                                    ),
+                          Obx(
+                            () => isSubmissionWindowOpen.value
+                                ? CustomTextArea(
+                                    contents: submissionContent,
+                                    isEditing: isEditing,
+                                    onSaveContent: (content) async {
+                                      //submissionContent.add(content);
+                                    },
+                                    submit: () async {
+                                      final submissionData = submissionContent
+                                          .map(
+                                            (content) => SubmissionData(
+                                              content: content['content'] ?? '',
+                                              type: content['type'] ?? '',
+                                            ),
+                                          )
+                                          .toList();
+                                      await controller.createOrUpdateSubmission(
+                                        context: context,
+                                        submissionData: submissionData,
+                                        existingSubmission: editingSubmission,
+                                      );
+                                      submissionContent.clear();
+                                      isEditing.value = false;
+                                      editingSubmission = null;
+                                    },
+                                    hintText: 'Enter your submission here...',
+                                    enableImageButtons: true,
+                                    enableAudio: false,
                                   )
-                                  .toList();
-                              await controller.createOrUpdateSubmission(
-                                context: context,
-                                submissionData: submissionData,
-                                existingSubmission: editingSubmission,
-                              );
-                              submissionContent.clear();
-                              isEditing.value = false;
-                              editingSubmission = null;
-                            },
-                            hintText: 'Enter your submission here...',
-                            enableImageButtons: true,
-                            enableAudio: false,
+                                : Text(
+                                    'Submissions are not allowed outside the task schedule.',
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
+                                      fontWeight: FontWeight.w400,
+                                      color: Colors.red,
+                                    ),
+                                  ),
                           ),
                         SizedBox(height: kSpacing),
                         controller.isLoading.value ? SizedBox(height: 120, child: LoadingAnimationWidget()) : _buildSubmissionDetails(),

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:skulhub/shared_components/responsive_builder.dart';
 
 class DynamicButton extends StatelessWidget {
   final VoidCallback? onTap;
   final Widget Function(bool isHovered) builder;
-  final Color backgroundColor;
-  final Color hoverColor;
+  final Color? backgroundColor;
+  final Color? hoverColor;
   final Color? strokeColor;
   final Color? hoverStrokeColor;
   final EdgeInsets? padding;
@@ -18,12 +17,12 @@ class DynamicButton extends StatelessWidget {
     super.key,
     required this.onTap,
     required this.builder,
-    required this.backgroundColor,
-    required this.hoverColor,
+    this.backgroundColor,
+    this.hoverColor,
     this.strokeColor,
     this.hoverStrokeColor,
     this.padding,
-    this.minimumSize = const Size(10, 10),
+    this.minimumSize = const Size(40, 40),
     this.borderRadius = const BorderRadius.all(Radius.circular(5)),
     this.isLoading = false,
     this.loadingColor = Colors.white,
@@ -43,11 +42,11 @@ class DynamicButton extends StatelessWidget {
             onPressed: isLoading ? null : onTap,
             style: ButtonStyle(
               minimumSize: WidgetStateProperty.all(minimumSize),
-              backgroundColor: WidgetStateProperty.all(hovered ? hoverColor : backgroundColor),
+              backgroundColor: WidgetStateProperty.all(hovered ? hoverColor : (backgroundColor ?? Theme.of(context).colorScheme.primary)),
               elevation: WidgetStateProperty.all(0),
               overlayColor: WidgetStateProperty.resolveWith<Color?>(
                 (states) {
-                  return hoverColor;
+                  return hoverColor ?? Theme.of(context).colorScheme.primary.withOpacity(0.8);
                 },
               ),
               shape: WidgetStateProperty.all(
@@ -56,7 +55,7 @@ class DynamicButton extends StatelessWidget {
                   side: strokeColor == null && hoverStrokeColor == null ? BorderSide.none : BorderSide(color: (hovered ? (hoverStrokeColor ?? strokeColor ?? Colors.white) : (strokeColor ?? Colors.white)), width: 1),
                 ),
               ),
-              padding: WidgetStateProperty.all(padding ?? (ResponsiveBuilder.isDesktop(context) ? EdgeInsets.symmetric(horizontal: 10, vertical: 18) : EdgeInsets.symmetric(horizontal: 4, vertical: 4))),
+              padding: WidgetStateProperty.all(padding ?? EdgeInsets.all(10)),
             ),
             child: isLoading ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: loadingColor, strokeWidth: 2)) : builder(hovered),
           );

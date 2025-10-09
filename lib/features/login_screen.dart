@@ -156,7 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       //   backgroundColor: theme.primaryColor,
                       //   hoverColor: theme.primaryColorDark,
                       //   borderRadius: BorderRadius.circular(12),
-                      //   minimumSize: Size(50, 50),
+                      //   minimumSize: Size(40, 40),
                       //   padding: EdgeInsets.all(15),
                       //   builder: (hovered) {
                       //     return Icon(EvaIcons.home);

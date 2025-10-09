@@ -7,7 +7,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'loading_animation_widget.dart';
 
 class DropdownSearchFieldWidget<T> extends StatelessWidget {
-  final String labelText;
+  final String? labelText;
   final String hintText;
   final T? selectedValue;
   final List<T>? items;
@@ -22,7 +22,7 @@ class DropdownSearchFieldWidget<T> extends StatelessWidget {
 
   const DropdownSearchFieldWidget({
     super.key,
-    required this.labelText,
+    this.labelText,
     required this.hintText,
     required this.selectedValue,
     this.items,
@@ -49,7 +49,6 @@ class DropdownSearchFieldWidget<T> extends StatelessWidget {
       itemAsString: itemAsString,
       selectedItem: selectedValue,
       enabled: enable,
-
       decoratorProps: DropDownDecoratorProps(
         decoration: AppDecoration.customInputDecoration(
           context,
@@ -72,14 +71,9 @@ class DropdownSearchFieldWidget<T> extends StatelessWidget {
           child: popupWidget,
         ),
         searchFieldProps: TextFieldProps(
-          decoration: InputDecoration(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 15),
-            border: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.circular(5)),
-            filled: false,
-            fillColor: Colors.blueGrey.shade50,
+          decoration: AppDecoration.customInputDecoration(
+            context,
             hintText: AppHelper.translate('search_here').toSentenceCase(),
-
-            hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
           ),
         ),
         showSelectedItems: true,

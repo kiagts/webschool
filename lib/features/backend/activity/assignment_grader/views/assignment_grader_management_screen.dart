@@ -497,7 +497,7 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                                 );
                               },
                               padding: EdgeInsets.symmetric(vertical: 10, horizontal: 15),
-                              minimumSize: Size(50, 50),
+                              minimumSize: Size(40, 40),
                               strokeColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
                               backgroundColor: Theme.of(context).cardColor,
                               hoverColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.05),

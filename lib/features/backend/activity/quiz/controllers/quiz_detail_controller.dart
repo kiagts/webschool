@@ -166,7 +166,19 @@ class QuizDetailController extends GetxController {
       QuizResultModel quizResult = QuizResultModel.fromFirestore(querySnapshot.docs.first);
       if (quizResult.status == QuizResultStatus.pending || quizResult.status == QuizResultStatus.progress) {
         AppRoutes.pushGlobalScreen(
-          child: QuizTakingScreen(activityId: activity.id, quizResultId: quizResult.id, classroomId: classroomId, programId: programId),
+          child: QuizTakingScreen(
+            activityId: activity.id,
+            quizResultId: quizResult.id,
+            classroomId: classroomId,
+            programId: programId,
+            onQuizSubmitted: (QuizResultModel updatedResult) {
+              // Update quizResults reactively
+              quizResults.removeWhere((result) => result.id == updatedResult.id);
+              quizResults.add(updatedResult);
+              quizResults.sort((a, b) => (a.startAt ?? Timestamp.now()).compareTo(b.startAt ?? Timestamp.now()));
+              validateQuizAvailability(); // Re-validate to update canStartQuiz
+            },
+          ),
         );
       } else {
         AppSnackbar.error(context, 'This quiz attempt is already completed');
@@ -189,7 +201,19 @@ class QuizDetailController extends GetxController {
       QuizResultModel quizResult = QuizResultModel.fromFirestore(checkAttemptQuery.docs.first);
       if (quizResult.status != QuizResultStatus.finish) {
         AppRoutes.pushGlobalScreen(
-          child: QuizTakingScreen(activityId: activity.id, quizResultId: quizResult.id, classroomId: classroomId, programId: programId),
+          child: QuizTakingScreen(
+            activityId: activity.id,
+            quizResultId: quizResult.id,
+            classroomId: classroomId,
+            programId: programId,
+            onQuizSubmitted: (QuizResultModel updatedResult) {
+              // Update quizResults reactively
+              quizResults.removeWhere((result) => result.id == updatedResult.id);
+              quizResults.add(updatedResult);
+              quizResults.sort((a, b) => (a.startAt ?? Timestamp.now()).compareTo(b.startAt ?? Timestamp.now()));
+              validateQuizAvailability(); // Re-validate to update canStartQuiz
+            },
+          ),
         );
       } else {
         if ((activity.quizNumberOfAttempt ?? 0) > 0) {
@@ -255,7 +279,19 @@ class QuizDetailController extends GetxController {
 
     await ref.set(data.toFirestore(), SetOptions(merge: true));
     AppRoutes.pushGlobalScreen(
-      child: QuizTakingScreen(activityId: activity.id, quizResultId: data.id, classroomId: classroomId, programId: programId),
+      child: QuizTakingScreen(
+        activityId: activity.id,
+        quizResultId: data.id,
+        classroomId: classroomId,
+        programId: programId,
+        onQuizSubmitted: (QuizResultModel updatedResult) {
+          // Update quizResults reactively
+          quizResults.removeWhere((result) => result.id == updatedResult.id);
+          quizResults.add(updatedResult);
+          quizResults.sort((a, b) => (a.startAt ?? Timestamp.now()).compareTo(b.startAt ?? Timestamp.now()));
+          validateQuizAvailability(); // Re-validate to update canStartQuiz
+        },
+      ),
     );
   }
 }

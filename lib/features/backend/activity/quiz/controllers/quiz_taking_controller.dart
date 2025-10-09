@@ -19,6 +19,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
   final String classroomId;
   final String programId;
   final BuildContext context;
+  final Function(QuizResultModel)? onQuizSubmitted; // New callback
 
   QuizTakingController({
     required this.activityId,
@@ -26,6 +27,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
     required this.classroomId,
     required this.programId,
     required this.context,
+    this.onQuizSubmitted,
   });
 
   final dbRefs = Get.find<FirestoreReferences>();
@@ -543,6 +545,11 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
             activeQuizResult.value!.toFirestore(),
             firestore.SetOptions(merge: true),
           );
+
+      // Invoke callback with updated QuizResultModel
+      if (onQuizSubmitted != null && activeQuizResult.value != null) {
+        onQuizSubmitted!(activeQuizResult.value!);
+      }
 
       if (context.mounted) {
         if (warningDialogOpen.value || submitAlertDialogOpen.value) {

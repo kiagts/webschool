@@ -523,7 +523,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
                                   hoverColor: Theme.of(context).cardColor,
                                   strokeColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
                                   backgroundColor: Theme.of(context).cardColor,
-                                  minimumSize: Size(50, 50),
+                                  minimumSize: Size(40, 40),
                                   borderRadius: BorderRadius.circular(25),
                                   builder: (isHovered) {
                                     return Row(
@@ -579,7 +579,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
                         hoverColor: Theme.of(context).cardColor,
                         strokeColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
                         backgroundColor: Theme.of(context).cardColor,
-                        minimumSize: Size(50, 50),
+                        minimumSize: Size(40, 40),
                         borderRadius: BorderRadius.circular(25),
                         builder: (isHovered) {
                           return Row(

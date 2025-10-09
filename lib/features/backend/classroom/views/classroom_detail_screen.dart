@@ -18,6 +18,7 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import '../../subject_attendance/views/subject_attendance_admin_view_screen.dart';
 import '../components/class_members.dart';
 import 'class_routine_screen.dart';
 
@@ -183,16 +184,20 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                   backgroundColor: Colors.white,
                   hoverColor: Colors.white.withOpacity(0.8),
                 ),
-                // DynamicButton(
-                //   minimumSize: Size(50, 50),
-                //   borderRadius: BorderRadius.circular(50),
-                //   onTap: () {},
-                //   builder: (isHovered) {
-                //     return Icon(EvaIcons.calendarOutline, color: Theme.of(context).colorScheme.primary, size: 22);
-                //   },
-                //   backgroundColor: Colors.white,
-                //   hoverColor: Colors.white.withOpacity(0.8),
-                // ),
+                DynamicButton(
+                  minimumSize: Size(50, 50),
+                  borderRadius: BorderRadius.circular(50),
+                  onTap: () {
+                    if (user.value?.role == 'admin' || user.value?.role == 'student') {
+                      AppRoutes.pushGlobalScreen(child: SubjectAttendanceAdminViewScreen(classroom: widget.classroom));
+                    }
+                  },
+                  builder: (isHovered) {
+                    return Icon(EvaIcons.checkmarkSquare, color: Theme.of(context).colorScheme.primary, size: 22);
+                  },
+                  backgroundColor: Colors.white,
+                  hoverColor: Colors.white.withOpacity(0.8),
+                ),
                 DynamicButton(
                   minimumSize: Size(50, 50),
                   borderRadius: BorderRadius.circular(50),

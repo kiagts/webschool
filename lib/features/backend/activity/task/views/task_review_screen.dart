@@ -467,7 +467,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                               ),
                               backgroundColor: Theme.of(context).primaryColor,
                               hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                              minimumSize: Size(50, 50),
+                              minimumSize: Size(40, 40),
                             ),
                           ),
                         ],

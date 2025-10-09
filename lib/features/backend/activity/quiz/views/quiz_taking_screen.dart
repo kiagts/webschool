@@ -23,6 +23,7 @@ class QuizTakingScreen extends StatefulWidget {
   final String? quizResultId;
   final String classroomId;
   final String programId;
+  final Function(QuizResultModel)? onQuizSubmitted; // New callback
 
   const QuizTakingScreen({
     super.key,
@@ -30,6 +31,7 @@ class QuizTakingScreen extends StatefulWidget {
     required this.quizResultId,
     required this.classroomId,
     required this.programId,
+    this.onQuizSubmitted,
   });
 
   @override
@@ -50,6 +52,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
         classroomId: widget.classroomId,
         programId: widget.programId,
         context: context,
+        onQuizSubmitted: widget.onQuizSubmitted, // Pass callback to controller
       ),
       tag: widget.quizResultId ?? widget.activityId,
     );
@@ -65,8 +68,6 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-
-    print('state $state');
 
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.detached) return;
 
@@ -226,7 +227,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
             onTap: controller.activePage.value == 0 ? null : controller.previous,
             backgroundColor: controller.activePage.value == 0 ? Colors.grey.shade300 : Theme.of(context).colorScheme.primary,
             hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-            minimumSize: const Size(60, 50),
+            minimumSize: const Size(40, 40),
             builder: (isHovered) => Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -240,7 +241,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
             onTap: controller.review,
             backgroundColor: (answer?.inReview ?? false) ? Colors.redAccent : Colors.amber,
             hoverColor: (answer?.inReview ?? false) ? Colors.redAccent.withOpacity(0.8) : Colors.amber.withOpacity(0.8),
-            minimumSize: const Size(60, 50),
+            minimumSize: const Size(40, 40),
             builder: (isHovered) => Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -258,7 +259,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
             backgroundColor: Colors.blueAccent,
             hoverColor: Colors.blueAccent.withOpacity(0.8),
             builder: (isHovered) => Icon(EvaIcons.questionMark, color: Colors.white),
-            minimumSize: const Size(60, 50), // Adjusted for icon-only button
+            minimumSize: const Size(40, 40), // Adjusted for icon-only button
           ),
         ],
         if (controller.activePage.value + 1 < (controller.activeQuizResult.value?.questions ?? []).length) ...[
@@ -266,7 +267,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
             onTap: controller.next,
             backgroundColor: Theme.of(context).colorScheme.primary,
             hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-            minimumSize: const Size(60, 50),
+            minimumSize: const Size(40, 40),
             builder: (isHovered) => Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -305,7 +306,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
             },
             backgroundColor: Colors.green,
             hoverColor: Colors.green.withOpacity(0.8),
-            minimumSize: const Size(60, 50),
+            minimumSize: const Size(40, 40),
             builder: (isHovered) => Row(
               mainAxisSize: MainAxisSize.min,
               children: [

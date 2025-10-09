@@ -123,10 +123,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
               ),
               child: Obx(
                 () => controller.isLoading.value
-                    ? SizedBox(
-                        height: 120,
-                        child: LoadingAnimationWidget(),
-                      )
+                    ? SizedBox(height: 120, child: LoadingAnimationWidget())
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -441,7 +438,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                                               ),
                                               backgroundColor: Theme.of(context).colorScheme.primary,
                                               hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-                                              minimumSize: Size(50, 50),
+                                              minimumSize: Size(40, 40),
                                               isLoading: controller.isLoading.value,
                                             ),
                                           ),
@@ -490,11 +487,12 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                                                   ),
                                                   subtitle: Column(
                                                     crossAxisAlignment: CrossAxisAlignment.start,
+                                                    spacing: 4,
                                                     children: [
                                                       Text(
                                                         'Started: ${_formatTimestamp(result.startAt)}',
                                                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                                          fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 12,
+                                                          fontSize: 13,
                                                           fontWeight: FontWeight.w400,
                                                         ),
                                                       ),
@@ -502,22 +500,25 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                                                         Text(
                                                           'Finished: ${_formatTimestamp(result.finishAt)}',
                                                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                                            fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 12,
+                                                            fontSize: 13,
+                                                            fontWeight: FontWeight.w400,
+                                                          ),
+                                                        ),
+                                                      if (result.status == QuizResultStatus.finish && (result.isValidated ?? false))
+                                                        Text(
+                                                          'Score: ${result.totalMark?.toStringAsFixed(1) ?? "N/A"} / ${result.maxMark?.toStringAsFixed(1) ?? "N/A"} (${result.markPercentage?.toStringAsFixed(1) ?? "N/A"}%)',
+                                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                            fontSize: 13,
                                                             fontWeight: FontWeight.w400,
                                                           ),
                                                         ),
                                                       Text(
-                                                        'Score: ${result.totalMark?.toStringAsFixed(1) ?? "N/A"} / ${result.maxMark?.toStringAsFixed(1) ?? "N/A"} (${result.markPercentage?.toStringAsFixed(1) ?? "N/A"}%)',
+                                                        'Passing: ${result.status == QuizResultStatus.finish ? (!(result.isValidated ?? false) ? 'Need Validation' : (result.passingStatus == QuizResultPassingStatus.passed ? 'Passed' : 'Failed')) : 'N/A'}',
                                                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                                          fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 12,
-                                                          fontWeight: FontWeight.w400,
-                                                        ),
-                                                      ),
-                                                      Text(
-                                                        'Passing: ${result.passingStatus?.name.toTitleCase() ?? "N/A"}',
-                                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                                          fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 12,
-                                                          fontWeight: FontWeight.w400,
+                                                          fontSize: 13,
+                                                          fontWeight: FontWeight.w600,
+                                                          fontStyle: FontStyle.italic,
+                                                          color: result.status == QuizResultStatus.finish ? (!(result.isValidated ?? false) ? Colors.amber : (result.passingStatus == QuizResultPassingStatus.passed ? Colors.green : Colors.red)) : Theme.of(context).colorScheme.onSurface,
                                                         ),
                                                       ),
                                                     ],
@@ -579,7 +580,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                                 ),
                                 backgroundColor: Theme.of(context).colorScheme.primary,
                                 hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-                                minimumSize: Size(50, 50),
+                                minimumSize: Size(40, 40),
                                 isLoading: controller.isLoading.value,
                               ),
                             ),

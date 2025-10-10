@@ -40,7 +40,7 @@ class CustomFloatingMenuButton extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Padding(
-      padding: padding ?? const EdgeInsets.only(bottom: kBottomNavigationBarHeight + 40),
+      padding: padding ?? const EdgeInsets.only(bottom: kBottomNavigationBarHeight),
       child: SlideTransition(
         position:
             Tween<Offset>(

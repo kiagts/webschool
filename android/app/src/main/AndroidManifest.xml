@@ -42,7 +42,7 @@
     
     
     <application
-        android:label="skulhub"
+        android:label="Media Sekolah"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity

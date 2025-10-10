@@ -112,16 +112,26 @@ class AppTheme {
   static ThemeData get basic => light;
 
   /// NEW: Dynamic Navigation Bar Setter
-  static void setNavigationBarTheme(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
+  static void setNavigationBarTheme(BuildContext context, bool isDark) {
     SystemChrome.setSystemUIOverlayStyle(
       SystemUiOverlayStyle(
-        systemNavigationBarColor: theme.canvasColor,
+        systemNavigationBarColor: isDark ? Color(0xFF262837) : Colors.white, // ✅ corrected
         systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
         systemNavigationBarDividerColor: Colors.transparent,
       ),
     );
   }
+
+  // static void setNavigationBarTheme(BuildContext context) {
+  //   final theme = Theme.of(context);
+  //   final isDark = theme.brightness == Brightness.dark;
+  //
+  //   SystemChrome.setSystemUIOverlayStyle(
+  //     SystemUiOverlayStyle(
+  //       systemNavigationBarColor: theme.cardColor,
+  //       systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+  //       systemNavigationBarDividerColor: Colors.transparent,
+  //     ),
+  //   );
+  // }
 }

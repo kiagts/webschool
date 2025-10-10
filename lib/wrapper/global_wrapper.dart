@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/theme_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
@@ -29,10 +30,12 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
   final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
   final TextEditingController urlText = TextEditingController();
 
+  final ThemeController themeController = Get.find<ThemeController>();
+
   @override
   void initState() {
     super.initState();
-
+    themeController.loadTheme(context);
     // Update title, favicon, and manifest when the widget initializes
     if (kIsWeb) {
       if (schoolSettingController.schoolSetting.value?.id != null) {
@@ -64,7 +67,16 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
           TextField(
             controller: urlText,
             style: AppDecoration.inputTextStyle(context),
-            decoration: AppDecoration.customInputDecoration(context, suffixIcon: Text('https://')),
+            decoration: AppDecoration.customInputDecoration(
+              context,
+              prefixIcon: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 8),
+                child: Text(
+                  'https://',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                ),
+              ),
+            ),
           ),
           SizedBox(height: 15),
           DynamicButton(

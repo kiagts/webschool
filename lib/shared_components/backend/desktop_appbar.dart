@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/controller/theme_controller.dart';
 import 'package:skulhub/controller/global_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -36,7 +35,7 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
           Obx(() {
             final themeController = Get.find<ThemeController>();
             return IconButton(
-              onPressed: themeController.swapTheme,
+              onPressed: () => themeController.swapTheme(context),
               icon: Icon(themeController.isDark.value ? EvaIcons.moon : EvaIcons.sun),
             );
           }),

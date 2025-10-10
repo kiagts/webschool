@@ -18,7 +18,7 @@ import 'package:skulhub/features/backend/learning_management/learning_management
 import 'package:skulhub/features/backend/setting/views/setting_management_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_detail_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
-import 'package:skulhub/features/global_wrapper.dart';
+import 'package:skulhub/wrapper/global_wrapper.dart';
 import 'package:skulhub/features/login_screen.dart';
 import 'package:skulhub/shared_components/error_screen.dart';
 import 'package:skulhub/wrapper/backend/backend_wrapper.dart';

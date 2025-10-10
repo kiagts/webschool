@@ -2,7 +2,6 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/controller/theme_controller.dart';
 import 'package:skulhub/controller/global_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -34,7 +33,7 @@ class _MobileSliverAppbarState extends State<MobileSliverAppbar> {
         Obx(() {
           final themeController = Get.find<ThemeController>();
           return IconButton(
-            onPressed: themeController.swapTheme,
+            onPressed: () => themeController.swapTheme(context),
             icon: Icon(themeController.isDark.value ? EvaIcons.moon : EvaIcons.sun),
           );
         }),

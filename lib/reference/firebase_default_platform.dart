@@ -17,23 +17,25 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: "AIzaSyBXscNjHkqsRQ5eJZdW9Zomz0mwFW-VcUc",
-    authDomain: "teraschool-id.firebaseapp.com",
-    databaseURL: "https://teraschool-id-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "teraschool-id",
-    storageBucket: "teraschool-id.appspot.com",
-    messagingSenderId: "310149667262",
-    appId: "1:310149667262:web:960c399d7ec4174f33c1ef",
+    apiKey: "AIzaSyCwrZ3YBsL1BaCJNVL_YP1SdyOyVxFOO5E",
+    authDomain: "mediasekolah-1dfe4.firebaseapp.com",
+    databaseURL: "https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "mediasekolah-1dfe4",
+    storageBucket: "mediasekolah-1dfe4.appspot.com",
+    messagingSenderId: "912384941457",
+    appId: "1:912384941457:web:004663431bc415730dce30",
+    measurementId: "G-D3HJYEFX03",
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: "AIzaSyDlv55BbSQ2ll1LZ8Jp-Em2fMLvDBb7Kqg",
-    authDomain: "teraschool-id.firebaseapp.com",
-    databaseURL: "https://teraschool-id-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "teraschool-id",
-    storageBucket: "teraschool-id.appspot.com",
-    messagingSenderId: "310149667262",
-    appId: "1:310149667262:android:3f47ac2712f3d99d33c1ef",
+    apiKey: "AIzaSyBMAPz7cvoZAVSKS_AOGNw_4LEVTgkeN5w",
+    authDomain: "mediasekolah-1dfe4.firebaseapp.com",
+    databaseURL: "https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "mediasekolah-1dfe4",
+    storageBucket: "mediasekolah-1dfe4.appspot.com",
+    messagingSenderId: "912384941457",
+    appId: "1:912384941457:android:de419371961f152e0dce30",
+    measurementId: "G-D3HJYEFX03",
   );
 
   static const FirebaseOptions ios = FirebaseOptions(

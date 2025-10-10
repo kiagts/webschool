@@ -32,7 +32,6 @@ void main() async {
 
   FirestoreReferences dbRef = Get.put(FirestoreReferences(), permanent: true);
   await dbRef.init();
-
   Get.put(ThemeController(), permanent: true);
   Get.put(GlobalController(), permanent: true);
   Get.put(SchoolSettingController(), permanent: true);
@@ -44,7 +43,7 @@ void main() async {
 
   runApp(
     DevicePreview(
-      enabled: !kReleaseMode,
+      enabled: !kReleaseMode && kIsWeb,
       builder: (context) => EasyLocalization(
         supportedLocales: Language.supportedLocales(),
         saveLocale: true,

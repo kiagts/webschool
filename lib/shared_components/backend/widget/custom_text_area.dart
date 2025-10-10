@@ -108,11 +108,11 @@ class _CustomTextAreaState extends State<CustomTextArea> {
   void initState() {
     super.initState();
     // Ensure Quill editor is focused on initialization
-    Future.delayed(Duration(milliseconds: 50), () {
-      if (quillFocusNode.context?.mounted ?? false) {
-        if (!quillFocusNode.hasFocus) quillFocusNode.requestFocus();
-      }
-    });
+    // Future.delayed(Duration(milliseconds: 50), () {
+    //   if (quillFocusNode.context?.mounted ?? false) {
+    //     if (!quillFocusNode.hasFocus) quillFocusNode.requestFocus();
+    //   }
+    // });
     // Update ValueNotifier when document changes
     quillController.addListener(() {
       isQuillContentNotEmpty.value = _isQuillContentNotEmpty;

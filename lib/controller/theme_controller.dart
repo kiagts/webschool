@@ -11,32 +11,20 @@ class ThemeController extends GetxController {
 
   final String _key = 'isDarkMode';
 
-  @override
-  void onInit() {
-    super.onInit();
-    _loadTheme();
-  }
-
-  Future<void> _loadTheme() async {
+  Future<void> loadTheme(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
     isDark.value = prefs.getBool(_key) ?? false;
-
-    // Set warna navigation bar pertama kali
-    final context = AppRoutes.rootNavigatorKey.currentContext;
-    if (context != null && context.mounted) {
-      AppTheme.setNavigationBarTheme(context);
+    if (context.mounted) {
+      AppTheme.setNavigationBarTheme(context, isDark.value);
     }
   }
 
-  Future<void> swapTheme() async {
+  Future<void> swapTheme(BuildContext context) async {
     isDark.value = !isDark.value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_key, isDark.value);
-
-    // Set warna navigation bar pertama kali
-    final context = AppRoutes.rootNavigatorKey.currentContext;
-    if (context != null && context.mounted) {
-      AppTheme.setNavigationBarTheme(context);
+    if (context.mounted) {
+      AppTheme.setNavigationBarTheme(context, isDark.value);
     }
   }
 }

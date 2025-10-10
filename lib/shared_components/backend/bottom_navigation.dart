@@ -57,7 +57,7 @@ class BottomNavigation extends StatelessWidget {
             BoxShadow(
               spreadRadius: -10,
               blurRadius: 60,
-              color: Colors.black.withOpacity(.4),
+              color: Theme.of(context).colorScheme.onSurface.withOpacity(.1),
               offset: const Offset(0, 25),
             ),
           ],
@@ -76,6 +76,7 @@ class BottomNavigation extends StatelessWidget {
                 onTabChange: (index) {
                   context.go(navItems[index].route);
                 },
+
                 tabs: navItems.map((item) {
                   int index = navItems.indexOf(item);
 
@@ -85,7 +86,7 @@ class BottomNavigation extends StatelessWidget {
                     iconColor: themeController.isDark.value ? Colors.white70 : Colors.black,
                     textColor: Theme.of(context).primaryColor,
                     backgroundColor: Theme.of(context).primaryColor.withOpacity(.2),
-                    iconSize: 24,
+                    iconSize: 22,
                     leading: index != (selectedIndex == -1 ? 0 : selectedIndex) && index == 2 && totalNotif > 0
                         ? badges.Badge(
                             position: badges.BadgePosition.topEnd(top: -15, end: -18),
@@ -94,12 +95,13 @@ class BottomNavigation extends StatelessWidget {
                               notifLabel,
                               style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, color: Colors.white, fontWeight: FontWeight.w600),
                             ),
-                            child: Icon(item.icon, size: 24),
+                            child: Icon(item.icon, size: 22),
                           )
                         : null,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
                     icon: item.icon,
                     text: item.label,
+                    textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12, color: selectedIndex == index ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
                   );
                 }).toList(),
               ),

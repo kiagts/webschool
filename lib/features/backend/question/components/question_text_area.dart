@@ -166,7 +166,7 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
       editingContentIndex.value = index;
       final jsonContent = jsonDecode(content['data']);
       quillController.document = quill.Document.fromJson(jsonContent);
-      quillFocusNode.requestFocus();
+      //quillFocusNode.requestFocus();
       isQuillContentNotEmpty.value = _isQuillContentNotEmpty;
     }
   }
@@ -175,11 +175,11 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
   void initState() {
     super.initState();
     // Ensure Quill editor is focused on initialization
-    Future.delayed(Duration(milliseconds: 50), () {
-      if (quillFocusNode.context?.mounted ?? false) {
-        if (!quillFocusNode.hasFocus) quillFocusNode.requestFocus();
-      }
-    });
+    // Future.delayed(Duration(milliseconds: 50), () {
+    //   if (quillFocusNode.context?.mounted ?? false) {
+    //     if (!quillFocusNode.hasFocus) quillFocusNode.requestFocus();
+    //   }
+    // });
     // Update ValueNotifier when document changes
     quillController.addListener(() {
       isQuillContentNotEmpty.value = _isQuillContentNotEmpty;

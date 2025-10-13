@@ -99,7 +99,7 @@ class _CustomTextAreaState extends State<CustomTextArea> {
       editingContentIndex.value = index;
       final jsonContent = jsonDecode(content['content']);
       quillController.document = quill.Document.fromJson(jsonContent);
-      quillFocusNode.requestFocus();
+      //quillFocusNode.requestFocus();
       isQuillContentNotEmpty.value = _isQuillContentNotEmpty;
     }
   }

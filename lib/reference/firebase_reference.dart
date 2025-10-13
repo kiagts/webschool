@@ -157,7 +157,7 @@ class FirestoreReferences extends GetxController {
 
   // Collection references (unchanged)
   CollectionReference get userRef => _firestore.collection('users');
-  CollectionReference get userTokenRef => _firestore.collection('user_token');
+  CollectionReference get userFcmTokenRef => _firestore.collection('user_fcm_token');
   CollectionReference get classroomRef => _getSubcollectionRef('classroom');
   CollectionReference get subjectRef => _getSubcollectionRef('subject');
   CollectionReference get studentAdmissionRef => _getSubcollectionRef('student_admission');

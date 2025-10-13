@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:device_preview/device_preview.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_fullscreen/flutter_fullscreen.dart';
@@ -12,6 +13,8 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/controller/school_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/services/firebase_messaging_service.dart';
+import 'package:skulhub/utils/services/local_notification_service.dart';
 import 'package:url_strategy/url_strategy.dart';
 import 'config/language/language.dart';
 import 'controller/global_controller.dart';
@@ -24,12 +27,32 @@ void main() async {
   await EasyLocalization.ensureInitialized();
   await FullScreen.ensureInitialized();
 
-  //Firebase Setting
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: false);
-  //Go Router Setting
+  // Initialize Firebase with retry logic
+  await initializeFirebaseWithRetry();
+
+  // Set up GoRouter
   GoRouter.optionURLReflectsImperativeAPIs = true;
 
+  // Initialize notification services
+  try {
+    // Initialize LocalNotificationService first
+    await LocalNotificationService.initialize();
+
+    // Set Firebase background message handler
+    FirebaseMessaging.onBackgroundMessage(FirebaseMessagingService.firebaseMessagingBackgroundHandler);
+
+    // Initialize FirebaseMessagingService (core setup, no context)
+    await FirebaseMessagingService().initializeWithoutContext();
+  } catch (e, stackTrace) {
+    if (kDebugMode) {
+      print('Failed to initialize notification services: $e\n$stackTrace');
+    }
+  }
+
+  // Initialize Firestore settings
+  FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: false);
+
+  // Initialize GetX controllers
   FirestoreReferences dbRef = Get.put(FirestoreReferences(), permanent: true);
   await dbRef.init();
   Get.put(ThemeController(), permanent: true);
@@ -38,8 +61,6 @@ void main() async {
   Get.put(UserController(), permanent: true);
 
   EasyLocalization.logger.enableBuildModes = [];
-
-  // runApp(MyApp());
 
   runApp(
     DevicePreview(
@@ -51,14 +72,28 @@ void main() async {
         useFallbackTranslations: true,
         fallbackLocale: const Locale('en'),
         child: const MyApp(),
-      ), // Wrap your app
+      ),
     ),
-
-    // DevicePreview(
-    //   enabled: !kReleaseMode,
-    //   builder: (context) => MyApp(), // Wrap your app
-    // ),
   );
+}
+
+/// Initializes Firebase with retry logic
+Future<void> initializeFirebaseWithRetry({int retryCount = 3, Duration retryDelay = const Duration(seconds: 2)}) async {
+  for (var attempt = 1; attempt <= retryCount; attempt++) {
+    try {
+      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+      if (kDebugMode) {
+        print('Firebase initialized successfully');
+      }
+      return;
+    } catch (e) {
+      if (kDebugMode) {
+        print('Firebase initialization attempt $attempt/$retryCount failed: $e');
+      }
+      if (attempt == retryCount) rethrow;
+      await Future.delayed(retryDelay);
+    }
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -73,7 +108,7 @@ class MyApp extends StatelessWidget {
         localizationsDelegates: [FlutterQuillLocalizations.delegate, ...context.localizationDelegates],
         supportedLocales: context.supportedLocales,
         locale: context.locale,
-        theme: themeController.theme, // Reactive theme
+        theme: themeController.theme,
         routerConfig: AppRoutes.router,
       );
     });

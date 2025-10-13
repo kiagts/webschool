@@ -1,9 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +8,7 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/routes/navigation_service.dart';
 import 'package:skulhub/models/user/user_model.dart';
+import 'package:skulhub/utils/services/fcm_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import '../reference/firebase_reference.dart';
 
@@ -51,10 +49,10 @@ class UserController extends GetxController {
     }
   }
 
-  /// 🔹 Save user to cache, excluding sensitive data
+  /// 🔹 Save user to cache
   Future<void> _cacheUser(UserModel user) async {
     final prefs = await SharedPreferences.getInstance();
-    final userMap = user.toMap(); // Exclude password field
+    final userMap = user.toMap();
     await prefs.setString(_userCacheKey, jsonEncode(userMap));
   }
 
@@ -86,7 +84,8 @@ class UserController extends GetxController {
       await _cacheUser(user);
 
       _subscribeToUserUpdates(currentUser.uid);
-      await updateToken();
+      await FcmService.saveUserFcmToken(user.id!);
+      FcmService.listenForTokenRefresh(user.id!);
     } catch (e, st) {
       debugPrint("❌ initData error: $e\n$st");
       await logOut();
@@ -124,7 +123,8 @@ class UserController extends GetxController {
       await _cacheUser(user);
 
       _subscribeToUserUpdates(user.id!);
-      await updateToken();
+      await FcmService.saveUserFcmToken(user.id!);
+      FcmService.listenForTokenRefresh(user.id!);
 
       navigationService.replaceTo(AppUrl.dashboard);
     } catch (error, st) {
@@ -142,7 +142,7 @@ class UserController extends GetxController {
       await auth.signOut();
       _userSubscription?.cancel();
       _clearUserData();
-      await deleteToken();
+      await FcmService.deleteUserFcmToken();
       await _clearCache();
       navigationService.replaceTo(AppUrl.login);
     } catch (e) {
@@ -173,26 +173,6 @@ class UserController extends GetxController {
             await logOut();
           },
         );
-  }
-
-  /// 🔹 Token Management
-  Future<void> updateToken() async {
-    if (kIsWeb || userData.value == null) return;
-    final token = await FirebaseMessaging.instance.getToken();
-    if (token == null) return;
-
-    await dbRefs.userTokenRef.doc(token).set({
-      'user_id': userData.value!.id,
-      'token': token,
-      'timestamp': FieldValue.serverTimestamp(),
-    });
-  }
-
-  Future<void> deleteToken() async {
-    if (kIsWeb) return;
-    final token = await FirebaseMessaging.instance.getToken();
-    if (token == null) return;
-    await dbRefs.userTokenRef.doc(token).delete();
   }
 
   /// 🔹 Helpers

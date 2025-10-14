@@ -4,7 +4,11 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:get/Get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:skulhub/models/user/user_fcm_token.dart';
+import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+
+import 'firebase_service.dart';
 
 class FcmService {
   static final dbRefs = Get.find<FirestoreReferences>();
@@ -12,7 +16,7 @@ class FcmService {
   static final _deviceInfo = DeviceInfoPlugin();
 
   /// Save or update FCM token in Firestore
-  static Future<void> saveUserFcmToken(String userId) async {
+  static Future<void> saveUserFcmToken({required String userId, bool updateData = false}) async {
     final token = await _fcm.getToken();
     if (token == null) return;
 
@@ -37,6 +41,7 @@ class FcmService {
     final packageInfo = await PackageInfo.fromPlatform();
 
     final fcmTokenModel = UserFcmTokenModel(
+      token: token,
       id: token,
       userId: userId,
       deviceBrand: brand,
@@ -44,11 +49,9 @@ class FcmService {
       deviceOs: os,
       deviceVersion: osVersion,
       appVersion: packageInfo.version,
-      createdAt: Timestamp.now(),
-      updatedAt: Timestamp.now(),
     );
 
-    await dbRefs.userFcmTokenRef.doc(fcmTokenModel.id).set(fcmTokenModel.toFirestore());
+    await dbRefs.userFcmTokenRef.doc(fcmTokenModel.id).set(fcmTokenModel.toFirestore(update: updateData), SetOptions(merge: true));
   }
 
   /// Delete token when user logs out
@@ -66,5 +69,37 @@ class FcmService {
         'updatedAt': Timestamp.now(),
       }, SetOptions(merge: true));
     });
+  }
+
+  static Future<List<UserFcmTokenModel>> getTokensByUsers(List userIds) async {
+    return FirebaseService.getItemsByListId<UserFcmTokenModel>(
+      collectionRef: dbRefs.userFcmTokenRef,
+      listIds: userIds,
+      field: 'userId',
+      fromFirestore: UserFcmTokenModel.fromFirestore,
+    );
+  }
+
+  static void sendMultipleNotifications({
+    required String title,
+    required String message,
+    required List<String> tokens,
+    required String routes,
+    required String? bigPictureUrl,
+    required String? largeIconUrl,
+  }) async {
+    List chunkTokes = AppHelper.chunkList(tokens, 1000);
+    for (List chunkedTokens in chunkTokes) {
+      var data = {
+        'title': title,
+        'message': message == '' ? title : message,
+        'routes': routes,
+        'tokens': chunkedTokens,
+        'bigPictureUrl': bigPictureUrl,
+        'largeIconUrl': largeIconUrl,
+      };
+
+      var sentNotification = await sendMultipleNotification(data);
+    }
   }
 }

@@ -9,19 +9,11 @@ class NotificationItem {
   final String? referenceId; // ID dokumen terkait
   final Map<String, dynamic>? extraData; // data tambahan
   final Timestamp createdAt;
-  final bool read;
+  final List<String> userIds;
+  final List<String> readByIds;
+  final String? classroomId;
 
-  NotificationItem({
-    required this.id,
-    required this.category,
-    required this.title,
-    required this.message,
-    this.referenceType,
-    this.referenceId,
-    this.extraData,
-    required this.createdAt,
-    this.read = false,
-  });
+  NotificationItem({required this.id, required this.category, required this.title, required this.message, this.referenceType, this.referenceId, this.extraData, required this.createdAt, required this.userIds, this.readByIds = const [], this.classroomId});
 
   Map<String, dynamic> toFirebase() {
     return {
@@ -32,7 +24,9 @@ class NotificationItem {
       'referenceId': referenceId,
       'extraData': extraData,
       'createdAt': createdAt,
-      'read': read,
+      'userIds': userIds,
+      'readByIds': readByIds,
+      'classroomId': classroomId,
     };
   }
 
@@ -46,7 +40,9 @@ class NotificationItem {
       referenceId: map['referenceId'],
       extraData: map['extraData'],
       createdAt: map['createdAt'] ?? Timestamp.now(),
-      read: map['read'] ?? false,
+      userIds: List<String>.from(map['userIds'] ?? []),
+      readByIds: List<String>.from(map['readByIds'] ?? []),
+      classroomId: map['classroomId'],
     );
   }
 }

@@ -10,6 +10,7 @@ import 'package:skulhub/config/routes/navigation_service.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/utils/services/fcm_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:universal_platform/universal_platform.dart';
 import '../reference/firebase_reference.dart';
 
 class UserController extends GetxController {
@@ -27,6 +28,7 @@ class UserController extends GetxController {
   void onInit() {
     super.onInit();
     _loadCachedUser();
+    initData();
   }
 
   @override
@@ -84,8 +86,10 @@ class UserController extends GetxController {
       await _cacheUser(user);
 
       _subscribeToUserUpdates(currentUser.uid);
-      await FcmService.saveUserFcmToken(user.id!);
-      FcmService.listenForTokenRefresh(user.id!);
+      if (UniversalPlatform.isMobile) {
+        await FcmService.saveUserFcmToken(userId: user.id!, updateData: true);
+        FcmService.listenForTokenRefresh(user.id!);
+      }
     } catch (e, st) {
       debugPrint("❌ initData error: $e\n$st");
       await logOut();
@@ -123,8 +127,10 @@ class UserController extends GetxController {
       await _cacheUser(user);
 
       _subscribeToUserUpdates(user.id!);
-      await FcmService.saveUserFcmToken(user.id!);
-      FcmService.listenForTokenRefresh(user.id!);
+      if (UniversalPlatform.isMobile) {
+        await FcmService.saveUserFcmToken(userId: user.id!, updateData: true);
+        FcmService.listenForTokenRefresh(user.id!);
+      }
 
       navigationService.replaceTo(AppUrl.dashboard);
     } catch (error, st) {
@@ -142,8 +148,8 @@ class UserController extends GetxController {
       await auth.signOut();
       _userSubscription?.cancel();
       _clearUserData();
-      await FcmService.deleteUserFcmToken();
       await _clearCache();
+      if (UniversalPlatform.isMobile) await FcmService.deleteUserFcmToken();
       navigationService.replaceTo(AppUrl.login);
     } catch (e) {
       debugPrint("❌ Logout error: $e");

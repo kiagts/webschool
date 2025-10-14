@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:skulhub/controller/notification_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/classroom/controllers/classroom_controller.dart';
 import 'package:skulhub/features/backend/forum/controllers/forum_controller.dart';
@@ -22,6 +23,7 @@ class BackendWrapper extends StatefulWidget {
 
 class _BackendWrapperState extends State<BackendWrapper> {
   final learningCenterController = Get.put<LearningCenterController>(LearningCenterController());
+  final NotificationController notificationController = Get.put(NotificationController());
 
   GlobalController globalController = Get.find<GlobalController>();
   final userController = Get.find<UserController>();
@@ -43,6 +45,7 @@ class _BackendWrapperState extends State<BackendWrapper> {
       Get.delete<ForumController>();
       Get.delete<LearningCenterController>();
       Get.delete<ClassroomController>();
+      Get.delete<NotificationController>();
     });
   }
 

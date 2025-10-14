@@ -1,0 +1,445 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:skulhub/features/backend/academy_management/academy_management_screen.dart';
+import 'package:skulhub/features/backend/activity/activity_detail_wrapper.dart';
+import 'package:skulhub/features/backend/classroom/views/classroom_screen.dart';
+import 'package:skulhub/features/backend/content_management/views/content_management_screen.dart';
+import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
+import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/features/backend/event/views/event_screen.dart';
+import 'package:skulhub/features/backend/forum/views/forum_detail_screen.dart';
+import 'package:skulhub/features/backend/forum/views/forum_screen.dart';
+import 'package:skulhub/features/backend/forum/views/my_post_screen.dart';
+import 'package:skulhub/features/backend/forum/views/tag_post_screen.dart';
+import 'package:skulhub/features/backend/fronted_management/views/frontend_management_screen.dart';
+import 'package:skulhub/features/backend/learning_center/views/learning_center_detail_screen.dart';
+import 'package:skulhub/features/backend/learning_center/views/learning_center_screen.dart';
+import 'package:skulhub/features/backend/learning_management/learning_management_screen.dart';
+import 'package:skulhub/features/backend/setting/views/setting_management_screen.dart';
+import 'package:skulhub/features/backend/study_program/views/study_program_detail_screen.dart';
+import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
+import 'package:skulhub/wrapper/global_wrapper.dart';
+import 'package:skulhub/features/login_screen.dart';
+import 'package:skulhub/shared_components/error_screen.dart';
+import 'package:skulhub/wrapper/backend/backend_wrapper.dart';
+import 'package:universal_platform/universal_platform.dart';
+
+enum TransitionType {
+  fade,
+  slideFromRight,
+  slideFromBottom,
+  scale,
+}
+
+class AppRoutes {
+  static final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+  static final GlobalKey<NavigatorState> backendNavigatorKey = GlobalKey<NavigatorState>();
+  static final GlobalKey<NavigatorState> communityNavigatorKey = GlobalKey<NavigatorState>();
+  static final GlobalKey<NavigatorState> classroomNavigatorKey = GlobalKey<NavigatorState>();
+
+  static final GoRouter router = GoRouter(
+    routerNeglect: true,
+    initialLocation: AppUrl.dashboard,
+    navigatorKey: rootNavigatorKey,
+    errorPageBuilder: (context, state) {
+      return MaterialPage(key: state.pageKey, child: ErrorScreen());
+    },
+    routes: <RouteBase>[
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return GlobalWrapper(
+            child: BackendWrapper(
+              state: state,
+              child: navigationShell,
+            ),
+          );
+        },
+        branches: [
+          if (UniversalPlatform.isMobile)
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: AppUrl.home,
+                  pageBuilder: (context, state) => buildPageWithTransition(
+                    const DashboardWrapper(),
+                    state,
+                  ),
+                ),
+              ],
+            ),
+
+          // Dashboard
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.dashboard,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const DashboardWrapper(),
+                  state,
+                ),
+              ),
+            ],
+          ),
+
+          // Event
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.event,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const EventScreen(),
+                  state,
+                ),
+              ),
+            ],
+          ),
+
+          // Classroom
+          StatefulShellBranch(
+            navigatorKey: classroomNavigatorKey,
+            routes: [
+              ShellRoute(
+                builder: (context, state, child) {
+                  String? id;
+                  final uri = Uri.parse(state.matchedLocation);
+                  if (uri.pathSegments.length > 1) {
+                    id = uri.pathSegments.last;
+                  }
+                  return ClassroomScreen();
+                },
+                routes: [
+                  GoRoute(
+                    path: AppUrl.classroom,
+                    pageBuilder: (context, state) => buildPageWithTransition(
+                      const SizedBox.shrink(),
+                      state,
+                    ),
+                  ),
+                  GoRoute(
+                    path: '${AppUrl.classroom}/:classId',
+                    pageBuilder: (context, state) => buildPageWithTransition(
+                      const SizedBox.shrink(),
+                      state,
+                    ),
+                    routes: [
+                      GoRoute(
+                        parentNavigatorKey: rootNavigatorKey,
+                        path: 'study-program/:programId',
+                        pageBuilder: (context, state) {
+                          String? activityId = state.uri.queryParameters['activity'] ?? '';
+                          if (activityId != '') {
+                            return buildPageWithTransition(
+                              ActivityDetailWrapper(
+                                studyProgramId: state.pathParameters['programId'] ?? 'xxx',
+                                classroomId: state.pathParameters['classId'] ?? 'xxx',
+                                activityId: activityId,
+                              ),
+                              state,
+                            );
+                          }
+
+                          return buildPageWithTransition(
+                            StudyProgramDetailScreen(
+                              studyProgramId: state.pathParameters['programId'] ?? 'xxx',
+                              classroomId: state.pathParameters['classId'] ?? 'xxx',
+                            ),
+                            state,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+
+          // Community (Learning Center)
+          StatefulShellBranch(
+            navigatorKey: communityNavigatorKey,
+            routes: [
+              ShellRoute(
+                builder: (context, state, child) {
+                  String? id;
+                  final uri = Uri.parse(state.matchedLocation);
+                  if (uri.pathSegments.length > 1) {
+                    id = uri.pathSegments.last;
+                  }
+                  return LearningCenterScreen(selectedId: id, child: child);
+                },
+                routes: [
+                  GoRoute(
+                    path: AppUrl.community,
+                    pageBuilder: (context, state) => buildPageWithTransition(
+                      const SizedBox.shrink(),
+                      state,
+                    ),
+                  ),
+                  GoRoute(
+                    path: '${AppUrl.community}/:id',
+                    pageBuilder: (context, state) => buildPageWithTransition(
+                      LearningCenterDetailScreen(
+                        learningCenterId: state.pathParameters['id']!,
+                        key: ValueKey(state.pathParameters['id']!),
+                      ),
+                      state,
+                      type: TransitionType.slideFromRight,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+
+          // Study Program
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.learningManagement,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const LearningManagementScreen(),
+                  state,
+                ),
+              ),
+            ],
+          ),
+
+          // Academy Management
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.academyManagement,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const AcademyManagementScreen(),
+                  state,
+                ),
+              ),
+            ],
+          ),
+
+          // Setting Management
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.setting,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const SettingManagementScreen(),
+                  state,
+                ),
+              ),
+            ],
+          ),
+
+          // Frontend Management
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.frontedSetting,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const FrontendManagementScreen(),
+                  state,
+                ),
+              ),
+            ],
+          ),
+
+          // Content Management
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.contentManagement,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const ContentManagementScreen(),
+                  state,
+                ),
+              ),
+            ],
+          ),
+
+          // Study Program List
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.studyProgram,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  const StudyProgramListScreen(),
+                  state,
+                ),
+              ),
+            ],
+          ),
+
+          // Forum
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppUrl.forum,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  ForumScreen(),
+                  state,
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'details',
+                    parentNavigatorKey: rootNavigatorKey,
+                    pageBuilder: (context, state) {
+                      final String? id = state.uri.queryParameters['id'];
+                      return buildPageWithTransition(
+                        ForumDetailScreen(postId: id ?? '', key: Key(id ?? '')),
+                        state,
+                        type: TransitionType.slideFromRight,
+                      );
+                    },
+                  ),
+                  GoRoute(
+                    path: 'tags',
+                    parentNavigatorKey: rootNavigatorKey,
+                    pageBuilder: (context, state) {
+                      final String? tag = state.uri.queryParameters['value'];
+                      return buildPageWithTransition(
+                        TagPostScreen(tag: tag ?? '', key: Key(tag ?? '')),
+                        state,
+                        type: TransitionType.slideFromRight,
+                      );
+                    },
+                  ),
+                  GoRoute(
+                    path: 'my-posts',
+                    parentNavigatorKey: rootNavigatorKey,
+                    pageBuilder: (context, state) {
+                      return buildPageWithTransition(
+                        MyPostScreen(),
+                        state,
+                        type: TransitionType.fade,
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+
+      GoRoute(
+        path: AppUrl.login,
+        pageBuilder: (context, state) => buildPageWithTransition(LoginScreen(), state, type: TransitionType.fade),
+      ),
+    ],
+  );
+
+  /// 🔹 Helper untuk bikin custom page dengan animasi di GoRoute
+  static CustomTransitionPage buildPageWithTransition(
+    Widget child,
+    GoRouterState state, {
+    TransitionType type = TransitionType.fade,
+    Duration duration = const Duration(milliseconds: 300),
+  }) {
+    return CustomTransitionPage(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: duration,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        const curve = Curves.easeInOut;
+        switch (type) {
+          case TransitionType.fade:
+            return FadeTransition(opacity: animation, child: child);
+          case TransitionType.slideFromRight:
+            return SlideTransition(
+              position: Tween(begin: const Offset(1, 0), end: Offset.zero).chain(CurveTween(curve: curve)).animate(animation),
+              child: child,
+            );
+          case TransitionType.slideFromBottom:
+            return SlideTransition(
+              position: Tween(begin: const Offset(0, 1), end: Offset.zero).chain(CurveTween(curve: curve)).animate(animation),
+              child: child,
+            );
+          case TransitionType.scale:
+            return ScaleTransition(
+              scale: animation.drive(Tween(begin: 0.9, end: 1.0).chain(CurveTween(curve: curve))),
+              child: FadeTransition(opacity: animation, child: child),
+            );
+        }
+      },
+    );
+  }
+
+  /// 🔹 push manual ke navigator biasa
+  static Future<T?> pushScreen<T>({
+    required BuildContext context,
+    required Widget child,
+    TransitionType type = TransitionType.slideFromRight,
+    Duration duration = const Duration(milliseconds: 300),
+  }) {
+    return Navigator.of(context).push<T>(
+      _buildPageRoute(child: child, type: type, duration: duration),
+    );
+  }
+
+  /// 🔹 push ke root navigator (global)
+  static Future<T?> pushGlobalScreen<T>({
+    required Widget child,
+    TransitionType type = TransitionType.slideFromBottom,
+    Duration duration = const Duration(milliseconds: 300),
+  }) {
+    final navigator = rootNavigatorKey.currentState;
+    if (navigator == null) return Future.value(null);
+
+    return navigator.push<T>(
+      _buildPageRoute(child: child, type: type, duration: duration),
+    );
+  }
+
+  static PageRouteBuilder<T> _buildPageRoute<T>({
+    required Widget child,
+    required TransitionType type,
+    required Duration duration,
+  }) {
+    return PageRouteBuilder<T>(
+      transitionDuration: duration,
+      pageBuilder: (context, animation, secondaryAnimation) => child,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        const curve = Curves.easeInOut;
+
+        switch (type) {
+          case TransitionType.fade:
+            return FadeTransition(opacity: animation, child: child);
+
+          case TransitionType.slideFromRight:
+            return SlideTransition(
+              position: Tween(
+                begin: const Offset(1.0, 0.0),
+                end: Offset.zero,
+              ).chain(CurveTween(curve: curve)).animate(animation),
+              child: child,
+            );
+
+          case TransitionType.slideFromBottom:
+            return SlideTransition(
+              position: Tween(
+                begin: const Offset(0.0, 1.0),
+                end: Offset.zero,
+              ).chain(CurveTween(curve: curve)).animate(animation),
+              child: child,
+            );
+
+          case TransitionType.scale:
+            return ScaleTransition(
+              scale: animation.drive(
+                Tween(begin: 0.9, end: 1.0).chain(CurveTween(curve: curve)),
+              ),
+              child: FadeTransition(opacity: animation, child: child),
+            );
+        }
+      },
+    );
+  }
+
+  static void goBack({String? backRoute, required BuildContext context}) {
+    if (GoRouter.of(context).canPop()) {
+      context.pop();
+    } else {
+      context.go(backRoute ?? '/');
+    }
+  }
+}

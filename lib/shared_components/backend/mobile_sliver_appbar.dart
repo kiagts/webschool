@@ -2,11 +2,16 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/notification_controller.dart';
 import 'package:skulhub/controller/theme_controller.dart';
 import 'package:skulhub/controller/global_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/notification_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/helpers/notification_helper.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 
 class MobileSliverAppbar extends SliverAppBar {
@@ -19,6 +24,7 @@ class MobileSliverAppbar extends SliverAppBar {
 class _MobileSliverAppbarState extends State<MobileSliverAppbar> {
   final globalController = Get.find<GlobalController>();
   final userController = Get.find<UserController>();
+  final notificationController = Get.find<NotificationController>();
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +43,129 @@ class _MobileSliverAppbarState extends State<MobileSliverAppbar> {
             icon: Icon(themeController.isDark.value ? EvaIcons.moon : EvaIcons.sun),
           );
         }),
-        IconButton(onPressed: () {}, icon: const Icon(EvaIcons.bell)),
+        MenuAnchor(
+          style: MenuStyle(
+            shape: WidgetStateProperty.all(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(kBorderRadius),
+              ),
+            ),
+          ),
+          menuChildren: [
+            SizedBox(
+              width: 300,
+              child: Obx(() {
+                final notifications = notificationController.notifications;
+                final userId = userController.userData.value?.id;
+                final latestNotifications = notifications.take(4).toList();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(kSpacing),
+                      width: double.infinity,
+                      color: Theme.of(context).primaryColor,
+                      child: Row(
+                        spacing: 4,
+                        children: [
+                          Icon(
+                            EvaIcons.bellOutline,
+                            color: Colors.white,
+                          ),
+                          Text(
+                            AppHelper.translate('notifications').toTitleCase(),
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                              fontSize: 17,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    if (latestNotifications.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: kSpacing, right: kSpacing, bottom: kSpacing),
+                        child: Text(
+                          'No notifications',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      )
+                    else
+                      ...latestNotifications.map(
+                        (notification) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ListTile(
+                              contentPadding: EdgeInsets.symmetric(horizontal: kSpacing),
+                              title: Text(
+                                notification.title,
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  fontSize: 13,
+                                  fontWeight: notification.readByIds.contains(userId) ? FontWeight.normal : FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                notification.message,
+                                style: Theme.of(context).textTheme.bodySmall,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              onTap: () {
+                                if (!notification.readByIds.contains(userId)) {
+                                  notificationController.markAsRead(notification.id);
+                                }
+                                NotificationHelper.navigateTo(context, notification);
+                              },
+                              tileColor: notification.readByIds.contains(userId) ? Colors.transparent : Theme.of(context).primaryColor.withOpacity(0.2),
+                            ),
+                            if ((latestNotifications.indexOf(notification) + 1) < latestNotifications.length) Divider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), height: 1),
+                          ],
+                        ),
+                      ),
+                    Divider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), height: 1),
+                    MenuItemButton(
+                      onPressed: () {
+                        AppRoutes.pushGlobalScreen(child: const NotificationsScreen());
+                      },
+                      child: Center(
+                        child: Text(
+                          AppHelper.translate('show_all').toTitleCase(),
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: Theme.of(context).primaryColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }),
+            ),
+          ],
+          builder: (context, controller, child) {
+            return Obx(() {
+              final unreadCount = notificationController.unreadCount.value;
+              return Badge(
+                isLabelVisible: unreadCount > 0,
+                label: Text(
+                  unreadCount.toString(),
+                  style: const TextStyle(color: Colors.white),
+                ),
+                backgroundColor: Theme.of(context).colorScheme.error,
+                offset: const Offset(3, 4),
+                child: IconButton(
+                  onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+                  icon: const Icon(EvaIcons.bell),
+                ),
+              );
+            });
+          },
+        ),
 
         /// 🔹 Profile menu using MenuAnchor
         Padding(

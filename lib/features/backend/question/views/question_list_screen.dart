@@ -142,11 +142,14 @@ class _QuestionListScreenState extends State<QuestionListScreen> with AutomaticK
       children: [
         groupDropDown(),
         Padding(
-          padding: const EdgeInsets.all(kSpacing),
+          padding: const EdgeInsets.symmetric(horizontal: kSpacing),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              SizedBox(width: 180, child: searchWidget()),
+              SizedBox(
+                width: 180,
+                child: searchWidget(),
+              ),
               topMenu(isMobile: true),
             ],
           ),
@@ -255,7 +258,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> with AutomaticK
     Color primary = Theme.of(context).colorScheme.primary;
     TextStyle? body = Theme.of(context).textTheme.bodyMedium;
     return Wrap(
-      spacing: kSpacing,
+      spacing: isMobile ? 2 : kSpacing,
       children: [
         DynamicButton(
           onTap: () async {
@@ -449,6 +452,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> with AutomaticK
             hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
           ),
         ),
+      if (ResponsiveBuilder.isMobile(context)) SafeArea(bottom: true, top: false, child: SizedBox.shrink()),
     ],
   );
 }

@@ -11,18 +11,20 @@ class ErrorScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Image(image: AssetImage('assets/images/404.png'), width: 250),
-          const SizedBox(height: 15),
-          DynamicButton(
-            onTap: () => context.go(AppUrl.dashboard),
-            builder: (isHovered) => Text(AppHelper.translate('home').toTitleCase()),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            hoverColor: Theme.of(context).colorScheme.secondary,
-          ),
-        ],
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Image(image: AssetImage('assets/images/raster/404.png'), width: 250),
+            const SizedBox(height: 15),
+            DynamicButton(
+              onTap: () => context.go(AppUrl.dashboard),
+              builder: (isHovered) => Text(AppHelper.translate('home').toTitleCase()),
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              hoverColor: Theme.of(context).colorScheme.secondary,
+            ),
+          ],
+        ),
       ),
     );
   }

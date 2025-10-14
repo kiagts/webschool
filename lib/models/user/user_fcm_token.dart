@@ -10,6 +10,7 @@ class UserFcmTokenModel {
   final String? appVersion;
   final Timestamp? createdAt;
   final Timestamp? updatedAt;
+  final String? token;
 
   UserFcmTokenModel({
     required this.id,
@@ -21,36 +22,41 @@ class UserFcmTokenModel {
     this.appVersion,
     this.createdAt,
     this.updatedAt,
+    this.token,
   });
 
-  factory UserFcmTokenModel.fromFirestore(
-    DocumentSnapshot<Map<String, dynamic>> snapshot,
-    SnapshotOptions? options,
-  ) {
-    final data = snapshot.data();
+  factory UserFcmTokenModel.fromFirestore(DocumentSnapshot document) {
+    final data = document.data() as Map<String, dynamic>? ?? {};
     return UserFcmTokenModel(
-      id: snapshot.id,
-      userId: data?['userId'],
-      deviceModel: data?['deviceModel'],
-      deviceBrand: data?['deviceBrand'],
-      deviceOs: data?['deviceOs'],
-      deviceVersion: data?['deviceVersion'],
-      appVersion: data?['appVersion'],
-      createdAt: data?['createdAt'],
-      updatedAt: data?['updatedAt'],
+      id: data['id'] ?? document.id,
+      userId: data['userId'],
+      deviceModel: data['deviceModel'],
+      deviceBrand: data['deviceBrand'],
+      deviceOs: data['deviceOs'],
+      deviceVersion: data['deviceVersion'],
+      appVersion: data['appVersion'],
+      createdAt: data['createdAt'],
+      updatedAt: data['updatedAt'],
+      token: data['token'],
     );
   }
 
-  Map<String, dynamic> toFirestore() {
-    return {
+  Map<String, dynamic> toFirestore({bool update = false}) {
+    final Map<String, dynamic> jsonMap = {
+      'id': id,
       'userId': userId,
       'deviceModel': deviceModel,
       'deviceBrand': deviceBrand,
       'deviceOs': deviceOs,
       'deviceVersion': deviceVersion,
       'appVersion': appVersion,
-      'createdAt': createdAt,
-      'updatedAt': updatedAt,
+      'createdAt': update ? null : FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+      'token': token,
     };
+
+    jsonMap.removeWhere((key, value) => value == null);
+
+    return jsonMap;
   }
 }

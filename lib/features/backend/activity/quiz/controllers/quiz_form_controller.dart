@@ -2,16 +2,20 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/module.dart';
 import 'package:skulhub/models/learning_unit.dart';
+import 'package:skulhub/models/notification_item.dart';
 import 'package:skulhub/models/study_program.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
+import 'package:skulhub/utils/services/fcm_service.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
+import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class QuizFormController extends GetxController {
@@ -252,7 +256,6 @@ class QuizFormController extends GetxController {
               )
             : null,
         quizInstruction: instructionController.text,
-
         quizNumberOfQuestion: int.tryParse(numberOfQuestionsController.text),
         quizQuestions: quizQuestions.isNotEmpty ? quizQuestions.value : null,
         quizRandomQuestion: randomQuestion.value,
@@ -263,7 +266,62 @@ class QuizFormController extends GetxController {
         quizPassingGrade: int.tryParse(passingGradeController.text),
         quizSuspiciousTolerance: suspiciousProtection.value ? int.tryParse(suspiciousToleranceController.text) : null,
       );
+
+      // Save activity directly
       await dbRefs.activityRef.doc(activityData.id).set(activityData.toFirebase());
+
+      // Send notifications only for new quiz creation (not updates)
+      if (activity == null) {
+        final author = await UserService.getUserById(studyProgram.value?.userId ?? dbRefs.auth.currentUser!.uid);
+
+        final batch = FirebaseFirestore.instance.batch();
+        for (var classId in validClassIds) {
+          final students = await UserService.getStudentByClass(classId);
+          final classSchedule = classSchedules[classId];
+          if (classSchedule != null) {
+            final startTime = (classSchedule['startTime'] as Timestamp?)?.toDate();
+            final endTime = (classSchedule['endTime'] as Timestamp?)?.toDate();
+            String title = 'New Quiz: ${activityData.title}';
+            String message = '${author?.name} add quiz from ${AppHelper.dateFormat(timestamp: classSchedule['startTime'], format: 'dd MMM yyyy, hh:mm a')} to ${AppHelper.dateFormat(timestamp: classSchedule['endTime'], format: 'dd MMM yyyy, hh:mm a')}.';
+
+            if (startTime != null && endTime != null) {
+              final notification = NotificationItem(
+                id: dbRefs.notificationRef.doc().id,
+                category: 'activity',
+                title: title,
+                message: message,
+                referenceType: 'activity',
+                referenceId: activityData.id,
+                extraData: {
+                  'studyProgramId': studyProgramId,
+                  'moduleId': selectedModule.value!.id,
+                  'unitId': selectedLearningUnit.value!.id,
+                  'classId': classId,
+                },
+                createdAt: Timestamp.now(),
+                userIds: students.map((student) => student.id ?? '').toList(),
+                readByIds: [],
+                classroomId: classId,
+              );
+              batch.set(dbRefs.notificationRef.doc(notification.id), notification.toFirebase());
+
+              final fcmTokens = await FcmService.getTokensByUsers(students.map((student) => student.id ?? '').toList());
+
+              FcmService.sendMultipleNotifications(
+                title: title,
+                message: message,
+                tokens: fcmTokens.map((fcmToken) => fcmToken.token ?? '').toList(),
+                routes: '${AppUrl.classroom}/$classId/study-program/$studyProgramId?activity=${notification.referenceId}',
+                bigPictureUrl: '',
+                largeIconUrl: '',
+              );
+            }
+          }
+        }
+        // Commit the batch for notifications
+        await batch.commit();
+      }
+
       AppSnackbar.success(context, AppHelper.translate('quiz_saved').toSentenceCase());
       Navigator.pop(context, activityData);
     } catch (e) {

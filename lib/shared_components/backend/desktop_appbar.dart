@@ -44,12 +44,12 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
               icon: Icon(themeController.isDark.value ? EvaIcons.moon : EvaIcons.sun),
             );
           }),
+
           MenuAnchor(
             style: MenuStyle(
+              padding: WidgetStateProperty.all(EdgeInsets.zero),
               shape: WidgetStateProperty.all(
-                RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(kBorderRadius),
-                ),
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(kBorderRadius)),
               ),
             ),
             menuChildren: [

@@ -341,8 +341,15 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
                         child: Image.asset('assets/images/raster/learning_center.png', width: 35, height: 35),
                       ),
                     ),
-              SizedBox(width: 10),
-              Text(_controller.learningCenter.value?.name ?? tr('learning_center'), style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w600, fontSize: 15)),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _controller.learningCenter.value?.name ?? tr('learning_center'),
+                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
           centerTitle: false,

@@ -247,7 +247,7 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                 controller: quillController,
                 focusNode: quillFocusNode,
                 config: quill.QuillEditorConfig(
-                  autoFocus: true,
+                  autoFocus: false,
                   padding: const EdgeInsets.all(8),
                   enableSelectionToolbar: true,
                   maxHeight: 200,

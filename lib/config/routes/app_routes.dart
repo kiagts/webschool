@@ -272,10 +272,16 @@ class AppRoutes {
           ),
         ],
       ),
-
+      // Login
       GoRoute(
         path: AppUrl.login,
-        pageBuilder: (context, state) => buildPageWithTransition(LoginScreen(), state, type: TransitionType.fade),
+        pageBuilder: (context, state) => buildPageWithTransition(
+          GlobalWrapper(
+            child: LoginScreen(),
+          ),
+          state,
+          type: TransitionType.fade,
+        ),
       ),
     ],
   );

@@ -27,14 +27,13 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: "AIzaSyBMAPz7cvoZAVSKS_AOGNw_4LEVTgkeN5w",
-    authDomain: "mediasekolah-1dfe4.firebaseapp.com",
-    databaseURL: "https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "mediasekolah-1dfe4",
-    storageBucket: "mediasekolah-1dfe4.appspot.com",
-    messagingSenderId: "912384941457",
-    appId: "1:912384941457:android:de419371961f152e0dce30",
-    measurementId: "G-D3HJYEFX03",
+    apiKey: "AIzaSyDlv55BbSQ2ll1LZ8Jp-Em2fMLvDBb7Kqg",
+    authDomain: "teraschool-id.firebaseapp.com",
+    databaseURL: "https://teraschool-id-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "teraschool-id",
+    storageBucket: "teraschool-id.appspot.com",
+    messagingSenderId: "310149667262",
+    appId: "1:310149667262:android:b9a593f0ddd3a3e233c1ef",
   );
 
   static const FirebaseOptions ios = FirebaseOptions(

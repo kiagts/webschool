@@ -45,6 +45,7 @@ class _MobileSliverAppbarState extends State<MobileSliverAppbar> {
         }),
         MenuAnchor(
           style: MenuStyle(
+            padding: WidgetStateProperty.all(EdgeInsets.zero),
             shape: WidgetStateProperty.all(
               RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(kBorderRadius),

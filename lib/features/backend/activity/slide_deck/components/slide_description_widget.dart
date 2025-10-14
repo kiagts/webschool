@@ -148,7 +148,7 @@ class SlideDescriptionWidgetState extends State<SlideDescriptionWidget> {
                             config: quill.QuillEditorConfig(
                               scrollable: true,
                               padding: EdgeInsets.zero,
-                              autoFocus: true,
+                              autoFocus: false,
                               expands: false,
                               textCapitalization: TextCapitalization.sentences,
                               customStyles: quill.DefaultStyles(

@@ -336,7 +336,7 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
                 focusNode: quillFocusNode,
 
                 config: quill.QuillEditorConfig(
-                  autoFocus: true,
+                  autoFocus: false,
                   padding: const EdgeInsets.all(8),
                   enableSelectionToolbar: true,
                   maxHeight: 200,

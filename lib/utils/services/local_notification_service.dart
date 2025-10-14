@@ -19,7 +19,7 @@ class LocalNotificationService {
   // Constants
   static const String _channelId = 'high_importance_channel';
   static const String _channelName = 'High Importance Notifications';
-  static const String _iconName = '@mipmap/ic_launcher';
+  static const String _iconName = '@mipmap/launcher_icon';
   static const String urlLaunchActionId = 'id_1';
   static const String navigationActionId = 'id_3';
 

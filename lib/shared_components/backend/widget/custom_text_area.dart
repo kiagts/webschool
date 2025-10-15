@@ -1,15 +1,21 @@
 import 'dart:convert';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_content_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/youtube_video_player.dart';
+import 'package:skulhub/utils/helpers/api_helper.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class CustomTextArea extends StatefulWidget {
   final RxList<Map<String, dynamic>> contents;
@@ -32,7 +38,7 @@ class CustomTextArea extends StatefulWidget {
     required this.hintText,
     this.borderRadius,
     this.maxHeight,
-    this.enableYoutube = false,
+    this.enableYoutube = true,
     this.enableAudio = false,
     this.enableImageButtons = true,
   });
@@ -49,6 +55,13 @@ class _CustomTextAreaState extends State<CustomTextArea> {
   final scrollController = ScrollController();
   final editingContentIndex = RxInt(-1);
   final isQuillContentNotEmpty = ValueNotifier<bool>(false);
+
+  TextEditingController videoUrlText = TextEditingController();
+  final savingContent = RxBool(false);
+  final validVideoUrl = RxnString();
+  final validatingVideo = RxBool(false);
+  final isVideoValid = RxnBool();
+  final videoDuration = RxnString();
 
   // Check if Quill editor content is not empty
   bool get _isQuillContentNotEmpty => quillController.document.toPlainText().trim().isNotEmpty;
@@ -91,6 +104,20 @@ class _CustomTextAreaState extends State<CustomTextArea> {
       } catch (e) {
         debugPrint('Error uploading image: $e');
       }
+    } else if (entryType == 'youtube') {
+      try {
+        if ((isVideoValid.value ?? false) == false) {
+          AppSnackbar.error(context, tr('please_validate_video_link'));
+          savingContent.value = false;
+          return;
+        }
+        widget.contents.add({'type': 'youtube', 'content': validVideoUrl.value, 'duration': videoDuration.value});
+        isVideoValid.value = null;
+        videoDuration.value = null;
+        videoUrlText.text = '';
+      } catch (e) {
+        debugPrint('Error uploading image: $e');
+      }
     }
   }
 
@@ -102,6 +129,96 @@ class _CustomTextAreaState extends State<CustomTextArea> {
       //quillFocusNode.requestFocus();
       isQuillContentNotEmpty.value = _isQuillContentNotEmpty;
     }
+  }
+
+  Future<void> validateVideoUrl() async {
+    validatingVideo.value = true;
+    String? duration = await ApiHelper.getVideoDuration(videoUrl: videoUrlText.text.trim());
+    validatingVideo.value = false;
+
+    if (duration == null) {
+      isVideoValid.value = false;
+      return;
+    }
+
+    validVideoUrl.value = videoUrlText.text.trim();
+    videoDuration.value = duration;
+    isVideoValid.value = true;
+  }
+
+  void _showYouTubeModal(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      builder: (BuildContext context) {
+        return Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                AppHelper.translate('enter_youtube_url').toSentenceCase(),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: videoUrlText,
+                style: AppDecoration.inputTextStyle(context),
+                decoration: AppDecoration.customInputDecoration(
+                  context,
+                  hintText: AppHelper.translate('youtube_url').toSentenceCase(),
+                ),
+                onSubmitted: (value) async {
+                  videoUrlText.text = value;
+                  await validateVideoUrl();
+                  if (isVideoValid.value == true) {
+                    await saveContent('youtube');
+                    Navigator.pop(context);
+                  } else {
+                    AppSnackbar.error(context, AppHelper.translate('invalid_youtube_url'));
+                  }
+                },
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(AppHelper.translate('cancel').toSentenceCase()),
+                  ),
+                  ElevatedButton(
+                    onPressed: () async {
+                      videoUrlText.text = videoUrlText.text.trim();
+                      await validateVideoUrl();
+                      if (isVideoValid.value == true) {
+                        await saveContent('youtube');
+                        Navigator.pop(context);
+                      } else {
+                        AppSnackbar.error(context, AppHelper.translate('invalid_youtube_url'));
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: Obx(
+                      () => validatingVideo.value
+                          ? SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(),
+                            )
+                          : Text(AppHelper.translate('validate').toSentenceCase()),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -165,6 +282,8 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                               builder: (context, constraints) {
                                 if (entry.value['type'] == 'text' || entry.value['type'] == 'image') {
                                   return CustomContentWidget(data: entry.value, fontSize: 13);
+                                } else if (entry.value['type'] == 'youtube') {
+                                  return YoutubeVideoPlayerWidget(youtubeUrl: entry.value['content'] ?? '', maxHeight: 200);
                                 }
 
                                 return const SizedBox();
@@ -298,6 +417,11 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                     showFontSize: false,
                     showBackgroundColorButton: false,
                     showSearchButton: false,
+                    showHeaderStyle: false,
+                    showDividers: false,
+                    showInlineCode: false,
+                    showColorButton: false,
+                    showIndent: false,
                     showRedo: false,
                     showUndo: false,
                     showClipboardCopy: false,
@@ -326,7 +450,7 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                       contentImage.value = getImage;
                       await saveContent('image');
                     },
-                    icon: const Icon(Icons.image, size: 20),
+                    icon: const Icon(Remix.ri_folder_image_fill, size: 22),
                     color: Theme.of(context).colorScheme.onSurface,
                   ),
                   IconButton(
@@ -336,21 +460,21 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                       contentImage.value = getImage;
                       await saveContent('image');
                     },
-                    icon: const Icon(Icons.camera_alt, size: 20),
+                    icon: const Icon(Remix.camera_3_fill, size: 22),
                     color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ],
                 if (widget.enableAudio) ...[
                   IconButton(
                     onPressed: () async {},
-                    icon: const Icon(Icons.audio_file, size: 20),
+                    icon: const Icon(Icons.audio_file, size: 22),
                     color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ],
                 if (widget.enableYoutube) ...[
                   IconButton(
-                    onPressed: () async {},
-                    icon: const Icon(Icons.play_circle_outline, size: 20),
+                    onPressed: () => _showYouTubeModal(context),
+                    icon: const Icon(Remix.youtube_fill, size: 22),
                     color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ],

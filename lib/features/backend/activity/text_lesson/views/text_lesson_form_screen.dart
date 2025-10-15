@@ -231,6 +231,7 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
                             child: CustomTextArea(
                               contents: controller.lessonTextContent,
                               isEditing: RxBool(false),
+                              enableYoutube: true,
                               onSaveContent: (content) async {},
                               hintText: AppHelper.translate('type_task_content_here'),
                             ),

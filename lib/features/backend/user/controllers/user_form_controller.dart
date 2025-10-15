@@ -14,6 +14,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/services/api_service.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -227,6 +228,8 @@ class UserFormController extends GetxController {
 
       if (context.mounted) AppSnackbar.success(context, tr('data_saved_successfully'));
       clearData();
+
+      ApiService.syncUserToMySQL(dataUser);
     } catch (e) {
       if (context.mounted) AppSnackbar.error(context, e.toString());
       debugPrint(e.toString());
@@ -301,6 +304,20 @@ class UserFormController extends GetxController {
       if (context.mounted) AppSnackbar.success(context, tr('data_updated_successfully'));
       Future.delayed(Duration(seconds: 3));
       if (context.mounted) Navigator.pop(context);
+      ApiService.syncUserToMySQL(
+        UserModel(
+          name: nameController.text,
+          gender: gender.value,
+          birthdate: birthdate.value,
+          occupation: occupationController.text,
+          description: descriptionController.text,
+          image: imageUrl.value,
+          phone: phoneController.text.trim(),
+          regId: regIdController.text.trim(),
+          teacherCode: userType.value == UserType.teacher ? teacherCodeController.text.trim() : null,
+          address: addressController.text,
+        ),
+      );
     } catch (e) {
       if (context.mounted) AppSnackbar.error(context, e.toString());
       debugPrint(e.toString());

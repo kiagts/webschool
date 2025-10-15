@@ -9,6 +9,7 @@ import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/routes/navigation_service.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/utils/services/fcm_service.dart';
+import 'package:skulhub/utils/services/local_notification_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:universal_platform/universal_platform.dart';
 import '../reference/firebase_reference.dart';
@@ -149,7 +150,10 @@ class UserController extends GetxController {
       _userSubscription?.cancel();
       _clearUserData();
       await _clearCache();
-      if (UniversalPlatform.isMobile) await FcmService.deleteUserFcmToken();
+      if (UniversalPlatform.isMobile) {
+        await FcmService.deleteUserFcmToken();
+        await LocalNotificationService.cancelAllNotifications();
+      }
       navigationService.replaceTo(AppUrl.login);
     } catch (e) {
       debugPrint("❌ Logout error: $e");

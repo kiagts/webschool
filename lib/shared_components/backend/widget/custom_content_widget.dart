@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:photo_viewer/photo_viewer.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/youtube_video_player.dart';
 
 import 'html_text_widget.dart';
-import 'image_widget.dart';
 
 class CustomContentWidget extends StatelessWidget {
   final double? fontSize;
   final Map data;
   final double? imageHeight;
-  const CustomContentWidget({super.key, required this.data, this.fontSize, this.imageHeight});
+  final double? videoHeight;
+  const CustomContentWidget({super.key, required this.data, this.fontSize, this.imageHeight, this.videoHeight});
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +30,12 @@ class CustomContentWidget extends StatelessWidget {
           ),
         ),
       );
+    } else if (data['type'] == 'youtube') {
+      return YoutubeVideoPlayerWidget(youtubeUrl: '${data['content'] ?? ''}', maxHeight: videoHeight ?? 200);
+    } else if (data['type'] == 'text') {
+      return HtmlTextWidget(text: '${data['content'] ?? ''}', fontSize: fontSize);
     }
-    return HtmlTextWidget(text: '${data['content'] ?? ''}', fontSize: fontSize);
+
+    return SizedBox();
   }
 }

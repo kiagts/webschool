@@ -7,6 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest.dart' as tz;
 
@@ -240,7 +241,7 @@ class LocalNotificationService {
     String? bigPictureUrl,
     DateTime? scheduledTime,
   }) async {
-    final payloadData = Note(route: data["routes"] ?? '/main', data: data);
+    final payloadData = Note(route: data["routes"] ?? AppUrl.home, data: data);
     final payloadDataJsonString = payloadData.toJsonString();
 
     final largeIcon = largeIconUrl != null ? await _getByteArrayFromUrl(largeIconUrl) : null;
@@ -334,7 +335,7 @@ class Note {
   String toJsonString() => jsonEncode(_toJson());
 
   factory Note._fromJson(Map<String, dynamic> json) => Note(
-    route: json['route'] as String? ?? '/main',
+    route: json['route'] as String? ?? AppUrl.home,
     data: json['data'] as Map? ?? {},
   );
 

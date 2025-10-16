@@ -1,4 +1,5 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
@@ -19,6 +20,7 @@ import 'package:file_saver/file_saver.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart';
 import 'package:skulhub/utils/helpers/markdown_helper.dart';
+import 'package:universal_platform/universal_platform.dart';
 import '../controllers/assignment_grader_submission_controller.dart';
 
 class AssignmentGraderSubmissionScreen extends StatefulWidget {
@@ -335,12 +337,24 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
       );
 
       final pdfBytes = await pdf.save();
-      await FileSaver.instance.saveFile(
-        name: 'feedback_${student?.name ?? 'unknown'}_${DateTime.now().millisecondsSinceEpoch}',
-        bytes: pdfBytes,
-        fileExtension: 'pdf',
-        mimeType: MimeType.pdf,
-      );
+
+      if (kIsWeb) {
+        await FileSaver.instance.saveFile(
+          name: 'feedback_${student?.name ?? 'unknown'}_${DateTime.now().millisecondsSinceEpoch}',
+          bytes: pdfBytes,
+          fileExtension: 'pdf',
+          mimeType: MimeType.pdf,
+        );
+      } else {
+        final saveAs = await FileSaver.instance.saveAs(
+          name: 'feedback_${student?.name ?? 'unknown'}_${DateTime.now().millisecondsSinceEpoch}',
+          bytes: pdfBytes,
+          fileExtension: 'pdf',
+          mimeType: MimeType.pdf,
+        );
+
+        if (saveAs == null) return;
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

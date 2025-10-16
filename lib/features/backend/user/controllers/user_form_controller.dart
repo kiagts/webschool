@@ -304,20 +304,20 @@ class UserFormController extends GetxController {
       if (context.mounted) AppSnackbar.success(context, tr('data_updated_successfully'));
       Future.delayed(Duration(seconds: 3));
       if (context.mounted) Navigator.pop(context);
-      ApiService.syncUserToMySQL(
-        UserModel(
-          name: nameController.text,
-          gender: gender.value,
-          birthdate: birthdate.value,
-          occupation: occupationController.text,
-          description: descriptionController.text,
-          image: imageUrl.value,
-          phone: phoneController.text.trim(),
-          regId: regIdController.text.trim(),
-          teacherCode: userType.value == UserType.teacher ? teacherCodeController.text.trim() : null,
-          address: addressController.text,
-        ),
-      );
+      // ApiService.syncUserToMySQL(
+      //   UserModel(
+      //     name: nameController.text,
+      //     gender: gender.value,
+      //     birthdate: birthdate.value,
+      //     occupation: occupationController.text,
+      //     description: descriptionController.text,
+      //     image: imageUrl.value,
+      //     phone: phoneController.text.trim(),
+      //     regId: regIdController.text.trim(),
+      //     teacherCode: userType.value == UserType.teacher ? teacherCodeController.text.trim() : null,
+      //     address: addressController.text,
+      //   ),
+      // );
     } catch (e) {
       if (context.mounted) AppSnackbar.error(context, e.toString());
       debugPrint(e.toString());

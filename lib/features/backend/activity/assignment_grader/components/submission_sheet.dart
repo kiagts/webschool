@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -21,6 +22,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/helpers/markdown_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:universal_platform/universal_platform.dart';
 
 import '../controllers/assignment_grader_management_controller.dart';
 
@@ -239,12 +241,24 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
     try {
       final student = widget.managementController.students.firstWhereOrNull((e) => e.id == submission.userId);
       final pdfBytes = await _generateSubmissionPdf(feedback, submission);
-      await FileSaver.instance.saveFile(
-        name: 'feedback_${student?.name ?? 'unknown'}_${DateTime.now().millisecondsSinceEpoch}',
-        bytes: pdfBytes,
-        fileExtension: 'pdf',
-        mimeType: MimeType.pdf,
-      );
+
+      if (kIsWeb) {
+        await FileSaver.instance.saveFile(
+          name: 'feedback_${student?.name ?? 'unknown'}_${DateTime.now().millisecondsSinceEpoch}',
+          bytes: pdfBytes,
+          fileExtension: 'pdf',
+          mimeType: MimeType.pdf,
+        );
+      } else {
+        final saveAs = await FileSaver.instance.saveAs(
+          name: 'feedback_${student?.name ?? 'unknown'}_${DateTime.now().millisecondsSinceEpoch}',
+          bytes: pdfBytes,
+          fileExtension: 'pdf',
+          mimeType: MimeType.pdf,
+        );
+
+        if (saveAs == null) return;
+      }
 
       AppSnackbar.success(context, 'Feedback exported to PDF');
     } catch (e) {

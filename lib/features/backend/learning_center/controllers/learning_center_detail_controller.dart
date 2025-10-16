@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/learning_center/learning_center_content_model.dart';
 import 'package:skulhub/models/learning_center/learning_center_feed_post_model.dart';
@@ -11,6 +12,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/services/fcm_service.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -327,10 +329,6 @@ class LearningCenterDetailController extends GetxController {
   }
 
   Future<void> updateLearningCenterMetadata(BuildContext context, String action, {List<String> texts = const [], List<String> images = const []}) async {
-    if (learningCenterId == null) {
-      return;
-    }
-
     try {
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         final docRef = Get.find<FirestoreReferences>().learningCentersRef.doc(learningCenterId);
@@ -383,6 +381,27 @@ class LearningCenterDetailController extends GetxController {
 
         // Update the document within the transaction
         transaction.set(docRef, updateData, SetOptions(merge: true));
+
+        //Send Notification
+        //Send Notification
+        final recipientUsers = <String>{
+          ...authors.map((a) => a.id ?? ''),
+          ...moderators.map((m) => m.id ?? ''),
+          ...members.map((m) => m.id ?? ''),
+        }.toList();
+
+        recipientUsers.remove(userId);
+
+        final fcmTokens = await FcmService.getTokensByUsers(recipientUsers);
+
+        FcmService.sendMultipleNotifications(
+          title: '$userName add new $action',
+          message: lastMessage,
+          tokens: fcmTokens.map((fcmToken) => fcmToken.token ?? '').toList(),
+          routes: '${AppUrl.community}/$learningCenterId',
+          bigPictureUrl: '',
+          largeIconUrl: learningCenter.value?.image ?? '',
+        );
       });
     } catch (e) {
       debugPrint('Error updating learning center metadata: $e');
@@ -390,10 +409,6 @@ class LearningCenterDetailController extends GetxController {
   }
 
   Future<void> readAllMessages() async {
-    if (learningCenterId == null) {
-      return;
-    }
-
     try {
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         final docRef = Get.find<FirestoreReferences>().learningCentersRef.doc(learningCenterId);
@@ -426,7 +441,7 @@ class LearningCenterDetailController extends GetxController {
   }
 
   Future<void> submitPost(BuildContext context, {String? parentId}) async {
-    if (contents.isEmpty || learningCenterId == null) return;
+    if (contents.isEmpty) return;
     try {
       DocumentReference ref = Get.find<FirestoreReferences>().learningCentersRef.doc(learningCenterId).collection('posts').doc(editingPostId.value);
       if (isEditing.value && editingPostId.value != null) {
@@ -445,7 +460,7 @@ class LearningCenterDetailController extends GetxController {
           timestamp: Timestamp.now(),
           parentId: parentId,
         );
-        await LearningCenterHelper.addFeedPost(learningCenterId!, post);
+        await LearningCenterHelper.addFeedPost(learningCenterId, post);
 
         // Add the current user to authors if not already present
         final currentUser = _userController.userData.value;

@@ -1,5 +1,6 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:file_saver/file_saver.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
@@ -14,6 +15,7 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/shared_components/unauthorized_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -83,6 +85,8 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
     body: Obx(
       () => controller.firstLoading.value
           ? LoadingAnimationWidget()
+          : controller.authorizedAccess.value == false
+          ? UnauthorizedWidget()
           : CustomScrollView(
               controller: _scrollController,
               slivers: [
@@ -147,14 +151,25 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
                               return Row(
                                 children: [
                                   TextButton.icon(
-                                    onPressed: () {
-                                      FileSaver.instance.saveFile(
-                                        name: "syllabus_${controller.studyProgram.value?.name}",
-                                        link: LinkDetails(link: controller.studyProgram.value?.syllabusUrl ?? ''),
-                                        fileExtension: "pdf",
-                                        includeExtension: false,
-                                        mimeType: MimeType.pdf,
-                                      );
+                                    onPressed: () async {
+                                      if (kIsWeb) {
+                                        await FileSaver.instance.saveFile(
+                                          name: "syllabus_${controller.studyProgram.value?.name}",
+                                          link: LinkDetails(link: controller.studyProgram.value?.syllabusUrl ?? ''),
+                                          fileExtension: "pdf",
+                                          includeExtension: false,
+                                        );
+                                      } else {
+                                        final saveAs = await FileSaver.instance.saveAs(
+                                          name: "syllabus_${controller.studyProgram.value?.name}",
+                                          link: LinkDetails(link: controller.studyProgram.value?.syllabusUrl ?? ''),
+                                          fileExtension: "pdf",
+                                          mimeType: MimeType.pdf,
+                                          includeExtension: false,
+                                        );
+
+                                        if (saveAs == null) return;
+                                      }
                                     },
 
                                     label: Text(
@@ -395,13 +410,25 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
               padding: const EdgeInsets.all(kSpacing),
               child: DynamicButton(
                 onTap: () async {
-                  await FileSaver.instance.saveFile(
-                    name: "syllabus_${controller.studyProgram.value?.name}",
-                    link: LinkDetails(link: controller.studyProgram.value?.syllabusUrl ?? ''),
-                    fileExtension: "pdf",
-                    includeExtension: false,
-                    mimeType: MimeType.pdf,
-                  );
+                  if (kIsWeb) {
+                    await FileSaver.instance.saveFile(
+                      name: "syllabus_${controller.studyProgram.value?.name}",
+                      link: LinkDetails(link: controller.studyProgram.value?.syllabusUrl ?? ''),
+                      fileExtension: "pdf",
+                      includeExtension: false,
+                      mimeType: MimeType.pdf,
+                    );
+                  } else {
+                    final saveAs = await FileSaver.instance.saveAs(
+                      name: "syllabus_${controller.studyProgram.value?.name}",
+                      link: LinkDetails(link: controller.studyProgram.value?.syllabusUrl ?? ''),
+                      fileExtension: "pdf",
+                      includeExtension: false,
+                      mimeType: MimeType.pdf,
+                    );
+
+                    if (saveAs == null) return;
+                  }
                 },
                 builder: (_) => Row(
                   mainAxisAlignment: MainAxisAlignment.center,

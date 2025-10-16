@@ -17,6 +17,7 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:universal_platform/universal_platform.dart';
 
 class UserBulkImportController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
@@ -203,15 +204,22 @@ class UserBulkImportController extends GetxController {
     Uint8List bytes = utf8.encode(csvContent);
 
     try {
-      String filePath = await FileSaver.instance.saveFile(
-        name: 'user_import_template',
-        bytes: bytes,
-        fileExtension: 'csv',
-        mimeType: MimeType.other,
-      );
       if (kIsWeb) {
+        String filePath = await FileSaver.instance.saveFile(
+          name: 'user_import_template',
+          bytes: bytes,
+          fileExtension: 'csv',
+          mimeType: MimeType.other,
+        );
         AppSnackbar.success(context, AppHelper.translate('csv_template_downloaded').toSentenceCase());
       } else {
+        final saveAs = await FileSaver.instance.saveAs(
+          name: 'user_import_template',
+          bytes: bytes,
+          fileExtension: 'csv',
+          mimeType: MimeType.other,
+        );
+        if (saveAs == null) return;
         AppSnackbar.success(context, AppHelper.translate('csv_template_downloaded').toSentenceCase());
       }
     } catch (e) {

@@ -211,12 +211,23 @@ class NoticeboardManagementController extends GetxController {
 
       Uint8List uint8list = Uint8List.fromList(fileBytes);
 
-      await FileSaver.instance.saveFile(
-        name: 'notices',
-        bytes: uint8list,
-        fileExtension: 'xlsx',
-        mimeType: MimeType.microsoftExcel,
-      );
+      if (kIsWeb) {
+        await FileSaver.instance.saveFile(
+          name: 'notices',
+          bytes: uint8list,
+          fileExtension: 'xlsx',
+          mimeType: MimeType.microsoftExcel,
+        );
+      } else {
+        final saveAs = await FileSaver.instance.saveAs(
+          name: 'notices',
+          bytes: uint8list,
+          fileExtension: 'xlsx',
+          mimeType: MimeType.microsoftExcel,
+        );
+
+        if (saveAs == null) return;
+      }
 
       if (context.mounted) {
         AppSnackbar.success(context, AppHelper.translate('exported_to_excel_web').toSentenceCase());

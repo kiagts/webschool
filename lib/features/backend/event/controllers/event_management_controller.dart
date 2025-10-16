@@ -10,6 +10,7 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:universal_platform/universal_platform.dart';
 
 class EventManagementController extends GetxController {
   final BuildContext context;
@@ -214,15 +215,26 @@ class EventManagementController extends GetxController {
 
       Uint8List uint8list = Uint8List.fromList(fileBytes);
 
-      await FileSaver.instance.saveFile(
-        name: 'events',
-        bytes: uint8list,
-        fileExtension: 'xlsx',
-        mimeType: MimeType.microsoftExcel,
-      );
+      if (kIsWeb) {
+        await FileSaver.instance.saveFile(
+          name: 'events',
+          bytes: uint8list,
+          fileExtension: 'xlsx',
+          mimeType: MimeType.microsoftExcel,
+        );
+      } else {
+        final saveAs = await FileSaver.instance.saveAs(
+          name: 'events',
+          bytes: uint8list,
+          fileExtension: 'xlsx',
+          mimeType: MimeType.microsoftExcel,
+        );
+
+        if (saveAs == null) return;
+      }
 
       if (context.mounted) {
-        AppSnackbar.success(context, AppHelper.translate('exported_to_excel_web').toSentenceCase());
+        AppSnackbar.success(context, AppHelper.translate('exported_to_excel').toSentenceCase());
       }
     } catch (e) {
       if (context.mounted) {

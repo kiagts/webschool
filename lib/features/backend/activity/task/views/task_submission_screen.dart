@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:file_saver/file_saver.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -19,6 +20,7 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:universal_platform/universal_platform.dart';
 import '../controllers/task_submission_controller.dart';
 
 class TaskSubmissionScreen extends StatefulWidget {
@@ -174,13 +176,24 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
   void _downloadAttachment() async {
     if (widget.activity.attachment != null && widget.activity.attachment!.isNotEmpty) {
       try {
-        await FileSaver.instance.saveFile(
-          name: "task_attachment_${widget.activity.title}",
-          link: LinkDetails(link: widget.activity.attachment!),
-          fileExtension: 'pdf',
-          includeExtension: true,
-          mimeType: MimeType.other,
-        );
+        if (kIsWeb) {
+          await FileSaver.instance.saveFile(
+            name: "task_attachment_${widget.activity.title}",
+            link: LinkDetails(link: widget.activity.attachment!),
+            fileExtension: 'pdf',
+            mimeType: MimeType.other,
+          );
+        } else {
+          final saveAs = await FileSaver.instance.saveAs(
+            name: "task_attachment_${widget.activity.title}",
+            link: LinkDetails(link: widget.activity.attachment!),
+            fileExtension: 'pdf',
+            mimeType: MimeType.other,
+          );
+
+          if (saveAs == null) return;
+        }
+
         if (context.mounted) {
           AppSnackbar.success(context, 'Attachment downloaded successfully');
         }

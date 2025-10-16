@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -17,6 +18,7 @@ import 'package:pdf/pdf.dart';
 import 'package:archive/archive.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:universal_platform/universal_platform.dart';
 
 class AssignmentGraderManagementController extends GetxController {
   final Activity activity;
@@ -441,12 +443,23 @@ class AssignmentGraderManagementController extends GetxController {
       final zipEncoder = ZipEncoder();
       final zipBytes = zipEncoder.encode(archive);
       if (zipBytes != null) {
-        await FileSaver.instance.saveFile(
-          name: 'submissions_${activity.title}_${DateTime.now().millisecondsSinceEpoch}',
-          bytes: Uint8List.fromList(zipBytes),
-          fileExtension: 'zip',
-          mimeType: MimeType.other,
-        );
+        if (kIsWeb) {
+          await FileSaver.instance.saveFile(
+            name: 'submissions_${activity.title}_${DateTime.now().millisecondsSinceEpoch}',
+            bytes: Uint8List.fromList(zipBytes),
+            fileExtension: 'zip',
+            mimeType: MimeType.other,
+          );
+        } else {
+          final saveAs = await FileSaver.instance.saveAs(
+            name: 'submissions_${activity.title}_${DateTime.now().millisecondsSinceEpoch}',
+            bytes: Uint8List.fromList(zipBytes),
+            fileExtension: 'zip',
+            mimeType: MimeType.other,
+          );
+
+          if (saveAs == null) return;
+        }
 
         if (context.mounted) {
           AppSnackbar.success(context, 'All submissions downloaded as ZIP');
@@ -489,12 +502,24 @@ class AssignmentGraderManagementController extends GetxController {
     try {
       final image = await screenshotController.capture();
       if (image != null) {
-        await FileSaver.instance.saveFile(
-          name: 'qr_code_${DateTime.now().millisecondsSinceEpoch}',
-          bytes: image,
-          fileExtension: 'png',
-          mimeType: MimeType.png,
-        );
+        if (kIsWeb) {
+          await FileSaver.instance.saveFile(
+            name: 'qr_code_${DateTime.now().millisecondsSinceEpoch}',
+            bytes: image,
+            fileExtension: 'png',
+            mimeType: MimeType.png,
+          );
+        } else {
+          final saveAs = await FileSaver.instance.saveAs(
+            name: 'qr_code_${DateTime.now().millisecondsSinceEpoch}',
+            bytes: image,
+            fileExtension: 'png',
+            mimeType: MimeType.png,
+          );
+
+          if (saveAs == null) return;
+        }
+
         if (context.mounted) {
           AppSnackbar.success(context, AppHelper.translate('qr_saved'));
         }

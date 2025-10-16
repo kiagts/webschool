@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:excel/excel.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
@@ -371,15 +370,26 @@ class StudentAdmissionListController extends GetxController {
       // Convert List<int> to Uint8List
       Uint8List uint8list = Uint8List.fromList(fileBytes);
 
-      String filePath = await FileSaver.instance.saveFile(
-        name: 'student_admission',
-        bytes: uint8list,
-        fileExtension: 'xlsx',
-        mimeType: MimeType.microsoftExcel,
-      );
+      if (kIsWeb) {
+        await FileSaver.instance.saveFile(
+          name: 'student_admission',
+          bytes: uint8list,
+          fileExtension: 'xlsx',
+          mimeType: MimeType.microsoftExcel,
+        );
+      } else {
+        final saveAs = await FileSaver.instance.saveAs(
+          name: 'student_admission',
+          bytes: uint8list,
+          fileExtension: 'xlsx',
+          mimeType: MimeType.microsoftExcel,
+        );
+
+        if (saveAs == null) return;
+      }
 
       if (context.mounted) {
-        AppSnackbar.success(context, AppHelper.translate('exported_to_excel_web').toSentenceCase());
+        AppSnackbar.success(context, AppHelper.translate('exported_excel').toSentenceCase());
       }
     } catch (e) {
       if (context.mounted) {

@@ -22,6 +22,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:universal_platform/universal_platform.dart';
 
 import '../controllers/quiz_management_controller.dart';
 import 'quiz_result_statistic_screen.dart';
@@ -171,12 +172,21 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
     // Convert List<int> to Uint8List
     Uint8List uint8list = Uint8List.fromList(fileBytes);
 
-    String filePath = await FileSaver.instance.saveFile(
-      name: '${fileName}_${classroom?.name}_${quiz?.title}',
-      bytes: uint8list,
-      fileExtension: 'xlsx',
-      mimeType: MimeType.microsoftExcel,
-    );
+    if (kIsWeb) {
+      await FileSaver.instance.saveFile(
+        name: '${fileName}_${classroom?.name}_${quiz?.title}',
+        bytes: uint8list,
+        fileExtension: 'xlsx',
+        mimeType: MimeType.microsoftExcel,
+      );
+    } else {
+      final saveAs = await FileSaver.instance.saveAs(
+        name: '${fileName}_${classroom?.name}_${quiz?.title}',
+        bytes: uint8list,
+        fileExtension: 'xlsx',
+        mimeType: MimeType.microsoftExcel,
+      );
+    }
 
     setState(() => isExporting = false);
   }

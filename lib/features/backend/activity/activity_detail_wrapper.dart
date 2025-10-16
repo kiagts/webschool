@@ -5,11 +5,14 @@ import 'package:skulhub/features/backend/activity/reading_material/views/reading
 import 'package:skulhub/features/backend/activity/text_lesson/views/text_lesson_detail_screen.dart';
 import 'package:skulhub/features/backend/activity/whiteboard/views/whiteboard_detail_screen.dart';
 import 'package:skulhub/models/activity/activity.dart';
+import 'package:skulhub/models/study_program.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/unauthorized_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
+import 'package:skulhub/utils/services/security_service.dart';
 
 import 'lesson_plan/views/lesson_plan_detail_screen.dart';
 import 'quiz/views/quiz_detail_screen.dart';
@@ -33,15 +36,28 @@ class ActivityDetailWrapper extends StatefulWidget {
 }
 
 class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> {
+  final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
   final activity = Rxn<Activity>();
   final firstLoading = RxBool(true);
+  final authorizedAccess = RxnBool();
 
   fetchActivity() async {
+    final doc = await firestoreRefs.studyProgramRef.doc(widget.studyProgramId).get();
+    if (doc.exists) {
+      final studyProgramData = StudyProgram.fromFirestore(doc);
+      authorizedAccess.value = await SecurityService.ensureAuthorizedAccess(classroomId: widget.classroomId, authorId: studyProgramData.userId);
+      if (authorizedAccess.value == false) {
+        firstLoading.value = false;
+        return;
+      }
+    }
+
     activity.value = await FirebaseService.getItemById<Activity>(
       collectionRef: Get.find<FirestoreReferences>().activityRef,
       id: widget.activityId,
       fromFirestore: (doc) => Activity.fromFirebase(doc),
     );
+
     firstLoading.value = false;
   }
 
@@ -58,6 +74,11 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> {
           ? Scaffold(
               backgroundColor: Theme.of(context).cardColor,
               body: LoadingAnimationWidget(),
+            )
+          : authorizedAccess.value == false
+          ? Scaffold(
+              backgroundColor: Theme.of(context).cardColor,
+              body: UnauthorizedWidget(),
             )
           : (activity.value == null ? Scaffold(body: emptyData()) : buildActivity()),
     );

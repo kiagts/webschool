@@ -1,5 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/module.dart';
 import 'package:skulhub/models/learning_unit.dart';
 import 'package:skulhub/models/activity/activity.dart';
@@ -8,6 +12,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/package/flutter_fancy_tree_view/flutter_fancy_tree_view2.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
+import 'package:skulhub/utils/services/security_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import '../../../../models/curriculum_entity.dart';
 import '../../../../models/study_program.dart';
@@ -15,7 +20,19 @@ import '../../../../models/study_program.dart';
 class StudyProgramDetailController extends GetxController {
   final String studyProgramId;
   final String classroomId;
+  StudyProgramDetailController({required this.studyProgramId, required this.classroomId}) {
+    treeController = TreeController<CurriculumEntity>(
+      roots: roots,
+      childrenProvider: (CurriculumEntity node) => node.children,
+      parentProvider: (CurriculumEntity node) => node.parent,
+    );
+  }
+
+  Rxn<UserModel> user = Get.find<UserController>().userData;
+  SchoolSettingController setting = Get.find();
   final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
+
+  final authorizedAccess = RxnBool();
   final RxBool isLoading = false.obs;
   final RxBool firstLoading = true.obs;
   final RxBool fetchingEntities = false.obs;
@@ -31,22 +48,12 @@ class StudyProgramDetailController extends GetxController {
   // Map to store expansion state of nodes
   final Map<String, bool> _expansionState = {};
 
-  StudyProgramDetailController({required this.studyProgramId, required this.classroomId}) {
-    treeController = TreeController<CurriculumEntity>(
-      roots: roots,
-      childrenProvider: (CurriculumEntity node) => node.children,
-      parentProvider: (CurriculumEntity node) => node.parent,
-    );
-  }
-
   @override
   void onInit() {
     super.onInit();
-    firestoreRefs.init().then((_) {
-      loadStudyProgram();
-      loadClasses();
-      loadEntities();
-    });
+    loadStudyProgram();
+    loadClasses();
+    loadEntities();
   }
 
   @override
@@ -95,6 +102,30 @@ class StudyProgramDetailController extends GetxController {
         final studyProgramData = StudyProgram.fromFirestore(doc);
         studyProgram.value = studyProgramData;
         studyProgramName.value = studyProgramData.name.isNotEmpty ? studyProgramData.name : 'Study Program';
+
+        authorizedAccess.value = await SecurityService.ensureAuthorizedAccess(classroomId: classroomId, authorId: studyProgram.value?.userId);
+        if (authorizedAccess.value == false) return;
+
+        //Check Authorized Access
+        if (user.value!.role == 'student') {
+          Query query = firestoreRefs.studentAdmissionRef;
+          query = query.where('running_year', isEqualTo: setting.schoolSetting.value?.runningYear ?? fiEqualSafety);
+          query = query.where('classroom_id', isEqualTo: classroomId);
+          query = query.where('user_id', isEqualTo: user.value?.id ?? 'xxx');
+          QuerySnapshot querySnapshot = await query.get();
+          if (querySnapshot.size < 1) {
+            authorizedAccess.value = false;
+            return;
+          }
+        } else if (user.value!.role == 'teacher') {
+          if (studyProgram.value?.userId != user.value?.id) {
+            authorizedAccess.value = false;
+            return;
+          }
+        } else if (user.value!.role != 'admin') {
+          authorizedAccess.value = false;
+          return;
+        }
 
         // Fetch subject using subjectId from StudyProgram
         if (studyProgramData.subjectId.isNotEmpty) {

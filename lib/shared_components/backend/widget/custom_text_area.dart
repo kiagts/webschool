@@ -427,7 +427,7 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                     showClipboardCopy: false,
                     showClipboardCut: false,
                     showClipboardPaste: false,
-                    showAlignmentButtons: true,
+                    showAlignmentButtons: false,
                   ),
                 ),
               ),

@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:excel/excel.dart' as excel_package;
 import 'package:file_saver/file_saver.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
@@ -186,12 +187,23 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
       // Convert List<int> to Uint8List
       Uint8List uint8list = Uint8List.fromList(fileBytes);
 
-      String filePath = await FileSaver.instance.saveFile(
-        name: fileName,
-        bytes: uint8list,
-        fileExtension: 'xlsx',
-        mimeType: MimeType.microsoftExcel,
-      );
+      if (kIsWeb) {
+        await FileSaver.instance.saveFile(
+          name: fileName,
+          bytes: uint8list,
+          fileExtension: 'xlsx',
+          mimeType: MimeType.microsoftExcel,
+        );
+      } else {
+        final saveAs = await FileSaver.instance.saveAs(
+          name: fileName,
+          bytes: uint8list,
+          fileExtension: 'xlsx',
+          mimeType: MimeType.microsoftExcel,
+        );
+
+        if (saveAs == null) return;
+      }
 
       AppSnackbar.success(context, AppHelper.translate('file_exported_successfully'));
     } catch (e) {

@@ -45,7 +45,7 @@ class StudyYearListController extends GetxController {
       }
 
       // Fetch study years
-      QuerySnapshot querySnapshot = await dbRefs.studyYearRef.where('institutionId', isEqualTo: institutionId).get();
+      QuerySnapshot querySnapshot = await dbRefs.studyYearRef.get();
       items.assignAll(querySnapshot.docs.map((doc) => StudyYearModel.fromFirestore(doc)).toList());
       documents.assignAll(querySnapshot.docs);
 
@@ -83,7 +83,7 @@ class StudyYearListController extends GetxController {
 
   Future<bool> deleteData({required StudyYearModel data, required BuildContext context}) async {
     // Check for dependent sections
-    QuerySnapshot sectionSnapshot = await dbRefs.sectionRef.where('studyYearId', isEqualTo: data.id).get();
+    QuerySnapshot sectionSnapshot = await dbRefs.sectionRef.where('study_year_id', isEqualTo: data.id).get();
 
     if (sectionSnapshot.size > 0) {
       if (context.mounted) {

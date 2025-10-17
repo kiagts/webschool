@@ -6,7 +6,13 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/institutional/department_model.dart';
+import 'package:skulhub/models/institutional/faculty_model.dart';
+import 'package:skulhub/models/institutional/section_model.dart';
+import 'package:skulhub/models/institutional/study_year_model.dart';
+import 'package:skulhub/models/institutional/track_major_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -14,7 +20,6 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
-
 import '../controllers/classroom_list_controller.dart';
 import 'classroom_form_screen.dart';
 
@@ -29,6 +34,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
   late TextEditingController _searchTextController;
   Timer? _debounceTimer;
   late ClassroomListController controller;
+  final InstitutionSettingController institutionController = Get.find<InstitutionSettingController>();
 
   @override
   void initState() {
@@ -86,7 +92,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                   height: 200,
                   child: Center(
                     child: Text(
-                      AppHelper.translate('no_departments_found').toSentenceCase(),
+                      AppHelper.translate('no_classrooms_found').toSentenceCase(),
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ),
@@ -126,7 +132,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                 : controller.displayItems.isEmpty
                 ? Center(
                     child: Text(
-                      AppHelper.translate('no_departments_found').toSentenceCase(),
+                      AppHelper.translate('no_classrooms_found').toSentenceCase(),
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   )
@@ -233,19 +239,89 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                     children: [
                       Text(
                         classroom.name ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
+                      ),
+                      if (institutionController.schoolSetting.value?.type == 'university') ...[
+                        Obx(
+                          () {
+                            FacultyModel? faculty = controller.faculties.firstWhereOrNull((e) => e.id == classroom.facultyId);
+                            return Text(
+                              '${AppHelper.translate('faculty').toSentenceCase()} : ${faculty?.name ?? ''}',
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w400,
+                                fontSize: 13,
+                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                              ),
+                            );
+                          },
+                        ),
+                        Obx(
+                          () {
+                            DepartmentModel? department = controller.departments.firstWhereOrNull((e) => e.id == classroom.departmentId);
+                            return Text(
+                              '${AppHelper.translate('department').toSentenceCase()} : ${department?.name ?? ''}',
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w400,
+                                fontSize: 13,
+                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                      Obx(
+                        () {
+                          TrackMajorModel? trackMajor = controller.trackMajors.firstWhereOrNull((e) => e.id == classroom.trackMajorId);
+                          return Text(
+                            '${AppHelper.translate('track_major').toSentenceCase()} : ${trackMajor?.name ?? ''}',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w400,
+                              fontSize: 13,
+                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                            ),
+                          );
+                        },
+                      ),
+                      Obx(
+                        () {
+                          SectionModel? section = controller.sections.firstWhereOrNull((e) => e.id == classroom.sectionId);
+                          return Text(
+                            '${AppHelper.translate('section').toSentenceCase()} : ${section?.name ?? ''}',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w400,
+                              fontSize: 13,
+                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                            ),
+                          );
+                        },
+                      ),
+                      Obx(
+                        () {
+                          StudyYearModel? studyYear = controller.studyYears.firstWhereOrNull((e) => e.id == classroom.studyYearId);
+                          return Text(
+                            '${AppHelper.translate('study_year').toSentenceCase()} : ${studyYear?.name ?? ''}',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w400,
+                              fontSize: 13,
+                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                            ),
+                          );
+                        },
                       ),
                       Text(
-                        classroom.runningYear ?? '-',
+                        '${AppHelper.translate('running_year').toSentenceCase()} : ${classroom.runningYear ?? '-'}',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                          fontSize: 11,
+                          fontWeight: FontWeight.w400,
+                          fontSize: 12,
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                         ),
                       ),
                       Text(
-                        classroom.code ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                        '${AppHelper.translate('code').toSentenceCase()} : ${classroom.code ?? ''}',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
                       ),
                     ],
                   ),

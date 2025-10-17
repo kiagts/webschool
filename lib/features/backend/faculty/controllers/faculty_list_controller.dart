@@ -95,7 +95,7 @@ class FacultyListController extends GetxController {
 
   Future<bool> deleteData({required FacultyModel data, required BuildContext context}) async {
     // Check for dependent departments
-    QuerySnapshot departmentSnapshot = await dbRefs.departmentsRef.where('facultyId', isEqualTo: data.id).get();
+    QuerySnapshot departmentSnapshot = await dbRefs.departmentsRef.where('faculty_id', isEqualTo: data.id).get();
 
     if (departmentSnapshot.size > 0) {
       if (context.mounted) {

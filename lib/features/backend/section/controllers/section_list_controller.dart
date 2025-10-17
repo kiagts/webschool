@@ -4,10 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/institutional/department_model.dart';
+import 'package:skulhub/models/institutional/faculty_model.dart';
 import 'package:skulhub/models/institutional/section_model.dart';
+import 'package:skulhub/models/institutional/study_year_model.dart';
+import 'package:skulhub/models/institutional/track_major_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
@@ -17,6 +22,10 @@ class SectionListController extends GetxController {
 
   final dbRefs = Get.find<FirestoreReferences>();
   final items = RxList<SectionModel>([]);
+  final faculties = RxList<FacultyModel>([]);
+  final departments = RxList<DepartmentModel>([]);
+  final trackMajors = RxList<TrackMajorModel>([]);
+  final studyYears = RxList<StudyYearModel>([]);
   final displayItems = RxList<SectionModel>([]);
   final documents = RxList<DocumentSnapshot>([]);
   final isLoading = RxBool(false);
@@ -45,9 +54,65 @@ class SectionListController extends GetxController {
       }
 
       // Fetch sections
-      QuerySnapshot querySnapshot = await dbRefs.sectionRef.where('institutionId', isEqualTo: institutionId).get();
+      QuerySnapshot querySnapshot = await dbRefs.sectionRef.get();
       items.assignAll(querySnapshot.docs.map((doc) => SectionModel.fromFirestore(doc)).toList());
       documents.assignAll(querySnapshot.docs);
+
+      // Fetch track/majors and study years for all institutions
+      List trackMajorIds = items.map((e) => e.trackMajorId).toList();
+      List studyYearIds = items.map((e) => e.studyYearId).toList();
+
+      trackMajorIds.removeWhere((e) => e == null || e == '');
+      studyYearIds.removeWhere((e) => e == null || e == '');
+
+      if (trackMajorIds.isNotEmpty) {
+        trackMajors.assignAll(
+          await FirebaseService.getItemsByListId<TrackMajorModel>(
+            collectionRef: dbRefs.trackMajorRef,
+            listIds: trackMajorIds,
+            fromFirestore: (doc) => TrackMajorModel.fromFirestore(doc),
+          ),
+        );
+      }
+
+      if (studyYearIds.isNotEmpty) {
+        studyYears.assignAll(
+          await FirebaseService.getItemsByListId<StudyYearModel>(
+            collectionRef: dbRefs.studyYearRef,
+            listIds: studyYearIds,
+            fromFirestore: (doc) => StudyYearModel.fromFirestore(doc),
+          ),
+        );
+      }
+
+      // Fetch faculty and department only for universities
+      if (Get.find<InstitutionSettingController>().schoolSetting.value?.type == 'university') {
+        List facultyIds = items.map((e) => e.facultyId).toList();
+        List departmentIds = items.map((e) => e.departmentId).toList();
+
+        facultyIds.removeWhere((e) => e == null || e == '');
+        departmentIds.removeWhere((e) => e == null || e == '');
+
+        if (facultyIds.isNotEmpty) {
+          faculties.assignAll(
+            await FirebaseService.getItemsByListId<FacultyModel>(
+              collectionRef: dbRefs.facultyRef,
+              listIds: facultyIds,
+              fromFirestore: (doc) => FacultyModel.fromFirestore(doc),
+            ),
+          );
+        }
+
+        if (departmentIds.isNotEmpty) {
+          departments.assignAll(
+            await FirebaseService.getItemsByListId<DepartmentModel>(
+              collectionRef: dbRefs.departmentsRef,
+              listIds: departmentIds,
+              fromFirestore: (doc) => DepartmentModel.fromFirestore(doc),
+            ),
+          );
+        }
+      }
 
       // Update display items
       updateDisplayItems();
@@ -83,11 +148,19 @@ class SectionListController extends GetxController {
 
   Future<bool> deleteData({required SectionModel data, required BuildContext context}) async {
     // Check for dependent classrooms
-    QuerySnapshot classroomSnapshot = await dbRefs.classroomRef.where('sectionId', isEqualTo: data.id).get();
-
+    QuerySnapshot classroomSnapshot = await dbRefs.classroomRef.where('section_id', isEqualTo: data.id).get();
     if (classroomSnapshot.size > 0) {
       if (context.mounted) {
         AppSnackbar.error(context, AppHelper.translate('section_has_classrooms').toSentenceCase());
+      }
+      return false;
+    }
+
+    // Check for dependent study years
+    QuerySnapshot studyYearSnapshot = await dbRefs.studyYearRef.where('section_id', isEqualTo: data.id).get();
+    if (studyYearSnapshot.size > 0) {
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('section_has_study_years').toSentenceCase());
       }
       return false;
     }

@@ -113,15 +113,6 @@ class TrackMajorListController extends GetxController {
 
   Future<bool> deleteData({required TrackMajorModel data, required BuildContext context}) async {
     // Check for dependent study years
-    QuerySnapshot studyYearSnapshot = await dbRefs.studyYearRef.where('trackMajorId', isEqualTo: data.id).get();
-
-    if (studyYearSnapshot.size > 0) {
-      if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate('track_major_has_study_years').toSentenceCase());
-      }
-      return false;
-    }
-
     try {
       await dbRefs.trackMajorRef.doc(data.id).delete();
       return true;

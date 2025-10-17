@@ -2,12 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
-import 'package:get/get.dart';
+import 'package:get/Get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
+import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/institutional/department_model.dart';
+import 'package:skulhub/models/institutional/faculty_model.dart';
+import 'package:skulhub/models/institutional/section_model.dart';
+import 'package:skulhub/models/institutional/study_year_model.dart';
+import 'package:skulhub/models/institutional/track_major_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
@@ -17,7 +23,6 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
-import 'package:skulhub/constans/app_constants.dart';
 
 import '../controllers/classroom_form_controller.dart';
 
@@ -31,6 +36,7 @@ class ClassroomFormScreen extends StatefulWidget {
 
 class _ClassroomFormScreenState extends State<ClassroomFormScreen> {
   late ClassroomFormController controller;
+  final InstitutionSettingController institutionController = Get.find<InstitutionSettingController>();
 
   @override
   void initState() {
@@ -111,7 +117,107 @@ class _ClassroomFormScreenState extends State<ClassroomFormScreen> {
                       ),
                     ),
                     StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildRunningYearField()),
-                    StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildDepartmentField()),
+                    if (institutionController.schoolSetting.value?.type == 'university') ...[
+                      StaggeredGridTile.fit(
+                        crossAxisCellCount: 1,
+                        child: DropdownSearchFieldWidget<FacultyModel>(
+                          labelText: '${AppHelper.translate('faculty').toTitleCase()}*',
+                          hintText: AppHelper.translate('select_faculty').toSentenceCase(),
+                          selectedValue: controller.selectedFaculty.value,
+                          asyncItems: (filter) async => controller.fetchFaculties(),
+                          itemAsString: (FacultyModel item) => item.name ?? '',
+                          dropdownBuilder: (context, selectedItem) => Text(
+                            controller.selectedFaculty.value?.name ?? AppHelper.translate('select_faculty').toSentenceCase(),
+                            style: AppDecoration.inputTextStyle(context),
+                          ),
+                          onChanged: (item) {
+                            controller.selectedFaculty.value = item;
+                            controller.selectedDepartment.value = null;
+                            controller.selectedTrackMajor.value = null;
+                            controller.selectedSection.value = null;
+                          },
+                          compareFn: (i, s) => i.id == s.id,
+                        ),
+                      ),
+                      StaggeredGridTile.fit(
+                        crossAxisCellCount: 1,
+                        child: DropdownSearchFieldWidget<DepartmentModel>(
+                          labelText: '${AppHelper.translate('department').toTitleCase()}*',
+                          hintText: AppHelper.translate('select_department').toSentenceCase(),
+                          selectedValue: controller.selectedDepartment.value,
+                          asyncItems: (filter) async => controller.fetchDepartments(),
+                          itemAsString: (DepartmentModel item) => item.name ?? '',
+                          enable: controller.selectedFaculty.value != null,
+                          dropdownBuilder: (context, selectedItem) => Text(
+                            controller.selectedDepartment.value?.name ?? AppHelper.translate('select_department').toSentenceCase(),
+                            style: AppDecoration.inputTextStyle(context),
+                          ),
+                          onChanged: (item) {
+                            controller.selectedDepartment.value = item;
+                            controller.selectedTrackMajor.value = null;
+                            controller.selectedSection.value = null;
+                          },
+                          compareFn: (i, s) => i.id == s.id,
+                        ),
+                      ),
+                    ],
+                    StaggeredGridTile.fit(
+                      crossAxisCellCount: 1,
+                      child: DropdownSearchFieldWidget<TrackMajorModel>(
+                        labelText: '${AppHelper.translate('track_major').toTitleCase()}*',
+                        hintText: AppHelper.translate('select_track_major').toSentenceCase(),
+                        selectedValue: controller.selectedTrackMajor.value,
+                        asyncItems: (filter) async => controller.fetchTrackMajors(),
+                        itemAsString: (TrackMajorModel item) => item.name,
+                        enable: institutionController.schoolSetting.value?.type == 'university' ? controller.selectedDepartment.value != null : true,
+                        dropdownBuilder: (context, selectedItem) => Text(
+                          controller.selectedTrackMajor.value?.name ?? AppHelper.translate('select_track_major').toSentenceCase(),
+                          style: AppDecoration.inputTextStyle(context),
+                        ),
+                        onChanged: (item) {
+                          controller.selectedTrackMajor.value = item;
+                          controller.selectedSection.value = null;
+                        },
+                        compareFn: (i, s) => i.id == s.id,
+                      ),
+                    ),
+                    StaggeredGridTile.fit(
+                      crossAxisCellCount: 1,
+                      child: DropdownSearchFieldWidget<SectionModel>(
+                        labelText: '${AppHelper.translate('section').toTitleCase()}*',
+                        hintText: AppHelper.translate('select_section').toSentenceCase(),
+                        selectedValue: controller.selectedSection.value,
+                        asyncItems: (filter) async => controller.fetchSections(),
+                        itemAsString: (SectionModel item) => item.name ?? '',
+                        enable: controller.selectedTrackMajor.value != null,
+                        dropdownBuilder: (context, selectedItem) => Text(
+                          controller.selectedSection.value?.name ?? AppHelper.translate('select_section').toSentenceCase(),
+                          style: AppDecoration.inputTextStyle(context),
+                        ),
+                        onChanged: (item) {
+                          controller.selectedSection.value = item;
+                        },
+                        compareFn: (i, s) => i.id == s.id,
+                      ),
+                    ),
+                    StaggeredGridTile.fit(
+                      crossAxisCellCount: 1,
+                      child: DropdownSearchFieldWidget<StudyYearModel>(
+                        labelText: '${AppHelper.translate('study_year').toTitleCase()}*',
+                        hintText: AppHelper.translate('select_study_year').toSentenceCase(),
+                        selectedValue: controller.selectedStudyYear.value,
+                        asyncItems: (filter) async => controller.fetchStudyYears(),
+                        itemAsString: (StudyYearModel item) => item.name,
+                        dropdownBuilder: (context, selectedItem) => Text(
+                          controller.selectedStudyYear.value?.name ?? AppHelper.translate('select_study_year').toSentenceCase(),
+                          style: AppDecoration.inputTextStyle(context),
+                        ),
+                        onChanged: (item) {
+                          controller.selectedStudyYear.value = item;
+                        },
+                        compareFn: (i, s) => i.id == s.id,
+                      ),
+                    ),
                     StaggeredGridTile.fit(
                       crossAxisCellCount: 2,
                       child: Padding(
@@ -132,7 +238,7 @@ class _ClassroomFormScreenState extends State<ClassroomFormScreen> {
                         alignment: Alignment.topRight,
                         child: DynamicButton(
                           isLoading: controller.isLoading.value,
-                          onTap: () => controller.save(context: context),
+                          onTap: controller.isLoading.value ? null : () => controller.save(context: context),
                           builder: (isHovered) => Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -213,24 +319,6 @@ class _ClassroomFormScreenState extends State<ClassroomFormScreen> {
         controller.selectedRunningYear.value = value;
       },
       validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-    ),
-  );
-
-  Widget _buildDepartmentField() => Obx(
-    () => DropdownSearchFieldWidget<DepartmentModel>(
-      labelText: '${AppHelper.translate('department').toTitleCase()}*',
-      hintText: AppHelper.translate('select_department').toSentenceCase(),
-      selectedValue: controller.selectedDepartment.value,
-      asyncItems: (filter) async => controller.fetchDepartments(),
-      itemAsString: (DepartmentModel item) => item.name ?? '',
-      dropdownBuilder: (context, selectedItem) => Text(
-        controller.selectedDepartment.value?.name ?? AppHelper.translate('select_department').toSentenceCase(),
-        style: AppDecoration.inputTextStyle(context),
-      ),
-      onChanged: (item) {
-        controller.selectedDepartment.value = item;
-      },
-      compareFn: (i, s) => i.id == s.id,
     ),
   );
 }

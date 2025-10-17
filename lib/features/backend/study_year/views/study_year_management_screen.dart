@@ -3,6 +3,7 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -14,6 +15,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import '../controllers/study_year_list_controller.dart';
+import 'study_year_form_screen.dart';
 
 class StudyYearManagementScreen extends StatefulWidget {
   const StudyYearManagementScreen({super.key});
@@ -169,7 +171,7 @@ class _StudyYearManagementScreenState extends State<StudyYearManagementScreen> {
       children: [
         DynamicButton(
           onTap: () async {
-            //await AppRoutes.pushGlobalScreen(child: StudyYearFormScreen());
+            await AppRoutes.pushGlobalScreen(child: StudyYearFormScreen());
             controller.refreshData();
           },
           builder: (isHovered) => Row(
@@ -203,7 +205,6 @@ class _StudyYearManagementScreenState extends State<StudyYearManagementScreen> {
               border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
             ),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
                   width: 45,
@@ -225,24 +226,15 @@ class _StudyYearManagementScreenState extends State<StudyYearManagementScreen> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        studyYear.name ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        studyYear.id ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ],
+                  child: Text(
+                    studyYear.name ?? '',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
                 PopupMenuButton<String>(
                   onSelected: (value) async {
                     if (value == 'edit') {
-                      //await AppRoutes.pushGlobalScreen(child: StudyYearFormScreen(studyYear: studyYear));
+                      await AppRoutes.pushGlobalScreen(child: StudyYearFormScreen(studyYear: studyYear));
                       await controller.refreshData();
                     } else if (value == 'delete') {
                       AppDialog.show(

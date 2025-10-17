@@ -6,6 +6,9 @@ class SectionModel {
   final String studyYearId; // Links to StudyYearModel
   final int? studyDuration; // Duration in years (e.g., 3 for Science, 4 for Medicine)
   final List<String> adminIds; // Admins overseeing this section
+  final String? facultyId; // Links to FacultyModel
+  final String? departmentId; // Links to DepartmentModel
+  final String? trackMajorId; // Links to TrackMajorModel
 
   SectionModel({
     this.id,
@@ -13,6 +16,9 @@ class SectionModel {
     required this.studyYearId,
     this.studyDuration,
     this.adminIds = const [],
+    this.facultyId,
+    this.departmentId,
+    this.trackMajorId,
   });
 
   factory SectionModel.fromFirestore(DocumentSnapshot document) {
@@ -23,6 +29,9 @@ class SectionModel {
       studyYearId: data['study_year_id'] as String? ?? '',
       studyDuration: data['study_duration'] as int?,
       adminIds: data['admin_ids'] is List ? List<String>.from(data['admin_ids']) : [],
+      facultyId: data['faculty_id'] as String?,
+      departmentId: data['department_id'] as String?,
+      trackMajorId: data['track_major_id'] as String?,
     );
   }
 
@@ -32,6 +41,9 @@ class SectionModel {
       'study_year_id': studyYearId,
       'study_duration': studyDuration,
       'admin_ids': adminIds,
+      'faculty_id': facultyId,
+      'department_id': departmentId,
+      'track_major_id': trackMajorId,
     };
     if (exceptNull) {
       jsonMap.removeWhere((key, value) => value == null);

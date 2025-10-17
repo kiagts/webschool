@@ -3,9 +3,15 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/institutional/department_model.dart';
+import 'package:skulhub/models/institutional/faculty_model.dart';
+import 'package:skulhub/models/institutional/study_year_model.dart';
+import 'package:skulhub/models/institutional/track_major_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -14,6 +20,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import '../controllers/section_list_controller.dart';
+import 'section_form_screen.dart';
 
 class SectionManagementScreen extends StatefulWidget {
   const SectionManagementScreen({super.key});
@@ -26,6 +33,7 @@ class _SectionManagementScreenState extends State<SectionManagementScreen> {
   late TextEditingController _searchTextController;
   Timer? _debounceTimer;
   late SectionListController controller;
+  final InstitutionSettingController institutionController = Get.find<InstitutionSettingController>();
 
   @override
   void initState() {
@@ -169,7 +177,7 @@ class _SectionManagementScreenState extends State<SectionManagementScreen> {
       children: [
         DynamicButton(
           onTap: () async {
-            //await AppRoutes.pushGlobalScreen(child: SectionFormScreen());
+            await AppRoutes.pushGlobalScreen(child: SectionFormScreen());
             controller.refreshData();
           },
           builder: (isHovered) => Row(
@@ -230,11 +238,61 @@ class _SectionManagementScreenState extends State<SectionManagementScreen> {
                     children: [
                       Text(
                         section.name ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
                       ),
-                      Text(
-                        section.id ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                      if (institutionController.schoolSetting.value?.type == 'university') ...[
+                        Obx(
+                          () {
+                            FacultyModel? faculty = controller.faculties.firstWhereOrNull((e) => e.id == section.facultyId);
+                            return Text(
+                              '${AppHelper.translate('faculty').toSentenceCase()} : ${faculty?.name ?? ''}',
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w400,
+                                fontSize: 13,
+                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                              ),
+                            );
+                          },
+                        ),
+                        Obx(
+                          () {
+                            DepartmentModel? department = controller.departments.firstWhereOrNull((e) => e.id == section.departmentId);
+                            return Text(
+                              '${AppHelper.translate('department').toSentenceCase()} : ${department?.name ?? ''}',
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w400,
+                                fontSize: 13,
+                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                      Obx(
+                        () {
+                          TrackMajorModel? trackMajor = controller.trackMajors.firstWhereOrNull((e) => e.id == section.trackMajorId);
+                          return Text(
+                            '${AppHelper.translate('track_major').toSentenceCase()} : ${trackMajor?.name ?? ''}',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w400,
+                              fontSize: 13,
+                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                            ),
+                          );
+                        },
+                      ),
+                      Obx(
+                        () {
+                          StudyYearModel? studyYear = controller.studyYears.firstWhereOrNull((e) => e.id == section.studyYearId);
+                          return Text(
+                            '${AppHelper.translate('study_year').toSentenceCase()} : ${studyYear?.name ?? ''}',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w400,
+                              fontSize: 13,
+                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -242,7 +300,7 @@ class _SectionManagementScreenState extends State<SectionManagementScreen> {
                 PopupMenuButton<String>(
                   onSelected: (value) async {
                     if (value == 'edit') {
-                      //await AppRoutes.pushGlobalScreen(child: SectionFormScreen(section: section));
+                      await AppRoutes.pushGlobalScreen(child: SectionFormScreen(section: section));
                       await controller.refreshData();
                     } else if (value == 'delete') {
                       AppDialog.show(

@@ -12,11 +12,11 @@ class ClassroomModel {
   String? status;
   String? note;
   List<dynamic>? searchIndex;
-  String? departmentId; // Links to DepartmentModel
-  String? facultyId; // Links to FacultyModel, optional for schools
-  String? trackMajorId; // Links to TrackMajorModel
-  String? sectionId; // Links to SectionModel
-  String? studyYearId; // Links to StudyYearModel
+  String? departmentId; // Links to DepartmentModel, nullable
+  String? facultyId; // Links to FacultyModel, nullable
+  String? trackMajorId; // Links to TrackMajorModel, nullable
+  String? sectionId; // Links to SectionModel, nullable
+  String? studyYearId; // Links to StudyYearModel, nullable
 
   ClassroomModel({
     this.id,

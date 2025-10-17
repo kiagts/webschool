@@ -57,7 +57,7 @@
     
     
     <application
-        android:label="SkulHub"
+        android:label="LiveKelas"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity

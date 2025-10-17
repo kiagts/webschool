@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/schedule/teacher_schedule_model.dart';
@@ -299,7 +299,7 @@ class ClassTodaySlotsController extends GetxController {
   ClassTodaySlotsController({required this.classroomId});
 
   final dbRefs = Get.find<FirestoreReferences>();
-  final schoolSettingController = Get.find<SchoolSettingController>();
+  final institutionSettingController = Get.find<InstitutionSettingController>();
   final userController = Get.find<UserController>();
   final _today = Rxn<DateTime>();
   final RxList<DayConfig> _dayConfigs = <DayConfig>[].obs;
@@ -333,7 +333,7 @@ class ClassTodaySlotsController extends GetxController {
       todaySlots.clear();
       attendanceRecords.clear();
 
-      final runningYear = schoolSettingController.schoolSetting.value?.runningYear ?? '2025-2026';
+      final runningYear = institutionSettingController.schoolSetting.value?.runningYear ?? '2025-2026';
       final userRole = userController.userData.value?.role ?? '';
       final userId = userController.userData.value?.id ?? '';
 

@@ -1,21 +1,20 @@
-// department_model.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-class Department {
+class FacultyModel {
   final String? id;
   final String name;
-  final List<String> adminIds;
+  final List<String> adminIds; // Admins overseeing this faculty
 
-  Department({
+  FacultyModel({
     this.id,
     required this.name,
     this.adminIds = const [],
   });
 
-  factory Department.fromFirestore(DocumentSnapshot document) {
+  factory FacultyModel.fromFirestore(DocumentSnapshot document) {
     Map<String, dynamic> data = document.exists ? document.data() as Map<String, dynamic> : {};
-    return Department(
-      id: document.id,
+    return FacultyModel(
+      id: data['id'] ?? document.id,
       name: data['name'] as String? ?? '',
       adminIds: data['admin_ids'] is List ? List<String>.from(data['admin_ids']) : [],
     );
@@ -23,10 +22,19 @@ class Department {
 
   Map<String, dynamic> toFirestore() {
     final Map<String, dynamic> jsonMap = {
+      'id': id,
       'name': name,
       'admin_ids': adminIds,
     };
-    jsonMap.removeWhere((key, value) => value == null);
+
     return jsonMap;
   }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) || (other is FacultyModel && other.id == id);
+  }
+
+  @override
+  int get hashCode => id.hashCode;
 }

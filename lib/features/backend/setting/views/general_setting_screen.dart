@@ -26,11 +26,8 @@ class GeneralSettingScreen extends StatefulWidget {
   State<GeneralSettingScreen> createState() => _GeneralSettingScreenState();
 }
 
-class _GeneralSettingScreenState extends State<GeneralSettingScreen> with AutomaticKeepAliveClientMixin {
+class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
   late GeneralSettingController controller;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -48,7 +45,6 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> with Automa
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) {
         return mobileBuilder();
@@ -165,6 +161,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> with Automa
               validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
             ),
           ),
+
           StaggeredGridTile.fit(
             crossAxisCellCount: 2,
             child: FormBuilderTextField(
@@ -180,20 +177,6 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> with Automa
               maxLines: 3,
             ),
           ),
-          // StaggeredGridTile.fit(
-          //   crossAxisCellCount: 2,
-          //   child: _buildImageField(
-          //     'background_image',
-          //     controller.backgroundImageController,
-          //     controller.backgroundImage,
-          //     '${AppHelper.translate('background_image').toTitleCase()}*',
-          //     false,
-          //   ),
-          // ),
-          // StaggeredGridTile.fit(
-          //   crossAxisCellCount: 2,
-          //   child: _buildGptApiKeyField(context),
-          // ),
           StaggeredGridTile.fit(
             crossAxisCellCount: 2,
             child: FormBuilderDropdown<String>(
@@ -215,6 +198,44 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> with Automa
                 controller.selectedRunningYear.value = value;
               },
               validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+            ),
+          ),
+          StaggeredGridTile.fit(
+            crossAxisCellCount: 1,
+            child: FormBuilderDropdown<String>(
+              name: 'type',
+              style: AppDecoration.inputTextStyle(context),
+              decoration: AppDecoration.customInputDecoration(
+                context,
+                labelText: '${AppHelper.translate('institution_type').toTitleCase()}*',
+                hintText: AppHelper.translate('institution_type').toTitleCase(),
+                prefixIcon: Icon(Remix.building_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+              ),
+              items: ['school', 'university'].map((type) {
+                return DropdownMenuItem<String>(
+                  value: type,
+                  child: Text(AppHelper.translate(type).toTitleCase()),
+                );
+              }).toList(),
+              initialValue: controller.selectedType.value,
+              onChanged: (value) {
+                controller.selectedType.value = value;
+              },
+              validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+            ),
+          ),
+          StaggeredGridTile.fit(
+            crossAxisCellCount: 1,
+            child: FormBuilderCheckbox(
+              name: 'supports_dual_paths',
+              title: Text(
+                AppHelper.translate('supports_dual_paths').toTitleCase(),
+                style: AppDecoration.inputTextStyle(context),
+              ),
+              initialValue: controller.supportsDualPaths.value,
+              onChanged: (value) {
+                controller.supportsDualPaths.value = value ?? false;
+              },
             ),
           ),
           StaggeredGridTile.fit(

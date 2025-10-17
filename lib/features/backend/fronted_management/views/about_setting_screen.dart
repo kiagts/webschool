@@ -27,11 +27,8 @@ class AboutSettingScreen extends StatefulWidget {
   State<AboutSettingScreen> createState() => _AboutSettingScreenState();
 }
 
-class _AboutSettingScreenState extends State<AboutSettingScreen> with AutomaticKeepAliveClientMixin {
+class _AboutSettingScreenState extends State<AboutSettingScreen> {
   late AboutPageSettingController controller;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -49,7 +46,6 @@ class _AboutSettingScreenState extends State<AboutSettingScreen> with AutomaticK
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) {
         return mobileBuilder();

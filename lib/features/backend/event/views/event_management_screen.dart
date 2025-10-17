@@ -29,14 +29,11 @@ class EventManagementScreen extends StatefulWidget {
   State<EventManagementScreen> createState() => _EventManagementScreenState();
 }
 
-class _EventManagementScreenState extends State<EventManagementScreen> with AutomaticKeepAliveClientMixin {
+class _EventManagementScreenState extends State<EventManagementScreen> {
   late TextEditingController _searchTextController;
   Timer? _debounceTimer;
   late EventManagementController controller;
   UserModel? user = Get.find<UserController>().userData.value;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -67,7 +64,6 @@ class _EventManagementScreenState extends State<EventManagementScreen> with Auto
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) => mobileBuilder(),
       desktopBuilder: (context, constraints) => desktopBuilder(),

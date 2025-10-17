@@ -8,7 +8,7 @@ class ImageNetworkWidget extends StatelessWidget {
   final bool circularLoading;
   final double? circularSize;
   final double? simmerHeight;
-  const ImageNetworkWidget({super.key, required this.imageUrl, this.circularLoading = false, this.circularSize, this.simmerHeight});
+  const ImageNetworkWidget({super.key, required this.imageUrl, this.circularLoading = true, this.circularSize, this.simmerHeight});
 
   @override
   Widget build(BuildContext context) {

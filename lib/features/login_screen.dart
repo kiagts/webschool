@@ -1,4 +1,3 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
@@ -6,8 +5,8 @@ import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/navigation_service.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 
-import 'package:skulhub/controller/school_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
@@ -23,7 +22,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
+  final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
   final userController = Get.find<UserController>();
   final navigationService = NavigationService(AppRoutes.router);
 
@@ -73,10 +72,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     children: [
                       SizedBox(height: 20),
                       ImageWidget(
-                        imageUrl: schoolSettingController.schoolSetting.value?.logo ?? '',
+                        imageUrl: institutionSettingController.schoolSetting.value?.logo ?? '',
                         height: 100,
                       ),
-                      Text(schoolSettingController.schoolSetting.value?.name ?? '', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15)),
+                      Text(institutionSettingController.schoolSetting.value?.name ?? '', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15)),
                       const SizedBox(height: 24),
                       // Email
                       FormBuilderTextField(

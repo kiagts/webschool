@@ -6,7 +6,9 @@ import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/models/department/department_model.dart';
+import 'package:skulhub/models/institutional/department_model.dart';
+import 'package:skulhub/models/institutional/faculty_model.dart';
+import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -17,7 +19,7 @@ import '../components/admin_picker_dialog.dart';
 import '../controllers/department_form_controller.dart';
 
 class DepartmentFormScreen extends StatefulWidget {
-  final Department? department;
+  final DepartmentModel? department;
   const DepartmentFormScreen({super.key, this.department});
 
   @override
@@ -75,7 +77,7 @@ class _DepartmentFormScreenState extends State<DepartmentFormScreen> {
                               controller: controller.nameController,
                               decoration: AppDecoration.customInputDecoration(
                                 context,
-                                labelText: '${tr('department_name').toTitleCase()}*',
+                                //labelText: '${tr('department_name').toTitleCase()}*',
                                 hintText: tr('department_name').toTitleCase(),
                                 prefixIcon: Icon(
                                   Remix.building_2_line,
@@ -122,6 +124,26 @@ class _DepartmentFormScreenState extends State<DepartmentFormScreen> {
                           ),
                         ],
                       ),
+                      SizedBox(height: kSpacing),
+                      DropdownSearchFieldWidget<FacultyModel>(
+                        //labelText: '${AppHelper.translate('faculty').toTitleCase()}*',
+                        hintText: AppHelper.translate('select_faculty').toSentenceCase(),
+                        selectedValue: controller.selectedFaculty.value,
+                        asyncItems: (filter) async {
+                          final faculties = await controller.fetchFaculties();
+                          return [FacultyModel(id: null, name: AppHelper.translate('none'))] + faculties;
+                        },
+                        itemAsString: (FacultyModel item) => item.name ?? '',
+                        dropdownBuilder: (context, selectedItem) => Text(
+                          controller.selectedFaculty.value?.name ?? AppHelper.translate('select_faculty').toSentenceCase(),
+                          style: AppDecoration.inputTextStyle(context),
+                        ),
+                        onChanged: (item) {
+                          print('item ${item?.id}');
+                          controller.selectedFaculty.value = item;
+                        },
+                        compareFn: (i, s) => i.id == s.id,
+                      ),
                     ],
                   ),
                 ),
@@ -130,22 +152,6 @@ class _DepartmentFormScreenState extends State<DepartmentFormScreen> {
                   spacing: kSpacing,
                   runSpacing: kSpacing,
                   children: controller.selectedAdmins.map((admin) {
-                    // return FilterChip(
-                    //   backgroundColor: Theme.of(context).cardColor,
-                    //   showCheckmark: false,
-                    //   selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-                    //   labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    //     fontWeight: FontWeight.w500,
-                    //     fontSize: 13,
-                    //     color: selected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                    //   ),
-                    //   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                    //   side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-                    //   label: Text(label.toSentenceCase()),
-                    //   selected: selected,
-                    //   onSelected: onSelect,
-                    // );
-
                     return Chip(
                       label: Text(admin.name ?? ''),
                       onDeleted: () => controller.selectedAdmins.remove(admin),
@@ -182,7 +188,7 @@ class _DepartmentFormScreenState extends State<DepartmentFormScreen> {
                       ),
                       backgroundColor: Theme.of(context).primaryColor,
                       hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                      minimumSize: Size(40, 30),
+                      minimumSize: Size(50, 50),
                       borderRadius: BorderRadius.circular(5),
                     ),
                   ),

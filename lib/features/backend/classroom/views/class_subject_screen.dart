@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
@@ -26,11 +26,8 @@ class ClassSubjectScreen extends StatefulWidget {
   State<ClassSubjectScreen> createState() => _ClassSubjectScreenState();
 }
 
-class _ClassSubjectScreenState extends State<ClassSubjectScreen> with AutomaticKeepAliveClientMixin {
+class _ClassSubjectScreenState extends State<ClassSubjectScreen> {
   late final ClassSubjectController controller;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -46,7 +43,6 @@ class _ClassSubjectScreenState extends State<ClassSubjectScreen> with AutomaticK
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
@@ -139,7 +135,7 @@ class ClassSubjectController extends GetxController {
   final teachers = RxList<UserModel>([]);
   final displayItems = RxList<TeachingAssignmentModel>([]);
   final isLoading = RxBool(false);
-  final SchoolSettingController setting = Get.find();
+  final InstitutionSettingController setting = Get.find();
 
   ClassSubjectController({required this.context, required this.classroom});
 

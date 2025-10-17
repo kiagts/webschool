@@ -30,14 +30,11 @@ class UserManagementScreen extends StatefulWidget {
   State<UserManagementScreen> createState() => _UserManagementScreenState();
 }
 
-class _UserManagementScreenState extends State<UserManagementScreen> with AutomaticKeepAliveClientMixin {
+class _UserManagementScreenState extends State<UserManagementScreen> {
   late TextEditingController _searchTextController;
   Timer? _debounceTimer;
   final RxString _selectedFilter = 'all'.obs;
   late UserListController controller;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -74,7 +71,6 @@ class _UserManagementScreenState extends State<UserManagementScreen> with Automa
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) => mobileBuilder(),
       desktopBuilder: (context, constraints) => desktopBuilder(),

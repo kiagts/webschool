@@ -5,7 +5,7 @@ import 'package:skulhub/features/backend/activity/reading_material/views/reading
 import 'package:skulhub/features/backend/activity/text_lesson/views/text_lesson_detail_screen.dart';
 import 'package:skulhub/features/backend/activity/whiteboard/views/whiteboard_detail_screen.dart';
 import 'package:skulhub/models/activity/activity.dart';
-import 'package:skulhub/models/study_program.dart';
+import 'package:skulhub/models/curriculum/study_program.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/unauthorized_widget.dart';

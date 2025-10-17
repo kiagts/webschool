@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
@@ -32,7 +32,7 @@ class HomePageSettingController extends GetxController {
   final List<TextEditingController> featureImageControllers = [];
   final List<Rx<XFile?>> featureImages = [Rxn<XFile>(), Rxn<XFile>(), Rxn<XFile>()];
 
-  final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
+  final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
   StreamSubscription? _settingSubscription;
 
   @override
@@ -42,7 +42,7 @@ class HomePageSettingController extends GetxController {
   }
 
   void _loadDataFromSchoolSetting() {
-    final settings = schoolSettingController.homePageSettings.value;
+    final settings = institutionSettingController.homePageSettings.value;
     if (settings != null) {
       titleController.text = settings['banner_title'] ?? '';
       subtitleController.text = settings['banner_subtitle'] ?? '';
@@ -65,7 +65,7 @@ class HomePageSettingController extends GetxController {
       }
     } else {
       _settingSubscription?.cancel();
-      _settingSubscription = schoolSettingController.homePageSettings.listen((newSetting) {
+      _settingSubscription = institutionSettingController.homePageSettings.listen((newSetting) {
         if (newSetting == null) return;
         titleController.text = newSetting['banner_title'] ?? '';
         subtitleController.text = newSetting['banner_subtitle'] ?? '';

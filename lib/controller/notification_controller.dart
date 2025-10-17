@@ -4,11 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/models/notification_item.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+
+import 'institution_setting_controller.dart';
 
 class NotificationController extends GetxController {
   final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
-  final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
+  final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
 
   final notifications = RxList<NotificationItem>();
   final unreadCount = RxInt(0);
@@ -31,8 +32,8 @@ class NotificationController extends GetxController {
   /// Initialize data and set up streaming
   Future<void> initData() async {
     // Wait for school ID to be available
-    if (schoolSettingController.schoolSetting.value?.id == null) {
-      schoolSettingController.schoolSetting.listen((setting) {
+    if (institutionSettingController.schoolSetting.value?.id == null) {
+      institutionSettingController.schoolSetting.listen((setting) {
         if (setting?.id != null) {
           _streamNotifications();
         } else {
@@ -48,7 +49,7 @@ class NotificationController extends GetxController {
 
   /// Stream notifications from Firestore
   void _streamNotifications() {
-    final schoolId = schoolSettingController.schoolSetting.value?.id;
+    final schoolId = institutionSettingController.schoolSetting.value?.id;
     final userId = dbRefs.auth.currentUser?.uid;
 
     if (schoolId == null || userId == null) {

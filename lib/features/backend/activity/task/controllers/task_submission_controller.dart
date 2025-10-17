@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/task_submission_model.dart';
@@ -22,7 +22,7 @@ class TaskSubmissionController extends GetxController {
     required this.programId,
   });
 
-  final SchoolSettingController settingController = Get.find<SchoolSettingController>();
+  final InstitutionSettingController settingController = Get.find<InstitutionSettingController>();
   final UserController userController = Get.find<UserController>();
   final FirestoreReferences firestoreRef = Get.find<FirestoreReferences>();
   final RxList<TaskSubmission> submissions = <TaskSubmission>[].obs;

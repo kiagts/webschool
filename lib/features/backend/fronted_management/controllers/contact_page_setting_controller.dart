@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
@@ -16,7 +16,7 @@ class ContactPageSettingController extends GetxController {
   final headerImageController = TextEditingController();
   final headerImage = Rxn<XFile>();
   final dbRefs = Get.find<FirestoreReferences>();
-  final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
+  final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
 
   ContactPageSettingController() {
     fetchSettings();
@@ -24,7 +24,7 @@ class ContactPageSettingController extends GetxController {
 
   Future<void> fetchSettings() async {
     try {
-      final settings = schoolSettingController.contactPageSettings.value;
+      final settings = institutionSettingController.contactPageSettings.value;
       if (settings != null) {
         headerImageController.text = settings['header_image'] ?? '';
       }

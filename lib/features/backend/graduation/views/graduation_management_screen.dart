@@ -24,13 +24,10 @@ class GraduationManagementScreen extends StatefulWidget {
   State<GraduationManagementScreen> createState() => _GraduationManagementScreenState();
 }
 
-class _GraduationManagementScreenState extends State<GraduationManagementScreen> with AutomaticKeepAliveClientMixin {
+class _GraduationManagementScreenState extends State<GraduationManagementScreen> {
   late TextEditingController _searchTextController;
   Timer? _debounceTimer;
   late GraduationListController controller;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -59,7 +56,6 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) => mobileBuilder(),
       desktopBuilder: (context, constraints) => desktopBuilder(),

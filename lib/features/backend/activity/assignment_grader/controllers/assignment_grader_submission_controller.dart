@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:openai_dart/openai_dart.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/assignment_grader_submission_model.dart';
@@ -58,7 +58,7 @@ class AssignmentGraderSubmissionController extends GetxController {
   }
 
   Future<void> _initializeOpenAI() async {
-    final apiKey = Get.find<SchoolSettingController>().schoolSetting.value?.gptApiKey ?? '';
+    final apiKey = Get.find<InstitutionSettingController>().schoolSetting.value?.gptApiKey ?? '';
     if (apiKey.isNotEmpty) {
       openAIClient = OpenAIClient(apiKey: apiKey);
     } else {

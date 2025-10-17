@@ -3,7 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:get/get.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
@@ -16,7 +16,7 @@ import '../../../../models/schedule/teacher_schedule_model.dart';
 
 class ScheduleManagementController extends GetxController {
   final firestoreRefs = Get.find<FirestoreReferences>();
-  final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
+  final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
   final List<String> days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   final RxList<DayConfig> dayConfigs = <DayConfig>[].obs;
   final RxList<String> classes = <String>[].obs;
@@ -38,7 +38,7 @@ class ScheduleManagementController extends GetxController {
   void onReady() {
     super.onReady();
     dayConfigs.value = days.map((day) => DayConfig(day: day)).toList();
-    runningYear = schoolSettingController.schoolSetting.value?.runningYear ?? '';
+    runningYear = institutionSettingController.schoolSetting.value?.runningYear ?? '';
     schedule = RxList<RxList<Rx<ScheduleSlot>>>([]);
     fetchDataFromFirestore();
   }

@@ -4,7 +4,7 @@ import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/features/backend/user/views/student_profile_screen.dart';
 import 'package:skulhub/features/backend/user/views/teacher_profile_screen.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
@@ -205,7 +205,7 @@ class ClassMemberController extends GetxController {
   final RxList<UserModel> students = RxList<UserModel>([]);
   final RxList<ListItem> filteredItems = RxList<ListItem>([]);
   final dbRefs = Get.find<FirestoreReferences>();
-  SchoolSettingController setting = Get.find();
+  InstitutionSettingController setting = Get.find();
 
   @override
   void onInit() {

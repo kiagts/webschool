@@ -26,11 +26,8 @@ class FeatureSettingScreen extends StatefulWidget {
   State<FeatureSettingScreen> createState() => _FeatureSettingScreenState();
 }
 
-class _FeatureSettingScreenState extends State<FeatureSettingScreen> with AutomaticKeepAliveClientMixin {
+class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
   late FeaturePageSettingController controller;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -48,7 +45,6 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> with Automa
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) {
         return mobileBuilder();

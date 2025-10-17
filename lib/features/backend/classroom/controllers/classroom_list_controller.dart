@@ -3,7 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -29,7 +29,7 @@ class ClassroomListController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    SchoolSettingController setting = Get.find();
+    InstitutionSettingController setting = Get.find();
     selectedRunningYear.value = setting.schoolSetting.value?.runningYear ?? _getDefaultRunningYear();
     getData();
   }

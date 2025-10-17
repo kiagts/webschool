@@ -45,6 +45,7 @@ class DropdownSearchFieldWidget<T> extends StatelessWidget {
         if (asyncItems == null) return [];
         return asyncItems!(filter);
       },
+
       onChanged: onChanged,
       itemAsString: itemAsString,
       selectedItem: selectedValue,
@@ -58,6 +59,7 @@ class DropdownSearchFieldWidget<T> extends StatelessWidget {
       ),
       compareFn: compareFn,
       dropdownBuilder: dropdownBuilder,
+
       popupProps: PopupProps.menu(
         showSearchBox: showSearch,
         menuProps: MenuProps(backgroundColor: Colors.transparent, elevation: 0, margin: EdgeInsets.only(top: 16)),

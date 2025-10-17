@@ -29,13 +29,10 @@ class TeachingAssignmentManagementScreen extends StatefulWidget {
   State<TeachingAssignmentManagementScreen> createState() => _TeachingAssignmentManagementScreenState();
 }
 
-class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentManagementScreen> with AutomaticKeepAliveClientMixin {
+class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentManagementScreen> {
   late TextEditingController _searchTextController;
   Timer? _debounceTimer;
   late TeachingAssignmentListController controller;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -64,7 +61,6 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) => mobileBuilder(),
       desktopBuilder: (context, constraints) => desktopBuilder(),

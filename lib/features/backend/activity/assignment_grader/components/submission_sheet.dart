@@ -7,7 +7,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/activity/assignment_grader_submission_model.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart';
@@ -68,7 +68,7 @@ class SubmissionSheetController extends GetxController {
   }
 
   Future<void> _initializeOpenAI() async {
-    final apiKey = Get.find<SchoolSettingController>().schoolSetting.value?.gptApiKey ?? '';
+    final apiKey = Get.find<InstitutionSettingController>().schoolSetting.value?.gptApiKey ?? '';
     if (apiKey.isNotEmpty) {
       openAIClient = OpenAIClient(apiKey: apiKey);
     } else {

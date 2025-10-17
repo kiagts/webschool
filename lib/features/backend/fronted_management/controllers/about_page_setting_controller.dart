@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
@@ -34,7 +34,7 @@ class AboutPageSettingController extends GetxController {
   final Rx<XFile?> headerImage = Rxn<XFile>();
   final Rx<XFile?> teamExperienceImage = Rxn<XFile>();
 
-  final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
+  final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
 
   @override
   void onReady() {
@@ -43,7 +43,7 @@ class AboutPageSettingController extends GetxController {
   }
 
   void _loadDataFromSchoolSetting() {
-    final settings = schoolSettingController.aboutPageSettings.value;
+    final settings = institutionSettingController.aboutPageSettings.value;
     if (settings != null) {
       mainAboutTitleController.text = settings['main_about_title'] ?? 'About';
       mainAboutSubtitleController.text = settings['main_about_subtitle'] ?? 'Hardware . Software . We Care';

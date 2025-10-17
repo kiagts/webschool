@@ -5,9 +5,9 @@ import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
-import 'package:skulhub/models/department/department_model.dart';
+import 'package:skulhub/models/institutional/department_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
@@ -16,7 +16,7 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 class ClassroomFormController extends GetxController {
   final ClassroomModel? classroomData;
   ClassroomFormController({this.classroomData});
-  SchoolSettingController setting = Get.find();
+  InstitutionSettingController setting = Get.find();
 
   final dbRefs = Get.find<FirestoreReferences>();
   GlobalKey<FormBuilderState> formKey = GlobalKey<FormBuilderState>();
@@ -27,7 +27,7 @@ class ClassroomFormController extends GetxController {
   final fileImage = Rxn<XFile>();
   final runningYears = RxList<String>([]);
   final selectedRunningYear = Rx<String?>(null);
-  final selectedDepartment = Rx<Department?>(null);
+  final selectedDepartment = Rx<DepartmentModel?>(null);
   final isLoading = RxBool(false);
 
   @override
@@ -64,14 +64,14 @@ class ClassroomFormController extends GetxController {
     return '$currentYear-${currentYear + 1}';
   }
 
-  Future<List<Department>> fetchDepartments() async {
+  Future<List<DepartmentModel>> fetchDepartments() async {
     QuerySnapshot snapshot = await dbRefs.departmentsRef.orderBy('name').get();
-    return snapshot.docs.map((doc) => Department.fromFirestore(doc)).toList();
+    return snapshot.docs.map((doc) => DepartmentModel.fromFirestore(doc)).toList();
   }
 
-  Future<Department?> fetchDepartmentById(String id) async {
+  Future<DepartmentModel?> fetchDepartmentById(String id) async {
     DocumentSnapshot doc = await dbRefs.departmentsRef.doc(id).get();
-    return doc.exists ? Department.fromFirestore(doc) : null;
+    return doc.exists ? DepartmentModel.fromFirestore(doc) : null;
   }
 
   void clearData() {

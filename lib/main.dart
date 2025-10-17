@@ -10,7 +10,7 @@ import 'package:flutter_quill/flutter_quill.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/firebase_messaging_service.dart';
@@ -57,7 +57,7 @@ void main() async {
   await dbRef.init();
   Get.put(ThemeController(), permanent: true);
   Get.put(GlobalController(), permanent: true);
-  Get.put(SchoolSettingController(), permanent: true);
+  Get.put(InstitutionSettingController(), permanent: true);
   Get.put(UserController(), permanent: true);
 
   EasyLocalization.logger.enableBuildModes = [];

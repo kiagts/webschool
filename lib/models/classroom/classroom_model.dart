@@ -12,7 +12,11 @@ class ClassroomModel {
   String? status;
   String? note;
   List<dynamic>? searchIndex;
-  String? departmentId;
+  String? departmentId; // Links to DepartmentModel
+  String? facultyId; // Links to FacultyModel, optional for schools
+  String? trackMajorId; // Links to TrackMajorModel
+  String? sectionId; // Links to SectionModel
+  String? studyYearId; // Links to StudyYearModel
 
   ClassroomModel({
     this.id,
@@ -24,6 +28,10 @@ class ClassroomModel {
     this.note,
     this.searchIndex,
     this.departmentId,
+    this.facultyId,
+    this.trackMajorId,
+    this.sectionId,
+    this.studyYearId,
   });
 
   factory ClassroomModel.fromFirestore(DocumentSnapshot document) {
@@ -38,6 +46,10 @@ class ClassroomModel {
       note: data['note'] as String?,
       searchIndex: data['search_index'] is List ? List<dynamic>.from(data['search_index']) : [],
       departmentId: data['department_id'] as String?,
+      facultyId: data['faculty_id'] as String?,
+      trackMajorId: data['track_major_id'] as String?,
+      sectionId: data['section_id'] as String?,
+      studyYearId: data['study_year_id'] as String?,
     );
   }
 
@@ -52,6 +64,10 @@ class ClassroomModel {
       'note': note,
       'search_index': searchIndex,
       'department_id': departmentId,
+      'faculty_id': facultyId,
+      'track_major_id': trackMajorId,
+      'section_id': sectionId,
+      'study_year_id': studyYearId,
     };
     if (exceptNull) {
       jsonMap.removeWhere((key, value) => value == null);

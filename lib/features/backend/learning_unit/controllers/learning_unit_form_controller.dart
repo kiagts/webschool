@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/models/learning_unit.dart';
-import 'package:skulhub/models/module.dart';
+import 'package:skulhub/models/curriculum/learning_unit.dart';
+import 'package:skulhub/models/curriculum/module.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
-import 'package:skulhub/models/study_program.dart';
+import 'package:skulhub/models/curriculum/study_program.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';

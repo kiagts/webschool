@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
@@ -38,7 +38,7 @@ class TeachingAssignmentListController extends GetxController {
   final totalAssignments = RxInt(0); // Statistic for total assignments
   int pageSize = 20; // Match StudentAdmissionListController
   Rxn<UserModel> user = Get.find<UserController>().userData;
-  final SchoolSettingController setting = Get.find();
+  final InstitutionSettingController setting = Get.find();
 
   @override
   void onInit() {

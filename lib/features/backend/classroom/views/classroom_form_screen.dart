@@ -7,7 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
-import 'package:skulhub/models/department/department_model.dart';
+import 'package:skulhub/models/institutional/department_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
@@ -217,12 +217,12 @@ class _ClassroomFormScreenState extends State<ClassroomFormScreen> {
   );
 
   Widget _buildDepartmentField() => Obx(
-    () => DropdownSearchFieldWidget<Department>(
+    () => DropdownSearchFieldWidget<DepartmentModel>(
       labelText: '${AppHelper.translate('department').toTitleCase()}*',
       hintText: AppHelper.translate('select_department').toSentenceCase(),
       selectedValue: controller.selectedDepartment.value,
       asyncItems: (filter) async => controller.fetchDepartments(),
-      itemAsString: (Department item) => item.name ?? '',
+      itemAsString: (DepartmentModel item) => item.name ?? '',
       dropdownBuilder: (context, selectedItem) => Text(
         controller.selectedDepartment.value?.name ?? AppHelper.translate('select_department').toSentenceCase(),
         style: AppDecoration.inputTextStyle(context),

@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
@@ -15,7 +15,7 @@ import 'package:skulhub/constans/app_constants.dart';
 class TeachingAssignmentFormController extends GetxController {
   final TeachingAssignmentModel? ta;
   TeachingAssignmentFormController({this.ta});
-  SchoolSettingController setting = Get.find();
+  InstitutionSettingController setting = Get.find();
 
   final dbRefs = Get.find<FirestoreReferences>();
   final selectedClassroom = Rxn<ClassroomModel>();

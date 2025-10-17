@@ -17,13 +17,10 @@ class ScheduleManagementScreen extends StatefulWidget {
   State<ScheduleManagementScreen> createState() => _ScheduleManagementScreenState();
 }
 
-class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> with AutomaticKeepAliveClientMixin {
+class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
   final controller = Get.put(ScheduleManagementController());
   final ScrollController headerHorizontalController = ScrollController();
   final ScrollController contentHorizontalController = ScrollController();
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -55,7 +52,6 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) => mobileBuilder(context),
       desktopBuilder: (context, constraints) => desktopBuilder(context),

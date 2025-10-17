@@ -18,7 +18,6 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import '../components/answer_item.dart';
 import '../controllers/discussion_controller.dart';
@@ -520,7 +519,14 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                ImageWidget(imageUrl: discussionController.author.value?.image ?? '', width: 36, height: 36, borderRadius: 5),
+                                ImageWidget(
+                                  bgColor: AppHelper.getBgImageColor(discussionController.author.value?.id),
+                                  initial: AppHelper.getInitials(discussionController.author.value?.name),
+                                  imageUrl: discussionController.author.value?.image ?? '',
+                                  width: 36,
+                                  height: 36,
+                                  borderRadius: 5,
+                                ),
                                 SizedBox(width: 8),
                                 Flexible(
                                   child: Text(

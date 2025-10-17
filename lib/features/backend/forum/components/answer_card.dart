@@ -71,7 +71,14 @@ class AnswerCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  ImageWidget(imageUrl: author?.image ?? '', height: 30, width: 30, borderRadius: 5),
+                  ImageWidget(
+                    bgColor: AppHelper.getBgImageColor(author?.id),
+                    initial: AppHelper.getInitials(author?.name),
+                    imageUrl: author?.image ?? '',
+                    height: 30,
+                    width: 30,
+                    borderRadius: 5,
+                  ),
                   const SizedBox(width: 5),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

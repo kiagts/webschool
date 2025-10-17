@@ -4,7 +4,7 @@ import 'package:get/get.dart';
 import 'package:percent_indicator/percent_indicator.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/theme_controller.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 
@@ -13,7 +13,7 @@ class SidebarHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final schoolSettingController = Get.find<SchoolSettingController>();
+    final institutionSettingController = Get.find<InstitutionSettingController>();
 
     return Obx(
       () => Row(
@@ -23,7 +23,7 @@ class SidebarHeader extends StatelessWidget {
             child: _ProgressIndicator(
               percent: 0.8,
               center: ImageWidget(
-                imageUrl: schoolSettingController.schoolSetting.value?.logo ?? '',
+                imageUrl: institutionSettingController.schoolSetting.value?.logo ?? '',
                 height: 45,
                 width: 45,
                 borderRadius: 45,
@@ -35,7 +35,7 @@ class SidebarHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _TitleText(schoolSettingController.schoolSetting.value?.name ?? ''),
+                _TitleText(institutionSettingController.schoolSetting.value?.name ?? ''),
                 const SizedBox(height: 5),
                 Row(
                   children: [
@@ -44,7 +44,7 @@ class SidebarHeader extends StatelessWidget {
                       decoration: BoxDecoration(color: kNotifColor, borderRadius: BorderRadius.circular(10)),
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2.5),
                       child: Text(
-                        schoolSettingController.schoolSetting.value?.runningYear ?? '',
+                        institutionSettingController.schoolSetting.value?.runningYear ?? '',
                         style: const TextStyle(fontSize: 9, color: Colors.white),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

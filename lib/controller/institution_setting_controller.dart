@@ -4,11 +4,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:skulhub/models/setting/school_setting_model.dart';
+import 'package:skulhub/models/setting/institution_setting_model.dart';
 import '../../reference/firebase_reference.dart';
 
-class SchoolSettingController extends GetxController {
-  final schoolSetting = Rxn<SchoolSettingModel>();
+class InstitutionSettingController extends GetxController {
+  final schoolSetting = Rxn<InstitutionSettingModel>();
   final homePageSettings = Rxn<Map<String, dynamic>>();
   final featurePageSettings = Rxn<Map<String, dynamic>>();
   final aboutPageSettings = Rxn<Map<String, dynamic>>();
@@ -54,7 +54,7 @@ class SchoolSettingController extends GetxController {
     if (cached != null) {
       try {
         final data = jsonDecode(cached) as Map<String, dynamic>;
-        schoolSetting.value = SchoolSettingModel(
+        schoolSetting.value = InstitutionSettingModel(
           id: data['id'],
           name: data['name'],
           logo: data['logo'],
@@ -63,6 +63,8 @@ class SchoolSettingController extends GetxController {
           email: data['email'],
           phone: data['phone'],
           address: data['address'],
+          type: data['type'],
+          supportsDualPaths: data['supports_dual_paths'],
           description: data['description'],
           runningYear: data['running_year'],
         );
@@ -76,7 +78,7 @@ class SchoolSettingController extends GetxController {
   }
 
   /// 🔹 Save school settings to cache (exclude sensitive fields)
-  Future<void> _cacheSettings(SchoolSettingModel setting) async {
+  Future<void> _cacheSettings(InstitutionSettingModel setting) async {
     final prefs = await SharedPreferences.getInstance();
     final jsonMap = setting.toFirestore();
     jsonMap.remove('gpt_api_key');
@@ -129,7 +131,7 @@ class SchoolSettingController extends GetxController {
       debugPrint('is school exist ${schoolSnapshot.exists}');
 
       if (schoolSnapshot.exists) {
-        final setting = SchoolSettingModel.fromFirestore(schoolSnapshot);
+        final setting = InstitutionSettingModel.fromFirestore(schoolSnapshot);
         schoolSetting.value = setting;
         await _cacheSettings(setting); // cache non-sensitive
       } else {
@@ -141,7 +143,7 @@ class SchoolSettingController extends GetxController {
       _schoolSettingsSubscription = _dbRefs.schoolsRef.doc(_dbRefs.schoolId.value).snapshots().listen(
         (snapshot) async {
           if (snapshot.exists) {
-            final setting = SchoolSettingModel.fromFirestore(snapshot);
+            final setting = InstitutionSettingModel.fromFirestore(snapshot);
             schoolSetting.value = setting;
             await _cacheSettings(setting);
           } else {
@@ -183,7 +185,7 @@ class SchoolSettingController extends GetxController {
     }
   }
 
-  Future<void> updateSettings(SchoolSettingModel updatedSettings) async {
+  Future<void> updateSettings(InstitutionSettingModel updatedSettings) async {
     try {
       if (_dbRefs.schoolId.value == null) return;
       final docRef = _dbRefs.schoolsRef.doc(_dbRefs.schoolId.value);

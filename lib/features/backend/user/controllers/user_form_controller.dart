@@ -6,7 +6,7 @@ import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/student/student_parent_model.dart';
@@ -22,7 +22,7 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 class UserFormController extends GetxController {
   final String? userId;
   UserFormController({this.userId});
-  SchoolSettingController setting = Get.find();
+  InstitutionSettingController setting = Get.find();
 
   UserModel? userData;
   final dbRefs = Get.find<FirestoreReferences>();

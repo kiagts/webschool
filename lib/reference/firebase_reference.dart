@@ -184,7 +184,11 @@ class FirestoreReferences extends GetxController {
   CollectionReference get taskAssignmentsRef => _getSubcollectionRef('task_assignment');
   CollectionReference get taskSubmissionsRef => _getSubcollectionRef('task_submission');
   CollectionReference get frontendSettingsRef => _getSubcollectionRef('frontend_setting');
+  CollectionReference get facultyRef => _getSubcollectionRef('faculty');
   CollectionReference get departmentsRef => _getSubcollectionRef('departments');
+  CollectionReference get trackMajorRef => _getSubcollectionRef('track_major');
+  CollectionReference get studyYearRef => _getSubcollectionRef('study_year');
+  CollectionReference get sectionRef => _getSubcollectionRef('section');
   CollectionReference get supportTopicRef => _getSubcollectionRef('support_topics');
   CollectionReference get learningCentersRef => _getSubcollectionRef('learning_center');
   CollectionReference get learningCenterAdmissionRef => _getSubcollectionRef('learning_center_admission');

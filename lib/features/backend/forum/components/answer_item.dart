@@ -56,7 +56,6 @@ class _AnswerItemState extends State<AnswerItem> {
 
   @override
   void dispose() {
-    
     super.dispose();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Get.delete<CommentController>(tag: widget.reply.id);
@@ -417,7 +416,14 @@ class _AnswerItemState extends State<AnswerItem> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                ImageWidget(imageUrl: author?.image ?? '', width: 36, height: 36, borderRadius: 5),
+                                ImageWidget(
+                                  bgColor: AppHelper.getBgImageColor(author?.id),
+                                  initial: AppHelper.getInitials(author?.name),
+                                  imageUrl: author?.image ?? '',
+                                  width: 36,
+                                  height: 36,
+                                  borderRadius: 5,
+                                ),
                                 SizedBox(width: 8),
                                 Flexible(
                                   child: Text(

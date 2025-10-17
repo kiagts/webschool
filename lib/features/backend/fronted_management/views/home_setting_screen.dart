@@ -26,11 +26,8 @@ class HomeSettingScreen extends StatefulWidget {
   State<HomeSettingScreen> createState() => _HomeSettingScreenState();
 }
 
-class _HomeSettingScreenState extends State<HomeSettingScreen> with AutomaticKeepAliveClientMixin {
+class _HomeSettingScreenState extends State<HomeSettingScreen> {
   late HomePageSettingController controller;
-
-  @override
-  bool get wantKeepAlive => true; // Keep the state alive across tab switches
 
   @override
   void initState() {
@@ -49,7 +46,6 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> with AutomaticKee
 
   @override
   Widget build(BuildContext context) {
-    super.build(context); // Required for AutomaticKeepAliveClientMixin
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) {
         return mobileBuilder();

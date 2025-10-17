@@ -1,6 +1,6 @@
 import 'package:get/Get.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
@@ -9,7 +9,7 @@ class SecurityService {
     required String classroomId,
     required String? authorId, // for teacher validation
   }) async {
-    final SchoolSettingController setting = Get.find();
+    final InstitutionSettingController setting = Get.find();
     final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
 
     final currentUser = Get.find<UserController>().userData.value;

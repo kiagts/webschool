@@ -1,7 +1,6 @@
-// school_setting_model.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-class SchoolSettingModel {
+class InstitutionSettingModel {
   final String? id;
   final String? name;
   final String? logo;
@@ -14,8 +13,10 @@ class SchoolSettingModel {
   final String? runningYear;
   final String? gptApiKey;
   final String? agencyId;
+  final String? type; // "school" or "university"
+  final bool? supportsDualPaths; // Enable dual tracks/majors
 
-  SchoolSettingModel({
+  InstitutionSettingModel({
     this.id,
     this.name,
     this.logo,
@@ -28,6 +29,8 @@ class SchoolSettingModel {
     String? runningYear,
     this.gptApiKey,
     this.agencyId,
+    this.type = 'school',
+    this.supportsDualPaths = false,
   }) : runningYear = runningYear ?? _getDefaultRunningYear();
 
   static String _getDefaultRunningYear() {
@@ -36,9 +39,9 @@ class SchoolSettingModel {
     return now.month >= 7 ? '$currentYear-${currentYear + 1}' : '${currentYear - 1}-$currentYear';
   }
 
-  factory SchoolSettingModel.fromFirestore(DocumentSnapshot document) {
+  factory InstitutionSettingModel.fromFirestore(DocumentSnapshot document) {
     Map<String, dynamic> data = document.exists ? document.data() as Map<String, dynamic> : {};
-    return SchoolSettingModel(
+    return InstitutionSettingModel(
       id: data['id'] as String? ?? '',
       name: data['name'] as String? ?? '',
       logo: data['logo'] as String? ?? '',
@@ -51,6 +54,8 @@ class SchoolSettingModel {
       runningYear: data['running_year'] as String? ?? _getDefaultRunningYear(),
       gptApiKey: data['gpt_api_key'] as String?,
       agencyId: data['agency_id'] as String?,
+      type: data['type'] as String? ?? 'school',
+      supportsDualPaths: data['supports_dual_paths'] as bool? ?? false,
     );
   }
 
@@ -68,6 +73,8 @@ class SchoolSettingModel {
       'running_year': runningYear,
       'gpt_api_key': gptApiKey,
       'agency_id': agencyId,
+      'type': type,
+      'supports_dual_paths': supportsDualPaths,
     };
     if (exceptNull) {
       jsonMap.removeWhere((key, value) => value == null);
@@ -75,7 +82,7 @@ class SchoolSettingModel {
     return jsonMap;
   }
 
-  SchoolSettingModel copyWith({
+  InstitutionSettingModel copyWith({
     String? id,
     String? name,
     String? logo,
@@ -88,8 +95,10 @@ class SchoolSettingModel {
     String? runningYear,
     String? gptApiKey,
     String? agencyId,
+    String? type,
+    bool? supportsDualPaths,
   }) {
-    return SchoolSettingModel(
+    return InstitutionSettingModel(
       id: id ?? this.id,
       name: name ?? this.name,
       logo: logo ?? this.logo,
@@ -102,6 +111,8 @@ class SchoolSettingModel {
       runningYear: runningYear ?? this.runningYear,
       gptApiKey: gptApiKey ?? this.gptApiKey,
       agencyId: agencyId ?? this.agencyId,
+      type: type ?? this.type,
+      supportsDualPaths: supportsDualPaths ?? this.supportsDualPaths,
     );
   }
 }

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -94,7 +94,7 @@ class _StatsTileCardState extends State<StatsTileCard> {
 class StatsTileController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final userController = Get.find<UserController>();
-  final schoolSettingController = Get.find<SchoolSettingController>();
+  final institutionSettingController = Get.find<InstitutionSettingController>();
 
   final totalStudents = RxInt(0);
   final totalTeachers = RxInt(0);
@@ -111,7 +111,7 @@ class StatsTileController extends GetxController {
   }
 
   Future<void> fetchTotalStudents() async {
-    final runningYear = schoolSettingController.schoolSetting.value?.runningYear ?? '2024-2025';
+    final runningYear = institutionSettingController.schoolSetting.value?.runningYear ?? '2024-2025';
     try {
       final snapshot = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).get();
       totalStudents.value = snapshot.docs.length;
@@ -122,7 +122,7 @@ class StatsTileController extends GetxController {
   }
 
   Future<void> fetchTotalTeachers() async {
-    final runningYear = schoolSettingController.schoolSetting.value?.runningYear ?? '2024-2025';
+    final runningYear = institutionSettingController.schoolSetting.value?.runningYear ?? '2024-2025';
     try {
       final snapshot = await dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value).where('role', isEqualTo: 'teacher').get();
       totalTeachers.value = snapshot.docs.length;
@@ -133,7 +133,7 @@ class StatsTileController extends GetxController {
   }
 
   Future<void> fetchTotalClassrooms() async {
-    final runningYear = schoolSettingController.schoolSetting.value?.runningYear ?? '2024-2025';
+    final runningYear = institutionSettingController.schoolSetting.value?.runningYear ?? '2024-2025';
     try {
       final snapshot = await dbRefs.classroomRef.where('running_year', isEqualTo: runningYear).get();
       totalClassrooms.value = snapshot.docs.length;
@@ -144,7 +144,7 @@ class StatsTileController extends GetxController {
   }
 
   Future<void> fetchTotalSubjects() async {
-    final runningYear = schoolSettingController.schoolSetting.value?.runningYear ?? '2024-2025';
+    final runningYear = institutionSettingController.schoolSetting.value?.runningYear ?? '2024-2025';
     try {
       final snapshot = await dbRefs.subjectRef.where('running_year', isEqualTo: runningYear).get();
       totalSubjects.value = snapshot.docs.length;

@@ -124,7 +124,9 @@ class _PostCardState extends State<PostCard> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       ImageWidget(
-                        imageUrl: widget.author?.image ?? 'https://via.placeholder.com/32',
+                        bgColor: AppHelper.getBgImageColor(widget.author?.id),
+                        initial: AppHelper.getInitials(widget.author?.name),
+                        imageUrl: widget.author?.image,
                         width: 36,
                         height: 36,
                         borderRadius: 5,

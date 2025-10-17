@@ -2,10 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
-import 'package:skulhub/models/module.dart';
-import 'package:skulhub/models/learning_unit.dart';
+import 'package:skulhub/models/curriculum/module.dart';
+import 'package:skulhub/models/curriculum/learning_unit.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -14,8 +14,8 @@ import 'package:skulhub/package/flutter_fancy_tree_view/flutter_fancy_tree_view2
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/security_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
-import '../../../../models/curriculum_entity.dart';
-import '../../../../models/study_program.dart';
+import '../../../../models/curriculum/curriculum_entity.dart';
+import '../../../../models/curriculum/study_program.dart';
 
 class StudyProgramDetailController extends GetxController {
   final String studyProgramId;
@@ -29,7 +29,7 @@ class StudyProgramDetailController extends GetxController {
   }
 
   Rxn<UserModel> user = Get.find<UserController>().userData;
-  SchoolSettingController setting = Get.find();
+  InstitutionSettingController setting = Get.find();
   final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
 
   final authorizedAccess = RxnBool();

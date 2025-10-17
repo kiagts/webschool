@@ -4,7 +4,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
@@ -13,7 +13,7 @@ import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class UserAccountController extends GetxController {
-  SchoolSettingController setting = Get.find();
+  InstitutionSettingController setting = Get.find();
   UserModel? userData = Get.find<UserController>().userData.value;
   final dbRefs = Get.find<FirestoreReferences>();
   GlobalKey<FormState> formKey = GlobalKey<FormState>();

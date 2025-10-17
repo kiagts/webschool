@@ -9,7 +9,7 @@ import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
-import 'package:skulhub/models/study_program.dart';
+import 'package:skulhub/models/curriculum/study_program.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
@@ -31,12 +31,9 @@ class ClassStudyProgram extends StatefulWidget {
   State<ClassStudyProgram> createState() => _ClassStudyProgramState();
 }
 
-class _ClassStudyProgramState extends State<ClassStudyProgram> with AutomaticKeepAliveClientMixin {
+class _ClassStudyProgramState extends State<ClassStudyProgram> {
   late ClassStudyProgramController controller;
   UserModel? get user => Get.find<UserController>().userData.value;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -65,7 +62,6 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> with AutomaticKee
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) => mobileBuilder(),
       desktopBuilder: (context, constraints) => desktopBuilder(),

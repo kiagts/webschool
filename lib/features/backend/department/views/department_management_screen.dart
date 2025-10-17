@@ -8,6 +8,7 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/department/views/department_form_screen.dart';
+import 'package:skulhub/models/institutional/faculty_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -24,13 +25,10 @@ class DepartmentManagementScreen extends StatefulWidget {
   State<DepartmentManagementScreen> createState() => _DepartmentManagementScreenState();
 }
 
-class _DepartmentManagementScreenState extends State<DepartmentManagementScreen> with AutomaticKeepAliveClientMixin {
+class _DepartmentManagementScreenState extends State<DepartmentManagementScreen> {
   late TextEditingController _searchTextController;
   Timer? _debounceTimer;
   late DepartmentListController controller;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -60,7 +58,6 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) => mobileBuilder(),
       desktopBuilder: (context, constraints) => desktopBuilder(),
@@ -236,7 +233,20 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
                     children: [
                       Text(
                         department.name,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
+                      ),
+                      Obx(
+                        () {
+                          FacultyModel? faculty = controller.faculties.firstWhereOrNull((e) => e.id == department.facultyId);
+                          return Text(
+                            '${AppHelper.translate('faculty').toSentenceCase()} : ${faculty?.name ?? ''}',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w400,
+                              fontSize: 13,
+                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                            ),
+                          );
+                        },
                       ),
                       Text(
                         department.adminIds.isNotEmpty ? controller.admins.where((admin) => department.adminIds.contains(admin.id)).map((admin) => admin.name ?? 'Unknown').join(' | ') : AppHelper.translate('no_admins'),

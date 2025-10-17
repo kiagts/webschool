@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -16,7 +16,7 @@ import 'package:skulhub/constans/app_constants.dart';
 class StudentAdmissionFormController extends GetxController {
   final formKey = GlobalKey<FormBuilderState>();
   final dbRefs = Get.find<FirestoreReferences>();
-  final SchoolSettingController setting = Get.find();
+  final InstitutionSettingController setting = Get.find();
 
   final students = RxList<UserModel>([]);
   final availableStudents = RxList<UserModel>([]);

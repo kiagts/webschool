@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/subject_attendance/views/subject_attendance_form_screen.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
@@ -28,7 +28,7 @@ class SubjectAttendanceAdminViewController extends GetxController {
   SubjectAttendanceAdminViewController({required this.classroom});
 
   final firestoreRefs = FirestoreReferences.instance;
-  final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
+  final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
   Rxn<UserModel> get user => Get.find<UserController>().userData;
 
   //final selectedTeacherId = Rxn<String>();
@@ -49,7 +49,7 @@ class SubjectAttendanceAdminViewController extends GetxController {
   @override
   void onReady() {
     super.onReady();
-    runningYear = schoolSettingController.schoolSetting.value?.runningYear ?? '';
+    runningYear = institutionSettingController.schoolSetting.value?.runningYear ?? '';
     initData();
   }
 

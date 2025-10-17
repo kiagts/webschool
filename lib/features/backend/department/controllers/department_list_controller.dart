@@ -3,9 +3,11 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
-import 'package:skulhub/models/department/department_model.dart';
+import 'package:skulhub/models/institutional/department_model.dart';
+import 'package:skulhub/models/institutional/faculty_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -15,8 +17,9 @@ class DepartmentListController extends GetxController {
   DepartmentListController({required this.context});
 
   final dbRefs = Get.find<FirestoreReferences>();
-  final items = RxList<Department>([]);
-  final displayItems = RxList<Department>([]);
+  final items = RxList<DepartmentModel>([]);
+  final faculties = RxList<FacultyModel>([]);
+  final displayItems = RxList<DepartmentModel>([]);
   final admins = RxList<UserModel>([]);
   final documents = RxList<DocumentSnapshot>([]);
   final isLoading = RxBool(false);
@@ -37,7 +40,7 @@ class DepartmentListController extends GetxController {
     try {
       // Fetch departments
       QuerySnapshot querySnapshot = await dbRefs.departmentsRef.orderBy('name').get();
-      items.assignAll(querySnapshot.docs.map((doc) => Department.fromFirestore(doc)).toList());
+      items.assignAll(querySnapshot.docs.map((doc) => DepartmentModel.fromFirestore(doc)).toList());
       documents.assignAll(querySnapshot.docs);
 
       // Collect all unique admin IDs from departments
@@ -48,6 +51,19 @@ class DepartmentListController extends GetxController {
         admins.assignAll(await UserService.getUserByListId(allAdminIds));
       } else {
         admins.clear();
+      }
+
+      List facultyIds = items.map((e) => e.facultyId).toList();
+      facultyIds.removeWhere((e) => e == null || e == '');
+
+      if (facultyIds.isNotEmpty) {
+        faculties.assignAll(
+          await FirebaseService.getItemsByListId<FacultyModel>(
+            collectionRef: dbRefs.facultyRef,
+            listIds: facultyIds,
+            fromFirestore: (doc) => FacultyModel.fromFirestore(doc),
+          ),
+        );
       }
 
       // Update display items
@@ -83,7 +99,7 @@ class DepartmentListController extends GetxController {
     await getData();
   }
 
-  Future<bool> deleteData({required Department data, required BuildContext context}) async {
+  Future<bool> deleteData({required DepartmentModel data, required BuildContext context}) async {
     try {
       // Check for dependencies (e.g., classrooms assigned to this department)
       // Add any dependency checks here if needed

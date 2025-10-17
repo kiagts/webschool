@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:skulhub/models/setting/school_setting_model.dart';
+import 'package:skulhub/models/setting/institution_setting_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
@@ -32,6 +32,8 @@ class GeneralSettingController extends GetxController {
   final backgroundImage = Rxn<XFile>();
   final runningYears = <String>[].obs;
   final selectedRunningYear = Rxn<String>();
+  final selectedType = Rxn<String>();
+  final supportsDualPaths = false.obs;
 
   final firstLoading = RxBool(true);
 
@@ -59,7 +61,7 @@ class GeneralSettingController extends GetxController {
     _settingSubscription = dbRefs.settingRef.snapshots().listen(
       (snapshot) {
         if (snapshot.exists) {
-          final settings = SchoolSettingModel.fromFirestore(snapshot);
+          final settings = InstitutionSettingModel.fromFirestore(snapshot);
           nameController.text = settings.name ?? '';
           logoController.text = settings.logo ?? '';
           textLogoController.text = settings.textLogo ?? '';
@@ -70,6 +72,8 @@ class GeneralSettingController extends GetxController {
           descriptionController.text = settings.description ?? '';
           gptApiKeyController.text = settings.gptApiKey ?? '';
           selectedRunningYear.value = settings.runningYear;
+          selectedType.value = settings.type;
+          supportsDualPaths.value = settings.supportsDualPaths ?? false;
         }
         firstLoading.value = false;
         isLoading.value = false;
@@ -102,7 +106,7 @@ class GeneralSettingController extends GetxController {
         backgroundImageUrl = await _uploadImage(backgroundImage.value!, 'background');
       }
 
-      final settings = SchoolSettingModel(
+      final settings = InstitutionSettingModel(
         id: dbRefs.settingRef.id,
         name: nameController.text,
         logo: logoUrl,
@@ -114,6 +118,8 @@ class GeneralSettingController extends GetxController {
         description: descriptionController.text,
         runningYear: selectedRunningYear.value,
         gptApiKey: gptApiKeyController.text,
+        type: selectedType.value,
+        supportsDualPaths: supportsDualPaths.value,
       );
 
       await dbRefs.settingRef.set(settings.toFirestore(exceptNull: true), SetOptions(merge: true));
@@ -136,15 +142,6 @@ class GeneralSettingController extends GetxController {
   @override
   void onClose() {
     _settingSubscription?.cancel();
-    // nameController.dispose();
-    // logoController.dispose();
-    // textLogoController.dispose();
-    // backgroundImageController.dispose();
-    // emailController.dispose();
-    // phoneController.dispose();
-    // addressController.dispose();
-    // descriptionController.dispose();
-    // gptApiKeyController.dispose();
     super.onClose();
   }
 }

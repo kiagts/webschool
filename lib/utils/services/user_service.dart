@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -54,7 +54,7 @@ class UserService {
 
   /// Fetch students by class ID
   static Future<List<UserModel>> getStudentByClass(String classId) async {
-    SchoolSettingController setting = Get.find();
+    InstitutionSettingController setting = Get.find();
     List<UserModel> userList = [];
 
     Query query = dbRefs.studentAdmissionRef;
@@ -81,7 +81,7 @@ class UserService {
 
   /// Fetch students by class ID
   static Future<List<UserModel>> getTeacherByClass(String classId) async {
-    SchoolSettingController setting = Get.find();
+    InstitutionSettingController setting = Get.find();
     List<UserModel> userList = [];
 
     Query query = dbRefs.teachingAssignmentRef;

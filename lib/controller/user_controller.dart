@@ -88,7 +88,7 @@ class UserController extends GetxController {
 
       _subscribeToUserUpdates(currentUser.uid);
       if (UniversalPlatform.isMobile) {
-        await FcmService.saveUserFcmToken(userId: user.id!, updateData: true);
+        await FcmService.saveUserFcmToken(user: userData.value!, updateData: true);
         FcmService.listenForTokenRefresh(user.id!);
       }
     } catch (e, st) {
@@ -129,7 +129,7 @@ class UserController extends GetxController {
 
       _subscribeToUserUpdates(user.id!);
       if (UniversalPlatform.isMobile) {
-        await FcmService.saveUserFcmToken(userId: user.id!, updateData: true);
+        await FcmService.saveUserFcmToken(user: userData.value!, updateData: true);
         FcmService.listenForTokenRefresh(user.id!);
       }
 

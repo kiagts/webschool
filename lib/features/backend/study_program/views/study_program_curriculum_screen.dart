@@ -25,7 +25,7 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/package/flutter_fancy_tree_view/flutter_fancy_tree_view2.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:skulhub/shared_components/backend/widget/chip_button_widget.dart';
-import '../../../../models/curriculum_entity.dart';
+import '../../../../models/curriculum/curriculum_entity.dart';
 import '../controllers/study_program_curriculum_controller.dart';
 
 import '../../learning_unit/views/learning_unit_form_screen.dart';

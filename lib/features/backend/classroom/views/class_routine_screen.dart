@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -44,7 +44,7 @@ class ClassRoutineController extends GetxController {
   ClassRoutineController({this.classroomId});
 
   final UserController userController = Get.find<UserController>();
-  final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
+  final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
   final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
   final RxList<ClassRoutineEntry> routine = <ClassRoutineEntry>[].obs;
   final RxBool isLoading = true.obs;
@@ -58,7 +58,7 @@ class ClassRoutineController extends GetxController {
   @override
   void onReady() {
     super.onReady();
-    runningYear = schoolSettingController.schoolSetting.value?.runningYear ?? 'default';
+    runningYear = institutionSettingController.schoolSetting.value?.runningYear ?? 'default';
     fetchClassRoutine();
   }
 

@@ -29,14 +29,11 @@ class NoticeboardManagementScreen extends StatefulWidget {
   State<NoticeboardManagementScreen> createState() => _NoticeboardManagementScreenState();
 }
 
-class _NoticeboardManagementScreenState extends State<NoticeboardManagementScreen> with AutomaticKeepAliveClientMixin {
+class _NoticeboardManagementScreenState extends State<NoticeboardManagementScreen> {
   late TextEditingController _searchTextController;
   Timer? _debounceTimer;
   late NoticeboardManagementController controller;
   UserModel? user = Get.find<UserController>().userData.value;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -67,7 +64,6 @@ class _NoticeboardManagementScreenState extends State<NoticeboardManagementScree
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) => mobileBuilder(),
       desktopBuilder: (context, constraints) => desktopBuilder(),

@@ -2,7 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
-import 'package:skulhub/models/department/department_model.dart';
+import 'package:skulhub/models/institutional/department_model.dart';
+import 'package:skulhub/models/institutional/faculty_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -11,13 +12,14 @@ import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class DepartmentFormController extends GetxController {
-  final Department? departmentData;
+  final DepartmentModel? departmentData;
   DepartmentFormController({this.departmentData});
 
   final dbRefs = Get.find<FirestoreReferences>();
   GlobalKey<FormBuilderState> formKey = GlobalKey<FormBuilderState>();
   TextEditingController nameController = TextEditingController();
   final selectedAdmins = <UserModel>[].obs;
+  final selectedFaculty = Rx<FacultyModel?>(null);
   final isLoading = RxBool(false);
 
   @override
@@ -33,12 +35,26 @@ class DepartmentFormController extends GetxController {
         List<UserModel> users = await UserService.getUserByListId(departmentData!.adminIds);
         selectedAdmins.assignAll(users);
       }
+      if (departmentData!.facultyId != null) {
+        selectedFaculty.value = await fetchFacultyById(departmentData!.facultyId!);
+      }
     }
+  }
+
+  Future<List<FacultyModel>> fetchFaculties() async {
+    QuerySnapshot snapshot = await dbRefs.facultyRef.get();
+    return snapshot.docs.map((doc) => FacultyModel.fromFirestore(doc)).toList();
+  }
+
+  Future<FacultyModel?> fetchFacultyById(String id) async {
+    DocumentSnapshot doc = await dbRefs.facultyRef.doc(id).get();
+    return doc.exists ? FacultyModel.fromFirestore(doc) : null;
   }
 
   void clearData() {
     nameController.clear();
     selectedAdmins.clear();
+    selectedFaculty.value = null;
   }
 
   void save({required BuildContext context}) async {
@@ -53,10 +69,11 @@ class DepartmentFormController extends GetxController {
     isLoading.value = true;
     DocumentReference ref = dbRefs.departmentsRef.doc(departmentData?.id);
 
-    Department department = Department(
+    DepartmentModel department = DepartmentModel(
       id: ref.id,
       name: nameController.text,
       adminIds: selectedAdmins.map((admin) => admin.id!).toList(),
+      facultyId: selectedFaculty.value?.id,
     );
 
     try {

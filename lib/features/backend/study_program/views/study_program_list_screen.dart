@@ -27,14 +27,11 @@ class StudyProgramListScreen extends StatefulWidget {
   State<StudyProgramListScreen> createState() => _StudyProgramListScreenState();
 }
 
-class _StudyProgramListScreenState extends State<StudyProgramListScreen> with AutomaticKeepAliveClientMixin {
+class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
   late StudyProgramListController controller;
   UserModel? get user => Get.find<UserController>().userData.value;
   late TextEditingController _searchTextController;
   Timer? _debounceTimer;
-
-  @override
-  bool get wantKeepAlive => true; // Keep the state alive across tab switches
 
   @override
   void initState() {
@@ -78,7 +75,6 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> with Au
 
   @override
   Widget build(BuildContext context) {
-    super.build(context); // Required for AutomaticKeepAliveClientMixin
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) {
         return mobileBuilder();

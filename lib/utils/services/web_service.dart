@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:skulhub/models/setting/school_setting_model.dart';
+import 'package:skulhub/models/setting/institution_setting_model.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web; // Use package:web
 
 class WebService {
-  void updatePageTitleFaviconAndManifest(SchoolSettingModel? school) {
+  void updatePageTitleFaviconAndManifest(InstitutionSettingModel? school) {
     final schoolName = school?.name ?? ' ';
     final faviconUrl = school?.logo ?? '';
     final metaDescription = school?.description ?? '';

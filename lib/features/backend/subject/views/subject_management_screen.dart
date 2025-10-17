@@ -26,13 +26,10 @@ class SubjectManagementScreen extends StatefulWidget {
   State<SubjectManagementScreen> createState() => _SubjectManagementScreenState();
 }
 
-class _SubjectManagementScreenState extends State<SubjectManagementScreen> with AutomaticKeepAliveClientMixin {
+class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
   late TextEditingController _searchTextController;
   Timer? _debounceTimer;
   late SubjectListController controller;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -62,7 +59,6 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> with 
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) => mobileBuilder(),
       desktopBuilder: (context, constraints) => desktopBuilder(),

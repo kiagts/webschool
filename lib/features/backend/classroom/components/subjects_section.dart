@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -26,7 +26,7 @@ class SubjectClassController extends GetxController {
   final firstLoading = RxBool(true);
   final isLoading = RxBool(false);
 
-  SchoolSettingController setting = Get.find();
+  InstitutionSettingController setting = Get.find();
 
   Future<void> getData() async {
     if (isLoading.value || classroomId == '') return;

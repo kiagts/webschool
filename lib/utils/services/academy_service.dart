@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:get/Get.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
@@ -15,7 +15,7 @@ class AcademyService {
   static final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
 
   static Future<List<ClassroomModel>> getClassroom(String filter) async {
-    SchoolSettingController setting = Get.find();
+    InstitutionSettingController setting = Get.find();
     QuerySnapshot snapshot = await dbRefs.classroomRef.where('running_year', isEqualTo: setting.schoolSetting.value?.runningYear ?? fiEqualSafety).get();
     List<ClassroomModel> classrooms = snapshot.docs.map((doc) {
       ClassroomModel returnData = ClassroomModel.fromFirestore(doc);
@@ -25,7 +25,7 @@ class AcademyService {
   }
 
   static Future<List<ClassroomModel>> getStudentClassroom(String studentId) async {
-    SchoolSettingController setting = Get.find();
+    InstitutionSettingController setting = Get.find();
     Query query = dbRefs.studentAdmissionRef;
     query = query.where('user_id', isEqualTo: studentId);
     query = query.where('running_year', isEqualTo: setting.schoolSetting.value?.runningYear ?? fiEqualSafety);
@@ -43,7 +43,7 @@ class AcademyService {
   }
 
   static Future<List<ClassroomModel>> getTeacherClassroom(String teacherId) async {
-    SchoolSettingController setting = Get.find();
+    InstitutionSettingController setting = Get.find();
     Query query = dbRefs.teachingAssignmentRef;
     query = query.where('teacher_id', isEqualTo: teacherId);
     query = query.where('running_year', isEqualTo: setting.schoolSetting.value?.runningYear ?? fiEqualSafety);
@@ -61,7 +61,7 @@ class AcademyService {
   }
 
   static Future<List<SubjectModel>> getSubject(String filter) async {
-    SchoolSettingController setting = Get.find();
+    InstitutionSettingController setting = Get.find();
     QuerySnapshot snapshot = await dbRefs.subjectRef.where('running_year', isEqualTo: setting.schoolSetting.value?.runningYear ?? fiEqualSafety).get();
     List<SubjectModel> subjects = snapshot.docs.map((doc) {
       SubjectModel returnData = SubjectModel.fromFirestore(doc);
@@ -71,7 +71,7 @@ class AcademyService {
   }
 
   static Future<List<SubjectModel>> getSubjectTAByClass({required String classId, String? teacherId = ''}) async {
-    SchoolSettingController setting = Get.find();
+    InstitutionSettingController setting = Get.find();
     Query query = dbRefs.teachingAssignmentRef;
     if (teacherId != '') {
       query = query.where('teacher_id', isEqualTo: teacherId);

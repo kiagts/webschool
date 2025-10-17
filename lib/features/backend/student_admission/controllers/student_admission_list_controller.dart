@@ -4,7 +4,7 @@ import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -45,7 +45,7 @@ class StudentAdmissionListController extends GetxController {
   final isLoading = RxBool(false);
   final exporting = RxBool(false);
 
-  SchoolSettingController setting = Get.find();
+  InstitutionSettingController setting = Get.find();
 
   @override
   void onInit() {

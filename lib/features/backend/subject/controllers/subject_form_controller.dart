@@ -5,7 +5,7 @@ import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -15,7 +15,7 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 class SubjectFormController extends GetxController {
   final SubjectModel? subjectData;
   SubjectFormController({this.subjectData});
-  SchoolSettingController setting = Get.find();
+  InstitutionSettingController setting = Get.find();
 
   final dbRefs = Get.find<FirestoreReferences>();
   GlobalKey<FormBuilderState> formKey = GlobalKey<FormBuilderState>();

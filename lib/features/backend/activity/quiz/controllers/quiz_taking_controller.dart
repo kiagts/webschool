@@ -3,7 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart' as firestore;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/quiz_result_model.dart';
@@ -135,7 +135,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
 
         // Create new quiz result
         activeQuizResult.value = QuizResultModel(
-          runningYear: Get.find<SchoolSettingController>().schoolSetting.value?.runningYear ?? '',
+          runningYear: Get.find<InstitutionSettingController>().schoolSetting.value?.runningYear ?? '',
           id: dbRefs.quizResultRef.doc().id,
           userId: user.value!.id,
           activityId: activityId,

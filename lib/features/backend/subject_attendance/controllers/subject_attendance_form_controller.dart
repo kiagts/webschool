@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
@@ -36,7 +36,7 @@ class SubjectAttendanceFormController extends GetxController {
   });
 
   final firestoreRefs = FirestoreReferences.instance;
-  final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
+  final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
   String? runningYear;
   Rxn<UserModel> get user => Get.find<UserController>().userData;
 
@@ -404,7 +404,7 @@ class SubjectAttendanceFormController extends GetxController {
         note: attNoteTX.text,
         teacherId: teacherId,
         dateTime: dateTime.value,
-        runningYear: schoolSettingController.schoolSetting.value?.runningYear ?? '',
+        runningYear: institutionSettingController.schoolSetting.value?.runningYear ?? '',
         slotNumbers: selectedSlotNumbers.toList(),
       );
 
@@ -436,7 +436,7 @@ class SubjectAttendanceFormController extends GetxController {
   void initData() async {
     try {
       isLoading.value = true;
-      runningYear = schoolSettingController.schoolSetting.value?.runningYear;
+      runningYear = institutionSettingController.schoolSetting.value?.runningYear;
       isAdmin.value = user.value?.role == 'admin';
 
       await getStudent();

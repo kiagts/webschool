@@ -11,6 +11,8 @@ class UserFcmTokenModel {
   final Timestamp? createdAt;
   final Timestamp? updatedAt;
   final String? token;
+  final String? schoolId; // Links to InstitutionSettingModel
+  final String? userRole; // e.g., "student", "teacher", "admin"
 
   UserFcmTokenModel({
     required this.id,
@@ -23,6 +25,8 @@ class UserFcmTokenModel {
     this.createdAt,
     this.updatedAt,
     this.token,
+    this.schoolId,
+    this.userRole,
   });
 
   factory UserFcmTokenModel.fromFirestore(DocumentSnapshot document) {
@@ -38,6 +42,8 @@ class UserFcmTokenModel {
       createdAt: data['createdAt'],
       updatedAt: data['updatedAt'],
       token: data['token'],
+      schoolId: data['schoolId'],
+      userRole: data['userRole'],
     );
   }
 
@@ -53,6 +59,8 @@ class UserFcmTokenModel {
       'createdAt': update ? null : FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
       'token': token,
+      'schoolId': schoolId,
+      'userRole': userRole,
     };
 
     jsonMap.removeWhere((key, value) => value == null);

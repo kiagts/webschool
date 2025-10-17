@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/theme_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -28,7 +28,7 @@ class GlobalWrapper extends StatefulWidget {
 class _GlobalWrapperState extends State<GlobalWrapper> {
   Rxn<UserModel> user = Get.find<UserController>().userData;
   final FirestoreReferences _dbRefs = Get.find<FirestoreReferences>();
-  final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
+  final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
   final TextEditingController urlText = TextEditingController();
   final ThemeController themeController = Get.find<ThemeController>();
 
@@ -52,11 +52,11 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
 
     // Update title, favicon, and manifest for web
     if (kIsWeb) {
-      if (schoolSettingController.schoolSetting.value?.id != null) {
-        WebService().updatePageTitleFaviconAndManifest(schoolSettingController.schoolSetting.value);
+      if (institutionSettingController.schoolSetting.value?.id != null) {
+        WebService().updatePageTitleFaviconAndManifest(institutionSettingController.schoolSetting.value);
       }
-      ever(schoolSettingController.schoolSetting, (sc) {
-        if (sc != null) WebService().updatePageTitleFaviconAndManifest(schoolSettingController.schoolSetting.value);
+      ever(institutionSettingController.schoolSetting, (sc) {
+        if (sc != null) WebService().updatePageTitleFaviconAndManifest(institutionSettingController.schoolSetting.value);
       });
     }
   }

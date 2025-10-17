@@ -4,6 +4,7 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:get/Get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:skulhub/models/user/user_fcm_token.dart';
+import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -16,7 +17,7 @@ class FcmService {
   static final _deviceInfo = DeviceInfoPlugin();
 
   /// Save or update FCM token in Firestore
-  static Future<void> saveUserFcmToken({required String userId, bool updateData = false}) async {
+  static Future<void> saveUserFcmToken({required UserModel user, bool updateData = false}) async {
     final token = await _fcm.getToken();
     if (token == null) return;
 
@@ -43,12 +44,14 @@ class FcmService {
     final fcmTokenModel = UserFcmTokenModel(
       token: token,
       id: token,
-      userId: userId,
+      userId: user.id,
       deviceBrand: brand,
       deviceModel: model,
       deviceOs: os,
       deviceVersion: osVersion,
       appVersion: packageInfo.version,
+      schoolId: dbRefs.schoolId.value,
+      userRole: user.role,
     );
 
     await dbRefs.userFcmTokenRef.doc(fcmTokenModel.id).set(fcmTokenModel.toFirestore(update: updateData), SetOptions(merge: true));

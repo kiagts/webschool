@@ -23,11 +23,8 @@ class ContactSettingScreen extends StatefulWidget {
   State<ContactSettingScreen> createState() => _ContactSettingScreenState();
 }
 
-class _ContactSettingScreenState extends State<ContactSettingScreen> with AutomaticKeepAliveClientMixin {
+class _ContactSettingScreenState extends State<ContactSettingScreen> {
   late ContactPageSettingController controller;
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -45,7 +42,6 @@ class _ContactSettingScreenState extends State<ContactSettingScreen> with Automa
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) {
         return mobileBuilder();

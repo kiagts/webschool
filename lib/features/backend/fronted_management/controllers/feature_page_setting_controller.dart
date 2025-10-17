@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
@@ -35,7 +35,7 @@ class FeaturePageSettingController extends GetxController {
   final Rx<XFile?> headerImage = Rxn<XFile>();
   final Rx<XFile?> teamExperienceImage = Rxn<XFile>();
 
-  final SchoolSettingController schoolSettingController = Get.find<SchoolSettingController>();
+  final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
   final dbRefs = Get.find<FirestoreReferences>();
   StreamSubscription? _settingSubscription;
 
@@ -46,7 +46,7 @@ class FeaturePageSettingController extends GetxController {
   }
 
   void _loadDataFromSchoolSetting() {
-    final settings = schoolSettingController.featurePageSettings.value;
+    final settings = institutionSettingController.featurePageSettings.value;
     if (settings != null) {
       mainFeatureTitleController.text = settings['main_feature_title'] ?? 'Feature';
       mainFeatureSubtitleController.text = settings['main_feature_subtitle'] ?? 'Hardware . Software . We Care';
@@ -93,7 +93,7 @@ class FeaturePageSettingController extends GetxController {
       }
     } else {
       _settingSubscription?.cancel();
-      _settingSubscription = schoolSettingController.featurePageSettings.listen((newSetting) {
+      _settingSubscription = institutionSettingController.featurePageSettings.listen((newSetting) {
         if (newSetting == null) return;
         mainFeatureTitleController.text = newSetting['main_feature_title'] ?? 'Feature';
         mainFeatureSubtitleController.text = newSetting['main_feature_subtitle'] ?? 'Hardware . Software . We Care';
@@ -201,14 +201,14 @@ class FeaturePageSettingController extends GetxController {
         'technology_beliefs': technologyBeliefs
             .map(
               (belief) => {
-            'id': belief['id'],
-            'title': belief['title'],
-            'subtitle': belief['subtitle'],
-            'description': belief['description'],
-            'image': belief['image'],
-            'color': belief['color'],
-          },
-        )
+                'id': belief['id'],
+                'title': belief['title'],
+                'subtitle': belief['subtitle'],
+                'description': belief['description'],
+                'image': belief['image'],
+                'color': belief['color'],
+              },
+            )
             .toList(),
       };
 

@@ -19,7 +19,7 @@ import 'package:skulhub/shared_components/unauthorized_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import '../../../../models/curriculum_entity.dart';
+import '../../../../models/curriculum/curriculum_entity.dart';
 import '../controllers/study_program_detail_controller.dart';
 
 class StudyProgramDetailScreen extends StatefulWidget {
@@ -523,6 +523,19 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
   }
 
   Widget _getNodeIcon(TreeEntry<CurriculumEntity> entry) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        Icon(
+          entry.isExpanded ? Icons.arrow_drop_down : Icons.arrow_right,
+          size: 18,
+          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+        ),
+        _getActivityIcon(Activity.activityTypeString(entry.node.data.type) ?? 'task'),
+      ],
+    );
+
     switch (entry.node.level) {
       case NodeLevel.level1:
       case NodeLevel.level2:

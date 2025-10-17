@@ -31,14 +31,11 @@ class QuestionListScreen extends StatefulWidget {
   State<QuestionListScreen> createState() => _QuestionListScreenState();
 }
 
-class _QuestionListScreenState extends State<QuestionListScreen> with AutomaticKeepAliveClientMixin {
+class _QuestionListScreenState extends State<QuestionListScreen> {
   late QuestionListController controller;
   UserModel? get user => Get.find<UserController>().userData.value;
   late TextEditingController _searchTextController;
   Timer? _debounceTimer;
-
-  @override
-  bool get wantKeepAlive => true; // Keep the state alive across tab switches
 
   @override
   void initState() {
@@ -125,7 +122,6 @@ class _QuestionListScreenState extends State<QuestionListScreen> with AutomaticK
 
   @override
   Widget build(BuildContext context) {
-    super.build(context); // Required for AutomaticKeepAliveClientMixin
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) {
         return mobileBuilder();

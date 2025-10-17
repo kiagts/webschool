@@ -4,14 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_sticky_header/flutter_sticky_header.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/features/backend/classroom/views/classroom_management_screen.dart';
 import 'package:skulhub/features/backend/department/views/department_management_screen.dart';
+import 'package:skulhub/features/backend/faculty/views/faculty_management_screen.dart';
+import 'package:skulhub/features/backend/study_year/views/study_year_management_screen.dart';
+import 'package:skulhub/features/backend/section/views/section_management_screen.dart';
 import 'package:skulhub/features/backend/graduation/views/graduation_management_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_management_screen.dart';
 import 'package:skulhub/features/backend/schedule/views/schedule_management_screen.dart';
 import 'package:skulhub/features/backend/student_admission/views/student_admission_management_screen.dart';
 import 'package:skulhub/features/backend/subject/views/subject_management_screen.dart';
 import 'package:skulhub/features/backend/teaching_assignment/views/teaching_assignment_management_screen.dart';
+import 'package:skulhub/features/backend/track_major/views/track_major_management_screen.dart';
 import 'package:skulhub/features/backend/user/views/user_management_screen.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
@@ -29,18 +34,28 @@ class AcademyManagementScreen extends StatefulWidget {
 class _AcademyManagementScreenState extends State<AcademyManagementScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   ScrollController? _scrollController;
-  final List<String> _tabKeys = [
-    'user',
-    'department',
-    'classroom',
-    'subject',
-    'teaching_assignment',
-    'student_admission',
-    'graduation',
-    'schedule',
-    'community',
-  ];
+  final InstitutionSettingController _institutionController = Get.find<InstitutionSettingController>();
   final RxInt _activeTabIndex = 0.obs; // GetX reactive variable for active tab
+
+  List<String> get _tabKeys {
+    final isUniversity = _institutionController.schoolSetting.value?.type == 'university';
+    final baseTabs = [
+      'user',
+      'faculty',
+      'department',
+      'major',
+      'study_year',
+      'section',
+      'classroom',
+      'subject',
+      'teaching_assignment',
+      'student_admission',
+      'graduation',
+      'schedule',
+      'community',
+    ];
+    return isUniversity ? baseTabs : baseTabs.where((tab) => tab != 'faculty' && tab != 'department').toList();
+  }
 
   @override
   void initState() {
@@ -149,7 +164,11 @@ class _AcademyManagementScreenState extends State<AcademyManagementScreen> with 
                             Icon(
                               {
                                 'user': EvaIcons.personOutline,
+                                'faculty': EvaIcons.starOutline,
                                 'department': EvaIcons.briefcaseOutline,
+                                'major': EvaIcons.cubeOutline,
+                                'study_year': EvaIcons.calendarOutline,
+                                'section': EvaIcons.gridOutline,
                                 'classroom': EvaIcons.homeOutline,
                                 'subject': EvaIcons.bookOpenOutline,
                                 'teaching_assignment': EvaIcons.editOutline,
@@ -171,22 +190,27 @@ class _AcademyManagementScreenState extends State<AcademyManagementScreen> with 
               ),
             );
           },
-
           sliver: SliverToBoxAdapter(
             child: ContentSizeTabBarView(
               physics: NeverScrollableScrollPhysics(),
               controller: _tabController,
-              children: [
-                UserManagementScreen(),
-                DepartmentManagementScreen(),
-                ClassroomManagementScreen(),
-                SubjectManagementScreen(),
-                TeachingAssignmentManagementScreen(),
-                StudentAdmissionManagementScreen(),
-                GraduationManagementScreen(),
-                ScheduleManagementScreen(),
-                LearningCenterManagementScreen(),
-              ],
+              children: _tabKeys.map((key) {
+                return {
+                  'user': UserManagementScreen(),
+                  'faculty': FacultyManagementScreen(),
+                  'department': DepartmentManagementScreen(),
+                  'major': TrackMajorManagementScreen(),
+                  'study_year': StudyYearManagementScreen(),
+                  'section': SectionManagementScreen(),
+                  'classroom': ClassroomManagementScreen(),
+                  'subject': SubjectManagementScreen(),
+                  'teaching_assignment': TeachingAssignmentManagementScreen(),
+                  'student_admission': StudentAdmissionManagementScreen(),
+                  'graduation': GraduationManagementScreen(),
+                  'schedule': ScheduleManagementScreen(),
+                  'community': LearningCenterManagementScreen(),
+                }[key]!;
+              }).toList(),
             ),
           ),
         ),
@@ -211,67 +235,73 @@ class _AcademyManagementScreenState extends State<AcademyManagementScreen> with 
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
+                  SizedBox(
                     width: 230,
-                    padding: EdgeInsets.all(kSpacing),
-                    child: Obx(
-                      () => Column(
-                        children: _tabKeys.asMap().entries.map((entry) {
-                          final index = entry.key;
-                          final key = entry.value;
-                          final label = AppHelper.translate(key).toTitleCase();
-                          final icon = {
-                            'user': EvaIcons.personOutline,
-                            'department': EvaIcons.briefcaseOutline,
-                            'classroom': EvaIcons.homeOutline,
-                            'subject': EvaIcons.bookOpenOutline,
-                            'teaching_assignment': EvaIcons.editOutline,
-                            'student_admission': EvaIcons.personAddOutline,
-                            'graduation': EvaIcons.awardOutline,
-                            'schedule': EvaIcons.clockOutline,
-                            'community': EvaIcons.peopleOutline,
-                          }[key]!;
-                          final isSelected = _activeTabIndex.value == index;
-                          return InkWell(
-                            splashColor: Colors.transparent,
-                            hoverColor: Colors.transparent,
-                            onTap: () {
-                              _tabController.animateTo(index); // Updates _activeTabIndex via listener
-                            },
-                            child: Container(
-                              width: double.infinity,
-                              margin: EdgeInsets.symmetric(vertical: 5),
-                              padding: EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-                              decoration: BoxDecoration(
-                                color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).canvasColor,
-                                borderRadius: BorderRadius.circular(kBorderRadius),
-                                border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(
-                                    icon,
-                                    size: 20,
-                                    color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                  ),
-                                  SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      label,
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                        color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                                        fontSize: 13,
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.all(kSpacing),
+                      child: Obx(
+                        () => Column(
+                          children: _tabKeys.asMap().entries.map((entry) {
+                            final index = entry.key;
+                            final key = entry.value;
+                            final label = AppHelper.translate(key).toTitleCase();
+                            final icon = {
+                              'user': EvaIcons.personOutline,
+                              'faculty': EvaIcons.starOutline,
+                              'department': EvaIcons.briefcaseOutline,
+                              'major': EvaIcons.cubeOutline,
+                              'study_year': EvaIcons.calendarOutline,
+                              'section': EvaIcons.gridOutline,
+                              'classroom': EvaIcons.homeOutline,
+                              'subject': EvaIcons.bookOpenOutline,
+                              'teaching_assignment': EvaIcons.editOutline,
+                              'student_admission': EvaIcons.personAddOutline,
+                              'graduation': EvaIcons.awardOutline,
+                              'schedule': EvaIcons.clockOutline,
+                              'community': EvaIcons.peopleOutline,
+                            }[key]!;
+                            final isSelected = _activeTabIndex.value == index;
+                            return InkWell(
+                              splashColor: Colors.transparent,
+                              hoverColor: Colors.transparent,
+                              onTap: () {
+                                _tabController.animateTo(index); // Updates _activeTabIndex via listener
+                              },
+                              child: Container(
+                                width: double.infinity,
+                                margin: EdgeInsets.symmetric(vertical: 5),
+                                padding: EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+                                decoration: BoxDecoration(
+                                  color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).canvasColor,
+                                  borderRadius: BorderRadius.circular(kBorderRadius),
+                                  border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      icon,
+                                      size: 20,
+                                      color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                    ),
+                                    SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        label,
+                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                                          fontSize: 13,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                          );
-                        }).toList(),
+                            );
+                          }).toList(),
+                        ),
                       ),
                     ),
                   ),
@@ -280,17 +310,23 @@ class _AcademyManagementScreenState extends State<AcademyManagementScreen> with 
                     child: TabBarView(
                       physics: NeverScrollableScrollPhysics(),
                       controller: _tabController,
-                      children: [
-                        UserManagementScreen(),
-                        DepartmentManagementScreen(),
-                        ClassroomManagementScreen(),
-                        SubjectManagementScreen(),
-                        TeachingAssignmentManagementScreen(),
-                        StudentAdmissionManagementScreen(),
-                        GraduationManagementScreen(),
-                        ScheduleManagementScreen(),
-                        LearningCenterManagementScreen(),
-                      ],
+                      children: _tabKeys.map((key) {
+                        return {
+                          'user': UserManagementScreen(),
+                          'faculty': FacultyManagementScreen(),
+                          'department': DepartmentManagementScreen(),
+                          'major': TrackMajorManagementScreen(),
+                          'study_year': StudyYearManagementScreen(),
+                          'section': SectionManagementScreen(),
+                          'classroom': ClassroomManagementScreen(),
+                          'subject': SubjectManagementScreen(),
+                          'teaching_assignment': TeachingAssignmentManagementScreen(),
+                          'student_admission': StudentAdmissionManagementScreen(),
+                          'graduation': GraduationManagementScreen(),
+                          'schedule': ScheduleManagementScreen(),
+                          'community': LearningCenterManagementScreen(),
+                        }[key]!;
+                      }).toList(),
                     ),
                   ),
                 ],

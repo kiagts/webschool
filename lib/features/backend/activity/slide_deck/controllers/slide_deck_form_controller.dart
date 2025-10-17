@@ -7,15 +7,15 @@ import 'package:openai_dart/openai_dart.dart';
 import 'package:get/get.dart';
 import 'package:pexels_client/pexels_client.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/controller/school_setting_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/slide_deck_item.dart';
 import 'package:skulhub/models/activity/slide_deck_theme.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
-import 'package:skulhub/models/learning_unit.dart';
-import 'package:skulhub/models/module.dart';
-import 'package:skulhub/models/study_program.dart';
+import 'package:skulhub/models/curriculum/learning_unit.dart';
+import 'package:skulhub/models/curriculum/module.dart';
+import 'package:skulhub/models/curriculum/study_program.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -302,7 +302,7 @@ class SlideDeckFormController extends GetxController {
   }
 
   Future<void> _initializeOpenAI() async {
-    final apiKey = Get.find<SchoolSettingController>().schoolSetting.value?.gptApiKey ?? '';
+    final apiKey = Get.find<InstitutionSettingController>().schoolSetting.value?.gptApiKey ?? '';
     if (apiKey.isNotEmpty) {
       openAIClient = OpenAIClient(apiKey: apiKey);
     }

@@ -8,7 +8,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/question/components/question_group_dialog.dart';
 import 'package:skulhub/models/question/question_model.dart';
-import 'package:skulhub/models/study_program.dart';
+import 'package:skulhub/models/curriculum/study_program.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';

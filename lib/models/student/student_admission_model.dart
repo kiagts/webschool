@@ -12,6 +12,11 @@ class StudentAdmissionModel {
   String? note;
   String? name;
   List<String>? searchIndex;
+  String? facultyId;
+  String? departmentId;
+  String? trackMajorId;
+  String? studyYearId;
+  String? sectionId;
 
   StudentAdmissionModel({
     this.id,
@@ -22,6 +27,11 @@ class StudentAdmissionModel {
     this.note,
     this.name,
     this.searchIndex,
+    this.facultyId,
+    this.departmentId,
+    this.trackMajorId,
+    this.studyYearId,
+    this.sectionId,
   });
 
   factory StudentAdmissionModel.fromFirestore(DocumentSnapshot document) {
@@ -35,6 +45,11 @@ class StudentAdmissionModel {
       note: data['note'] as String?,
       name: data['name'] as String?,
       searchIndex: (data['search_index'] as List<dynamic>?)?.cast<String>(),
+      facultyId: data['faculty_id'] as String?,
+      departmentId: data['department_id'] as String?,
+      trackMajorId: data['track_major_id'] as String?,
+      studyYearId: data['study_year_id'] as String?,
+      sectionId: data['section_id'] as String?,
     );
   }
 
@@ -48,6 +63,11 @@ class StudentAdmissionModel {
       'note': note,
       'name': name,
       'search_index': searchIndex,
+      'faculty_id': facultyId,
+      'department_id': departmentId,
+      'track_major_id': trackMajorId,
+      'study_year_id': studyYearId,
+      'section_id': sectionId,
     };
     if (exceptNull) {
       jsonMap.removeWhere((key, value) => value == null);
@@ -74,6 +94,11 @@ class StudentAdmissionModel {
     String? note,
     String? name,
     List<String>? searchIndex,
+    String? facultyId,
+    String? departmentId,
+    String? trackMajorId,
+    String? studyYearId,
+    String? sectionId,
   }) {
     return StudentAdmissionModel(
       id: id ?? this.id,
@@ -84,6 +109,11 @@ class StudentAdmissionModel {
       note: note ?? this.note,
       name: name ?? this.name,
       searchIndex: searchIndex ?? this.searchIndex,
+      facultyId: facultyId ?? this.facultyId,
+      departmentId: departmentId ?? this.departmentId,
+      trackMajorId: trackMajorId ?? this.trackMajorId,
+      studyYearId: studyYearId ?? this.studyYearId,
+      sectionId: sectionId ?? this.sectionId,
     );
   }
 }

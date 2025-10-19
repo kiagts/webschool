@@ -60,7 +60,7 @@ class StorageService {
       compressFormat: ImageCompressFormat.png,
       uiSettings: [
         AndroidUiSettings(
-          toolbarTitle: tr('crop_image').toSentenceCase(),
+          toolbarTitle: AppHelper.translate('crop_image').toSentenceCase(),
           toolbarColor: Theme.of(context).colorScheme.primary,
           toolbarWidgetColor: Colors.white,
           initAspectRatio: CropAspectRatioPreset.original,
@@ -77,7 +77,7 @@ class StorageService {
             CropAspectRatioPreset.ratio16x9,
           ],
         ),
-        IOSUiSettings(title: tr('crop_image').toSentenceCase()),
+        IOSUiSettings(title: AppHelper.translate('crop_image').toSentenceCase()),
         WebUiSettings(
           context: context,
           background: true,

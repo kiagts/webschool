@@ -140,7 +140,7 @@ class TeachingAssignmentListController extends GetxController {
     } catch (e) {
       debugPrint('Error fetching data: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, tr('error_fetching_data').toSentenceCase());
+        AppSnackbar.error(context, AppHelper.translate('error_fetching_data').toSentenceCase());
       }
       firstLoading.value = false;
       isLoading.value = false;
@@ -233,7 +233,7 @@ class TeachingAssignmentListController extends GetxController {
     } catch (e) {
       debugPrint('Error deleting teaching assignment: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, tr('error_deleting_teaching_assignment').toSentenceCase());
+        AppSnackbar.error(context, AppHelper.translate('error_deleting_teaching_assignment').toSentenceCase());
       }
       return false;
     }

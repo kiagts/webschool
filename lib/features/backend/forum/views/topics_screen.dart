@@ -147,7 +147,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                   PopupMenuItem<String>(
                     value: 'edit',
                     child: Text(
-                      tr('edit'),
+                      AppHelper.translate('edit'),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.onSurface,
                       ),
@@ -156,7 +156,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                   PopupMenuItem<String>(
                     value: 'assign_moderators',
                     child: Text(
-                      tr('assign_moderators'),
+                      AppHelper.translate('assign_moderators'),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.onSurface,
                       ),
@@ -165,7 +165,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                   PopupMenuItem<String>(
                     value: 'delete',
                     child: Text(
-                      tr('delete'),
+                      AppHelper.translate('delete'),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -309,7 +309,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
 
                             style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
                             validator: FormBuilderValidators.required(
-                              errorText: tr('required'),
+                              errorText: AppHelper.translate('required'),
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -360,7 +360,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                                 hoverColor: Theme.of(context).colorScheme.surfaceContainerHigh,
                                 borderRadius: BorderRadius.circular(4),
                                 builder: (isHovered) => Text(
-                                  tr('cancel'),
+                                  AppHelper.translate('cancel'),
                                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: isHovered ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurface, fontSize: 13),
                                 ),
                               ),
@@ -369,7 +369,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                                 onTap: () async {
                                   if (formKey.currentState?.saveAndValidate() ?? false) {
                                     if (nameController.text.trim().isEmpty) {
-                                      Get.snackbar('Error', tr('topic_name_required'));
+                                      Get.snackbar('Error', AppHelper.translate('topic_name_required'));
                                       return;
                                     }
 
@@ -410,7 +410,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                                 strokeColor: Theme.of(context).colorScheme.primary,
                                 borderRadius: BorderRadius.circular(4),
                                 builder: (isHovered) => Text(
-                                  isEdit ? tr('update') : tr('add'),
+                                  isEdit ? AppHelper.translate('update') : AppHelper.translate('add'),
                                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                     fontSize: 13,
                                     color: isHovered ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.onPrimary,
@@ -476,8 +476,8 @@ class _TopicsScreenState extends State<TopicsScreen> {
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
 
                     // decoration: InputDecoration(
-                    //   labelText: tr('search_teachers'),
-                    //   hintText: tr('search_teachers'),
+                    //   labelText: AppHelper.translate('search_teachers'),
+                    //   hintText: AppHelper.translate('search_teachers'),
                     //   hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     //     color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.6),
                     //   ),
@@ -513,7 +513,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                   Obx(() {
                     if (filteredTeachers.isEmpty) {
                       return Text(
-                        tr('no_teachers_found'),
+                        AppHelper.translate('no_teachers_found'),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           fontSize: 14,
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -556,7 +556,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
               hoverColor: Theme.of(context).colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(4),
               builder: (isHovered) => Text(
-                tr('cancel'),
+                AppHelper.translate('cancel'),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: isHovered ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurface,
                 ),
@@ -572,7 +572,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
               strokeColor: Theme.of(context).colorScheme.primary,
               borderRadius: BorderRadius.circular(4),
               builder: (isHovered) => Text(
-                tr('save'),
+                AppHelper.translate('save'),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: isHovered ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.onPrimary,
                 ),
@@ -594,7 +594,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
           ),
           backgroundColor: Theme.of(context).colorScheme.surface,
           title: Text(
-            tr('delete_topic'),
+            AppHelper.translate('delete_topic'),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -602,7 +602,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
             ),
           ),
           content: Text(
-            tr('confirm_delete_topic', args: [topic.name]),
+            AppHelper.translate('confirm_delete_topic', args: [topic.name]),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               fontSize: 14,
               color: Theme.of(context).colorScheme.onSurface,
@@ -615,7 +615,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
               hoverColor: Theme.of(context).colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(4),
               builder: (isHovered) => Text(
-                tr('cancel'),
+                AppHelper.translate('cancel'),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: isHovered ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurface,
                 ),
@@ -631,7 +631,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
               strokeColor: Theme.of(context).colorScheme.error,
               borderRadius: BorderRadius.circular(4),
               builder: (isHovered) => Text(
-                tr('delete'),
+                AppHelper.translate('delete'),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: isHovered ? Theme.of(context).colorScheme.onErrorContainer : Theme.of(context).colorScheme.onError,
                 ),

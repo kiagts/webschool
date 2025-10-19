@@ -39,7 +39,7 @@ class StudyYearListController extends GetxController {
       if (institutionId == null) {
         debugPrint('No institutionId available');
         if (context.mounted) {
-          AppSnackbar.error(context, tr('no_institution_selected').toSentenceCase());
+          AppSnackbar.error(context, AppHelper.translate('no_institution_selected').toSentenceCase());
         }
         return;
       }
@@ -54,7 +54,7 @@ class StudyYearListController extends GetxController {
     } catch (e) {
       debugPrint('Error fetching data: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, tr('error_fetching_data').toSentenceCase());
+        AppSnackbar.error(context, AppHelper.translate('error_fetching_data').toSentenceCase());
       }
     } finally {
       firstLoading.value = false;

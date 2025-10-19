@@ -152,15 +152,36 @@ class StudentAdmissionFormController extends GetxController {
 
   Future<void> refreshData() async {
     final currentYear = setting.schoolSetting.value?.runningYear ?? fiEqualSafety;
-    final admittedStudentIds = allAdmissions.where((admission) => admission.runningYear == currentYear).map((admission) => admission.userId).toSet();
+    final supportsDualPaths = setting.schoolSetting.value?.supportsDualPaths ?? false;
+    final newLearningMode = selectedTrackMajor.value?.learningMode ?? 'inPerson';
+    final newTrackMajorId = selectedTrackMajor.value?.id;
+    final newClassroomId = selectedClassroom.value?.id;
 
     final searchText = searchController.text.toLowerCase();
     availableStudents.assignAll(
       students.where((student) {
         final matchesSearch = student.name?.toLowerCase().contains(searchText) ?? false;
-        final notAdmitted = !admittedStudentIds.contains(student.id);
         final notSelected = !selectedStudents.contains(student);
-        return matchesSearch && notAdmitted && notSelected;
+        if (!matchesSearch || !notSelected) return false;
+
+        final existingAdmissions = allAdmissions.where((a) => a.userId == student.id && a.runningYear == currentYear).toList();
+        final hasAdmission = existingAdmissions.isNotEmpty;
+
+        // Check for duplicate track major
+        if (newTrackMajorId != null && existingAdmissions.any((a) => a.trackMajorId == newTrackMajorId)) return false;
+
+        // Check for duplicate classroom
+        if (newClassroomId != null && existingAdmissions.any((a) => a.classroomId == newClassroomId)) return false;
+
+        if (!hasAdmission) return true;
+
+        if (!supportsDualPaths) return false;
+
+        if (existingAdmissions.length >= 2) return false;
+
+        // Check if adding the new learning mode would result in duplicate inPerson or remote
+        final existingModes = existingAdmissions.map((a) => a.learningMode ?? 'inPerson').toSet();
+        return !existingModes.contains(newLearningMode);
       }).toList(),
     );
   }
@@ -209,33 +230,70 @@ class StudentAdmissionFormController extends GetxController {
       isSaving.value = true;
 
       final currentYear = setting.schoolSetting.value?.runningYear ?? fiEqualSafety;
-      final List<StudentAdmissionModel> newAdmissions = selectedStudents.map((student) {
-        return StudentAdmissionModel(
-          id: dbRefs.studentAdmissionRef.doc().id,
-          userId: student.id,
-          classroomId: selectedClassroom.value!.id,
-          runningYear: currentYear,
-          name: student.name,
-          searchIndex: AppHelper.searchIndexGenerator(student.name ?? ''),
-          admissionStatus: StudentAdmissionModel.studentAdmissionStatusString(StudentAdmissionStatus.active),
-          facultyId: setting.schoolSetting.value?.type == 'university' ? selectedFaculty.value?.id : null,
-          departmentId: setting.schoolSetting.value?.type == 'university' ? selectedDepartment.value?.id : null,
-          trackMajorId: selectedTrackMajor.value?.id,
-          studyYearId: selectedStudyYear.value?.id,
-          sectionId: selectedSection.value?.id,
+      final supportsDualPaths = setting.schoolSetting.value?.supportsDualPaths ?? false;
+      final String newLearningMode = selectedTrackMajor.value!.learningMode ?? 'inPerson';
+      final String? newTrackMajorId = selectedTrackMajor.value?.id;
+      final String? newClassroomId = selectedClassroom.value?.id;
+
+      final List<StudentAdmissionModel> newAdmissions = [];
+      final List<String> errorMessages = [];
+
+      for (var student in selectedStudents) {
+        final existingAdmissions = allAdmissions.where((a) => a.userId == student.id && a.runningYear == currentYear).toList();
+
+        // Check for duplicate track major
+        if (newTrackMajorId != null && existingAdmissions.any((a) => a.trackMajorId == newTrackMajorId)) {
+          errorMessages.add('${student.name} is already admitted under the same track major.');
+          continue;
+        }
+
+        // Check for duplicate classroom
+        if (newClassroomId != null && existingAdmissions.any((a) => a.classroomId == newClassroomId)) {
+          errorMessages.add('${student.name} is already admitted in the same classroom.');
+          continue;
+        }
+
+        if (!supportsDualPaths) {
+          if (existingAdmissions.isNotEmpty) {
+            errorMessages.add('${student.name} is already admitted for this year.');
+            continue;
+          }
+        } else {
+          if (existingAdmissions.length >= 2) {
+            errorMessages.add('${student.name} has reached the maximum of two admissions for this year.');
+            continue;
+          }
+          if (existingAdmissions.isNotEmpty) {
+            final existingModes = existingAdmissions.map((a) => a.learningMode ?? 'inPerson').toSet();
+            if (existingModes.contains(newLearningMode)) {
+              errorMessages.add('${student.name} is already admitted in the $newLearningMode mode.');
+              continue;
+            }
+          }
+        }
+
+        newAdmissions.add(
+          StudentAdmissionModel(
+            id: dbRefs.studentAdmissionRef.doc().id,
+            userId: student.id,
+            classroomId: selectedClassroom.value!.id,
+            runningYear: currentYear,
+            name: student.name,
+            searchIndex: AppHelper.searchIndexGenerator(student.name ?? ''),
+            admissionStatus: StudentAdmissionModel.studentAdmissionStatusString(StudentAdmissionStatus.active),
+            facultyId: setting.schoolSetting.value?.type == 'university' ? selectedFaculty.value?.id : null,
+            departmentId: setting.schoolSetting.value?.type == 'university' ? selectedDepartment.value?.id : null,
+            trackMajorId: selectedTrackMajor.value?.id,
+            studyYearId: selectedStudyYear.value?.id,
+            sectionId: selectedSection.value?.id,
+            learningMode: newLearningMode,
+          ),
         );
-      }).toList();
+      }
 
-      final duplicateStudents = newAdmissions
-          .where((newAdmission) {
-            return allAdmissions.any((existing) => existing.userId == newAdmission.userId && existing.runningYear == newAdmission.runningYear);
-          })
-          .map((admission) => admission.userId)
-          .toSet();
-
-      if (duplicateStudents.isNotEmpty) {
+      if (errorMessages.isNotEmpty) {
         if (context.mounted) {
-          AppSnackbar.error(context, AppHelper.translate('duplicate_admission_error').toSentenceCase());
+          AppSnackbar.error(context, errorMessages.join('\n').toSentenceCase());
         }
         return false;
       }

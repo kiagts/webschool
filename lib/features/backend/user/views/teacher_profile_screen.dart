@@ -57,15 +57,15 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
   Widget info() => Wrap(
     runSpacing: 15,
     children: [
-      itemInfo(field: tr('name'), description: widget.userData.name ?? ''),
-      itemInfo(field: tr('registration_id'), description: widget.userData.regId ?? ''),
-      itemInfo(field: tr('gender'), description: widget.userData.gender ?? ''),
+      itemInfo(field: AppHelper.translate('name'), description: widget.userData.name ?? ''),
+      itemInfo(field: AppHelper.translate('registration_id'), description: widget.userData.regId ?? ''),
+      itemInfo(field: AppHelper.translate('gender'), description: widget.userData.gender ?? ''),
       itemInfo(
-        field: tr('birthdate'),
+        field: AppHelper.translate('birthdate'),
         description: AppHelper.dateFormat(timestamp: widget.userData.birthdate, format: 'dd MMMM yyyy'),
       ),
-      itemInfo(field: tr('phone'), description: widget.userData.phone ?? ''),
-      itemInfo(field: tr('address'), description: widget.userData.address ?? ''),
+      itemInfo(field: AppHelper.translate('phone'), description: widget.userData.phone ?? ''),
+      itemInfo(field: AppHelper.translate('address'), description: widget.userData.address ?? ''),
     ],
   );
 

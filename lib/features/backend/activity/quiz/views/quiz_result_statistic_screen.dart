@@ -193,10 +193,10 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(tr('answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
+          Text(AppHelper.translate('answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
           Text((question.crosswordAnswers ?? []).join(', '), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
-          Text(tr('student_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
+          Text(AppHelper.translate('student_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
           Wrap(
             children: (answer?.crosswordAnswer ?? []).map((e) {
               return Text(
@@ -220,10 +220,10 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(tr('possible_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
+          Text(AppHelper.translate('possible_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
           Text((question.subjectivePossibleAnswers ?? []).join(', '), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w400)),
           const SizedBox(height: 10),
-          Text(tr('student_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w400)),
+          Text(AppHelper.translate('student_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w400)),
           Text(answer?.subjectiveAnswer ?? '', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w400)),
           Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -283,12 +283,12 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
   String getResultStatus(QuizResultModel result) {
     if (result.status == QuizResultStatus.finish) {
       if (result.isValidated ?? false) {
-        return result.passingStatus == QuizResultPassingStatus.passed ? tr('passed').toSentenceCase() : tr('failed').toSentenceCase();
+        return result.passingStatus == QuizResultPassingStatus.passed ? AppHelper.translate('passed').toSentenceCase() : AppHelper.translate('failed').toSentenceCase();
       } else {
-        return tr('need_validation').toTitleCase();
+        return AppHelper.translate('need_validation').toTitleCase();
       }
     } else {
-      return result.status == QuizResultStatus.progress ? tr('on_progress').toSentenceCase() : tr('pending').toSentenceCase();
+      return result.status == QuizResultStatus.progress ? AppHelper.translate('on_progress').toSentenceCase() : AppHelper.translate('pending').toSentenceCase();
     }
   }
 

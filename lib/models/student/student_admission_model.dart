@@ -17,6 +17,7 @@ class StudentAdmissionModel {
   String? trackMajorId;
   String? studyYearId;
   String? sectionId;
+  String? learningMode;
 
   StudentAdmissionModel({
     this.id,
@@ -32,6 +33,7 @@ class StudentAdmissionModel {
     this.trackMajorId,
     this.studyYearId,
     this.sectionId,
+    this.learningMode,
   });
 
   factory StudentAdmissionModel.fromFirestore(DocumentSnapshot document) {
@@ -50,6 +52,7 @@ class StudentAdmissionModel {
       trackMajorId: data['track_major_id'] as String?,
       studyYearId: data['study_year_id'] as String?,
       sectionId: data['section_id'] as String?,
+      learningMode: data['learning_mode'] as String?,
     );
   }
 
@@ -68,6 +71,7 @@ class StudentAdmissionModel {
       'track_major_id': trackMajorId,
       'study_year_id': studyYearId,
       'section_id': sectionId,
+      'learning_mode': learningMode,
     };
     if (exceptNull) {
       jsonMap.removeWhere((key, value) => value == null);
@@ -99,6 +103,7 @@ class StudentAdmissionModel {
     String? trackMajorId,
     String? studyYearId,
     String? sectionId,
+    String? learningMode,
   }) {
     return StudentAdmissionModel(
       id: id ?? this.id,
@@ -114,6 +119,7 @@ class StudentAdmissionModel {
       trackMajorId: trackMajorId ?? this.trackMajorId,
       studyYearId: studyYearId ?? this.studyYearId,
       sectionId: sectionId ?? this.sectionId,
+      learningMode: learningMode ?? this.learningMode,
     );
   }
 }

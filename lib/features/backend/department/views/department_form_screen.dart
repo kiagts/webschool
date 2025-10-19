@@ -47,7 +47,7 @@ class _DepartmentFormScreenState extends State<DepartmentFormScreen> {
       () => Scaffold(
         appBar: AppBar(
           title: Text(
-            tr('department_form').toTitleCase(),
+            AppHelper.translate('department_form').toTitleCase(),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
@@ -77,8 +77,8 @@ class _DepartmentFormScreenState extends State<DepartmentFormScreen> {
                               controller: controller.nameController,
                               decoration: AppDecoration.customInputDecoration(
                                 context,
-                                //labelText: '${tr('department_name').toTitleCase()}*',
-                                hintText: tr('department_name').toTitleCase(),
+                                //labelText: '${AppHelper.translate('department_name').toTitleCase()}*',
+                                hintText: AppHelper.translate('department_name').toTitleCase(),
                                 prefixIcon: Icon(
                                   Remix.building_2_line,
                                   color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
@@ -86,7 +86,7 @@ class _DepartmentFormScreenState extends State<DepartmentFormScreen> {
                               ),
                               style: AppDecoration.inputTextStyle(context),
                               validator: FormBuilderValidators.compose([
-                                FormBuilderValidators.required(errorText: tr('required')),
+                                FormBuilderValidators.required(errorText: AppHelper.translate('required')),
                               ]),
                             ),
                           ),
@@ -177,7 +177,7 @@ class _DepartmentFormScreenState extends State<DepartmentFormScreen> {
                           ),
                           SizedBox(width: 5),
                           Text(
-                            tr('save').toTitleCase(),
+                            AppHelper.translate('save').toTitleCase(),
                             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,

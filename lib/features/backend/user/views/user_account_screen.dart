@@ -49,7 +49,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
         appBar: AppBar(
           leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Remix.arrow_left_s_line)),
           title: Text(
-            tr('user_account').toTitleCase(),
+            AppHelper.translate('user_account').toTitleCase(),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
@@ -67,13 +67,13 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                   controller: userFormController.nameController,
                   decoration: AppDecoration.customInputDecoration(
                     context,
-                    labelText: '${tr('name').toTitleCase()}*',
-                    hintText: tr('name').toTitleCase(),
+                    labelText: '${AppHelper.translate('name').toTitleCase()}*',
+                    hintText: AppHelper.translate('name').toTitleCase(),
                     prefixIcon: const Icon(Remix.user_line, color: Colors.grey),
                   ),
                   style: AppDecoration.inputTextStyle(context),
                   validator: FormBuilderValidators.compose([
-                    FormBuilderValidators.required(errorText: tr('required')),
+                    FormBuilderValidators.required(errorText: AppHelper.translate('required')),
                   ]),
                 ),
                 _gender(),
@@ -84,14 +84,14 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                   controller: userFormController.emailController,
                   decoration: AppDecoration.customInputDecoration(
                     context,
-                    labelText: '${tr('email').toTitleCase()}*',
-                    hintText: tr('email').toTitleCase(),
+                    labelText: '${AppHelper.translate('email').toTitleCase()}*',
+                    hintText: AppHelper.translate('email').toTitleCase(),
                     prefixIcon: const Icon(Remix.mail_line, color: Colors.grey),
                   ),
                   style: AppDecoration.inputTextStyle(context),
                   validator: FormBuilderValidators.compose([
-                    FormBuilderValidators.required(errorText: tr('required')),
-                    FormBuilderValidators.email(errorText: tr('enter_valid_email_address').toSentenceCase()),
+                    FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                    FormBuilderValidators.email(errorText: AppHelper.translate('enter_valid_email_address').toSentenceCase()),
                   ]),
                 ),
                 FormBuilderTextField(
@@ -99,7 +99,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                   controller: userFormController.phoneController,
                   decoration: AppDecoration.customInputDecoration(
                     context,
-                    hintText: tr('phone').toTitleCase(),
+                    hintText: AppHelper.translate('phone').toTitleCase(),
                     prefixIcon: const Icon(Remix.phone_line, color: Colors.grey),
                   ),
                   style: AppDecoration.inputTextStyle(context),
@@ -109,7 +109,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                   controller: userFormController.addressController,
                   decoration: AppDecoration.customInputDecoration(
                     context,
-                    hintText: tr('address').toTitleCase(),
+                    hintText: AppHelper.translate('address').toTitleCase(),
                     prefixIcon: const Icon(Remix.map_pin_2_line, color: Colors.grey),
                   ),
                   style: AppDecoration.inputTextStyle(context),
@@ -119,19 +119,19 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                   controller: userFormController.descriptionController,
                   decoration: AppDecoration.customInputDecoration(
                     context,
-                    hintText: tr('description').toTitleCase(),
+                    hintText: AppHelper.translate('description').toTitleCase(),
                   ),
                   style: AppDecoration.inputTextStyle(context),
                   maxLines: 5,
                 ),
                 Text(
-                  '* ${tr('is_required')}',
+                  '* ${AppHelper.translate('is_required')}',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold, fontStyle: FontStyle.italic),
                 ),
                 DynamicButton(
                   onTap: () => userFormController.save(context: context),
                   builder: (isHovered) => Text(
-                    tr('save').toTitleCase(),
+                    AppHelper.translate('save').toTitleCase(),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
@@ -183,7 +183,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
-        tr('gender').toTitleCase(),
+        AppHelper.translate('gender').toTitleCase(),
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
       ),
       Row(
@@ -200,14 +200,14 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
               FormBuilderFieldOption(
                 value: 'male',
                 child: Text(
-                  tr('male').toTitleCase(),
+                  AppHelper.translate('male').toTitleCase(),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
                 ),
               ),
               FormBuilderFieldOption(
                 value: 'female',
                 child: Text(
-                  tr('female').toTitleCase(),
+                  AppHelper.translate('female').toTitleCase(),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
                 ),
               ),
@@ -241,7 +241,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
-        tr('birthdate').toTitleCase(),
+        AppHelper.translate('birthdate').toTitleCase(),
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
       ),
       const SizedBox(height: 5),
@@ -266,7 +266,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
               const SizedBox(width: 15),
               if (userFormController.birthdate.value == null) ...[
                 Text(
-                  tr('select_birthdate').toSentenceCase(),
+                  AppHelper.translate('select_birthdate').toSentenceCase(),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.grey),
                 ),
               ] else ...[

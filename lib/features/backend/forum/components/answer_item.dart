@@ -77,9 +77,9 @@ class _AnswerItemState extends State<AnswerItem> {
             (context, animation) => _buildCommentItem(commentController.comments[index], index, animation),
             duration: const Duration(milliseconds: 300),
           );
-          if (mounted) AppSnackbar.success(context, tr('comment_deleted'));
+          if (mounted) AppSnackbar.success(context, AppHelper.translate('comment_deleted'));
         } catch (e) {
-          if (mounted) AppSnackbar.error(context, tr('failed_to_delete_comment'));
+          if (mounted) AppSnackbar.error(context, AppHelper.translate('failed_to_delete_comment'));
         }
         if (mounted) Navigator.pop(context);
       },

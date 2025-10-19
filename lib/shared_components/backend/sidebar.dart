@@ -88,10 +88,10 @@ class Sidebar extends StatelessWidget {
               ],
 
               const SizedBox(height: kSpacing * 2),
-              UpgradePremiumCard(
-                backgroundColor: Theme.of(context).canvasColor.withOpacity(.4),
-                onPressed: () {},
-              ),
+              // UpgradePremiumCard(
+              //   backgroundColor: Theme.of(context).canvasColor.withOpacity(.4),
+              //   onPressed: () {},
+              // ),
             ],
           ),
         ),

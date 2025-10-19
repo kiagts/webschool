@@ -49,7 +49,7 @@ class _PostItemWidgetState extends State<PostItemWidget> {
         children: [
           ListTile(
             leading: Icon(Remix.reply_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
-            title: Text(tr('reply'), style: Theme.of(context).textTheme.bodyMedium),
+            title: Text(AppHelper.translate('reply'), style: Theme.of(context).textTheme.bodyMedium),
             onTap: () {
               debugPrint('Reply pressed for post: ${widget.post.id}');
               widget.controller.replyTo.value = widget.post.id;
@@ -61,7 +61,7 @@ class _PostItemWidgetState extends State<PostItemWidget> {
           if (widget.controller.isTutor || widget.post.senderId == widget.controller.userId)
             ListTile(
               leading: Icon(Remix.edit_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
-              title: Text(tr('edit'), style: Theme.of(context).textTheme.bodyMedium),
+              title: Text(AppHelper.translate('edit'), style: Theme.of(context).textTheme.bodyMedium),
               onTap: () {
                 debugPrint('Edit pressed for post: ${widget.post.id}');
                 widget.controller.handleEditPost(widget.post);
@@ -73,7 +73,7 @@ class _PostItemWidgetState extends State<PostItemWidget> {
           if (widget.controller.isTutor || widget.post.senderId == widget.controller.userId)
             ListTile(
               leading: Icon(Remix.delete_bin_line, color: Colors.red),
-              title: Text(tr('delete'), style: Theme.of(context).textTheme.bodyMedium),
+              title: Text(AppHelper.translate('delete'), style: Theme.of(context).textTheme.bodyMedium),
               onTap: () {
                 debugPrint('Delete pressed for post: ${widget.post.id}');
                 widget.showDeleteConfirmationDialog(context, widget.post.id!);
@@ -199,7 +199,7 @@ class _PostItemWidgetState extends State<PostItemWidget> {
                                 _menuController.hideMenu();
                                 widget.controller.setActivePost(null);
                               },
-                              tooltip: tr('reply'),
+                              tooltip: AppHelper.translate('reply'),
                             ),
                             CustomPopupMenu(
                               controller: _menuController,
@@ -211,7 +211,7 @@ class _PostItemWidgetState extends State<PostItemWidget> {
                                 onPressed: () {
                                   _menuController.showMenu();
                                 },
-                                tooltip: tr('more'),
+                                tooltip: AppHelper.translate('more'),
                               ),
                             ),
                           ],

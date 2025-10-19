@@ -83,7 +83,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
           backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: Text(
-            tr('filter_by_subject').toTitleCase(),
+            AppHelper.translate('filter_by_subject').toTitleCase(),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
           ),
           contentPadding: const EdgeInsets.all(16),
@@ -95,7 +95,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
               child: Text(
-                tr('close').toSentenceCase(),
+                AppHelper.translate('close').toSentenceCase(),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
               ),
             ),
@@ -113,7 +113,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
           backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: Text(
-            tr('filter_by_date_range').toTitleCase(),
+            AppHelper.translate('filter_by_date_range').toTitleCase(),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
           ),
           contentPadding: const EdgeInsets.all(16),
@@ -125,7 +125,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
               child: Text(
-                tr('close').toSentenceCase(),
+                AppHelper.translate('close').toSentenceCase(),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
               ),
             ),
@@ -171,18 +171,18 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
         items: [
           _buildMenuItem(
             icon: Remix.refresh_fill,
-            label: tr('refresh'),
+            label: AppHelper.translate('refresh'),
             onTap: () => controller.refreshData(),
           ),
           _buildMenuItem(
             icon: Remix.draft_fill,
-            label: tr('filter_by_subject'),
+            label: AppHelper.translate('filter_by_subject'),
             iconColor: controller.selectedSubject.value != null ? Theme.of(context).colorScheme.primary : null,
             onTap: _showSubjectFilterDialog,
           ),
           _buildMenuItem(
             icon: Remix.calendar_2_fill,
-            label: tr('filter_by_date_range'),
+            label: AppHelper.translate('filter_by_date_range'),
             iconColor: controller.startDate.value != null && controller.endDate.value != null ? Theme.of(context).colorScheme.primary : null,
             onTap: _showDateRangeFilterDialog,
           ),
@@ -206,7 +206,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
               child: FadeIn(
                 duration: const Duration(milliseconds: 500),
                 child: Text(
-                  tr('no_attendance_records').toSentenceCase(),
+                  AppHelper.translate('no_attendance_records').toSentenceCase(),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                 ),
               ),
@@ -246,15 +246,15 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
 
   Widget _buildFilterInfo() {
     return Obx(() {
-      final subject = controller.selectedSubject.value?.name ?? tr('all_subjects');
+      final subject = controller.selectedSubject.value?.name ?? AppHelper.translate('all_subjects');
       final dateRange = (controller.startDate.value != null && controller.endDate.value != null)
           ? '${AppHelper.dateFormat(timestamp: Timestamp.fromDate(controller.startDate.value!), format: 'dd MMM yyyy')} - '
                 '${AppHelper.dateFormat(timestamp: Timestamp.fromDate(controller.endDate.value!), format: 'dd MMM yyyy')}'
-          : tr('all_dates');
+          : AppHelper.translate('all_dates');
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Text(
-          '${tr('showing_attendance_for')}: $subject, $dateRange',
+          '${AppHelper.translate('showing_attendance_for')}: $subject, $dateRange',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
         ),
       );
@@ -279,7 +279,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
             builder: (dialogContext) => AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
               title: Text(
-                tr(status).toSentenceCase(),
+                AppHelper.translate(status).toSentenceCase(),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 18, color: color),
               ),
               content: SingleChildScrollView(
@@ -299,7 +299,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  child: Text(tr('close'), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
+                  child: Text(AppHelper.translate('close'), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
                 ),
               ],
             ),
@@ -315,7 +315,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
                 borderRadius: BorderRadius.only(bottomRight: Radius.circular(10)),
               ),
               child: Text(
-                tr(status).toSentenceCase(),
+                AppHelper.translate(status).toSentenceCase(),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white),
               ),
             ),
@@ -413,7 +413,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
                 }
               : null,
           child: Text(
-            tr('prev'),
+            AppHelper.translate('prev'),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               fontSize: 14,
               color: controller.currentPage.value > 1 ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
@@ -432,7 +432,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
                 }
               : null,
           child: Text(
-            tr('next'),
+            AppHelper.translate('next'),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               fontSize: 14,
               color: controller.currentPage.value < controller.totalPages.value ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
@@ -444,7 +444,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
           Row(
             children: [
               Text(
-                tr('per_page'),
+                AppHelper.translate('per_page'),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
               ),
               const SizedBox(width: 8),
@@ -648,7 +648,7 @@ class _SubjectFilterDialogState extends State<SubjectFilterDialog> {
                 if (index == 0) {
                   return ListTile(
                     title: Text(
-                      tr('all_subjects').toSentenceCase(),
+                      AppHelper.translate('all_subjects').toSentenceCase(),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16),
                     ),
                     tileColor: widget.controller.selectedSubject.value == null ? Theme.of(context).colorScheme.primary.withOpacity(0.1) : null,
@@ -662,7 +662,7 @@ class _SubjectFilterDialogState extends State<SubjectFilterDialog> {
                 final subject = _filteredSubjects[index - 1];
                 return ListTile(
                   title: Text(
-                    subject.name ?? tr('unknown'),
+                    subject.name ?? AppHelper.translate('unknown'),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16),
                   ),
                   tileColor: widget.controller.selectedSubject.value?.id == subject.id ? Theme.of(context).colorScheme.primary.withOpacity(0.1) : null,
@@ -737,7 +737,7 @@ class _DateRangeFilterDialogState extends State<DateRangeFilterDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            tr('select_date_range').toSentenceCase(),
+            AppHelper.translate('select_date_range').toSentenceCase(),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16),
           ),
           const SizedBox(height: 16),
@@ -747,7 +747,7 @@ class _DateRangeFilterDialogState extends State<DateRangeFilterDialog> {
                 child: TextButton(
                   onPressed: () => _selectDateRange(context),
                   child: Text(
-                    _startDate == null ? tr('select_start_date') : AppHelper.dateFormat(timestamp: Timestamp.fromDate(_startDate!), format: 'dd MMM yyyy'),
+                    _startDate == null ? AppHelper.translate('select_start_date') : AppHelper.dateFormat(timestamp: Timestamp.fromDate(_startDate!), format: 'dd MMM yyyy'),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
                   ),
                 ),
@@ -757,7 +757,7 @@ class _DateRangeFilterDialogState extends State<DateRangeFilterDialog> {
                 child: TextButton(
                   onPressed: () => _selectDateRange(context),
                   child: Text(
-                    _endDate == null ? tr('select_end_date') : AppHelper.dateFormat(timestamp: Timestamp.fromDate(_endDate!), format: 'dd MMM yyyy'),
+                    _endDate == null ? AppHelper.translate('select_end_date') : AppHelper.dateFormat(timestamp: Timestamp.fromDate(_endDate!), format: 'dd MMM yyyy'),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
                   ),
                 ),
@@ -774,7 +774,7 @@ class _DateRangeFilterDialogState extends State<DateRangeFilterDialog> {
                   Navigator.pop(context);
                 },
                 child: Text(
-                  tr('clear'),
+                  AppHelper.translate('clear'),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
                 ),
               ),
@@ -793,7 +793,7 @@ class _DateRangeFilterDialogState extends State<DateRangeFilterDialog> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                 ),
                 child: Text(
-                  tr('apply'),
+                  AppHelper.translate('apply'),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, color: Colors.white),
                 ),
               ),

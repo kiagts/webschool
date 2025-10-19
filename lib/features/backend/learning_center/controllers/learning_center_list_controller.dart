@@ -77,7 +77,7 @@ class LearningCenterListController extends GetxController {
     } catch (e) {
       debugPrint('Error fetching data: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, tr('error_fetching_data').toSentenceCase());
+        AppSnackbar.error(context, AppHelper.translate('error_fetching_data').toSentenceCase());
       }
     } finally {
       firstLoading.value = false;

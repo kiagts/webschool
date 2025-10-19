@@ -1,10 +1,10 @@
 import 'package:carousel_slider/carousel_slider.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/noticeboard/noticeboard_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'dashboard_utils.dart';
 
 // AnnouncementTilePage Widget
@@ -82,7 +82,7 @@ class AnnouncementTileController extends GetxController {
       final snapshot = await dbRefs.noticeboardRef.orderBy('created_at', descending: true).get();
       announcements.assignAll(snapshot.docs.map((doc) => NoticeBoardModel.fromFirestore(doc)).toList());
     } catch (e) {
-      errorMessage.value = tr('error_load_data');
+      errorMessage.value = AppHelper.translate('error_load_data');
       debugPrint('Error fetching announcements: $e');
     } finally {
       isLoading.value = false;

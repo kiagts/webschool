@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:image_picker/image_picker.dart';
@@ -295,7 +294,7 @@ class SlideDeckFormController extends GetxController {
       }
       isThemesLoaded.value = true;
     } catch (e) {
-      result.value = tr('error_loading_themes', namedArgs: {'error': e.toString()});
+      result.value = AppHelper.translate('error_loading_themes');
       debugPrint('Error loading slide themes: $e');
       isThemesLoaded.value = true;
     }
@@ -549,7 +548,7 @@ class SlideDeckFormController extends GetxController {
     final localContext = context;
 
     if (topicController.text.trim().isEmpty) {
-      result.value = tr('please_provide_topic');
+      result.value = AppHelper.translate('please_provide_topic');
       if (localContext.mounted) {
         ScaffoldMessenger.of(localContext).showSnackBar(SnackBar(content: Text(result.value)));
       }
@@ -557,7 +556,7 @@ class SlideDeckFormController extends GetxController {
     }
 
     if (selectedModule.value == null || selectedLearningUnit.value == null) {
-      result.value = tr('module_and_learning_unit_must_not_be_empty').toSentenceCase();
+      result.value = AppHelper.translate('module_and_learning_unit_must_not_be_empty').toSentenceCase();
       if (localContext.mounted) {
         ScaffoldMessenger.of(localContext).showSnackBar(SnackBar(content: Text(result.value)));
       }

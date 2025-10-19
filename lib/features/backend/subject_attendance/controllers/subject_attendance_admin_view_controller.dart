@@ -355,10 +355,10 @@ class SubjectAttendanceAdminViewController extends GetxController {
         index.value = listData.isNotEmpty ? listData.length - 1 : 0;
       }
       await checkSelectedAttendanceSlot();
-      AppSnackbar.success(context, tr('attendance_deleted').toSentenceCase());
+      AppSnackbar.success(context, AppHelper.translate('attendance_deleted').toSentenceCase());
     } catch (e) {
       debugPrint('Error deleting attendance: $e');
-      AppSnackbar.error(context, tr('error_deleting_attendance').toSentenceCase());
+      AppSnackbar.error(context, AppHelper.translate('error_deleting_attendance').toSentenceCase());
     } finally {
       isLoading.value = false;
     }

@@ -96,10 +96,10 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
   Future<void> _showDeleteConfirmationDialog(BuildContext context, String postId) async {
     return AppDialog.show(
       context: context,
-      title: tr('confirm_delete'),
-      content: tr('are_you_sure'),
-      confirmText: tr('delete'),
-      cancelText: tr('cancel'),
+      title: AppHelper.translate('confirm_delete'),
+      content: AppHelper.translate('are_you_sure'),
+      confirmText: AppHelper.translate('delete'),
+      cancelText: AppHelper.translate('cancel'),
       onConfirm: () async {
         await Get.find<FirestoreReferences>().learningCentersRef.doc(_controller.learningCenterId).collection('posts').doc(postId).delete();
       },
@@ -172,8 +172,8 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
             children: [
               Text(post.contentData!.title, style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w600, fontSize: 14)),
               if (post.contentData!.startDate != null && post.contentData!.dueDate != null) ...[
-                Text('${tr('start_at')}: ${DateFormat('dd/MM/yyyy HH:mm a').format(post.contentData!.startDate!.toDate())}', style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
-                Text('${tr('end_at')}: ${DateFormat('dd/MM/yyyy HH:mm a').format(post.contentData!.dueDate!.toDate())}', style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                Text('${AppHelper.translate('start_at')}: ${DateFormat('dd/MM/yyyy HH:mm a').format(post.contentData!.startDate!.toDate())}', style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                Text('${AppHelper.translate('end_at')}: ${DateFormat('dd/MM/yyyy HH:mm a').format(post.contentData!.dueDate!.toDate())}', style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
               ],
               Padding(
                 padding: const EdgeInsets.only(top: 8.0),
@@ -182,7 +182,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
                     child: PostQuizDetailScreen(post: post, isTutor: _controller.isTutor || _controller.userRole == 'admin', controller: _controller),
                   ),
                   style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
-                  child: Text(_controller.isTutor || _controller.userRole == 'admin' ? tr('manage_quiz').toTitleCase() : tr('take_quiz').toTitleCase()),
+                  child: Text(_controller.isTutor || _controller.userRole == 'admin' ? AppHelper.translate('manage_quiz').toTitleCase() : AppHelper.translate('take_quiz').toTitleCase()),
                 ),
               ),
             ],
@@ -192,17 +192,17 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(post.contentData!.title, style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
-              Text('${tr('type')}: ${post.contentData!.contentType?.toUpperCase() ?? 'UNKNOWN'}', style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+              Text('${AppHelper.translate('type')}: ${post.contentData!.contentType?.toUpperCase() ?? 'UNKNOWN'}', style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
               ElevatedButton(
                 onPressed: () async {
                   if (post.contentData!.url != null && await canLaunchUrl(Uri.parse(post.contentData!.url!))) {
                     await launchUrl(Uri.parse(post.contentData!.url!), mode: LaunchMode.externalApplication);
                   } else if (context.mounted) {
-                    AppSnackbar.error(context, tr('failed_to_open_material'));
+                    AppSnackbar.error(context, AppHelper.translate('failed_to_open_material'));
                   }
                 },
                 style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
-                child: Text(tr('view').toTitleCase()),
+                child: Text(AppHelper.translate('view').toTitleCase()),
               ),
             ],
           )
@@ -271,14 +271,14 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
                       Row(
                         children: [
                           Text(
-                            '${tr('replying_to')} ${author?.name ?? ''}',
+                            '${AppHelper.translate('replying_to')} ${author?.name ?? ''}',
                             style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8), fontSize: 13),
                           ),
                           SizedBox(width: 8),
                           TextButton(
                             onPressed: () => _controller.replyTo.value = null,
                             child: Text(
-                              tr('cancel'),
+                              AppHelper.translate('cancel'),
                               style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.primary, fontSize: 13, fontWeight: FontWeight.w600),
                             ),
                           ),
@@ -344,7 +344,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
               SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  _controller.learningCenter.value?.name ?? tr('learning_center'),
+                  _controller.learningCenter.value?.name ?? AppHelper.translate('learning_center'),
                   style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -417,7 +417,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
               ? LoadingAnimationWidget()
               : _controller.learningCenter.value == null
               ? Center(
-                  child: Text(tr('learning_center_not_found'), style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                  child: Text(AppHelper.translate('learning_center_not_found'), style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
                 )
               : Column(
                   children: [

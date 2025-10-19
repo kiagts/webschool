@@ -1,7 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 const kBorderRadius = 15.0;
-const kSpacing = 10.0;
+const kSpacing = 12.0;
 const desktopContentPadding = 220.0;
 
 const maxReadingMaterialSize = 5 * 1024 * 1024;

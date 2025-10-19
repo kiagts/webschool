@@ -53,7 +53,7 @@ class LearningCenterSettingsController extends GetxController {
       final user = await UserService.getUserByEmail(email);
       if (user == null) {
         if (context.mounted) {
-          AppSnackbar.error(context, tr('user_not_found'));
+          AppSnackbar.error(context, AppHelper.translate('user_not_found'));
         }
         return;
       }
@@ -61,18 +61,18 @@ class LearningCenterSettingsController extends GetxController {
       final docSnapshot = await dbRefs.learningCenterAdmissionRef.doc(docId).get();
       if (docSnapshot.exists) {
         if (context.mounted) {
-          AppSnackbar.info(context, tr('already_joined_learning_center'));
+          AppSnackbar.info(context, AppHelper.translate('already_joined_learning_center'));
         }
         return;
       }
       await LearningCenterHelper.joinLearningCenter(learningCenter.id!, user.id!);
       members.add(user);
       if (context.mounted) {
-        AppSnackbar.success(context, tr('invite_sent_successfully'));
+        AppSnackbar.success(context, AppHelper.translate('invite_sent_successfully'));
       }
     } catch (e) {
       if (context.mounted) {
-        AppSnackbar.error(context, tr('failed_to_invite'));
+        AppSnackbar.error(context, AppHelper.translate('failed_to_invite'));
       }
       debugPrint('Error inviting student: $e');
     } finally {
@@ -87,11 +87,11 @@ class LearningCenterSettingsController extends GetxController {
       await dbRefs.learningCenterAdmissionRef.doc(docId).delete();
       members.removeWhere((member) => member.id == userId);
       if (context.mounted) {
-        AppSnackbar.success(context, tr('member_removed_successfully'));
+        AppSnackbar.success(context, AppHelper.translate('member_removed_successfully'));
       }
     } catch (e) {
       if (context.mounted) {
-        AppSnackbar.error(context, tr('failed_to_remove_member'));
+        AppSnackbar.error(context, AppHelper.translate('failed_to_remove_member'));
       }
       debugPrint('Error removing member: $e');
     } finally {
@@ -118,11 +118,11 @@ class LearningCenterSettingsController extends GetxController {
             SetOptions(merge: true),
           );
       if (context.mounted) {
-        AppSnackbar.success(context, tr('data_saved_successfully'));
+        AppSnackbar.success(context, AppHelper.translate('data_saved_successfully'));
       }
     } catch (e) {
       if (context.mounted) {
-        AppSnackbar.error(context, tr('failed_to_update'));
+        AppSnackbar.error(context, AppHelper.translate('failed_to_update'));
       }
       debugPrint('Error updating learning center: $e');
     } finally {

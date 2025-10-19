@@ -91,7 +91,7 @@ class _CreateTopicDialogState extends State<CreateTopicDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(tr('create_topic')),
+      title: Text(AppHelper.translate('create_topic')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -99,7 +99,7 @@ class _CreateTopicDialogState extends State<CreateTopicDialog> {
             TextField(
               controller: nameController,
               decoration: InputDecoration(
-                labelText: tr('topic_name'),
+                labelText: AppHelper.translate('topic_name'),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -107,7 +107,7 @@ class _CreateTopicDialogState extends State<CreateTopicDialog> {
             TextField(
               controller: descController,
               decoration: InputDecoration(
-                labelText: tr('description'),
+                labelText: AppHelper.translate('description'),
                 border: OutlineInputBorder(),
               ),
               maxLines: 3,
@@ -117,7 +117,7 @@ class _CreateTopicDialogState extends State<CreateTopicDialog> {
               children: [
                 Expanded(
                   child: Text(
-                    coverImage == null ? tr('select_cover_image') : tr('image_selected'),
+                    coverImage == null ? AppHelper.translate('select_cover_image') : AppHelper.translate('image_selected'),
                   ),
                 ),
                 IconButton(
@@ -129,7 +129,7 @@ class _CreateTopicDialogState extends State<CreateTopicDialog> {
             SizedBox(height: 16),
             DropdownButtonFormField<String>(
               decoration: InputDecoration(
-                labelText: tr('select_moderators'),
+                labelText: AppHelper.translate('select_moderators'),
                 border: OutlineInputBorder(),
               ),
               items: availableModerators.map((teacher) {
@@ -166,11 +166,11 @@ class _CreateTopicDialogState extends State<CreateTopicDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(tr('cancel')),
+          child: Text(AppHelper.translate('cancel')),
         ),
         ElevatedButton(
           onPressed: isLoading ? null : _createTopic,
-          child: isLoading ? CircularProgressIndicator(color: Colors.white) : Text(tr('create')),
+          child: isLoading ? CircularProgressIndicator(color: Colors.white) : Text(AppHelper.translate('create')),
         ),
       ],
     );

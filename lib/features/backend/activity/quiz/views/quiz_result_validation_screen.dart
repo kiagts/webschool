@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/Get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
@@ -14,6 +13,7 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/backend/widget/photo_view_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/view_question_content.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
@@ -174,7 +174,7 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
                     backgroundColor: Theme.of(context).primaryColor,
                     hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
                     isLoading: isLoading,
-                    builder: (hovered) => Text(tr('save').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white)),
+                    builder: (hovered) => Text(AppHelper.translate('save').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white)),
                   ),
                 ),
               ],
@@ -216,10 +216,10 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(tr('answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
+          Text(AppHelper.translate('answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
           Text((question.crosswordAnswers ?? []).join(', '), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
           const SizedBox(height: 10),
-          Text(tr('student_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
+          Text(AppHelper.translate('student_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
           Wrap(
             children: (answer?.crosswordAnswer ?? []).map((e) {
               return Text(
@@ -242,10 +242,10 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(tr('possible_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
+          Text(AppHelper.translate('possible_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
           Text((question.subjectivePossibleAnswers ?? []).join(', '), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
           const SizedBox(height: 10),
-          Text(tr('student_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
+          Text(AppHelper.translate('student_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
           Text(answer?.subjectiveAnswer ?? '', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
           Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -315,7 +315,7 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
             backgroundColor: Theme.of(context).primaryColor,
             hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
             isLoading: isLoading,
-            builder: (hovered) => Text(tr('save').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white)),
+            builder: (hovered) => Text(AppHelper.translate('save').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white)),
           ),
         ],
       ),

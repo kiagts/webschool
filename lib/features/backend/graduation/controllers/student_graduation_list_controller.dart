@@ -1,11 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -125,7 +125,7 @@ class GraduationListController extends GetxController {
     } catch (e) {
       debugPrint('Error fetching students: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, tr('error_fetching_data').toSentenceCase());
+        AppSnackbar.error(context, AppHelper.translate('error_fetching_data').toSentenceCase());
       }
     } finally {
       firstLoading.value = false;
@@ -169,7 +169,7 @@ class GraduationListController extends GetxController {
       if (context.mounted) {
         AppSnackbar.success(
           context,
-          tr('students_graduated_successfully', args: [selectedStudents.length.toString()]).toSentenceCase(),
+          AppHelper.translate('students_graduated_successfully', args: [selectedStudents.length.toString()]).toSentenceCase(),
         );
       }
 

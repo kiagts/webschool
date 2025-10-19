@@ -141,7 +141,7 @@ class _SubjectiveQuestionQuizStartState extends State<SubjectiveQuestionQuizStar
                             icon: const Icon(Remix.camera_line),
                             iconSize: 28,
                           ),
-                          Text(tr('camera').toTitleCase()),
+                          Text(AppHelper.translate('camera').toTitleCase()),
                         ],
                       ),
                       Column(
@@ -156,7 +156,7 @@ class _SubjectiveQuestionQuizStartState extends State<SubjectiveQuestionQuizStar
                             icon: const Icon(Remix.gallery_line),
                             iconSize: 28,
                           ),
-                          Text(tr('gallery').toTitleCase()),
+                          Text(AppHelper.translate('gallery').toTitleCase()),
                         ],
                       ),
                     ],
@@ -175,7 +175,7 @@ class _SubjectiveQuestionQuizStartState extends State<SubjectiveQuestionQuizStar
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(tr('upload').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white)),
+                  Text(AppHelper.translate('upload').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white)),
                   const Icon(Remix.upload_cloud_2_fill, color: Colors.white),
                 ],
               );

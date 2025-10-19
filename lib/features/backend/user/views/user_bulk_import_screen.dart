@@ -1,22 +1,28 @@
 import 'dart:io' show File;
 import 'package:csv/csv.dart';
+import 'package:easy_separator/easy_separator.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
+import 'package:skulhub/models/institutional/department_model.dart';
+import 'package:skulhub/models/institutional/faculty_model.dart';
+import 'package:skulhub/models/institutional/section_model.dart';
+import 'package:skulhub/models/institutional/study_year_model.dart';
+import 'package:skulhub/models/institutional/track_major_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../controllers/user_bulk_import_controller.dart';
@@ -30,7 +36,7 @@ class UserBulkImportScreen extends StatefulWidget {
 
 class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
   late UserBulkImportController controller;
-  ValueNotifier<List> csvData = ValueNotifier([]);
+  final InstitutionSettingController setting = Get.find<InstitutionSettingController>();
 
   @override
   void initState() {
@@ -40,263 +46,9 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
 
   @override
   void dispose() {
-    super.dispose();
     Get.delete<UserBulkImportController>();
+    super.dispose();
   }
-
-  void showConfirmationModal() {
-    AppModal.show(
-      context: context,
-      builder: (ctx) => Container(
-        margin: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(kBorderRadius),
-        ),
-        padding: const EdgeInsets.all(kSpacing),
-        child: Obx(
-          () => SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppHelper.translate('import_preview').toTitleCase(),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: kSpacing),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: ValueListenableBuilder(
-                    valueListenable: csvData,
-                    builder: (context, value, child) => DataTable(
-                      columnSpacing: 12,
-                      horizontalMargin: 12,
-                      columns: [
-                        DataColumn(
-                          label: Text(
-                            AppHelper.translate('no').toUpperCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                        DataColumn(
-                          label: Text(
-                            AppHelper.translate('name').toUpperCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                        DataColumn(
-                          label: Text(
-                            AppHelper.translate('reg_id').toUpperCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                        DataColumn(
-                          label: Text(
-                            AppHelper.translate('email').toUpperCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                        DataColumn(
-                          label: Text(
-                            AppHelper.translate('password').toUpperCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
-                      rows: [
-                        for (var i = 1; i < value.length; i++)
-                          DataRow(
-                            cells: [
-                              DataCell(Text(AppHelper.translate('row_number', args: [i.toString()]))),
-                              DataCell(Text(value[i][1]?.toString() ?? '')),
-                              DataCell(Text(value[i][2]?.toString() ?? '')),
-                              DataCell(Text(value[i][3]?.toString() ?? '')),
-                              DataCell(Text(value[i][4]?.toString() ?? '')),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: kSpacing),
-                if (controller.uploadProgress.value > 0)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(AppHelper.translate('upload_progress'), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
-                      LinearProgressIndicator(
-                        value: controller.uploadProgress.value,
-                        backgroundColor: Colors.blueGrey.shade50,
-                        valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
-                      ),
-                      Text(
-                        '${(controller.uploadProgress.value * 100).toStringAsFixed(0)}%',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12),
-                      ),
-                    ],
-                  ),
-                if (controller.errorMessage.value != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: kSpacing),
-                    child: Text(
-                      controller.errorMessage.value!,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.red),
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: kSpacing),
-                  child: Align(
-                    alignment: Alignment.topRight,
-                    child: DynamicButton(
-                      onTap: () async {
-                        await controller.saveImport(csvData: csvData.value, context: context);
-                        if (controller.errorMessage.value == null) {
-                          AppSnackbar.success(context, AppHelper.translate('import_success'));
-                          Navigator.pop(context);
-                        } else {
-                          AppSnackbar.error(context, controller.errorMessage.value!);
-                        }
-                      },
-                      builder: (isHovered) => Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Remix.upload_2_fill, color: Colors.white),
-                          SizedBox(width: 5),
-                          Text(
-                            AppHelper.translate('save').toTitleCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
-                          ),
-                        ],
-                      ),
-                      backgroundColor: Theme.of(context).primaryColor,
-                      hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                      padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      alignment: Alignment.center,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          AppHelper.translate('bulk_import').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
-        ),
-        actions: [
-          TextButton.icon(
-            onPressed: () => controller.generateCsvTemplate(context),
-            icon: Icon(
-              Remix.file_excel_2_line,
-              color: Colors.blueAccent,
-            ),
-            label: Text(
-              AppHelper.translate('template').toSentenceCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.blueAccent, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
-      body: Obx(
-        () => SingleChildScrollView(
-          padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
-          child: Container(
-            padding: EdgeInsets.symmetric(vertical: kSpacing),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(kBorderRadius),
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(kSpacing),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _userType(),
-                  if (controller.userType.value == UserType.student) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(top: kSpacing * 2),
-                      child: _classroomField(),
-                    ),
-                  ],
-                  const SizedBox(height: kSpacing),
-                  documentField(),
-                  if (controller.errorMessage.value != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: kSpacing),
-                      child: Text(
-                        controller.errorMessage.value!,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.red),
-                      ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: kSpacing),
-                    child: Align(
-                      alignment: Alignment.topRight,
-                      child: DynamicButton(
-                        onTap: csvData.value.isEmpty ? null : showConfirmationModal,
-                        builder: (isHovered) => Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Remix.upload_2_fill, color: Colors.white),
-                            SizedBox(width: 5),
-                            Text(
-                              AppHelper.translate('import').toTitleCase(),
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
-                            ),
-                          ],
-                        ),
-                        backgroundColor: Theme.of(context).primaryColor,
-                        hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                        padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _userType() {
-    UserType? type = controller.userType.value;
-    return Center(
-      child: Wrap(
-        spacing: 5,
-        runSpacing: 5,
-        alignment: WrapAlignment.center,
-        children: UserType.values.where((e) => e != UserType.adminDepartment).map((val) {
-          return buildChoice(
-            label: AppHelper.translate(UserModel.userTypeString(val) ?? '').toSentenceCase(),
-            selected: type == val,
-            onSelect: (value) => controller.userType.value = val,
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _classroomField() => DropdownSearchFieldWidget<ClassroomModel>(
-    labelText: AppHelper.translate('classroom_required', args: [AppHelper.translate('classroom').toTitleCase()]),
-    hintText: AppHelper.translate('select_classroom').toSentenceCase(),
-    selectedValue: controller.selectedClassroom.value,
-    asyncItems: (filter) async => AcademyService.getClassroom(filter),
-    itemAsString: (ClassroomModel item) => item.name ?? '',
-    onChanged: (item) => controller.selectedClassroom.value = item,
-    compareFn: (i, s) => i.id == s.id,
-  );
 
   Widget documentField() => GestureDetector(
     onTap: () async {
@@ -315,8 +67,8 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
         return;
       }
       String resultString = String.fromCharCodes(data);
-      csvData.value = const CsvToListConverter().convert(resultString);
-      showConfirmationModal();
+      List<List<dynamic>> csvData = const CsvToListConverter().convert(resultString);
+      controller.setCsvData(csvData);
     },
     child: Container(
       height: 100,
@@ -342,6 +94,369 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
       ),
     ),
   );
+
+  Widget _buildHierarchyDropdowns({bool isPrimary = false}) {
+    String labelPrefix = isPrimary ? 'Primary (In-Person)' : 'Secondary (Remote)';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppHelper.translate('$labelPrefix Admission').toTitleCase(),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: kSpacing),
+        if (setting.schoolSetting.value?.type == 'university') ...[
+          DropdownSearchFieldWidget<FacultyModel>(
+            labelText: '${AppHelper.translate('faculty').toTitleCase()}*',
+            hintText: AppHelper.translate('select_faculty').toSentenceCase(),
+            selectedValue: isPrimary ? controller.selectedFaculty.value : controller.selectedFacultySecondary.value,
+            asyncItems: (val) async => await controller.fetchFaculties(isPrimary: isPrimary),
+            itemAsString: (FacultyModel item) => item.name ?? '',
+            dropdownBuilder: (context, selectedItem) => Text(
+              (isPrimary ? controller.selectedFaculty.value?.name : controller.selectedFacultySecondary.value?.name) ?? AppHelper.translate('select_faculty').toSentenceCase(),
+              style: AppDecoration.inputTextStyle(context),
+            ),
+            onChanged: (item) async {
+              if (isPrimary) {
+                controller.selectedFaculty.value = item;
+                controller.resetDownstreamSelections(isPrimary: true, facultyChanged: true);
+              } else {
+                controller.selectedFacultySecondary.value = item;
+                controller.resetDownstreamSelections(isPrimary: false, facultyChanged: true);
+              }
+            },
+            compareFn: (i, s) => i.id == s.id,
+          ),
+          const SizedBox(height: kSpacing),
+          DropdownSearchFieldWidget<DepartmentModel>(
+            labelText: '${AppHelper.translate('department').toTitleCase()}*',
+            hintText: AppHelper.translate('select_department').toSentenceCase(),
+            selectedValue: isPrimary ? controller.selectedDepartment.value : controller.selectedDepartmentSecondary.value,
+            asyncItems: (val) async => await controller.fetchDepartments(isPrimary: isPrimary),
+            itemAsString: (DepartmentModel item) => item.name ?? '',
+            enable: isPrimary ? controller.selectedFaculty.value != null : controller.selectedFacultySecondary.value != null,
+            dropdownBuilder: (context, selectedItem) => Text(
+              (isPrimary ? controller.selectedDepartment.value?.name : controller.selectedDepartmentSecondary.value?.name) ?? AppHelper.translate('select_department').toSentenceCase(),
+              style: AppDecoration.inputTextStyle(context),
+            ),
+            onChanged: (item) async {
+              if (isPrimary) {
+                controller.selectedDepartment.value = item;
+                controller.resetDownstreamSelections(isPrimary: true, departmentChanged: true);
+              } else {
+                controller.selectedDepartmentSecondary.value = item;
+                controller.resetDownstreamSelections(isPrimary: false, departmentChanged: true);
+              }
+            },
+            compareFn: (i, s) => i.id == s.id,
+          ),
+          const SizedBox(height: kSpacing),
+        ],
+        DropdownSearchFieldWidget<TrackMajorModel>(
+          labelText: '${AppHelper.translate('track_major').toTitleCase()}*',
+          hintText: AppHelper.translate('select_track_major').toSentenceCase(),
+          selectedValue: isPrimary ? controller.selectedTrackMajor.value : controller.selectedTrackMajorSecondary.value,
+          asyncItems: (val) async => await controller.fetchTrackMajors(isPrimary: isPrimary),
+          itemAsString: (TrackMajorModel item) => item.name ?? '',
+          enable: setting.schoolSetting.value?.type == 'university' ? (isPrimary ? controller.selectedDepartment.value != null : controller.selectedDepartmentSecondary.value != null) : true,
+          dropdownBuilder: (context, selectedItem) => Text(
+            (isPrimary ? controller.selectedTrackMajor.value?.name : controller.selectedTrackMajorSecondary.value?.name) ?? AppHelper.translate('select_track_major').toSentenceCase(),
+            style: AppDecoration.inputTextStyle(context),
+          ),
+          onChanged: (item) async {
+            if (isPrimary) {
+              controller.selectedTrackMajor.value = item;
+              controller.resetDownstreamSelections(isPrimary: true, trackMajorChanged: true);
+            } else {
+              controller.selectedTrackMajorSecondary.value = item;
+              controller.resetDownstreamSelections(isPrimary: false, trackMajorChanged: true);
+            }
+          },
+          compareFn: (i, s) => i.id == s.id,
+        ),
+        const SizedBox(height: kSpacing),
+        DropdownSearchFieldWidget<StudyYearModel>(
+          labelText: '${AppHelper.translate('study_year').toTitleCase()}*',
+          hintText: AppHelper.translate('select_study_year').toSentenceCase(),
+          selectedValue: isPrimary ? controller.selectedStudyYear.value : controller.selectedStudyYearSecondary.value,
+          asyncItems: (val) async => await controller.fetchStudyYears(isPrimary: isPrimary),
+          itemAsString: (StudyYearModel item) => item.name ?? '',
+          dropdownBuilder: (context, selectedItem) => Text(
+            (isPrimary ? controller.selectedStudyYear.value?.name : controller.selectedStudyYearSecondary.value?.name) ?? AppHelper.translate('select_study_year').toSentenceCase(),
+            style: AppDecoration.inputTextStyle(context),
+          ),
+          onChanged: (item) async {
+            if (isPrimary) {
+              controller.selectedStudyYear.value = item;
+              controller.resetDownstreamSelections(isPrimary: true, studyYearChanged: true);
+            } else {
+              controller.selectedStudyYearSecondary.value = item;
+              controller.resetDownstreamSelections(isPrimary: false, studyYearChanged: true);
+            }
+          },
+          compareFn: (i, s) => i.id == s.id,
+        ),
+        const SizedBox(height: kSpacing),
+        DropdownSearchFieldWidget<SectionModel>(
+          labelText: '${AppHelper.translate('section').toTitleCase()}*',
+          hintText: AppHelper.translate('select_section').toSentenceCase(),
+          selectedValue: isPrimary ? controller.selectedSection.value : controller.selectedSectionSecondary.value,
+          asyncItems: (val) async => await controller.fetchSections(isPrimary: isPrimary),
+          itemAsString: (SectionModel item) => item.name ?? '',
+          enable: (isPrimary ? controller.selectedTrackMajor.value : controller.selectedTrackMajorSecondary.value) != null && (isPrimary ? controller.selectedStudyYear.value : controller.selectedStudyYearSecondary.value) != null,
+          dropdownBuilder: (context, selectedItem) => Text(
+            (isPrimary ? controller.selectedSection.value?.name : controller.selectedSectionSecondary.value?.name) ?? AppHelper.translate('select_section').toSentenceCase(),
+            style: AppDecoration.inputTextStyle(context),
+          ),
+          onChanged: (item) async {
+            if (isPrimary) {
+              controller.selectedSection.value = item;
+              controller.resetDownstreamSelections(isPrimary: true, sectionChanged: true);
+            } else {
+              controller.selectedSectionSecondary.value = item;
+              controller.resetDownstreamSelections(isPrimary: false, sectionChanged: true);
+            }
+          },
+          compareFn: (i, s) => i.id == s.id,
+        ),
+        const SizedBox(height: kSpacing),
+        DropdownSearchFieldWidget<ClassroomModel>(
+          labelText: '${AppHelper.translate('classroom').toTitleCase()}*',
+          hintText: AppHelper.translate('select_classroom').toSentenceCase(),
+          selectedValue: isPrimary ? controller.selectedClassroom.value : controller.selectedClassroomSecondary.value,
+          asyncItems: (val) async => await controller.fetchClassrooms(isPrimary: isPrimary),
+          itemAsString: (ClassroomModel item) => item.name ?? '',
+          enable: (isPrimary ? controller.selectedSection.value : controller.selectedSectionSecondary.value) != null,
+          dropdownBuilder: (context, selectedItem) => Text(
+            (isPrimary ? controller.selectedClassroom.value?.name : controller.selectedClassroomSecondary.value?.name) ?? AppHelper.translate('select_classroom').toSentenceCase(),
+            style: AppDecoration.inputTextStyle(context),
+          ),
+          onChanged: (item) {
+            if (isPrimary) {
+              controller.selectedClassroom.value = item;
+            } else {
+              controller.selectedClassroomSecondary.value = item;
+            }
+          },
+          compareFn: (i, s) => i.id == s.id,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(
+      () => Scaffold(
+        appBar: AppBar(
+          title: Text(
+            AppHelper.translate('user_bulk_import').toTitleCase(),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+          ),
+        ),
+        body: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+            vertical: kSpacing,
+            horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: kSpacing),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(kBorderRadius),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(kSpacing),
+              child: EasySeparatedColumn(
+                separatorBuilder: (context, index) => const SizedBox(height: kSpacing),
+                children: [
+                  Center(
+                    child: Wrap(
+                      spacing: 5,
+                      runSpacing: 5,
+                      alignment: WrapAlignment.center,
+                      children: [UserType.student, UserType.teacher, UserType.parent].map((val) {
+                        return buildChoice(
+                          label: AppHelper.translate(UserModel.userTypeString(val) ?? '').toSentenceCase(),
+                          selected: controller.userType.value == val,
+                          onSelect: (value) {
+                            controller.userType.value = val;
+                            if (val != UserType.student) {
+                              controller.isDualAdmission.value = false;
+                            }
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  if (controller.userType.value == UserType.student) ...[
+                    _buildHierarchyDropdowns(isPrimary: true),
+                    if (setting.schoolSetting.value?.supportsDualPaths == true)
+                      Row(
+                        children: [
+                          Checkbox(
+                            value: controller.isDualAdmission.value,
+                            onChanged: (value) => controller.isDualAdmission.value = value ?? false,
+                          ),
+                          Text(
+                            AppHelper.translate('enable_remote_admission').toTitleCase(),
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    if (controller.isDualAdmission.value && setting.schoolSetting.value?.supportsDualPaths == true) _buildHierarchyDropdowns(isPrimary: false),
+                  ],
+                  documentField(),
+                  DynamicButton(
+                    onTap: () => controller.generateCsvTemplate(context),
+                    builder: (isHovered) => Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Remix.download_line, color: Colors.white),
+                        const SizedBox(width: 5),
+                        Text(
+                          AppHelper.translate('download_csv_template').toTitleCase(),
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                        ),
+                      ],
+                    ),
+                    backgroundColor: Theme.of(context).primaryColor,
+                    hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                    padding: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  Obx(
+                    () => controller.csvData.isNotEmpty
+                        ? LayoutBuilder(
+                            builder: (context, constraints) => Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppHelper.translate('import_preview').toTitleCase(),
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+                                ),
+                                const SizedBox(height: kSpacing),
+                                Obx(
+                                  () => controller.isLoading.value
+                                      ? LinearProgressIndicator(
+                                          value: controller.uploadProgress.value,
+                                          backgroundColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.2),
+                                          valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                                if (controller.isLoading.value) const SizedBox(height: kSpacing),
+                                SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                                    child: DataTable(
+                                      columnSpacing: 12,
+                                      horizontalMargin: 12,
+                                      columns: [
+                                        DataColumn(
+                                          label: Text(
+                                            AppHelper.translate('no').toUpperCase(),
+                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                                          ),
+                                        ),
+                                        DataColumn(
+                                          label: Text(
+                                            AppHelper.translate('name').toUpperCase(),
+                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                                          ),
+                                        ),
+                                        DataColumn(
+                                          label: Text(
+                                            AppHelper.translate('reg_id').toUpperCase(),
+                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                                          ),
+                                        ),
+                                        DataColumn(
+                                          label: Text(
+                                            AppHelper.translate('email').toUpperCase(),
+                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                                          ),
+                                        ),
+                                        DataColumn(
+                                          label: Text(
+                                            AppHelper.translate('password').toUpperCase(),
+                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                                          ),
+                                        ),
+                                        DataColumn(
+                                          label: Text(
+                                            AppHelper.translate('status').toUpperCase(),
+                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                                          ),
+                                        ),
+                                      ],
+                                      rows: controller.csvData.asMap().entries.skip(1).map((entry) {
+                                        int index = entry.key;
+                                        List row = entry.value;
+
+                                        return DataRow(
+                                          cells: [
+                                            DataCell(Text((index).toString())),
+                                            DataCell(Text(row.length > 1 ? row[1]?.toString() ?? '' : '')),
+                                            DataCell(Text(row.length > 2 ? row[2]?.toString() ?? '' : '')),
+                                            DataCell(Text(row.length > 3 ? row[3]?.toString() ?? '' : '')),
+                                            DataCell(Text(row.length > 4 ? row[4]?.toString() ?? '' : '')),
+                                            DataCell(
+                                              Obx(
+                                                () {
+                                                  String status = controller.rowStatuses[index - 1];
+                                                  return Text(
+                                                    AppHelper.translate(status).toSentenceCase(),
+                                                    style: TextStyle(
+                                                      color: status == 'success'
+                                                          ? Colors.green
+                                                          : status == 'failed'
+                                                          ? Colors.red
+                                                          : status == 'importing'
+                                                          ? Colors.blue
+                                                          : Colors.grey,
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                          ],
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: kSpacing),
+                                DynamicButton(
+                                  onTap: (controller.userType.value == null || (controller.userType.value == UserType.student && controller.selectedClassroom.value == null)) ? null : () => controller.saveImport(context: context),
+                                  builder: (isHovered) => Text(
+                                    AppHelper.translate('import').toTitleCase(),
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                                  ),
+                                  backgroundColor: (controller.userType.value == null || (controller.userType.value == UserType.student && controller.selectedClassroom.value == null)) ? Theme.of(context).primaryColor.withOpacity(0.5) : Theme.of(context).primaryColor,
+                                  hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                                  padding: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                              ],
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  if (controller.errorMessage.value != null)
+                    Text(
+                      controller.errorMessage.value!,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.red, fontSize: 13),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget buildChoice({
     required String label,

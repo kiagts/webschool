@@ -71,7 +71,7 @@ class QuestionFormController extends GetxController {
 
     if (entryType.value == 'text') {
       if (quillController.document.toPlainText().isEmpty) {
-        AppSnackbar.error(context, tr('text_must_not_empty'));
+        AppSnackbar.error(context, AppHelper.translate('text_must_not_empty'));
         savingContent.value = false;
         return;
       }
@@ -80,7 +80,7 @@ class QuestionFormController extends GetxController {
       entryType.value = null;
     } else if (entryType.value == 'image') {
       if (fileImage.value == null) {
-        AppSnackbar.error(context, tr('image_not_selected'));
+        AppSnackbar.error(context, AppHelper.translate('image_not_selected'));
         savingContent.value = false;
         return;
       }
@@ -92,7 +92,7 @@ class QuestionFormController extends GetxController {
       }
     } else if (entryType.value == 'audio') {
       if (pickedFile.value == null) {
-        AppSnackbar.error(context, tr('audio_not_selected'));
+        AppSnackbar.error(context, AppHelper.translate('audio_not_selected'));
         savingContent.value = false;
         return;
       }
@@ -106,7 +106,7 @@ class QuestionFormController extends GetxController {
       }
     } else if (entryType.value == 'youtube') {
       if ((isVideoValid.value ?? false) == false) {
-        AppSnackbar.error(context, tr('please_validate_video_link'));
+        AppSnackbar.error(context, AppHelper.translate('please_validate_video_link'));
         savingContent.value = false;
         return;
       }
@@ -139,12 +139,12 @@ class QuestionFormController extends GetxController {
     if (isLoading.value) return;
 
     if (questionContent.isEmpty) {
-      AppSnackbar.error(context, tr('question_content_must_not_empty'));
+      AppSnackbar.error(context, AppHelper.translate('question_content_must_not_empty'));
       return;
     }
 
     if (questionType.value == null || double.tryParse(mark.text) == null || (user?.role == 'admin' && selectedTeacher.value == null)) {
-      AppSnackbar.error(context, tr('fill_required_field'));
+      AppSnackbar.error(context, AppHelper.translate('fill_required_field'));
       return;
     }
 
@@ -158,19 +158,19 @@ class QuestionFormController extends GetxController {
         }).toList(),
       );
       if (mcqOptions.where((p0) => p0.text?.isNotEmpty ?? false).isEmpty) {
-        AppSnackbar.error(context, tr('option_is_empty'));
+        AppSnackbar.error(context, AppHelper.translate('option_is_empty'));
         isLoading.value = false;
         return;
       }
       if (mcqBestAnswer.isEmpty) {
-        AppSnackbar.error(context, tr('answer_is_empty'));
+        AppSnackbar.error(context, AppHelper.translate('answer_is_empty'));
         isLoading.value = false;
         return;
       }
     }
 
     if (questionType.value == QuestionType.crossWord && crossWordAnswer.isEmpty) {
-      AppSnackbar.error(context, tr('answer_is_empty'));
+      AppSnackbar.error(context, AppHelper.translate('answer_is_empty'));
       isLoading.value = false;
       return;
     }

@@ -111,7 +111,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                   child: DynamicButton(
                     onTap: controller.canEditAttendance.value ? () => controller.saveAttendance(context) : null,
                     builder: (isHovered) => Text(
-                      tr('save').toSentenceCase(),
+                      AppHelper.translate('save').toSentenceCase(),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
                     ),
                   ),
@@ -127,7 +127,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          tr('invalid_slots_detected').toSentenceCase(),
+                          AppHelper.translate('invalid_slots_detected').toSentenceCase(),
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.red),
                           textAlign: TextAlign.center,
                         ),
@@ -137,7 +137,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                             onPressed: () => controller.deleteAttendance(context),
                             icon: const Icon(Remix.delete_bin_2_line, color: Colors.red),
                             label: Text(
-                              tr('delete_attendance').toSentenceCase(),
+                              AppHelper.translate('delete_attendance').toSentenceCase(),
                               style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.red),
                             ),
                           ),
@@ -205,14 +205,14 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                                 Wrap(
                                   spacing: kSpacing / 2,
                                   children: [
-                                    buildChoice(title: tr('present').toSentenceCase(), id: 'present', selected: controller.bulkStatus.value == 'present'),
-                                    buildChoice(title: tr('absent').toSentenceCase(), id: 'absent', selected: controller.bulkStatus.value == 'absent'),
+                                    buildChoice(title: AppHelper.translate('present').toSentenceCase(), id: 'present', selected: controller.bulkStatus.value == 'present'),
+                                    buildChoice(title: AppHelper.translate('absent').toSentenceCase(), id: 'absent', selected: controller.bulkStatus.value == 'absent'),
                                     buildChoice(
-                                      title: tr('permission').toSentenceCase(),
+                                      title: AppHelper.translate('permission').toSentenceCase(),
                                       id: 'permission',
                                       selected: controller.bulkStatus.value == 'permission',
                                     ),
-                                    buildChoice(title: tr('sick').toSentenceCase(), id: 'sick', selected: controller.bulkStatus.value == 'sick'),
+                                    buildChoice(title: AppHelper.translate('sick').toSentenceCase(), id: 'sick', selected: controller.bulkStatus.value == 'sick'),
                                   ],
                                 ),
                                 selectionList(),
@@ -226,10 +226,10 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                 : Center(
                     child: Text(
                       controller.noSlotsScheduled.value
-                          ? tr('no_slots_scheduled').toSentenceCase()
+                          ? AppHelper.translate('no_slots_scheduled').toSentenceCase()
                           : controller.slotsExhausted.value
-                          ? tr('slots_exhausted').toSentenceCase()
-                          : tr('you_have_no_active_slot_this_moment').toSentenceCase(),
+                          ? AppHelper.translate('slots_exhausted').toSentenceCase()
+                          : AppHelper.translate('you_have_no_active_slot_this_moment').toSentenceCase(),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.grey),
                       textAlign: TextAlign.center,
                     ),
@@ -434,7 +434,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          tr('select_slots'),
+          AppHelper.translate('select_slots'),
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
         ),
         content: Obx(
@@ -468,20 +468,20 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: Text(
-              tr('cancel'),
+              AppHelper.translate('cancel'),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
             ),
           ),
           TextButton(
             onPressed: () {
               if (controller.selectedSlotNumbers.isEmpty) {
-                AppSnackbar.error(context, tr('select_at_least_one_slot'));
+                AppSnackbar.error(context, AppHelper.translate('select_at_least_one_slot'));
                 return;
               }
               Navigator.pop(dialogContext);
             },
             child: Text(
-              tr('ok'),
+              AppHelper.translate('ok'),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
             ),
           ),

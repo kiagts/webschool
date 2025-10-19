@@ -66,7 +66,7 @@ class _MyPostScreenState extends State<MyPostScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
-                    tr('no_posts_found'),
+                    AppHelper.translate('no_posts_found'),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontSize: 16,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,

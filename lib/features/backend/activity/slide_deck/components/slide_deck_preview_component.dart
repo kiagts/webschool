@@ -282,7 +282,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
                         children: [
                           Icon(Remix.refresh_line, size: 18),
                           SizedBox(width: 8),
-                          Text(tr('replace').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith()),
+                          Text(AppHelper.translate('replace').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith()),
                         ],
                       ),
                     ),
@@ -292,7 +292,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
                         children: [
                           Icon(Remix.delete_bin_line, color: Colors.red, size: 18),
                           SizedBox(width: 8),
-                          Text(tr('delete').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.red)),
+                          Text(AppHelper.translate('delete').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.red)),
                         ],
                       ),
                     ),

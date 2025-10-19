@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -7,6 +6,7 @@ import 'package:skulhub/models/institutional/department_model.dart';
 import 'package:skulhub/models/institutional/faculty_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -71,7 +71,7 @@ class DepartmentListController extends GetxController {
     } catch (e) {
       debugPrint('Error fetching data: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, tr('error_fetching_data').toSentenceCase());
+        AppSnackbar.error(context, AppHelper.translate('error_fetching_data').toSentenceCase());
       }
     } finally {
       firstLoading.value = false;
@@ -108,7 +108,7 @@ class DepartmentListController extends GetxController {
     } catch (e) {
       debugPrint('Error deleting department: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, tr('error_deleting_department').toSentenceCase());
+        AppSnackbar.error(context, AppHelper.translate('error_deleting_department').toSentenceCase());
       }
       return false;
     }

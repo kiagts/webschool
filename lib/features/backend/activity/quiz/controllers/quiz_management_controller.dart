@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/quiz_result_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 
@@ -15,21 +15,21 @@ enum ResultSortBy { startDate, endDate, finishDate, timeSpent, totalMark, suspic
 String? resultSortByToString(ResultSortBy value) {
   switch (value) {
     case ResultSortBy.startDate:
-      return tr('start_date').toTitleCase();
+      return AppHelper.translate('start_date').toTitleCase();
     case ResultSortBy.endDate:
-      return tr('end_date').toTitleCase();
+      return AppHelper.translate('end_date').toTitleCase();
     case ResultSortBy.finishDate:
-      return tr('finish_date').toTitleCase();
+      return AppHelper.translate('finish_date').toTitleCase();
     case ResultSortBy.timeSpent:
-      return tr('time_spent').toTitleCase();
+      return AppHelper.translate('time_spent').toTitleCase();
     case ResultSortBy.totalMark:
-      return tr('total_mark').toTitleCase();
+      return AppHelper.translate('total_mark').toTitleCase();
     case ResultSortBy.suspiciousAttempt:
-      return tr('suspicious_attempt').toTitleCase();
+      return AppHelper.translate('suspicious_attempt').toTitleCase();
     case ResultSortBy.numberOfAttempts:
-      return tr('number_of_attempts').toTitleCase();
+      return AppHelper.translate('number_of_attempts').toTitleCase();
     case ResultSortBy.passingStatus:
-      return tr('passing_status').toTitleCase();
+      return AppHelper.translate('passing_status').toTitleCase();
   }
 }
 

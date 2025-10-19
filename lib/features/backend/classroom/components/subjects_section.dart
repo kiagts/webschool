@@ -11,6 +11,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 
@@ -187,7 +188,7 @@ class _SubjectsSectionState extends State<SubjectsSection> {
       () => controller.isLoading.value
           ? const Center(child: LoadingAnimationWidget())
           : controller.subjects.isEmpty
-          ? Center(child: Text(tr('no_subjects_available')))
+          ? Center(child: Text(AppHelper.translate('no_subjects_available')))
           : ListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),

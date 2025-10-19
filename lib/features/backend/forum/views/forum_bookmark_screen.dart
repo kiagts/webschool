@@ -88,7 +88,7 @@ class _ForumBookmarkScreenState extends State<ForumBookmarkScreen> {
         ? Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text(
-              tr('no_bookmarks_found'),
+              AppHelper.translate('no_bookmarks_found'),
               style: body.copyWith(fontSize: 16),
             ),
           )

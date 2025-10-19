@@ -647,7 +647,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                               children: [
                                 const Icon(Remix.check_line),
                                 const SizedBox(width: 8),
-                                Text(tr('validate').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500)),
+                                Text(AppHelper.translate('validate').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500)),
                               ],
                             ),
                           ),
@@ -657,7 +657,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                             children: [
                               const Icon(Remix.eye_line),
                               const SizedBox(width: 8),
-                              Text(tr('details').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500)),
+                              Text(AppHelper.translate('details').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500)),
                             ],
                           ),
                         ),
@@ -667,7 +667,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                             children: [
                               const Icon(Remix.bar_chart_2_line),
                               const SizedBox(width: 8),
-                              Text(tr('statistic').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500)),
+                              Text(AppHelper.translate('statistic').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500)),
                             ],
                           ),
                         ),
@@ -677,7 +677,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                             children: [
                               const Icon(Remix.close_circle_line),
                               const SizedBox(width: 8),
-                              Text(tr('reset').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
+                              Text(AppHelper.translate('reset').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
                             ],
                           ),
                         ),
@@ -699,7 +699,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
         appBar: AppBar(
           centerTitle: true,
           title: Text(
-            tr('quiz_result').toTitleCase(),
+            AppHelper.translate('quiz_result').toTitleCase(),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 1, fontWeight: FontWeight.w700),
           ),
           actions: [
@@ -712,7 +712,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
               IconButton(
                 onPressed: exportToExcel,
                 icon: const Icon(Remix.file_excel_2_fill, color: Colors.green),
-                tooltip: tr('export_to_excel'),
+                tooltip: AppHelper.translate('export_to_excel'),
               ),
             ],
           ],
@@ -743,7 +743,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
     }
 
     if (controller.listStudent.isEmpty) {
-      return Center(child: Text(tr('no_student_available').toTitleCase()));
+      return Center(child: Text(AppHelper.translate('no_student_available').toTitleCase()));
     }
 
     List<Map<String, dynamic>> tableRows = [];
@@ -841,7 +841,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
         maxHeight: 350,
       ),
       child: result == null
-          ? Text(tr('no_result_available').toTitleCase())
+          ? Text(AppHelper.translate('no_result_available').toTitleCase())
           : Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -854,7 +854,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                       color: result.passingStatus == QuizResultPassingStatus.passed ? Colors.green : Colors.redAccent,
                       borderRadius: BorderRadiusGeometry.circular(20),
                     ),
-                    child: Text(result.passingStatus == QuizResultPassingStatus.passed ? tr('passed').toSentenceCase() : tr('failed').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontSize: 12)),
+                    child: Text(result.passingStatus == QuizResultPassingStatus.passed ? AppHelper.translate('passed').toSentenceCase() : AppHelper.translate('failed').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontSize: 12)),
                   ),
                 ] else ...[
                   Container(
@@ -863,7 +863,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
                       color: Colors.amber,
                       borderRadius: BorderRadiusGeometry.circular(20),
                     ),
-                    child: Text(result.status == QuizResultStatus.progress ? tr('on_progress').toSentenceCase() : tr('pending').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontSize: 12)),
+                    child: Text(result.status == QuizResultStatus.progress ? AppHelper.translate('on_progress').toSentenceCase() : AppHelper.translate('pending').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontSize: 12)),
                   ),
                 ],
                 Divider(height: 30, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),

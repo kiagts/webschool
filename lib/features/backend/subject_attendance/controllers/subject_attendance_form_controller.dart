@@ -197,7 +197,7 @@ class SubjectAttendanceFormController extends GetxController {
           if (currentSlotNumbers.any((slotNumber) => !validSlots.contains(slotNumber))) {
             hasInvalidSlots.value = true;
             canEditAttendance.value = false;
-            AppSnackbar.error(context, tr('invalid_slots_detected'));
+            AppSnackbar.error(context, AppHelper.translate('invalid_slots_detected'));
             return;
           }
         }
@@ -218,7 +218,7 @@ class SubjectAttendanceFormController extends GetxController {
 
           if (weekStartDate != attendanceWeekStartDate) {
             canEditAttendance.value = false;
-            AppSnackbar.error(context, tr('cannot_edit_attendance_from_different_week'));
+            AppSnackbar.error(context, AppHelper.translate('cannot_edit_attendance_from_different_week'));
             return;
           }
 
@@ -253,10 +253,10 @@ class SubjectAttendanceFormController extends GetxController {
             AppSnackbar.error(
               context,
               noSlotsScheduled.value
-                  ? tr('no_slots_scheduled')
+                  ? AppHelper.translate('no_slots_scheduled')
                   : slotsExhausted.value
-                  ? tr('slots_exhausted')
-                  : tr('no_active_time_slot_for_subject_and_classroom'),
+                  ? AppHelper.translate('slots_exhausted')
+                  : AppHelper.translate('no_active_time_slot_for_subject_and_classroom'),
             );
           }
           return;
@@ -271,7 +271,7 @@ class SubjectAttendanceFormController extends GetxController {
         canEditAttendance.value = false;
         AppSnackbar.error(
           context,
-          noSlotsScheduled.value ? tr('no_slots_scheduled') : tr('slots_exhausted'),
+          noSlotsScheduled.value ? AppHelper.translate('no_slots_scheduled') : AppHelper.translate('slots_exhausted'),
         );
       } else {
         dateTime.value = Timestamp.fromDate(serverTime);
@@ -287,11 +287,11 @@ class SubjectAttendanceFormController extends GetxController {
     try {
       saving.value = true;
       await firestoreRefs.subjectAttendanceRef.doc(attendance!.id).delete();
-      AppSnackbar.success(context, tr('attendance_deleted'));
+      AppSnackbar.success(context, AppHelper.translate('attendance_deleted'));
       Navigator.pop(context);
     } catch (e) {
       debugPrint('Error deleting attendance: $e');
-      AppSnackbar.error(context, tr('error_deleting_attendance'));
+      AppSnackbar.error(context, AppHelper.translate('error_deleting_attendance'));
     } finally {
       saving.value = false;
     }
@@ -368,7 +368,7 @@ class SubjectAttendanceFormController extends GetxController {
   void changeAttendanceNotes(BuildContext parentContext, String? studentId, String note) {
     if (!canEditAttendance.value || studentId == null) return;
     if (studentAttendanceStatus[studentId]?['note'] == null || studentAttendanceStatus[studentId]?['status'] == null) {
-      AppSnackbar.error(parentContext, tr('attendance_for_this_student_not_set'));
+      AppSnackbar.error(parentContext, AppHelper.translate('attendance_for_this_student_not_set'));
     } else {
       studentAttendanceStatus[studentId]!['note'] = note;
       studentAttendanceStatus.refresh();
@@ -378,15 +378,15 @@ class SubjectAttendanceFormController extends GetxController {
   Future<void> saveAttendance(BuildContext context) async {
     if (!canEditAttendance.value || saving.value) return;
     if (titleTX.text == '') {
-      AppSnackbar.error(context, tr('title_is_required'));
+      AppSnackbar.error(context, AppHelper.translate('title_is_required'));
       return;
     }
     if (studentAttendanceStatus.values.length < listStudent.length) {
-      AppSnackbar.error(context, tr('select_student_attendance_status'));
+      AppSnackbar.error(context, AppHelper.translate('select_student_attendance_status'));
       return;
     }
     if (selectedSlotNumbers.isEmpty) {
-      AppSnackbar.error(context, tr('select_at_least_one_slot'));
+      AppSnackbar.error(context, AppHelper.translate('select_at_least_one_slot'));
       return;
     }
 
@@ -520,7 +520,7 @@ class SubjectAttendanceFormController extends GetxController {
             isLoading: isLoading.value,
             builder: (isHovered) {
               return Text(
-                tr('save').toSentenceCase(),
+                AppHelper.translate('save').toSentenceCase(),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
               );
             },

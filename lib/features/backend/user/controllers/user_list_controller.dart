@@ -95,7 +95,7 @@ class UserListController extends GetxController {
     } catch (e) {
       debugPrint('Error fetching data: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, tr('error_fetching_data').toSentenceCase());
+        AppSnackbar.error(context, AppHelper.translate('error_fetching_data').toSentenceCase());
       }
     } finally {
       firstLoading.value = false;
@@ -149,7 +149,7 @@ class UserListController extends GetxController {
     } catch (e) {
       debugPrint('Error deleting user: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, tr('error_deleting_user').toSentenceCase());
+        AppSnackbar.error(context, AppHelper.translate('error_deleting_user').toSentenceCase());
       }
       return false;
     }

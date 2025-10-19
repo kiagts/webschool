@@ -299,11 +299,11 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
 
           final days = controller.dayConfigs.where((config) => config.isActive).map((config) => config.day).toList();
           if (days.isEmpty) {
-            return Center(child: Text(tr('no_active_days')));
+            return Center(child: Text(AppHelper.translate('no_active_days')));
           }
 
           if (controller.routine.isEmpty) {
-            return Center(child: Text(tr('no_routine_available')));
+            return Center(child: Text(AppHelper.translate('no_routine_available')));
           }
 
           return SingleChildScrollView(
@@ -508,17 +508,17 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        tr('unassigned'),
+                        AppHelper.translate('unassigned'),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(),
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
-                        tr('na'),
+                        AppHelper.translate('na'),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10),
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
-                        _getTimeRangeForSlot(slotCount, day)?.format(context) ?? tr('na'),
+                        _getTimeRangeForSlot(slotCount, day)?.format(context) ?? AppHelper.translate('na'),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -559,17 +559,17 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      entry.subjectName ?? tr('unassigned'),
+                      entry.subjectName ?? AppHelper.translate('unassigned'),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white),
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      entry.teacherName ?? tr('na'),
+                      entry.teacherName ?? AppHelper.translate('na'),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10, color: Colors.white),
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      entry.timeRange?.format(context) ?? tr('na'),
+                      entry.timeRange?.format(context) ?? AppHelper.translate('na'),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10, color: Colors.white),
                       overflow: TextOverflow.ellipsis,
                     ),

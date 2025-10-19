@@ -107,7 +107,7 @@ class _CustomTextAreaState extends State<CustomTextArea> {
     } else if (entryType == 'youtube') {
       try {
         if ((isVideoValid.value ?? false) == false) {
-          AppSnackbar.error(context, tr('please_validate_video_link'));
+          AppSnackbar.error(context, AppHelper.translate('please_validate_video_link'));
           savingContent.value = false;
           return;
         }

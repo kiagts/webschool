@@ -36,7 +36,7 @@ class UserPasswordController extends GetxController {
     // String password0 = md5.convert(utf8.encode(cPasswordController.text)).toString();
     //
     // if (user?.password != password0) {
-    //   if (context.mounted) NotificationWidget(title: tr('current_password'), description: tr('current_password_incorrect')).error(context);
+    //   if (context.mounted) NotificationWidget(title: AppHelper.translate('current_password'), description: AppHelper.translate('current_password_incorrect')).error(context);
     //   return;
     // }
     //
@@ -46,7 +46,7 @@ class UserPasswordController extends GetxController {
     // await ref.set({'password': password0}, SetOptions(merge: true));
     // user?.password = password0;
     //
-    // if (context.mounted) NotificationWidget(title: tr('data_updated'), description: tr('password_changed_successfully')).success(context);
+    // if (context.mounted) NotificationWidget(title: AppHelper.translate('data_updated'), description: AppHelper.translate('password_changed_successfully')).success(context);
     isLoading.value = false;
   }
 }

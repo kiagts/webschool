@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -8,6 +7,7 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
@@ -68,7 +68,7 @@ class SubjectListController extends GetxController {
     } catch (e) {
       debugPrint('Error fetching data: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, tr('error_fetching_data').toSentenceCase());
+        AppSnackbar.error(context, AppHelper.translate('error_fetching_data').toSentenceCase());
       }
     } finally {
       firstLoading.value = false;
@@ -101,7 +101,7 @@ class SubjectListController extends GetxController {
 
       if (teachingAssignmentSnapshot.size > 0) {
         if (context.mounted) {
-          AppSnackbar.error(context, tr('subject_has_teaching_assignment_active').toSentenceCase());
+          AppSnackbar.error(context, AppHelper.translate('subject_has_teaching_assignment_active').toSentenceCase());
         }
         return false;
       }
@@ -114,7 +114,7 @@ class SubjectListController extends GetxController {
     } catch (e) {
       debugPrint('Error deleting subject: $e');
       if (context.mounted) {
-        AppSnackbar.error(context, tr('error_deleting_subject').toSentenceCase());
+        AppSnackbar.error(context, AppHelper.translate('error_deleting_subject').toSentenceCase());
       }
       return false;
     }

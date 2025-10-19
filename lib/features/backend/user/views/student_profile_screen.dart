@@ -61,10 +61,10 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
           info(),
           const SizedBox(height: 30),
           if (user?.role == 'teacher' || user?.role == 'admin') ...[
-            parentInfo(title: tr('father_information'), type: 'father'),
-            parentInfo(title: tr('mother_information'), type: 'mother'),
+            parentInfo(title: AppHelper.translate('father_information'), type: 'father'),
+            parentInfo(title: AppHelper.translate('mother_information'), type: 'mother'),
             if ((widget.userData.guardianDetail?['name'] ?? '') != '') ...[
-              parentInfo(title: tr('guardian_information'), type: 'guardian'),
+              parentInfo(title: AppHelper.translate('guardian_information'), type: 'guardian'),
             ],
           ],
         ],
@@ -75,15 +75,15 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   Widget info() => Wrap(
     runSpacing: 15,
     children: [
-      itemInfo(field: tr('name'), description: widget.userData.name ?? ''),
-      itemInfo(field: tr('registration_id'), description: widget.userData.regId ?? ''),
-      itemInfo(field: tr('gender'), description: widget.userData.gender ?? ''),
+      itemInfo(field: AppHelper.translate('name'), description: widget.userData.name ?? ''),
+      itemInfo(field: AppHelper.translate('registration_id'), description: widget.userData.regId ?? ''),
+      itemInfo(field: AppHelper.translate('gender'), description: widget.userData.gender ?? ''),
       itemInfo(
-        field: tr('birthdate'),
+        field: AppHelper.translate('birthdate'),
         description: AppHelper.dateFormat(timestamp: widget.userData.birthdate, format: 'dd MMMM yyyy'),
       ),
-      itemInfo(field: tr('phone'), description: widget.userData.phone ?? ''),
-      itemInfo(field: tr('address'), description: widget.userData.address ?? ''),
+      itemInfo(field: AppHelper.translate('phone'), description: widget.userData.phone ?? ''),
+      itemInfo(field: AppHelper.translate('address'), description: widget.userData.address ?? ''),
     ],
   );
 
@@ -99,10 +99,10 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
         Wrap(
           runSpacing: 15,
           children: [
-            itemInfo(field: tr('name'), description: mapData['name'] ?? ''),
-            itemInfo(field: tr('phone'), description: mapData['phone'] ?? ''),
-            itemInfo(field: tr('address'), description: mapData['address'] ?? ''),
-            itemInfo(field: tr('occupation'), description: mapData['occupation'] ?? ''),
+            itemInfo(field: AppHelper.translate('name'), description: mapData['name'] ?? ''),
+            itemInfo(field: AppHelper.translate('phone'), description: mapData['phone'] ?? ''),
+            itemInfo(field: AppHelper.translate('address'), description: mapData['address'] ?? ''),
+            itemInfo(field: AppHelper.translate('occupation'), description: mapData['occupation'] ?? ''),
           ],
         ),
         const SizedBox(height: 15),

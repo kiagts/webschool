@@ -64,7 +64,7 @@ class UserAccountController extends GetxController {
     if (isLoading.value || userData == null) return;
     if (!formKey.currentState!.validate()) {
       if (context.mounted) {
-        AppSnackbar.error(context, tr('fill_required_field'));
+        AppSnackbar.error(context, AppHelper.translate('fill_required_field'));
       }
       return;
     }

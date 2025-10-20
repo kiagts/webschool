@@ -18,6 +18,11 @@ import 'package:skulhub/features/backend/learning_management/learning_management
 import 'package:skulhub/features/backend/setting/views/setting_management_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_detail_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
+import 'package:skulhub/features/frontend/screens/about/about.dart';
+import 'package:skulhub/features/frontend/screens/contact/contact.dart';
+import 'package:skulhub/features/frontend/screens/feature/feature.dart';
+import 'package:skulhub/features/frontend/screens/home/home.dart';
+import 'package:skulhub/features/frontend/screens/main_wrapper.dart';
 import 'package:skulhub/wrapper/global_wrapper.dart';
 import 'package:skulhub/features/login_screen.dart';
 import 'package:skulhub/shared_components/error_screen.dart';
@@ -39,12 +44,13 @@ class AppRoutes {
 
   static final GoRouter router = GoRouter(
     routerNeglect: true,
-    initialLocation: AppUrl.dashboard,
+    initialLocation: '/',
     navigatorKey: rootNavigatorKey,
     errorPageBuilder: (context, state) {
       return MaterialPage(key: state.pageKey, child: ErrorScreen());
     },
     routes: <RouteBase>[
+      //Back End
       ShellRoute(
         builder: (context, state, child) {
           return GlobalWrapper(
@@ -72,7 +78,6 @@ class AppRoutes {
               state,
             ),
           ),
-
           // Event
           GoRoute(
             path: AppUrl.event,
@@ -272,6 +277,58 @@ class AppRoutes {
           ),
         ],
       ),
+      if (!UniversalPlatform.isMobile)
+        ShellRoute(
+          pageBuilder: (context, state, child) => buildPageWithTransition(
+            GlobalWrapper(
+              child: MainWrapper(state: state, child: child),
+            ),
+            state,
+            type: TransitionType.fade,
+          ),
+          routes: [
+            GoRoute(
+              path: AppUrl.home,
+              pageBuilder: (context, state) {
+                return buildPageWithTransition(
+                  HomeScreen(),
+                  state,
+                  type: TransitionType.fade,
+                );
+              },
+            ),
+            GoRoute(
+              path: AppUrl.about,
+              pageBuilder: (context, state) {
+                return buildPageWithTransition(
+                  AboutScreen(),
+                  state,
+                  type: TransitionType.fade,
+                );
+              },
+            ),
+            GoRoute(
+              path: AppUrl.contact,
+              pageBuilder: (context, state) {
+                return buildPageWithTransition(
+                  ContactScreen(),
+                  state,
+                  type: TransitionType.fade,
+                );
+              },
+            ),
+            GoRoute(
+              path: AppUrl.feature,
+              pageBuilder: (context, state) {
+                return buildPageWithTransition(
+                  FeatureScreen(),
+                  state,
+                  type: TransitionType.fade,
+                );
+              },
+            ),
+          ],
+        ),
       // Login
       GoRoute(
         path: AppUrl.login,

@@ -67,7 +67,7 @@ class AboutPageSettingController extends GetxController {
           aboutItemSubtitleControllers[i].text = item['subtitle'] ?? '';
           aboutItemDescriptionControllers[i].text = item['description'] ?? '';
           aboutItemImageControllers[i].text = item['image'] ?? '';
-          aboutItemColors[i].value = Color(int.parse(item['color'] ?? '0xFF0000FF'));
+          aboutItemColors[i].value = Color(item['color']);
         });
       }
     }
@@ -110,7 +110,7 @@ class AboutPageSettingController extends GetxController {
         aboutItems[i]['title'] = aboutItemTitleControllers[i].text;
         aboutItems[i]['subtitle'] = aboutItemSubtitleControllers[i].text;
         aboutItems[i]['description'] = aboutItemDescriptionControllers[i].text;
-        aboutItems[i]['color'] = '0x${aboutItemColors[i].value.value.toRadixString(16).padLeft(8, '0')}';
+        aboutItems[i]['color'] = aboutItemColors[i].value.value; // Save as integer
         if (aboutItemImages[i].value != null) {
           aboutItems[i]['image'] = await _uploadImage(aboutItemImages[i].value!, 'about_item_$i');
         } else {
@@ -131,7 +131,7 @@ class AboutPageSettingController extends GetxController {
                 'subtitle': item['subtitle'],
                 'description': item['description'],
                 'image': item['image'],
-                'color': item['color'],
+                'color': item['color'], // This will now be an integer
               },
             )
             .toList(),

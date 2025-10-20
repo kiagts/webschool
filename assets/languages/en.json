@@ -893,5 +893,19 @@
   "your_result": "Your result",
   "your_submission": "Your submission",
   "youtube_url": "YouTube URL",
-  "youtube_video_saved": "YouTube video saved"
+  "youtube_video_saved": "YouTube video saved",
+  "contact": "Contact",
+  "contact_info": "Contact Info",
+  "email_sent_successfully": "Email Sent Successfully",
+  "enter_valid_email": "Enter Valid Email",
+  "faqs": "FAQs",
+  "feature": "Feature",
+  "get_started": "Get Started",
+  "main_feature": "Main Feature",
+  "message": "Message",
+  "message_required": "Message Required",
+  "name_required": "Name Required",
+  "pricing": "Pricing",
+  "send_message": "Send Message",
+  "send_us_message": "Send Us Message"
 }

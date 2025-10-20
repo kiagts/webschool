@@ -71,7 +71,7 @@ class UserController extends GetxController {
     final currentUser = auth.currentUser;
 
     if (currentUser == null) {
-      await logOut();
+      isLoading.value = false;
       return;
     }
 

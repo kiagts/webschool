@@ -892,5 +892,19 @@
   "your_result": "نتيجتك",
   "your_submission": "تسليمك",
   "youtube_url": "رابط يوتيوب",
-  "youtube_video_saved": "تم حفظ فيديو يوتيوب"
+  "youtube_video_saved": "تم حفظ فيديو يوتيوب",
+  "contact": "اتصال",
+  "contact_info": "معلومات الاتصال",
+  "email_sent_successfully": "تم إرسال البريد الإلكتروني بنجاح",
+  "enter_valid_email": "أدخل بريدًا إلكترونيًا صالحًا",
+  "faqs": "الأسئلة الشائعة",
+  "feature": "ميزة",
+  "get_started": "ابدأ",
+  "main_feature": "الميزة الرئيسية",
+  "message": "رسالة",
+  "message_required": "الرسالة مطلوبة",
+  "name_required": "الاسم مطلوب",
+  "pricing": "التسعير",
+  "send_message": "إرسال رسالة",
+  "send_us_message": "أرسل لنا رسالة"
 }

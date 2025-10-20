@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/notification_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/classroom/controllers/classroom_controller.dart';
@@ -88,7 +89,7 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
   Widget build(BuildContext context) {
     /// 🔹 cek login
     if (userController.userData.value == null) {
-      Future.microtask(() => context.go("/login"));
+      Future.microtask(() => context.go(AppUrl.login));
       return const SizedBox.shrink();
     }
 

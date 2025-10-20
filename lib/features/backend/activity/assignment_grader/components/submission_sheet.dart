@@ -22,7 +22,6 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/helpers/markdown_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
-import 'package:universal_platform/universal_platform.dart';
 
 import '../controllers/assignment_grader_management_controller.dart';
 

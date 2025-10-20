@@ -12,7 +12,7 @@ import 'package:universal_web/web.dart' as web;
 
 class AppHelper {
   static String translate(String text, {List<String> args = const []}) {
-    return AppHelper.translate(text, args: args).replaceAll(
+    return tr(text.toLowerCase(), args: args).replaceAll(
       '_',
       ' ',
     );

@@ -99,7 +99,7 @@ class _ReplaceImageDialogState extends State<ReplaceImageDialog> with SingleTick
                               children: [
                                 const Icon(Remix.search_line, size: 20),
                                 const SizedBox(width: 8),
-                                Text(AppHelper.translate('Search')),
+                                Text(AppHelper.translate('search')),
                               ],
                             ),
                           ),

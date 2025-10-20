@@ -240,7 +240,7 @@ class StudyProgramFormController extends GetxController {
       context.pop(true);
       AppSnackbar.success(context, AppHelper.translate(spId == null ? 'study_program_added' : 'study_program_updated'));
     } catch (e) {
-      AppSnackbar.error(context, AppHelper.translate('Failed to save study program: $e'));
+      AppSnackbar.error(context, AppHelper.translate('$e'));
     } finally {
       isLoading.value = false;
     }

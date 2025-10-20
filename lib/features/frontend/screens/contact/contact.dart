@@ -1,4 +1,3 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
@@ -37,7 +36,7 @@ class _ContactScreenState extends State<ContactScreen> {
   void _sendEmail() {
     if (_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('email_sent_successfully'))),
+        SnackBar(content: Text(AppHelper.translate('email_sent_successfully'))),
       );
     }
   }
@@ -162,17 +161,17 @@ class _ContactScreenState extends State<ContactScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  tr('send_us_message'),
+                  AppHelper.translate('send_us_message'),
                   style: bodyBold(fontSize: 24, color: textColor),
                 ),
                 const SizedBox(height: 16),
-                _buildTextField(_nameController, tr('name'), tr('name_required')),
+                _buildTextField(_nameController, AppHelper.translate('name'), AppHelper.translate('name_required')),
                 const SizedBox(height: 10),
-                _buildTextField(_emailController, tr('email'), tr('enter_valid_email'), email: true),
+                _buildTextField(_emailController, AppHelper.translate('email'), AppHelper.translate('enter_valid_email'), email: true),
                 const SizedBox(height: 10),
-                _buildTextField(_messageController, tr('message'), tr('message_required'), maxLines: 4),
+                _buildTextField(_messageController, AppHelper.translate('message'), AppHelper.translate('message_required'), maxLines: 4),
                 const SizedBox(height: 16),
-                MainButton(title: tr('send_message'), tapEvent: _sendEmail, color: textColor),
+                MainButton(title: AppHelper.translate('send_message'), tapEvent: _sendEmail, color: textColor),
               ],
             ),
           ),
@@ -180,7 +179,7 @@ class _ContactScreenState extends State<ContactScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                tr('contact_info'),
+                AppHelper.translate('contact_info'),
                 style: bodyBold(fontSize: 24, color: textColor),
               ),
               const SizedBox(height: 30),
@@ -224,7 +223,7 @@ class _ContactScreenState extends State<ContactScreen> {
       maxLines: maxLines,
       validator: (value) {
         if (value == null || value.isEmpty) return errorMsg;
-        if (email && !value.contains('@')) return tr('enter_valid_email');
+        if (email && !value.contains('@')) return AppHelper.translate('enter_valid_email');
         return null;
       },
     );

@@ -1,8 +1,8 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../../../constants.dart';
 import '../../../text_style.dart';
@@ -56,7 +56,7 @@ class _TopFeatureState extends State<TopFeature> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     List visibleFeatures = showAllFeatures ? features : features.take(6).toList();
     // Split the translated "main_feature" string by space
-    final mainFeatureText = tr('main_feature').split(' ');
+    final mainFeatureText = AppHelper.translate('main_feature').split(' ');
     final firstWord = mainFeatureText.isNotEmpty ? mainFeatureText[0] : 'Feature';
     final secondWord = mainFeatureText.length > 1 ? mainFeatureText[1] : 'Main';
 
@@ -137,7 +137,7 @@ class _TopFeatureState extends State<TopFeature> with SingleTickerProviderStateM
                               Icon(visibleFeatures[i][0], color: kPrimaryColor, size: 38),
                               const SizedBox(height: 10),
                               Text(
-                                tr(visibleFeatures[i][1]), // Translate feature name
+                                AppHelper.translate(visibleFeatures[i][1]), // Translate feature name
                                 style: body(color: kPrimaryColor, fontSize: 15),
                                 textAlign: TextAlign.center,
                                 maxLines: 2,
@@ -168,7 +168,7 @@ class _TopFeatureState extends State<TopFeature> with SingleTickerProviderStateM
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      tr(showAllFeatures ? 'view_less' : 'view_more'),
+                      AppHelper.translate(showAllFeatures ? 'view_less' : 'view_more'),
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.normal),
                     ),
                     const SizedBox(width: 8),

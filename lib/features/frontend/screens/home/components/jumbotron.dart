@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../../../components/main_button.dart';
 import '../../../constants.dart';
 
@@ -230,7 +231,7 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
         child: Row(
           mainAxisAlignment: ResponsiveBuilder.isDesktop(context) ? MainAxisAlignment.start : MainAxisAlignment.center,
           children: [
-            MainButton(title: tr('get_started').toUpperCase(), color: kPrimaryColor, tapEvent: () => context.go(AppUrl.dashboard)),
+            MainButton(title: AppHelper.translate('get_started').toUpperCase(), color: kPrimaryColor, tapEvent: () => context.go(AppUrl.dashboard)),
           ],
         ),
       ),

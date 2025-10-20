@@ -1,4 +1,3 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +10,7 @@ import 'package:skulhub/package/pluto_menu_bar/pluto_menu_bar.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../constants.dart';
 import '../text_style.dart';
@@ -61,7 +61,7 @@ class _HeaderState extends State<Header> {
             padding: const EdgeInsets.all(8),
             child: DynamicButton(
               onTap: () => context.go(AppUrl.dashboard),
-              builder: (isHovered) => Text(tr(user.value == null ? 'login' : 'dashboard').toTitleCase(), style: body(color: Colors.white)),
+              builder: (isHovered) => Text(AppHelper.translate(user.value == null ? 'login' : 'dashboard').toTitleCase(), style: body(color: Colors.white)),
             ),
           ),
           if (!ResponsiveBuilder.isDesktop(context)) IconButton(icon: Icon(Icons.menu), onPressed: widget.onToggleDrawer),

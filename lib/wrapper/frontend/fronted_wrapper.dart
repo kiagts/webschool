@@ -54,7 +54,7 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
             snap: true,
             backgroundColor: Colors.transparent,
             elevation: 0,
-            toolbarHeight: 85,
+            toolbarHeight: 90,
             flexibleSpace: FlexibleSpaceBar(
               background: Obx(
                 () => Container(
@@ -73,12 +73,12 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                       ImageWidget(imageUrl: schoolSettingController.schoolSetting.value?.logo ?? '', height: 60),
                       SizedBox(width: 30),
                       TextButton(
-                        onPressed: () => context.go('/about'),
+                        onPressed: () => context.go(AppUrl.home),
                         style: ButtonStyle(
                           overlayColor: WidgetStateProperty.resolveWith<Color?>((states) => Colors.transparent),
                         ),
                         child: Text(
-                          AppHelper.translate('about_us').toTitleCase(),
+                          AppHelper.translate('home').toTitleCase(),
                           style: TextStyle(
                             fontWeight: _getSelectedIndex() == 2 ? FontWeight.bold : FontWeight.w600,
                             color: _getSelectedIndex() == 2 ? Colors.black : Colors.black87,
@@ -91,7 +91,7 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                           overlayColor: WidgetStateProperty.resolveWith<Color?>((states) => Colors.transparent),
                         ),
                         iconAlignment: IconAlignment.end,
-                        onPressed: () => context.go('/news'),
+                        onPressed: () {},
                         label: Text(
                           AppHelper.translate('blog_&_info').toTitleCase(),
                           style: TextStyle(
@@ -141,7 +141,7 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                       Spacer(),
                       DynamicButton(
                         backgroundColor: kPrimaryColor,
-                        minimumSize: Size(80, 45),
+                        minimumSize: Size(100, 48),
                         borderRadius: BorderRadius.circular(30),
                         onTap: () => context.go(AppUrl.dashboard),
                         builder: (isHovered) {
@@ -223,7 +223,11 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
           ],
         ),
       ),
-      body: widget.child,
+      appBar: AppBar(),
+      body: SingleChildScrollView(
+        padding: EdgeInsets.zero,
+        child: widget.child,
+      ),
     );
   }
 

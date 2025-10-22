@@ -178,7 +178,7 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
           child: Text(
             text,
             textAlign: !ResponsiveBuilder.isDesktop(context) ? TextAlign.center : TextAlign.start,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 13, color: Colors.black54),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 13, color: kTextColor),
           ),
         ),
       ),

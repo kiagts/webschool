@@ -96,98 +96,163 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
                 kSecondaryColor,
                 TextAlign.center,
               ),
+            if (section.sectionDescription != null && section.sectionDescription!.isNotEmpty) SizedBox(height: 12),
             if (section.sectionDescription != null && section.sectionDescription!.isNotEmpty)
               _buildAnimatedDescription(
                 section.sectionDescription!,
                 showDescription,
-                Colors.black54,
+                kTextColor,
                 TextAlign.center,
               ),
             const SizedBox(height: 40),
             // Section blocks in StaggeredGrid
-            StaggeredGrid.count(
-              crossAxisCount: 1,
-              mainAxisSpacing: kSpacing * 2,
-              crossAxisSpacing: kSpacing * 2,
+            Column(
+              spacing: 70,
               children:
                   section.blocks?.asMap().entries.map<Widget>((blockEntry) {
                     int blockIndex = blockEntry.key;
                     BlockItem block = blockEntry.value;
 
-                    return StaggeredGridTile.fit(
-                      crossAxisCellCount: 1,
-                      child: Row(
-                        children: [
-                          if (blockIndex.isOdd) ...[
-                            Expanded(
-                              child: _buildAnimatedImage(
-                                size.height * 0.4,
-                                block.image,
-                                block.imageShape,
-                                block.imageStrokeWidth,
-                                block.imageStrokeColor,
-                                Alignment.topRight,
-                              ),
+                    return StaggeredGrid.count(
+                      crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
+                      mainAxisSpacing: kSpacing,
+                      crossAxisSpacing: kSpacing,
+                      children: [
+                        if (blockIndex.isOdd)
+                          StaggeredGridTile.fit(
+                            crossAxisCellCount: 1,
+                            child: _buildAnimatedImage(
+                              size.height * 0.4,
+                              block.image,
+                              block.imageShape,
+                              block.imageStrokeWidth,
+                              block.imageStrokeColor,
+                              Alignment.topRight,
                             ),
-                            const SizedBox(width: 20),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _buildAnimatedTitle(
-                                    block.title ?? '',
-                                    showTitle1,
-                                    Colors.black87,
-                                    TextAlign.start,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  _buildAnimatedDescription(
-                                    block.description ?? '',
-                                    showDescription,
-                                    Colors.black54,
-                                    TextAlign.start,
-                                  ),
-                                ],
+                          ),
+                        StaggeredGridTile.fit(
+                          crossAxisCellCount: 1,
+                          child: Column(
+                            crossAxisAlignment: ResponsiveBuilder.isDesktop(context) ? (blockIndex.isOdd ? CrossAxisAlignment.start : CrossAxisAlignment.end) : CrossAxisAlignment.center,
+                            children: [
+                              _buildAnimatedTitle(
+                                block.title ?? '',
+                                showTitle1,
+                                kPrimaryColor,
+                                ResponsiveBuilder.isDesktop(context) ? (blockIndex.isOdd ? TextAlign.start : TextAlign.end) : TextAlign.center,
                               ),
-                            ),
-                          ] else ...[
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  _buildAnimatedTitle(
-                                    block.title ?? '',
-                                    showTitle1,
-                                    Colors.black87,
-                                    TextAlign.end,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  _buildAnimatedDescription(
-                                    block.description ?? '',
-                                    showDescription,
-                                    Colors.black54,
-                                    TextAlign.end,
-                                  ),
-                                ],
+                              const SizedBox(height: 10),
+                              _buildAnimatedDescription(
+                                block.description ?? '',
+                                showDescription,
+                                kTextColor,
+                                ResponsiveBuilder.isDesktop(context) ? (blockIndex.isOdd ? TextAlign.start : TextAlign.end) : TextAlign.center,
                               ),
+                            ],
+                          ),
+                        ),
+                        if (blockIndex.isEven)
+                          StaggeredGridTile.fit(
+                            crossAxisCellCount: 1,
+                            child: _buildAnimatedImage(
+                              size.height * 0.4,
+                              block.image,
+                              block.imageShape,
+                              block.imageStrokeWidth,
+                              block.imageStrokeColor,
+                              Alignment.topLeft,
                             ),
-                            const SizedBox(width: 20),
-                            Expanded(
-                              child: _buildAnimatedImage(
-                                size.height * 0.4,
-                                block.image,
-                                block.imageShape,
-                                block.imageStrokeWidth,
-                                block.imageStrokeColor,
-                                Alignment.topLeft,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
+                          ),
+                      ],
                     );
                   }).toList() ??
                   [],
+              // children: [
+              //   StaggeredGrid.count(
+              //     crossAxisCount: 1,
+              //     mainAxisSpacing: kSpacing * 2,
+              //     crossAxisSpacing: kSpacing * 2,
+              //     children:
+              //         section.blocks?.asMap().entries.map<Widget>((blockEntry) {
+              //           int blockIndex = blockEntry.key;
+              //           BlockItem block = blockEntry.value;
+              //
+              //           return StaggeredGridTile.fit(
+              //             crossAxisCellCount: 1,
+              //             child: Row(
+              //               children: [
+              //                 if (blockIndex.isOdd) ...[
+              //                   Expanded(
+              //                     child: _buildAnimatedImage(
+              //                       size.height * 0.4,
+              //                       block.image,
+              //                       block.imageShape,
+              //                       block.imageStrokeWidth,
+              //                       block.imageStrokeColor,
+              //                       Alignment.topRight,
+              //                     ),
+              //                   ),
+              //                   const SizedBox(width: 20),
+              //                   Expanded(
+              //                     child: Column(
+              //                       crossAxisAlignment: CrossAxisAlignment.start,
+              //                       children: [
+              //                         _buildAnimatedTitle(
+              //                           block.title ?? '',
+              //                           showTitle1,
+              //                           kPrimaryColor,
+              //                           TextAlign.start,
+              //                         ),
+              //                         const SizedBox(height: 10),
+              //                         _buildAnimatedDescription(
+              //                           block.description ?? '',
+              //                           showDescription,
+              //                           kTextColor,
+              //                           TextAlign.start,
+              //                         ),
+              //                       ],
+              //                     ),
+              //                   ),
+              //                 ] else ...[
+              //                   Expanded(
+              //                     child: Column(
+              //                       crossAxisAlignment: CrossAxisAlignment.end,
+              //                       children: [
+              //                         _buildAnimatedTitle(
+              //                           block.title ?? '',
+              //                           showTitle1,
+              //                           kPrimaryColor,
+              //                           TextAlign.end,
+              //                         ),
+              //                         const SizedBox(height: 10),
+              //                         _buildAnimatedDescription(
+              //                           block.description ?? '',
+              //                           showDescription,
+              //                           kTextColor,
+              //                           TextAlign.end,
+              //                         ),
+              //                       ],
+              //                     ),
+              //                   ),
+              //                   const SizedBox(width: 20),
+              //                   Expanded(
+              //                     child: _buildAnimatedImage(
+              //                       size.height * 0.4,
+              //                       block.image,
+              //                       block.imageShape,
+              //                       block.imageStrokeWidth,
+              //                       block.imageStrokeColor,
+              //                       Alignment.topLeft,
+              //                     ),
+              //                   ),
+              //                 ],
+              //               ],
+              //             ),
+              //           );
+              //         }).toList() ??
+              //         [],
+              //   ),
+              // ],
             ),
             const SizedBox(height: 40), // Space between sections
           ],
@@ -211,6 +276,7 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
               style: bodyBold(
                 fontSize: ResponsiveBuilder.isDesktop(context) ? 32 : 18,
                 color: color,
+                height: 0.8,
               ),
               textAlign: textAlign,
             ),

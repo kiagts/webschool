@@ -213,6 +213,56 @@ class HomePageSettingController extends GetxController {
     blockImages.add([]);
   }
 
+  void deleteSection(int sectionIndex) {
+    if (sectionIndex < 0 || sectionIndex >= sections.length) return;
+
+    // Dispose of all controllers associated with the section
+    sectionTitleControllers[sectionIndex].dispose();
+    sectionSubtitleControllers[sectionIndex].dispose();
+    sectionDescriptionControllers[sectionIndex].dispose();
+    sectionBackgroundColorControllers[sectionIndex].dispose();
+    sectionStrokeColorControllers[sectionIndex].dispose();
+    sectionStrokeWidthControllers[sectionIndex].dispose();
+
+    // Dispose of block-related controllers
+    for (var controller in blockTitleControllers[sectionIndex]) {
+      controller.dispose();
+    }
+    for (var controller in blockDescriptionControllers[sectionIndex]) {
+      controller.dispose();
+    }
+    for (var controller in blockImageControllers[sectionIndex]) {
+      controller.dispose();
+    }
+    for (var controller in blockImageShapeControllers[sectionIndex]) {
+      controller.dispose();
+    }
+    for (var controller in blockImageStrokeWidthControllers[sectionIndex]) {
+      controller.dispose();
+    }
+    for (var controller in blockImageStrokeColorControllers[sectionIndex]) {
+      controller.dispose();
+    }
+
+    // Remove the section and its associated controllers
+    sections.removeAt(sectionIndex);
+    sectionTitleControllers.removeAt(sectionIndex);
+    sectionSubtitleControllers.removeAt(sectionIndex);
+    sectionDescriptionControllers.removeAt(sectionIndex);
+    sectionBackgroundColorControllers.removeAt(sectionIndex);
+    sectionStrokeColorControllers.removeAt(sectionIndex);
+    sectionStrokeWidthControllers.removeAt(sectionIndex);
+    blockTitleControllers.removeAt(sectionIndex);
+    blockDescriptionControllers.removeAt(sectionIndex);
+    blockImageControllers.removeAt(sectionIndex);
+    blockImageShapeControllers.removeAt(sectionIndex);
+    blockImageStrokeWidthControllers.removeAt(sectionIndex);
+    blockImageStrokeColorControllers.removeAt(sectionIndex);
+    blockImages.removeAt(sectionIndex);
+
+    sections.refresh();
+  }
+
   void addBlock(int sectionIndex) {
     final blocks = sections[sectionIndex].blocks ?? [];
     final newBlockIndex = blocks.length + 1;
@@ -236,6 +286,33 @@ class HomePageSettingController extends GetxController {
       blockImageStrokeColorControllers[sectionIndex].add(TextEditingController());
       blockImages[sectionIndex].add(Rxn<XFile>());
     }
+  }
+
+  void deleteBlock(int sectionIndex, int blockIndex) {
+    if (sectionIndex < 0 || sectionIndex >= sections.length) return;
+    final blocks = sections[sectionIndex].blocks ?? [];
+    if (blockIndex < 0 || blockIndex >= blocks.length) return;
+
+    // Dispose of controllers associated with the block
+    blockTitleControllers[sectionIndex][blockIndex].dispose();
+    blockDescriptionControllers[sectionIndex][blockIndex].dispose();
+    blockImageControllers[sectionIndex][blockIndex].dispose();
+    blockImageShapeControllers[sectionIndex][blockIndex].dispose();
+    blockImageStrokeWidthControllers[sectionIndex][blockIndex].dispose();
+    blockImageStrokeColorControllers[sectionIndex][blockIndex].dispose();
+
+    // Remove the block and its associated controllers
+    blocks.removeAt(blockIndex);
+    sections[sectionIndex].blocks = blocks;
+    blockTitleControllers[sectionIndex].removeAt(blockIndex);
+    blockDescriptionControllers[sectionIndex].removeAt(blockIndex);
+    blockImageControllers[sectionIndex].removeAt(blockIndex);
+    blockImageShapeControllers[sectionIndex].removeAt(blockIndex);
+    blockImageStrokeWidthControllers[sectionIndex].removeAt(blockIndex);
+    blockImageStrokeColorControllers[sectionIndex].removeAt(blockIndex);
+    blockImages[sectionIndex].removeAt(blockIndex);
+
+    sections.refresh();
   }
 
   Future<void> save({required BuildContext context}) async {

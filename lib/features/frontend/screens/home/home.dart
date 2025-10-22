@@ -53,20 +53,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 60),
-                Padding(
+                Container(
+                  color: kPrimaryColor,
                   padding: EdgeInsets.symmetric(
                     horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+                    vertical: kSpacing,
                   ),
                   child: StaggeredGrid.count(
                     crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 3 : 1,
-                    mainAxisSpacing: kSpacing,
-                    crossAxisSpacing: kSpacing,
+                    mainAxisSpacing: kSpacing * 2,
+                    crossAxisSpacing: kSpacing * 2,
                     children: [
                       StaggeredGridTile.fit(
                         crossAxisCellCount: 1,
                         child: Column(
                           children: [
-                            Text('+103', style: bodyBold(fontSize: 38, color: kPrimaryColor)),
+                            Text('+103', style: bodyBold(fontSize: 38, color: kSecondaryColor)),
                             Text(AppHelper.translate('active_teachers').toTitleCase(), style: body(fontSize: 14, color: kSecondaryColor)),
                           ],
                         ),
@@ -75,7 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         crossAxisCellCount: 1,
                         child: Column(
                           children: [
-                            Text('+1803', style: bodyBold(fontSize: 38, color: kPrimaryColor)),
+                            Text('+1803', style: bodyBold(fontSize: 38, color: kSecondaryColor)),
                             Text(AppHelper.translate('enrolled_students').toTitleCase(), style: body(fontSize: 14, color: kSecondaryColor)),
                           ],
                         ),
@@ -84,7 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         crossAxisCellCount: 1,
                         child: Column(
                           children: [
-                            Text('+45', style: bodyBold(fontSize: 38, color: kPrimaryColor)),
+                            Text('+45', style: bodyBold(fontSize: 38, color: kSecondaryColor)),
                             Text(AppHelper.translate('interactive_classrooms').toTitleCase(), style: body(fontSize: 14, color: kSecondaryColor)),
                           ],
                         ),

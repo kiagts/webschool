@@ -137,9 +137,37 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    AppHelper.translate('section_${sectionIndex + 1}').toTitleCase(),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        AppHelper.translate('section_${sectionIndex + 1}').toTitleCase(),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      if (controller.sections.length > 0)
+                        DynamicButton(
+                          onTap: () => controller.deleteSection(sectionIndex),
+                          builder: (isHovered) => Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Remix.delete_bin_line, color: Colors.white, size: 16),
+                              SizedBox(width: 5),
+                              Text(
+                                AppHelper.translate('delete_section').toTitleCase(),
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                          backgroundColor: Colors.red,
+                          hoverColor: Colors.red.withOpacity(0.8),
+                          padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 12),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: kSpacing * 2),
                   FormBuilderTextField(
@@ -227,9 +255,37 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              AppHelper.translate('block_${blockIndex + 1}').toTitleCase(),
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  AppHelper.translate('block_${blockIndex + 1}').toTitleCase(),
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                                ),
+                                if (section.blocks!.length > 0)
+                                  DynamicButton(
+                                    onTap: () => controller.deleteBlock(sectionIndex, blockIndex),
+                                    builder: (isHovered) => Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Remix.delete_bin_line, color: Colors.white, size: 16),
+                                        SizedBox(width: 5),
+                                        Text(
+                                          AppHelper.translate('delete_block').toTitleCase(),
+                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    backgroundColor: Colors.red,
+                                    hoverColor: Colors.red.withOpacity(0.8),
+                                    padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 12),
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                              ],
                             ),
                             const SizedBox(height: kSpacing),
                             FormBuilderTextField(
@@ -272,7 +328,6 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                                 labelText: AppHelper.translate('block_image_shape').toTitleCase(),
                                 hintText: AppHelper.translate('block_image_shape').toTitleCase(),
                               ),
-
                               items: ImageShape.values
                                   .map(
                                     (shape) => DropdownMenuItem(

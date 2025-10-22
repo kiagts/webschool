@@ -1,3 +1,4 @@
+import 'package:contentsize_tabbarview/contentsize_tabbarview.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
@@ -10,7 +11,7 @@ import 'package:readmore/readmore.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/activity/activity.dart';
-import 'package:skulhub/package/flutter_fancy_tree_view/flutter_fancy_tree_view2.dart';
+import 'package:skulhub/shared_components/backend/widget/custom_aligned_expansion_tile.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -36,7 +37,7 @@ class StudyProgramDetailScreen extends StatefulWidget {
   State<StudyProgramDetailScreen> createState() => _StudyProgramDetailScreenState();
 }
 
-class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
+class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> with TickerProviderStateMixin {
   StudyProgramDetailController get controller => Get.put(
     StudyProgramDetailController(studyProgramId: widget.studyProgramId, classroomId: widget.classroomId),
     tag: widget.studyProgramId,
@@ -44,15 +45,18 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
 
   final ScrollController _scrollController = ScrollController();
   final RxBool _showAppBarTitle = false.obs;
+  late TabController _tabController;
 
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 1, vsync: this);
     _scrollController.addListener(_updateTitleVisibility);
   }
 
   @override
   void dispose() {
+    _tabController.dispose();
     _scrollController.removeListener(_updateTitleVisibility);
     _scrollController.dispose();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -313,44 +317,139 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
     ],
   );
 
-  Widget curriculum() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: kSpacing,
-    children: [
-      Text(
-        AppHelper.translate('curriculums').toTitleCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-          fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 14,
-        ),
-      ),
-      DefaultIndentGuide(
-        guide: IndentGuide.connectingLines(
-          indent: 16,
-          color: Theme.of(context).colorScheme.outline.withOpacity(0.3),
-          thickness: 1,
-          origin: 0.3,
-          connectBranches: true,
-          strokeCap: StrokeCap.round,
-        ),
-        child: AnimatedTreeView<CurriculumEntity>(
-          physics: NeverScrollableScrollPhysics(),
-          treeController: controller.treeController,
-          padding: EdgeInsets.zero,
-          shrinkWrap: true,
-          nodeBuilder: (BuildContext context, TreeEntry<CurriculumEntity> entry) {
-            return _buildNodeTile(
-              context,
-              entry,
-              onFolderPressed: () {
-                entry.node.level == NodeLevel.level3 ? context.push('${AppUrl.classroom}/${widget.classroomId}/study-program/${widget.studyProgramId}?activity=${entry.node.id}') : controller.treeController.toggleExpansion(entry.node);
-              },
-            );
-          },
-        ),
-      ),
-    ],
+  Widget curriculum() => Obx(
+    () {
+      final modules = controller.roots.where((node) => node.type == CurriculumEntityType.module).toList();
+      if (modules.isEmpty) {
+        return Text(
+          'No modules available',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+        );
+      }
+
+      if (_tabController.length != controller.roots.where((node) => node.type == CurriculumEntityType.module).length) {
+        _tabController.dispose();
+        _tabController = TabController(
+          length: controller.roots.where((node) => node.type == CurriculumEntityType.module).length,
+          vsync: this,
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: kSpacing,
+        children: [
+          Text(
+            AppHelper.translate('curriculums').toTitleCase(),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 14),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.04),
+              borderRadius: BorderRadius.circular(kBorderRadius),
+            ),
+            child: TabBar(
+              controller: _tabController,
+              isScrollable: true,
+              physics: NeverScrollableScrollPhysics(),
+              tabAlignment: TabAlignment.start,
+              labelColor: Colors.white,
+              splashBorderRadius: BorderRadius.circular(kBorderRadius),
+              indicatorSize: TabBarIndicatorSize.tab,
+              unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+              indicator: BoxDecoration(
+                borderRadius: BorderRadius.circular(kBorderRadius),
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              indicatorPadding: EdgeInsets.zero,
+              dividerColor: Colors.transparent,
+              labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
+              unselectedLabelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
+              padding: EdgeInsets.zero,
+
+              tabs: modules
+                  .map(
+                    (module) => Tab(
+                      height: 40,
+                      text: module.title,
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+          ContentSizeTabBarView(
+            physics: NeverScrollableScrollPhysics(),
+            controller: _tabController,
+            children: modules.map((module) => _buildModuleContent(module)).toList(),
+          ),
+        ],
+      );
+    },
   );
+
+  Widget _buildModuleContent(CurriculumEntity module) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (module.briefDescription != null && module.briefDescription!.isNotEmpty)
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: kSpacing),
+              child: Text(
+                module.briefDescription!,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 13,
+                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                ),
+              ),
+            ),
+          ...module.children.map((child) {
+            if (child.type == CurriculumEntityType.learningUnit) {
+              return CustomAlignedExpansionTile(
+                leadingBuilder: (expanded) => Icon(
+                  expanded ? EvaIcons.checkmarkSquare : EvaIcons.checkmarkSquare,
+                  size: 20,
+                  color: expanded ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.primary,
+                ),
+                titleBuilder: (expanded) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      child.title,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: expanded ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    if (child.briefDescription != null && child.briefDescription!.isNotEmpty && expanded)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(
+                          child.briefDescription!,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                        ),
+                      ),
+                  ],
+                ),
+                trailingBuilder: (expanded) => Icon(
+                  expanded ? Icons.arrow_drop_up : Icons.arrow_drop_down,
+                  color: expanded ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.primary,
+                  size: 18,
+                ),
+                children: child.children.map((activity) => _buildNodeTile(context, activity)).toList(),
+                onExpansionChanged: (expanded) {
+                  debugPrint("Node '${child.title}' expanded: $expanded");
+                },
+              );
+            } else {
+              return _buildNodeTile(context, child);
+            }
+          }),
+        ],
+      ),
+    );
+  }
 
   Widget _infoRow(IconData icon, String text) {
     return Padding(
@@ -455,115 +554,56 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
     });
   }
 
-  Widget _buildNodeTile(BuildContext context, TreeEntry<CurriculumEntity> entry, {VoidCallback? onFolderPressed}) {
-    return TreeIndentation(
-      entry: entry,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: kSpacing * 2),
-        child: InkWell(
-          splashColor: Colors.transparent,
-          hoverColor: Colors.transparent,
-          onTap: onFolderPressed,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(width: 4.0),
-              _getNodeIcon(entry),
-              const SizedBox(width: 8.0),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entry.node.title,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: entry.node.level == NodeLevel.level1 ? 15 : (entry.node.level == NodeLevel.level2 ? 14 : 13),
-                        fontWeight: entry.node.level == NodeLevel.level3 ? FontWeight.w500 : FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+  Widget _buildNodeTile(BuildContext context, CurriculumEntity node) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: InkWell(
+        hoverColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        onTap: () => context.push('${AppUrl.classroom}/${widget.classroomId}/study-program/${widget.studyProgramId}?activity=${node.id}'),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _getNodeIcon(node),
+            const SizedBox(width: 8.0),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    node.title,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
-                    if (entry.isExpanded && entry.node.briefDescription != null && entry.node.briefDescription!.isNotEmpty) ...[
-                      const SizedBox(height: 4),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Row(
+                    children: [
                       Text(
-                        entry.node.briefDescription!,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                        AppHelper.translate(Activity.activityTypeString(node.data.type) ?? 'task').toTitleCase(),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w400,
+                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
                         ),
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
-                    if (entry.node.level == NodeLevel.level3) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Text(
-                            AppHelper.translate(Activity.activityTypeString(entry.node.data.type) ?? 'task').toTitleCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w400,
-                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _getNodeIcon(TreeEntry<CurriculumEntity> entry) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 4,
-      children: [
-        Icon(
-          entry.isExpanded ? Icons.arrow_drop_down : Icons.arrow_right,
-          size: 18,
-          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-        ),
-        _getActivityIcon(Activity.activityTypeString(entry.node.data.type) ?? 'task'),
-      ],
-    );
-
-    switch (entry.node.level) {
-      case NodeLevel.level1:
-      case NodeLevel.level2:
-        return Icon(
-          entry.isExpanded ? EvaIcons.folderOutline : EvaIcons.folder,
-          size: 22,
-          color: Theme.of(context).colorScheme.onSurface,
-        );
-      case NodeLevel.level3:
-        return Padding(
-          padding: const EdgeInsets.only(left: 2),
-          child: _getActivityIcon(Activity.activityTypeString(entry.node.data.type) ?? 'task'),
-        );
-      // return Row(
-      //   mainAxisSize: MainAxisSize.min,
-      //   spacing: 4,
-      //   children: [
-      //     Icon(
-      //       entry.isExpanded ? Icons.arrow_drop_down : Icons.arrow_right,
-      //       size: 18,
-      //       color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-      //     ),
-      //     _getActivityIcon(Activity.activityTypeString(entry.node.data.type) ?? 'task'),
-      //   ],
-      // );
-      default:
-        return const SizedBox.shrink();
-    }
+  Widget _getNodeIcon(CurriculumEntity node) {
+    return _getActivityIcon(Activity.activityTypeString(node.data.type) ?? 'task');
   }
 
   Widget _getActivityIcon(String category) {

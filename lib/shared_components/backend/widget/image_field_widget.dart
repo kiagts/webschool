@@ -10,8 +10,10 @@ class ImageFieldWidget extends StatelessWidget {
   final double? width;
   final double? height;
   final double? borderRadius;
+  final Color? borderColor;
+  final double? borderWidth;
   final XFile? fileImage;
-  const ImageFieldWidget({super.key, required this.onTap, required this.imageUrl, this.width, this.height, this.fileImage, this.borderRadius});
+  const ImageFieldWidget({super.key, required this.onTap, required this.imageUrl, this.width, this.height, this.fileImage, this.borderRadius, this.borderColor, this.borderWidth});
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +32,7 @@ class ImageFieldWidget extends StatelessWidget {
                 height: height ?? 90,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(borderRadius ?? 45),
-                  border: Border.all(color: primary, width: 1),
+                  border: Border.all(color: borderColor ?? primary, width: borderWidth ?? 1),
                   color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
                 ),
                 child: Icon(EvaIcons.camera, color: primary),

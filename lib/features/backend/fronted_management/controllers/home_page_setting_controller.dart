@@ -6,6 +6,7 @@ import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
+import 'package:skulhub/models/fronted/feature_block_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
@@ -26,11 +27,20 @@ class HomePageSettingController extends GetxController {
   final bannerImage = Rxn<XFile>();
   final dbRefs = Get.find<FirestoreReferences>();
 
-  final featureBlocks = <Map<String, dynamic>>[].obs;
-  final List<TextEditingController> featureTitleControllers = [];
-  final List<TextEditingController> featureDescriptionControllers = [];
-  final List<TextEditingController> featureImageControllers = [];
-  final List<Rx<XFile?>> featureImages = [Rxn<XFile>(), Rxn<XFile>(), Rxn<XFile>()];
+  final sections = <FeatureBlockModel>[].obs;
+  final List<TextEditingController> sectionTitleControllers = [];
+  final List<TextEditingController> sectionSubtitleControllers = [];
+  final List<TextEditingController> sectionDescriptionControllers = [];
+  final List<TextEditingController> sectionBackgroundColorControllers = [];
+  final List<TextEditingController> sectionStrokeColorControllers = [];
+  final List<TextEditingController> sectionStrokeWidthControllers = [];
+  final List<List<TextEditingController>> blockTitleControllers = [];
+  final List<List<TextEditingController>> blockDescriptionControllers = [];
+  final List<List<TextEditingController>> blockImageControllers = [];
+  final List<List<TextEditingController>> blockImageShapeControllers = [];
+  final List<List<TextEditingController>> blockImageStrokeWidthControllers = [];
+  final List<List<TextEditingController>> blockImageStrokeColorControllers = [];
+  final List<List<Rx<XFile?>>> blockImages = [];
 
   final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
   StreamSubscription? _settingSubscription;
@@ -49,18 +59,61 @@ class HomePageSettingController extends GetxController {
       subtitle2Controller.text = settings['banner_subtitle2'] ?? '';
       bannerImageController.text = settings['banner_image'] ?? '';
 
-      if (settings['feature_blocks'] != null) {
-        featureBlocks.value = (List<Map<String, dynamic>>.from(settings['feature_blocks'])).take(3).toList();
-        featureBlocks.sort((a, b) => (a['order'] as int).compareTo(b['order'] as int));
-        featureBlocks.asMap().forEach((i, block) {
-          while (featureTitleControllers.length <= i) {
-            featureTitleControllers.add(TextEditingController());
-            featureDescriptionControllers.add(TextEditingController());
-            featureImageControllers.add(TextEditingController());
+      if (settings['sections'] != null) {
+        sections.value = (settings['sections'] as List<dynamic>)
+            .map(
+              (data) => FeatureBlockModel(
+                id: data['id'] as String? ?? '',
+                sectionTitle: data['section_title'] as String? ?? '',
+                sectionSubtitle: data['section_subtitle'] as String? ?? '',
+                sectionDescription: data['section_description'] as String?,
+                sectionBackgroundColor: data['section_background_color'] as String?,
+                sectionStrokeColor: data['section_stroke_color'] as String?,
+                sectionStrokeWidth: (data['section_stroke_width'] as num?)?.toDouble(),
+                blocks: data['blocks'] != null ? (data['blocks'] as List<dynamic>).map((block) => BlockItem.fromMap(block as Map<String, dynamic>)).toList() : [],
+              ),
+            )
+            .toList();
+        sections.asMap().forEach((i, section) {
+          while (sectionTitleControllers.length <= i) {
+            sectionTitleControllers.add(TextEditingController());
+            sectionSubtitleControllers.add(TextEditingController());
+            sectionDescriptionControllers.add(TextEditingController());
+            sectionBackgroundColorControllers.add(TextEditingController());
+            sectionStrokeColorControllers.add(TextEditingController());
+            sectionStrokeWidthControllers.add(TextEditingController());
+            blockTitleControllers.add([]);
+            blockDescriptionControllers.add([]);
+            blockImageControllers.add([]);
+            blockImageShapeControllers.add([]);
+            blockImageStrokeWidthControllers.add([]);
+            blockImageStrokeColorControllers.add([]);
+            blockImages.add([]);
           }
-          featureTitleControllers[i].text = block['title'] ?? '';
-          featureDescriptionControllers[i].text = block['description'] ?? '';
-          featureImageControllers[i].text = block['image'] ?? '';
+          sectionTitleControllers[i].text = section.sectionTitle ?? '';
+          sectionSubtitleControllers[i].text = section.sectionSubtitle ?? '';
+          sectionDescriptionControllers[i].text = section.sectionDescription ?? '';
+          sectionBackgroundColorControllers[i].text = section.sectionBackgroundColor ?? '';
+          sectionStrokeColorControllers[i].text = section.sectionStrokeColor ?? '';
+          sectionStrokeWidthControllers[i].text = section.sectionStrokeWidth?.toString() ?? '';
+
+          section.blocks?.asMap().forEach((j, block) {
+            while (blockTitleControllers[i].length <= j) {
+              blockTitleControllers[i].add(TextEditingController());
+              blockDescriptionControllers[i].add(TextEditingController());
+              blockImageControllers[i].add(TextEditingController());
+              blockImageShapeControllers[i].add(TextEditingController());
+              blockImageStrokeWidthControllers[i].add(TextEditingController());
+              blockImageStrokeColorControllers[i].add(TextEditingController());
+              blockImages[i].add(Rxn<XFile>());
+            }
+            blockTitleControllers[i][j].text = block.title ?? '';
+            blockDescriptionControllers[i][j].text = block.description ?? '';
+            blockImageControllers[i][j].text = block.image ?? '';
+            blockImageShapeControllers[i][j].text = block.imageShape ?? BlockItem.imageShapeString(ImageShape.none)!;
+            blockImageStrokeWidthControllers[i][j].text = block.imageStrokeWidth?.toString() ?? '';
+            blockImageStrokeColorControllers[i][j].text = block.imageStrokeColor ?? '';
+          });
         });
       }
     } else {
@@ -72,38 +125,117 @@ class HomePageSettingController extends GetxController {
         subtitle2Controller.text = newSetting['banner_subtitle2'] ?? '';
         bannerImageController.text = newSetting['banner_image'] ?? '';
 
-        if (newSetting['feature_blocks'] != null) {
-          featureBlocks.value = (List<Map<String, dynamic>>.from(newSetting['feature_blocks'])).take(3).toList();
-          featureBlocks.sort((a, b) => (a['order'] as int).compareTo(b['order'] as int));
-          featureBlocks.asMap().forEach((i, block) {
-            while (featureTitleControllers.length <= i) {
-              featureTitleControllers.add(TextEditingController());
-              featureDescriptionControllers.add(TextEditingController());
-              featureImageControllers.add(TextEditingController());
+        if (newSetting['sections'] != null) {
+          sections.value = (newSetting['sections'] as List<dynamic>)
+              .map(
+                (data) => FeatureBlockModel(
+                  id: data['id'] as String? ?? '',
+                  sectionTitle: data['section_title'] as String? ?? '',
+                  sectionSubtitle: data['section_subtitle'] as String? ?? '',
+                  sectionDescription: data['section_description'] as String?,
+                  sectionBackgroundColor: data['section_background_color'] as String?,
+                  sectionStrokeColor: data['section_stroke_color'] as String?,
+                  sectionStrokeWidth: (data['section_stroke_width'] as num?)?.toDouble(),
+                  blocks: data['blocks'] != null ? (data['blocks'] as List<dynamic>).map((block) => BlockItem.fromMap(block as Map<String, dynamic>)).toList() : [],
+                ),
+              )
+              .toList();
+          sections.asMap().forEach((i, section) {
+            while (sectionTitleControllers.length <= i) {
+              sectionTitleControllers.add(TextEditingController());
+              sectionSubtitleControllers.add(TextEditingController());
+              sectionDescriptionControllers.add(TextEditingController());
+              sectionBackgroundColorControllers.add(TextEditingController());
+              sectionStrokeColorControllers.add(TextEditingController());
+              sectionStrokeWidthControllers.add(TextEditingController());
+              blockTitleControllers.add([]);
+              blockDescriptionControllers.add([]);
+              blockImageControllers.add([]);
+              blockImageShapeControllers.add([]);
+              blockImageStrokeWidthControllers.add([]);
+              blockImageStrokeColorControllers.add([]);
+              blockImages.add([]);
             }
-            featureTitleControllers[i].text = block['title'] ?? '';
-            featureDescriptionControllers[i].text = block['description'] ?? '';
-            featureImageControllers[i].text = block['image'] ?? '';
+            sectionTitleControllers[i].text = section.sectionTitle ?? '';
+            sectionSubtitleControllers[i].text = section.sectionSubtitle ?? '';
+            sectionDescriptionControllers[i].text = section.sectionDescription ?? '';
+            sectionBackgroundColorControllers[i].text = section.sectionBackgroundColor ?? '';
+            sectionStrokeColorControllers[i].text = section.sectionStrokeColor ?? '';
+            sectionStrokeWidthControllers[i].text = section.sectionStrokeWidth?.toString() ?? '';
+
+            section.blocks?.asMap().forEach((j, block) {
+              while (blockTitleControllers[i].length <= j) {
+                blockTitleControllers[i].add(TextEditingController());
+                blockDescriptionControllers[i].add(TextEditingController());
+                blockImageControllers[i].add(TextEditingController());
+                blockImageShapeControllers[i].add(TextEditingController());
+                blockImageStrokeWidthControllers[i].add(TextEditingController());
+                blockImageStrokeColorControllers[i].add(TextEditingController());
+                blockImages[i].add(Rxn<XFile>());
+              }
+              blockTitleControllers[i][j].text = block.title ?? '';
+              blockDescriptionControllers[i][j].text = block.description ?? '';
+              blockImageControllers[i][j].text = block.image ?? '';
+              blockImageShapeControllers[i][j].text = block.imageShape ?? BlockItem.imageShapeString(ImageShape.none)!;
+              blockImageStrokeWidthControllers[i][j].text = block.imageStrokeWidth?.toString() ?? '';
+              blockImageStrokeColorControllers[i][j].text = block.imageStrokeColor ?? '';
+            });
           });
         }
+        isLoading.value = false;
       });
     }
     isLoading.value = false;
   }
 
-  void addFeatureBlock() {
-    if (featureBlocks.length >= 3) return;
-    featureBlocks.add({
-      'id': '${featureBlocks.length + 1}',
-      'title': 'Feature ${featureBlocks.length + 1}',
-      'description': 'Default description ${featureBlocks.length + 1}',
-      'order': featureBlocks.length + 1,
-      'image': '',
-    });
-    featureTitleControllers.add(TextEditingController(text: 'Feature ${featureBlocks.length}'));
-    featureDescriptionControllers.add(TextEditingController(text: 'Default description ${featureBlocks.length}'));
-    featureImageControllers.add(TextEditingController());
-    featureImages.add(Rxn<XFile>());
+  void addSection() {
+    final newSectionIndex = sections.length + 1;
+    sections.add(
+      FeatureBlockModel(
+        id: '$newSectionIndex',
+        sectionTitle: 'Section $newSectionIndex',
+        sectionSubtitle: 'Subtitle $newSectionIndex',
+        blocks: [],
+      ),
+    );
+    sectionTitleControllers.add(TextEditingController(text: 'Section $newSectionIndex'));
+    sectionSubtitleControllers.add(TextEditingController(text: 'Subtitle $newSectionIndex'));
+    sectionDescriptionControllers.add(TextEditingController());
+    sectionBackgroundColorControllers.add(TextEditingController());
+    sectionStrokeColorControllers.add(TextEditingController());
+    sectionStrokeWidthControllers.add(TextEditingController());
+    blockTitleControllers.add([]);
+    blockDescriptionControllers.add([]);
+    blockImageControllers.add([]);
+    blockImageShapeControllers.add([]);
+    blockImageStrokeWidthControllers.add([]);
+    blockImageStrokeColorControllers.add([]);
+    blockImages.add([]);
+  }
+
+  void addBlock(int sectionIndex) {
+    final blocks = sections[sectionIndex].blocks ?? [];
+    final newBlockIndex = blocks.length + 1;
+    blocks.add(
+      BlockItem(
+        id: '$newBlockIndex',
+        title: 'Block $newBlockIndex',
+        description: 'Description $newBlockIndex',
+        imageShape: BlockItem.imageShapeString(ImageShape.none),
+      ),
+    );
+    sections[sectionIndex].blocks = blocks;
+    sections.refresh();
+
+    while (blockTitleControllers[sectionIndex].length <= blocks.length - 1) {
+      blockTitleControllers[sectionIndex].add(TextEditingController(text: 'Block $newBlockIndex'));
+      blockDescriptionControllers[sectionIndex].add(TextEditingController(text: 'Description $newBlockIndex'));
+      blockImageControllers[sectionIndex].add(TextEditingController());
+      blockImageShapeControllers[sectionIndex].add(TextEditingController(text: BlockItem.imageShapeString(ImageShape.none)));
+      blockImageStrokeWidthControllers[sectionIndex].add(TextEditingController());
+      blockImageStrokeColorControllers[sectionIndex].add(TextEditingController());
+      blockImages[sectionIndex].add(Rxn<XFile>());
+    }
   }
 
   Future<void> save({required BuildContext context}) async {
@@ -117,14 +249,27 @@ class HomePageSettingController extends GetxController {
         bannerImageUrl = await _uploadImage(bannerImage.value!, 'banner');
       }
 
-      for (int i = 0; i < featureBlocks.length; i++) {
-        featureBlocks[i]['title'] = featureTitleControllers[i].text;
-        featureBlocks[i]['description'] = featureDescriptionControllers[i].text;
-        if (featureImages[i].value != null) {
-          featureBlocks[i]['image'] = await _uploadImage(featureImages[i].value!, 'feature_$i');
-        } else {
-          featureBlocks[i]['image'] = featureImageControllers[i].text;
+      for (int i = 0; i < sections.length; i++) {
+        sections[i].sectionTitle = sectionTitleControllers[i].text;
+        sections[i].sectionSubtitle = sectionSubtitleControllers[i].text;
+        sections[i].sectionDescription = sectionDescriptionControllers[i].text;
+        sections[i].sectionBackgroundColor = sectionBackgroundColorControllers[i].text;
+        sections[i].sectionStrokeColor = sectionStrokeColorControllers[i].text;
+        sections[i].sectionStrokeWidth = double.tryParse(sectionStrokeWidthControllers[i].text);
+        final blocks = sections[i].blocks ?? [];
+        for (int j = 0; j < blocks.length; j++) {
+          blocks[j].title = blockTitleControllers[i][j].text;
+          blocks[j].description = blockDescriptionControllers[i][j].text;
+          blocks[j].imageShape = blockImageShapeControllers[i][j].text;
+          blocks[j].imageStrokeWidth = double.tryParse(blockImageStrokeWidthControllers[i][j].text);
+          blocks[j].imageStrokeColor = blockImageStrokeColorControllers[i][j].text;
+          if (blockImages[i][j].value != null) {
+            blocks[j].image = await _uploadImage(blockImages[i][j].value!, 'section_${i}_block_$j');
+          } else {
+            blocks[j].image = blockImageControllers[i][j].text;
+          }
         }
+        sections[i].blocks = blocks;
       }
 
       final settings = {
@@ -132,17 +277,7 @@ class HomePageSettingController extends GetxController {
         'banner_subtitle': subtitleController.text,
         'banner_subtitle2': subtitle2Controller.text,
         'banner_image': bannerImageUrl,
-        'feature_blocks': featureBlocks
-            .map(
-              (block) => {
-                'id': block['id'],
-                'title': block['title'],
-                'description': block['description'],
-                'order': block['order'],
-                'image': block['image'],
-              },
-            )
-            .toList(),
+        'sections': sections.map((section) => section.toFirestore()).toList(),
       };
 
       await dbRefs.frontendSettingsRef.doc('home_page').set(settings, SetOptions(merge: true));
@@ -165,22 +300,6 @@ class HomePageSettingController extends GetxController {
   @override
   void onClose() {
     _settingSubscription?.cancel();
-    // WidgetsBinding.instance.addPostFrameCallback((_) {
-    //   titleController.dispose();
-    //   subtitleController.dispose();
-    //   subtitle2Controller.dispose();
-    //   bannerImageController.dispose();
-    //   for (var controller in featureTitleControllers) {
-    //     controller.dispose();
-    //   }
-    //   for (var controller in featureDescriptionControllers) {
-    //     controller.dispose();
-    //   }
-    //   for (var controller in featureImageControllers) {
-    //     controller.dispose();
-    //   }
-    // });
-
     super.onClose();
   }
 }

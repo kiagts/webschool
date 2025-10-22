@@ -23,6 +23,7 @@ import 'package:skulhub/features/frontend/screens/contact/contact.dart';
 import 'package:skulhub/features/frontend/screens/feature/feature.dart';
 import 'package:skulhub/features/frontend/screens/home/home.dart';
 import 'package:skulhub/features/frontend/screens/main_wrapper.dart';
+import 'package:skulhub/wrapper/frontend/fronted_wrapper.dart';
 import 'package:skulhub/wrapper/global_wrapper.dart';
 import 'package:skulhub/features/login_screen.dart';
 import 'package:skulhub/shared_components/error_screen.dart';
@@ -281,7 +282,7 @@ class AppRoutes {
         ShellRoute(
           pageBuilder: (context, state, child) => buildPageWithTransition(
             GlobalWrapper(
-              child: MainWrapper(state: state, child: child),
+              child: FrontedWrapper(state: state, child: child),
             ),
             state,
             type: TransitionType.fade,

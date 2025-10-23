@@ -181,7 +181,7 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                         builder: (isHovered) {
                           return Text(
                             AppHelper.translate(user.value == null ? 'login' : 'dashboard').toTitleCase(),
-                            style: TextStyle(fontWeight: FontWeight.w500, color: Colors.white, fontSize: 14),
+                            style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 14),
                           );
                         },
                       ),

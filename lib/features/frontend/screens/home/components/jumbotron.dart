@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:skulhub/features/frontend/text_style.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import '../../../constants.dart';
@@ -109,10 +110,28 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
             crossAxisAlignment: ResponsiveBuilder.isDesktop(context) ? CrossAxisAlignment.start : CrossAxisAlignment.center,
             children: <Widget>[
               if (!ResponsiveBuilder.isDesktop(context)) _buildAnimatedImage(),
-              SvgPicture.asset(
-                "assets/images/vector/ministry.svg",
-                semanticsLabel: 'ministry',
-                height: 150,
+              Row(
+                children: [
+                  SvgPicture.asset(
+                    "assets/images/vector/ministry.svg",
+                    semanticsLabel: 'ministry',
+                    height: 130,
+                  ),
+                  Container(
+                    height: 55,
+                    color: Colors.black87,
+                    width: 1,
+                  ),
+                  SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Ministry', style: body(fontSize: 15)),
+                      Text('of Higher Education', style: body(fontSize: 15)),
+                      Text('and Scientific Research', style: body(fontSize: 15)),
+                    ],
+                  ),
+                ],
               ),
               Row(
                 mainAxisAlignment: ResponsiveBuilder.isDesktop(context) ? MainAxisAlignment.start : MainAxisAlignment.center,

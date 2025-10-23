@@ -1,5 +1,6 @@
 import 'package:easy_sticky_header/easy_sticky_header.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
@@ -7,7 +8,9 @@ import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/frontend/components/footer.dart';
 import 'package:skulhub/features/frontend/constants.dart';
+import 'package:skulhub/features/frontend/text_style.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
@@ -48,30 +51,60 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
       backgroundColor: Colors.white,
       body: CustomScrollView(
         slivers: [
+          // Header 1 (Non-floating)
+          SliverAppBar(
+            automaticallyImplyLeading: false,
+            backgroundColor: Colors.white,
+            elevation: 0,
+            toolbarHeight: 50,
+            flexibleSpace: FlexibleSpaceBar(
+              background: Container(
+                padding: EdgeInsets.symmetric(vertical: kSpacing / 2, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
+                decoration: BoxDecoration(
+                  color: kPrimaryColor,
+                ),
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    Image.asset("assets/images/raster/algeria_flag.png", height: 35),
+                    Expanded(
+                      child: Text(
+                        'People\’s Democratic Republic of Algeria',
+                        style: body(fontSize: 12, color: kSecondaryColor),
+                      ),
+                    ),
+                    LanguageButton(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Header 2 (Floating)
           SliverAppBar(
             floating: true,
-            automaticallyImplyLeading: false,
             snap: true,
+            automaticallyImplyLeading: false,
             backgroundColor: Colors.transparent,
             elevation: 0,
-            toolbarHeight: 90,
+            toolbarHeight: 70,
             flexibleSpace: FlexibleSpaceBar(
               background: Obx(
                 () => Container(
-                  margin: EdgeInsets.symmetric(
-                    vertical: kSpacing,
-                    horizontal: ResponsiveBuilder.isDesktop(context) ? (desktopContentPadding - kSpacing) : 0,
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: kSpacing / 5, horizontal: kSpacing),
+                  // margin: EdgeInsets.symmetric(
+                  //   vertical: kSpacing / 2,
+                  //   horizontal: ResponsiveBuilder.isDesktop(context) ? (desktopContentPadding - kSpacing) : 0,
+                  // ),
+                  padding: EdgeInsets.symmetric(vertical: kSpacing / 5, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.9),
-                    borderRadius: BorderRadius.circular(50),
+                    //borderRadius: BorderRadius.circular(50),
                   ),
                   alignment: Alignment.centerLeft,
                   child: Row(
                     children: [
                       ImageWidget(imageUrl: schoolSettingController.schoolSetting.value?.logo ?? '', height: 60),
-                      SizedBox(width: 30),
+                      SizedBox(width: 20),
                       TextButton(
                         onPressed: () => context.go(AppUrl.home),
                         style: ButtonStyle(
@@ -80,8 +113,8 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                         child: Text(
                           AppHelper.translate('home').toTitleCase(),
                           style: TextStyle(
-                            fontWeight: _getSelectedIndex() == 2 ? FontWeight.bold : FontWeight.w600,
-                            color: _getSelectedIndex() == 2 ? Colors.black : Colors.black87,
+                            fontWeight: _getSelectedIndex() == 0 ? FontWeight.bold : FontWeight.w600,
+                            color: _getSelectedIndex() == 0 ? Colors.black : Colors.black87,
                             fontSize: 15,
                           ),
                         ),
@@ -140,7 +173,8 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                       ),
                       Spacer(),
                       DynamicButton(
-                        backgroundColor: kPrimaryColor,
+                        backgroundColor: kSecondaryColor,
+                        hoverColor: kSecondaryColor,
                         minimumSize: Size(100, 48),
                         borderRadius: BorderRadius.circular(30),
                         onTap: () => context.go(AppUrl.dashboard),
@@ -156,10 +190,6 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                 ),
               ),
             ),
-            // bottom: PreferredSize(
-            //   preferredSize: Size.fromHeight(0),
-            //   child: Container(),
-            // ),
           ),
           SliverToBoxAdapter(
             child: widget.child,
@@ -176,15 +206,25 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
-            const DrawerHeader(
+            DrawerHeader(
               decoration: BoxDecoration(
                 color: Colors.blue,
               ),
-              child: Text(
-                'Menu',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 24,
+              child: Obx(
+                () => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ImageWidget(imageUrl: schoolSettingController.schoolSetting.value?.logo ?? '', height: 60),
+                    SizedBox(height: 10),
+                    Text(
+                      schoolSettingController.schoolSetting.value?.name?.toTitleCase() ?? 'School Name',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -220,10 +260,22 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                 Navigator.pop(context);
               },
             ),
+            ListTile(
+              title: Text(AppHelper.translate(user.value == null ? 'login' : 'dashboard').toTitleCase()),
+              onTap: () {
+                context.go(AppUrl.dashboard);
+                Navigator.pop(context);
+              },
+            ),
           ],
         ),
       ),
-      appBar: AppBar(),
+      appBar: AppBar(
+        title: Obx(
+          () => ImageWidget(imageUrl: schoolSettingController.schoolSetting.value?.logo ?? '', height: 40),
+        ),
+        centerTitle: true,
+      ),
       body: SingleChildScrollView(
         padding: EdgeInsets.zero,
         child: widget.child,

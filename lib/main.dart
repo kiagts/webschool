@@ -101,6 +101,7 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    rebuildAllChildren(context);
     return Obx(() {
       final themeController = Get.find<ThemeController>();
       return MaterialApp.router(
@@ -112,5 +113,14 @@ class MyApp extends StatelessWidget {
         routerConfig: AppRoutes.router,
       );
     });
+  }
+
+  void rebuildAllChildren(BuildContext context) {
+    void rebuild(Element el) {
+      el.markNeedsBuild();
+      el.visitChildren(rebuild);
+    }
+
+    (context as Element).visitChildren(rebuild);
   }
 }

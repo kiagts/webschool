@@ -6,6 +6,7 @@ import 'package:skulhub/config/language/language.dart';
 import 'package:skulhub/config/language/language_bottomsheet.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/features/frontend/constants.dart';
+import 'package:skulhub/features/frontend/text_style.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 
 class Footer extends StatelessWidget {
@@ -24,29 +25,41 @@ class DesktopFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     final InstitutionSettingController schoolSettingController = Get.find<InstitutionSettingController>();
 
-    return Obx(
-      () => Container(
-        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
-        width: double.infinity,
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: kTextColor)),
-          color: kTextColor,
-        ),
-        child: Stack(
-          children: [
-            Align(
-              alignment: Alignment.center,
-              child: Text(
-                '${DateTime.now().year} © ${schoolSettingController.schoolSetting.value?.name ?? 'School Name'}. All Rights Reserved',
-                style: const TextStyle(fontSize: 12, color: Colors.white),
-              ),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
+      width: double.infinity,
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: kPrimaryColor)),
+        color: kPrimaryColor,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
+        children: [
+          Image.asset("assets/images/raster/logo.png", height: 70),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '© 2025 Technological Oasis Institution',
+                  style: const TextStyle(fontSize: 13, color: Colors.white),
+                ),
+                Text(
+                  'All Rights Reserved Pedagogical Oasis Platform',
+                  style: const TextStyle(fontSize: 12, color: Colors.white),
+                ),
+                Text(
+                  'Smart University · Digital Sovereignty',
+                  style: const TextStyle(fontSize: 12, color: Colors.white),
+                ),
+              ],
             ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: LanguageButton(),
-            ),
-          ],
-        ),
+          ),
+          Icon(Remix.facebook_fill, color: Colors.white, size: 24),
+          Icon(Remix.instagram_fill, color: Colors.white, size: 24),
+          Icon(Remix.whatsapp_fill, color: Colors.white, size: 24),
+        ],
       ),
     );
   }
@@ -59,26 +72,38 @@ class MobileFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     final InstitutionSettingController schoolSettingController = Get.find<InstitutionSettingController>();
 
-    return Obx(
-      () => Container(
-        margin: const EdgeInsets.only(top: 30),
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: kTextColor)),
-          color: kTextColor,
-        ),
-        child: Column(
-          children: [
-            Text(
-              '© 2025 ${schoolSettingController.schoolSetting.value?.name ?? 'MediaSekolah'}. All Rights Reserved',
-              style: const TextStyle(fontSize: 12, color: Colors.white),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 10),
-            LanguageButton(),
-          ],
-        ),
+    return Container(
+      margin: const EdgeInsets.only(top: 30),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: kTextColor)),
+        color: kTextColor,
+      ),
+      child: Column(
+        children: [
+          Text(
+            '© 2025 Technological Oasis Institution',
+            style: const TextStyle(fontSize: 12, color: Colors.white),
+            textAlign: TextAlign.center,
+          ),
+          Text(
+            'All Rights Reserved Pedagogical Oasis Platform',
+            style: const TextStyle(fontSize: 12, color: Colors.white),
+            textAlign: TextAlign.center,
+          ),
+          Text(
+            'Smart University · Digital Sovereignty',
+            style: const TextStyle(fontSize: 12, color: Colors.white),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Icon(Icons.facebook, color: Colors.white),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -94,8 +119,9 @@ class LanguageButton extends StatelessWidget {
         context: context,
         builder: (context) => const LanguageBottomSheet(),
       ),
-      icon: Icon(Remix.emphasis_cn),
-      label: Text(Language.languageList().firstWhere((element) => Locale(element.languageCode) == context.locale).name),
+
+      icon: Icon(Remix.emphasis_cn, color: Colors.white),
+      label: Text(Language.languageList().firstWhere((element) => Locale(element.languageCode) == context.locale).name, style: bodyMedium(color: Colors.white)),
     );
   }
 }

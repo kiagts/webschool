@@ -170,6 +170,31 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                     ],
                   ),
                   const SizedBox(height: kSpacing * 2),
+                  FormBuilderDropdown(
+                    name: 'section_type_$sectionIndex',
+                    initialValue: controller.sectionTypeControllers[sectionIndex].text,
+                    decoration: AppDecoration.customInputDecoration(
+                      context,
+                      labelText: '${AppHelper.translate('section_type').toTitleCase()}*',
+                      hintText: AppHelper.translate('section_type').toTitleCase(),
+                    ),
+                    items: ['flyer', 'carousel_card']
+                        .map(
+                          (type) => DropdownMenuItem(
+                            value: type,
+                            child: Text(AppHelper.translate(type).toTitleCase()),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      controller.sectionTypeControllers[sectionIndex].text = value ?? 'flyer';
+                      controller.sections[sectionIndex].sectionType = value;
+                      controller.sections.refresh();
+                    },
+                    style: AppDecoration.inputTextStyle(context),
+                    validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                  ),
+                  const SizedBox(height: kSpacing * 2),
                   FormBuilderTextField(
                     name: 'section_title_$sectionIndex',
                     controller: controller.sectionTitleControllers[sectionIndex],
@@ -193,18 +218,19 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                     style: AppDecoration.inputTextStyle(context),
                     validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
                   ),
-                  const SizedBox(height: kSpacing * 2),
-                  FormBuilderTextField(
-                    name: 'section_description_$sectionIndex',
-                    controller: controller.sectionDescriptionControllers[sectionIndex],
-                    decoration: AppDecoration.customInputDecoration(
-                      context,
-                      labelText: AppHelper.translate('section_description').toTitleCase(),
-                      hintText: AppHelper.translate('section_description').toTitleCase(),
+                  if (section.sectionType == 'flyer') const SizedBox(height: kSpacing * 2),
+                  if (section.sectionType == 'flyer')
+                    FormBuilderTextField(
+                      name: 'section_description_$sectionIndex',
+                      controller: controller.sectionDescriptionControllers[sectionIndex],
+                      decoration: AppDecoration.customInputDecoration(
+                        context,
+                        labelText: AppHelper.translate('section_description').toTitleCase(),
+                        hintText: AppHelper.translate('section_description').toTitleCase(),
+                      ),
+                      style: AppDecoration.inputTextStyle(context),
+                      maxLines: 3,
                     ),
-                    style: AppDecoration.inputTextStyle(context),
-                    maxLines: 3,
-                  ),
                   const SizedBox(height: kSpacing * 2),
                   FormBuilderTextField(
                     name: 'section_background_color_$sectionIndex',
@@ -309,7 +335,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                                 hintText: AppHelper.translate('block_description').toTitleCase(),
                               ),
                               style: AppDecoration.inputTextStyle(context),
-                              maxLines: 3,
+                              maxLines: section.sectionType == 'flyer' ? 3 : 2,
                               validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
                             ),
                             const SizedBox(height: kSpacing * 2),
@@ -317,7 +343,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                               'block_image_${sectionIndex}_$blockIndex',
                               controller.blockImageControllers[sectionIndex][blockIndex],
                               controller.blockImages[sectionIndex][blockIndex],
-                              5,
+                              section.sectionType == 'horizontal_carouser' ? 10 : 5,
                             ),
                             const SizedBox(height: kSpacing * 2),
                             FormBuilderDropdown(

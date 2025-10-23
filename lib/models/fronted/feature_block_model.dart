@@ -10,6 +10,7 @@ class FeatureBlockModel {
   String? sectionDescription;
   String? sectionBackgroundColor;
   String? sectionStrokeColor;
+  String? sectionType;
   double? sectionStrokeWidth;
   List<BlockItem>? blocks;
 
@@ -20,6 +21,7 @@ class FeatureBlockModel {
     this.sectionDescription,
     this.sectionBackgroundColor,
     this.sectionStrokeColor,
+    this.sectionType,
     this.sectionStrokeWidth,
     this.blocks,
   });
@@ -37,6 +39,7 @@ class FeatureBlockModel {
       sectionDescription: data['section_description'] as String?,
       sectionBackgroundColor: data['section_background_color'] as String?,
       sectionStrokeColor: data['section_stroke_color'] as String?,
+      sectionType: data['section_type'] as String?,
       sectionStrokeWidth: (data['section_stroke_width'] as num?)?.toDouble(),
       blocks: data['blocks'] != null ? (data['blocks'] as List<dynamic>).map((item) => BlockItem.fromMap(item as Map<String, dynamic>)).toList() : [],
     );
@@ -50,6 +53,7 @@ class FeatureBlockModel {
       'section_description': sectionDescription,
       'section_background_color': sectionBackgroundColor,
       'section_stroke_color': sectionStrokeColor,
+      'section_type': sectionType,
       'section_stroke_width': sectionStrokeWidth,
       'blocks': blocks?.map((block) => block.toMap()).toList(),
     };

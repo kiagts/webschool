@@ -34,6 +34,7 @@ class HomePageSettingController extends GetxController {
   final List<TextEditingController> sectionBackgroundColorControllers = [];
   final List<TextEditingController> sectionStrokeColorControllers = [];
   final List<TextEditingController> sectionStrokeWidthControllers = [];
+  final List<TextEditingController> sectionTypeControllers = [];
   final List<List<TextEditingController>> blockTitleControllers = [];
   final List<List<TextEditingController>> blockDescriptionControllers = [];
   final List<List<TextEditingController>> blockImageControllers = [];
@@ -70,6 +71,7 @@ class HomePageSettingController extends GetxController {
                 sectionBackgroundColor: data['section_background_color'] as String?,
                 sectionStrokeColor: data['section_stroke_color'] as String?,
                 sectionStrokeWidth: (data['section_stroke_width'] as num?)?.toDouble(),
+                sectionType: data['section_type'] as String? ?? 'flyer',
                 blocks: data['blocks'] != null ? (data['blocks'] as List<dynamic>).map((block) => BlockItem.fromMap(block as Map<String, dynamic>)).toList() : [],
               ),
             )
@@ -82,6 +84,7 @@ class HomePageSettingController extends GetxController {
             sectionBackgroundColorControllers.add(TextEditingController());
             sectionStrokeColorControllers.add(TextEditingController());
             sectionStrokeWidthControllers.add(TextEditingController());
+            sectionTypeControllers.add(TextEditingController());
             blockTitleControllers.add([]);
             blockDescriptionControllers.add([]);
             blockImageControllers.add([]);
@@ -96,6 +99,7 @@ class HomePageSettingController extends GetxController {
           sectionBackgroundColorControllers[i].text = section.sectionBackgroundColor ?? '';
           sectionStrokeColorControllers[i].text = section.sectionStrokeColor ?? '';
           sectionStrokeWidthControllers[i].text = section.sectionStrokeWidth?.toString() ?? '';
+          sectionTypeControllers[i].text = section.sectionType.toString().split('.').last;
 
           section.blocks?.asMap().forEach((j, block) {
             while (blockTitleControllers[i].length <= j) {
@@ -136,6 +140,7 @@ class HomePageSettingController extends GetxController {
                   sectionBackgroundColor: data['section_background_color'] as String?,
                   sectionStrokeColor: data['section_stroke_color'] as String?,
                   sectionStrokeWidth: (data['section_stroke_width'] as num?)?.toDouble(),
+                  sectionType: data['section_type'] ?? 'flyer',
                   blocks: data['blocks'] != null ? (data['blocks'] as List<dynamic>).map((block) => BlockItem.fromMap(block as Map<String, dynamic>)).toList() : [],
                 ),
               )
@@ -148,6 +153,7 @@ class HomePageSettingController extends GetxController {
               sectionBackgroundColorControllers.add(TextEditingController());
               sectionStrokeColorControllers.add(TextEditingController());
               sectionStrokeWidthControllers.add(TextEditingController());
+              sectionTypeControllers.add(TextEditingController());
               blockTitleControllers.add([]);
               blockDescriptionControllers.add([]);
               blockImageControllers.add([]);
@@ -162,6 +168,7 @@ class HomePageSettingController extends GetxController {
             sectionBackgroundColorControllers[i].text = section.sectionBackgroundColor ?? '';
             sectionStrokeColorControllers[i].text = section.sectionStrokeColor ?? '';
             sectionStrokeWidthControllers[i].text = section.sectionStrokeWidth?.toString() ?? '';
+            sectionTypeControllers[i].text = section.sectionType.toString().split('.').last;
 
             section.blocks?.asMap().forEach((j, block) {
               while (blockTitleControllers[i].length <= j) {
@@ -195,6 +202,7 @@ class HomePageSettingController extends GetxController {
         id: '$newSectionIndex',
         sectionTitle: 'Section $newSectionIndex',
         sectionSubtitle: 'Subtitle $newSectionIndex',
+        sectionType: 'flyer',
         blocks: [],
       ),
     );
@@ -204,6 +212,7 @@ class HomePageSettingController extends GetxController {
     sectionBackgroundColorControllers.add(TextEditingController());
     sectionStrokeColorControllers.add(TextEditingController());
     sectionStrokeWidthControllers.add(TextEditingController());
+    sectionTypeControllers.add(TextEditingController(text: 'flyer'));
     blockTitleControllers.add([]);
     blockDescriptionControllers.add([]);
     blockImageControllers.add([]);
@@ -216,15 +225,14 @@ class HomePageSettingController extends GetxController {
   void deleteSection(int sectionIndex) {
     if (sectionIndex < 0 || sectionIndex >= sections.length) return;
 
-    // Dispose of all controllers associated with the section
     sectionTitleControllers[sectionIndex].dispose();
     sectionSubtitleControllers[sectionIndex].dispose();
     sectionDescriptionControllers[sectionIndex].dispose();
     sectionBackgroundColorControllers[sectionIndex].dispose();
     sectionStrokeColorControllers[sectionIndex].dispose();
     sectionStrokeWidthControllers[sectionIndex].dispose();
+    sectionTypeControllers[sectionIndex].dispose();
 
-    // Dispose of block-related controllers
     for (var controller in blockTitleControllers[sectionIndex]) {
       controller.dispose();
     }
@@ -244,7 +252,6 @@ class HomePageSettingController extends GetxController {
       controller.dispose();
     }
 
-    // Remove the section and its associated controllers
     sections.removeAt(sectionIndex);
     sectionTitleControllers.removeAt(sectionIndex);
     sectionSubtitleControllers.removeAt(sectionIndex);
@@ -252,6 +259,7 @@ class HomePageSettingController extends GetxController {
     sectionBackgroundColorControllers.removeAt(sectionIndex);
     sectionStrokeColorControllers.removeAt(sectionIndex);
     sectionStrokeWidthControllers.removeAt(sectionIndex);
+    sectionTypeControllers.removeAt(sectionIndex);
     blockTitleControllers.removeAt(sectionIndex);
     blockDescriptionControllers.removeAt(sectionIndex);
     blockImageControllers.removeAt(sectionIndex);
@@ -293,7 +301,6 @@ class HomePageSettingController extends GetxController {
     final blocks = sections[sectionIndex].blocks ?? [];
     if (blockIndex < 0 || blockIndex >= blocks.length) return;
 
-    // Dispose of controllers associated with the block
     blockTitleControllers[sectionIndex][blockIndex].dispose();
     blockDescriptionControllers[sectionIndex][blockIndex].dispose();
     blockImageControllers[sectionIndex][blockIndex].dispose();
@@ -301,7 +308,6 @@ class HomePageSettingController extends GetxController {
     blockImageStrokeWidthControllers[sectionIndex][blockIndex].dispose();
     blockImageStrokeColorControllers[sectionIndex][blockIndex].dispose();
 
-    // Remove the block and its associated controllers
     blocks.removeAt(blockIndex);
     sections[sectionIndex].blocks = blocks;
     blockTitleControllers[sectionIndex].removeAt(blockIndex);
@@ -333,6 +339,7 @@ class HomePageSettingController extends GetxController {
         sections[i].sectionBackgroundColor = sectionBackgroundColorControllers[i].text;
         sections[i].sectionStrokeColor = sectionStrokeColorControllers[i].text;
         sections[i].sectionStrokeWidth = double.tryParse(sectionStrokeWidthControllers[i].text);
+        sections[i].sectionType = sectionTypeControllers[i].text;
         final blocks = sections[i].blocks ?? [];
         for (int j = 0; j < blocks.length; j++) {
           blocks[j].title = blockTitleControllers[i][j].text;

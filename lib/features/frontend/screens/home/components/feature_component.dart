@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+import 'package:carousel_slider/carousel_slider.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/frontend/constants.dart';
 import 'package:skulhub/features/frontend/text_style.dart';
@@ -81,7 +81,7 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
 
         return Column(
           children: [
-            // Section title, subtitle, and description
+            // Section title, subtitle, and description (for all section types)
             if (section.sectionTitle != null && section.sectionTitle!.isNotEmpty)
               _buildAnimatedTitle(
                 section.sectionTitle!,
@@ -105,155 +105,8 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
                 TextAlign.center,
               ),
             const SizedBox(height: 40),
-            // Section blocks in StaggeredGrid
-            Column(
-              spacing: 70,
-              children:
-                  section.blocks?.asMap().entries.map<Widget>((blockEntry) {
-                    int blockIndex = blockEntry.key;
-                    BlockItem block = blockEntry.value;
-
-                    return StaggeredGrid.count(
-                      crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
-                      mainAxisSpacing: kSpacing,
-                      crossAxisSpacing: kSpacing,
-                      children: [
-                        if (blockIndex.isOdd)
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 1,
-                            child: _buildAnimatedImage(
-                              size.height * 0.4,
-                              block.image,
-                              block.imageShape,
-                              block.imageStrokeWidth,
-                              block.imageStrokeColor,
-                              Alignment.topRight,
-                            ),
-                          ),
-                        StaggeredGridTile.fit(
-                          crossAxisCellCount: 1,
-                          child: Column(
-                            crossAxisAlignment: ResponsiveBuilder.isDesktop(context) ? (blockIndex.isOdd ? CrossAxisAlignment.start : CrossAxisAlignment.end) : CrossAxisAlignment.center,
-                            children: [
-                              _buildAnimatedTitle(
-                                block.title ?? '',
-                                showTitle1,
-                                kPrimaryColor,
-                                ResponsiveBuilder.isDesktop(context) ? (blockIndex.isOdd ? TextAlign.start : TextAlign.end) : TextAlign.center,
-                              ),
-                              const SizedBox(height: 10),
-                              _buildAnimatedDescription(
-                                block.description ?? '',
-                                showDescription,
-                                kTextColor,
-                                ResponsiveBuilder.isDesktop(context) ? (blockIndex.isOdd ? TextAlign.start : TextAlign.end) : TextAlign.center,
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (blockIndex.isEven)
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 1,
-                            child: _buildAnimatedImage(
-                              size.height * 0.4,
-                              block.image,
-                              block.imageShape,
-                              block.imageStrokeWidth,
-                              block.imageStrokeColor,
-                              Alignment.topLeft,
-                            ),
-                          ),
-                      ],
-                    );
-                  }).toList() ??
-                  [],
-              // children: [
-              //   StaggeredGrid.count(
-              //     crossAxisCount: 1,
-              //     mainAxisSpacing: kSpacing * 2,
-              //     crossAxisSpacing: kSpacing * 2,
-              //     children:
-              //         section.blocks?.asMap().entries.map<Widget>((blockEntry) {
-              //           int blockIndex = blockEntry.key;
-              //           BlockItem block = blockEntry.value;
-              //
-              //           return StaggeredGridTile.fit(
-              //             crossAxisCellCount: 1,
-              //             child: Row(
-              //               children: [
-              //                 if (blockIndex.isOdd) ...[
-              //                   Expanded(
-              //                     child: _buildAnimatedImage(
-              //                       size.height * 0.4,
-              //                       block.image,
-              //                       block.imageShape,
-              //                       block.imageStrokeWidth,
-              //                       block.imageStrokeColor,
-              //                       Alignment.topRight,
-              //                     ),
-              //                   ),
-              //                   const SizedBox(width: 20),
-              //                   Expanded(
-              //                     child: Column(
-              //                       crossAxisAlignment: CrossAxisAlignment.start,
-              //                       children: [
-              //                         _buildAnimatedTitle(
-              //                           block.title ?? '',
-              //                           showTitle1,
-              //                           kPrimaryColor,
-              //                           TextAlign.start,
-              //                         ),
-              //                         const SizedBox(height: 10),
-              //                         _buildAnimatedDescription(
-              //                           block.description ?? '',
-              //                           showDescription,
-              //                           kTextColor,
-              //                           TextAlign.start,
-              //                         ),
-              //                       ],
-              //                     ),
-              //                   ),
-              //                 ] else ...[
-              //                   Expanded(
-              //                     child: Column(
-              //                       crossAxisAlignment: CrossAxisAlignment.end,
-              //                       children: [
-              //                         _buildAnimatedTitle(
-              //                           block.title ?? '',
-              //                           showTitle1,
-              //                           kPrimaryColor,
-              //                           TextAlign.end,
-              //                         ),
-              //                         const SizedBox(height: 10),
-              //                         _buildAnimatedDescription(
-              //                           block.description ?? '',
-              //                           showDescription,
-              //                           kTextColor,
-              //                           TextAlign.end,
-              //                         ),
-              //                       ],
-              //                     ),
-              //                   ),
-              //                   const SizedBox(width: 20),
-              //                   Expanded(
-              //                     child: _buildAnimatedImage(
-              //                       size.height * 0.4,
-              //                       block.image,
-              //                       block.imageShape,
-              //                       block.imageStrokeWidth,
-              //                       block.imageStrokeColor,
-              //                       Alignment.topLeft,
-              //                     ),
-              //                   ),
-              //                 ],
-              //               ],
-              //             ),
-              //           );
-              //         }).toList() ??
-              //         [],
-              //   ),
-              // ],
-            ),
+            // Conditional rendering based on section type
+            section.sectionType == 'carousel_card' ? _buildHorizontalCardSection(section, size) : _buildFlyerSection(section, size),
             const SizedBox(height: 40), // Space between sections
           ],
         );
@@ -261,7 +114,180 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
     );
   }
 
-  Widget _buildAnimatedTitle(String text, ValueNotifier<bool> isVisible, Color color, TextAlign textAlign) {
+  Widget _buildFlyerSection(FeatureBlockModel section, Size size) {
+    return Column(
+      spacing: 70,
+      children:
+          section.blocks?.asMap().entries.map<Widget>((blockEntry) {
+            int blockIndex = blockEntry.key;
+            BlockItem block = blockEntry.value;
+            if (ResponsiveBuilder.isDesktop(context)) {
+              return Row(
+                children: [
+                  if (blockIndex.isOdd)
+                    Expanded(
+                      child: blockImage(block: block, size: size, isOdd: blockIndex.isOdd),
+                    ),
+                  Expanded(
+                    child: blockDescription(block: block, isOdd: blockIndex.isOdd),
+                  ),
+                  if (blockIndex.isEven)
+                    Expanded(
+                      child: blockImage(block: block, size: size, isOdd: blockIndex.isOdd),
+                    ),
+                ],
+              );
+            }
+
+            return Column(
+              spacing: 20,
+              children: [
+                blockDescription(block: block, isOdd: blockIndex.isOdd),
+                blockImage(block: block, size: size, isOdd: blockIndex.isOdd),
+              ],
+            );
+          }).toList() ??
+          [],
+    );
+  }
+
+  Widget _buildHorizontalCardSection(FeatureBlockModel section, Size size) {
+    final blocks = section.blocks ?? [];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Total available width for the carousel
+        final double containerWidth = constraints.maxWidth;
+
+        // 👇 Define your card width and desired gap
+        const double cardWidth = 220;
+        const double gap = kSpacing * 2;
+
+        // Calculate how many cards roughly fit into the container
+        final double totalItemWidth = cardWidth + gap;
+
+        // Compute viewport fraction dynamically (card size relative to container)
+        final double viewportFraction = totalItemWidth / containerWidth;
+
+        return CarouselSlider.builder(
+          itemCount: blocks.length,
+          itemBuilder: (context, index, realIdx) {
+            final block = blocks[index];
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: gap / 2, vertical: 10),
+              child: SizedBox(
+                width: cardWidth,
+                child: _buildCard(block, size),
+              ),
+            );
+          },
+          options: CarouselOptions(
+            height: 280,
+            viewportFraction: viewportFraction.clamp(0.1, 1.0), // prevent overflow
+            enableInfiniteScroll: true,
+            padEnds: false,
+            autoPlay: true,
+            enlargeCenterPage: false,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCard(BlockItem block, Size size) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: showImage,
+      builder: (_, isVisible, __) => AnimatedOpacity(
+        opacity: isVisible ? 1 : 0,
+        duration: const Duration(milliseconds: 1000),
+        child: SlideTransition(
+          position: _imageSlide,
+          child: Container(
+            padding: EdgeInsets.all(kSpacing),
+            width: 220, // Fixed width for cards
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(kBorderRadius),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.1),
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
+                ),
+              ],
+              border: block.imageStrokeWidth != null && block.imageStrokeWidth! > 0 && block.imageStrokeColor != null && block.imageStrokeColor!.isNotEmpty
+                  ? Border.all(
+                      width: block.imageStrokeWidth!,
+                      color: Color(int.parse(block.imageStrokeColor!.replaceFirst('#', '0xFF'))),
+                    )
+                  : null,
+            ),
+            child: Column(
+              children: [
+                SizedBox(height: kSpacing * 1.2),
+                // Image at the top
+                ImageWidget(
+                  imageUrl: block.image,
+                  height: 100,
+                  width: 100,
+                  borderRadius: 80,
+                ),
+                SizedBox(height: kSpacing * 1.5),
+                _buildAnimatedTitle(
+                  block.title ?? '',
+                  showTitle1,
+                  kPrimaryColor,
+                  TextAlign.center,
+                  fontSize: 16,
+                ),
+                SizedBox(height: kSpacing * 0.5),
+                _buildAnimatedDescription(
+                  block.description ?? '',
+                  showDescription,
+                  kTextColor,
+                  TextAlign.center,
+                  fontSize: 13,
+                  maxLines: 4,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget blockImage({required BlockItem block, required Size size, required bool isOdd}) => _buildAnimatedImage(
+    ResponsiveBuilder.isDesktop(context) ? size.height * 0.4 : size.width,
+    block.image,
+    block.imageShape,
+    block.imageStrokeWidth,
+    block.imageStrokeColor,
+    isOdd ? Alignment.topLeft : Alignment.topRight,
+  );
+
+  Widget blockDescription({required BlockItem block, required bool isOdd}) {
+    return Column(
+      crossAxisAlignment: ResponsiveBuilder.isDesktop(context) ? (isOdd ? CrossAxisAlignment.start : CrossAxisAlignment.end) : CrossAxisAlignment.center,
+      children: [
+        _buildAnimatedTitle(
+          block.title ?? '',
+          showTitle1,
+          kPrimaryColor,
+          ResponsiveBuilder.isDesktop(context) ? (isOdd ? TextAlign.start : TextAlign.end) : TextAlign.center,
+        ),
+        const SizedBox(height: 10),
+        _buildAnimatedDescription(
+          block.description ?? '',
+          showDescription,
+          kTextColor,
+          ResponsiveBuilder.isDesktop(context) ? (isOdd ? TextAlign.start : TextAlign.end) : TextAlign.center,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAnimatedTitle(String text, ValueNotifier<bool> isVisible, Color color, TextAlign textAlign, {double fontSize = 0}) {
     return ValueListenableBuilder<bool>(
       valueListenable: isVisible,
       builder: (_, visible, __) {
@@ -274,7 +300,7 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
             child: Text(
               text,
               style: bodyBold(
-                fontSize: ResponsiveBuilder.isDesktop(context) ? 32 : 18,
+                fontSize: fontSize > 0 ? fontSize : (ResponsiveBuilder.isDesktop(context) ? 32 : 24),
                 color: color,
                 height: 0.8,
               ),
@@ -308,7 +334,7 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
     );
   }
 
-  Widget _buildAnimatedDescription(String text, ValueNotifier<bool> isVisible, Color color, TextAlign textAlign) {
+  Widget _buildAnimatedDescription(String text, ValueNotifier<bool> isVisible, Color color, TextAlign textAlign, {double fontSize = 0, int maxLines = 0}) {
     return ValueListenableBuilder<bool>(
       valueListenable: isVisible,
       builder: (_, visible, __) => AnimatedOpacity(
@@ -320,8 +346,10 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
           child: Text(
             text,
             textAlign: textAlign,
+            maxLines: maxLines > 0 ? maxLines : null,
+            overflow: maxLines > 0 ? TextOverflow.ellipsis : null,
             style: bodyLight(
-              fontSize: ResponsiveBuilder.isDesktop(context) ? 16 : 14,
+              fontSize: fontSize > 0 ? fontSize : (ResponsiveBuilder.isDesktop(context) ? 16 : 14),
               color: color,
             ),
           ),
@@ -331,7 +359,7 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
   }
 
   Widget _buildAnimatedImage(
-    double height,
+    double size,
     String? imageUrl,
     String? imageShape,
     double? imageStrokeWidth,
@@ -351,7 +379,7 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(
                   imageShape == BlockItem.imageShapeString(ImageShape.circular)
-                      ? height
+                      ? size
                       : imageShape == BlockItem.imageShapeString(ImageShape.rounded)
                       ? kBorderRadius
                       : 0,
@@ -365,10 +393,10 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
               ),
               child: ImageWidget(
                 imageUrl: imageUrl,
-                height: height,
-                width: imageShape == BlockItem.imageShapeString(ImageShape.circular) ? height : null,
+                height: ResponsiveBuilder.isDesktop(context) || imageShape == BlockItem.imageShapeString(ImageShape.circular) ? size : null,
+                width: !ResponsiveBuilder.isDesktop(context) || imageShape == BlockItem.imageShapeString(ImageShape.circular) ? size : null,
                 borderRadius: imageShape == BlockItem.imageShapeString(ImageShape.circular)
-                    ? height
+                    ? size
                     : imageShape == BlockItem.imageShapeString(ImageShape.rounded)
                     ? kBorderRadius
                     : 0,

@@ -77,8 +77,8 @@ class MobileFooter extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: kTextColor)),
-        color: kTextColor,
+        border: Border(top: BorderSide(color: kPrimaryColor)),
+        color: kPrimaryColor,
       ),
       child: Column(
         children: [
@@ -99,8 +99,11 @@ class MobileFooter extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.facebook, color: Colors.white),
+              Icon(Remix.facebook_fill, color: Colors.white, size: 24),
+              Icon(Remix.instagram_fill, color: Colors.white, size: 24),
+              Icon(Remix.whatsapp_fill, color: Colors.white, size: 24),
             ],
           ),
         ],

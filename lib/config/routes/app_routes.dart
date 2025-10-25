@@ -280,13 +280,12 @@ class AppRoutes {
       ),
       if (!UniversalPlatform.isMobile)
         ShellRoute(
-          pageBuilder: (context, state, child) => buildPageWithTransition(
-            GlobalWrapper(
+          builder: (context, state, child) {
+            return GlobalWrapper(
               child: FrontedWrapper(state: state, child: child),
-            ),
-            state,
-            type: TransitionType.fade,
-          ),
+            );
+          },
+
           routes: [
             GoRoute(
               path: AppUrl.home,

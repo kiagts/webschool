@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'dart:ui' as ui; // For ImageFilter.blur
 
 class ParallaxItem extends StatelessWidget {
   ParallaxItem({
@@ -7,11 +8,13 @@ class ParallaxItem extends StatelessWidget {
     required this.imageUrl,
     required this.height,
     this.isAsset = false,
+    this.blurSigma = 0.0, // Add a parameter to control blur intensity
   });
 
   final String imageUrl;
   final double height;
   final bool isAsset;
+  final double blurSigma; // Sigma value for blur effect
   final GlobalKey _backgroundImageKey = GlobalKey();
 
   @override
@@ -27,8 +30,26 @@ class ParallaxItem extends StatelessWidget {
         backgroundImageKey: _backgroundImageKey,
       ),
       children: [
-        if (isAsset) SizedBox(height: height, child: Image.asset(imageUrl, key: _backgroundImageKey, fit: BoxFit.cover)),
-        if (!isAsset) SizedBox(height: height, child: Image.network(imageUrl, key: _backgroundImageKey, fit: BoxFit.cover)),
+        SizedBox(
+          height: height,
+          child: ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(
+              sigmaX: blurSigma,
+              sigmaY: blurSigma,
+            ),
+            child: isAsset
+                ? Image.asset(
+                    imageUrl,
+                    key: _backgroundImageKey,
+                    fit: BoxFit.cover,
+                  )
+                : Image.network(
+                    imageUrl,
+                    key: _backgroundImageKey,
+                    fit: BoxFit.cover,
+                  ),
+          ),
+        ),
       ],
     );
   }

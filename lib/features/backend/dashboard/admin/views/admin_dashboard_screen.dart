@@ -23,29 +23,6 @@ class AdminDashboardScreen extends StatefulWidget {
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
-  List<ProjectCardData> getActiveProject() {
-    return [
-      ProjectCardData(
-        percent: .3,
-        projectImage: const AssetImage(ImageRasterPath.logo2),
-        projectName: "Taxi Online",
-        releaseTime: DateTime.now().add(const Duration(days: 130)),
-      ),
-      ProjectCardData(
-        percent: .5,
-        projectImage: const AssetImage(ImageRasterPath.logo3),
-        projectName: "E-Movies Mobile",
-        releaseTime: DateTime.now().add(const Duration(days: 140)),
-      ),
-      ProjectCardData(
-        percent: .8,
-        projectImage: const AssetImage(ImageRasterPath.logo4),
-        projectName: "Video Converter App",
-        releaseTime: DateTime.now().add(const Duration(days: 100)),
-      ),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(

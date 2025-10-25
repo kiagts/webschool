@@ -25,9 +25,7 @@ class Jumbotron extends StatefulWidget {
 
 class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
   final ValueNotifier<bool> showMedia = ValueNotifier(false);
-  final ValueNotifier<bool> showSekolah = ValueNotifier(false);
   final ValueNotifier<bool> showTitle1 = ValueNotifier(false);
-  final ValueNotifier<bool> showTitle2 = ValueNotifier(false);
   final ValueNotifier<bool> showDescription = ValueNotifier(false);
   final ValueNotifier<bool> showButtons = ValueNotifier(false);
   final ValueNotifier<bool> showImage = ValueNotifier(false);
@@ -49,7 +47,7 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
     _imageSlide =
         Tween<Offset>(
           begin: const Offset(0, 0.5),
-          end: Offset.zero,
+          end: const Offset(0, -0.08),
         ).animate(
           CurvedAnimation(
             parent: _imageSlideController,
@@ -68,13 +66,7 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
     showMedia.value = true;
 
     await Future.delayed(const Duration(milliseconds: 300));
-    showSekolah.value = true;
-
-    await Future.delayed(const Duration(milliseconds: 300));
     showTitle1.value = true;
-
-    await Future.delayed(const Duration(milliseconds: 300));
-    showTitle2.value = true;
 
     await Future.delayed(const Duration(milliseconds: 300));
     showDescription.value = true;
@@ -85,9 +77,7 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
     await Future.delayed(const Duration(milliseconds: 300));
     showImage.value = true;
 
-    _imageSlideController.forward().whenComplete(() {
-      _imageController.repeat(reverse: true);
-    });
+    _imageSlideController.forward();
   }
 
   @override
@@ -133,14 +123,8 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
                   ),
                 ],
               ),
-              Row(
-                mainAxisAlignment: ResponsiveBuilder.isDesktop(context) ? MainAxisAlignment.start : MainAxisAlignment.center,
-                children: [
-                  _buildAnimatedText("${widget.bannerTitle.split(" ")[0]} ", kPrimaryColor, showMedia),
-                  _buildAnimatedText(widget.bannerTitle.split(" ").skip(1).join(" "), kSecondaryColor, showSekolah),
-                ],
-              ),
-              _buildAnimatedTitle(widget.bannerSubtitle, showTitle1),
+              _buildAnimatedTitle("${widget.bannerTitle} ", kPrimaryColor, showMedia),
+              _buildAnimatedSubtitleTitle(widget.bannerSubtitle, showTitle1),
               const SizedBox(height: 10),
               _buildAnimatedDescription(
                 widget.bannerSubtitle2,
@@ -154,7 +138,7 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildAnimatedText(String text, Color color, ValueNotifier<bool> isVisible) {
+  Widget _buildAnimatedTitle(String text, Color color, ValueNotifier<bool> isVisible) {
     return ValueListenableBuilder<bool>(
       valueListenable: isVisible,
       builder: (_, visible, __) => AnimatedOpacity(
@@ -165,14 +149,21 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
           duration: const Duration(milliseconds: 600),
           child: Text(
             text,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: ResponsiveBuilder.isDesktop(context) ? 64 : 42, color: color, height: 1, fontWeight: FontWeight.w700),
+            textAlign: !ResponsiveBuilder.isDesktop(context) ? TextAlign.center : TextAlign.left,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              fontSize: ResponsiveBuilder.isDesktop(context) ? 64 : 42,
+              color: color,
+              height: 1,
+
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildAnimatedTitle(String text, ValueNotifier<bool> isVisible) {
+  Widget _buildAnimatedSubtitleTitle(String text, ValueNotifier<bool> isVisible) {
     return ValueListenableBuilder<bool>(
       valueListenable: isVisible,
       builder: (_, visible, __) => AnimatedOpacity(
@@ -183,7 +174,7 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
           duration: const Duration(milliseconds: 700),
           child: Text(
             text,
-            textAlign: ResponsiveBuilder.isMobile(context) ? TextAlign.center : TextAlign.left,
+            textAlign: !ResponsiveBuilder.isDesktop(context) ? TextAlign.center : TextAlign.left,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: ResponsiveBuilder.isDesktop(context) ? 42 : 22, height: 1, fontWeight: FontWeight.w600, color: Colors.orange),
           ),
         ),

@@ -116,7 +116,7 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
 
   Widget _buildFlyerSection(FeatureBlockModel section, Size size) {
     return Column(
-      spacing: 70,
+      spacing: 40,
       children:
           section.blocks?.asMap().entries.map<Widget>((blockEntry) {
             int blockIndex = blockEntry.key;
@@ -263,7 +263,7 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
     block.imageShape,
     block.imageStrokeWidth,
     block.imageStrokeColor,
-    isOdd ? Alignment.topLeft : Alignment.topRight,
+    isOdd ? Alignment.topRight : Alignment.topLeft,
   );
 
   Widget blockDescription({required BlockItem block, required bool isOdd}) {

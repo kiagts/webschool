@@ -14,10 +14,9 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
-import '../../components/footer.dart';
+import '../../components/feature_component.dart';
 import '../../constants.dart';
 import 'components/jumbotron.dart';
-import 'components/feature_component.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -27,7 +26,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final ValueNotifier<bool> _whyUsVisible = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _featureBlockVisible = ValueNotifier<bool>(false);
   final totalStudents = RxInt(0);
   final totalTeachers = RxInt(0);
   final totalClassrooms = RxInt(0);
@@ -201,14 +200,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
                   ),
                   child: VisibilityDetector(
-                    key: const Key('why_us'),
+                    key: const Key('feature_block'),
                     onVisibilityChanged: (visibilityInfo) {
-                      if (visibilityInfo.visibleFraction > 0.2 && !_whyUsVisible.value) {
-                        _whyUsVisible.value = true;
+                      if (visibilityInfo.visibleFraction > 0.2 && !_featureBlockVisible.value) {
+                        _featureBlockVisible.value = true;
                       }
                     },
                     child: ValueListenableBuilder(
-                      valueListenable: _whyUsVisible,
+                      valueListenable: _featureBlockVisible,
                       builder: (context, visible, child) {
                         final sections = schoolSettingController.homePageSettings.value?['sections'] as List<dynamic>?;
                         final featureBlocks = sections != null

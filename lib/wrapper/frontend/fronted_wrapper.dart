@@ -55,14 +55,16 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
 
   int _getSelectedIndex() {
     switch (widget.state.uri.path) {
-      case '/':
+      case AppUrl.home:
         return 0;
-      case '/news':
+      case AppUrl.academyManagement:
         return 1;
-      case '/feature':
+      case AppUrl.feature:
         return 2;
-      case '/contact':
+      case AppUrl.about:
         return 3;
+      case AppUrl.contact:
+        return 4;
       default:
         return 0;
     }
@@ -111,7 +113,7 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
               floating: true,
               snap: true,
               automaticallyImplyLeading: false,
-              backgroundColor: Colors.white.withOpacity(0.6),
+              backgroundColor: Colors.white.withOpacity(0.8),
               elevation: 0,
               toolbarHeight: 70,
               flexibleSpace: FlexibleSpaceBar(
@@ -174,30 +176,32 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                           ),
                         ),
                         TextButton(
-                          onPressed: () {},
+                          onPressed: () => context.go(AppUrl.about),
                           style: ButtonStyle(
                             overlayColor: WidgetStateProperty.resolveWith<Color?>((states) => Colors.transparent),
                           ),
                           child: Text(
-                            AppHelper.translate('admission').toTitleCase(),
-                            style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black87, fontSize: 15),
-                          ),
-                        ),
-                        TextButton.icon(
-                          style: ButtonStyle(
-                            overlayColor: WidgetStateProperty.resolveWith<Color?>((states) => Colors.transparent),
-                          ),
-                          iconAlignment: IconAlignment.end,
-                          onPressed: () => context.go('/contact'),
-                          label: Text(
-                            AppHelper.translate('help').toTitleCase(),
+                            AppHelper.translate('about').toTitleCase(),
                             style: TextStyle(
                               fontWeight: _getSelectedIndex() == 3 ? FontWeight.bold : FontWeight.w600,
                               color: _getSelectedIndex() == 3 ? Colors.black : Colors.black87,
                               fontSize: 15,
                             ),
                           ),
-                          icon: const Icon(Icons.arrow_drop_down_sharp, color: Colors.black87),
+                        ),
+                        TextButton(
+                          onPressed: () => context.go(AppUrl.contact),
+                          style: ButtonStyle(
+                            overlayColor: WidgetStateProperty.resolveWith<Color?>((states) => Colors.transparent),
+                          ),
+                          child: Text(
+                            AppHelper.translate('contact').toTitleCase(),
+                            style: TextStyle(
+                              fontWeight: _getSelectedIndex() == 4 ? FontWeight.bold : FontWeight.w600,
+                              color: _getSelectedIndex() == 4 ? Colors.black : Colors.black87,
+                              fontSize: 15,
+                            ),
+                          ),
                         ),
                         const Spacer(),
                         DynamicButton(

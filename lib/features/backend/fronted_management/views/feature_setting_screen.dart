@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
@@ -7,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
+import 'package:skulhub/models/fronted/feature_block_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/imaget_picker_sheet.dart';
@@ -86,57 +86,10 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
               AppHelper.translate('header_image').toTitleCase(),
             ),
           ),
-          StaggeredGridTile.fit(
-            crossAxisCellCount: 2,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FormBuilderTextField(
-                  name: 'main_feature_title',
-                  controller: controller.mainFeatureTitleController,
-                  decoration: AppDecoration.customInputDecoration(
-                    context,
-                    labelText: '${AppHelper.translate('main_feature_title').toTitleCase()}*',
-                    hintText: AppHelper.translate('main_feature_title').toTitleCase(),
-                  ),
-                  style: AppDecoration.inputTextStyle(context),
-                  validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                ),
-              ],
-            ),
-          ),
-          StaggeredGridTile.fit(
-            crossAxisCellCount: 2,
-            child: FormBuilderTextField(
-              name: 'main_feature_subtitle',
-              controller: controller.mainFeatureSubtitleController,
-              decoration: AppDecoration.customInputDecoration(
-                context,
-                labelText: '${AppHelper.translate('main_feature_subtitle').toTitleCase()}*',
-                hintText: AppHelper.translate('main_feature_subtitle').toTitleCase(),
-              ),
-              style: AppDecoration.inputTextStyle(context),
-              validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-            ),
-          ),
-          StaggeredGridTile.fit(
-            crossAxisCellCount: 2,
-            child: FormBuilderTextField(
-              name: 'main_feature_description',
-              controller: controller.mainFeatureDescriptionController,
-              decoration: AppDecoration.customInputDecoration(
-                context,
-                labelText: '${AppHelper.translate('main_feature_description').toTitleCase()}*',
-                hintText: AppHelper.translate('main_feature_description').toTitleCase(),
-              ),
-              style: AppDecoration.inputTextStyle(context),
-              maxLines: 5,
-              validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-            ),
-          ),
 
-          ...controller.technologyBeliefs.asMap().entries.map((entry) {
-            final index = entry.key;
+          ...controller.sections.asMap().entries.map((entry) {
+            final sectionIndex = entry.key;
+            final section = entry.value;
             return StaggeredGridTile.fit(
               crossAxisCellCount: 2,
               child: Column(
@@ -146,117 +99,258 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '${AppHelper.translate('technology_belief').toTitleCase()} ${index + 1}',
-                        style: Theme.of(context).textTheme.titleMedium,
+                        AppHelper.translate('section_${sectionIndex + 1}').toTitleCase(),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
                       ),
-                      if (controller.technologyBeliefs.length > 1)
-                        IconButton(
-                          icon: Icon(Icons.delete, color: Colors.red),
-                          onPressed: () => controller.removeTechnologyBelief(index),
+                      if (controller.sections.length > 1)
+                        DynamicButton(
+                          onTap: () => controller.removeSection(sectionIndex),
+                          builder: (isHovered) => Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Remix.delete_bin_line, color: Colors.white, size: 16),
+                              SizedBox(width: 5),
+                              Text(
+                                AppHelper.translate('delete_section').toTitleCase(),
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                          backgroundColor: Colors.red,
+                          hoverColor: Colors.red.withOpacity(0.8),
+                          padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 12),
+                          borderRadius: BorderRadius.circular(5),
                         ),
                     ],
                   ),
                   const SizedBox(height: kSpacing * 2),
-                  FormBuilderTextField(
-                    name: 'belief_title_$index',
-                    controller: controller.beliefTitleControllers[index],
+                  FormBuilderDropdown(
+                    name: 'section_type_$sectionIndex',
+                    initialValue: controller.sectionTypeControllers[sectionIndex].text,
                     decoration: AppDecoration.customInputDecoration(
                       context,
-                      labelText: '${AppHelper.translate('title').toTitleCase()}*',
-                      hintText: AppHelper.translate('title').toTitleCase(),
+                      labelText: '${AppHelper.translate('section_type').toTitleCase()}*',
+                      hintText: AppHelper.translate('section_type').toTitleCase(),
+                    ),
+                    items: ['flyer', 'carousel_card']
+                        .map(
+                          (type) => DropdownMenuItem(
+                            value: type,
+                            child: Text(AppHelper.translate(type).toTitleCase()),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) => controller.sectionTypeControllers[sectionIndex].text = value ?? 'flyer',
+                    style: AppDecoration.inputTextStyle(context),
+                    validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                  ),
+                  const SizedBox(height: kSpacing * 2),
+                  FormBuilderTextField(
+                    name: 'section_title_$sectionIndex',
+                    controller: controller.sectionTitleControllers[sectionIndex],
+                    decoration: AppDecoration.customInputDecoration(
+                      context,
+                      labelText: '${AppHelper.translate('section_title').toTitleCase()}*',
+                      hintText: AppHelper.translate('section_title').toTitleCase(),
                     ),
                     style: AppDecoration.inputTextStyle(context),
                     validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
                   ),
                   const SizedBox(height: kSpacing * 2),
                   FormBuilderTextField(
-                    name: 'belief_subtitle_$index',
-                    controller: controller.beliefSubtitleControllers[index],
+                    name: 'section_subtitle_$sectionIndex',
+                    controller: controller.sectionSubtitleControllers[sectionIndex],
                     decoration: AppDecoration.customInputDecoration(
                       context,
-                      labelText: '${AppHelper.translate('subtitle').toTitleCase()}*',
-                      hintText: AppHelper.translate('subtitle').toTitleCase(),
+                      labelText: '${AppHelper.translate('section_subtitle').toTitleCase()}*',
+                      hintText: AppHelper.translate('section_subtitle').toTitleCase(),
                     ),
                     style: AppDecoration.inputTextStyle(context),
                     validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
                   ),
                   const SizedBox(height: kSpacing * 2),
                   FormBuilderTextField(
-                    name: 'belief_description_$index',
-                    controller: controller.beliefDescriptionControllers[index],
+                    name: 'section_description_$sectionIndex',
+                    controller: controller.sectionDescriptionControllers[sectionIndex],
                     decoration: AppDecoration.customInputDecoration(
                       context,
-                      labelText: '${AppHelper.translate('description').toTitleCase()}*',
-                      hintText: AppHelper.translate('description').toTitleCase(),
+                      labelText: AppHelper.translate('section_description').toTitleCase(),
+                      hintText: AppHelper.translate('section_description').toTitleCase(),
                     ),
                     style: AppDecoration.inputTextStyle(context),
                     maxLines: 5,
-                    validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
                   ),
                   const SizedBox(height: kSpacing * 2),
-                  _buildImageField(
-                    'belief_image_$index',
-                    controller.beliefImageControllers[index],
-                    controller.beliefImages[index],
-                    AppHelper.translate('image').toTitleCase(),
+                  FormBuilderTextField(
+                    name: 'section_background_color_$sectionIndex',
+                    controller: controller.sectionBackgroundColorControllers[sectionIndex],
+                    decoration: AppDecoration.customInputDecoration(
+                      context,
+                      labelText: AppHelper.translate('section_background_color').toTitleCase(),
+                      hintText: '#FFFFFF',
+                    ),
+                    style: AppDecoration.inputTextStyle(context),
+                    validator: FormBuilderValidators.match(
+                      RegExp(r'^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$'),
+                      errorText: AppHelper.translate('invalid_color_format'),
+                    ),
                   ),
                   const SizedBox(height: kSpacing * 2),
-                  Row(
-                    children: [
-                      Text(
-                        '${AppHelper.translate('background_color').toTitleCase()}*',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      const SizedBox(width: kSpacing),
-                      GestureDetector(
-                        onTap: () => _showColorPicker(context, index),
-                        child: Obx(
-                          () => Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: controller.beliefColors[index].value,
-                              border: Border.all(color: Colors.black),
+                  FormBuilderTextField(
+                    name: 'section_stroke_color_$sectionIndex',
+                    controller: controller.sectionStrokeColorControllers[sectionIndex],
+                    decoration: AppDecoration.customInputDecoration(
+                      context,
+                      labelText: AppHelper.translate('section_stroke_color').toTitleCase(),
+                      hintText: '#000000',
+                    ),
+                    style: AppDecoration.inputTextStyle(context),
+                    validator: FormBuilderValidators.match(
+                      RegExp(r'^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$'),
+                      errorText: AppHelper.translate('invalid_color_format'),
+                    ),
+                  ),
+                  const SizedBox(height: kSpacing * 2),
+                  FormBuilderTextField(
+                    name: 'section_stroke_width_$sectionIndex',
+                    controller: controller.sectionStrokeWidthControllers[sectionIndex],
+                    decoration: AppDecoration.customInputDecoration(
+                      context,
+                      labelText: AppHelper.translate('section_stroke_width').toTitleCase(),
+                      hintText: '0',
+                    ),
+                    style: AppDecoration.inputTextStyle(context),
+                    validator: FormBuilderValidators.compose([
+                      FormBuilderValidators.numeric(),
+                      FormBuilderValidators.min(0),
+                    ]),
+                  ),
+                  const SizedBox(height: kSpacing * 2),
+
+                  ...section.blocks?.asMap().entries.map((blockEntry) {
+                        final blockIndex = blockEntry.key;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  AppHelper.translate('block_${blockIndex + 1}').toTitleCase(),
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                                ),
+                                if (section.blocks!.isNotEmpty)
+                                  DynamicButton(
+                                    onTap: () => controller.removeBlock(sectionIndex, blockIndex),
+                                    builder: (isHovered) => Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Remix.delete_bin_line, color: Colors.white, size: 16),
+                                        SizedBox(width: 5),
+                                        Text(
+                                          AppHelper.translate('delete_block').toTitleCase(),
+                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    backgroundColor: Colors.red,
+                                    hoverColor: Colors.red.withOpacity(0.8),
+                                    padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 12),
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                              ],
                             ),
-                          ),
-                        ),
+                            const SizedBox(height: kSpacing),
+                            FormBuilderTextField(
+                              name: 'block_title_${sectionIndex}_$blockIndex',
+                              controller: controller.blockTitleControllers[sectionIndex][blockIndex],
+                              decoration: AppDecoration.customInputDecoration(
+                                context,
+                                labelText: '${AppHelper.translate('block_title').toTitleCase()}*',
+                                hintText: AppHelper.translate('block_title').toTitleCase(),
+                              ),
+                              style: AppDecoration.inputTextStyle(context),
+                              validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                            ),
+                            const SizedBox(height: kSpacing * 2),
+                            FormBuilderTextField(
+                              name: 'block_description_${sectionIndex}_$blockIndex',
+                              controller: controller.blockDescriptionControllers[sectionIndex][blockIndex],
+                              decoration: AppDecoration.customInputDecoration(
+                                context,
+                                labelText: '${AppHelper.translate('block_description').toTitleCase()}*',
+                                hintText: AppHelper.translate('block_description').toTitleCase(),
+                              ),
+                              style: AppDecoration.inputTextStyle(context),
+                              maxLines: section.sectionType == 'flyer' ? 3 : 2,
+                              validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                            ),
+                            const SizedBox(height: kSpacing * 2),
+                            _buildImageField(
+                              'block_image_${sectionIndex}_$blockIndex',
+                              controller.blockImageControllers[sectionIndex][blockIndex],
+                              controller.blockImages[sectionIndex][blockIndex],
+                              AppHelper.translate('block_image').toTitleCase(),
+                            ),
+                            const SizedBox(height: kSpacing * 2),
+                            FormBuilderDropdown(
+                              name: 'block_image_shape_${sectionIndex}_$blockIndex',
+                              initialValue: controller.blockImageShapeControllers[sectionIndex][blockIndex].text,
+                              decoration: AppDecoration.customInputDecoration(
+                                context,
+                                labelText: AppHelper.translate('block_image_shape').toTitleCase(),
+                                hintText: AppHelper.translate('block_image_shape').toTitleCase(),
+                              ),
+                              items: ImageShape.values
+                                  .map(
+                                    (shape) => DropdownMenuItem(
+                                      value: BlockItem.imageShapeString(shape),
+                                      child: Text(shape.toString().split('.').last.toTitleCase()),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (value) => controller.blockImageShapeControllers[sectionIndex][blockIndex].text = value ?? BlockItem.imageShapeString(ImageShape.none)!,
+                              style: AppDecoration.inputTextStyle(context),
+                            ),
+                            const SizedBox(height: kSpacing * 2),
+                          ],
+                        );
+                      }).toList() ??
+                      [],
+                  DynamicButton(
+                    onTap: () => controller.addBlock(sectionIndex),
+                    builder: (isHovered) => Text(
+                      AppHelper.translate('add_block').toTitleCase(),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
                       ),
-                    ],
+                    ),
+                    backgroundColor: Colors.blue,
+                    hoverColor: Colors.blue.withOpacity(0.8),
+                    padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+                    borderRadius: BorderRadius.circular(5),
                   ),
+                  const SizedBox(height: kSpacing * 2),
                 ],
               ),
             );
           }),
           StaggeredGridTile.fit(
             crossAxisCellCount: 2,
-            child: FormBuilderTextField(
-              name: 'team_experience_text',
-              controller: controller.teamExperienceTextController,
-              decoration: AppDecoration.customInputDecoration(
-                context,
-                labelText: '${AppHelper.translate('team_experience_text').toTitleCase()}*',
-                hintText: AppHelper.translate('team_experience_text').toTitleCase(),
-              ),
-              style: AppDecoration.inputTextStyle(context),
-              maxLines: 5,
-              validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-            ),
-          ),
-          StaggeredGridTile.fit(
-            crossAxisCellCount: 2,
-            child: _buildImageField(
-              'team_experience_image',
-              controller.teamExperienceImageController,
-              controller.teamExperienceImage,
-              AppHelper.translate('team_experience_image').toTitleCase(),
-            ),
-          ),
-          StaggeredGridTile.fit(
-            crossAxisCellCount: 2,
             child: DynamicButton(
-              onTap: controller.addTechnologyBelief,
+              onTap: controller.addSection,
               builder: (isHovered) => Text(
-                AppHelper.translate('add_technology_belief').toTitleCase(),
+                AppHelper.translate('add_section').toTitleCase(),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -269,6 +363,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
               borderRadius: BorderRadius.circular(5),
             ),
           ),
+
           StaggeredGridTile.fit(
             crossAxisCellCount: 2,
             child: Padding(
@@ -351,25 +446,4 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
       ),
     ],
   );
-
-  void _showColorPicker(BuildContext context, int index) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(AppHelper.translate('pick_color').toTitleCase()),
-        content: SingleChildScrollView(
-          child: BlockPicker(
-            pickerColor: controller.beliefColors[index].value,
-            onColorChanged: (color) => controller.beliefColors[index].value = color,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(AppHelper.translate('done').toTitleCase()),
-          ),
-        ],
-      ),
-    );
-  }
 }

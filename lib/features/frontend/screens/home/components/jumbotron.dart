@@ -47,7 +47,7 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
     _imageSlide =
         Tween<Offset>(
           begin: const Offset(0, 0.5),
-          end: const Offset(0, -0.08),
+          end: const Offset(0, -0.1),
         ).animate(
           CurvedAnimation(
             parent: _imageSlideController,
@@ -154,7 +154,6 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
               fontSize: ResponsiveBuilder.isDesktop(context) ? 64 : 42,
               color: color,
               height: 1,
-
               fontWeight: FontWeight.w700,
             ),
           ),

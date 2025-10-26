@@ -67,52 +67,49 @@ class _ContactSettingScreenState extends State<ContactSettingScreen> {
   }
 
   Widget form() => Obx(
-    () => FormBuilder(
-      key: controller.formKey,
-      child: StaggeredGrid.count(
-        crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
-        crossAxisSpacing: kSpacing * 2,
-        mainAxisSpacing: kSpacing * 2,
-        children: [
-          StaggeredGridTile.fit(
-            crossAxisCellCount: 2,
-            child: _buildImageField(
-              label: AppHelper.translate('header_image').toTitleCase(),
-              urlController: controller.headerImageController,
-              fileImage: controller.headerImage,
-            ),
+    () => StaggeredGrid.count(
+      crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
+      crossAxisSpacing: kSpacing * 2,
+      mainAxisSpacing: kSpacing * 2,
+      children: [
+        StaggeredGridTile.fit(
+          crossAxisCellCount: 2,
+          child: _buildImageField(
+            label: AppHelper.translate('header_image').toTitleCase(),
+            urlController: controller.headerImageController,
+            fileImage: controller.headerImage,
           ),
-          StaggeredGridTile.fit(
-            crossAxisCellCount: 2,
-            child: Align(
-              alignment: Alignment.topRight,
-              child: DynamicButton(
-                isLoading: controller.isSaving.value,
-                onTap: () => controller.save(context: context),
-                builder: (isHovered) => Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Remix.save_line, color: Colors.white),
-                    SizedBox(width: 5),
-                    Text(
-                      AppHelper.translate('save').toTitleCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
+        ),
+        StaggeredGridTile.fit(
+          crossAxisCellCount: 2,
+          child: Align(
+            alignment: Alignment.topRight,
+            child: DynamicButton(
+              isLoading: controller.isSaving.value,
+              onTap: () => controller.save(context: context),
+              builder: (isHovered) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Remix.save_line, color: Colors.white),
+                  SizedBox(width: 5),
+                  Text(
+                    AppHelper.translate('save').toTitleCase(),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
                     ),
-                  ],
-                ),
-                backgroundColor: Theme.of(context).primaryColor,
-                hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                borderRadius: BorderRadius.circular(5),
+                  ),
+                ],
               ),
+              backgroundColor: Theme.of(context).primaryColor,
+              hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+              padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+              borderRadius: BorderRadius.circular(5),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 

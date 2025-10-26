@@ -1,19 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
-import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/models/fronted/feature_block_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
-import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
-import '../../components/footer.dart';
 import '../../constants.dart';
 import '../../text_style.dart';
 import '../../widget/animated_dotted_line.dart';
 import '../../widget/parallax_card.dart';
+import '../../components/feature_component.dart';
 
 class FeatureScreen extends StatefulWidget {
   const FeatureScreen({super.key});
@@ -23,6 +21,7 @@ class FeatureScreen extends StatefulWidget {
 }
 
 class _FeatureScreenState extends State<FeatureScreen> {
+  final ValueNotifier<bool> _featureBlockVisible = ValueNotifier<bool>(false);
   final ValueNotifier<bool> visibility = ValueNotifier<bool>(false);
 
   void setVisibility() {
@@ -69,34 +68,70 @@ class _FeatureScreenState extends State<FeatureScreen> {
                     direction: Axis.horizontal,
                   ),
                 ),
+                // Padding(
+                //   padding: EdgeInsets.symmetric(
+                //     horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+                //     vertical: kSpacing,
+                //   ),
+                //
+                //   child: Column(
+                //     crossAxisAlignment: CrossAxisAlignment.start,
+                //     mainAxisSize: MainAxisSize.min,
+                //     children: [
+                //       Text(
+                //         schoolSettingController.featurePageSettings.value?['main_feature_title'] ?? 'Feature',
+                //         style: bodyBlack(fontSize: ResponsiveBuilder.isDesktop(context) ? 54 : 32, color: kPrimaryColor, height: 1),
+                //       ),
+                //       Text(
+                //         schoolSettingController.featurePageSettings.value?['main_feature_subtitle'] ?? 'Hardware . Software . We Care',
+                //         style: bodySemiBold(fontSize: ResponsiveBuilder.isDesktop(context) ? 22 : 18, color: kSecondaryColor),
+                //       ),
+                //       Text(
+                //         schoolSettingController.featurePageSettings.value?['main_feature_description'] ?? '',
+                //         style: body(fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13),
+                //         textAlign: TextAlign.justify,
+                //       ),
+                //     ],
+                //   ),
+                // ),
+                const SizedBox(height: 60),
                 Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                    vertical: kSpacing,
                   ),
+                  child: VisibilityDetector(
+                    key: const Key('feature_block'),
+                    onVisibilityChanged: (visibilityInfo) {
+                      if (visibilityInfo.visibleFraction > 0 && !_featureBlockVisible.value) {
+                        _featureBlockVisible.value = true;
+                      }
+                    },
+                    child: ValueListenableBuilder(
+                      valueListenable: _featureBlockVisible,
+                      builder: (context, visible, child) {
+                        final sections = schoolSettingController.featurePageSettings.value?['sections'] as List<dynamic>?;
+                        final featureBlocks = sections != null
+                            ? sections.map((section) => FeatureBlockModel.fromMap(section as Map<String, dynamic>)).toList()
+                            : [
+                                FeatureBlockModel(
+                                  id: '1',
 
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        schoolSettingController.featurePageSettings.value?['main_feature_title'] ?? 'Feature',
-                        style: bodyBlack(fontSize: ResponsiveBuilder.isDesktop(context) ? 54 : 32, color: kPrimaryColor, height: 1),
-                      ),
-                      Text(
-                        schoolSettingController.featurePageSettings.value?['main_feature_subtitle'] ?? 'Hardware . Software . We Care',
-                        style: bodySemiBold(fontSize: ResponsiveBuilder.isDesktop(context) ? 22 : 18, color: kSecondaryColor),
-                      ),
-                      Text(
-                        schoolSettingController.featurePageSettings.value?['main_feature_description'] ?? '',
-                        style: body(fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13),
-                        textAlign: TextAlign.justify,
-                      ),
-                    ],
+                                  blocks: [
+                                    BlockItem(id: '1', title: 'Hardware . Software . We Care', description: 'Default description 1', image: ''),
+                                    BlockItem(id: '2', title: 'Interactive', description: 'Default description 2', image: ''),
+                                    BlockItem(id: '3', title: 'AI Powered', description: 'Default description 3', image: ''),
+                                  ],
+                                ),
+                              ];
+
+                        return FeatureComponent(
+                          isVisible: visible,
+                          featureBlocks: featureBlocks,
+                          key: Key(visible.toString()),
+                        );
+                      },
+                    ),
                   ),
-                ),
-                SizedBox(
-                  height: 1200,
                 ),
               ],
             ),

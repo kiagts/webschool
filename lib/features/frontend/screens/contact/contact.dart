@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/features/frontend/components/main_button.dart';
 import 'package:skulhub/features/frontend/constants.dart';
-import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
-import '../../components/footer.dart';
 import '../../text_style.dart';
 import '../../widget/animated_dotted_line.dart';
-import '../../widget/underline.dart';
+import '../../widget/parallax_card.dart';
 
 class ContactScreen extends StatefulWidget {
   const ContactScreen({super.key});
@@ -48,49 +48,54 @@ class _ContactScreenState extends State<ContactScreen> {
   }
 
   @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _messageController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final InstitutionSettingController schoolSettingController = Get.find<InstitutionSettingController>();
 
     return Obx(
-      () => CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            toolbarHeight: 0,
-            expandedHeight: ResponsiveBuilder.isMobile(context) ? 200 : 500,
-            surfaceTintColor: Colors.white,
-            automaticallyImplyLeading: false,
-            flexibleSpace: FlexibleSpaceBar(
-              background: ImageWidget(
-                imageUrl: schoolSettingController.contactPageSettings.value?['header_image'] ?? '',
-              ),
-              collapseMode: CollapseMode.parallax,
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 15),
-              child: RevealDottedLine(
-                dashLength: ResponsiveBuilder.isMobile(context) ? 5 : 10,
-                dashGapLength: ResponsiveBuilder.isMobile(context) ? 5 : 10,
-                lineThickness: ResponsiveBuilder.isMobile(context) ? 3 : 5,
-                dashColor: kPrimaryColor,
-                duration: Duration(seconds: 3),
-                direction: Axis.horizontal,
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: ValueListenableBuilder(
-              valueListenable: visibility,
-              builder: (context, isVisible, child) {
-                return Column(
-                  children: [
-                    SizedBox(height: ResponsiveBuilder.isMobile(context) ? 20 : 40),
-                    _buildHeader(isVisible),
-                    const SizedBox(height: 40),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: 500, maxWidth: maxContentSize),
-                      child: AnimatedOpacity(
+      () => schoolSettingController.contactPageSettings.value == null
+          ? SizedBox(
+              height: MediaQuery.of(context).size.height - 200,
+              child: const LoadingAnimationWidget(),
+            )
+          : Column(
+              children: [
+                SizedBox(
+                  height: ResponsiveBuilder.isDesktop(context) ? 400 : 200,
+                  child: ParallaxItem(
+                    height: ResponsiveBuilder.isDesktop(context) ? 800 : 400,
+                    blurSigma: 0,
+                    imageUrl: schoolSettingController.contactPageSettings.value?['header_image'] ?? 'assets/images/raster/bg-3.jpg',
+                    isAsset: (schoolSettingController.contactPageSettings.value?['header_image'] ?? '').isEmpty,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: kSpacing / 2),
+                  child: RevealDottedLine(
+                    dashLength: ResponsiveBuilder.isMobile(context) ? 5 : 10,
+                    dashGapLength: ResponsiveBuilder.isMobile(context) ? 5 : 10,
+                    lineThickness: ResponsiveBuilder.isMobile(context) ? 2 : 3,
+                    dashColor: kPrimaryColor,
+                    duration: Duration(seconds: 3),
+                    direction: Axis.horizontal,
+                  ),
+                ),
+                const SizedBox(height: 60),
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+                  ),
+                  child: ValueListenableBuilder(
+                    valueListenable: visibility,
+                    builder: (context, isVisible, child) {
+                      return AnimatedOpacity(
                         duration: const Duration(milliseconds: 500),
                         opacity: isVisible ? 1.0 : 0.0,
                         child: AnimatedSlide(
@@ -98,51 +103,12 @@ class _ContactScreenState extends State<ContactScreen> {
                           offset: isVisible ? const Offset(0, 0) : const Offset(0, 0.2),
                           child: _buildContactSection(schoolSettingController),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 50),
-                    const Footer(),
-                  ],
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Builds the "Contact Us" Header
-  Widget _buildHeader(bool isVisible) {
-    final contactUsText = AppHelper.translate('contact_us').split(' ');
-    // Ensure there are at least two elements, provide fallback if not
-    final firstWord = contactUsText.isNotEmpty ? contactUsText[0] : 'Contact';
-    final secondWord = contactUsText.length > 1 ? contactUsText[1] : 'Us';
-
-    return Center(
-      child: Column(
-        children: [
-          RichText(
-            text: TextSpan(
-              children: [
-                TextSpan(
-                  text: firstWord,
-                  style: bodyBold(fontSize: ResponsiveBuilder.isDesktop(context) ? 48 : 32, color: textColor),
-                ),
-                TextSpan(
-                  text: ' $secondWord',
-                  style: bodyBold(fontSize: ResponsiveBuilder.isDesktop(context) ? 48 : 32, color: kPrimaryColor),
+                      );
+                    },
+                  ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 5),
-          CustomPaint(
-            size: Size(120, isVisible ? 4 : 0),
-            painter: DoubleCurvedTaperedUnderlinePainter(kPrimaryColor),
-          ),
-        ],
-      ),
     );
   }
 
@@ -246,8 +212,8 @@ class _ContactScreenState extends State<ContactScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(text, style: bodyBold(fontSize: 15)),
-              if (text2 != null) Text(text2, style: bodyBold(fontSize: 15)),
+              Text(text, style: bodySemiBold(fontSize: 14)),
+              if (text2 != null) Text(text2, style: bodySemiBold(fontSize: 14)),
             ],
           ),
         ),

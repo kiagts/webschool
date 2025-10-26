@@ -10,7 +10,6 @@ import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class ContactPageSettingController extends GetxController {
-  final formKey = GlobalKey<FormState>();
   final isLoading = true.obs;
   final isSaving = false.obs;
   final headerImageController = TextEditingController();
@@ -36,7 +35,6 @@ class ContactPageSettingController extends GetxController {
   }
 
   Future<void> save({required BuildContext context}) async {
-    if (!formKey.currentState!.validate()) return;
     if (isSaving.value) return;
 
     isSaving.value = true;

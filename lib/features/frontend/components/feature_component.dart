@@ -116,7 +116,7 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
 
   Widget _buildFlyerSection(FeatureBlockModel section, Size size) {
     return Column(
-      spacing: 40,
+      spacing: 60,
       children:
           section.blocks?.asMap().entries.map<Widget>((blockEntry) {
             int blockIndex = blockEntry.key;
@@ -124,17 +124,22 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
             if (ResponsiveBuilder.isDesktop(context)) {
               return Row(
                 children: [
-                  if (blockIndex.isOdd)
+                  if (blockIndex.isOdd) ...[
                     Expanded(
                       child: blockImage(block: block, size: size, isOdd: blockIndex.isOdd),
                     ),
+                    SizedBox(width: 40),
+                  ],
+
                   Expanded(
                     child: blockDescription(block: block, isOdd: blockIndex.isOdd),
                   ),
-                  if (blockIndex.isEven)
+                  if (blockIndex.isEven) ...[
+                    SizedBox(width: 40),
                     Expanded(
                       child: blockImage(block: block, size: size, isOdd: blockIndex.isOdd),
                     ),
+                  ],
                 ],
               );
             }

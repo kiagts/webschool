@@ -15,6 +15,10 @@ class InstitutionSettingModel {
   final String? agencyId;
   final String? type; // "school" or "university"
   final bool? supportsDualPaths; // Enable dual tracks/majors
+  final String? whatsappUrl; // New field for WhatsApp URL
+  final String? facebookUrl; // New field for Facebook URL
+  final String? instagramUrl; // New field for Instagram URL
+  final String? youtubeUrl; // New field for YouTube URL
 
   InstitutionSettingModel({
     this.id,
@@ -31,6 +35,10 @@ class InstitutionSettingModel {
     this.agencyId,
     this.type = 'school',
     this.supportsDualPaths = false,
+    this.whatsappUrl,
+    this.facebookUrl,
+    this.instagramUrl,
+    this.youtubeUrl,
   }) : runningYear = runningYear ?? _getDefaultRunningYear();
 
   static String _getDefaultRunningYear() {
@@ -56,6 +64,10 @@ class InstitutionSettingModel {
       agencyId: data['agency_id'] as String?,
       type: data['type'] as String? ?? 'school',
       supportsDualPaths: data['supports_dual_paths'] as bool? ?? false,
+      whatsappUrl: data['whatsapp_url'] as String?,
+      facebookUrl: data['facebook_url'] as String?,
+      instagramUrl: data['instagram_url'] as String?,
+      youtubeUrl: data['youtube_url'] as String?,
     );
   }
 
@@ -75,6 +87,10 @@ class InstitutionSettingModel {
       'agency_id': agencyId,
       'type': type,
       'supports_dual_paths': supportsDualPaths,
+      'whatsapp_url': whatsappUrl,
+      'facebook_url': facebookUrl,
+      'instagram_url': instagramUrl,
+      'youtube_url': youtubeUrl,
     };
     if (exceptNull) {
       jsonMap.removeWhere((key, value) => value == null);
@@ -97,6 +113,10 @@ class InstitutionSettingModel {
     String? agencyId,
     String? type,
     bool? supportsDualPaths,
+    String? whatsappUrl,
+    String? facebookUrl,
+    String? instagramUrl,
+    String? youtubeUrl,
   }) {
     return InstitutionSettingModel(
       id: id ?? this.id,
@@ -113,6 +133,10 @@ class InstitutionSettingModel {
       agencyId: agencyId ?? this.agencyId,
       type: type ?? this.type,
       supportsDualPaths: supportsDualPaths ?? this.supportsDualPaths,
+      whatsappUrl: whatsappUrl ?? this.whatsappUrl,
+      facebookUrl: facebookUrl ?? this.facebookUrl,
+      instagramUrl: instagramUrl ?? this.instagramUrl,
+      youtubeUrl: youtubeUrl ?? this.youtubeUrl,
     );
   }
 }

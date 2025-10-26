@@ -14,6 +14,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/firebase_messaging_service.dart';
 import 'package:skulhub/utils/services/local_notification_service.dart';
 import 'package:skulhub/utils/services/web_service.dart';
+import 'package:universal_platform/universal_platform.dart';
 import '../reference/reference.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -38,16 +39,18 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
     themeController.loadTheme(context);
 
     // Configure notification navigation
-    try {
-      FirebaseMessagingService().configureNavigation(context);
-      LocalNotificationService.getBackgroundNotification(context);
-    } catch (e, stackTrace) {
-      if (kDebugMode) {
-        print('Failed to configure notification navigation: $e\n$stackTrace');
+    if (UniversalPlatform.isMobile) {
+      try {
+        FirebaseMessagingService().configureNavigation(context);
+        LocalNotificationService.getBackgroundNotification(context);
+      } catch (e, stackTrace) {
+        if (kDebugMode) {
+          print('Failed to configure notification navigation: $e\n$stackTrace');
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Notification services unavailable. Please check your settings.')),
+        );
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Notification services unavailable. Please check your settings.')),
-      );
     }
 
     // Update title, favicon, and manifest for web

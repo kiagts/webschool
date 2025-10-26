@@ -1,7 +1,6 @@
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
@@ -9,8 +8,6 @@ import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
-import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../../../../models/schedule/teacher_schedule_model.dart';
 
@@ -362,15 +359,14 @@ class ScheduleManagementController extends GetxController {
     refreshTeacherPool();
     update();
     debugPrint('Schedule reset to empty');
-
     isLoadingOperation.value = false;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Schedule reset to empty.'),
-        backgroundColor: Colors.blue,
-        duration: Duration(seconds: 2),
-      ),
-    );
+    // ScaffoldMessenger.of(context).showSnackBar(
+    //   const SnackBar(
+    //     content: Text('Schedule reset to empty.'),
+    //     backgroundColor: Colors.blue,
+    //     duration: Duration(seconds: 2),
+    //   ),
+    // );
   }
 
   void refreshTeacherPool() {
@@ -526,298 +522,6 @@ class ScheduleManagementController extends GetxController {
     }
   }
 
-  void showSettingsDialog(BuildContext context) {
-    final List<bool> isDaySelected = List.generate(days.length, (index) => dayConfigs[index].isActive);
-    final List<int> slotCounts = List.generate(days.length, (index) => dayConfigs[index].slots);
-    final List<List<TimeRange>> timeRangesPerDay = List.generate(days.length, (index) => List.from(dayConfigs[index].timeRanges));
-    final List<List<BreakConfig>> breaksPerDay = List.generate(days.length, (index) => List.from(dayConfigs[index].breaks));
-
-    // showDialog(
-    //   context: context,
-    //   builder: (context) => AlertDialog(
-    //     title: Text(AppHelper.translate('schedule_settings').toTitleCase()),
-    //     content: SingleChildScrollView(
-    //       child: Column(
-    //         mainAxisSize: MainAxisSize.min,
-    //         children: [
-    //           ...List.generate(days.length, (index) {
-    //             return Column(
-    //               crossAxisAlignment: CrossAxisAlignment.start,
-    //               children: [
-    //                 Row(
-    //                   children: [
-    //                     Checkbox(
-    //                       value: isDaySelected[index],
-    //                       onChanged: (value) {
-    //                         setState(() {
-    //                           isDaySelected[index] = value ?? false;
-    //                           if (!isDaySelected[index]) {
-    //                             slotCounts[index] = 0;
-    //                             timeRangesPerDay[index].clear();
-    //                             breaksPerDay[index].clear();
-    //                           } else if (slotCounts[index] == 0) {
-    //                             slotCounts[index] = 10;
-    //                             timeRangesPerDay[index] = List.generate(
-    //                               slotCounts[index],
-    //                               (i) => TimeRange(
-    //                                 startTime: TimeOfDay(hour: 7 + (i ~/ 2), minute: i % 2 == 0 ? 0 : 30),
-    //                                 endTime: TimeOfDay(hour: 7 + ((i + 1) ~/ 2), minute: (i + 1) % 2 == 0 ? 0 : 30),
-    //                               ),
-    //                             );
-    //                           }
-    //                         });
-    //                       },
-    //                     ),
-    //                     Text(days[index]),
-    //                     const SizedBox(width: 16),
-    //                     if (isDaySelected[index])
-    //                       SizedBox(
-    //                         width: 100,
-    //                         child: TextField(
-    //                           decoration: const InputDecoration(
-    //                             labelText: 'Slots',
-    //                             border: OutlineInputBorder(),
-    //                           ),
-    //                           keyboardType: TextInputType.number,
-    //                           controller: TextEditingController(text: slotCounts[index].toString()),
-    //                           textDirection: TextDirection.ltr,
-    //                           onChanged: (value) {
-    //                             int? slots = int.tryParse(value);
-    //                             if (slots != null && slots > 0 && slots <= 20) {
-    //                               setState(() {
-    //                                 slotCounts[index] = slots;
-    //                                 while (timeRangesPerDay[index].length < slots) {
-    //                                   final lastTime = timeRangesPerDay[index].isEmpty ? TimeOfDay(hour: 7, minute: 0) : timeRangesPerDay[index].last.endTime;
-    //                                   timeRangesPerDay[index].add(
-    //                                     TimeRange(
-    //                                       startTime: lastTime,
-    //                                       endTime: TimeOfDay(
-    //                                         hour: lastTime.hour + (lastTime.minute + 40) ~/ 60,
-    //                                         minute: (lastTime.minute + 40) % 60,
-    //                                       ),
-    //                                     ),
-    //                                   );
-    //                                 }
-    //                                 timeRangesPerDay[index] = timeRangesPerDay[index].take(slots).toList();
-    //                                 breaksPerDay[index].removeWhere((b) => b.afterSlot >= slots);
-    //                               });
-    //                             }
-    //                           },
-    //                         ),
-    //                       ),
-    //                   ],
-    //                 ),
-    //                 if (isDaySelected[index]) ...[
-    //                   ...List.generate(slotCounts[index], (slotIndex) {
-    //                     return Padding(
-    //                       padding: const EdgeInsets.only(left: 16.0, top: 8.0),
-    //                       child: Row(
-    //                         children: [
-    //                           Text('Slot ${slotIndex + 1}: '),
-    //                           TextButton(
-    //                             onPressed: () async {
-    //                               final newStartTime = await showTimePicker(
-    //                                 context: context,
-    //                                 initialTime: timeRangesPerDay[index][slotIndex].startTime,
-    //                               );
-    //                               if (newStartTime != null) {
-    //                                 setState(() {
-    //                                   timeRangesPerDay[index][slotIndex] = TimeRange(
-    //                                     startTime: newStartTime,
-    //                                     endTime: timeRangesPerDay[index][slotIndex].endTime,
-    //                                   );
-    //                                 });
-    //                               }
-    //                             },
-    //                             child: Text(timeRangesPerDay[index][slotIndex].startTime.format(context)),
-    //                           ),
-    //                           const Text(' - '),
-    //                           TextButton(
-    //                             onPressed: () async {
-    //                               final newEndTime = await showTimePicker(
-    //                                 context: context,
-    //                                 initialTime: timeRangesPerDay[index][slotIndex].endTime,
-    //                               );
-    //                               if (newEndTime != null) {
-    //                                 setState(() {
-    //                                   timeRangesPerDay[index][slotIndex] = TimeRange(
-    //                                     startTime: timeRangesPerDay[index][slotIndex].startTime,
-    //                                     endTime: newEndTime,
-    //                                   );
-    //                                 });
-    //                               }
-    //                             },
-    //                             child: Text(timeRangesPerDay[index][slotIndex].endTime.format(context)),
-    //                           ),
-    //                         ],
-    //                       ),
-    //                     );
-    //                   }),
-    //                   Padding(
-    //                     padding: const EdgeInsets.only(left: 16.0, top: 8.0),
-    //                     child: Column(
-    //                       crossAxisAlignment: CrossAxisAlignment.start,
-    //                       children: [
-    //                         const Text('Breaks:'),
-    //                         ...breaksPerDay[index].map((breakConfig) {
-    //                           final TextEditingController breakNameController = TextEditingController(text: breakConfig.name);
-    //                           return Row(
-    //                             children: [
-    //                               Expanded(
-    //                                 child: TextField(
-    //                                   decoration: const InputDecoration(labelText: 'Break Name'),
-    //                                   controller: breakNameController,
-    //                                   textDirection: TextDirection.ltr,
-    //                                 ),
-    //                               ),
-    //                               const SizedBox(width: 8),
-    //                               IconButton(
-    //                                 icon: const Icon(Icons.check),
-    //                                 onPressed: () {
-    //                                   setState(() {
-    //                                     breaksPerDay[index][breaksPerDay[index].indexOf(breakConfig)] = BreakConfig(
-    //                                       afterSlot: breakConfig.afterSlot,
-    //                                       name: breakNameController.text,
-    //                                       color: breakConfig.color,
-    //                                     );
-    //                                   });
-    //                                 },
-    //                               ),
-    //                               const SizedBox(width: 8),
-    //                               DropdownButton<int>(
-    //                                 value: breakConfig.afterSlot,
-    //                                 items: List.generate(
-    //                                   slotCounts[index],
-    //                                   (i) => DropdownMenuItem<int>(
-    //                                     value: i,
-    //                                     child: Text('After Slot ${i + 1}'),
-    //                                   ),
-    //                                 ),
-    //                                 onChanged: (value) {
-    //                                   if (value != null && !breaksPerDay[index].any((b) => b.afterSlot == value && b != breakConfig)) {
-    //                                     setState(() {
-    //                                       breaksPerDay[index][breaksPerDay[index].indexOf(breakConfig)] = BreakConfig(
-    //                                         afterSlot: value,
-    //                                         name: breakNameController.text,
-    //                                         color: breakConfig.color,
-    //                                       );
-    //                                     });
-    //                                   }
-    //                                 },
-    //                               ),
-    //                               const SizedBox(width: 8),
-    //                               GestureDetector(
-    //                                 onTap: () async {
-    //                                   final newColor = await showDialog<Color>(
-    //                                     context: context,
-    //                                     builder: (context) => AlertDialog(
-    //                                       title: const Text('Pick a color'),
-    //                                       content: SingleChildScrollView(
-    //                                         child: MaterialPicker(
-    //                                           pickerColor: breakConfig.color,
-    //                                           onColorChanged: (color) => Navigator.pop(context, color),
-    //                                         ),
-    //                                       ),
-    //                                       actions: [
-    //                                         TextButton(
-    //                                           onPressed: () => Navigator.pop(context),
-    //                                           child: const Text('Cancel'),
-    //                                         ),
-    //                                       ],
-    //                                     ),
-    //                                   );
-    //                                   if (newColor != null) {
-    //                                     setState(() {
-    //                                       breaksPerDay[index][breaksPerDay[index].indexOf(breakConfig)] = BreakConfig(
-    //                                         afterSlot: breakConfig.afterSlot,
-    //                                         name: breakNameController.text,
-    //                                         color: newColor,
-    //                                       );
-    //                                     });
-    //                                   }
-    //                                 },
-    //                                 child: Container(
-    //                                   width: 24,
-    //                                   height: 24,
-    //                                   color: breakConfig.color,
-    //                                 ),
-    //                               ),
-    //                               IconButton(
-    //                                 icon: const Icon(Icons.delete),
-    //                                 onPressed: () {
-    //                                   setState(() {
-    //                                     breaksPerDay[index].remove(breakConfig);
-    //                                   });
-    //                                 },
-    //                               ),
-    //                             ],
-    //                           );
-    //                         }),
-    //                         TextButton(
-    //                           onPressed: () {
-    //                             if (breaksPerDay[index].length < slotCounts[index]) {
-    //                               setState(() {
-    //                                 int nextSlot = 0;
-    //                                 while (breaksPerDay[index].any((b) => b.afterSlot == nextSlot)) {
-    //                                   nextSlot++;
-    //                                 }
-    //                                 breaksPerDay[index].add(
-    //                                   BreakConfig(
-    //                                     afterSlot: nextSlot,
-    //                                     name: 'Break ${breaksPerDay[index].length + 1}',
-    //                                     color: Colors.grey[400]!,
-    //                                   ),
-    //                                 );
-    //                               });
-    //                             }
-    //                           },
-    //                           child: const Text('Add Break'),
-    //                         ),
-    //                       ],
-    //                     ),
-    //                   ),
-    //                 ],
-    //               ],
-    //             );
-    //           }),
-    //           const SizedBox(height: 20),
-    //           Row(
-    //             mainAxisAlignment: MainAxisAlignment.end,
-    //             children: [
-    //               TextButton(
-    //                 onPressed: () => Navigator.of(context).pop(),
-    //                 child: const Text('Cancel'),
-    //               ),
-    //               TextButton(
-    //                 onPressed: () async {
-    //                   for (int i = 0; i < days.length; i++) {
-    //                     dayConfigs[i].isActive = isDaySelected[i];
-    //                     dayConfigs[i].slots = slotCounts[i];
-    //                     dayConfigs[i].timeRanges = timeRangesPerDay[i];
-    //                     dayConfigs[i].breaks = breaksPerDay[i];
-    //                   }
-    //                   await saveDayConfigsToFirestore();
-    //                   Navigator.of(context).pop();
-    //                   await updateScheduleBasedOnDayConfigs();
-    //                   ScaffoldMessenger.of(context).showSnackBar(
-    //                     const SnackBar(
-    //                       content: Text('Settings updated!'),
-    //                       backgroundColor: Colors.green,
-    //                       duration: Duration(seconds: 2),
-    //                     ),
-    //                   );
-    //                 },
-    //                 child: const Text('Save'),
-    //               ),
-    //             ],
-    //           ),
-    //         ],
-    //       ),
-    //     ),
-    //   ),
-    // );
-  }
-
   Future<void> saveDayConfigsToFirestore() async {
     if (runningYear == null) return;
     try {
@@ -913,13 +617,237 @@ class ScheduleManagementController extends GetxController {
   }
 
   void autoOrderSchedule(BuildContext context) {
-    // Placeholder for auto-ordering logic
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Auto-ordering schedule... (Not implemented)'),
-        backgroundColor: Colors.blue,
-        duration: Duration(seconds: 2),
-      ),
-    );
+    if (isLoadingOperation.value) return;
+    isLoadingOperation.value = true;
+
+    teacherAssignmentCounts.clear();
+    for (var assignment in allAssignments) {
+      String key = '${assignment.teacherId}:${assignment.classroomId}';
+      teacherAssignmentCounts[key] = 0;
+    }
+
+    int currentRow = 0;
+    for (int dayIndex = 0; dayIndex < dayConfigs.length; dayIndex++) {
+      if (!dayConfigs[dayIndex].isActive) continue;
+      final slotsPerDay = dayConfigs[dayIndex].slots;
+      for (int slotNum = 1; slotNum <= slotsPerDay; slotNum++) {
+        final rowIndex = currentRow + slotNum - 1;
+        for (int colIndex = 0; colIndex < classes.length; colIndex++) {
+          final slot = schedule[rowIndex][colIndex].value;
+          if (!slot.isEmpty) {
+            String key = '${slot.teacherId}:${slot.classroomId}';
+            teacherAssignmentCounts[key] = (teacherAssignmentCounts[key] ?? 0) + 1;
+          }
+        }
+      }
+      currentRow += slotsPerDay;
+    }
+
+    bool assignmentsRemaining = true;
+    int iterationCount = 0;
+    const int maxIterations = 1000;
+    final Random random = Random();
+
+    while (assignmentsRemaining && iterationCount < maxIterations) {
+      assignmentsRemaining = false;
+      iterationCount++;
+
+      for (var assignment in allAssignments) {
+        final teacherId = assignment.teacherId;
+        final subjectId = assignment.subjectId;
+        final classroomId = assignment.classroomId;
+        final maxMeetings = assignment.weeklyMeetings ?? 0;
+        final currentCount = teacherAssignmentCounts['$teacherId:$classroomId'] ?? 0;
+        final classroomName = classrooms[classroomId]?.name ?? 'Unknown';
+        final colIndex = classes.indexOf(classroomName);
+
+        if (colIndex == -1 || currentCount >= maxMeetings) {
+          debugPrint('Skipping $teacherId in $classroomName: colIndex=$colIndex, currentCount=$currentCount, maxMeetings=$maxMeetings');
+          continue;
+        }
+
+        bool slotAssigned = false;
+
+        List<int> dayIndices = dayConfigs.asMap().entries.where((entry) => entry.value.isActive).map((entry) => entry.key).toList();
+        dayIndices.shuffle(random);
+
+        if (maxMeetings == 2 && currentCount == 0) {
+          for (int dayIndex in dayIndices) {
+            final slotsPerDay = dayConfigs[dayIndex].slots;
+            final startRow = dayConfigs.take(dayIndex).fold(0, (sum, config) => sum + (config.isActive ? config.slots : 0));
+
+            for (int slotIndex = 0; slotIndex < slotsPerDay - 1 && !slotAssigned; slotIndex++) {
+              final rowIndex1 = startRow + slotIndex;
+              final rowIndex2 = rowIndex1 + 1;
+
+              if (schedule[rowIndex1][colIndex].value.isEmpty && schedule[rowIndex2][colIndex].value.isEmpty && !hasTeacherConflict(teacherId!, rowIndex1, colIndex) && !hasTeacherConflict(teacherId, rowIndex2, colIndex)) {
+                schedule[rowIndex1][colIndex].value = ScheduleSlot(
+                  teacherId: teacherId,
+                  subjectId: subjectId,
+                  classroomId: classroomId,
+                );
+                schedule[rowIndex2][colIndex].value = ScheduleSlot(
+                  teacherId: teacherId,
+                  subjectId: subjectId,
+                  classroomId: classroomId,
+                );
+                teacherAssignmentCounts['$teacherId:$classroomId'] = (teacherAssignmentCounts['$teacherId:$classroomId'] ?? 0) + 2;
+                slotAssigned = true;
+                assignmentsRemaining = true;
+                debugPrint('Assigned $teacherId to ${dayConfigs[dayIndex].day} slots ${slotIndex + 1}-${slotIndex + 2} in $classroomName');
+              }
+            }
+            if (slotAssigned) break;
+          }
+        } else if (maxMeetings == 4 && currentCount == 0) {
+          bool firstDayAssigned = false;
+          int firstDayIndex = -1;
+
+          for (int dayIndex in dayIndices) {
+            final slotsPerDay = dayConfigs[dayIndex].slots;
+            final startRow = dayConfigs.take(dayIndex).fold(0, (sum, config) => sum + (config.isActive ? config.slots : 0));
+            for (int slotIndex = 0; slotIndex < slotsPerDay - 1 && !firstDayAssigned; slotIndex++) {
+              final rowIndex1 = startRow + slotIndex;
+              final rowIndex2 = rowIndex1 + 1;
+
+              if (schedule[rowIndex1][colIndex].value.isEmpty && schedule[rowIndex2][colIndex].value.isEmpty && !hasTeacherConflict(teacherId!, rowIndex1, colIndex) && !hasTeacherConflict(teacherId, rowIndex2, colIndex)) {
+                firstDayIndex = dayIndex;
+                schedule[rowIndex1][colIndex].value = ScheduleSlot(
+                  teacherId: teacherId,
+                  subjectId: subjectId,
+                  classroomId: classroomId,
+                );
+                schedule[rowIndex2][colIndex].value = ScheduleSlot(
+                  teacherId: teacherId,
+                  subjectId: subjectId,
+                  classroomId: classroomId,
+                );
+                teacherAssignmentCounts['$teacherId:$classroomId'] = (teacherAssignmentCounts['$teacherId:$classroomId'] ?? 0) + 2;
+                firstDayAssigned = true;
+                debugPrint('Assigned $teacherId to ${dayConfigs[dayIndex].day} slots ${slotIndex + 1}-${slotIndex + 2} in $classroomName');
+              }
+            }
+            if (firstDayAssigned) break;
+          }
+
+          if (firstDayAssigned) {
+            bool secondDayAssigned = false;
+            List<int> remainingDayIndices = dayIndices.where((i) => i != firstDayIndex).toList();
+            remainingDayIndices.shuffle(random);
+
+            for (int dayIndex in remainingDayIndices) {
+              final slotsPerDay = dayConfigs[dayIndex].slots;
+              final startRow = dayConfigs.take(dayIndex).fold(0, (sum, config) => sum + (config.isActive ? config.slots : 0));
+              for (int slotIndex = 0; slotIndex < slotsPerDay - 1 && !secondDayAssigned; slotIndex++) {
+                final rowIndex1 = startRow + slotIndex;
+                final rowIndex2 = rowIndex1 + 1;
+
+                if (schedule[rowIndex1][colIndex].value.isEmpty && schedule[rowIndex2][colIndex].value.isEmpty && !hasTeacherConflict(teacherId!, rowIndex1, colIndex) && !hasTeacherConflict(teacherId, rowIndex2, colIndex)) {
+                  schedule[rowIndex1][colIndex].value = ScheduleSlot(
+                    teacherId: teacherId,
+                    subjectId: subjectId,
+                    classroomId: classroomId,
+                  );
+                  schedule[rowIndex2][colIndex].value = ScheduleSlot(
+                    teacherId: teacherId,
+                    subjectId: subjectId,
+                    classroomId: classroomId,
+                  );
+                  teacherAssignmentCounts['$teacherId:$classroomId'] = (teacherAssignmentCounts['$teacherId:$classroomId'] ?? 0) + 2;
+                  secondDayAssigned = true;
+                  slotAssigned = true;
+                  assignmentsRemaining = true;
+                  debugPrint('Assigned $teacherId to ${dayConfigs[dayIndex].day} slots ${slotIndex + 1}-${slotIndex + 2} in $classroomName');
+                }
+              }
+              if (secondDayAssigned) break;
+            }
+
+            if (!secondDayAssigned) {
+              final startRow = dayConfigs.take(firstDayIndex).fold(0, (sum, config) => sum + (config.isActive ? config.slots : 0));
+              final slotsPerDay = dayConfigs[firstDayIndex].slots;
+              for (int slotIndex = 0; slotIndex < slotsPerDay; slotIndex++) {
+                final rowIndex = startRow + slotIndex;
+                if (schedule[rowIndex][colIndex].value.teacherId == teacherId) {
+                  schedule[rowIndex][colIndex].value = ScheduleSlot();
+                }
+              }
+              teacherAssignmentCounts['$teacherId:$classroomId'] = 0;
+              debugPrint('Undid assignment for $teacherId in ${dayConfigs[firstDayIndex].day} due to lack of second day');
+            }
+          }
+        }
+
+        if (!slotAssigned) {
+          for (int dayIndex in dayIndices) {
+            final slotsPerDay = dayConfigs[dayIndex].slots;
+            final startRow = dayConfigs.take(dayIndex).fold(0, (sum, config) => sum + (config.isActive ? config.slots : 0));
+            for (int slotIndex = 0; slotIndex < slotsPerDay && !slotAssigned; slotIndex++) {
+              final rowIndex = startRow + slotIndex;
+              if (schedule[rowIndex][colIndex].value.isEmpty) {
+                if (!hasTeacherConflict(teacherId!, rowIndex, colIndex)) {
+                  schedule[rowIndex][colIndex].value = ScheduleSlot(
+                    teacherId: teacherId,
+                    subjectId: subjectId,
+                    classroomId: classroomId,
+                  );
+                  teacherAssignmentCounts['$teacherId:$classroomId'] = (teacherAssignmentCounts['$teacherId:$classroomId'] ?? 0) + 1;
+                  slotAssigned = true;
+                  assignmentsRemaining = true;
+                  debugPrint('Assigned $teacherId to ${dayConfigs[dayIndex].day} slot ${slotIndex + 1} in $classroomName');
+                }
+              }
+            }
+            if (slotAssigned) break;
+          }
+        }
+
+        if (!slotAssigned && currentCount < maxMeetings) {
+          debugPrint('No valid slot found for ${teachers[teacherId]?.name ?? 'Unknown'} in $classroomName ($currentCount/$maxMeetings meetings assigned)');
+        }
+      }
+    }
+
+    for (var assignment in allAssignments) {
+      final teacherId = assignment.teacherId;
+      final classroomId = assignment.classroomId;
+      final maxMeetings = assignment.weeklyMeetings ?? 0;
+      final currentCount = teacherAssignmentCounts['$teacherId:$classroomId'] ?? 0;
+      final classroomName = classrooms[classroomId]?.name ?? 'Unknown';
+      if (currentCount < maxMeetings) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not fully schedule ${teachers[teacherId]?.name ?? 'Unknown'} in $classroomName: $currentCount/$maxMeetings meetings assigned',
+            ),
+            backgroundColor: Colors.orange,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+
+    if (iterationCount >= maxIterations) {
+      debugPrint('Max iterations reached; possible scheduling constraints prevent full assignment.');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Max iterations reached; some teachers may not be fully scheduled.'),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 3),
+        ),
+      );
+    }
+
+    isLoadingOperation.value = false;
+    refreshTeacherPool();
+    update();
+    // ScaffoldMessenger.of(context).showSnackBar(
+    //   const SnackBar(
+    //     content: Text('Schedule auto-ordered!'),
+    //     backgroundColor: Colors.green,
+    //     duration: Duration(seconds: 2),
+    //   ),
+    // );
+    debugPrint('Auto-ordering completed after $iterationCount iterations');
   }
 }

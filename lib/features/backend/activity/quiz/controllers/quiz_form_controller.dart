@@ -271,56 +271,56 @@ class QuizFormController extends GetxController {
       await dbRefs.activityRef.doc(activityData.id).set(activityData.toFirebase());
 
       // Send notifications only for new quiz creation (not updates)
-      if (activity == null) {
-        final author = await UserService.getUserById(studyProgram.value?.userId ?? dbRefs.auth.currentUser!.uid);
+      //if (activity == null) {
+      final author = await UserService.getUserById(studyProgram.value?.userId ?? dbRefs.auth.currentUser!.uid);
 
-        final batch = FirebaseFirestore.instance.batch();
-        for (var classId in validClassIds) {
-          final students = await UserService.getStudentByClass(classId);
-          final classSchedule = classSchedules[classId];
-          if (classSchedule != null) {
-            final startTime = (classSchedule['startTime'] as Timestamp?)?.toDate();
-            final endTime = (classSchedule['endTime'] as Timestamp?)?.toDate();
-            String title = 'New Quiz: ${activityData.title}';
-            String message = '${author?.name} add quiz from ${AppHelper.dateFormat(timestamp: classSchedule['startTime'], format: 'dd MMM yyyy, hh:mm a')} to ${AppHelper.dateFormat(timestamp: classSchedule['endTime'], format: 'dd MMM yyyy, hh:mm a')}.';
+      final batch = FirebaseFirestore.instance.batch();
+      for (var classId in validClassIds) {
+        final students = await UserService.getStudentByClass(classId);
+        final classSchedule = classSchedules[classId];
+        if (classSchedule != null) {
+          final startTime = (classSchedule['startTime'] as Timestamp?)?.toDate();
+          final endTime = (classSchedule['endTime'] as Timestamp?)?.toDate();
+          String title = '${activity == null ? 'New' : 'Modified'} Quiz: ${activityData.title}';
+          String message = '${author?.name} ${activity == null ? 'add' : 'update'} quiz from ${AppHelper.dateFormat(timestamp: classSchedule['startTime'], format: 'dd MMM yyyy, hh:mm a')} to ${AppHelper.dateFormat(timestamp: classSchedule['endTime'], format: 'dd MMM yyyy, hh:mm a')}.';
 
-            if (startTime != null && endTime != null) {
-              final notification = NotificationItem(
-                id: dbRefs.notificationRef.doc().id,
-                category: 'activity',
-                title: title,
-                message: message,
-                referenceType: 'activity',
-                referenceId: activityData.id,
-                extraData: {
-                  'studyProgramId': studyProgramId,
-                  'moduleId': selectedModule.value!.id,
-                  'unitId': selectedLearningUnit.value!.id,
-                  'classId': classId,
-                },
-                createdAt: Timestamp.now(),
-                userIds: students.map((student) => student.id ?? '').toList(),
-                readByIds: [],
-                classroomId: classId,
-              );
-              batch.set(dbRefs.notificationRef.doc(notification.id), notification.toFirebase());
+          if (startTime != null && endTime != null) {
+            final notification = NotificationItem(
+              id: dbRefs.notificationRef.doc().id,
+              category: 'activity',
+              title: title,
+              message: message,
+              referenceType: 'activity',
+              referenceId: activityData.id,
+              extraData: {
+                'studyProgramId': studyProgramId,
+                'moduleId': selectedModule.value!.id,
+                'unitId': selectedLearningUnit.value!.id,
+                'classId': classId,
+              },
+              createdAt: Timestamp.now(),
+              userIds: students.map((student) => student.id ?? '').toList(),
+              readByIds: [],
+              classroomId: classId,
+            );
+            batch.set(dbRefs.notificationRef.doc(notification.id), notification.toFirebase());
 
-              final fcmTokens = await FcmService.getTokensByUsers(students.map((student) => student.id ?? '').toList());
+            final fcmTokens = await FcmService.getTokensByUsers(students.map((student) => student.id ?? '').toList());
 
-              FcmService.sendMultipleNotifications(
-                title: title,
-                message: message,
-                tokens: fcmTokens.map((fcmToken) => fcmToken.token ?? '').toList(),
-                routes: '${AppUrl.classroom}/$classId/study-program/$studyProgramId?activity=${notification.referenceId}',
-                bigPictureUrl: '',
-                largeIconUrl: '',
-              );
-            }
+            FcmService.sendMultipleNotifications(
+              title: title,
+              message: message,
+              tokens: fcmTokens.map((fcmToken) => fcmToken.token ?? '').toList(),
+              routes: '${AppUrl.classroom}/$classId/study-program/$studyProgramId?activity=${notification.referenceId}',
+              bigPictureUrl: '',
+              largeIconUrl: 'https://example.com/image.png',
+            );
           }
         }
-        // Commit the batch for notifications
-        await batch.commit();
       }
+      // Commit the batch for notifications
+      await batch.commit();
+      //}
 
       AppSnackbar.success(context, AppHelper.translate('quiz_saved').toSentenceCase());
       Navigator.pop(context, activityData);

@@ -51,7 +51,7 @@ class _AcademyManagementScreenState extends State<AcademyManagementScreen> with 
       'teaching_assignment',
       'student_admission',
       'graduation',
-      'schedule',
+      'timetable',
       'community',
     ];
     return isUniversity ? baseTabs : baseTabs.where((tab) => tab != 'faculty' && tab != 'department').toList();
@@ -174,7 +174,7 @@ class _AcademyManagementScreenState extends State<AcademyManagementScreen> with 
                                 'teaching_assignment': EvaIcons.editOutline,
                                 'student_admission': EvaIcons.personAddOutline,
                                 'graduation': EvaIcons.awardOutline,
-                                'schedule': EvaIcons.clockOutline,
+                                'timetable': EvaIcons.clockOutline,
                                 'community': EvaIcons.peopleOutline,
                               }[key]!,
                               size: 18,
@@ -207,7 +207,7 @@ class _AcademyManagementScreenState extends State<AcademyManagementScreen> with 
                   'teaching_assignment': TeachingAssignmentManagementScreen(),
                   'student_admission': StudentAdmissionManagementScreen(),
                   'graduation': GraduationManagementScreen(),
-                  'schedule': ScheduleManagementScreen(),
+                  'timetable': ScheduleManagementScreen(),
                   'community': LearningCenterManagementScreen(),
                 }[key]!;
               }).toList(),
@@ -257,7 +257,7 @@ class _AcademyManagementScreenState extends State<AcademyManagementScreen> with 
                               'teaching_assignment': EvaIcons.editOutline,
                               'student_admission': EvaIcons.personAddOutline,
                               'graduation': EvaIcons.awardOutline,
-                              'schedule': EvaIcons.clockOutline,
+                              'timetable': EvaIcons.clockOutline,
                               'community': EvaIcons.peopleOutline,
                             }[key]!;
                             final isSelected = _activeTabIndex.value == index;
@@ -323,7 +323,7 @@ class _AcademyManagementScreenState extends State<AcademyManagementScreen> with 
                           'teaching_assignment': TeachingAssignmentManagementScreen(),
                           'student_admission': StudentAdmissionManagementScreen(),
                           'graduation': GraduationManagementScreen(),
-                          'schedule': ScheduleManagementScreen(),
+                          'timetable': ScheduleManagementScreen(),
                           'community': LearningCenterManagementScreen(),
                         }[key]!;
                       }).toList(),

@@ -161,7 +161,6 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
               validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
             ),
           ),
-
           StaggeredGridTile.fit(
             crossAxisCellCount: 2,
             child: FormBuilderTextField(
@@ -236,6 +235,83 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
               onChanged: (value) {
                 controller.supportsDualPaths.value = value ?? false;
               },
+            ),
+          ),
+          // New Social Media URL Fields
+          StaggeredGridTile.fit(
+            crossAxisCellCount: 1,
+            child: FormBuilderTextField(
+              name: 'whatsapp_url',
+              controller: controller.whatsappUrlController,
+              decoration: AppDecoration.customInputDecoration(
+                context,
+                labelText: AppHelper.translate('whatsapp_url').toTitleCase(),
+                hintText: 'https://wa.me/1234567890',
+                prefixIcon: Icon(Remix.whatsapp_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+              ),
+              style: AppDecoration.inputTextStyle(context),
+              validator: FormBuilderValidators.url(
+                errorText: AppHelper.translate('invalid_url'),
+                protocols: ['https'],
+                requireProtocol: true,
+              ),
+            ),
+          ),
+          StaggeredGridTile.fit(
+            crossAxisCellCount: 1,
+            child: FormBuilderTextField(
+              name: 'facebook_url',
+              controller: controller.facebookUrlController,
+              decoration: AppDecoration.customInputDecoration(
+                context,
+                labelText: AppHelper.translate('facebook_url').toTitleCase(),
+                hintText: 'https://www.facebook.com/yourpage',
+                prefixIcon: Icon(Remix.facebook_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+              ),
+              style: AppDecoration.inputTextStyle(context),
+              validator: FormBuilderValidators.url(
+                errorText: AppHelper.translate('invalid_url'),
+                protocols: ['https'],
+                requireProtocol: true,
+              ),
+            ),
+          ),
+          StaggeredGridTile.fit(
+            crossAxisCellCount: 1,
+            child: FormBuilderTextField(
+              name: 'instagram_url',
+              controller: controller.instagramUrlController,
+              decoration: AppDecoration.customInputDecoration(
+                context,
+                labelText: AppHelper.translate('instagram_url').toTitleCase(),
+                hintText: 'https://www.instagram.com/yourprofile',
+                prefixIcon: Icon(Remix.instagram_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+              ),
+              style: AppDecoration.inputTextStyle(context),
+              validator: FormBuilderValidators.url(
+                errorText: AppHelper.translate('invalid_url'),
+                protocols: ['https'],
+                requireProtocol: true,
+              ),
+            ),
+          ),
+          StaggeredGridTile.fit(
+            crossAxisCellCount: 1,
+            child: FormBuilderTextField(
+              name: 'youtube_url',
+              controller: controller.youtubeUrlController,
+              decoration: AppDecoration.customInputDecoration(
+                context,
+                labelText: AppHelper.translate('youtube_url').toTitleCase(),
+                hintText: 'https://www.youtube.com/yourchannel',
+                prefixIcon: Icon(Remix.youtube_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+              ),
+              style: AppDecoration.inputTextStyle(context),
+              validator: FormBuilderValidators.url(
+                errorText: AppHelper.translate('invalid_url'),
+                protocols: ['https'],
+                requireProtocol: true,
+              ),
             ),
           ),
           StaggeredGridTile.fit(

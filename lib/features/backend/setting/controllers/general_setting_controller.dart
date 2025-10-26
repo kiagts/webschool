@@ -27,6 +27,10 @@ class GeneralSettingController extends GetxController {
   final addressController = TextEditingController();
   final descriptionController = TextEditingController();
   final gptApiKeyController = TextEditingController();
+  final whatsappUrlController = TextEditingController(); // New controller
+  final facebookUrlController = TextEditingController(); // New controller
+  final instagramUrlController = TextEditingController(); // New controller
+  final youtubeUrlController = TextEditingController(); // New controller
   final logoImage = Rxn<XFile>();
   final textLogoImage = Rxn<XFile>();
   final backgroundImage = Rxn<XFile>();
@@ -71,6 +75,10 @@ class GeneralSettingController extends GetxController {
           addressController.text = settings.address ?? '';
           descriptionController.text = settings.description ?? '';
           gptApiKeyController.text = settings.gptApiKey ?? '';
+          whatsappUrlController.text = settings.whatsappUrl ?? ''; // Populate WhatsApp URL
+          facebookUrlController.text = settings.facebookUrl ?? ''; // Populate Facebook URL
+          instagramUrlController.text = settings.instagramUrl ?? ''; // Populate Instagram URL
+          youtubeUrlController.text = settings.youtubeUrl ?? ''; // Populate YouTube URL
           selectedRunningYear.value = settings.runningYear;
           selectedType.value = settings.type;
           supportsDualPaths.value = settings.supportsDualPaths ?? false;
@@ -120,6 +128,10 @@ class GeneralSettingController extends GetxController {
         gptApiKey: gptApiKeyController.text,
         type: selectedType.value,
         supportsDualPaths: supportsDualPaths.value,
+        whatsappUrl: whatsappUrlController.text, // Save WhatsApp URL
+        facebookUrl: facebookUrlController.text, // Save Facebook URL
+        instagramUrl: instagramUrlController.text, // Save Instagram URL
+        youtubeUrl: youtubeUrlController.text, // Save YouTube URL
       );
 
       await dbRefs.settingRef.set(settings.toFirestore(exceptNull: true), SetOptions(merge: true));

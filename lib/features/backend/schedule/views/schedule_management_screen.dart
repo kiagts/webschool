@@ -1,8 +1,12 @@
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sticky_header/flutter_sticky_header.dart';
 import 'package:get/get.dart';
 import 'package:loading_overlay/loading_overlay.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/features/backend/schedule/views/schedule_settings_screen.dart';
 import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -168,9 +172,9 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
 
     return Obx(() {
       final isEmpty = slot.value.isEmpty;
-      final teacherName = isEmpty ? '' : controller.teachers[slot.value.teacherId]?.name ?? 'Unknown';
-      final subjectName = isEmpty ? '' : controller.subjects[slot.value.subjectId]?.name ?? 'Unknown';
-      final color = isEmpty ? Colors.grey[200]! : controller.teacherSubjectColors['${slot.value.teacherId}:${slot.value.subjectId}'] ?? Colors.teal[200]!;
+      final teacherName = isEmpty ? '' : controller.teachers[slot.value.teacherId]?.teacherCode ?? 'Teacher Code';
+      final subjectName = isEmpty ? '' : controller.subjects[slot.value.subjectId]?.code ?? 'Subject Code';
+      final color = isEmpty ? Theme.of(context).canvasColor : controller.teacherSubjectColors['${slot.value.teacherId}:${slot.value.subjectId}'] ?? Colors.teal[200]!;
       return Draggable<int>(
         data: index,
         feedback: Transform.scale(
@@ -183,11 +187,11 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
               height: 60,
               decoration: BoxDecoration(
                 color: color,
-                border: Border.all(color: isEmpty ? Colors.grey.shade300 : color),
+                border: Border.all(color: isEmpty ? Theme.of(context).canvasColor : color),
               ),
               child: Center(
                 child: Text(
-                  isEmpty ? 'Empty' : '$teacherName\n$subjectName',
+                  isEmpty ? 'Empty' : '$teacherName\n($subjectName)',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, color: isEmpty ? null : Colors.white),
                 ),
@@ -199,7 +203,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
           width: 60,
           height: 60,
           margin: const EdgeInsets.all(2),
-          color: Colors.grey[300],
+          color: Theme.of(context).canvasColor,
           child: Center(child: Text('Dragging', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10))),
         ),
         child: GestureDetector(
@@ -212,13 +216,14 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
                 margin: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
                   color: color,
-                  border: Border.all(color: isEmpty ? Colors.grey.shade300 : color),
+                  border: Border.all(color: isEmpty ? Theme.of(context).canvasColor : color),
                 ),
+
                 child: Center(
                   child: Text(
                     isEmpty ? 'Empty' : '$teacherName\n$subjectName',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, color: isEmpty ? null : Colors.white),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, color: isEmpty ? null : null),
                   ),
                 ),
               ),
@@ -337,8 +342,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
     return Container(
       height: 40,
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Colors.grey.shade300)),
+        color: Theme.of(context).cardColor,
       ),
       child: Row(
         children: [
@@ -347,13 +351,12 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
             (className) => Container(
               width: 60,
               height: 40,
+              alignment: Alignment.bottomCenter,
               margin: const EdgeInsets.all(2),
-              child: Center(
-                child: Text(
-                  className,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.center,
-                ),
+              child: Text(
+                className,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
               ),
             ),
           ),
@@ -370,6 +373,8 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.end,
+      mainAxisSize: MainAxisSize.max,
       children: [
         Container(
           width: totalWidth.toDouble(),
@@ -377,7 +382,12 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
           padding: const EdgeInsets.all(4),
           child: Text(
             controller.dayConfigs[dayIndex].day,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontStyle: FontStyle.italic,
+              fontSize: 13,
+            ),
           ),
         ),
         ...List.generate(slotsPerDay, (slotIndex) {
@@ -409,13 +419,13 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
                   .map(
                     (breakConfig) => Container(
                       width: totalWidth.toDouble(),
+                      padding: EdgeInsets.symmetric(horizontal: kSpacing),
+                      alignment: Alignment.centerLeft,
                       height: 20,
                       color: breakConfig.color,
-                      child: Center(
-                        child: Text(
-                          breakConfig.name,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12, color: Colors.white),
-                        ),
+                      child: Text(
+                        breakConfig.name,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11, color: Colors.white, fontStyle: FontStyle.italic),
                       ),
                     ),
                   ),
@@ -429,7 +439,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
   Widget _buildTeacherPool(ScheduleManagementController controller, BuildContext context) {
     return Container(
       width: 200,
-      color: Colors.grey[100],
+      color: Theme.of(context).canvasColor,
       child: Obx(
         () => Column(
           children: [
@@ -438,14 +448,14 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
                 itemCount: controller.availableAssignments.length,
                 itemBuilder: (context, index) {
                   final assignment = controller.availableAssignments[index];
-                  final teacherName = controller.teachers[assignment.teacherId!]?.name ?? 'Unknown';
-                  final subjectName = controller.subjects[assignment.subjectId!]?.name ?? 'Unknown';
+                  final teacherName = '${controller.teachers[assignment.teacherId!]?.name} (${controller.teachers[assignment.teacherId!]?.teacherCode})';
+                  final subjectName = '${controller.subjects[assignment.subjectId!]?.name} (${controller.subjects[assignment.subjectId!]?.code})';
                   final classroomName = controller.classrooms[assignment.classroomId!]?.name ?? 'Unknown';
                   final weeklyMeetings = assignment.weeklyMeetings ?? 0;
                   final remainingHours = controller.getRemainingHours(assignment.teacherId!, assignment.classroomId!);
                   final isExhausted = remainingHours <= 0;
                   final baseColor = controller.teacherSubjectColors['${assignment.teacherId}:${assignment.subjectId}']!;
-                  final tileColor = isExhausted ? Colors.grey[300]! : baseColor;
+                  final tileColor = isExhausted ? Theme.of(context).cardColor : baseColor;
                   final slot = ScheduleSlot(
                     teacherId: assignment.teacherId,
                     subjectId: assignment.subjectId,
@@ -462,15 +472,15 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
                         Text(
                           '$teacherName - $subjectName',
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontSize: 12,
-                            color: isExhausted ? Colors.grey[700] : Colors.white,
+                            fontSize: 11,
+                            color: isExhausted ? Theme.of(context).colorScheme.onSurface.withOpacity(0.5) : null,
                           ),
                         ),
                         Text(
                           '$classroomName ($remainingHours/$weeklyMeetings hrs left)',
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             fontSize: 10,
-                            color: isExhausted ? Colors.grey[600] : Colors.white70,
+                            color: isExhausted ? Theme.of(context).colorScheme.onSurface.withOpacity(0.5) : null,
                           ),
                         ),
                       ],
@@ -501,10 +511,11 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
                     childWhenDragging: Container(
                       margin: const EdgeInsets.all(4),
                       padding: const EdgeInsets.all(8),
-                      color: Colors.grey[300],
+                      color: Theme.of(context).cardColor,
                       child: Text(
-                        '$teacherName - $subjectName',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12),
+                        '$teacherName\n$subjectName\n$classroomName ($remainingHours/$weeklyMeetings)',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, color: Colors.white),
+                        textAlign: TextAlign.center,
                       ),
                     ),
                     child: teacherTile,
@@ -521,31 +532,31 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.save),
-                    color: Colors.black,
+                    icon: const Icon(EvaIcons.saveOutline),
+                    color: Theme.of(context).colorScheme.onSurface,
                     iconSize: 24,
                     onPressed: () async => await controller.saveAllSlotsToFirestore(context),
                   ),
                   const SizedBox(width: 8),
                   IconButton(
-                    icon: const Icon(Icons.refresh),
-                    color: Colors.black,
+                    icon: const Icon(EvaIcons.refreshOutline),
+                    color: Theme.of(context).colorScheme.onSurface,
                     iconSize: 24,
                     onPressed: () => controller.resetSchedule(context),
                   ),
                   const SizedBox(width: 8),
                   IconButton(
-                    icon: const Icon(Icons.auto_awesome),
-                    color: Colors.black,
+                    icon: const Icon(EvaIcons.flashOutline),
+                    color: Theme.of(context).colorScheme.onSurface,
                     iconSize: 24,
                     onPressed: () => controller.autoOrderSchedule(context),
                   ),
                   const SizedBox(width: 8),
                   IconButton(
-                    icon: const Icon(Icons.settings),
-                    color: Colors.black,
+                    icon: const Icon(EvaIcons.settingsOutline),
+                    color: Theme.of(context).colorScheme.onSurface,
                     iconSize: 24,
-                    onPressed: () => controller.showSettingsDialog(context),
+                    onPressed: () => AppRoutes.pushGlobalScreen(child: ScheduleSettingsScreen(controller: controller)),
                   ),
                 ],
               ),

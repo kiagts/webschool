@@ -15,6 +15,7 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/firebase_messaging_service.dart';
 import 'package:skulhub/utils/services/local_notification_service.dart';
+import 'package:universal_platform/universal_platform.dart';
 import 'package:url_strategy/url_strategy.dart';
 import 'config/language/language.dart';
 import 'controller/global_controller.dart';
@@ -34,18 +35,20 @@ void main() async {
   GoRouter.optionURLReflectsImperativeAPIs = true;
 
   // Initialize notification services
-  try {
-    // Initialize LocalNotificationService first
-    await LocalNotificationService.initialize();
+  if (UniversalPlatform.isMobile) {
+    try {
+      // Initialize LocalNotificationService first
+      await LocalNotificationService.initialize();
 
-    // Set Firebase background message handler
-    FirebaseMessaging.onBackgroundMessage(FirebaseMessagingService.firebaseMessagingBackgroundHandler);
+      // Set Firebase background message handler
+      FirebaseMessaging.onBackgroundMessage(FirebaseMessagingService.firebaseMessagingBackgroundHandler);
 
-    // Initialize FirebaseMessagingService (core setup, no context)
-    await FirebaseMessagingService().initializeWithoutContext();
-  } catch (e, stackTrace) {
-    if (kDebugMode) {
-      print('Failed to initialize notification services: $e\n$stackTrace');
+      // Initialize FirebaseMessagingService (core setup, no context)
+      await FirebaseMessagingService().initializeWithoutContext();
+    } catch (e, stackTrace) {
+      if (kDebugMode) {
+        print('Failed to initialize notification services: $e\n$stackTrace');
+      }
     }
   }
 

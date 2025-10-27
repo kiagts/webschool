@@ -7,6 +7,7 @@ class AppUrl {
   static const dashboard = '/dashboard';
   static const event = '/event';
   static const forum = '/forum';
+  static const support = '/support';
   static const news = '/news';
   static const noticeboard = '/noticeboard';
   static const faq = '/faq';

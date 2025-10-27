@@ -9,6 +9,8 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/learning_center/controllers/learning_center_controller.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/upgrade_premium_card.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'sidebar_header.dart';
 
 class Sidebar extends StatelessWidget {
@@ -25,43 +27,73 @@ class Sidebar extends StatelessWidget {
     _NavItemData(
       activeIcon: EvaIcons.grid,
       icon: EvaIcons.gridOutline,
-      label: "Dashboard",
+      label: "dashboard",
       route: AppUrl.dashboard,
     ),
     // _NavItemData(
     //   activeIcon: EvaIcons.calendar,
     //   icon: EvaIcons.calendarOutline,
-    //   label: "Events",
+    //   label: "events",
     //   route: AppUrl.event,
     // ),
     _NavItemData(
       activeIcon: EvaIcons.inbox,
       icon: EvaIcons.inboxOutline,
-      label: "Classroom",
+      label: "classroom",
       route: AppUrl.classroom,
     ),
     _NavItemData(
       activeIcon: EvaIcons.bookOpen,
       icon: EvaIcons.bookOpenOutline,
-      label: "Community",
+      label: "community",
       route: AppUrl.community,
-      // totalNotif will be set dynamically in _buildNavItems
     ),
     _NavItemData(
       activeIcon: EvaIcons.messageSquare,
       icon: EvaIcons.messageSquareOutline,
-      label: "Forum",
+      label: "forum",
       route: AppUrl.forum,
+    ),
+    _NavItemData(
+      activeIcon: EvaIcons.questionMarkCircle,
+      icon: EvaIcons.questionMarkCircleOutline,
+      label: "support",
+      route: AppUrl.support,
     ),
   ];
 
   List<_NavItemData> get adminItems => [
-    _NavItemData(activeIcon: EvaIcons.archive, icon: EvaIcons.archiveOutline, label: "Learning Management", route: AppUrl.learningManagement),
+    _NavItemData(
+      activeIcon: EvaIcons.archive,
+      icon: EvaIcons.archiveOutline,
+      label: "learning_management",
+      route: AppUrl.learningManagement,
+    ),
     if (user.value?.role == 'admin') ...[
-      _NavItemData(activeIcon: EvaIcons.briefcase, icon: EvaIcons.briefcaseOutline, label: "Academy Management", route: AppUrl.academyManagement),
-      _NavItemData(activeIcon: EvaIcons.layers, icon: EvaIcons.layersOutline, label: "Content Management", route: AppUrl.contentManagement),
-      _NavItemData(activeIcon: EvaIcons.browser, icon: EvaIcons.browserOutline, label: "Fronted Management", route: AppUrl.frontedSetting),
-      _NavItemData(activeIcon: EvaIcons.settings, icon: EvaIcons.settingsOutline, label: "School Setting", route: AppUrl.setting),
+      _NavItemData(
+        activeIcon: EvaIcons.briefcase,
+        icon: EvaIcons.briefcaseOutline,
+        label: "academy_management",
+        route: AppUrl.academyManagement,
+      ),
+      _NavItemData(
+        activeIcon: EvaIcons.layers,
+        icon: EvaIcons.layersOutline,
+        label: "content_management",
+        route: AppUrl.contentManagement,
+      ),
+      _NavItemData(
+        activeIcon: EvaIcons.browser,
+        icon: EvaIcons.browserOutline,
+        label: "fronted_management",
+        route: AppUrl.frontedSetting,
+      ),
+      _NavItemData(
+        activeIcon: EvaIcons.settings,
+        icon: EvaIcons.settingsOutline,
+        label: "school_setting",
+        route: AppUrl.setting,
+      ),
     ],
   ];
 
@@ -86,7 +118,6 @@ class Sidebar extends StatelessWidget {
                 Divider(thickness: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
                 _buildAdminMenu(context),
               ],
-
               const SizedBox(height: kSpacing * 2),
               // UpgradePremiumCard(
               //   backgroundColor: Theme.of(context).canvasColor.withOpacity(.4),
@@ -112,7 +143,7 @@ class Sidebar extends StatelessWidget {
         final item = navItems[index];
         final isSelected = currentLocation.startsWith(item.route);
 
-        if (item.label == "Community") {
+        if (item.label == "community") {
           return Obx(
             () {
               final totalNotif = learningCenterController.unreadMessages.values.fold(0, (sum, count) => sum + count) > 0 ? learningCenterController.unreadMessages.values.fold(0, (sum, count) => sum + count) : null;
@@ -166,7 +197,7 @@ class Sidebar extends StatelessWidget {
               color: c.isAdminExpanded.value || adminItems.map((e) => e.route).contains(currentLocation) ? Theme.of(context).colorScheme.primary : null,
             ),
             title: Text(
-              "Management",
+              AppHelper.translate("management").toTitleCase(),
               style: TextStyle(
                 fontSize: 14,
                 color: c.isAdminExpanded.value || adminItems.map((e) => e.route).contains(currentLocation) ? Theme.of(context).colorScheme.primary : null,
@@ -281,7 +312,7 @@ class _NavButtonState extends State<_NavButton> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  widget.label,
+                  AppHelper.translate(widget.label).toTitleCase(),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
@@ -343,11 +374,11 @@ class SidebarController extends GetxController {
       selectedIndex.value = 3;
     } else if (location.startsWith(AppUrl.forum)) {
       selectedIndex.value = 4;
-    } else if (location.startsWith('/study-management')) {
+    } else if (location.startsWith(AppUrl.learningManagement)) {
       selectedIndex.value = 5;
-    } else if (location.startsWith('/academy-management')) {
+    } else if (location.startsWith(AppUrl.academyManagement)) {
       selectedIndex.value = 6;
-    } else if (location.startsWith('/setting')) {
+    } else if (location.startsWith(AppUrl.setting)) {
       selectedIndex.value = 7;
     }
   }

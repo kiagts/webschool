@@ -18,11 +18,11 @@ import 'package:skulhub/features/backend/learning_management/learning_management
 import 'package:skulhub/features/backend/setting/views/setting_management_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_detail_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
+import 'package:skulhub/features/backend/support/views/support_ticket_list_screen.dart';
 import 'package:skulhub/features/frontend/screens/about/about.dart';
 import 'package:skulhub/features/frontend/screens/contact/contact.dart';
 import 'package:skulhub/features/frontend/screens/feature/feature.dart';
 import 'package:skulhub/features/frontend/screens/home/home.dart';
-import 'package:skulhub/features/frontend/screens/main_wrapper.dart';
 import 'package:skulhub/wrapper/frontend/fronted_wrapper.dart';
 import 'package:skulhub/wrapper/global_wrapper.dart';
 import 'package:skulhub/features/login_screen.dart';
@@ -175,6 +175,14 @@ class AppRoutes {
                 ),
               ),
             ],
+          ),
+
+          GoRoute(
+            path: AppUrl.support,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const SupportTicketListScreen(),
+              state,
+            ),
           ),
 
           // Study Program

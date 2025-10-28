@@ -52,6 +52,30 @@ class SupportTicketListController extends GetxController {
     }
   }
 
+  Future<void> deleteTicket(String ticketId) async {
+    try {
+      // Check if user is admin
+      final user = userController.userData.value;
+      if (user?.role != 'admin' && user?.role != 'adminDepartment') {
+        AppSnackbar.error(context, 'Only admins can delete tickets');
+        return;
+      }
+
+      // Delete the ticket from Firestore
+      await dbRefs.supportTicketsRef.doc(ticketId).delete();
+
+      // Remove ticket from local list
+      items.removeWhere((ticket) => ticket.id == ticketId);
+
+      // Update stats
+      await fetchStats();
+
+      AppSnackbar.success(context, 'Ticket deleted successfully');
+    } catch (e) {
+      AppSnackbar.error(context, 'Failed to delete ticket: $e');
+    }
+  }
+
   Future<void> fetchDepartments() async {
     try {
       QuerySnapshot snapshot = await dbRefs.departmentsRef.orderBy('name').get();
@@ -67,7 +91,6 @@ class SupportTicketListController extends GetxController {
       final newTopic = SupportTopicModel(id: topicId, name: name);
       await dbRefs.supportTopicRef.doc(topicId).set(newTopic.toFirestore());
       topics.add(newTopic);
-      topics.refresh();
       AppSnackbar.success(context, 'Topic added successfully');
     } catch (e) {
       AppSnackbar.error(context, 'Failed to add topic: $e');
@@ -81,7 +104,6 @@ class SupportTicketListController extends GetxController {
       final index = topics.indexWhere((t) => t.id == topicId);
       if (index != -1) {
         topics[index] = updatedTopic;
-        topics.refresh();
       }
       AppSnackbar.success(context, 'Topic updated successfully');
     } catch (e) {
@@ -99,7 +121,6 @@ class SupportTicketListController extends GetxController {
       }
       await dbRefs.supportTopicRef.doc(topicId).delete();
       topics.removeWhere((t) => t.id == topicId);
-      topics.refresh();
       AppSnackbar.success(context, 'Topic deleted successfully');
     } catch (e) {
       AppSnackbar.error(context, 'Failed to delete topic: $e');

@@ -313,6 +313,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
         );
         controller.refreshData();
       },
+      onLongPress: (user.value?.role == 'admin' || user.value?.role == 'adminDepartment') ? () => _showDeleteConfirmationDialog(ticket.id ?? '') : null, // Enable long press only for admins
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 8),
         child: Row(
@@ -373,6 +374,44 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // Add this new method in SupportTicketListScreen
+  void _showDeleteConfirmationDialog(String ticketId) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kBorderRadius)),
+        backgroundColor: Theme.of(context).cardColor,
+        title: Text(
+          AppHelper.translate('delete_ticket').toTitleCase(),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: Text(
+          AppHelper.translate('confirm_delete_ticket'),
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(AppHelper.translate('cancel').toTitleCase()),
+          ),
+          TextButton(
+            onPressed: () async {
+              await controller.deleteTicket(ticketId);
+              Navigator.pop(dialogContext);
+            },
+            child: Text(
+              AppHelper.translate('delete').toTitleCase(),
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
       ),
     );
   }

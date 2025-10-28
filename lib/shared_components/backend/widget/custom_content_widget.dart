@@ -31,7 +31,13 @@ class CustomContentWidget extends StatelessWidget {
         ),
       );
     } else if (data['type'] == 'youtube') {
-      return YoutubeVideoPlayerWidget(youtubeUrl: '${data['content'] ?? ''}', maxHeight: videoHeight ?? 200);
+      return SizedBox(
+        height: videoHeight ?? 200,
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: YoutubeVideoPlayerWidget(youtubeUrl: '${data['content'] ?? ''}'),
+        ),
+      );
     } else if (data['type'] == 'text') {
       return HtmlTextWidget(text: '${data['content'] ?? ''}', fontSize: fontSize);
     }

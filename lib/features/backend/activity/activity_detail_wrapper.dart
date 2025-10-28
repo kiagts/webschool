@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/Get.dart';
 import 'package:skulhub/features/backend/activity/assignment_grader/views/assignment_grader_detail_screen.dart';
@@ -5,6 +6,7 @@ import 'package:skulhub/features/backend/activity/reading_material/views/reading
 import 'package:skulhub/features/backend/activity/text_lesson/views/text_lesson_detail_screen.dart';
 import 'package:skulhub/features/backend/activity/whiteboard/views/whiteboard_detail_screen.dart';
 import 'package:skulhub/models/activity/activity.dart';
+import 'package:skulhub/models/curriculum/student_study_program_relation.dart';
 import 'package:skulhub/models/curriculum/study_program.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -13,6 +15,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/security_service.dart';
+import 'package:skulhub/controller/user_controller.dart';
 
 import 'lesson_plan/views/lesson_plan_detail_screen.dart';
 import 'quiz/views/quiz_detail_screen.dart';
@@ -37,9 +40,13 @@ class ActivityDetailWrapper extends StatefulWidget {
 
 class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> {
   final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
+  final UserController userController = Get.find<UserController>();
   final activity = Rxn<Activity>();
   final firstLoading = RxBool(true);
   final authorizedAccess = RxnBool();
+  DateTime? _startTime;
+  int _timeSpentSeconds = 0;
+  int minimumDuration = 30;
 
   fetchActivity() async {
     final doc = await firestoreRefs.studyProgramRef.doc(widget.studyProgramId).get();
@@ -58,13 +65,95 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> {
       fromFirestore: (doc) => Activity.fromFirebase(doc),
     );
 
+    if (activity.value?.type != ActivityType.quiz && activity.value?.type != ActivityType.assignmentGrader && activity.value?.type != ActivityType.task) {
+      _startTrackingTime();
+    }
+
     firstLoading.value = false;
+  }
+
+  void _startTrackingTime() {
+    if (userController.userData.value?.role == 'student') {
+      _startTime = DateTime.now();
+    }
+  }
+
+  void _updateProgress() async {
+    if (_startTime == null || userController.userData.value?.role != 'student') return;
+
+    final currentTime = DateTime.now();
+    final timeSpent = currentTime.difference(_startTime!).inSeconds;
+    _timeSpentSeconds += timeSpent;
+
+    final relationId = '${userController.userData.value!.id}_${widget.studyProgramId}';
+    final relationRef = firestoreRefs.studentStudyProgramRelationRef.doc(relationId);
+    final relationDoc = await relationRef.get();
+
+    StudentStudyProgramRelation relation;
+    if (relationDoc.exists) {
+      relation = StudentStudyProgramRelation.fromFirestore(relationDoc);
+      final existingProgressIndex = relation.activityProgress.indexWhere((progress) => progress.activityId == widget.activityId);
+
+      List<ActivityProgress> updatedProgress = List.from(relation.activityProgress);
+      if (existingProgressIndex >= 0) {
+        final existingProgress = updatedProgress[existingProgressIndex];
+        updatedProgress[existingProgressIndex] = ActivityProgress(
+          activityId: widget.activityId,
+          firstAccessedAt: existingProgress.firstAccessedAt,
+          lastAccessedAt: Timestamp.now(),
+          totalTimeSpentSeconds: existingProgress.totalTimeSpentSeconds + timeSpent,
+          isLearned: (existingProgress.totalTimeSpentSeconds + timeSpent) >= minimumDuration,
+        );
+      } else {
+        updatedProgress.add(
+          ActivityProgress(
+            activityId: widget.activityId,
+            firstAccessedAt: Timestamp.fromDate(_startTime!),
+            lastAccessedAt: Timestamp.now(),
+            totalTimeSpentSeconds: timeSpent,
+            isLearned: timeSpent >= minimumDuration,
+          ),
+        );
+      }
+
+      relation = relation.copyWith(
+        activityProgress: updatedProgress,
+        updatedAt: Timestamp.now(),
+      );
+    } else {
+      relation = StudentStudyProgramRelation(
+        id: relationId,
+        studentId: userController.userData.value!.id!,
+        studyProgramId: widget.studyProgramId,
+        classroomId: widget.classroomId,
+        activityProgress: [
+          ActivityProgress(
+            activityId: widget.activityId,
+            firstAccessedAt: Timestamp.fromDate(_startTime!),
+            lastAccessedAt: Timestamp.now(),
+            totalTimeSpentSeconds: timeSpent,
+            isLearned: timeSpent >= 300,
+          ),
+        ],
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      );
+    }
+
+    await relationRef.set(relation.toFirestore());
+    debugPrint('Updated progress for activity ${widget.activityId}: $_timeSpentSeconds seconds');
   }
 
   @override
   void initState() {
     super.initState();
     fetchActivity();
+  }
+
+  @override
+  void dispose() {
+    _updateProgress();
+    super.dispose();
   }
 
   @override

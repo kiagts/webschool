@@ -9,6 +9,7 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/support_ticket/support_ticket_model.dart';
+import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -153,72 +154,72 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
                 itemCount: controller.messages.length,
                 reverse: true,
                 itemBuilder: (context, index) {
-                  final message = controller.messages[index];
-                  final sender = controller.users[message.senderId] ?? UserModel(id: message.senderId, name: 'Unknown');
-                  final isMe = message.senderId == user?.id;
-
-                  return Align(
-                    alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isMe ? Theme.of(context).colorScheme.onSurface.withOpacity(0.05) : Theme.of(context).colorScheme.onSurface.withOpacity(0.05),
-                        borderRadius: BorderRadius.only(
-                          topLeft: const Radius.circular(12),
-                          topRight: const Radius.circular(12),
-                          bottomLeft: isMe ? const Radius.circular(12) : Radius.zero,
-                          bottomRight: isMe ? Radius.zero : const Radius.circular(12),
-                        ),
-                        // boxShadow: [
-                        //   BoxShadow(
-                        //     color: Colors.grey.withOpacity(0.2),
-                        //     blurRadius: 3,
-                        //     offset: const Offset(0, 1),
-                        //   ),
-                        // ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${sender.name}:',
-                            style: textStyle?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
+                  return Obx(
+                    () {
+                      final message = controller.messages[index];
+                      final sender = controller.users[message.senderId] ?? UserModel(id: message.senderId, name: 'Unknown');
+                      final isMe = message.senderId == user?.id;
+                      return Align(
+                        alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: isMe ? Colors.teal : Theme.of(context).colorScheme.secondary,
+                            borderRadius: BorderRadius.only(
+                              topLeft: const Radius.circular(12),
+                              topRight: const Radius.circular(12),
+                              bottomLeft: isMe ? const Radius.circular(12) : Radius.zero,
+                              bottomRight: isMe ? Radius.zero : const Radius.circular(12),
                             ),
+                            // boxShadow: [
+                            //   BoxShadow(
+                            //     color: Colors.grey.withOpacity(0.2),
+                            //     blurRadius: 3,
+                            //     offset: const Offset(0, 1),
+                            //   ),
+                            // ],
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            message.message,
-                            style: textStyle?.copyWith(fontSize: 14),
-                          ),
-                          if (message.imageUrl != null) ...[
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              height: 120,
-                              width: 120,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(5),
-                                child: PhotoViewerImage(
-                                  placeholder: (p0, p1) {
-                                    return LoadingAnimationWidget();
-                                  },
-
-                                  imageUrl: message.imageUrl ?? '',
-                                  fit: BoxFit.cover,
-                                ),
+                          child: Column(
+                            crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${sender.name}',
+                                style: textStyle?.copyWith(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white),
                               ),
-                            ),
-                          ],
-                          const SizedBox(height: 4),
-                          Text(
-                            DateFormat('HH:mm').format(message.sentAt.toDate()),
-                            style: textStyle?.copyWith(fontSize: 10),
+                              const SizedBox(height: 4),
+                              Text(
+                                message.message,
+                                style: textStyle?.copyWith(fontSize: 14, color: Colors.white),
+                              ),
+                              if (message.imageUrl != null) ...[
+                                const SizedBox(height: 8),
+                                SizedBox(
+                                  height: 120,
+                                  width: 120,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(5),
+                                    child: PhotoViewerImage(
+                                      placeholder: (p0, p1) {
+                                        return LoadingAnimationWidget();
+                                      },
+
+                                      imageUrl: message.imageUrl ?? '',
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 4),
+                              Text(
+                                DateFormat('HH:mm').format(message.sentAt.toDate()),
+                                style: textStyle?.copyWith(fontSize: 10, color: Colors.white),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
+                        ),
+                      );
+                    },
                   );
                 },
               ),
@@ -246,32 +247,44 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(
-                        child: TextField(
-                          controller: controller.messageController,
-                          style: AppDecoration.inputTextStyle(context),
-                          enabled: controller.selectedStatus.value != 'closed',
-                          decoration: AppDecoration.customInputDecoration(
-                            context,
-                            borderRadius: 50,
-                            hintText: AppHelper.translate('type_message').toTitleCase(),
+                        child: SizedBox(
+                          height: 50,
+                          child: TextField(
+                            controller: controller.messageController,
+                            style: AppDecoration.inputTextStyle(context),
+                            enabled: controller.selectedStatus.value != 'closed',
+                            decoration: AppDecoration.customInputDecoration(
+                              context,
+                              borderRadius: 50,
+                              hintText: AppHelper.translate('type_message').toTitleCase(),
+                              prefixIcon: IconButton(
+                                icon: const Icon(EvaIcons.imageOutline),
+                                onPressed: controller.selectedStatus.value == 'closed'
+                                    ? null
+                                    : () async {
+                                        final image = await StorageService.getImage(source: ImageSource.gallery, context: context);
+                                        if (image != null) controller.fileImage.value = image;
+                                      },
+                              ),
+                            ),
+                            maxLines: null,
                           ),
-                          maxLines: null,
                         ),
                       ),
                       const SizedBox(width: 10),
-                      IconButton(
-                        icon: const Icon(EvaIcons.imageOutline),
-                        onPressed: controller.selectedStatus.value == 'closed'
-                            ? null
-                            : () async {
-                                final image = await StorageService.getImage(source: ImageSource.gallery, context: context);
-                                if (image != null) controller.fileImage.value = image;
-                              },
+
+                      DynamicButton(
+                        onTap: controller.selectedStatus.value == 'closed' ? null : () => controller.sendMessage(context),
+                        minimumSize: Size(50, 50),
+                        borderRadius: BorderRadius.circular(50),
+                        builder: (isHovered) {
+                          return Icon(EvaIcons.paperPlaneOutline, color: Colors.white);
+                        },
                       ),
-                      IconButton(
-                        icon: Icon(EvaIcons.paperPlaneOutline, color: primaryColor),
-                        onPressed: controller.selectedStatus.value == 'closed' ? null : () => controller.sendMessage(context),
-                      ),
+                      // IconButton(
+                      //   icon: Icon(EvaIcons.paperPlaneOutline, color: primaryColor),
+                      //   onPressed: controller.selectedStatus.value == 'closed' ? null : () => controller.sendMessage(context),
+                      // ),
                     ],
                   ),
                 ],

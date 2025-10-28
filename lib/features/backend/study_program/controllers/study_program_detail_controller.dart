@@ -8,10 +8,12 @@ import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/curriculum/curriculum_entity.dart';
 import 'package:skulhub/models/curriculum/learning_unit.dart';
 import 'package:skulhub/models/curriculum/module.dart';
+import 'package:skulhub/models/curriculum/student_study_program_relation.dart';
 import 'package:skulhub/models/curriculum/study_program.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/security_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
@@ -23,6 +25,8 @@ class StudyProgramDetailController extends GetxController {
   final RxBool isLoading = false.obs;
   final RxBool firstLoading = true.obs;
   final RxBool fetchingEntities = false.obs;
+  final RxBool fetchingProgress = false.obs;
+
   final studyProgram = Rxn<StudyProgram>();
   final subject = Rxn<SubjectModel>();
   final author = Rxn<UserModel>();
@@ -30,8 +34,14 @@ class StudyProgramDetailController extends GetxController {
   final RxString studyProgramName = 'Study Program'.obs;
   final RxList<Map<String, dynamic>> classes = <Map<String, dynamic>>[].obs;
   final authorizedAccess = RxnBool();
+
   Rxn<UserModel> user = Get.find<UserController>().userData;
   InstitutionSettingController setting = Get.find();
+
+  // Progress tracking
+  final RxMap<String, double> studentProgress = <String, double>{}.obs; // studentId -> progress (0.0 to 1.0)
+  final RxDouble averageClassProgress = 0.0.obs;
+  final RxList<String> learnedActivityIds = <String>[].obs; // For current user (student)
 
   StudyProgramDetailController({required this.studyProgramId, required this.classroomId});
 
@@ -56,7 +66,7 @@ class StudyProgramDetailController extends GetxController {
         authorizedAccess.value = await SecurityService.ensureAuthorizedAccess(classroomId: classroomId, authorId: studyProgram.value?.userId);
         if (authorizedAccess.value == false) return;
 
-        //Check Authorized Access
+        // Check role-based access
         if (user.value!.role == 'student') {
           Query query = firestoreRefs.studentAdmissionRef;
           query = query.where('running_year', isEqualTo: setting.schoolSetting.value?.runningYear ?? fiEqualSafety);
@@ -89,9 +99,12 @@ class StudyProgramDetailController extends GetxController {
           final userData = await UserService.getUserById(studyProgramData.userId);
           author.value = userData;
         }
+
+        // Load progress after study program is confirmed
+        loadStudentProgress();
       }
     } catch (e) {
-      debugPrint('Error loading study program or subject: $e');
+      debugPrint('Error loading study program: $e');
     }
   }
 
@@ -108,7 +121,6 @@ class StudyProgramDetailController extends GetxController {
           };
         }).toList(),
       );
-      debugPrint('Loaded ${classes.length} classes');
     } catch (e) {
       debugPrint('Error loading classes: $e');
     } finally {
@@ -159,8 +171,6 @@ class StudyProgramDetailController extends GetxController {
         );
       }).toList();
 
-      debugPrint('Loaded ${modules.length} modules, ${units.length} units, ${activities.length} activities');
-
       buildHierarchy(modules, units, activities);
     } catch (e) {
       debugPrint('Error loading entities: $e');
@@ -169,6 +179,112 @@ class StudyProgramDetailController extends GetxController {
       firstLoading.value = false;
       roots.refresh();
     }
+  }
+
+  // NEW: Load progress for all students in class
+  Future<void> loadStudentProgress() async {
+    if (user.value?.role == 'student') {
+      await _loadStudentOwnProgress();
+    } else if (user.value?.role == 'teacher' || user.value?.role == 'admin') {
+      await _loadAllStudentsProgress();
+    }
+  }
+
+  Future<void> _loadStudentOwnProgress() async {
+    final relationId = '${user.value!.id}_$studyProgramId';
+    final doc = await firestoreRefs.studentStudyProgramRelationRef.doc(relationId).get();
+
+    if (doc.exists) {
+      final relation = StudentStudyProgramRelation.fromFirestore(doc);
+      final learnedIds = relation.activityProgress.where((p) => p.isLearned).map((p) => p.activityId).toList();
+      learnedActivityIds.assignAll(learnedIds);
+    }
+  }
+
+  Future<void> _loadAllStudentsProgress() async {
+    fetchingProgress.value = true;
+    try {
+      // 1. Get all students that belong to the classroom
+      final students = await UserService.getStudentByClass(classroomId);
+      if (students.isEmpty) {
+        averageClassProgress.value = 0.0;
+        return;
+      }
+
+      final studentIds = students.map((s) => s.id!).toList();
+      final totalActivities = _getAllActivityIds().length;
+      if (totalActivities == 0) {
+        averageClassProgress.value = 0.0;
+        return;
+      }
+
+      // ------------------------------------------------------------
+      // 2. BATCH FETCH all StudentStudyProgramRelation docs
+      // ------------------------------------------------------------
+      final List<StudentStudyProgramRelation> relations = [];
+
+      // Chunk IDs into groups of 10 (Firestore whereIn limit)
+      final chunkedIds = AppHelper.chunkList(studentIds, 10);
+
+      for (final chunk in chunkedIds) {
+        final snapshot = await firestoreRefs.studentStudyProgramRelationRef
+            .where('studentId', whereIn: chunk) // <-- batch
+            .where('studyProgramId', isEqualTo: studyProgramId) // <-- same program
+            .get();
+
+        relations.addAll(
+          snapshot.docs.map((doc) => StudentStudyProgramRelation.fromFirestore(doc)),
+        );
+      }
+
+      // ------------------------------------------------------------
+      // 3. Build a lookup: studentId → learned activity count
+      // ------------------------------------------------------------
+      final Map<String, int> learnedCountMap = {};
+      for (final rel in relations) {
+        final learned = rel.activityProgress.where((p) => p.isLearned).length;
+        learnedCountMap[rel.studentId] = learned;
+      }
+
+      // ------------------------------------------------------------
+      // 4. Fill progress for EVERY student (0 if no relation)
+      // ------------------------------------------------------------
+      double totalProgress = 0.0;
+      for (final student in students) {
+        final learned = learnedCountMap[student.id] ?? 0;
+        final progress = learned / totalActivities;
+        studentProgress[student.id!] = progress;
+        totalProgress += progress;
+      }
+
+      // ------------------------------------------------------------
+      // 5. Average for the whole class
+      // ------------------------------------------------------------
+      averageClassProgress.value = totalProgress / students.length;
+    } catch (e) {
+      debugPrint('Error loading class progress: $e');
+      averageClassProgress.value = 0.0;
+    } finally {
+      fetchingProgress.value = false;
+    }
+  }
+
+  // Helper: Get all activity IDs in the study program
+  List<String> _getAllActivityIds() {
+    final activityIds = <String>[];
+    void traverse(CurriculumEntity node) {
+      if (node.type == CurriculumEntityType.activity) {
+        activityIds.add(node.id);
+      }
+      for (final child in node.children) {
+        traverse(child);
+      }
+    }
+
+    for (final root in roots) {
+      traverse(root);
+    }
+    return activityIds;
   }
 
   void buildHierarchy(List<CurriculumEntity> modules, List<CurriculumEntity> units, List<CurriculumEntity> activities) {
@@ -224,7 +340,14 @@ class StudyProgramDetailController extends GetxController {
     roots.addAll(modules);
     roots.addAll(unassignedUnits);
     roots.addAll(unassignedActivities);
+  }
 
-    debugPrint('Hierarchy built: ${roots.length} top-level nodes');
+  int get totalActivities {
+    return _getAllActivityIds().length;
+  }
+
+  double get ownProgress {
+    if (user.value?.role != 'student') return 0.0;
+    return learnedActivityIds.length / (totalActivities > 0 ? totalActivities : 1);
   }
 }

@@ -75,7 +75,7 @@ dependencies:
   path_provider: ^2.1.5
   dio: ^5.9.0
   animate_do: ^4.2.0
-  circular_menu: ^4.0.0
+  #circular_menu: ^4.0.0
   openai_dart: ^0.5.5
   audioplayers: ^6.5.1
   youtube_player_iframe: ^5.2.2

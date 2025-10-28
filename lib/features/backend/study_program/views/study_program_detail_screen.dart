@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:percent_indicator/flutter_percent_indicator.dart';
 import 'package:photo_viewer/photo_viewer.dart';
 import 'package:readmore/readmore.dart';
 import 'package:skulhub/config/routes/app_url.dart';
@@ -116,10 +117,28 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                         : SizedBox.shrink(),
                   ),
                   flexibleSpace: FlexibleSpaceBar(
-                    background: PhotoViewerImage(
-                      placeholder: (_, __) => LoadingAnimationWidget(),
-                      imageUrl: (controller.studyProgram.value?.image ?? '').isNotEmpty ? controller.studyProgram.value!.image! : 'assets/images/raster/course_bg.webp',
-                      fit: BoxFit.cover,
+                    background: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        PhotoViewerImage(
+                          placeholder: (_, __) => LoadingAnimationWidget(),
+                          imageUrl: (controller.studyProgram.value?.image ?? '').isNotEmpty ? controller.studyProgram.value!.image! : 'assets/images/raster/course_bg.webp',
+                          fit: BoxFit.cover,
+                        ),
+                        // ────── NEW: progress overlay at the bottom of the image ──────
+                        Positioned(
+                          right: 16,
+                          bottom: 16,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).cardColor.withOpacity(0.5),
+                              shape: BoxShape.circle,
+                            ),
+                            child: _buildCircularProgress(),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -200,6 +219,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                         const SizedBox(height: kSpacing * 2),
                         objective(),
                         const SizedBox(height: kSpacing * 2),
+
                         curriculum(),
                       ],
                     ),
@@ -406,10 +426,11 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
           ...module.children.map((child) {
             if (child.type == CurriculumEntityType.learningUnit) {
               return CustomAlignedExpansionTile(
+                isExpanded: ValueNotifier(false), // Collapse by default
                 leadingBuilder: (expanded) => Icon(
                   expanded ? EvaIcons.checkmarkSquare : EvaIcons.checkmarkSquare,
                   size: 20,
-                  color: expanded ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.primary,
+                  color: expanded ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface,
                 ),
                 titleBuilder: (expanded) => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,7 +440,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: expanded ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.primary,
+                        color: expanded ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     if (child.briefDescription != null && child.briefDescription!.isNotEmpty && expanded)
@@ -434,7 +455,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                 ),
                 trailingBuilder: (expanded) => Icon(
                   expanded ? Icons.arrow_drop_up : Icons.arrow_drop_down,
-                  color: expanded ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.primary,
+                  color: expanded ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface,
                   size: 18,
                 ),
                 children: child.children.map((activity) => _buildNodeTile(context, activity)).toList(),
@@ -490,10 +511,28 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
               aspectRatio: 3 / 2,
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
-                child: PhotoViewerImage(
-                  placeholder: (_, __) => LoadingAnimationWidget(),
-                  imageUrl: (studyProgram?.image ?? '').isNotEmpty ? studyProgram!.image! : 'assets/images/raster/course_bg.webp',
-                  fit: BoxFit.cover,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    PhotoViewerImage(
+                      placeholder: (_, __) => LoadingAnimationWidget(),
+                      imageUrl: (studyProgram?.image ?? '').isNotEmpty ? studyProgram!.image! : 'assets/images/raster/course_bg.webp',
+                      fit: BoxFit.cover,
+                    ),
+                    // ────── CIRCULAR PROGRESS – bottom right ──────
+                    Positioned(
+                      right: 12,
+                      bottom: 12,
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).cardColor.withOpacity(0.5),
+                          shape: BoxShape.circle,
+                        ),
+                        child: _buildCircularProgress(),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -555,6 +594,9 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
   }
 
   Widget _buildNodeTile(BuildContext context, CurriculumEntity node) {
+    final isStudent = controller.user.value?.role == 'student';
+    final isLearned = isStudent && controller.learnedActivityIds.contains(node.id);
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: InkWell(
@@ -591,6 +633,14 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (isLearned) ...[
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.check_circle,
+                          size: 16,
+                          color: Colors.green,
+                        ),
+                      ],
                     ],
                   ),
                 ],
@@ -690,4 +740,35 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
       ),
     ],
   );
+
+  Widget _buildCircularProgress() {
+    return Obx(() {
+      if (controller.firstLoading.value || controller.totalActivities == 0) {
+        return const SizedBox.shrink();
+      }
+
+      final role = controller.user.value?.role ?? '';
+      final double progress = role == 'student' ? controller.ownProgress : controller.averageClassProgress.value;
+
+      final String label = role == 'student' ? '${(progress * 100).toStringAsFixed(0)}%' : '${(progress * 100).toStringAsFixed(0)}%';
+
+      return CircularPercentIndicator(
+        radius: 30.0, // 60 / 2
+        lineWidth: 5.0,
+        percent: progress,
+        center: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        backgroundColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
+        progressColor: Theme.of(context).colorScheme.primary,
+        animation: true,
+        animationDuration: 800,
+      );
+    });
+  }
 }

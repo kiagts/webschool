@@ -471,6 +471,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: kSpacing,
                       children: (widget.activity.taskContent ?? []).map((content) {
                         return CustomContentWidget(data: content);
                       }).toList(),

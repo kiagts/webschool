@@ -163,6 +163,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
   Widget _postContent({bool isParent = false, required LearningCenterFeedPost post}) {
     return (post.type == 'message' || post.type == 'comment')
         ? Column(
+            spacing: kSpacing,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: post.content?.map((content) => CustomContentWidget(data: content, fontSize: 13, imageHeight: 100)).toList() ?? [],
           )

@@ -382,6 +382,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: kSpacing,
                         children: (widget.activity.taskContent ?? []).map((content) {
                           return CustomContentWidget(data: content);
                         }).toList(),

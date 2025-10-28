@@ -906,5 +906,19 @@
   "name_required": "الاسم مطلوب",
   "pricing": "التسعير",
   "send_message": "إرسال رسالة",
-  "send_us_message": "أرسل لنا رسالة"
+  "send_us_message": "أرسل لنا رسالة",
+  "support": "الدعم",
+  "about": "حول",
+  "login": "تسجيل الدخول",
+  "active_classes": "الفصول النشطة",
+  "management": "الإدارة",
+  "log_out": "تسجيل الخروج",
+  "create_ticket": "إنشاء تذكرة",
+  "filter_department": "تصفية حسب القسم",
+  "view_stats": "عرض الإحصائيات",
+  "tickets": "التذاكر",
+  "in_progress": "قيد التنفيذ",
+  "inprogress": "قيد التنفيذ",
+  "resolved": "تم الحل",
+  "support_topics": "مواضيع الدعم"
 }

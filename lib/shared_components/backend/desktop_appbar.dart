@@ -1,6 +1,9 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/config/language/language.dart';
+import 'package:skulhub/config/language/language_bottomsheet.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/notification_controller.dart';
@@ -219,6 +222,19 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
                 ),
                 Divider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.2)),
                 MenuItemButton(
+                  onPressed: () => showModalBottomSheet(
+                    context: context,
+                    builder: (context) => const LanguageBottomSheet(),
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(width: 40, child: Text(Language.languageList().firstWhere((element) => Locale(element.languageCode) == context.locale).flag, style: const TextStyle(fontSize: 18))),
+
+                      Text(Language.languageList().firstWhere((element) => Locale(element.languageCode) == context.locale).name, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
+                    ],
+                  ),
+                ),
+                MenuItemButton(
                   onPressed: () {
                     AppDialog.show(
                       context: AppRoutes.rootNavigatorKey.currentContext!,
@@ -230,10 +246,15 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
                     );
                   },
                   child: Row(
-                    children: const [
-                      Icon(EvaIcons.logOut, size: 18),
-                      SizedBox(width: 8),
-                      Text("Logout"),
+                    children: [
+                      SizedBox(
+                        width: 40,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Icon(EvaIcons.logOut, size: 18),
+                        ),
+                      ),
+                      Text(AppHelper.translate('log_out').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
                     ],
                   ),
                 ),

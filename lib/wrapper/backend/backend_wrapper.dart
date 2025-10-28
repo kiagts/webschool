@@ -111,28 +111,29 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
           mobileBuilder: (context, constraints) => widget.child,
           tabletBuilder: (context, constraints) => widget.child,
           desktopBuilder: (context, constraints) {
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 300,
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(kBorderRadius),
-                      child: Sidebar(
-                        currentLocation: widget.state.uri.toString(),
+            return Padding(
+              padding: const EdgeInsets.only(left: 10, right: 10, top: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 10,
+                children: [
+                  SizedBox(
+                    width: 300,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(kBorderRadius),
+                        child: Sidebar(
+                          currentLocation: widget.state.uri.toString(),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(0, 10, 10, 0),
+                  Expanded(
                     child: widget.child,
                   ),
-                ),
-              ],
+                ],
+              ),
             );
           },
         ),

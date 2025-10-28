@@ -21,7 +21,7 @@ class NotificationsScreen extends StatelessWidget {
         centerTitle: true,
       ),
       body: Container(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         margin: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
         child: Obx(() {
           final notifications = notificationController.notifications;
@@ -47,7 +47,7 @@ class NotificationsScreen extends StatelessWidget {
                     title: Text(
                       notification.title,
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 14,
                         fontWeight: notification.readByIds.contains(userId) ? FontWeight.normal : FontWeight.w600,
                       ),
                       maxLines: 1,
@@ -55,7 +55,7 @@ class NotificationsScreen extends StatelessWidget {
                     ),
                     subtitle: Text(
                       notification.message,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 14),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),

@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -62,22 +61,38 @@ class StorageService {
         AndroidUiSettings(
           toolbarTitle: AppHelper.translate('crop_image').toSentenceCase(),
           toolbarColor: Theme.of(context).colorScheme.primary,
-          toolbarWidgetColor: Colors.white,
+          toolbarWidgetColor: Theme.of(context).cardColor,
           initAspectRatio: CropAspectRatioPreset.original,
           activeControlsWidgetColor: Theme.of(context).colorScheme.primary,
           //lockAspectRatio: true,
-          aspectRatioPresets: [
-            CropAspectRatioPreset.original,
-            CropAspectRatioPreset.square,
-            CropAspectRatioPreset.ratio3x2,
-            CropAspectRatioPreset.ratio4x3,
-            CropAspectRatioPreset.ratio5x3,
-            CropAspectRatioPreset.ratio5x4,
-            CropAspectRatioPreset.ratio7x5,
-            CropAspectRatioPreset.ratio16x9,
-          ],
+          aspectRatioPresets:
+              listCropAR ??
+              [
+                CropAspectRatioPreset.original,
+                CropAspectRatioPreset.square,
+                CropAspectRatioPreset.ratio3x2,
+                CropAspectRatioPreset.ratio4x3,
+                CropAspectRatioPreset.ratio5x3,
+                CropAspectRatioPreset.ratio5x4,
+                CropAspectRatioPreset.ratio7x5,
+                CropAspectRatioPreset.ratio16x9,
+              ],
         ),
-        IOSUiSettings(title: AppHelper.translate('crop_image').toSentenceCase()),
+        IOSUiSettings(
+          title: AppHelper.translate('crop_image').toSentenceCase(),
+          aspectRatioPresets:
+              listCropAR ??
+              [
+                CropAspectRatioPreset.original,
+                CropAspectRatioPreset.square,
+                CropAspectRatioPreset.ratio3x2,
+                CropAspectRatioPreset.ratio4x3,
+                CropAspectRatioPreset.ratio5x3,
+                CropAspectRatioPreset.ratio5x4,
+                CropAspectRatioPreset.ratio7x5,
+                CropAspectRatioPreset.ratio16x9,
+              ],
+        ),
         WebUiSettings(
           context: context,
           background: true,
@@ -86,6 +101,7 @@ class StorageService {
           zoomable: true,
           zoomOnTouch: true,
           zoomOnWheel: true,
+          initialAspectRatio: 1 / 1,
         ),
       ],
     );

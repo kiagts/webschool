@@ -357,7 +357,12 @@ class DrawingController extends ChangeNotifier {
   }
 
   List<Map<String, dynamic>> getJsonList() {
-    return _history.map((PaintContent e) => e.toJson()).toList();
+    if (_history.isEmpty || _currentIndex <= 0) {
+      return <Map<String, dynamic>>[];
+    }
+
+    // Only return items from 0 to _currentIndex (exclusive)
+    return _history.sublist(0, _currentIndex).map((PaintContent e) => e.toJson()).toList();
   }
 
   void _refresh() {

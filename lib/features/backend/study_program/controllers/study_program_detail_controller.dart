@@ -204,63 +204,44 @@ class StudyProgramDetailController extends GetxController {
   Future<void> _loadAllStudentsProgress() async {
     fetchingProgress.value = true;
     try {
-      // 1. Get all students that belong to the classroom
-      final students = await UserService.getStudentByClass(classroomId);
-      if (students.isEmpty) {
-        averageClassProgress.value = 0.0;
-        return;
-      }
+      // 1. Directly fetch all relations for this studyProgram + classroom
+      final snapshot = await firestoreRefs.studentStudyProgramRelationRef.where('studyProgramId', isEqualTo: studyProgramId).where('classroomId', isEqualTo: classroomId).get();
 
-      final studentIds = students.map((s) => s.id!).toList();
+      final relations = snapshot.docs.map((doc) => StudentStudyProgramRelation.fromFirestore(doc)).toList();
+
       final totalActivities = _getAllActivityIds().length;
       if (totalActivities == 0) {
         averageClassProgress.value = 0.0;
         return;
       }
 
-      // ------------------------------------------------------------
-      // 2. BATCH FETCH all StudentStudyProgramRelation docs
-      // ------------------------------------------------------------
-      final List<StudentStudyProgramRelation> relations = [];
-
-      // Chunk IDs into groups of 10 (Firestore whereIn limit)
-      final chunkedIds = AppHelper.chunkList(studentIds, 10);
-
-      for (final chunk in chunkedIds) {
-        final snapshot = await firestoreRefs.studentStudyProgramRelationRef
-            .where('studentId', whereIn: chunk) // <-- batch
-            .where('studyProgramId', isEqualTo: studyProgramId) // <-- same program
-            .get();
-
-        relations.addAll(
-          snapshot.docs.map((doc) => StudentStudyProgramRelation.fromFirestore(doc)),
-        );
-      }
-
-      // ------------------------------------------------------------
-      // 3. Build a lookup: studentId → learned activity count
-      // ------------------------------------------------------------
+      // 2. Build learned count per student
       final Map<String, int> learnedCountMap = {};
       for (final rel in relations) {
         final learned = rel.activityProgress.where((p) => p.isLearned).length;
         learnedCountMap[rel.studentId] = learned;
       }
 
-      // ------------------------------------------------------------
-      // 4. Fill progress for EVERY student (0 if no relation)
-      // ------------------------------------------------------------
+      // 3. Get student list (only for names/display, not required for progress calc)
+      final students = await UserService.getStudentByClass(classroomId);
+      final studentMap = {for (var s in students) s.id!: s};
+
       double totalProgress = 0.0;
-      for (final student in students) {
-        final learned = learnedCountMap[student.id] ?? 0;
+      for (final rel in relations) {
+        final learned = learnedCountMap[rel.studentId] ?? 0;
         final progress = learned / totalActivities;
-        studentProgress[student.id!] = progress;
+        studentProgress[rel.studentId] = progress;
         totalProgress += progress;
       }
 
-      // ------------------------------------------------------------
-      // 5. Average for the whole class
-      // ------------------------------------------------------------
-      averageClassProgress.value = totalProgress / students.length;
+      // Handle students with NO relation (progress = 0)
+      for (final student in students) {
+        if (!studentProgress.containsKey(student.id)) {
+          studentProgress[student.id!] = 0.0;
+        }
+      }
+
+      averageClassProgress.value = students.isEmpty ? 0.0 : totalProgress / students.length;
     } catch (e) {
       debugPrint('Error loading class progress: $e');
       averageClassProgress.value = 0.0;

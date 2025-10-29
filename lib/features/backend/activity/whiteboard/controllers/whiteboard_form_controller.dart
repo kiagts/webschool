@@ -257,13 +257,11 @@ class WhiteboardFormController extends GetxController {
         final whiteboard = Whiteboard(
           id: activityData.id, // Use activity ID as whiteboard ID
           title: titleController.text,
-          slides: [Slide(drawingJson: null)],
+          slides: [Slide(drawingData: [], backgroundUrl: "")],
           adminUserId: studyProgram.value?.userId ?? userId,
           currentSlideIndex: 0,
-          userDrawingAccess: [
-            studyProgram.value?.userId ?? userId,
-          ],
-          timestamp: Timestamp.now(),
+          userDrawingAccess: [],
+          timestamp: DateTime.now(),
           lastUpdatedBy: LastUpdatedBy(userId: studyProgram.value?.userId ?? userId),
           accessedBy: [],
         );

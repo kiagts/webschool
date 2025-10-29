@@ -7,6 +7,7 @@ import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/whiteboard/image_content.dart';
 import 'package:skulhub/models/activity/whiteboard/triangle.dart';
 import 'package:skulhub/package/drawing_board/flutter_drawing_board.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -34,7 +35,7 @@ class WhiteboardDetailScreen extends StatefulWidget {
 class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
   late WhiteboardDetailController controller;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  List<String> _previousUserDrawingAccess = []; // To track previous state
+  List<String> _previousUserDrawingAccess = [];
   bool firstLoading = true;
 
   @override
@@ -49,7 +50,7 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
       tag: widget.activity.id,
     );
 
-    // Listen to userDrawingAccess changes
+    // ── Snackbar when drawing access changes ───────────────────────
     ever(controller.userDrawingAccess, (List<String> currentAccess) {
       final currentUserId = controller.user.value?.id;
       final hadAccessBefore = _previousUserDrawingAccess.contains(currentUserId);
@@ -62,12 +63,10 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
           AppSnackbar.success(context, AppHelper.translate('drawing_access_granted'));
         }
       }
-
       firstLoading = false;
-      _previousUserDrawingAccess = List.from(currentAccess); // Update previous state
+      _previousUserDrawingAccess = List.from(currentAccess);
     });
 
-    // Initialize previous state after first frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _previousUserDrawingAccess = List.from(controller.userDrawingAccess);
     });
@@ -107,7 +106,7 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                         : () {
                             showDialog(
                               context: context,
-                              builder: (BuildContext context) {
+                              builder: (BuildContext ctx) {
                                 return AlertDialog(
                                   backgroundColor: Colors.white,
                                   title: Text(AppHelper.translate('pick_a_color')),
@@ -132,35 +131,9 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                                             spacing: 8,
                                             runSpacing: 8,
                                             children: [
-                                              GestureDetector(
-                                                onTap: () {
-                                                  controller.drawingController.setStyle(
-                                                    color: Colors.black.withOpacity(controller.colorOpacity.value),
-                                                  );
-                                                  Navigator.of(context).pop();
-                                                },
-                                                child: Container(width: 40, height: 40, color: Colors.black),
-                                              ),
-                                              GestureDetector(
-                                                onTap: () {
-                                                  controller.drawingController.setStyle(
-                                                    color: Colors.white.withOpacity(controller.colorOpacity.value),
-                                                  );
-                                                  Navigator.of(context).pop();
-                                                },
-                                                child: Container(width: 40, height: 40, color: Colors.white),
-                                              ),
-                                              ...[...Colors.primaries, ...Colors.accents].map((Color color) {
-                                                return GestureDetector(
-                                                  onTap: () {
-                                                    controller.drawingController.setStyle(
-                                                      color: color.withOpacity(controller.colorOpacity.value),
-                                                    );
-                                                    Navigator.of(context).pop();
-                                                  },
-                                                  child: Container(width: 40, height: 40, color: color),
-                                                );
-                                              }),
+                                              _colorBox(Colors.black),
+                                              _colorBox(Colors.white),
+                                              ...[...Colors.primaries, ...Colors.accents].map((c) => _colorBox(c)),
                                             ],
                                           ),
                                         ],
@@ -169,7 +142,7 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                                   ),
                                   actions: [
                                     TextButton(
-                                      onPressed: () => Navigator.of(context).pop(),
+                                      onPressed: () => Navigator.of(ctx).pop(),
                                       child: Text(AppHelper.translate('cancel')),
                                     ),
                                   ],
@@ -185,36 +158,41 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
           },
         ),
         actions: [
-          Obx(
-            () => Row(
+          // ── Slide navigation (visible to EVERYONE) ─────────────────────
+          Obx(() {
+            final bool isAdmin = controller.isAdmin;
+            return Row(
               children: [
-                IconButton(
-                  onPressed: controller.currentSlideIndex.value == 0
-                      ? null
-                      : () {
-                          controller.updateSlideIndex(controller.currentSlideIndex.value - 1);
-                        },
-                  icon: const Icon(Remix.arrow_left_s_line),
-                ),
-                Text('${controller.currentSlideIndex.value + 1}/${controller.slides.length}'),
-                IconButton(
-                  onPressed: controller.currentSlideIndex.value == controller.slides.length - 1
-                      ? null
-                      : () {
-                          controller.updateSlideIndex(controller.currentSlideIndex.value + 1);
-                        },
-                  icon: const Icon(Remix.arrow_right_s_line),
-                ),
+                if (isAdmin)
+                  IconButton(
+                    onPressed: (controller.currentSlideIndex.value == 0 || (!isAdmin && !controller.presentationExists.value))
+                        ? null
+                        : () {
+                            controller.updateSlideIndex(controller.currentSlideIndex.value - 1);
+                          },
+                    icon: const Icon(Remix.arrow_left_s_line),
+                  ),
+
+                Text('${controller.currentSlideIndex.value + 1}/${controller.whiteboard.value?.slides.length}'),
+
+                if (isAdmin)
+                  IconButton(
+                    onPressed: (controller.currentSlideIndex.value == (controller.whiteboard.value?.slides ?? []).length - 1 || (!isAdmin && !controller.presentationExists.value))
+                        ? null
+                        : () {
+                            controller.updateSlideIndex(controller.currentSlideIndex.value + 1);
+                          },
+                    icon: const Icon(Remix.arrow_right_s_line),
+                  ),
               ],
-            ),
-          ),
+            );
+          }),
+
+          // ── Admin menu (add / delete / clear) ───────────────────────
           Obx(
-            () => controller.user.value?.id == controller.adminUserId.value || controller.user.value?.role == 'admin'
+            () => controller.isAdmin
                 ? PopupMenuButton<String>(
-                    icon: const Icon(
-                      Remix.more_2_line,
-                      size: 22,
-                    ),
+                    icon: const Icon(Remix.more_2_line, size: 22),
                     onSelected: (value) {
                       if (value == 'add') {
                         controller.addNewSlide();
@@ -242,6 +220,8 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                   )
                 : const SizedBox.shrink(),
           ),
+
+          // ── Users list side-sheet ─────────────────────────────────────
           IconButton(
             onPressed: () {
               SideSheet.right(
@@ -254,7 +234,7 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
             },
             icon: const Icon(Icons.people_alt_outlined, size: 22),
           ),
-          SizedBox(width: kSpacing),
+          const SizedBox(width: kSpacing),
         ],
       ),
       body: Column(
@@ -267,9 +247,25 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                   DrawingBoard(
                     boardPanEnabled: true,
                     controller: controller.drawingController,
-                    background: Container(width: 720, height: 720, color: Colors.white),
+                    // ← UPDATED: Show background image (fixed)
+                    background: Obx(() {
+                      final url = controller.currentBackgroundUrl.value;
+                      return Container(
+                        width: 500,
+                        height: 500,
+                        color: Colors.white,
+                        child: url.isEmpty
+                            ? SizedBox.shrink()
+                            : ImageWidget(
+                                imageUrl: url,
+                                height: 500,
+                                width: 500,
+                              ),
+                      );
+                    }),
                     showDefaultActions: true,
                     showDefaultTools: true,
+                    // ← UPDATED: Only draggable image tool (admin + regular users)
                     defaultToolsBuilder: (Type t, _) {
                       return DrawingBoard.defaultTools(t, controller.drawingController)
                         ..insert(
@@ -285,11 +281,45 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                           DefToolItem(
                             icon: Icons.image_rounded,
                             isActive: t == ImageContent,
-                            onTap: () => controller.pickCropAndUploadImage(context),
+                            onTap: () => controller.addDraggableImage(context), // ← draggable
                           ),
                         );
                     },
                   ),
+
+                  // ← NEW: Admin background buttons (top-right)
+                  Obx(() {
+                    final bool showBgButtons = controller.isAdmin && controller.whiteboard.value != null;
+                    if (!showBgButtons) return const SizedBox.shrink();
+
+                    final bool hasBg = (controller.whiteboard.value!.slides[controller.currentSlideIndex.value].backgroundUrl ?? '') != "";
+
+                    return Positioned(
+                      top: 12,
+                      right: 12,
+                      child: Column(
+                        children: [
+                          // Set background
+                          FloatingActionButton.small(
+                            heroTag: 'set_bg',
+                            backgroundColor: Theme.of(context).primaryColor,
+                            onPressed: () => controller.setSlideBackground(context),
+                            child: const Icon(Icons.wallpaper, size: 20),
+                          ),
+                          const SizedBox(height: 8),
+                          // Remove background (only if exists)
+                          if (hasBg)
+                            FloatingActionButton.small(
+                              heroTag: 'remove_bg',
+                              backgroundColor: Colors.red.shade400,
+                              onPressed: controller.removeSlideBackground,
+                              child: const Icon(Icons.close, size: 18),
+                            ),
+                        ],
+                      ),
+                    );
+                  }),
+
                   if (controller.firstLoading.value)
                     const LoadingAnimationWidget()
                   else if (!controller.presentationExists.value)
@@ -309,18 +339,28 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
     );
   }
 
+  // ── Helper for color picker ───────────────────────────────────────
+  Widget _colorBox(Color color) {
+    return GestureDetector(
+      onTap: () {
+        controller.drawingController.setStyle(
+          color: color.withOpacity(controller.colorOpacity.value),
+        );
+        Navigator.of(context).pop();
+      },
+      child: Container(width: 40, height: 40, color: color),
+    );
+  }
+
+  // ── Users side-sheet (unchanged) ─────────────────────────────────────
   Widget _buildUserList(BuildContext context) {
     return Obx(() {
-      // Create a sorted copy of accessedBy
       final sortedAccessedBy = List<Map<String, dynamic>>.from(controller.accessedBy);
       sortedAccessedBy.sort((a, b) {
-        // Priority 1: Admin (adminUserId) first
         if (a['userId'] == controller.adminUserId) return -1;
         if (b['userId'] == controller.adminUserId) return 1;
-        // Priority 2: Current user (userId) next
         if (a['userId'] == controller.user.value?.id) return -1;
         if (b['userId'] == controller.user.value?.id) return 1;
-        // Priority 3: Sort remaining users by userId
         return a['userId'].compareTo(b['userId']);
       });
 
@@ -350,7 +390,7 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                           final lastAccessTime = DateTime.parse(user['timestamp']);
                           final isActive = user['isActive'] == true;
                           final hasDrawingAccess = controller.userDrawingAccess.contains(user['userId']);
-                          final isAdmin = controller.user.value?.id == controller.adminUserId || controller.user.value?.role == 'admin';
+                          final isAdmin = controller.isAdmin;
                           return ListTile(
                             title: Text(
                               user['name'],
@@ -395,10 +435,7 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                                   PopupMenuButton<String>(
                                     color: Theme.of(context).cardColor,
                                     surfaceTintColor: Theme.of(context).cardColor,
-                                    icon: const Icon(
-                                      Remix.more_2_line,
-                                      size: 18,
-                                    ),
+                                    icon: const Icon(Remix.more_2_line, size: 18),
                                     onSelected: (value) {
                                       if (value == 'grant') {
                                         controller.grantDrawingAccess(user['userId']);

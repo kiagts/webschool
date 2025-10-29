@@ -132,7 +132,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> {
             firstAccessedAt: Timestamp.fromDate(_startTime!),
             lastAccessedAt: Timestamp.now(),
             totalTimeSpentSeconds: timeSpent,
-            isLearned: timeSpent >= 300,
+            isLearned: timeSpent >= minimumDuration,
           ),
         ],
         createdAt: Timestamp.now(),

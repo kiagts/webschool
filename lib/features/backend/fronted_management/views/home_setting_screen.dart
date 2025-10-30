@@ -241,10 +241,10 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                       hintText: '#FFFFFF',
                     ),
                     style: AppDecoration.inputTextStyle(context),
-                    validator: FormBuilderValidators.match(
-                      RegExp(r'^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$'),
-                      errorText: AppHelper.translate('invalid_color_format'),
-                    ),
+                    // validator: FormBuilderValidators.match(
+                    //   RegExp(r'^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$'),
+                    //   errorText: AppHelper.translate('invalid_color_format'),
+                    // ),
                   ),
                   const SizedBox(height: kSpacing * 2),
                   FormBuilderTextField(
@@ -256,10 +256,10 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                       hintText: '#000000',
                     ),
                     style: AppDecoration.inputTextStyle(context),
-                    validator: FormBuilderValidators.match(
-                      RegExp(r'^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$'),
-                      errorText: AppHelper.translate('invalid_color_format'),
-                    ),
+                    // validator: FormBuilderValidators.match(
+                    //   RegExp(r'^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$'),
+                    //   errorText: AppHelper.translate('invalid_color_format'),
+                    // ),
                   ),
                   const SizedBox(height: kSpacing * 2),
                   FormBuilderTextField(
@@ -271,9 +271,9 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                       hintText: '1.0',
                     ),
                     style: AppDecoration.inputTextStyle(context),
-                    validator: FormBuilderValidators.numeric(
-                      errorText: AppHelper.translate('invalid_number_format'),
-                    ),
+                    // validator: FormBuilderValidators.numeric(
+                    //   errorText: AppHelper.translate('invalid_number_format'),
+                    // ),
                   ),
                   const SizedBox(height: kSpacing * 2),
                   ...section.blocks?.asMap().entries.map((blockEntry) {

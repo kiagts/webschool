@@ -52,18 +52,21 @@ class DesktopFooter extends StatelessWidget {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
+                  children: [
                     Text(
-                      '© 2025 Technological Oasis Institution',
+                      '© 2025 ${setting?.name ?? ''}',
                       style: TextStyle(fontSize: 13, color: Colors.white),
+                      textAlign: TextAlign.center,
                     ),
-                    Text(
-                      'All Rights Reserved Pedagogical Oasis Platform',
+                    const Text(
+                      'All Rights Media Sekolah Platform',
                       style: TextStyle(fontSize: 12, color: Colors.white),
+                      textAlign: TextAlign.center,
                     ),
-                    Text(
-                      'Smart University · Digital Sovereignty',
+                    const Text(
+                      'Smart School · Digital Sovereignty',
                       style: TextStyle(fontSize: 12, color: Colors.white),
+                      textAlign: TextAlign.center,
                     ),
                   ],
                 ),
@@ -72,22 +75,22 @@ class DesktopFooter extends StatelessWidget {
               /// ✅ Changed to IconButton
               if ((setting?.facebookUrl ?? '') != '')
                 IconButton(
-                  onPressed: () => launchLink("https://www.facebook.com/examplepage"),
+                  onPressed: () => launchLink(setting!.facebookUrl!),
                   icon: const Icon(Remix.facebook_fill, color: Colors.white, size: 24),
                 ),
               if ((setting?.instagramUrl ?? '') != '')
                 IconButton(
-                  onPressed: () => launchLink("https://www.instagram.com/exampleprofile/"),
+                  onPressed: () => launchLink(setting!.instagramUrl!),
                   icon: const Icon(Remix.instagram_fill, color: Colors.white, size: 24),
                 ),
               if ((setting?.whatsappUrl ?? '') != '')
                 IconButton(
-                  onPressed: () => launchLink("https://wa.me/6281234567890"),
+                  onPressed: () => launchLink(setting!.whatsappUrl!),
                   icon: const Icon(Remix.whatsapp_fill, color: Colors.white, size: 24),
                 ),
               if ((setting?.youtubeUrl ?? '') != '')
                 IconButton(
-                  onPressed: () => launchLink("https://www.youtube.com/@ExampleChannel"),
+                  onPressed: () => launchLink(setting!.youtubeUrl!),
                   icon: const Icon(Remix.youtube_fill, color: Colors.white, size: 24),
                 ),
             ],
@@ -128,18 +131,18 @@ class MobileFooter extends StatelessWidget {
           ),
           child: Column(
             children: [
-              const Text(
-                '© 2025 Technological Oasis Institution',
+              Text(
+                '© 2025 ${setting?.name ?? ''}',
                 style: TextStyle(fontSize: 12, color: Colors.white),
                 textAlign: TextAlign.center,
               ),
               const Text(
-                'All Rights Reserved Pedagogical Oasis Platform',
+                'All Rights Media Sekolah Platform',
                 style: TextStyle(fontSize: 12, color: Colors.white),
                 textAlign: TextAlign.center,
               ),
               const Text(
-                'Smart University · Digital Sovereignty',
+                'Smart School · Digital Sovereignty',
                 style: TextStyle(fontSize: 12, color: Colors.white),
                 textAlign: TextAlign.center,
               ),
@@ -150,22 +153,22 @@ class MobileFooter extends StatelessWidget {
                   /// ✅ Synced with Desktop (filled style)
                   if ((setting?.facebookUrl ?? '') != '')
                     IconButton(
-                      onPressed: () => launchLink("https://www.facebook.com/examplepage"),
+                      onPressed: () => launchLink(setting!.facebookUrl!),
                       icon: const Icon(Remix.facebook_fill, color: Colors.white, size: 24),
                     ),
                   if ((setting?.instagramUrl ?? '') != '')
                     IconButton(
-                      onPressed: () => launchLink("https://www.instagram.com/exampleprofile/"),
+                      onPressed: () => launchLink(setting!.instagramUrl!),
                       icon: const Icon(Remix.instagram_fill, color: Colors.white, size: 24),
                     ),
                   if ((setting?.whatsappUrl ?? '') != '')
                     IconButton(
-                      onPressed: () => launchLink("https://wa.me/6281234567890"),
+                      onPressed: () => launchLink(setting!.whatsappUrl!),
                       icon: const Icon(Remix.whatsapp_fill, color: Colors.white, size: 24),
                     ),
                   if ((setting?.youtubeUrl ?? '') != '')
                     IconButton(
-                      onPressed: () => launchLink("https://www.youtube.com/@ExampleChannel"),
+                      onPressed: () => launchLink(setting!.youtubeUrl!),
                       icon: const Icon(Remix.youtube_fill, color: Colors.white, size: 24),
                     ),
                 ],

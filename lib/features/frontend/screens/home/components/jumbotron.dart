@@ -100,29 +100,29 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
             crossAxisAlignment: ResponsiveBuilder.isDesktop(context) ? CrossAxisAlignment.start : CrossAxisAlignment.center,
             children: <Widget>[
               if (!ResponsiveBuilder.isDesktop(context)) _buildAnimatedImage(),
-              Row(
-                children: [
-                  SvgPicture.asset(
-                    "assets/images/vector/ministry.svg",
-                    semanticsLabel: 'ministry',
-                    height: 130,
-                  ),
-                  Container(
-                    height: 55,
-                    color: Colors.black87,
-                    width: 1,
-                  ),
-                  SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Ministry', style: body(fontSize: 15)),
-                      Text('of Higher Education', style: body(fontSize: 15)),
-                      Text('and Scientific Research', style: body(fontSize: 15)),
-                    ],
-                  ),
-                ],
-              ),
+              // Row(
+              //   children: [
+              //     SvgPicture.asset(
+              //       "assets/images/vector/ministry.svg",
+              //       semanticsLabel: 'ministry',
+              //       height: 130,
+              //     ),
+              //     Container(
+              //       height: 55,
+              //       color: Colors.black87,
+              //       width: 1,
+              //     ),
+              //     SizedBox(width: 10),
+              //     Column(
+              //       crossAxisAlignment: CrossAxisAlignment.start,
+              //       children: [
+              //         Text('Ministry', style: body(fontSize: 15)),
+              //         Text('of Higher Education', style: body(fontSize: 15)),
+              //         Text('and Scientific Research', style: body(fontSize: 15)),
+              //       ],
+              //     ),
+              //   ],
+              // ),
               _buildAnimatedTitle("${widget.bannerTitle} ", kPrimaryColor, showMedia),
               _buildAnimatedSubtitleTitle(widget.bannerSubtitle, showTitle1),
               const SizedBox(height: 10),

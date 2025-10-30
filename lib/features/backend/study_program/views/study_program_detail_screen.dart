@@ -426,7 +426,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
           ...module.children.map((child) {
             if (child.type == CurriculumEntityType.learningUnit) {
               return CustomAlignedExpansionTile(
-                isExpanded: ValueNotifier(false), // Collapse by default
+                isExpanded: ValueNotifier(true), // Collapse by default
                 leadingBuilder: (expanded) => Icon(
                   expanded ? EvaIcons.checkmarkSquare : EvaIcons.checkmarkSquare,
                   size: 20,

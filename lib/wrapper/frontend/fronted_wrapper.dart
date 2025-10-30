@@ -1,6 +1,5 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_url.dart';
@@ -97,18 +96,38 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                     color: kPrimaryColor,
                   ),
                   alignment: Alignment.centerLeft,
-                  child: Row(
-                    spacing: 10,
-                    children: [
-                      Image.asset("assets/images/raster/algeria_flag.png", height: 35),
-                      Expanded(
-                        child: Text(
-                          'People’s Democratic Republic of Algeria',
-                          style: body(fontSize: 12, color: kSecondaryColor),
-                        ),
-                      ),
-                      const LanguageButton(),
-                    ],
+                  child: Obx(
+                    () {
+                      if ((schoolSettingController.schoolSetting.value?.phone ?? '') != '') {
+                        return Row(
+                          spacing: 10,
+                          children: [
+                            Icon(EvaIcons.phoneCall, color: kSecondaryColor),
+                            Expanded(
+                              child: Text(
+                                schoolSettingController.schoolSetting.value!.phone!,
+                                style: body(fontSize: 12, color: kSecondaryColor),
+                              ),
+                            ),
+                            const LanguageButton(),
+                          ],
+                        );
+                      }
+
+                      return Row(
+                        spacing: 10,
+                        children: [
+                          Icon(EvaIcons.email, color: kSecondaryColor),
+                          Expanded(
+                            child: Text(
+                              schoolSettingController.schoolSetting.value?.email ?? '',
+                              style: body(fontSize: 12, color: kSecondaryColor),
+                            ),
+                          ),
+                          const LanguageButton(),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),

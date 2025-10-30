@@ -250,11 +250,11 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
                 prefixIcon: Icon(Remix.whatsapp_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
               ),
               style: AppDecoration.inputTextStyle(context),
-              validator: FormBuilderValidators.url(
-                errorText: AppHelper.translate('invalid_url'),
-                protocols: ['https'],
-                requireProtocol: true,
-              ),
+              // validator: FormBuilderValidators.url(
+              //   errorText: AppHelper.translate('invalid_url'),
+              //   protocols: ['https'],
+              //   requireProtocol: true,
+              // ),
             ),
           ),
           StaggeredGridTile.fit(
@@ -269,11 +269,11 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
                 prefixIcon: Icon(Remix.facebook_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
               ),
               style: AppDecoration.inputTextStyle(context),
-              validator: FormBuilderValidators.url(
-                errorText: AppHelper.translate('invalid_url'),
-                protocols: ['https'],
-                requireProtocol: true,
-              ),
+              // validator: FormBuilderValidators.url(
+              //   errorText: AppHelper.translate('invalid_url'),
+              //   protocols: ['https'],
+              //   requireProtocol: true,
+              // ),
             ),
           ),
           StaggeredGridTile.fit(
@@ -288,11 +288,11 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
                 prefixIcon: Icon(Remix.instagram_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
               ),
               style: AppDecoration.inputTextStyle(context),
-              validator: FormBuilderValidators.url(
-                errorText: AppHelper.translate('invalid_url'),
-                protocols: ['https'],
-                requireProtocol: true,
-              ),
+              // validator: FormBuilderValidators.url(
+              //   errorText: AppHelper.translate('invalid_url'),
+              //   protocols: ['https'],
+              //   requireProtocol: true,
+              // ),
             ),
           ),
           StaggeredGridTile.fit(
@@ -307,11 +307,11 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
                 prefixIcon: Icon(Remix.youtube_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
               ),
               style: AppDecoration.inputTextStyle(context),
-              validator: FormBuilderValidators.url(
-                errorText: AppHelper.translate('invalid_url'),
-                protocols: ['https'],
-                requireProtocol: true,
-              ),
+              // validator: FormBuilderValidators.url(
+              //   errorText: AppHelper.translate('invalid_url'),
+              //   protocols: ['https'],
+              //   requireProtocol: true,
+              // ),
             ),
           ),
           StaggeredGridTile.fit(

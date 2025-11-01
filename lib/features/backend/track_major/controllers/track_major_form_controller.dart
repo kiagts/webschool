@@ -85,13 +85,13 @@ class TrackMajorFormController extends GetxController {
       }
       return;
     }
-    if (selectedFaculty.value == null) {
+    if (selectedFaculty.value == null && institutionController.schoolSetting.value?.type == 'university') {
       if (context.mounted) {
         AppSnackbar.error(context, AppHelper.translate('select_faculty').toSentenceCase());
       }
       return;
     }
-    if (selectedDepartment.value == null) {
+    if (selectedDepartment.value == null && institutionController.schoolSetting.value?.type == 'university') {
       if (context.mounted) {
         AppSnackbar.error(context, AppHelper.translate('select_department').toSentenceCase());
       }
@@ -110,9 +110,9 @@ class TrackMajorFormController extends GetxController {
     TrackMajorModel trackMajor = TrackMajorModel(
       id: ref.id,
       name: nameController.text,
-      departmentId: selectedDepartment.value!.id!,
-      facultyId: selectedFaculty.value!.id,
-      learningMode: selectedLearningMode.value!,
+      departmentId: selectedDepartment.value?.id,
+      facultyId: selectedFaculty.value?.id,
+      learningMode: selectedLearningMode.value ?? 'inPerson',
       adminIds: [],
     );
 

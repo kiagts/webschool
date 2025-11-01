@@ -195,8 +195,6 @@ class WhiteboardDetailController extends GetxController {
       final newSlide = newWb.slides[safeIndex(newIndex, newWb.slides.length)];
       final bool drawingDataChanged = !listEquals(oldSlide?.drawingData, newSlide.drawingData);
 
-      print('dra ${drawingDataChanged}');
-
       // UPDATE MODEL
       whiteboard.value = newWb;
       currentSlideIndex.value = newIndex;

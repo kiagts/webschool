@@ -178,26 +178,76 @@ class _UserFormScreenState extends State<UserFormScreen> {
                             ),
                           ),
                           StaggeredGridTile.fit(crossAxisCellCount: 2, child: getExtraField()),
-                          if (widget.user != null)
+                          // ────────────────────── UPDATE EMAIL (only for edit) ──────────────────────
+                          if (widget.user != null) ...[
                             StaggeredGridTile.fit(
                               crossAxisCellCount: 2,
-                              child: FormBuilder(
-                                key: controller.formUpdatePasswordKey,
-                                child: FormBuilderTextField(
-                                  name: 'update_password',
-                                  controller: controller.updatePasswordController,
-                                  decoration: AppDecoration.customInputDecoration(
-                                    context,
-                                    labelText: AppHelper.translate('update_password').toTitleCase(),
-                                    hintText: AppHelper.translate('enter_new_password').toSentenceCase(),
-                                    prefixIcon: Icon(EvaIcons.shieldOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 20),
+                                child: FormBuilder(
+                                  key: controller.formUpdateEmailKey,
+                                  child: FormBuilderTextField(
+                                    name: 'update_email',
+                                    controller: controller.updateEmailController,
+                                    decoration: AppDecoration.customInputDecoration(
+                                      context,
+                                      labelText: AppHelper.translate('update_email').toTitleCase(),
+                                      hintText: AppHelper.translate('enter_new_email').toSentenceCase(),
+                                      prefixIcon: Icon(
+                                        EvaIcons.emailOutline,
+                                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                                      ),
+                                    ),
+                                    style: AppDecoration.inputTextStyle(context),
+                                    validator: FormBuilderValidators.compose([
+                                      FormBuilderValidators.required(errorText: AppHelper.translate('required').toSentenceCase()),
+                                      FormBuilderValidators.email(errorText: AppHelper.translate('enter_valid_email_address').toSentenceCase()),
+                                    ]),
                                   ),
-                                  style: AppDecoration.inputTextStyle(context),
-                                  validator: FormBuilderValidators.minLength(8, errorText: AppHelper.translate('password_validation_digit', args: ['8']).toSentenceCase()),
                                 ),
                               ),
                             ),
-                          if (widget.user != null)
+                            StaggeredGridTile.fit(
+                              crossAxisCellCount: 2,
+                              child: DynamicButton(
+                                isLoading: controller.updateEmailLoading.value,
+                                onTap: () => controller.updateEmail(context: context),
+                                builder: (isHovered) => Text(
+                                  AppHelper.translate('update_email').toTitleCase(),
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                backgroundColor: Colors.deepPurple,
+                                hoverColor: Colors.deepPurple.withOpacity(0.8),
+                                padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                            ),
+
+                            StaggeredGridTile.fit(
+                              crossAxisCellCount: 2,
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 20),
+                                child: FormBuilder(
+                                  key: controller.formUpdatePasswordKey,
+                                  child: FormBuilderTextField(
+                                    name: 'update_password',
+                                    controller: controller.updatePasswordController,
+                                    decoration: AppDecoration.customInputDecoration(
+                                      context,
+                                      labelText: AppHelper.translate('update_password').toTitleCase(),
+                                      hintText: AppHelper.translate('enter_new_password').toSentenceCase(),
+                                      prefixIcon: Icon(EvaIcons.shieldOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                                    ),
+                                    style: AppDecoration.inputTextStyle(context),
+                                    validator: FormBuilderValidators.minLength(8, errorText: AppHelper.translate('password_validation_digit', args: ['8']).toSentenceCase()),
+                                  ),
+                                ),
+                              ),
+                            ),
                             StaggeredGridTile.fit(
                               crossAxisCellCount: 2,
                               child: DynamicButton(
@@ -217,6 +267,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                                 borderRadius: BorderRadius.circular(5),
                               ),
                             ),
+                          ],
                           StaggeredGridTile.fit(
                             crossAxisCellCount: 2,
                             child: Padding(

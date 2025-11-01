@@ -45,6 +45,10 @@ class UserFormController extends GetxController {
   Map<ParentType, Map<String, TextEditingController>> parentTextController = {};
   TextEditingController updatePasswordController = TextEditingController();
 
+  GlobalKey<FormBuilderState> formUpdateEmailKey = GlobalKey<FormBuilderState>();
+  TextEditingController updateEmailController = TextEditingController();
+  final updateEmailLoading = RxBool(false);
+
   final isParentDetailSelected = RxBool(false);
   final isGuardianDetailSelected = RxBool(false);
   final isDualAdmission = RxBool(false);
@@ -131,6 +135,7 @@ class UserFormController extends GetxController {
       imageUrl.value = userData!.image ?? '';
       birthdate.value = userData!.birthdate;
       gender.value = userData!.gender;
+      updateEmailController.text = userData!.email ?? '';
       userType.value = UserModel.userTypeEnum(userData!.role);
       getParentAccount(type: ParentType.father, studentId: userId);
       getParentAccount(type: ParentType.mother, studentId: userId);
@@ -619,6 +624,52 @@ class UserFormController extends GetxController {
       }
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  Future<void> updateEmail({required BuildContext context}) async {
+    if (updateEmailLoading.value) return;
+    if (userData == null) return;
+    if (updateEmailController.text.isEmpty) {
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('enter_new_email').toSentenceCase());
+      }
+      return;
+    }
+    if (!formUpdateEmailKey.currentState!.validate()) {
+      if (context.mounted) {
+        AppSnackbar.error(context, AppHelper.translate('email_validation_failed').toSentenceCase());
+      }
+      return;
+    }
+
+    updateEmailLoading.value = true;
+    try {
+      var updateEmailResult = await updateAuthUserEmail({
+        'uid': userData!.id,
+        'email': updateEmailController.text.toLowerCase().trim(),
+      });
+
+      if (updateEmailResult.data != true) {
+        throw Exception(AppHelper.translate('failed_to_update_email').toSentenceCase());
+      }
+
+      // Update Firestore with the new email
+      final userRef = dbRefs.userRef.doc(userData!.id);
+      await userRef.update({'email': updateEmailController.text.toLowerCase().trim()});
+
+      if (context.mounted) {
+        AppSnackbar.success(context, AppHelper.translate('email_updated_successfully').toSentenceCase());
+        // Sync the main email field so the UI reflects the new value
+        emailController.text = updateEmailController.text;
+        updateEmailController.clear();
+      }
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.error(context, e.toString());
+      }
+    } finally {
+      updateEmailLoading.value = false;
     }
   }
 

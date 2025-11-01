@@ -462,12 +462,20 @@ class SlideDeckFormController extends GetxController {
     }
     try {
       final response = await pexelsClient!.searchPhotos(query: query, size: PhotoSize.medium, page: page);
-      if (response?.photos == null || response!.photos!.isEmpty) {
+
+      final photos = response?.photos;
+      if (photos == null || photos.isEmpty) {
         return null;
       }
-      return response.photos!.map((photo) => photo.src?.medium ?? photo.src?.original).where((url) => url != null).cast<String>().toList();
-    } catch (e) {
+
+      // Safely map URLs and filter nulls
+      return photos
+          .map((photo) => photo.src?.medium ?? photo.src?.original)
+          .whereType<String>() // filters only String values
+          .toList();
+    } catch (e, stack) {
       debugPrint('Error fetching Pexels images for query "$query": $e');
+      debugPrintStack(stackTrace: stack);
       return null;
     }
   }

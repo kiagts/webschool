@@ -341,7 +341,7 @@ class LearningCenterDetailController extends GetxController {
 
         // Get current unread_messages map or initialize empty
         final data = docSnapshot.data() as Map<String, dynamic>;
-        final currentUnreadMessages = (data['unread_messages'] as Map<String, dynamic>?)?.cast<String, int>() ?? {};
+        final Map<String, int> currentUnreadMessages = (data['unread_messages'] as Map?)?.map((key, value) => MapEntry(key as String, value as int)) ?? {};
 
         // Combine moderators and members IDs, excluding the sender
         final userIds = <dynamic>{

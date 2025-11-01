@@ -646,6 +646,10 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                 ],
               ),
             ),
+            IconButton(
+              onPressed: () => context.push('${AppUrl.classroom}/${widget.classroomId}/study-program/${widget.studyProgramId}?activity=${node.id}'),
+              icon: Icon(Icons.play_circle_outline),
+            ),
           ],
         ),
       ),

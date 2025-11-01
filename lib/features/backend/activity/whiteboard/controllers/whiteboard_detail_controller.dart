@@ -1,9 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:ui' as ui;
-
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_database/firebase_database.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -12,14 +9,13 @@ import 'package:image_picker/image_picker.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/whiteboard/image_content.dart';
-import 'package:skulhub/models/activity/whiteboard/text_content.dart';
 import 'package:skulhub/models/activity/whiteboard/triangle.dart';
 import 'package:skulhub/models/activity/whiteboard/whiteboard_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/package/drawing_board/flutter_drawing_board.dart';
 import 'package:skulhub/package/drawing_board/paint_contents.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
-
 import '../helper/point_reduction.dart';
 
 class WhiteboardDetailController extends GetxController {
@@ -33,10 +29,15 @@ class WhiteboardDetailController extends GetxController {
     required this.programId,
   });
 
+  // -----------------------------------------------------------------
+  // OBSERVABLES
+  // -----------------------------------------------------------------
   Rxn<UserModel> user = Get.find<UserController>().userData;
   final DrawingController drawingController = DrawingController();
-  late DatabaseReference databaseRef;
-  late FirebaseStorage storage;
+  final dbRefs = Get.find<FirestoreReferences>();
+  late final DocumentReference presentationRef;
+  late final FirebaseStorage storage;
+
   final adminUserId = RxnString();
   final adminName = RxnString();
   RxList<String> userDrawingAccess = <String>[].obs;
@@ -44,51 +45,26 @@ class WhiteboardDetailController extends GetxController {
   RxBool isDrawing = false.obs;
   RxBool isAddingImage = false.obs;
   RxDouble colorOpacity = 1.0.obs;
+
   Timer? debounceTimer;
-  StreamSubscription<DatabaseEvent>? firebaseSubscription;
+  StreamSubscription<DocumentSnapshot>? firestoreSub;
   RxBool isLocalChange = false.obs;
   RxInt currentSlideIndex = 0.obs;
   RxBool canDraw = false.obs;
-  RxString presentationTimestamp = ''.obs;
-  Rx<Map<String, String>?> lastUpdatedBy = Rx<Map<String, String>?>(null);
-  RxList<Map<String, dynamic>> accessedBy = <Map<String, dynamic>>[].obs;
+  final presentationTimestamp = Rxn<Timestamp>();
+  final lastUpdatedBy = Rxn<LastUpdatedBy>();
+  final accessedBy = RxList<UserAccess>([]);
+
   final ImagePicker picker = ImagePicker();
   RxBool presentationExists = false.obs;
   RxBool firstLoading = true.obs;
   final errorValue = RxString('');
-  bool get isAdmin => user.value?.id == adminUserId.value || user.value?.role == 'admin';
-
   final RxString currentBackgroundUrl = ''.obs;
   final Rx<Whiteboard?> whiteboard = Rxn<Whiteboard>();
 
-  // -----------------------------------------------------------------
-  // Helper: Convert Firebase snapshot → Map<String,dynamic>
-  // -----------------------------------------------------------------
-  Map<String, dynamic>? _toMap(Object? raw) {
-    if (raw == null) return null;
-    if (raw is Map) {
-      final map = <String, dynamic>{};
-      raw.forEach((k, v) {
-        final key = k?.toString() ?? '';
-        map[key] = _convertValue(v);
-      });
-      return map;
-    }
-    return null;
-  }
-
-  dynamic _convertValue(Object? value) {
-    if (value is Map) {
-      final map = <String, dynamic>{};
-      value.forEach((k, v) {
-        final key = k?.toString() ?? '';
-        map[key] = _convertValue(v);
-      });
-      return map;
-    } else if (value is List) {
-      return value.map(_convertValue).toList();
-    }
-    return value;
+  bool get isAdmin {
+    final currentUserId = user.value?.id;
+    return currentUserId == adminUserId.value || user.value?.role == 'admin';
   }
 
   // -----------------------------------------------------------------
@@ -97,237 +73,210 @@ class WhiteboardDetailController extends GetxController {
     super.onInit();
     storage = FirebaseStorage.instance;
     drawingController.setStyle(color: Colors.black);
-    initializeUserIdAndFirebase();
+    _initFirestoreRef();
     drawingController.addListener(onDrawingChange);
 
-    ever(canDraw, (bool canDrawValue) {
-      if (drawingController.isBoardEnable != canDrawValue) {
-        drawingController.setBoardEnable(canDrawValue);
-        if (kDebugMode) {
-          debugPrint('Drawing board ${canDrawValue ? 'enabled' : 'disabled'} at ${DateTime.now()}');
-        }
+    // Re-check permission when access list changes
+    ever(userDrawingAccess, (_) => checkDrawingPermission());
+
+    // When permission revoked → disable board + cancel pending save
+    ever(canDraw, (bool allowed) {
+      drawingController.setBoardEnable(allowed);
+      if (!allowed) {
+        debounceTimer?.cancel();
+        debounceTimer = null;
       }
+      if (kDebugMode) debugPrint('Drawing board ${allowed ? 'enabled' : 'disabled'}');
     });
   }
 
   @override
   void onClose() {
     drawingController.removeListener(onDrawingChange);
-    firebaseSubscription?.cancel();
+    firestoreSub?.cancel();
     markUserInactive();
     drawingController.dispose();
     debounceTimer?.cancel();
     super.onClose();
   }
 
-  String sanitizeFirebaseKey(String key) {
-    return key.replaceAll(RegExp(r'[.#$/\[\]]'), '_');
-  }
-
   // -----------------------------------------------------------------
-  Future<void> initializeUserIdAndFirebase() async {
-    await _setUserIdAndName();
-    if (kDebugMode) {
-      debugPrint('Initialized userId: ${user.value?.id}, userName: ${user.value?.name}');
-    }
-    await Firebase.initializeApp();
-    databaseRef = FirebaseDatabase.instance.ref().child('presentations').child(activity.id);
-    await loadPresentationData();
+  // FIRESTORE INITIALISATION – FIRST LOAD MUST LOAD SLIDE
+  // -----------------------------------------------------------------
+  void _initFirestoreRef() async {
+    await Get.find<FirestoreReferences>().waitForInitialization();
+    presentationRef = dbRefs.whiteboardRef.doc(activity.id);
+
+    // FIRST LOAD → MUST LOAD SLIDE
+    await loadPresentationData(shouldLoadSlide: true);
+
     firstLoading.value = false;
 
     if (presentationExists.value) {
       await logAccess(markActive: true);
-      listenToFirebaseChanges();
+      listenToFirestoreChanges();
       checkDrawingPermission();
-    } else {
-      if (kDebugMode) {
-        debugPrint('Presentation ${activity.id} does not exist. Stopping initialization.');
-      }
     }
   }
 
-  Future<void> _setUserIdAndName() async {}
-
   // -----------------------------------------------------------------
-  // Load initial data
+  // LOAD INITIAL DOC – ONLY LOAD SLIDE IF NEEDED
   // -----------------------------------------------------------------
-  Future<void> loadPresentationData() async {
+  Future<void> loadPresentationData({bool shouldLoadSlide = true}) async {
     try {
-      final snapshot = await databaseRef.get();
-      if (!snapshot.exists) {
+      final doc = await presentationRef.get();
+      if (!doc.exists) {
         presentationExists.value = false;
-        if (kDebugMode) debugPrint('Presentation ${activity.id} not found in Firebase.');
+        _createPresentationIfMissing();
         return;
       }
-
       presentationExists.value = true;
-      final raw = snapshot.value;
-      final data = _toMap(raw);
-      if (data == null) {
-        errorValue.value = 'Invalid data format: Expected a Map';
-        debugPrint('Error: Snapshot value could not be converted to Map');
-        presentationExists.value = false;
-        return;
+      final data = doc.data() as Map<String, dynamic>;
+      final newWb = Whiteboard.fromMap(activity.id, data);
+
+      final bool indexChanged = newWb.currentSlideIndex != currentSlideIndex.value;
+      final bool isFirstLoad = whiteboard.value == null;
+
+      // Sync all data
+      whiteboard.value = newWb;
+      adminUserId.value = sanitizeFirebaseKey(newWb.adminUserId);
+      currentSlideIndex.value = newWb.currentSlideIndex;
+      userDrawingAccess.value = newWb.userDrawingAccess.map(sanitizeFirebaseKey).toList();
+      presentationTimestamp.value = newWb.timestamp;
+      lastUpdatedBy.value = newWb.lastUpdatedBy;
+
+      accessedBy.assignAll(
+        newWb.accessedBy
+            .map(
+              (ua) => UserAccess(
+                userId: sanitizeFirebaseKey(ua.userId),
+                name: ua.name,
+                timestamp: ua.timestamp,
+                isActive: ua.isActive,
+              ),
+            )
+            .toList(),
+      );
+
+      // Only load slide if first time or index changed
+      if (shouldLoadSlide && (isFirstLoad || indexChanged)) {
+        await loadSlide(currentSlideIndex.value);
+      } else {
+        final slide = newWb.slides[safeIndex(currentSlideIndex.value, newWb.slides.length)];
+        currentBackgroundUrl.value = slide.backgroundUrl ?? '';
       }
 
-      whiteboard.value = Whiteboard.fromMap(activity.id, data);
-
-      adminUserId.value = sanitizeFirebaseKey(whiteboard.value!.adminUserId);
-      currentSlideIndex.value = whiteboard.value!.currentSlideIndex;
-      userDrawingAccess.value = whiteboard.value!.userDrawingAccess.map(sanitizeFirebaseKey).toList();
-      presentationTimestamp.value = whiteboard.value!.timestamp.toIso8601String();
-
-      lastUpdatedBy.value = {
-        'userId': sanitizeFirebaseKey(whiteboard.value!.lastUpdatedBy.userId),
-        'name': '',
-      };
-
-      accessedBy.value = whiteboard.value!.accessedBy.map((ua) {
-        return {
-          'userId': sanitizeFirebaseKey(ua.userId),
-          'name': ua.name,
-          'timestamp': ua.timestamp.toIso8601String(),
-          'isActive': false,
-        };
-      }).toList();
-
-      await loadSlide(currentSlideIndex.value);
-
-      if (kDebugMode) {
-        debugPrint('Initial load for user ${user.value?.id}: slides ${whiteboard.value!.slides.length}, index ${currentSlideIndex.value}');
-      }
+      checkDrawingPermission();
     } catch (e) {
-      errorValue.value = 'Error loading presentation data: $e';
-      debugPrint('Error loading presentation data: $e');
+      errorValue.value = 'Error loading presentation: $e';
       presentationExists.value = false;
     }
   }
 
   // -----------------------------------------------------------------
-  Future<void> logAccess({bool markActive = false}) async {
-    try {
-      final now = DateTime.now();
-      final entry = {
-        'userId': sanitizeFirebaseKey(user.value?.id ?? 'unknown'),
-        'name': user.value?.name ?? 'Unknown User',
-        'timestamp': now.toIso8601String(),
-        'isActive': markActive,
-      };
-
-      accessedBy.removeWhere((e) => e['userId'] == user.value?.id);
-      accessedBy.add(entry);
-      accessedBy.refresh();
-
-      final updated = whiteboard.value!.accessedBy.where((ua) => ua.userId != user.value?.id).toList();
-      updated.add(
-        UserAccess(
-          userId: sanitizeFirebaseKey(user.value?.id ?? 'unknown'),
-          name: user.value?.name ?? 'Unknown User',
-          timestamp: now,
-        ),
-      );
-      whiteboard.value = whiteboard.value!.copyWith(accessedBy: updated);
-
-      await databaseRef
-          .child('accessedBy')
-          .set(
-            accessedBy
-                .map(
-                  (e) => {
-                    'userId': sanitizeFirebaseKey(e['userId']?.toString() ?? 'unknown'),
-                    'name': e['name']?.toString() ?? 'Unknown User',
-                    'timestamp': e['timestamp']?.toString() ?? now.toIso8601String(),
-                    'isActive': e['isActive'] is bool ? e['isActive'] : false,
-                  },
-                )
-                .toList(),
-          );
-
-      if (kDebugMode) {
-        debugPrint('Access logged – active: $markActive, total users: ${accessedBy.length}');
+  // REAL-TIME LISTENER – ONLY INDEX + ACCESS LIST
+  // -----------------------------------------------------------------
+  void listenToFirestoreChanges() {
+    firestoreSub = presentationRef.snapshots().listen((snapshot) async {
+      if (isLocalChange.value) {
+        isLocalChange.value = false;
+        return;
       }
-    } catch (e) {
-      if (kDebugMode) debugPrint('Error logging access: $e');
+      if (!snapshot.exists) return;
+
+      final data = snapshot.data() as Map<String, dynamic>;
+      final newWb = Whiteboard.fromMap(activity.id, data);
+
+      final int newIndex = newWb.currentSlideIndex;
+      final bool indexChanged = newIndex != currentSlideIndex.value;
+
+      // Compare drawing data on current slide
+      final oldSlide = whiteboard.value?.slides[safeIndex(currentSlideIndex.value, whiteboard.value?.slides.length ?? 0)];
+      final newSlide = newWb.slides[safeIndex(newIndex, newWb.slides.length)];
+      final bool drawingDataChanged = !listEquals(oldSlide?.drawingData, newSlide.drawingData);
+
+      print('dra ${drawingDataChanged}');
+
+      // UPDATE MODEL
+      whiteboard.value = newWb;
+      currentSlideIndex.value = newIndex;
+      userDrawingAccess.value = newWb.userDrawingAccess.map(sanitizeFirebaseKey).toList();
+
+      // RELOAD IF NEEDED
+      if (indexChanged || drawingDataChanged) {
+        await loadSlide(currentSlideIndex.value);
+      } else {
+        currentBackgroundUrl.value = newSlide.backgroundUrl ?? '';
+      }
+
+      checkDrawingPermission();
+    });
+  }
+
+  // -----------------------------------------------------------------
+  // LOG ACCESS – NO DUPLICATES
+  // -----------------------------------------------------------------
+  Future<void> logAccess({bool markActive = false}) async {
+    final now = Timestamp.now();
+    final userId = sanitizeFirebaseKey(user.value?.id ?? 'unknown');
+    final userName = user.value?.name ?? 'Unknown User';
+
+    final newEntry = UserAccess(
+      userId: userId,
+      name: userName,
+      timestamp: now,
+      isActive: markActive,
+    );
+
+    final existing = accessedBy.where((ua) => ua.userId == userId).toList();
+    if (existing.isNotEmpty) {
+      accessedBy.removeWhere((ua) => ua.userId == userId);
+      await presentationRef.set({
+        'accessedBy': FieldValue.arrayRemove(existing.map((e) => e.toMap()).toList()),
+      }, SetOptions(merge: true));
     }
+
+    accessedBy.add(newEntry);
+    accessedBy.refresh();
+    await presentationRef.set({
+      'accessedBy': FieldValue.arrayUnion([newEntry.toMap()]),
+    }, SetOptions(merge: true));
   }
 
   void markUserInactive() async {
-    final idx = accessedBy.indexWhere((e) => e['userId'] == user.value?.id);
-    if (idx == -1) return;
-
-    accessedBy[idx]['isActive'] = false;
-    accessedBy[idx]['timestamp'] = DateTime.now().toIso8601String();
-    accessedBy.refresh();
-
-    final updated = whiteboard.value!.accessedBy.map((ua) {
-      if (ua.userId == user.value?.id) {
-        return UserAccess(userId: ua.userId, name: ua.name, timestamp: DateTime.now());
-      }
-      return ua;
-    }).toList();
-    whiteboard.value = whiteboard.value!.copyWith(accessedBy: updated);
-
-    await databaseRef
-        .child('accessedBy')
-        .set(
-          accessedBy
-              .map(
-                (e) => {
-                  'userId': sanitizeFirebaseKey(e['userId']?.toString() ?? 'unknown'),
-                  'name': e['name']?.toString() ?? 'Unknown User',
-                  'timestamp': e['timestamp']?.toString() ?? '',
-                  'isActive': e['isActive'] is bool ? e['isActive'] : false,
-                },
-              )
-              .toList(),
-        );
-
-    if (kDebugMode) debugPrint('Marked ${user.value?.name} as inactive');
+    await logAccess(markActive: false);
   }
 
   // -----------------------------------------------------------------
-  // Load slide with real array
+  // SLIDE LOADING
   // -----------------------------------------------------------------
   Future<void> loadSlide(int index) async {
-    if (whiteboard.value == null || index < 0 || index >= whiteboard.value!.slides.length) {
-      if (kDebugMode) debugPrint('Invalid slide index $index');
-      return;
-    }
+    if (whiteboard.value == null || index < 0 || index >= whiteboard.value!.slides.length) return;
 
     drawingController.clear();
     final slide = whiteboard.value!.slides[index];
     final List<Map<String, dynamic>>? jsonList = slide.drawingData;
 
     if (jsonList != null && jsonList.isNotEmpty) {
-      try {
-        final List<PaintContent> contents = await convertJsonToContents(jsonList);
-        drawingController.addContents(contents);
-      } catch (e) {
-        if (kDebugMode) debugPrint('Error decoding JSON for slide $index: $e');
-      }
+      final contents = await convertJsonToContents(jsonList);
+      drawingController.addContents(contents);
     }
 
     currentBackgroundUrl.value = slide.backgroundUrl ?? '';
     currentSlideIndex.value = index;
-
-    if (kDebugMode) {
-      debugPrint('Loaded slide $index: ${jsonList?.length ?? 0} items');
-    }
   }
 
   // -----------------------------------------------------------------
-  // RESTORED: Convert Firebase JSON → PaintContent
+  // CONVERT JSON → PaintContent
   // -----------------------------------------------------------------
   Future<List<PaintContent>> convertJsonToContents(List<Map<String, dynamic>> jsonList) async {
     final List<PaintContent> contents = [];
-
     for (final map in jsonList) {
       try {
         final type = map['type'] as String?;
         if (type == null) continue;
 
         PaintContent? content;
-
         switch (type) {
           case 'SimpleLine':
             content = SimpleLine.fromJson(map);
@@ -364,435 +313,365 @@ class WhiteboardDetailController extends GetxController {
             );
             break;
           default:
-            if (kDebugMode) debugPrint('Unknown paint content type: $type');
+            if (kDebugMode) debugPrint('Unknown type: $type');
         }
-
-        if (content != null) {
-          contents.add(content);
-        }
+        if (content != null) contents.add(content);
       } catch (e) {
-        if (kDebugMode) debugPrint('Error parsing content: $e');
+        if (kDebugMode) debugPrint('Parse error: $e');
       }
     }
-
     return contents;
   }
 
   // -----------------------------------------------------------------
-  // SAVE TO FIREBASE – WITH NULL SAFETY & NO DUPLICATES
+  // SAVE TO FIRESTORE – GUARDED
   // -----------------------------------------------------------------
   Future<void> saveToFirebase() async {
-    if (!canDraw.value || whiteboard.value == null) return;
+    if (!canDraw.value || whiteboard.value == null || isSaving.value) return;
 
     isSaving.value = true;
     isLocalChange.value = true;
     isDrawing.value = false;
 
     try {
-      final List<Map<String, dynamic>> rawContents = drawingController.getJsonList();
-      final List<Map<String, dynamic>> reducedContents = [];
+      final raw = drawingController.getJsonList();
+      // final reduced = <Map<String, dynamic>>[];
+      //
+      // for (final map in raw) {
+      //   final originalPoints = map['points'] as List?;
+      //   if (originalPoints != null && originalPoints.length > 50) {
+      //     final tolerance = originalPoints.length > 200 ? 1.3 : 1.4;
+      //     final reducedPoints = PointReduction.reducePoints(
+      //       originalPoints.map((p) => Offset(p['dx'], p['dy'])).toList(),
+      //       tolerance,
+      //     );
+      //     map['points'] = reducedPoints.map((p) => {'dx': p.dx, 'dy': p.dy}).toList();
+      //   }
+      //   reduced.add(map);
+      // }
 
-      if (rawContents.isNotEmpty) {
-        for (final content in rawContents) {
-          final map = Map<String, dynamic>.from(content);
+      final slides = List<Slide>.from(whiteboard.value!.slides);
+      slides[currentSlideIndex.value] = slides[currentSlideIndex.value].copyWith(drawingData: raw);
 
-          // if (map['type'] == 'SmoothLine' || map['type'] == 'SimpleLine') {
-          //   final pointsJson = map['points'] as List<dynamic>;
-          //   final originalPoints = pointsJson.map((p) => Offset(p['dx'] as double, p['dy'] as double)).toList();
-          //
-          //   double tolerance = 1.2;
-          //   if (originalPoints.length > 200)
-          //     tolerance = 1.3;
-          //   else if (originalPoints.length > 100)
-          //     tolerance = 1.4;
-          //
-          //   final reducedPoints = PointReduction.reducePoints(originalPoints, tolerance);
-          //   map['points'] = reducedPoints.map((p) => {'dx': p.dx, 'dy': p.dy}).toList();
-          // }
+      final now = Timestamp.now();
+      final updateMap =
+          {
+                'slides': slides.map((s) => s.toMap()).toList(),
+                'currentSlideIndex': currentSlideIndex.value,
+                'timestamp': now,
+                'lastUpdatedBy': LastUpdatedBy(
+                  userId: sanitizeFirebaseKey(user.value?.id ?? ''),
+                ).toMap(),
+              }
+              as Map<String, dynamic>;
 
-          reducedContents.add(map);
-        }
-      }
+      await presentationRef.set(updateMap, SetOptions(merge: true));
 
-      final updatedSlides = List<Slide>.from(whiteboard.value!.slides);
-      updatedSlides[currentSlideIndex.value] = updatedSlides[currentSlideIndex.value].copyWith(drawingData: reducedContents);
-
-      final now = DateTime.now();
-      final updatedWb = whiteboard.value!.copyWith(
-        slides: updatedSlides,
+      whiteboard.value = whiteboard.value!.copyWith(
+        slides: slides,
         currentSlideIndex: currentSlideIndex.value,
         timestamp: now,
         lastUpdatedBy: LastUpdatedBy(userId: sanitizeFirebaseKey(user.value?.id ?? '')),
       );
-      whiteboard.value = updatedWb;
-
-      final updateMap = {
-        'slides': updatedSlides.map((s) => s.toMap()).toList(),
-        'currentSlideIndex': currentSlideIndex.value,
-        'timestamp': now.toIso8601String(),
-        'lastUpdatedBy': {
-          'userId': sanitizeFirebaseKey(user.value?.id ?? ''),
-          'name': user.value?.name ?? '',
-        },
-      };
-
-      await databaseRef.update(updateMap);
-      if (kDebugMode) {
-        debugPrint('Saved slide ${currentSlideIndex.value}: ${reducedContents.length} items');
-      }
     } catch (e) {
-      debugPrint('Save error: $e');
+      debugPrint('Firestore save error: $e');
     } finally {
       isSaving.value = false;
     }
   }
 
   // -----------------------------------------------------------------
-  // Clear only drawing data
+  // CLEAR CURRENT SLIDE – GUARDED
   // -----------------------------------------------------------------
   Future<void> clearCurrentSlideDrawing() async {
     if (!canDraw.value || whiteboard.value == null) return;
 
     drawingController.clear();
+    final slides = List<Slide>.from(whiteboard.value!.slides);
+    slides[currentSlideIndex.value] = slides[currentSlideIndex.value].copyWith(drawingData: <Map<String, dynamic>>[]);
 
-    final updatedSlides = List<Slide>.from(whiteboard.value!.slides);
-    updatedSlides[currentSlideIndex.value] = updatedSlides[currentSlideIndex.value].copyWith(
-      drawingData: <Map<String, dynamic>>[],
-    );
+    final now = Timestamp.now();
+    final updateMap =
+        {
+              'slides': slides.map((s) => s.toMap()).toList(),
+              'timestamp': now,
+              'lastUpdatedBy': LastUpdatedBy(
+                userId: sanitizeFirebaseKey(user.value?.id ?? ''),
+              ).toMap(),
+            }
+            as Map<String, dynamic>;
 
-    final now = DateTime.now();
-    final updatedWb = whiteboard.value!.copyWith(
-      slides: updatedSlides,
+    await presentationRef.set(updateMap, SetOptions(merge: true));
+
+    whiteboard.value = whiteboard.value!.copyWith(
+      slides: slides,
       timestamp: now,
       lastUpdatedBy: LastUpdatedBy(userId: sanitizeFirebaseKey(user.value?.id ?? '')),
     );
-    whiteboard.value = updatedWb;
-
-    isLocalChange.value = true;
-    await databaseRef.update({
-      'slides': updatedSlides.map((s) => s.toMap()).toList(),
-      'timestamp': now.toIso8601String(),
-      'lastUpdatedBy': {
-        'userId': sanitizeFirebaseKey(user.value?.id ?? ''),
-        'name': user.value?.name ?? '',
-      },
-    });
-
-    if (kDebugMode) debugPrint('Cleared drawing data of slide $currentSlideIndex');
   }
 
+  // -----------------------------------------------------------------
+  // ADD / DELETE SLIDE – GUARDED
   // -----------------------------------------------------------------
   void addNewSlide() {
     if (!canDraw.value || whiteboard.value == null) return;
 
     final newSlide = Slide(drawingData: <Map<String, dynamic>>[], backgroundUrl: '');
-    final updated = List<Slide>.from(whiteboard.value!.slides)..add(newSlide);
-    whiteboard.value = whiteboard.value!.copyWith(slides: updated);
-    currentSlideIndex.value = updated.length - 1;
+    final slides = List<Slide>.from(whiteboard.value!.slides)..add(newSlide);
+
+    whiteboard.value = whiteboard.value!.copyWith(
+      slides: slides,
+      currentSlideIndex: slides.length - 1,
+    );
+
+    currentSlideIndex.value = slides.length - 1;
+    currentBackgroundUrl.value = '';
     drawingController.clear();
+
+    isLocalChange.value = true;
     saveToFirebase();
   }
 
   void deleteSlide(int index) {
     if (!canDraw.value || whiteboard.value == null || whiteboard.value!.slides.length <= 1) return;
-    if (index < 0 || index >= whiteboard.value!.slides.length) return;
 
-    isLocalChange.value = true;
+    final slides = List<Slide>.from(whiteboard.value!.slides)..removeAt(index);
+    if (currentSlideIndex.value >= slides.length) currentSlideIndex.value = slides.length - 1;
+    if (currentSlideIndex.value > index) currentSlideIndex.value--;
 
-    if (canDraw.value) {
-      final List<Map<String, dynamic>> currentData = drawingController.getJsonList();
-      final slides = List<Slide>.from(whiteboard.value!.slides);
-      slides[currentSlideIndex.value] = slides[currentSlideIndex.value].copyWith(drawingData: currentData);
-      whiteboard.value = whiteboard.value!.copyWith(slides: slides);
-    }
-
-    final updated = List<Slide>.from(whiteboard.value!.slides)..removeAt(index);
-    whiteboard.value = whiteboard.value!.copyWith(slides: updated);
-
-    if (currentSlideIndex.value > index) {
-      currentSlideIndex.value--;
-    } else if (currentSlideIndex.value >= updated.length) {
-      currentSlideIndex.value = updated.length - 1;
-    }
-
+    whiteboard.value = whiteboard.value!.copyWith(slides: slides);
     loadSlide(currentSlideIndex.value);
     saveToFirebase();
-    if (kDebugMode) debugPrint('Deleted slide $index');
   }
 
   // -----------------------------------------------------------------
-  // FIXED: Save current slide BEFORE switching
+  // SWITCH SLIDE – FIXED RACE CONDITION
   // -----------------------------------------------------------------
-  void updateSlideIndex(int newIndex) {
+  Future<void> updateSlideIndex(int newIndex) async {
     if (whiteboard.value == null || newIndex < 0 || newIndex >= whiteboard.value!.slides.length) return;
 
     isLocalChange.value = true;
 
+    // Save current drawing if allowed
     if (canDraw.value) {
-      final List<Map<String, dynamic>> currentData = drawingController.getJsonList();
+      final currentData = drawingController.getJsonList();
       final slides = List<Slide>.from(whiteboard.value!.slides);
       slides[currentSlideIndex.value] = slides[currentSlideIndex.value].copyWith(drawingData: currentData);
       whiteboard.value = whiteboard.value!.copyWith(slides: slides);
     }
 
-    databaseRef.update({
-      'currentSlideIndex': newIndex,
-      'slides': whiteboard.value!.slides.map((s) => s.toMap()).toList(),
-      'timestamp': DateTime.now().toIso8601String(),
-      'lastUpdatedBy': {
-        'userId': sanitizeFirebaseKey(user.value?.id ?? ''),
-        'name': user.value?.name ?? '',
-      },
-    });
-
+    // Update index immediately
     currentSlideIndex.value = newIndex;
-    loadSlide(newIndex);
+
+    // Save to Firestore
+    final now = Timestamp.now();
+    final updateMap =
+        {
+              'currentSlideIndex': newIndex,
+              'slides': whiteboard.value!.slides.map((s) => s.toMap()).toList(),
+              'timestamp': now,
+              'lastUpdatedBy': LastUpdatedBy(
+                userId: sanitizeFirebaseKey(user.value?.id ?? ''),
+              ).toMap(),
+            }
+            as Map<String, dynamic>;
+
+    try {
+      await presentationRef.set(updateMap, SetOptions(merge: true));
+      await loadSlide(newIndex);
+    } catch (e) {
+      debugPrint('Slide switch failed: $e');
+      currentSlideIndex.value = whiteboard.value!.currentSlideIndex;
+    }
   }
 
+  // -----------------------------------------------------------------
+  // IMAGE / BACKGROUND – GUARDED
   // -----------------------------------------------------------------
   Future<void> addDraggableImage(BuildContext context) async {
     if (!canDraw.value || isSaving.value || whiteboard.value == null) return;
-    isAddingImage.value = true;
 
+    isAddingImage.value = true;
     try {
-      final XFile? file = await StorageService.getImage(
+      final file = await StorageService.getImage(
         source: ImageSource.gallery,
         context: context,
         disableCrop: false,
       );
-      if (file == null) {
-        isAddingImage.value = false;
-        return;
-      }
+      if (file == null) return;
 
-      final fileName = 'presentations/${activity.id}/img_${currentSlideIndex.value}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final path = 'presentations/${activity.id}/img_${currentSlideIndex.value}_${Timestamp.now().millisecondsSinceEpoch}.jpg';
+      await StorageService.uploadFile(path: path, file: file, contentType: 'image/jpeg');
+      final url = await FirebaseStorage.instance.ref(path).getDownloadURL();
 
-      final task = await StorageService.uploadFile(
-        path: fileName,
-        file: file,
-        contentType: 'image/jpeg',
-      );
-      if (task == null) {
-        isAddingImage.value = false;
-        return;
-      }
-
-      final url = await FirebaseStorage.instance.ref(fileName).getDownloadURL();
-      final uiImg = await getImage(url);
-      final imgContent = ImageContent(uiImg, imageUrl: url);
-      drawingController.setPaintContent(imgContent);
+      final img = await getImage(url);
+      final ic = ImageContent(img, imageUrl: url);
+      drawingController.setPaintContent(ic);
 
       debounceSave();
     } catch (e) {
-      debugPrint('Draggable image upload error: $e');
+      debugPrint('Image upload error: $e');
     } finally {
       isAddingImage.value = false;
     }
   }
 
-  // -----------------------------------------------------------------
   Future<void> setSlideBackground(BuildContext context) async {
-    if (!isAdmin || isSaving.value || whiteboard.value == null) return;
-    isAddingImage.value = true;
+    if (!isAdmin || whiteboard.value == null) return;
 
+    isAddingImage.value = true;
     try {
-      final XFile? file = await StorageService.getImage(
+      final file = await StorageService.getImage(
         source: ImageSource.gallery,
         context: context,
         disableCrop: false,
       );
-      if (file == null) {
-        isAddingImage.value = false;
-        return;
-      }
+      if (file == null) return;
 
-      final fileName = 'presentations/${activity.id}/bg_${currentSlideIndex.value}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final path = 'presentations/${activity.id}/bg_${currentSlideIndex.value}_${Timestamp.now().millisecondsSinceEpoch}.jpg';
+      await StorageService.uploadFile(path: path, file: file, contentType: 'image/jpeg');
+      final url = await FirebaseStorage.instance.ref(path).getDownloadURL();
 
-      final task = await StorageService.uploadFile(
-        path: fileName,
-        file: file,
-        contentType: 'image/jpeg',
-      );
-      if (task == null) {
-        isAddingImage.value = false;
-        return;
-      }
+      final slides = List<Slide>.from(whiteboard.value!.slides);
+      slides[currentSlideIndex.value] = slides[currentSlideIndex.value].copyWith(backgroundUrl: url);
 
-      final url = await FirebaseStorage.instance.ref(fileName).getDownloadURL();
+      final now = Timestamp.now();
+      final updateMap =
+          {
+                'slides': slides.map((s) => s.toMap()).toList(),
+                'timestamp': now,
+                'lastUpdatedBy': LastUpdatedBy(
+                  userId: sanitizeFirebaseKey(user.value?.id ?? ''),
+                ).toMap(),
+              }
+              as Map<String, dynamic>;
 
-      final updatedSlides = List<Slide>.from(whiteboard.value!.slides);
-      updatedSlides[currentSlideIndex.value] = updatedSlides[currentSlideIndex.value].copyWith(backgroundUrl: url);
+      await presentationRef.set(updateMap, SetOptions(merge: true));
 
-      final now = DateTime.now();
-      final updatedWb = whiteboard.value!.copyWith(
-        slides: updatedSlides,
-        timestamp: now,
-        lastUpdatedBy: LastUpdatedBy(userId: sanitizeFirebaseKey(user.value?.id ?? '')),
-      );
-      whiteboard.value = updatedWb;
-
-      isLocalChange.value = true;
-      await databaseRef.update({
-        'slides': updatedSlides.map((s) => s.toMap()).toList(),
-        'timestamp': now.toIso8601String(),
-        'lastUpdatedBy': {
-          'userId': sanitizeFirebaseKey(user.value?.id ?? ''),
-          'name': user.value?.name ?? '',
-        },
-      });
-
+      whiteboard.value = whiteboard.value!.copyWith(slides: slides, timestamp: now);
       await loadSlide(currentSlideIndex.value);
-      if (kDebugMode) debugPrint('Background set: $url');
     } catch (e) {
-      debugPrint('Background upload error: $e');
+      debugPrint('Bg upload error: $e');
     } finally {
       isAddingImage.value = false;
     }
   }
 
-  // -----------------------------------------------------------------
   Future<void> removeSlideBackground() async {
     if (!isAdmin || whiteboard.value == null) return;
 
-    final updatedSlides = List<Slide>.from(whiteboard.value!.slides);
-    updatedSlides[currentSlideIndex.value] = updatedSlides[currentSlideIndex.value].copyWith(backgroundUrl: "");
+    final slides = List<Slide>.from(whiteboard.value!.slides);
+    slides[currentSlideIndex.value] = slides[currentSlideIndex.value].copyWith(backgroundUrl: '');
 
-    final now = DateTime.now();
-    final updatedWb = whiteboard.value!.copyWith(
-      slides: updatedSlides,
-      timestamp: now,
-      lastUpdatedBy: LastUpdatedBy(userId: sanitizeFirebaseKey(user.value?.id ?? '')),
-    );
-    whiteboard.value = updatedWb;
+    final now = Timestamp.now();
+    final updateMap =
+        {
+              'slides': slides.map((s) => s.toMap()).toList(),
+              'timestamp': now,
+              'lastUpdatedBy': LastUpdatedBy(
+                userId: sanitizeFirebaseKey(user.value?.id ?? ''),
+              ).toMap(),
+            }
+            as Map<String, dynamic>;
+
+    await presentationRef.set(updateMap, SetOptions(merge: true));
+
     currentBackgroundUrl.value = '';
-
-    isLocalChange.value = true;
-    await databaseRef.update({
-      'slides': updatedSlides.map((s) => s.toMap()).toList(),
-      'timestamp': now.toIso8601String(),
-      'lastUpdatedBy': {
-        'userId': sanitizeFirebaseKey(user.value?.id ?? ''),
-        'name': user.value?.name ?? '',
-      },
-    });
-
+    whiteboard.value = whiteboard.value!.copyWith(slides: slides, timestamp: now);
     await loadSlide(currentSlideIndex.value);
-    if (kDebugMode) debugPrint('Background removed');
   }
 
   // -----------------------------------------------------------------
-  Future<ui.Image> getImage(String path) async {
+  // DRAWING PERMISSION
+  // -----------------------------------------------------------------
+  void checkDrawingPermission() {
+    final currentUserId = sanitizeFirebaseKey(user.value?.id ?? '');
+
+    if (userDrawingAccess.isNotEmpty) {
+      canDraw.value = userDrawingAccess.contains(currentUserId);
+    } else {
+      canDraw.value = isAdmin;
+    }
+  }
+
+  // -----------------------------------------------------------------
+  // GRANT / REVOKE
+  // -----------------------------------------------------------------
+  Future<void> grantDrawingAccess(String uid) async {
+    final s = sanitizeFirebaseKey(uid);
+    if (!userDrawingAccess.contains(s)) {
+      userDrawingAccess.add(s);
+      isLocalChange.value = true;
+      await presentationRef.set({
+        'userDrawingAccess': FieldValue.arrayUnion([s]),
+      }, SetOptions(merge: true));
+      checkDrawingPermission();
+    }
+  }
+
+  Future<void> revokeDrawingAccess(String uid) async {
+    final s = sanitizeFirebaseKey(uid);
+    if (userDrawingAccess.contains(s)) {
+      userDrawingAccess.remove(s);
+      isLocalChange.value = true;
+      await presentationRef.set({
+        'userDrawingAccess': FieldValue.arrayRemove([s]),
+      }, SetOptions(merge: true));
+      checkDrawingPermission();
+    }
+  }
+
+  // -----------------------------------------------------------------
+  // UTILS
+  // -----------------------------------------------------------------
+  Future<ui.Image> getImage(String url) async {
     final c = Completer<ImageInfo>();
-    final img = NetworkImage(path);
-    img
-        .resolve(const ImageConfiguration())
-        .addListener(
-          ImageStreamListener((info, _) => c.complete(info)),
-        );
+    final img = NetworkImage(url);
+    img.resolve(const ImageConfiguration()).addListener(ImageStreamListener((info, _) => c.complete(info)));
     final info = await c.future;
     return info.image;
   }
 
-  // -----------------------------------------------------------------
   void debounceSave() {
     debounceTimer?.cancel();
-    debounceTimer = Timer(const Duration(milliseconds: 800), () {
-      saveToFirebase();
-    });
+    debounceTimer = Timer(const Duration(milliseconds: 800), saveToFirebase);
   }
 
   void onDrawingChange() {
-    print('history change');
-    if (canDraw.value && !isSaving.value) {
-      print('saving to Firebase');
-      debounceSave();
-    }
+    if (canDraw.value && !isSaving.value) debounceSave();
   }
+
+  int safeIndex(int i, int len) => i < 0 ? 0 : (i >= len ? len - 1 : i);
+
+  String sanitizeFirebaseKey(String key) => key.replaceAll(RegExp(r'[.#$/\[\]]'), '_');
 
   // -----------------------------------------------------------------
-  // void listenToFirebaseChanges() {
-  //   firebaseSubscription = databaseRef.onValue.listen((event) {
-  //     if (isLocalChange.value) {
-  //       isLocalChange.value = false;
-  //       return;
-  //     }
-  //
-  //     final data = _toMap(event.snapshot.value);
-  //     if (data == null) return;
-  //
-  //     final newWhiteboard = Whiteboard.fromMap(activity.id, data);
-  //     if (whiteboard.value == null) {
-  //       whiteboard.value = newWhiteboard;
-  //       loadSlide(currentSlideIndex.value);
-  //       return;
-  //     }
-  //
-  //     if (newWhiteboard.currentSlideIndex != currentSlideIndex.value || newWhiteboard.slides[currentSlideIndex.value].drawingData?.length != whiteboard.value!.slides[currentSlideIndex.value].drawingData?.length) {
-  //       whiteboard.value = newWhiteboard;
-  //       loadSlide(newWhiteboard.currentSlideIndex);
-  //     } else {
-  //       whiteboard.value = newWhiteboard;
-  //     }
-  //   });
-  // }
+  // CREATE PRESENTATION IF MISSING
+  // -----------------------------------------------------------------
+  Future<void> _createPresentationIfMissing() async {
+    if (presentationExists.value) return;
 
-  void listenToFirebaseChanges() {
-    firebaseSubscription = databaseRef.onValue.listen((event) {
-      if (isLocalChange.value) {
-        isLocalChange.value = false;
-        return;
-      }
+    final now = Timestamp.now();
+    final initSlide = Slide(drawingData: <Map<String, dynamic>>[], backgroundUrl: '');
+    final newWhiteboard = Whiteboard(
+      id: activity.id,
+      title: 'Untitled Whiteboard',
+      slides: [initSlide],
+      adminUserId: user.value?.id ?? '',
+      currentSlideIndex: 0,
+      userDrawingAccess: <String>[],
+      timestamp: now,
+      lastUpdatedBy: LastUpdatedBy(userId: sanitizeFirebaseKey(user.value?.id ?? '')),
+      accessedBy: <UserAccess>[],
+    );
 
-      final data = _toMap(event.snapshot.value);
-      if (data == null) return;
-
-      final newWhiteboard = Whiteboard.fromMap(activity.id, data);
-
-      // Always update the model
-      final oldSlide = whiteboard.value?.slides[safeIndex(currentSlideIndex.value, newWhiteboard.slides.length)];
-      final newSlide = newWhiteboard.slides[safeIndex(newWhiteboard.currentSlideIndex, newWhiteboard.slides.length)];
-
-      // Check if CURRENT slide changed in any way
-      final bool slideIndexChanged = newWhiteboard.currentSlideIndex != currentSlideIndex.value;
-      final bool currentSlideChanged = slideIndexChanged || oldSlide?.backgroundUrl != newSlide.backgroundUrl || !listEquals(oldSlide?.drawingData, newSlide.drawingData);
-
-      if (slideIndexChanged) {
-        currentSlideIndex.value = newWhiteboard.currentSlideIndex;
-      }
-
-      if (currentSlideChanged) {
-        whiteboard.value = newWhiteboard;
-        loadSlide(currentSlideIndex.value);
-      } else {
-        // Only update model if no visual change
-        whiteboard.value = newWhiteboard;
-      }
-    });
-  }
-
-  void checkDrawingPermission() {
-    canDraw.value = isAdmin || userDrawingAccess.contains(sanitizeFirebaseKey(user.value?.id ?? ''));
-  }
-
-  Future<void> grantDrawingAccess(String userId) async {
-    final sanitized = sanitizeFirebaseKey(userId);
-    if (!userDrawingAccess.contains(sanitized)) {
-      userDrawingAccess.add(sanitized);
-      isLocalChange.value = true;
-      await databaseRef.child('userDrawingAccess').set(userDrawingAccess.toList());
+    try {
+      await presentationRef.set(newWhiteboard.toMap(), SetOptions(merge: true));
+      await loadPresentationData(shouldLoadSlide: true);
+      if (kDebugMode) debugPrint('Created new whiteboard for activity ${activity.id}');
+    } catch (e) {
+      errorValue.value = 'Failed to create whiteboard: $e';
+      if (kDebugMode) debugPrint(errorValue.value);
     }
-  }
-
-  Future<void> revokeDrawingAccess(String userId) async {
-    final sanitized = sanitizeFirebaseKey(userId);
-    userDrawingAccess.remove(sanitized);
-    isLocalChange.value = true;
-    await databaseRef.child('userDrawingAccess').set(userDrawingAccess.toList());
-  }
-
-  int safeIndex(int index, int length) {
-    if (index < 0) return 0;
-    if (index >= length) return length - 1;
-    return index;
   }
 }

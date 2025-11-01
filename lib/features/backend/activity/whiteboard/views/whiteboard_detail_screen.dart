@@ -6,6 +6,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/whiteboard/image_content.dart';
 import 'package:skulhub/models/activity/whiteboard/triangle.dart';
+import 'package:skulhub/models/activity/whiteboard/whiteboard_model.dart';
 import 'package:skulhub/package/drawing_board/flutter_drawing_board.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -50,7 +51,6 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
       tag: widget.activity.id,
     );
 
-    // ── Snackbar when drawing access changes ───────────────────────
     ever(controller.userDrawingAccess, (List<String> currentAccess) {
       final currentUserId = controller.user.value?.id;
       final hadAccessBefore = _previousUserDrawingAccess.contains(currentUserId);
@@ -158,7 +158,6 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
           },
         ),
         actions: [
-          // ── Slide navigation (visible to EVERYONE) ─────────────────────
           Obx(() {
             final bool isAdmin = controller.isAdmin;
             return Row(
@@ -188,7 +187,6 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
             );
           }),
 
-          // ── Admin menu (add / delete / clear) ───────────────────────
           Obx(
             () => controller.isAdmin
                 ? PopupMenuButton<String>(
@@ -208,10 +206,11 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                         value: 'add',
                         child: Text(AppHelper.translate('add_new_slide').toSentenceCase()),
                       ),
-                      PopupMenuItem<String>(
-                        value: 'delete',
-                        child: Text(AppHelper.translate('delete_current_slide').toSentenceCase()),
-                      ),
+                      if ((controller.whiteboard.value?.slides ?? []).length > 1)
+                        PopupMenuItem<String>(
+                          value: 'delete',
+                          child: Text(AppHelper.translate('delete_current_slide').toSentenceCase()),
+                        ),
                       PopupMenuItem<String>(
                         value: 'clear',
                         child: Text(AppHelper.translate('clear_slide').toSentenceCase()),
@@ -221,7 +220,6 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                 : const SizedBox.shrink(),
           ),
 
-          // ── Users list side-sheet ─────────────────────────────────────
           IconButton(
             onPressed: () {
               SideSheet.right(
@@ -247,7 +245,6 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                   DrawingBoard(
                     boardPanEnabled: true,
                     controller: controller.drawingController,
-                    // ← UPDATED: Show background image (fixed)
                     background: Obx(() {
                       final url = controller.currentBackgroundUrl.value;
                       return Container(
@@ -265,7 +262,6 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                     }),
                     showDefaultActions: true,
                     showDefaultTools: true,
-                    // ← UPDATED: Only draggable image tool (admin + regular users)
                     defaultToolsBuilder: (Type t, _) {
                       return DrawingBoard.defaultTools(t, controller.drawingController)
                         ..insert(
@@ -281,25 +277,29 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                           DefToolItem(
                             icon: Icons.image_rounded,
                             isActive: t == ImageContent,
-                            onTap: () => controller.addDraggableImage(context), // ← draggable
+                            onTap: () => controller.addDraggableImage(context),
                           ),
                         );
                     },
                   ),
 
-                  // ← NEW: Admin background buttons (top-right)
                   Obx(() {
-                    final bool showBgButtons = controller.isAdmin && controller.whiteboard.value != null;
-                    if (!showBgButtons) return const SizedBox.shrink();
+                    if (!controller.isAdmin) return const SizedBox.shrink();
 
-                    final bool hasBg = (controller.whiteboard.value!.slides[controller.currentSlideIndex.value].backgroundUrl ?? '') != "";
+                    final wb = controller.whiteboard.value;
+                    if (wb == null) return const SizedBox.shrink();
+                    if (wb.slides.isEmpty) return const SizedBox.shrink();
+
+                    final index = controller.currentSlideIndex.value;
+                    if (index < 0 || index >= wb.slides.length) return const SizedBox.shrink();
+
+                    final hasBg = (wb.slides[index].backgroundUrl ?? '').isNotEmpty;
 
                     return Positioned(
                       top: 12,
                       right: 12,
                       child: Column(
                         children: [
-                          // Set background
                           FloatingActionButton.small(
                             heroTag: 'set_bg',
                             backgroundColor: Theme.of(context).primaryColor,
@@ -307,7 +307,6 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                             child: const Icon(Icons.wallpaper, size: 20),
                           ),
                           const SizedBox(height: 8),
-                          // Remove background (only if exists)
                           if (hasBg)
                             FloatingActionButton.small(
                               heroTag: 'remove_bg',
@@ -339,7 +338,6 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
     );
   }
 
-  // ── Helper for color picker ───────────────────────────────────────
   Widget _colorBox(Color color) {
     return GestureDetector(
       onTap: () {
@@ -352,16 +350,15 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
     );
   }
 
-  // ── Users side-sheet (unchanged) ─────────────────────────────────────
   Widget _buildUserList(BuildContext context) {
     return Obx(() {
-      final sortedAccessedBy = List<Map<String, dynamic>>.from(controller.accessedBy);
+      final sortedAccessedBy = List<UserAccess>.from(controller.accessedBy);
       sortedAccessedBy.sort((a, b) {
-        if (a['userId'] == controller.adminUserId) return -1;
-        if (b['userId'] == controller.adminUserId) return 1;
-        if (a['userId'] == controller.user.value?.id) return -1;
-        if (b['userId'] == controller.user.value?.id) return 1;
-        return a['userId'].compareTo(b['userId']);
+        if (a.userId == controller.adminUserId.value) return -1;
+        if (b.userId == controller.adminUserId.value) return 1;
+        if (a.userId == controller.user.value?.id) return -1;
+        if (b.userId == controller.user.value?.id) return 1;
+        return a.userId.compareTo(b.userId);
       });
 
       return sortedAccessedBy.isEmpty
@@ -372,92 +369,93 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.people_alt_outlined, size: 20),
-                        const SizedBox(width: 8),
-                        Text(
-                          AppHelper.translate('users_list').toTitleCase(),
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                        ),
-                      ],
+                    Text(
+                      AppHelper.translate('users_list').toTitleCase(),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                     ),
+                    SizedBox(height: kSpacing),
                     Expanded(
                       child: ListView.builder(
                         itemCount: sortedAccessedBy.length,
                         itemBuilder: (context, index) {
-                          final user = sortedAccessedBy[index];
-                          final lastAccessTime = DateTime.parse(user['timestamp']);
-                          final isActive = user['isActive'] == true;
-                          final hasDrawingAccess = controller.userDrawingAccess.contains(user['userId']);
-                          final isAdmin = controller.isAdmin;
-                          return ListTile(
-                            title: Text(
-                              user['name'],
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Row(
-                              children: [
-                                if (user['userId'] == controller.adminUserId) ...[
-                                  const Icon(Icons.security, size: 16, color: Colors.blue),
-                                  const SizedBox(width: 5),
-                                ] else if (hasDrawingAccess) ...[
-                                  Icon(Icons.draw, size: 16, color: Theme.of(context).primaryColor),
-                                  const SizedBox(width: 5),
-                                ],
-                                CircleAvatar(
-                                  backgroundColor: isActive ? Colors.green : Colors.grey.shade400,
-                                  radius: 4,
+                          return Obx(
+                            () {
+                              final user = sortedAccessedBy[index];
+                              final lastAccessTime = user.timestamp.toDate();
+                              final isActive = user.isActive;
+                              final isAdmin = controller.isAdmin;
+                              final hasDrawingAccess = controller.userDrawingAccess.contains(user.userId);
+
+                              return ListTile(
+                                title: Text(
+                                  user.name,
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                const SizedBox(width: 5),
-                                if (isActive) ...[
-                                  Text(
-                                    AppHelper.translate('active'),
-                                    style: const TextStyle(color: Colors.green, fontSize: 10),
-                                  ),
-                                ] else ...[
-                                  Text(
-                                    lastAccessTime.toLocal().toString().split('.')[0],
-                                    style: const TextStyle(fontSize: 10),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            contentPadding: EdgeInsets.zero,
-                            minVerticalPadding: 0,
-                            visualDensity: const VisualDensity(vertical: -4),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (isAdmin && user['userId'] != controller.adminUserId)
-                                  PopupMenuButton<String>(
-                                    color: Theme.of(context).cardColor,
-                                    surfaceTintColor: Theme.of(context).cardColor,
-                                    icon: const Icon(Remix.more_2_line, size: 18),
-                                    onSelected: (value) {
-                                      if (value == 'grant') {
-                                        controller.grantDrawingAccess(user['userId']);
-                                      } else if (value == 'revoke') {
-                                        controller.revokeDrawingAccess(user['userId']);
-                                      }
-                                    },
-                                    itemBuilder: (context) => [
-                                      if (!hasDrawingAccess)
-                                        PopupMenuItem<String>(
-                                          value: 'grant',
-                                          child: Text(AppHelper.translate('grant_drawing_access').toSentenceCase()),
-                                        ),
-                                      if (hasDrawingAccess)
-                                        PopupMenuItem<String>(
-                                          value: 'revoke',
-                                          child: Text(AppHelper.translate('revoke_drawing_access').toSentenceCase()),
-                                        ),
+                                subtitle: Row(
+                                  children: [
+                                    if (user.userId == controller.adminUserId.value) ...[
+                                      const Icon(Icons.security, size: 16, color: Colors.blue),
+                                      const SizedBox(width: 5),
                                     ],
-                                  ),
-                              ],
-                            ),
+                                    if (hasDrawingAccess) ...[
+                                      Icon(Icons.draw, size: 16, color: Theme.of(context).primaryColor),
+                                      const SizedBox(width: 5),
+                                    ],
+                                    CircleAvatar(
+                                      backgroundColor: isActive ? Colors.green : Colors.grey.shade400,
+                                      radius: 4,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    if (isActive) ...[
+                                      Text(
+                                        AppHelper.translate('active'),
+                                        style: const TextStyle(color: Colors.green, fontSize: 10),
+                                      ),
+                                    ] else ...[
+                                      Text(
+                                        lastAccessTime.toString().split('.')[0],
+                                        style: const TextStyle(fontSize: 10),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                contentPadding: EdgeInsets.zero,
+                                minVerticalPadding: 0,
+                                visualDensity: const VisualDensity(vertical: -4),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (isAdmin && user.userId != controller.adminUserId.value)
+                                      PopupMenuButton<String>(
+                                        color: Theme.of(context).cardColor,
+                                        surfaceTintColor: Theme.of(context).cardColor,
+                                        icon: const Icon(Remix.more_2_line, size: 18),
+                                        onSelected: (value) {
+                                          if (value == 'grant') {
+                                            controller.grantDrawingAccess(user.userId);
+                                          } else if (value == 'revoke') {
+                                            controller.revokeDrawingAccess(user.userId);
+                                          }
+                                        },
+                                        itemBuilder: (context) => [
+                                          if (!hasDrawingAccess)
+                                            PopupMenuItem<String>(
+                                              value: 'grant',
+                                              child: Text(AppHelper.translate('grant_drawing_access').toSentenceCase()),
+                                            ),
+                                          if (hasDrawingAccess)
+                                            PopupMenuItem<String>(
+                                              value: 'revoke',
+                                              child: Text(AppHelper.translate('revoke_drawing_access').toSentenceCase()),
+                                            ),
+                                        ],
+                                      ),
+                                  ],
+                                ),
+                              );
+                            },
                           );
                         },
                       ),

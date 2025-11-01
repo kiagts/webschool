@@ -1,86 +1,78 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class Slide {
-  final List<Map<String, dynamic>>? drawingData; // ← real List
+  final List<Map<String, dynamic>>? drawingData;
   final String? backgroundUrl;
 
   Slide({this.drawingData, this.backgroundUrl});
 
   factory Slide.fromMap(Map<String, dynamic> map) {
-    final rawDrawing = map['drawingData'] ?? [];
-    final List<Map<String, dynamic>> drawingData = (rawDrawing is List) ? rawDrawing.cast<Map<String, dynamic>>() : <Map<String, dynamic>>[];
+    final raw = map['drawingData'] ?? [];
+    final List<Map<String, dynamic>> drawingData = (raw is List) ? raw.cast<Map<String, dynamic>>() : [];
 
     return Slide(
       drawingData: drawingData,
-      backgroundUrl: (map['backgroundUrl'] as String?) ?? '',
+      backgroundUrl: map['backgroundUrl'] as String?,
     );
   }
 
-  Map<String, dynamic> toMap() {
-    return {
-      'drawingData': drawingData ?? <Map<String, dynamic>>[], // ← NO jsonEncode!
-      'backgroundUrl': backgroundUrl ?? '',
-    };
-  }
+  Map<String, dynamic> toMap() => {
+    'drawingData': drawingData ?? [],
+    'backgroundUrl': backgroundUrl ?? '',
+  };
 
   Slide copyWith({
     List<Map<String, dynamic>>? drawingData,
     String? backgroundUrl,
-  }) {
-    return Slide(
-      drawingData: drawingData ?? this.drawingData,
-      backgroundUrl: backgroundUrl ?? this.backgroundUrl,
-    );
-  }
+  }) => Slide(
+    drawingData: drawingData ?? this.drawingData,
+    backgroundUrl: backgroundUrl ?? this.backgroundUrl,
+  );
 }
 
 class UserAccess {
   final String userId;
   final String name;
-  final DateTime timestamp;
+  final Timestamp timestamp; // <-- Firestore Timestamp
+  final bool isActive; // added for convenience
 
   UserAccess({
     required this.userId,
     required this.name,
     required this.timestamp,
+    this.isActive = false,
   });
 
   factory UserAccess.fromMap(Map<String, dynamic> map) {
-    String? timestampStr = map['timestamp'] as String?;
-    DateTime parsedTime = timestampStr != null ? DateTime.tryParse(timestampStr) ?? DateTime.now() : DateTime.now();
+    final ts = map['timestamp'];
+    final Timestamp parsed = (ts is Timestamp) ? ts : Timestamp.now(); // fallback
 
     return UserAccess(
       userId: map['userId'] as String? ?? '',
       name: map['name'] as String? ?? '',
-      timestamp: parsedTime,
+      timestamp: parsed,
+      isActive: map['isActive'] as bool? ?? false,
     );
   }
 
-  Map<String, dynamic> toMap() {
-    return {
-      'userId': userId,
-      'name': name,
-      'timestamp': timestamp.toIso8601String(),
-    };
-  }
+  Map<String, dynamic> toMap() => {
+    'userId': userId,
+    'name': name,
+    'timestamp': timestamp,
+    'isActive': isActive,
+  };
 }
 
 class LastUpdatedBy {
   final String userId;
 
-  LastUpdatedBy({
-    required this.userId,
-  });
+  LastUpdatedBy({required this.userId});
 
-  factory LastUpdatedBy.fromMap(Map<String, dynamic> map) {
-    return LastUpdatedBy(
-      userId: map['userId'] as String? ?? '',
-    );
-  }
+  factory LastUpdatedBy.fromMap(Map<String, dynamic> map) => LastUpdatedBy(
+    userId: map['userId'] as String? ?? '',
+  );
 
-  Map<String, dynamic> toMap() {
-    return {
-      'userId': userId,
-    };
-  }
+  Map<String, dynamic> toMap() => {'userId': userId};
 }
 
 class Whiteboard {
@@ -90,7 +82,7 @@ class Whiteboard {
   final String adminUserId;
   final int currentSlideIndex;
   final List<String> userDrawingAccess;
-  final DateTime timestamp;
+  final Timestamp timestamp; // <-- Firestore Timestamp
   final LastUpdatedBy lastUpdatedBy;
   final List<UserAccess> accessedBy;
 
@@ -107,9 +99,9 @@ class Whiteboard {
   });
 
   factory Whiteboard.fromMap(String id, Map<String, dynamic> map) {
-    // Parse timestamp
-    String? timestampStr = map['timestamp'] as String?;
-    DateTime parsedTimestamp = timestampStr != null ? DateTime.tryParse(timestampStr) ?? DateTime.now() : DateTime.now();
+    // ---- timestamp ----
+    final ts = map['timestamp'];
+    final Timestamp parsedTimestamp = (ts is Timestamp) ? ts : Timestamp.now();
 
     return Whiteboard(
       id: id,
@@ -117,32 +109,30 @@ class Whiteboard {
       slides:
           (map['slides'] as List<dynamic>? ??
                   [
-                    {'drawingJson': null},
+                    {'drawingData': [], 'backgroundUrl': ''},
                   ])
-              .map((slide) => Slide.fromMap(slide as Map<String, dynamic>))
+              .map((s) => Slide.fromMap(s as Map<String, dynamic>))
               .toList(),
       adminUserId: map['adminUserId'] as String? ?? '',
-      currentSlideIndex: map['currentSlideIndex'] as int? ?? 0,
+      currentSlideIndex: int.tryParse('${map['currentSlideIndex']}') ?? 0,
       userDrawingAccess: List<String>.from(map['userDrawingAccess'] ?? []),
       timestamp: parsedTimestamp,
       lastUpdatedBy: LastUpdatedBy.fromMap(map['lastUpdatedBy'] as Map<String, dynamic>? ?? {'userId': ''}),
-      accessedBy: (map['accessedBy'] as List<dynamic>? ?? []).map((access) => UserAccess.fromMap(access as Map<String, dynamic>)).toList(),
+      accessedBy: (map['accessedBy'] as List<dynamic>? ?? []).map((a) => UserAccess.fromMap(a as Map<String, dynamic>)).toList(),
     );
   }
 
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'title': title,
-      'slides': slides.map((slide) => slide.toMap()).toList(),
-      'adminUserId': adminUserId,
-      'currentSlideIndex': currentSlideIndex,
-      'userDrawingAccess': userDrawingAccess,
-      'timestamp': timestamp.toIso8601String(),
-      'lastUpdatedBy': lastUpdatedBy.toMap(),
-      'accessedBy': accessedBy.map((access) => access.toMap()).toList(),
-    };
-  }
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'title': title,
+    'slides': slides.map((s) => s.toMap()).toList(),
+    'adminUserId': adminUserId,
+    'currentSlideIndex': currentSlideIndex,
+    'userDrawingAccess': userDrawingAccess,
+    'timestamp': timestamp,
+    'lastUpdatedBy': lastUpdatedBy.toMap(),
+    'accessedBy': accessedBy.map((a) => a.toMap()).toList(),
+  };
 }
 
 extension WhiteboardCopyWith on Whiteboard {
@@ -153,20 +143,18 @@ extension WhiteboardCopyWith on Whiteboard {
     String? adminUserId,
     int? currentSlideIndex,
     List<String>? userDrawingAccess,
-    DateTime? timestamp,
+    Timestamp? timestamp,
     LastUpdatedBy? lastUpdatedBy,
     List<UserAccess>? accessedBy,
-  }) {
-    return Whiteboard(
-      id: id ?? this.id,
-      title: title ?? this.title,
-      slides: slides ?? this.slides,
-      adminUserId: adminUserId ?? this.adminUserId,
-      currentSlideIndex: currentSlideIndex ?? this.currentSlideIndex,
-      userDrawingAccess: userDrawingAccess ?? this.userDrawingAccess,
-      timestamp: timestamp ?? this.timestamp,
-      lastUpdatedBy: lastUpdatedBy ?? this.lastUpdatedBy,
-      accessedBy: accessedBy ?? this.accessedBy,
-    );
-  }
+  }) => Whiteboard(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    slides: slides ?? this.slides,
+    adminUserId: adminUserId ?? this.adminUserId,
+    currentSlideIndex: currentSlideIndex ?? this.currentSlideIndex,
+    userDrawingAccess: userDrawingAccess ?? this.userDrawingAccess,
+    timestamp: timestamp ?? this.timestamp,
+    lastUpdatedBy: lastUpdatedBy ?? this.lastUpdatedBy,
+    accessedBy: accessedBy ?? this.accessedBy,
+  );
 }

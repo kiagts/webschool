@@ -80,11 +80,11 @@ class DrawingBoard extends StatefulWidget {
   static List<DefToolItem> defaultTools(Type currType, DrawingController controller) {
     return <DefToolItem>[
       DefToolItem(isActive: currType == SimpleLine, icon: Icons.edit, onTap: controller.isBoardEnable ? () => controller.setPaintContent(SimpleLine()) : null),
-      DefToolItem(isActive: currType == SmoothLine, icon: Icons.brush, onTap: controller.isBoardEnable ? () => controller.setPaintContent(SmoothLine()) : null),
+      //DefToolItem(isActive: currType == SmoothLine, icon: Icons.brush, onTap: controller.isBoardEnable ? () => controller.setPaintContent(SmoothLine()) : null),
       DefToolItem(isActive: currType == StraightLine, icon: Icons.show_chart, onTap: controller.isBoardEnable ? () => controller.setPaintContent(StraightLine()) : null),
       DefToolItem(isActive: currType == Rectangle, icon: CupertinoIcons.stop, onTap: controller.isBoardEnable ? () => controller.setPaintContent(Rectangle()) : null),
       DefToolItem(isActive: currType == Circle, icon: CupertinoIcons.circle, onTap: controller.isBoardEnable ? () => controller.setPaintContent(Circle()) : null),
-      DefToolItem(isActive: currType == Eraser, icon: CupertinoIcons.bandage, onTap: controller.isBoardEnable ? () => controller.setPaintContent(Eraser()) : null),
+      //DefToolItem(isActive: currType == Eraser, icon: CupertinoIcons.bandage, onTap: controller.isBoardEnable ? () => controller.setPaintContent(Eraser()) : null),
     ];
   }
 

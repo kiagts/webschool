@@ -49,7 +49,9 @@ class QuizQuestionManagementController extends GetxController {
   }
 
   void initializeQuestions(List<dynamic> questionIds) {
-    addedQuestionIds.assignAll(questionIds.cast<String>());
+    addedQuestionIds.assignAll(
+      questionIds.whereType<String>().toList(),
+    );
     _fetchAddedQuestions();
   }
 

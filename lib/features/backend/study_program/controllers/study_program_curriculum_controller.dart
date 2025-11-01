@@ -357,6 +357,10 @@ class StudyProgramCurriculumController extends GetxController {
       entity.parent?.children.remove(entity);
       await docRef.delete();
 
+      if (entity.type == CurriculumEntityType.activity && entity.data.type == 'whiteboard') {
+        firestoreRefs.whiteboardRef.doc(entity.id).delete();
+      }
+
       await loadEntities();
       debugPrint('Successfully deleted ${entity.type} with ID ${entity.id}');
       return true;

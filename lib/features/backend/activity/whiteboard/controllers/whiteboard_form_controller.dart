@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
@@ -261,12 +260,12 @@ class WhiteboardFormController extends GetxController {
           adminUserId: studyProgram.value?.userId ?? userId,
           currentSlideIndex: 0,
           userDrawingAccess: [],
-          timestamp: DateTime.now(),
+          timestamp: Timestamp.now(),
           lastUpdatedBy: LastUpdatedBy(userId: studyProgram.value?.userId ?? userId),
           accessedBy: [],
         );
 
-        final databaseRef = FirebaseDatabase.instance.ref().child('presentations').child(activityData.id);
+        final databaseRef = dbRefs.whiteboardRef.doc(activityData.id);
         await databaseRef.set(whiteboard.toMap());
       }
 

@@ -22,16 +22,17 @@ class TeachingAssignmentModel {
   });
 
   factory TeachingAssignmentModel.fromFirestore(DocumentSnapshot document) {
-    Map<String, dynamic> data = document.exists ? document.data() as Map<String, dynamic> : {};
+    final data = document.exists ? document.data() as Map<String, dynamic> : {};
+
     return TeachingAssignmentModel(
-      id: data['id'] as String? ?? '',
-      teacherId: data['teacher_id'] as String? ?? '',
-      classroomId: data['classroom_id'] as String? ?? '',
-      subjectId: data['subject_id'] as String? ?? '',
-      runningYear: data['running_year'] as String? ?? '',
+      id: data['id']?.toString() ?? '',
+      teacherId: data['teacher_id']?.toString() ?? '',
+      classroomId: data['classroom_id']?.toString() ?? '',
+      subjectId: data['subject_id']?.toString() ?? '',
+      runningYear: data['running_year']?.toString() ?? '',
       weeklyMeetings: int.tryParse('${data['weekly_meetings']}'),
-      name: data['name'] as String?,
-      searchIndex: (data['search_index'] as List<dynamic>?)?.cast<String>(),
+      name: data['name']?.toString(),
+      searchIndex: (data['search_index'] is List) ? List<String>.from((data['search_index'] as List).where((e) => e != null).map((e) => e.toString())) : [],
     );
   }
 

@@ -112,7 +112,7 @@ class PostFormController extends GetxController {
       title: titleController.text,
       body: contents,
       tags: normalizedTags,
-      searchIndex: AppHelper.searchIndexGenerator(titleController.text).cast<String>(),
+      searchIndex: AppHelper.searchIndexGenerator(titleController.text).whereType<String>().toList(),
     );
 
     await FirebaseFirestore.instance.runTransaction((transaction) async {
@@ -205,7 +205,7 @@ class PostFormController extends GetxController {
       ..title = titleController.text
       ..body = contents
       ..tags = normalizedTags
-      ..searchIndex = AppHelper.searchIndexGenerator(titleController.text).cast<String>()
+      ..searchIndex = AppHelper.searchIndexGenerator(titleController.text).whereType<String>().toList()
       ..updatedAt = Timestamp.now();
 
     await FirebaseFirestore.instance.runTransaction((transaction) async {

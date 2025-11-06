@@ -18,7 +18,6 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:easy_localization/easy_localization.dart';
 import '../controllers/section_form_controller.dart';
 
 class SectionFormScreen extends StatefulWidget {
@@ -193,23 +192,23 @@ class _SectionFormScreenState extends State<SectionFormScreen> {
                               ),
                             ),
                           ],
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 1,
-                            child: DropdownSearchFieldWidget<StudyYearModel>(
-                              hintText: AppHelper.translate('select_study_year').toSentenceCase(),
-                              selectedValue: controller.selectedStudyYear.value,
-                              asyncItems: (filter) async => controller.fetchStudyYears(),
-                              itemAsString: (StudyYearModel item) => item.name,
-                              dropdownBuilder: (context, selectedItem) => Text(
-                                controller.selectedStudyYear.value?.name ?? AppHelper.translate('select_study_year').toSentenceCase(),
-                                style: AppDecoration.inputTextStyle(context),
-                              ),
-                              onChanged: (item) {
-                                controller.selectedStudyYear.value = item;
-                              },
-                              compareFn: (i, s) => i.id == s.id,
-                            ),
-                          ),
+                          // StaggeredGridTile.fit(
+                          //   crossAxisCellCount: 1,
+                          //   child: DropdownSearchFieldWidget<StudyYearModel>(
+                          //     hintText: AppHelper.translate('select_study_year').toSentenceCase(),
+                          //     selectedValue: controller.selectedStudyYear.value,
+                          //     asyncItems: (filter) async => controller.fetchStudyYears(),
+                          //     itemAsString: (StudyYearModel item) => item.name,
+                          //     dropdownBuilder: (context, selectedItem) => Text(
+                          //       controller.selectedStudyYear.value?.name ?? AppHelper.translate('select_study_year').toSentenceCase(),
+                          //       style: AppDecoration.inputTextStyle(context),
+                          //     ),
+                          //     onChanged: (item) {
+                          //       controller.selectedStudyYear.value = item;
+                          //     },
+                          //     compareFn: (i, s) => i.id == s.id,
+                          //   ),
+                          // ),
                           StaggeredGridTile.fit(
                             crossAxisCellCount: 2,
                             child: Padding(

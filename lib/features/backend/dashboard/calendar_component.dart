@@ -33,7 +33,7 @@ class _CalendarComponentState extends State<CalendarComponent> {
           (data.startAt as Timestamp).toDate(),
           (data.endAt as Timestamp).toDate(),
           (data.isHoliday ?? false) ? Colors.red : Theme.of(context).primaryColor, // Default Blue
-          data.isAllDay ?? false,
+          false,
         );
       }).toList();
 

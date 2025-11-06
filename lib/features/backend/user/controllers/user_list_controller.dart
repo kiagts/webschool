@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -27,6 +26,10 @@ class UserListController extends GetxController {
   final totalItems = 0.obs;
   final totalPages = 1.obs; // Added for pagination
   final searchText = TextEditingController();
+
+  final selectedUsers = <String>[].obs; // <-- NEW
+  final isBulkDeleting = false.obs; // <-- NEW
+  final maxSelection = 20; // <-- NEW
 
   @override
   void onInit() {
@@ -152,6 +155,77 @@ class UserListController extends GetxController {
         AppSnackbar.error(context, AppHelper.translate('error_deleting_user').toSentenceCase());
       }
       return false;
+    }
+  }
+
+  //  Selection helpers (add after deleteData)
+  void toggleSelection(String userId) {
+    if (selectedUsers.contains(userId)) {
+      selectedUsers.remove(userId);
+    } else if (selectedUsers.length < maxSelection) {
+      selectedUsers.add(userId);
+    }
+  }
+
+  void clearSelection() => selectedUsers.clear();
+
+  // ──────────────────────────────────────────────────────
+  //  Bulk delete (add at the end of the file)
+  Future<void> bulkDeleteSelected(BuildContext ctx) async {
+    if (selectedUsers.isEmpty || isBulkDeleting.value) return;
+
+    isBulkDeleting.value = true;
+    try {
+      final batch = FirebaseFirestore.instance.batch();
+
+      // 1. Check for active admissions (same logic as single delete)
+      for (final uid in selectedUsers) {
+        final admissionSnap = await dbRefs.studentAdmissionRef.where('user_id', isEqualTo: uid).limit(1).get();
+        if (admissionSnap.docs.isNotEmpty) {
+          if (ctx.mounted) {
+            AppSnackbar.error(
+              ctx,
+              AppHelper.translate('bulk_delete_admission_error').toSentenceCase(),
+            );
+          }
+          isBulkDeleting.value = false;
+          return;
+        }
+      }
+
+      // 2. Delete users + images
+      for (final uid in selectedUsers) {
+        final userRef = dbRefs.userRef.doc(uid);
+        final userSnap = await userRef.get();
+        if (userSnap.exists) {
+          final user = UserModel.fromFirestore(userSnap);
+          batch.delete(userRef);
+          if ((user.image ?? '').isNotEmpty) {
+            try {
+              await FirebaseStorage.instance.refFromURL(user.image!).delete();
+            } catch (_) {}
+          }
+        }
+      }
+
+      await batch.commit();
+
+      if (ctx.mounted) {
+        AppSnackbar.success(
+          ctx,
+          AppHelper.translate('bulk_delete_success', args: [selectedUsers.length.toString()]).toSentenceCase(),
+        );
+      }
+
+      clearSelection();
+      await refreshData();
+    } catch (e) {
+      debugPrint('Bulk delete error: $e');
+      if (ctx.mounted) {
+        AppSnackbar.error(ctx, '$e');
+      }
+    } finally {
+      isBulkDeleting.value = false;
     }
   }
 }

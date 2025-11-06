@@ -281,19 +281,19 @@ class _SectionManagementScreenState extends State<SectionManagementScreen> {
                           );
                         },
                       ),
-                      Obx(
-                        () {
-                          StudyYearModel? studyYear = controller.studyYears.firstWhereOrNull((e) => e.id == section.studyYearId);
-                          return Text(
-                            '${AppHelper.translate('study_year').toSentenceCase()} : ${studyYear?.name ?? ''}',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w400,
-                              fontSize: 13,
-                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                            ),
-                          );
-                        },
-                      ),
+                      // Obx(
+                      //   () {
+                      //     StudyYearModel? studyYear = controller.studyYears.firstWhereOrNull((e) => e.id == section.studyYearId);
+                      //     return Text(
+                      //       '${AppHelper.translate('study_year').toSentenceCase()} : ${studyYear?.name ?? ''}',
+                      //       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      //         fontWeight: FontWeight.w400,
+                      //         fontSize: 13,
+                      //         color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                      //       ),
+                      //     );
+                      //   },
+                      // ),
                     ],
                   ),
                 ),

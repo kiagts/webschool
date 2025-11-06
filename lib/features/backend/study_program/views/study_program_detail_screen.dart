@@ -219,7 +219,6 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                         const SizedBox(height: kSpacing * 2),
                         objective(),
                         const SizedBox(height: kSpacing * 2),
-
                         curriculum(),
                       ],
                     ),
@@ -389,7 +388,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
               tabs: modules
                   .map(
                     (module) => Tab(
-                      height: 40,
+                      height: 30,
                       text: module.title,
                     ),
                   )

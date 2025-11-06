@@ -25,7 +25,7 @@ class SectionListController extends GetxController {
   final faculties = RxList<FacultyModel>([]);
   final departments = RxList<DepartmentModel>([]);
   final trackMajors = RxList<TrackMajorModel>([]);
-  final studyYears = RxList<StudyYearModel>([]);
+  //final studyYears = RxList<StudyYearModel>([]);
   final displayItems = RxList<SectionModel>([]);
   final documents = RxList<DocumentSnapshot>([]);
   final isLoading = RxBool(false);
@@ -60,10 +60,10 @@ class SectionListController extends GetxController {
 
       // Fetch track/majors and study years for all institutions
       List trackMajorIds = items.map((e) => e.trackMajorId).toList();
-      List studyYearIds = items.map((e) => e.studyYearId).toList();
+      //List studyYearIds = items.map((e) => e.studyYearId).toList();
 
       trackMajorIds.removeWhere((e) => e == null || e == '');
-      studyYearIds.removeWhere((e) => e == null || e == '');
+      //studyYearIds.removeWhere((e) => e == null || e == '');
 
       if (trackMajorIds.isNotEmpty) {
         trackMajors.assignAll(
@@ -75,15 +75,15 @@ class SectionListController extends GetxController {
         );
       }
 
-      if (studyYearIds.isNotEmpty) {
-        studyYears.assignAll(
-          await FirebaseService.getItemsByListId<StudyYearModel>(
-            collectionRef: dbRefs.studyYearRef,
-            listIds: studyYearIds,
-            fromFirestore: (doc) => StudyYearModel.fromFirestore(doc),
-          ),
-        );
-      }
+      // if (studyYearIds.isNotEmpty) {
+      //   studyYears.assignAll(
+      //     await FirebaseService.getItemsByListId<StudyYearModel>(
+      //       collectionRef: dbRefs.studyYearRef,
+      //       listIds: studyYearIds,
+      //       fromFirestore: (doc) => StudyYearModel.fromFirestore(doc),
+      //     ),
+      //   );
+      // }
 
       // Fetch faculty and department only for universities
       if (Get.find<InstitutionSettingController>().schoolSetting.value?.type == 'university') {

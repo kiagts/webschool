@@ -96,7 +96,7 @@ class UserBulkImportController extends GetxController {
     final trackMajor = isPrimary ? selectedTrackMajor.value : selectedTrackMajorSecondary.value;
     final studyYear = isPrimary ? selectedStudyYear.value : selectedStudyYearSecondary.value;
     if (trackMajor != null) query = query.where('track_major_id', isEqualTo: trackMajor.id);
-    if (studyYear != null) query = query.where('study_year_id', isEqualTo: studyYear.id);
+    //if (studyYear != null) query = query.where('study_year_id', isEqualTo: studyYear.id);
     if (setting.schoolSetting.value?.type == 'university') {
       final faculty = isPrimary ? selectedFaculty.value : selectedFacultySecondary.value;
       final department = isPrimary ? selectedDepartment.value : selectedDepartmentSecondary.value;
@@ -291,7 +291,7 @@ class UserBulkImportController extends GetxController {
             continue;
           }
 
-          String uid = addUserResult.data['userId'];
+          String uid = addUserResult.data['uid'];
           DocumentReference userRef = dbRefs.userRef.doc(uid);
 
           UserModel user = UserModel(
@@ -301,6 +301,7 @@ class UserBulkImportController extends GetxController {
             role: UserModel.userTypeString(userType.value),
             regId: userType.value == UserType.student || userType.value == UserType.teacher ? regId : null,
             searchIndex: AppHelper.searchIndexGenerator(name),
+            status: UserStatus.active,
           );
 
           await userRef.set(user.toFirestore(), SetOptions(merge: true));
@@ -311,7 +312,7 @@ class UserBulkImportController extends GetxController {
             StudentAdmissionModel adm = StudentAdmissionModel(
               id: admRef.id,
               userId: uid,
-              classroomId: selectedClassroom.value!.id,
+              classroomId: selectedClassroom.value?.id,
               runningYear: currentYear,
               name: name,
               searchIndex: AppHelper.searchIndexGenerator(name),
@@ -351,6 +352,7 @@ class UserBulkImportController extends GetxController {
           uploadProgress.value = i / totalRows;
           await Future.delayed(Duration.zero); // Yield to allow UI update
         } catch (e) {
+          print(e);
           rowErrors.add(AppHelper.translate('error_importing_row', args: [(i + 1).toString(), e.toString()]));
           rowStatuses[i - 1] = 'failed';
           uploadProgress.value = i / totalRows;

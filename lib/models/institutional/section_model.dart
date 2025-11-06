@@ -3,7 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class SectionModel {
   final String? id;
   final String name; // e.g., "Section A"
-  final String studyYearId; // Links to StudyYearModel
+  //final String studyYearId; // Links to StudyYearModel
   final int? studyDuration; // Duration in years (e.g., 3 for Science, 4 for Medicine)
   final List<String> adminIds; // Admins overseeing this section
   final String? facultyId; // Links to FacultyModel
@@ -13,7 +13,7 @@ class SectionModel {
   SectionModel({
     this.id,
     required this.name,
-    required this.studyYearId,
+    //required this.studyYearId,
     this.studyDuration,
     this.adminIds = const [],
     this.facultyId,
@@ -26,7 +26,7 @@ class SectionModel {
     return SectionModel(
       id: document.id,
       name: data['name'] as String? ?? '',
-      studyYearId: data['study_year_id'] as String? ?? '',
+      //studyYearId: data['study_year_id'] as String? ?? '',
       studyDuration: data['study_duration'] as int?,
       adminIds: data['admin_ids'] is List ? List<String>.from(data['admin_ids']) : [],
       facultyId: data['faculty_id'] as String?,
@@ -37,8 +37,9 @@ class SectionModel {
 
   Map<String, dynamic> toFirestore({bool exceptNull = false}) {
     final Map<String, dynamic> jsonMap = {
+      'id': id,
       'name': name,
-      'study_year_id': studyYearId,
+      //'study_year_id': studyYearId,
       'study_duration': studyDuration,
       'admin_ids': adminIds,
       'faculty_id': facultyId,

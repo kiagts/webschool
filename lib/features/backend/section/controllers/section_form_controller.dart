@@ -24,7 +24,7 @@ class SectionFormController extends GetxController {
   final selectedFaculty = Rx<FacultyModel?>(null);
   final selectedDepartment = Rx<DepartmentModel?>(null);
   final selectedTrackMajor = Rx<TrackMajorModel?>(null);
-  final selectedStudyYear = Rx<StudyYearModel?>(null);
+  //final selectedStudyYear = Rx<StudyYearModel?>(null);
   final isLoading = RxBool(false);
   final firstLoading = RxBool(true);
 
@@ -40,7 +40,7 @@ class SectionFormController extends GetxController {
     if (sectionData != null) {
       nameController.text = sectionData!.name;
       studyDurationController.text = sectionData!.studyDuration?.toString() ?? '';
-      selectedStudyYear.value = await fetchStudyYearById(sectionData!.studyYearId);
+      //selectedStudyYear.value = await fetchStudyYearById(sectionData!.studyYearId);
       if (institutionController.schoolSetting.value?.type == 'university') {
         if (sectionData!.facultyId != null && sectionData!.facultyId != '') {
           selectedFaculty.value = await fetchFacultyById(sectionData!.facultyId!);
@@ -113,7 +113,7 @@ class SectionFormController extends GetxController {
     selectedFaculty.value = null;
     selectedDepartment.value = null;
     selectedTrackMajor.value = null;
-    selectedStudyYear.value = null;
+    //selectedStudyYear.value = null;
   }
 
   void save({required BuildContext context}) async {
@@ -124,12 +124,12 @@ class SectionFormController extends GetxController {
       }
       return;
     }
-    if (selectedStudyYear.value == null) {
-      if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate('select_study_year').toSentenceCase());
-      }
-      return;
-    }
+    // if (selectedStudyYear.value == null) {
+    //   if (context.mounted) {
+    //     AppSnackbar.error(context, AppHelper.translate('select_study_year').toSentenceCase());
+    //   }
+    //   return;
+    // }
     if (selectedTrackMajor.value == null) {
       if (context.mounted) {
         AppSnackbar.error(context, AppHelper.translate('select_track_major').toSentenceCase());
@@ -157,7 +157,7 @@ class SectionFormController extends GetxController {
     SectionModel section = SectionModel(
       id: ref.id,
       name: nameController.text,
-      studyYearId: selectedStudyYear.value!.id!,
+      //studyYearId: selectedStudyYear.value!.id!,
       studyDuration: studyDurationController.text.isNotEmpty ? int.parse(studyDurationController.text) : null,
       adminIds: sectionData?.adminIds ?? [],
       facultyId: selectedFaculty.value?.id,

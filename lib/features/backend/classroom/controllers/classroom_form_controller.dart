@@ -134,9 +134,11 @@ class ClassroomFormController extends GetxController {
         query = query.where('department_id', isEqualTo: selectedDepartment.value!.id);
       }
     }
-    if (selectedTrackMajor.value != null) {
-      query = query.where('track_major_id', isEqualTo: selectedTrackMajor.value!.id);
-    }
+    //if (selectedTrackMajor.value != null) {
+    query = query.where('track_major_id', isEqualTo: selectedTrackMajor.value?.id ?? 'xxx');
+    //}
+
+    //query = query.where('study_year_id', isEqualTo: selectedStudyYear.value?.id ?? 'xxx');
     QuerySnapshot snapshot = await query.get();
     return snapshot.docs.map((doc) => SectionModel.fromFirestore(doc)).toList();
   }

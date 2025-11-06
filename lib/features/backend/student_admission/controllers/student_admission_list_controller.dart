@@ -45,6 +45,9 @@ class StudentAdmissionListController extends GetxController {
   final isLoading = RxBool(false);
   final exporting = RxBool(false);
 
+  final selectedAdmissions = <String>[].obs; // <-- NEW
+  final isBulkDeleting = false.obs; // <-- NEW
+
   InstitutionSettingController setting = Get.find();
 
   @override
@@ -397,6 +400,58 @@ class StudentAdmissionListController extends GetxController {
       }
     } finally {
       exporting.value = false;
+    }
+  }
+
+  void toggleAdmissionSelection(String admissionId) {
+    if (selectedAdmissions.contains(admissionId)) {
+      selectedAdmissions.remove(admissionId);
+    } else {
+      selectedAdmissions.add(admissionId);
+    }
+  }
+
+  void toggleSelectAll(bool selectAll) {
+    if (selectAll) {
+      selectedAdmissions.assignAll(
+        displayItems.map((e) => e.id!).toList(),
+      );
+    } else {
+      selectedAdmissions.clear();
+    }
+  }
+
+  // ──────────────────────────────────────────────────────
+  //  Bulk delete (already present – keep it)
+  Future<void> bulkDeleteSelected(BuildContext context) async {
+    if (selectedAdmissions.isEmpty || isBulkDeleting.value) return;
+
+    isBulkDeleting.value = true;
+    try {
+      final batch = FirebaseFirestore.instance.batch();
+
+      for (final id in selectedAdmissions) {
+        batch.delete(dbRefs.studentAdmissionRef.doc(id));
+      }
+
+      await batch.commit();
+
+      if (context.mounted) {
+        AppSnackbar.success(
+          context,
+          AppHelper.translate('admissions_deleted_successfully', args: [selectedAdmissions.length.toString()]).toSentenceCase(),
+        );
+      }
+
+      selectedAdmissions.clear();
+      await refreshData();
+    } catch (e) {
+      debugPrint('Bulk delete error: $e');
+      if (context.mounted) {
+        AppSnackbar.error(context, '$e');
+      }
+    } finally {
+      isBulkDeleting.value = false;
     }
   }
 }

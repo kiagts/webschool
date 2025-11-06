@@ -148,26 +148,45 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
     );
   }
 
-  Widget searchWidget() => SizedBox(
-    height: 38,
-    child: TextField(
-      controller: _searchTextController,
-      style: AppDecoration.inputTextStyle(context),
-      decoration: AppDecoration.customInputDecoration(
-        context,
-        bgColor: Theme.of(context).canvasColor,
-        hintText: AppHelper.translate('search_here').toSentenceCase(),
-        borderRadius: 30,
-        prefixIcon: Icon(EvaIcons.searchOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-        suffixIcon: IconButton(
-          onPressed: () {
-            _searchTextController.clear();
-            controller.refreshData();
-          },
-          icon: Icon(EvaIcons.refreshOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+  Widget searchWidget() => Row(
+    children: [
+      // ---- Master checkbox (select all on current page) ----
+      Obx(
+        () => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+          child: Checkbox(
+            value: controller.selectedAdmissions.length == controller.displayItems.length && controller.displayItems.isNotEmpty,
+            side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+            onChanged: (bool? value) {
+              if (value != null) controller.toggleSelectAll(value);
+            },
+          ),
         ),
       ),
-    ),
+      Expanded(
+        child: SizedBox(
+          height: 38,
+          child: TextField(
+            controller: _searchTextController,
+            style: AppDecoration.inputTextStyle(context),
+            decoration: AppDecoration.customInputDecoration(
+              context,
+              bgColor: Theme.of(context).canvasColor,
+              hintText: AppHelper.translate('search_here').toSentenceCase(),
+              borderRadius: 30,
+              prefixIcon: Icon(EvaIcons.searchOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+              suffixIcon: IconButton(
+                onPressed: () {
+                  _searchTextController.clear();
+                  controller.refreshData(reset: true);
+                },
+                icon: Icon(EvaIcons.refreshOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
   );
 
   Widget topMenu({bool isMobile = false}) {
@@ -214,6 +233,27 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
             backgroundColor: Colors.blueAccent,
             hoverColor: Colors.blueAccent.withOpacity(0.8),
           ),
+        ),
+        Obx(
+          () => controller.selectedAdmissions.isNotEmpty
+              ? DynamicButton(
+                  isLoading: controller.isBulkDeleting.value,
+                  onTap: () => _showBulkDeleteDialog(context),
+                  builder: (isHovered) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Remix.delete_bin_4_line, color: Colors.white),
+                      SizedBox(width: 4),
+                      Text(
+                        '${controller.selectedAdmissions.length} ${AppHelper.translate('selected').toTitleCase()}',
+                        style: body?.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                  backgroundColor: Colors.redAccent,
+                  hoverColor: Colors.redAccent.withOpacity(0.8),
+                )
+              : SizedBox.shrink(),
         ),
         Obx(
           () => PopupMenuButton<String>(
@@ -360,6 +400,13 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
+                Checkbox(
+                  value: controller.selectedAdmissions.contains(item.id),
+                  side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                  onChanged: (bool? v) {
+                    if (v != null) controller.toggleAdmissionSelection(item.id!);
+                  },
+                ),
                 Container(
                   width: 45,
                   height: 45,
@@ -542,6 +589,19 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
           ],
         ),
       ),
+    );
+  }
+
+  void _showBulkDeleteDialog(BuildContext ctx) {
+    AppDialog.show(
+      context: ctx,
+      title: AppHelper.translate('delete_selected').toTitleCase(),
+      content: AppHelper.translate('delete_selected_confirmation', args: [controller.selectedAdmissions.length.toString()]).toSentenceCase(),
+      confirmText: AppHelper.translate('delete').toTitleCase(),
+      cancelText: AppHelper.translate('cancel').toTitleCase(),
+      onConfirm: () async {
+        await controller.bulkDeleteSelected(ctx);
+      },
     );
   }
 }

@@ -14,7 +14,6 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
-import 'package:easy_localization/easy_localization.dart';
 import '../components/admin_picker_dialog.dart';
 import '../controllers/department_form_controller.dart';
 

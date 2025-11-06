@@ -183,6 +183,25 @@ class _ClassroomFormScreenState extends State<ClassroomFormScreen> {
                     ),
                     StaggeredGridTile.fit(
                       crossAxisCellCount: 1,
+                      child: DropdownSearchFieldWidget<StudyYearModel>(
+                        labelText: '${AppHelper.translate('study_year').toTitleCase()}*',
+                        hintText: AppHelper.translate('select_study_year').toSentenceCase(),
+                        selectedValue: controller.selectedStudyYear.value,
+                        asyncItems: (filter) async => controller.fetchStudyYears(),
+                        itemAsString: (StudyYearModel item) => item.name,
+                        dropdownBuilder: (context, selectedItem) => Text(
+                          controller.selectedStudyYear.value?.name ?? AppHelper.translate('select_study_year').toSentenceCase(),
+                          style: AppDecoration.inputTextStyle(context),
+                        ),
+                        onChanged: (item) {
+                          controller.selectedStudyYear.value = item;
+                          controller.selectedSection.value = null;
+                        },
+                        compareFn: (i, s) => i.id == s.id,
+                      ),
+                    ),
+                    StaggeredGridTile.fit(
+                      crossAxisCellCount: 1,
                       child: DropdownSearchFieldWidget<SectionModel>(
                         labelText: '${AppHelper.translate('section').toTitleCase()}*',
                         hintText: AppHelper.translate('select_section').toSentenceCase(),
@@ -200,24 +219,7 @@ class _ClassroomFormScreenState extends State<ClassroomFormScreen> {
                         compareFn: (i, s) => i.id == s.id,
                       ),
                     ),
-                    StaggeredGridTile.fit(
-                      crossAxisCellCount: 1,
-                      child: DropdownSearchFieldWidget<StudyYearModel>(
-                        labelText: '${AppHelper.translate('study_year').toTitleCase()}*',
-                        hintText: AppHelper.translate('select_study_year').toSentenceCase(),
-                        selectedValue: controller.selectedStudyYear.value,
-                        asyncItems: (filter) async => controller.fetchStudyYears(),
-                        itemAsString: (StudyYearModel item) => item.name,
-                        dropdownBuilder: (context, selectedItem) => Text(
-                          controller.selectedStudyYear.value?.name ?? AppHelper.translate('select_study_year').toSentenceCase(),
-                          style: AppDecoration.inputTextStyle(context),
-                        ),
-                        onChanged: (item) {
-                          controller.selectedStudyYear.value = item;
-                        },
-                        compareFn: (i, s) => i.id == s.id,
-                      ),
-                    ),
+
                     StaggeredGridTile.fit(
                       crossAxisCellCount: 2,
                       child: Padding(

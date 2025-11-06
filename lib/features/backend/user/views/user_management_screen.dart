@@ -268,6 +268,28 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           backgroundColor: Colors.blueAccent,
           hoverColor: Colors.blueAccent.withOpacity(0.8),
         ),
+
+        Obx(
+          () => controller.selectedUsers.isNotEmpty
+              ? DynamicButton(
+                  isLoading: controller.isBulkDeleting.value,
+                  onTap: () => _showBulkDeleteDialog(),
+                  builder: (isHovered) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Remix.delete_bin_4_line, color: Colors.white),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${controller.selectedUsers.length} ${AppHelper.translate('selected').toTitleCase()}',
+                        style: body?.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                  backgroundColor: Colors.redAccent,
+                  hoverColor: Colors.redAccent.withOpacity(0.8),
+                )
+              : const SizedBox.shrink(),
+        ),
       ],
     );
   }
@@ -278,6 +300,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
       children: controller.items.asMap().entries.map((entry) {
         final index = entry.key;
         final user = entry.value;
+        final isSelected = controller.selectedUsers.contains(user.id);
+        final canSelect = controller.selectedUsers.length < controller.maxSelection || isSelected;
         return Container(
           key: ValueKey(user.id),
           margin: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: kSpacing / 2),
@@ -291,6 +315,11 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              Checkbox(
+                value: isSelected,
+                onChanged: canSelect ? (v) => controller.toggleSelection(user.id!) : null,
+                side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+              ),
               ImageWidget(
                 imageUrl: user.image ?? '',
                 width: 45,
@@ -445,6 +474,19 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  void _showBulkDeleteDialog() {
+    AppDialog.show(
+      context: context,
+      title: AppHelper.translate('delete_selected').toTitleCase(),
+      content: AppHelper.translate('bulk_delete_confirmation', args: [controller.selectedUsers.length.toString()]).toSentenceCase(),
+      confirmText: AppHelper.translate('delete').toTitleCase(),
+      cancelText: AppHelper.translate('cancel').toTitleCase(),
+      onConfirm: () async {
+        await controller.bulkDeleteSelected(context);
+      },
     );
   }
 }

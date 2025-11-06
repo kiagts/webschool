@@ -590,11 +590,9 @@ class _UserFormScreenState extends State<UserFormScreen> {
               if (isPrimary) {
                 controller.selectedFaculty.value = item;
                 controller.resetDownstreamSelectionsPrimary(facultyChanged: true);
-                controller.departments.assignAll(await controller.fetchDepartments(isPrimary: isPrimary));
               } else {
                 controller.selectedFacultySecondary.value = item;
                 controller.resetDownstreamSelectionsSecondary(facultyChanged: true);
-                controller.departmentsSecondary.assignAll(await controller.fetchDepartments(isPrimary: isPrimary));
               }
             },
             compareFn: (i, s) => i.id == s.id,
@@ -614,11 +612,9 @@ class _UserFormScreenState extends State<UserFormScreen> {
               if (isPrimary) {
                 controller.selectedDepartment.value = item;
                 controller.resetDownstreamSelectionsPrimary(departmentChanged: true);
-                controller.trackMajors.assignAll(await controller.fetchTrackMajors(isPrimary: isPrimary));
               } else {
                 controller.selectedDepartmentSecondary.value = item;
                 controller.resetDownstreamSelectionsSecondary(departmentChanged: true);
-                controller.trackMajorsSecondary.assignAll(await controller.fetchTrackMajors(isPrimary: isPrimary));
               }
             },
             compareFn: (i, s) => i.id == s.id,
@@ -639,11 +635,9 @@ class _UserFormScreenState extends State<UserFormScreen> {
             if (isPrimary) {
               controller.selectedTrackMajor.value = item;
               controller.resetDownstreamSelectionsPrimary(trackMajorChanged: true);
-              controller.sections.assignAll(await controller.fetchSections(isPrimary: isPrimary));
             } else {
               controller.selectedTrackMajorSecondary.value = item;
               controller.resetDownstreamSelectionsSecondary(trackMajorChanged: true);
-              controller.sectionsSecondary.assignAll(await controller.fetchSections(isPrimary: isPrimary));
             }
           },
           compareFn: (i, s) => i.id == s.id,
@@ -662,11 +656,9 @@ class _UserFormScreenState extends State<UserFormScreen> {
             if (isPrimary) {
               controller.selectedStudyYear.value = item;
               controller.resetDownstreamSelectionsPrimary(studyYearChanged: true);
-              controller.sections.assignAll(await controller.fetchSections(isPrimary: isPrimary));
             } else {
               controller.selectedStudyYearSecondary.value = item;
               controller.resetDownstreamSelectionsSecondary(studyYearChanged: true);
-              controller.sectionsSecondary.assignAll(await controller.fetchSections(isPrimary: isPrimary));
             }
           },
           compareFn: (i, s) => i.id == s.id,
@@ -686,11 +678,9 @@ class _UserFormScreenState extends State<UserFormScreen> {
             if (isPrimary) {
               controller.selectedSection.value = item;
               controller.resetDownstreamSelectionsPrimary(sectionChanged: true);
-              controller.classrooms.assignAll(await controller.fetchClassrooms(isPrimary: isPrimary));
             } else {
               controller.selectedSectionSecondary.value = item;
               controller.resetDownstreamSelectionsSecondary(sectionChanged: true);
-              controller.classroomsSecondary.assignAll(await controller.fetchClassrooms(isPrimary: isPrimary));
             }
           },
           compareFn: (i, s) => i.id == s.id,

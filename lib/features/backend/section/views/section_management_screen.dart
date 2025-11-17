@@ -312,11 +312,8 @@ class _SectionManagementScreenState extends State<SectionManagementScreen> {
                         onConfirm: () async {
                           bool success = await controller.deleteData(data: section, context: context);
                           if (success) {
-                            AppSnackbar.success(context, AppHelper.translate('section_deleted').toSentenceCase());
                             await controller.refreshData();
-                          } else {
-                            AppSnackbar.error(context, AppHelper.translate('error_deleting_section').toSentenceCase());
-                          }
+                          } else {}
                         },
                       );
                     }

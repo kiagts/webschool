@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:photo_viewer/photo_viewer.dart';
+import 'package:skulhub/shared_components/backend/widget/photo_viewer.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/youtube_video_player.dart';

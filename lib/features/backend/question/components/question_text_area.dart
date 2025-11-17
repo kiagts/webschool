@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:photo_viewer/photo_viewer.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
@@ -12,6 +11,7 @@ import 'package:skulhub/shared_components/backend/widget/audio_player_widget.dar
 import 'package:skulhub/shared_components/backend/widget/custom_content_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/html_text_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/photo_viewer.dart';
 import 'package:skulhub/shared_components/backend/widget/youtube_video_player.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';

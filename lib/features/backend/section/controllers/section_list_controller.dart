@@ -147,29 +147,29 @@ class SectionListController extends GetxController {
   }
 
   Future<bool> deleteData({required SectionModel data, required BuildContext context}) async {
-    // Check for dependent classrooms
-    QuerySnapshot classroomSnapshot = await dbRefs.classroomRef.where('section_id', isEqualTo: data.id).get();
-    if (classroomSnapshot.size > 0) {
-      if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate('section_has_classrooms').toSentenceCase());
-      }
-      return false;
-    }
-
     // Check for dependent study years
-    QuerySnapshot studyYearSnapshot = await dbRefs.studyYearRef.where('section_id', isEqualTo: data.id).get();
-    if (studyYearSnapshot.size > 0) {
-      if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate('section_has_study_years').toSentenceCase());
-      }
-      return false;
-    }
+    // QuerySnapshot studyYearSnapshot = await dbRefs.studyYearRef.where('section_id', isEqualTo: data.id).get();
+    // if (studyYearSnapshot.size > 0) {
+    //   if (context.mounted) {
+    //     AppSnackbar.error(context, AppHelper.translate('section_has_study_years').toSentenceCase());
+    //   }
+    //   return false;
+    // }
 
     try {
+      // Check for dependent classrooms
+      QuerySnapshot classroomSnapshot = await dbRefs.classroomRef.where('section_id', isEqualTo: data.id).get();
+
+      if (classroomSnapshot.size > 0) {
+        if (context.mounted) {
+          AppSnackbar.error(context, AppHelper.translate('section_has_classrooms').toSentenceCase());
+        }
+        return false;
+      }
       await dbRefs.sectionRef.doc(data.id).delete();
+      AppSnackbar.success(context, AppHelper.translate('section_deleted').toSentenceCase());
       return true;
     } catch (e) {
-      debugPrint('Error deleting section: $e');
       if (context.mounted) {
         AppSnackbar.error(context, AppHelper.translate('error_deleting_section').toSentenceCase());
       }

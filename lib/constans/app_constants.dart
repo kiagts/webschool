@@ -17,5 +17,5 @@ const kNotifColor = Color.fromRGBO(74, 177, 120, 1);
 const encryptionKey = 'w9up080f3abzhscgz90m81scgttvrrzd';
 const youtubeApiKey = 'AIzaSyBllrWSJOGywxQRg0-Lawd_1JE85U3nL7c';
 const domainSchemaUrl = 'https://sc.mediasekolah.id';
-const defaultSchoolId = 'MmGqTMRWuXNY9qIATgEU';
+const defaultSchoolId = 'qmYmILDHdi0wU8OS8eqj';
 const classImageDefault = 'https://firebasestorage.googleapis.com/v0/b/livequizy.appspot.com/o/classroom_default.png?alt=media&token=261dedde-875a-4a3f-940f-e230ed706a38';

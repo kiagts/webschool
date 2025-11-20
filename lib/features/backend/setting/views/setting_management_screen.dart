@@ -3,9 +3,8 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/features/backend/question/views/question_list_screen.dart';
+import 'package:skulhub/features/backend/payment_setting/views/payment_gateway_setting_screen.dart';
 import 'package:skulhub/features/backend/setting/views/general_setting_screen.dart';
-import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -25,14 +24,14 @@ class _SettingManagementScreenState extends State<SettingManagementScreen> with 
   final List<String> _tabKeys = [
     'general_setting',
     // 'api_setting',
-    // 'payment_setting',
+    'payment_setting',
   ];
   final RxInt _activeTabIndex = 0.obs; // GetX reactive variable for active tab
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 1, vsync: this);
+    _tabController = TabController(length: _tabKeys.length, vsync: this);
     _tabController.addListener(_handleTabChange);
   }
 
@@ -132,7 +131,7 @@ class _SettingManagementScreenState extends State<SettingManagementScreen> with 
                         Icon(
                           {
                             'general_setting': EvaIcons.settingsOutline,
-                            'api_setting': EvaIcons.code,
+                            //'api_setting': EvaIcons.code,
                             'payment_setting': EvaIcons.creditCardOutline,
                           }[key]!,
                           size: 18,
@@ -153,6 +152,7 @@ class _SettingManagementScreenState extends State<SettingManagementScreen> with 
             controller: _tabController,
             children: [
               GeneralSettingScreen(),
+              PaymentGatewaySettingScreen(),
               // QuestionListScreen(),
               // PaymentSettingScreen(),
             ],
@@ -190,7 +190,7 @@ class _SettingManagementScreenState extends State<SettingManagementScreen> with 
                           final label = AppHelper.translate(key).toTitleCase();
                           final icon = {
                             'general_setting': EvaIcons.settingsOutline,
-                            'api_setting': EvaIcons.code,
+                            //'api_setting': EvaIcons.code,
                             'payment_setting': EvaIcons.creditCardOutline,
                           }[key]!;
                           final isSelected = _activeTabIndex.value == index;
@@ -244,6 +244,7 @@ class _SettingManagementScreenState extends State<SettingManagementScreen> with 
                       controller: _tabController,
                       children: [
                         GeneralSettingScreen(),
+                        PaymentGatewaySettingScreen(),
                         // QuestionListScreen(),
                         // PaymentSettingScreen(),
                       ],

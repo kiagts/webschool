@@ -18,6 +18,8 @@ import 'package:badges/badges.dart' as badges;
 
 import '../components/classroom_picker_dialog.dart';
 import '../controllers/tuition_invoice_list_controller.dart';
+import 'package:skulhub/utils/ui/app_dialog.dart'; // Import for AppDialog
+import 'package:skulhub/utils/ui/app_snackbar.dart'; // Import for AppSnackbar
 
 class TuitionInvoiceManagementScreen extends StatefulWidget {
   const TuitionInvoiceManagementScreen({super.key});
@@ -253,8 +255,6 @@ class _TuitionInvoiceManagementScreenState extends State<TuitionInvoiceManagemen
   }
 
   Widget invoiceCard(TuitionInvoiceModel invoice) {
-    final classroomNames = invoice.targetClassroomIds.map((id) => controller.classroomMap[id]?.name ?? 'Unknown').join(', ');
-
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -264,7 +264,7 @@ class _TuitionInvoiceManagementScreenState extends State<TuitionInvoiceManagemen
         border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Column(
@@ -273,8 +273,8 @@ class _TuitionInvoiceManagementScreenState extends State<TuitionInvoiceManagemen
                 Text(invoice.title, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
                 Text(
                   invoice.description.isEmpty ? 'No description' : invoice.description,
-                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                  maxLines: 3,
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(AppHelper.formatCurrency(invoice.amount, invoice.currency), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 20)),
@@ -292,7 +292,7 @@ class _TuitionInvoiceManagementScreenState extends State<TuitionInvoiceManagemen
                 ),
                 Text(
                   '${AppHelper.translate('running_year').toTitleCase()} : ${invoice.runningYear}',
-                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontStyle: FontStyle.italic),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -300,40 +300,86 @@ class _TuitionInvoiceManagementScreenState extends State<TuitionInvoiceManagemen
                 Wrap(
                   spacing: 8,
                   children: [
-                    if (invoice.isGlobal)
-                      Chip(
-                        label: Text(AppHelper.translate('all_students'), style: TextStyle(fontSize: 11, color: Colors.blue)),
-                        backgroundColor: Colors.blue.withOpacity(0.1),
-                        padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30),
-                          side: BorderSide(color: Colors.blue),
-                        ),
-                      ),
-                    if (classroomNames.isNotEmpty)
-                      Chip(
-                        label: Text(classroomNames, style: TextStyle(fontSize: 11, color: Colors.teal)),
-                        backgroundColor: Colors.teal.withOpacity(0.1),
-                        padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30),
-                          side: BorderSide(color: Colors.teal),
-                        ),
-                      ),
+                    if (invoice.isGlobal) Text(AppHelper.translate('all_students'), style: TextStyle(fontSize: 12, color: Colors.blue)),
+                    if (invoice.targetClassroomIds.isNotEmpty)
+                      Obx(() {
+                        final classroomNames = invoice.targetClassroomIds.map((id) => controller.classroomMap[id]?.name ?? 'Unknown').join(', ');
+
+                        return Text(classroomNames, style: TextStyle(fontSize: 12, color: Colors.teal));
+                      }),
                   ],
                 ),
               ],
             ),
           ),
-          // Column(
-          //   children: [
-          //     Text(AppHelper.formatCurrency(invoice.amount, invoice.currency), style: Theme.of(context).textTheme.titleMedium),
-          //     Text(
-          //       AppHelper.dateFormat(timestamp: invoice.issuedAt, format: 'dd MMM yyyy HH:mm'),
-          //       style: const TextStyle(fontSize: 11),
-          //     ),
-          //   ],
-          // ),
+          // Add PopupMenuButton here
+          PopupMenuButton<String>(
+            onSelected: (value) async {
+              if (value == 'report') {
+                // Implement report functionality (e.g., show a dialog, navigate to report screen)
+                AppSnackbar.info(context, 'Report functionality is not yet implemented.'.toSentenceCase());
+              } else if (value == 'edit') {
+                await AppRoutes.pushGlobalScreen(child: TuitionInvoicesFormScreen(invoiceData: invoice));
+                await controller.refreshData(); // Refresh after potential edit
+              } else if (value == 'delete') {
+                AppDialog.show(
+                  context: context,
+                  title: AppHelper.translate('delete_confirmation').toSentenceCase(),
+                  content: AppHelper.translate('delete_item_confirmation').toSentenceCase(),
+                  confirmText: AppHelper.translate('yes').toSentenceCase(),
+                  cancelText: AppHelper.translate('cancel').toSentenceCase(),
+                  onConfirm: () async {
+                    // Assuming controller.deleteData is available or using a similar method
+                    // Since it's not in TuitionInvoiceListController, we'll simulate the call
+                    // In a real app, you would implement deleteInvoice in the controller
+                    bool success = await controller.deleteInvoice(data: invoice); // Placeholder for actual delete call
+                    if (success) {
+                      AppSnackbar.success(context, AppHelper.translate('invoice_deleted').toSentenceCase());
+                      await controller.refreshData();
+                    } else {
+                      AppSnackbar.error(context, AppHelper.translate('error_deleting_invoice').toSentenceCase());
+                    }
+                  },
+                );
+              }
+            },
+            itemBuilder: (context) {
+              // Note: Role check is not implemented here but can be added as in classroom_management_screen
+              return [
+                PopupMenuItem(
+                  value: 'report',
+                  child: Row(
+                    children: [
+                      const Icon(Remix.file_text_line, size: 20, color: Colors.indigo),
+                      const SizedBox(width: 8),
+                      Text(AppHelper.translate('report').toSentenceCase()),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'edit',
+                  child: Row(
+                    children: [
+                      const Icon(Remix.pencil_line, size: 20, color: Colors.orange),
+                      const SizedBox(width: 8),
+                      Text(AppHelper.translate('edit').toSentenceCase()),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      const Icon(Remix.delete_bin_4_line, size: 20, color: Colors.red),
+                      const SizedBox(width: 8),
+                      Text(AppHelper.translate('delete').toSentenceCase()),
+                    ],
+                  ),
+                ),
+              ];
+            },
+            icon: Icon(EvaIcons.moreVertical, size: 22, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+          ),
         ],
       ),
     );

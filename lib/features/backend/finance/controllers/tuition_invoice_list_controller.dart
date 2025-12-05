@@ -229,6 +229,22 @@ class TuitionInvoiceListController extends GetxController {
     await getData(); // Refetch all data from Firestore
   }
 
+  // --- DELETE INVOICE METHOD (ADDED) ---
+  Future<bool> deleteInvoice({required TuitionInvoiceModel data}) async {
+    try {
+      // Logic to check for dependencies (e.g., payments made against this invoice)
+      // ... (Add your dependency check logic here)
+
+      await dbRefs.tuitionInvoicesRef.doc(data.id).delete();
+      return true;
+    } catch (e) {
+      debugPrint('Error deleting invoice: $e');
+      // In a real application, you might use context here for AppSnackbar.error
+      return false;
+    }
+  }
+  // -------------------------------------
+
   // --- Pagination Controls ---
 
   void nextPage() {

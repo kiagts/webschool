@@ -7,6 +7,7 @@ import 'package:skulhub/features/backend/content_management/views/content_manage
 import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/features/backend/event/views/event_screen.dart';
+import 'package:skulhub/features/backend/finance/views/finance_management_screen.dart';
 import 'package:skulhub/features/backend/finance/views/payment_screen.dart';
 import 'package:skulhub/features/backend/finance/views/stripe_payment_success_screen.dart';
 import 'package:skulhub/features/backend/finance/views/xendit_payment_success_screen.dart';
@@ -202,6 +203,14 @@ class AppRoutes {
             path: AppUrl.academyManagement,
             pageBuilder: (context, state) => buildPageWithTransition(
               const AcademyManagementScreen(),
+              state,
+            ),
+          ),
+
+          GoRoute(
+            path: AppUrl.financeManagement,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const FinanceManagementScreen(),
               state,
             ),
           ),

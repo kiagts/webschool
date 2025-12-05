@@ -19,4 +19,5 @@ class AppUrl {
   static const setting = '/setting';
   static const frontedSetting = '/fronted-setting';
   static const contentManagement = '/content-management';
+  static const financeManagement = '/finance-management';
 }

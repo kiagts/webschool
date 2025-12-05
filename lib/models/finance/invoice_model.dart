@@ -1,24 +1,14 @@
 // models/finance/tuition_invoice_model.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-// --- Enums ---
-
-// We keep this enum for clarity on the Admin side, but the database query will ignore it.
+/// --- Enums ---
 enum InvoiceTargetType {
   allStudents,
   byClassroom,
   byStudent,
 }
 
-/// Defines the payment status of the entire invoice.
-enum InvoiceStatus {
-  unpaid,
-  partial, // Useful for installments or over/under payment checks
-  paid,
-  cancelled,
-}
-
-// --- The Model ---
+// NOTE: InvoiceStatus enum has been removed.
 
 class TuitionInvoiceModel {
   final String id;
@@ -27,31 +17,25 @@ class TuitionInvoiceModel {
 
   final String title;
   final String description;
-  final double originalAmount;
+  final double amount; // RENAMED from originalAmount
   final String currency;
 
-  // 🌟 QUERY-OPTIMIZED FIELDS 🌟
-  // 1. Array containing the ID of *every student* this invoice applies to.
-  // This enables efficient querying using db.where('target_student_ids', 'arrayContains', studentId).
+  // Academic year this invoice belongs to (e.g. "2024-2025")
+  final String runningYear;
+
+  // Query-optimized fields
   final List<String> targetStudentIds;
-
-  // 2. An array of classroom IDs (for admin filtering and reference only).
   final List<String> targetClassroomIds;
-
-  // 3. Simple boolean flag for global fees (useful for initial filtering on Admin side)
   final bool isGlobal;
-
-  // 4. Reference for clarity (optional, can be inferred from other fields)
   final InvoiceTargetType targetType;
 
   final Timestamp issuedAt;
   final Timestamp? dueDate;
 
-  // Payment Tracking Fields
-  final InvoiceStatus status;
-  final double amountPaid;
-  final String? transactionId;
-  final Timestamp? paidAt;
+  // Document Status
+  final bool isPublished;
+
+  // Payment tracking fields (All explicit payment status fields like status, transactionId, paidAt, and amountPaid have been removed)
   final Timestamp updatedAt;
 
   TuitionInvoiceModel({
@@ -60,34 +44,31 @@ class TuitionInvoiceModel {
     this.createdBy,
     required this.title,
     this.description = '',
-    required this.originalAmount,
+    required this.amount, // RENAMED argument
     this.currency = 'IDR',
-    // Query fields
+    this.runningYear = '2024-2025',
     required this.targetStudentIds,
     this.targetClassroomIds = const [],
     this.isGlobal = false,
     required this.targetType,
-    // Date/Status fields
     required this.issuedAt,
     this.dueDate,
-    this.status = InvoiceStatus.unpaid,
-    this.amountPaid = 0.0,
-    this.transactionId,
-    this.paidAt,
+    this.isPublished = false, // Default to unpublished (draft)
+    // REMOVED: this.amountPaid
     required this.updatedAt,
   });
 
-  // Factory from Firestore
+  // ---------- Factory from Firestore ----------
   factory TuitionInvoiceModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
 
-    // Helper to safely parse Lists and Enums
     List<String> parseStringList(dynamic value) => List<String>.from(value ?? []);
+
     InvoiceTargetType parseTargetType(String? value) {
       try {
         return InvoiceTargetType.values.byName(value ?? 'byStudent');
       } catch (_) {
-        return InvoiceTargetType.byStudent; // Default fallback
+        return InvoiceTargetType.byStudent;
       }
     }
 
@@ -97,10 +78,12 @@ class TuitionInvoiceModel {
       createdBy: data['created_by'] as String?,
       title: data['title'] as String,
       description: data['description'] as String? ?? '',
-      originalAmount: (data['original_amount'] as num).toDouble(),
+      amount: (data['amount'] as num).toDouble(), // UPDATED: Reads 'amount' from Firestore
       currency: data['currency'] as String? ?? 'IDR',
 
-      // 🌟 QUERY FIELDS PARSING 🌟
+      runningYear: data['running_year'] as String? ?? '2024-2025',
+
+      // Query fields
       targetStudentIds: parseStringList(data['target_student_ids']),
       targetClassroomIds: parseStringList(data['target_classroom_ids']),
       isGlobal: data['is_global'] as bool? ?? false,
@@ -109,16 +92,15 @@ class TuitionInvoiceModel {
       issuedAt: data['issued_at'] as Timestamp,
       dueDate: data['due_date'] as Timestamp?,
 
-      // Tracking
-      status: InvoiceStatus.values.byName(data['status'] as String? ?? 'unpaid'),
-      amountPaid: (data['amount_paid'] as num?)?.toDouble() ?? 0.0,
-      transactionId: data['transaction_id'] as String?,
-      paidAt: data['paid_at'] as Timestamp?,
+      // Document Status
+      isPublished: data['is_published'] as bool? ?? false,
+
+      // REMOVED: amountPaid parsing
       updatedAt: data['updated_at'] as Timestamp,
     );
   }
 
-  // To Firestore
+  // ---------- To Firestore ----------
   Map<String, dynamic> toFirestore() {
     return {
       'id': id,
@@ -126,10 +108,12 @@ class TuitionInvoiceModel {
       'created_by': createdBy,
       'title': title,
       'description': description,
-      'original_amount': originalAmount,
+      'amount': amount, // UPDATED: Writes to 'amount' field
       'currency': currency,
 
-      // 🌟 QUERY FIELDS STORAGE 🌟
+      'running_year': runningYear,
+
+      // Query fields
       'target_student_ids': targetStudentIds,
       'target_classroom_ids': targetClassroomIds,
       'is_global': isGlobal,
@@ -137,10 +121,11 @@ class TuitionInvoiceModel {
 
       'issued_at': issuedAt,
       'due_date': dueDate,
-      'status': status.name,
-      'amount_paid': amountPaid,
-      'transaction_id': transactionId,
-      'paid_at': paidAt,
+
+      // Document Status
+      'is_published': isPublished,
+
+      // REMOVED: amount_paid storage
       'updated_at': FieldValue.serverTimestamp(),
     };
   }

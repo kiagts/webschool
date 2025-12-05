@@ -8,7 +8,6 @@ import 'package:skulhub/controller/global_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/learning_center/controllers/learning_center_controller.dart';
 import 'package:skulhub/models/user/user_model.dart';
-import 'package:skulhub/shared_components/upgrade_premium_card.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'sidebar_header.dart';
@@ -81,6 +80,12 @@ class Sidebar extends StatelessWidget {
         icon: EvaIcons.layersOutline,
         label: "content_management",
         route: AppUrl.contentManagement,
+      ),
+      _NavItemData(
+        activeIcon: EvaIcons.creditCard,
+        icon: EvaIcons.creditCardOutline,
+        label: "finance_management",
+        route: AppUrl.financeManagement,
       ),
       _NavItemData(
         activeIcon: EvaIcons.browser,

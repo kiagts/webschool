@@ -59,7 +59,7 @@ class UserService {
 
     Query query = dbRefs.studentAdmissionRef;
     query = query.where('running_year', isEqualTo: setting.schoolSetting.value?.runningYear ?? fiEqualSafety);
-    query = query.where('classroom_id', isEqualTo: classId);
+    if (classId != '') query = query.where('classroom_id', isEqualTo: classId);
     QuerySnapshot querySnapshot = await query.get();
 
     List studentListId = [];

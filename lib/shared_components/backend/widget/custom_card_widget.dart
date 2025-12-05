@@ -14,7 +14,7 @@ class CustomCardWidget extends StatelessWidget {
     this.color,
     this.padding = 15, // Default padding yang lebih modern
     this.margin = 0, // Default margin untuk jarak antar elemen
-    this.borderRadius = 5, // Radius lebih besar untuk tampilan modern
+    this.borderRadius = 10, // Radius lebih besar untuk tampilan modern
     this.borderColor, // Opsional untuk custom shadow
     required this.child,
   });

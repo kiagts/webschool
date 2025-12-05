@@ -860,14 +860,21 @@ Return a JSON object with a "count" field (integer, the number of slides) and a 
   }
 
   Future<void> regenerateSlideImage(int index, String query, BuildContext context) async {
+    print(index);
+    print(index >= slides.length);
     if (index < 0 || index >= slides.length) return;
 
     regeneratingSlideIndex.value = index;
     isGenerating.value = true;
     try {
       final slide = slides[index];
-      final String uniqueImageQuery = '$query slide${index}_${DateTime.now().millisecondsSinceEpoch}';
+      final String uniqueImageQuery = query;
+
+      print(query);
+
       List<String>? imageUrls = await _fetchPexelsImages(uniqueImageQuery, page: 1);
+
+      print(imageUrls);
 
       final existingImages = slides.asMap().entries.where((entry) => entry.key != index && entry.value.image != null).map((entry) => entry.value.image).toList();
       int page = 2;

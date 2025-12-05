@@ -148,8 +148,18 @@ class SlideDeckPreviewComponent extends StatelessWidget {
   }
 
   void _addImage(int index, BuildContext context) {
-    final slide = controller.slides[index];
-    controller.regenerateSlideImage(index, slide.imageQuery ?? slide.title, context);
+    showDialog(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return ReplaceImageDialog(
+          controller: controller,
+          slideIndex: index,
+        );
+      },
+    );
+    // final slide = controller.slides[index];
+    // print('add image');
+    // controller.regenerateSlideImage(index, slide.imageQuery ?? slide.title, context);
   }
 
   void _deleteImage(int index) {

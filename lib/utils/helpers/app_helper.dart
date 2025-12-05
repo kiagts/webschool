@@ -395,4 +395,53 @@ class AppHelper {
     final hash = id.hashCode.abs();
     return colors[hash % colors.length];
   }
+
+  static String formatCurrency(double amount, String currencyCode) {
+    final format = NumberFormat.currency(
+      locale: 'id_ID', // Indonesian locale for dot as thousand separator
+      symbol: _getCurrencySymbol(currencyCode),
+      decimalDigits: _getDecimalDigits(currencyCode),
+    );
+
+    return format.format(amount);
+  }
+
+  // Optional: Custom symbol per currency
+  static String _getCurrencySymbol(String code) {
+    switch (code.toUpperCase()) {
+      case 'IDR':
+        return 'Rp ';
+      case 'USD':
+        return '\$';
+      case 'EUR':
+        return '€';
+      case 'GBP':
+        return '£';
+      case 'SGD':
+        return 'S\$';
+      default:
+        return '$code ';
+    }
+  }
+
+  // Some currencies don't use decimals (e.g., IDR in daily use)
+  static int _getDecimalDigits(String code) {
+    final noDecimal = ['IDR', 'JPY', 'KRW', 'VND'];
+    return noDecimal.contains(code.toUpperCase()) ? 0 : 2;
+  }
+
+  // Bonus: Short format for small spaces (e.g., 2.5jt)
+  static String formatCurrencyShort(double amount, String currencyCode) {
+    if (amount.abs() < 1000) {
+      return formatCurrency(amount, currencyCode);
+    }
+
+    final formatter = NumberFormat.compactCurrency(
+      locale: 'id_ID',
+      symbol: _getCurrencySymbol(currencyCode),
+      decimalDigits: 1,
+    );
+
+    return formatter.format(amount);
+  }
 }

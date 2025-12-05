@@ -1,8 +1,6 @@
 // controllers/payment_gateway_setting_controller.dart
-import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/models/finance/payment_gateway_setting_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
@@ -13,10 +11,8 @@ class PaymentGatewaySettingController extends GetxController {
   final BuildContext context;
   PaymentGatewaySettingController({required this.context});
 
-  final formKey = GlobalKey<FormBuilderState>();
   final isLoading = true.obs;
   final isSaving = false.obs;
-  final firstLoading = true.obs;
 
   // PayPal
   final paypalEnabled = false.obs;
@@ -39,6 +35,7 @@ class PaymentGatewaySettingController extends GetxController {
   // Bank Transfer
   final bankTransferEnabled = false.obs;
   final bankAccounts = <BankAccountConfig>[].obs;
+  final bankControllers = <int, Map<String, TextEditingController>>{}.obs;
 
   // Offline
   final offlineEnabled = false.obs;
@@ -46,76 +43,135 @@ class PaymentGatewaySettingController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   late final DocumentReference settingsRef;
 
-  StreamSubscription? _subscription;
-
   @override
   void onInit() {
     super.onInit();
     settingsRef = dbRefs.settingRef.collection('settings').doc('payment_gateways');
-    _fetchSettings();
+    fetchSettings();
   }
 
-  void _fetchSettings() {
-    _subscription?.cancel();
-    _subscription = settingsRef.snapshots().listen(
-      (snapshot) {
-        final model = snapshot.exists ? PaymentGatewaySettingsModel.fromFirestore(snapshot) : PaymentGatewaySettingsModel();
+  Future<void> fetchSettings() async {
+    try {
+      isLoading.value = true;
+      final doc = await settingsRef.get();
+      final model = doc.exists ? PaymentGatewaySettingsModel.fromFirestore(doc) : PaymentGatewaySettingsModel();
 
-        // PayPal
-        paypalEnabled.value = model.paypalEnabled;
-        paypalSandbox.value = model.paypalSandbox;
-        paypalClientIdController.text = model.paypalClientId;
-        paypalSecretController.text = model.paypalSecret;
+      paypalEnabled.value = model.paypalEnabled;
+      paypalSandbox.value = model.paypalSandbox;
+      paypalClientIdController.text = model.paypalClientId;
+      paypalSecretController.text = model.paypalSecret;
 
-        // Stripe
-        stripeEnabled.value = model.stripeEnabled;
-        stripeTestMode.value = model.stripeTestMode;
-        stripePublishableKeyController.text = model.stripePublishableKey;
-        stripeSecretKeyController.text = model.stripeSecretKey;
-        stripeWebhookSecretController.text = model.stripeWebhookSecret ?? '';
+      stripeEnabled.value = model.stripeEnabled;
+      stripeTestMode.value = model.stripeTestMode;
+      stripePublishableKeyController.text = model.stripePublishableKey;
+      stripeSecretKeyController.text = model.stripeSecretKey;
+      stripeWebhookSecretController.text = model.stripeWebhookSecret ?? '';
 
-        // Xendit
-        xenditEnabled.value = model.xenditEnabled;
-        xenditTestMode.value = model.xenditTestMode;
-        xenditSecretKeyController.text = model.xenditSecretKey;
+      xenditEnabled.value = model.xenditEnabled;
+      xenditTestMode.value = model.xenditTestMode;
+      xenditSecretKeyController.text = model.xenditSecretKey;
 
-        // Bank & Offline
-        bankTransferEnabled.value = model.bankTransferEnabled;
-        bankAccounts.assignAll(model.bankAccounts);
-        offlineEnabled.value = model.offlineEnabled;
+      bankTransferEnabled.value = model.bankTransferEnabled;
+      bankAccounts.assignAll(model.bankAccounts);
+      _initBankControllers();
 
-        firstLoading.value = false;
-        isLoading.value = false;
-      },
-      onError: (e) {
-        debugPrint('Error loading payment settings: $e');
-        AppSnackbar.error(context, 'Failed to load payment settings');
-        isLoading.value = false;
-      },
-    );
+      offlineEnabled.value = model.offlineEnabled;
+    } catch (e) {
+      AppSnackbar.error(context, 'Failed to load settings');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  void _initBankControllers() {
+    bankControllers.clear();
+    for (int i = 0; i < bankAccounts.length; i++) {
+      final acc = bankAccounts[i];
+      bankControllers[i] = {
+        'code': TextEditingController(text: acc.bankCode),
+        'number': TextEditingController(text: acc.accountNumber),
+        'holder': TextEditingController(text: acc.accountHolderName),
+      };
+    }
+  }
+
+  void addBankAccount() {
+    final index = bankAccounts.length;
+    bankControllers[index] = {
+      'code': TextEditingController(),
+      'number': TextEditingController(),
+      'holder': TextEditingController(),
+    };
+    bankAccounts.add(BankAccountConfig(bankCode: '', accountNumber: '', accountHolderName: ''));
+  }
+
+  void removeBankAccount(int index) {
+    // Dispose old controllers
+    bankControllers[index]?['code']?.dispose();
+    bankControllers[index]?['number']?.dispose();
+    bankControllers[index]?['holder']?.dispose();
+
+    // Remove from lists
+    bankControllers.remove(index);
+    bankAccounts.removeAt(index);
+
+    // Rebuild map with correct indices
+    final newMap = <int, Map<String, TextEditingController>>{};
+    int newIndex = 0;
+    for (final oldIndex in bankControllers.keys.toList()..sort()) {
+      if (oldIndex >= index) {
+        newMap[newIndex++] = bankControllers[oldIndex]!;
+      } else {
+        newMap[oldIndex] = bankControllers[oldIndex]!;
+        newIndex++;
+      }
+    }
+    bankControllers.clear();
+    bankControllers.addAll(newMap);
   }
 
   Future<void> save() async {
-    if (!formKey.currentState!.validate()) return;
     if (isSaving.value) return;
+
+    // Validate bank accounts
+    if (bankTransferEnabled.value) {
+      for (int i = 0; i < bankAccounts.length; i++) {
+        final ctrls = bankControllers[i]!;
+        final code = ctrls['code']!.text.trim();
+        final number = ctrls['number']!.text.trim();
+        final holder = ctrls['holder']!.text.trim();
+
+        if (code.isEmpty || number.isEmpty || holder.isEmpty) {
+          AppSnackbar.error(context, 'Please fill all bank account fields');
+          return;
+        }
+
+        bankAccounts[i] = BankAccountConfig(
+          bankCode: code,
+          accountNumber: number,
+          accountHolderName: holder,
+          isActive: true,
+        );
+      }
+    }
 
     isSaving.value = true;
     try {
       final settings = PaymentGatewaySettingsModel(
         paypalEnabled: paypalEnabled.value,
         paypalSandbox: paypalSandbox.value,
-        paypalClientId: paypalClientIdController.text.trim(),
-        paypalSecret: paypalSecretController.text.trim(),
+        paypalClientId: paypalEnabled.value ? paypalClientIdController.text.trim() : '',
+        paypalSecret: paypalEnabled.value ? paypalSecretController.text.trim() : '',
 
         stripeEnabled: stripeEnabled.value,
         stripeTestMode: stripeTestMode.value,
-        stripePublishableKey: stripePublishableKeyController.text.trim(),
-        stripeSecretKey: stripeSecretKeyController.text.trim(),
-        stripeWebhookSecret: stripeWebhookSecretController.text.trim().isEmpty ? null : stripeWebhookSecretController.text.trim(),
+        stripePublishableKey: stripeEnabled.value ? stripePublishableKeyController.text.trim() : '',
+        stripeSecretKey: stripeEnabled.value ? stripeSecretKeyController.text.trim() : '',
+        stripeWebhookSecret: stripeEnabled.value && stripeWebhookSecretController.text.trim().isNotEmpty ? stripeWebhookSecretController.text.trim() : null,
 
         xenditEnabled: xenditEnabled.value,
         xenditTestMode: xenditTestMode.value,
-        xenditSecretKey: xenditSecretKeyController.text.trim(),
+        xenditSecretKey: xenditEnabled.value ? xenditSecretKeyController.text.trim() : '',
 
         bankTransferEnabled: bankTransferEnabled.value,
         bankAccounts: bankAccounts.toList(),
@@ -126,24 +182,27 @@ class PaymentGatewaySettingController extends GetxController {
       await settingsRef.set(settings.toFirestore(), SetOptions(merge: true));
       AppSnackbar.success(context, AppHelper.translate('settings_saved'));
     } catch (e) {
-      debugPrint('Error saving payment settings: $e');
+      debugPrint('Save error: $e');
       AppSnackbar.error(context, AppHelper.translate('error_saving_settings'));
     } finally {
       isSaving.value = false;
     }
   }
 
-  void addBankAccount() {
-    bankAccounts.add(BankAccountConfig(bankCode: '', accountNumber: '', accountHolderName: ''));
-  }
-
-  void removeBankAccount(int index) {
-    bankAccounts.removeAt(index);
-  }
-
   @override
   void onClose() {
-    _subscription?.cancel();
+    paypalClientIdController.dispose();
+    paypalSecretController.dispose();
+    stripePublishableKeyController.dispose();
+    stripeSecretKeyController.dispose();
+    stripeWebhookSecretController.dispose();
+    xenditSecretKeyController.dispose();
+
+    for (var map in bankControllers.values) {
+      map['code']?.dispose();
+      map['number']?.dispose();
+      map['holder']?.dispose();
+    }
     super.onClose();
   }
 }

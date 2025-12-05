@@ -1,0 +1,277 @@
+// screens/stripe_payment_screen.dart
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_stripe/flutter_stripe.dart';
+import 'package:flutter_stripe_web/flutter_stripe_web.dart';
+import 'package:get/get.dart';
+import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/models/finance/payment_gateway_setting_model.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/shared_components/backend/widget/custom_card_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+
+import '../controllers/payment_controller.dart';
+import 'package:web/web.dart' as web;
+
+class StripePaymentScreen extends StatefulWidget {
+  final PaymentController paymentCtrl;
+
+  const StripePaymentScreen({super.key, required this.paymentCtrl});
+
+  @override
+  State<StripePaymentScreen> createState() => _StripePaymentScreenState();
+}
+
+class _StripePaymentScreenState extends State<StripePaymentScreen> {
+  late final PaymentController controller;
+  final dbRefs = Get.find<FirestoreReferences>();
+  final paymentGateway = Rxn<PaymentGatewaySettingsModel>();
+
+  final isStripeInitialized = RxBool(false);
+
+  final paymentIntentClientSecret = RxString('');
+  final ephemeralKeySecret = RxString('');
+  final customerId = RxString('');
+  bool _isProcessing = false;
+
+  ScrollController scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    controller = widget.paymentCtrl;
+    initPaypal();
+  }
+
+  String getUrlPort() => web.window.location.port;
+
+  String getReturnUrl() => web.window.location.href;
+
+  Future<void> pay() async {
+    await WebStripe.instance.confirmPaymentElement(
+      ConfirmPaymentElementOptions(
+        confirmParams: ConfirmPaymentParams(
+          return_url: getReturnUrl(),
+        ),
+      ),
+    );
+  }
+
+  initPaypal() async {
+    final gatewayDoc = await dbRefs.settingRef.collection('settings').doc('payment_gateways').get();
+    if (!gatewayDoc.exists) return;
+    paymentGateway.value = PaymentGatewaySettingsModel.fromFirestore(gatewayDoc);
+    if ((paymentGateway.value?.stripePublishableKey ?? '').isEmpty) return;
+
+    //Initialize Stripe
+    Stripe.publishableKey = paymentGateway.value!.stripePublishableKey;
+    await Stripe.instance.applySettings();
+
+    isStripeInitialized.value = true;
+
+    createStripeIntense();
+  }
+
+  Future<void> createStripeIntense() async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+
+    final functions = FirebaseFunctions.instanceFor(region: 'asia-southeast2'); // Change to your REGION
+    final result = await functions.httpsCallable('stripePaymentIntentRequest').call({
+      'amount': (controller.amount.value * 100).toInt(), // Convert to cents
+      'email': 'student@example.com', // TODO: Replace with real user email from auth/profile
+      'schoolId': dbRefs.schoolId.value,
+    });
+
+    if (!result.data['success']) {
+      throw Exception(result.data['error'] ?? 'Unknown error');
+    }
+
+    paymentIntentClientSecret.value = result.data['paymentIntent'] as String;
+    ephemeralKeySecret.value = result.data['ephemeralKey'] as String;
+    customerId.value = result.data['customer'] as String;
+
+    //presentPaymentSheet();
+  }
+
+  Future<void> presentPaymentSheet() async {
+    try {
+      // await Stripe.instance.initPaymentSheet(
+      //   paymentSheetParameters: SetupPaymentSheetParameters(
+      //     paymentIntentClientSecret: paymentIntentClientSecret.value,
+      //     customerId: customerId.value,
+      //     customerEphemeralKeySecret: ephemeralKeySecret.value,
+      //     merchantDisplayName: 'SkulHub',
+      //     style: Theme.of(context).brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+      //     allowsDelayedPaymentMethods: true,
+      //     // applePay: const PaymentSheetApplePay(
+      //     //   merchantCountryCode: 'ID', // or 'US'
+      //     // ),
+      //     // googlePay: const PaymentSheetGooglePay(
+      //     //   merchantCountryCode: 'ID',
+      //     //   testEnv: true, // Set false in production
+      //     // ),
+      //   ),
+      // );
+      //
+      // // Present the sheet
+      // await Stripe.instance.presentPaymentSheet();
+
+  
+
+      // SUCCESS
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppHelper.translate('payment_successful')),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      // Navigate using GoRouter only
+      // context.go(
+      //   '/payment-success',
+      //   extra: {
+      //     'invoiceId': controller.invoiceId.value,
+      //     'amount': controller.amount.value,
+      //     'currency': controller.currency.value,
+      //     'gateway': 'stripe',
+      //     'description': controller.description.value,
+      //   },
+      // );
+    } on FirebaseFunctionsException catch (e) {
+      _showError(e.message ?? 'Firebase error');
+    } on StripeException catch (e) {
+      String msg = AppHelper.translate('payment_cancelled');
+      if (e.error.localizedMessage != null) {
+        msg = e.error.localizedMessage!;
+      }
+      _showError(msg);
+    } catch (e) {
+      print(e.toString());
+      _showError(e.toString());
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(
+      () => Scaffold(
+        appBar: AppBar(
+          title: const Text('Kartu Kredit / Debit'),
+          centerTitle: true,
+        ),
+        body: Scrollbar(
+          controller: scrollController,
+          thumbVisibility: true,
+          trackVisibility: true,
+          child: ListView(
+            controller: scrollController,
+            padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
+            children: [
+              // Payment Summary
+              CustomCardWidget(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        AppHelper.translate('payment_details'),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const Divider(height: 32),
+                      _buildRow('Total', controller.formattedAmount, isBold: true),
+                      const SizedBox(height: 8),
+                      _buildRow('Deskripsi', controller.description.value),
+                      if (controller.invoiceId.value != null) _buildRow('Invoice', controller.invoiceId.value!),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 32),
+              // Stripe Branding
+              //Image.asset('assets/images/stripe_powered.png', height: 50), // Recommended: use official "Powered by Stripe"
+              // const SizedBox(height: 16),
+              // Text(
+              //   'Pembayaran aman dengan enkripsi end-to-end',
+              //   style: Theme.of(context).textTheme.bodyMedium,
+              //   textAlign: TextAlign.center,
+              // ),
+              //
+              // SizedBox(height: 30),
+              //
+              // if (isStripeInitialized.value)
+              //   // Pay Button
+              //   Center(
+              //     child: DynamicButton(
+              //       onTap: _isProcessing ? null : createStripeIntense,
+              //       minimumSize: Size(120, 50),
+              //       builder: (isHovered) {
+              //         return Text(
+              //           _isProcessing ? 'Memproses...' : 'Bayar ${controller.formattedAmount}',
+              //           style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w500),
+              //         );
+              //       },
+              //     ),
+              //   ),
+              if (paymentIntentClientSecret.value.isNotEmpty) ...[
+                PaymentElement(
+                  autofocus: true,
+                  enablePostalCode: true,
+
+                  onCardChanged: (_) {},
+                  clientSecret: paymentIntentClientSecret.value,
+                ),
+                Align(
+                  alignment: Alignment.topRight,
+                  child: DynamicButton(
+                    onTap: pay,
+                    minimumSize: Size(120, 50),
+                    builder: (isHovered) {
+                      return Text(
+                        'Bayar ${controller.formattedAmount}',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w500),
+                      );
+                    },
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRow(String label, String value, {bool isBold = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label),
+          Text(
+            value,
+            style: TextStyle(fontWeight: isBold ? FontWeight.bold : null),
+          ),
+        ],
+      ),
+    );
+  }
+}

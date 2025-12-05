@@ -1,19 +1,17 @@
 // screens/payment_gateway_setting_screen.dart
 import 'package:flutter/material.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
-import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_card_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
-import '../controllers/payment_gateway_setting_controller.dart';
+import '../controllers/payment_gateway_setting_controller.dart'; // for kSpacing
 
 class PaymentGatewaySettingScreen extends StatefulWidget {
   const PaymentGatewaySettingScreen({super.key});
@@ -23,7 +21,7 @@ class PaymentGatewaySettingScreen extends StatefulWidget {
 }
 
 class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScreen> {
-  late PaymentGatewaySettingController controller;
+  late final PaymentGatewaySettingController controller;
 
   @override
   void initState() {
@@ -33,185 +31,226 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
 
   @override
   void dispose() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Get.delete<PaymentGatewaySettingController>();
-    });
+    Get.delete<PaymentGatewaySettingController>();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return ResponsiveBuilder(
-      mobileBuilder: (_, __) => mobileView(),
-      desktopBuilder: (_, __) => desktopView(),
+      mobileBuilder: (_, __) => _buildBody(),
+      desktopBuilder: (_, __) => _buildBody(),
     );
   }
 
-  Widget mobileView() => Obx(
-    () => controller.firstLoading.value
-        ? LoadingAnimationWidget()
-        : SingleChildScrollView(
-            padding: EdgeInsets.all(kSpacing),
-            child: form(),
-          ),
-  );
-
-  Widget desktopView() => Obx(() => controller.firstLoading.value ? LoadingAnimationWidget() : SingleChildScrollView(padding: EdgeInsets.all(kSpacing * 2), child: form()));
-
-  Widget form() => Obx(
-    () => FormBuilder(
-      key: controller.formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSectionTitle('PayPal'),
-          _buildGatewayCard(
-            enabled: controller.paypalEnabled,
-            testMode: controller.paypalSandbox,
-            children: [
-              _buildTextField('paypal_client_id', controller.paypalClientIdController, 'Client ID'),
-              _buildTextField('paypal_secret', controller.paypalSecretController, 'Secret', obscure: true),
-            ],
-          ),
-
-          SizedBox(height: 24),
-          _buildSectionTitle('Stripe'),
-          _buildGatewayCard(
-            enabled: controller.stripeEnabled,
-            testMode: controller.stripeTestMode,
-            children: [
-              _buildTextField('stripe_publishable_key', controller.stripePublishableKeyController, 'Publishable Key'),
-              _buildTextField('stripe_secret_key', controller.stripeSecretKeyController, 'Secret Key', obscure: true),
-              _buildTextField('stripe_webhook_secret', controller.stripeWebhookSecretController, 'Webhook Secret (Optional)', obscure: true),
-            ],
-          ),
-
-          SizedBox(height: 24),
-          _buildSectionTitle('Xendit'),
-          _buildGatewayCard(
-            enabled: controller.xenditEnabled,
-            testMode: controller.xenditTestMode,
-            children: [
-              _buildTextField('xendit_secret_key', controller.xenditSecretKeyController, 'Secret Key', obscure: true),
-            ],
-          ),
-
-          SizedBox(height: 24),
-          _buildSectionTitle('Bank Transfer / Virtual Account'),
-          _buildSwitchTile('Bank Transfer Enabled', controller.bankTransferEnabled),
-          if (controller.bankTransferEnabled.value) ...[
-            SizedBox(height: 12),
-            ...controller.bankAccounts.asMap().entries.map((entry) {
-              int idx = entry.key;
-              var account = entry.value;
-              return CustomCardWidget(
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: _buildTextField('bank_code_$idx', TextEditingController(text: account.bankCode), 'Bank Code (BCA, BNI, etc.)')),
-                        SizedBox(width: 8),
-                        IconButton(
-                          onPressed: () => controller.removeBankAccount(idx),
-                          icon: Icon(Remix.delete_bin_line, color: Colors.red),
-                        ),
-                      ],
-                    ),
-                    _buildTextField('account_number_$idx', TextEditingController(text: account.accountNumber), 'Account Number'),
-                    _buildTextField('account_holder_$idx', TextEditingController(text: account.accountHolderName), 'Account Holder Name'),
-                  ],
-                ),
-              );
-            }),
-            TextButton.icon(
-              onPressed: controller.addBankAccount,
-              icon: Icon(Remix.add_line),
-              label: Text('Add Bank Account'),
-            ),
-          ],
-
-          SizedBox(height: 24),
-          _buildSectionTitle('Offline / Manual Payment'),
-          _buildSwitchTile('Offline Payment Enabled', controller.offlineEnabled),
-
-          SizedBox(height: 40),
-          Align(
-            alignment: Alignment.centerRight,
-            child: DynamicButton(
-              isLoading: controller.isSaving.value,
-              onTap: controller.save,
-              builder: (_) => Row(
-                mainAxisSize: MainAxisSize.min,
+  Widget _buildBody() {
+    return Obx(
+      () => controller.isLoading.value
+          ? const LoadingAnimationWidget()
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Remix.save_line, color: Colors.white),
-                  SizedBox(width: 8),
-                  Text(
-                    AppHelper.translate('save').toTitleCase(),
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  // PayPal
+                  _buildSectionHeader(
+                    title: 'PayPal',
+                    value: controller.paypalEnabled.value,
+                    onChanged: (v) => controller.paypalEnabled.value = v ?? false,
+                  ),
+                  _buildGatewayCard(
+                    enabled: controller.paypalEnabled,
+                    testMode: controller.paypalSandbox,
+                    fields: [
+                      _buildField('Client ID', controller.paypalClientIdController),
+                      _buildField('Secret Key', controller.paypalSecretController, obscure: true),
+                    ],
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Stripe
+                  _buildSectionHeader(
+                    title: 'Stripe',
+                    value: controller.stripeEnabled.value,
+                    onChanged: (v) => controller.stripeEnabled.value = v ?? false,
+                  ),
+                  _buildGatewayCard(
+                    enabled: controller.stripeEnabled,
+                    testMode: controller.stripeTestMode,
+                    fields: [
+                      _buildField('Publishable Key', controller.stripePublishableKeyController),
+                      _buildField('Secret Key', controller.stripeSecretKeyController, obscure: true),
+                      _buildField('Webhook Secret (Optional)', controller.stripeWebhookSecretController, obscure: true),
+                    ],
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Xendit
+                  _buildSectionHeader(
+                    title: 'Xendit',
+                    value: controller.xenditEnabled.value,
+                    onChanged: (v) => controller.xenditEnabled.value = v ?? false,
+                  ),
+                  _buildGatewayCard(
+                    enabled: controller.xenditEnabled,
+                    testMode: controller.xenditTestMode,
+                    fields: [
+                      _buildField('Secret Key', controller.xenditSecretKeyController, obscure: true),
+                    ],
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Bank Transfer
+                  _buildSectionHeader(
+                    title: 'Bank Transfer / Virtual Account',
+                    value: controller.bankTransferEnabled.value,
+                    onChanged: (v) => controller.bankTransferEnabled.value = v ?? false,
+                  ),
+
+                  Obx(
+                    () => controller.bankTransferEnabled.value
+                        ? Column(
+                            spacing: 20,
+                            children: [
+                              ...controller.bankAccounts.asMap().entries.map((entry) {
+                                final idx = entry.key;
+
+                                // SAFE: Always get from controller's persistent map
+                                final codeCtrl = controller.bankControllers[idx]!['code']!;
+                                final numCtrl = controller.bankControllers[idx]!['number']!;
+                                final holderCtrl = controller.bankControllers[idx]!['holder']!;
+
+                                return CustomCardWidget(
+                                  child: Column(
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(child: _buildField('Bank Code (BCA, BNI, etc.)', codeCtrl)),
+                                          IconButton(
+                                            icon: const Icon(Remix.delete_bin_line, color: Colors.red),
+                                            onPressed: () => controller.removeBankAccount(idx),
+                                          ),
+                                        ],
+                                      ),
+                                      _buildField('Account Number', numCtrl),
+                                      _buildField('Account Holder Name', holderCtrl),
+                                    ],
+                                  ),
+                                );
+                              }),
+                              TextButton.icon(
+                                onPressed: controller.addBankAccount,
+                                icon: const Icon(Remix.add_line),
+                                label: const Text('Add Bank Account'),
+                              ),
+                            ],
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Offline Payment
+                  _buildSectionHeader(
+                    title: 'Offline / Manual Payment',
+                    value: controller.offlineEnabled.value,
+                    onChanged: (v) => controller.offlineEnabled.value = v ?? false,
+                  ),
+
+                  const SizedBox(height: 40),
+
+                  // Save Button
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Obx(
+                      () => DynamicButton(
+                        isLoading: controller.isSaving.value,
+                        onTap: controller.save,
+                        builder: (_) => Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Remix.save_line, color: Colors.white),
+                            const SizedBox(width: 8),
+                            Text(
+                              AppHelper.translate('save').toTitleCase(),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
-          if (!ResponsiveBuilder.isDesktop(context)) SafeArea(top: false, child: SizedBox()),
-        ],
-      ),
-    ),
-  );
-
-  Widget _buildSectionTitle(String title) => Padding(
-    padding: EdgeInsets.symmetric(vertical: 12),
-    child: Text(title.toUpperCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 18)),
-  );
-
-  Widget _buildGatewayCard({required RxBool enabled, required RxBool testMode, required List<Widget> children}) {
-    return CustomCardWidget(
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: FormBuilderCheckbox(
-                  name: '${enabled.hashCode}_enabled',
-                  title: Text('Enable this gateway', style: TextStyle(fontWeight: FontWeight.w600)),
-                  initialValue: enabled.value,
-                  onChanged: (val) => enabled.value = val ?? false,
-                ),
-              ),
-              if (enabled.value)
-                Expanded(
-                  child: FormBuilderCheckbox(
-                    name: '${testMode.hashCode}_test',
-                    title: Text('Test/Sandbox Mode'),
-                    initialValue: testMode.value,
-                    onChanged: (val) => testMode.value = val ?? true,
-                  ),
-                ),
-            ],
-          ),
-          if (enabled.value) ...[
-            SizedBox(height: 16),
-            ...children,
-          ],
-        ],
-      ),
     );
   }
 
-  Widget _buildSwitchTile(String title, RxBool value) {
-    return SwitchListTile(
-      title: Text(title, style: TextStyle(fontWeight: FontWeight.w600)),
-      value: value.value,
-      onChanged: (val) => value.value = val,
-    );
-  }
-
-  Widget _buildTextField(String name, TextEditingController ctrl, String label, {bool obscure = false}) {
+  // NEW: Clean section header with checkbox on the right
+  Widget _buildSectionHeader({
+    required String title,
+    required bool value,
+    required ValueChanged<bool?> onChanged,
+  }) {
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: 8),
-      child: FormBuilderTextField(
-        name: name,
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: kSpacing),
+          Checkbox(
+            value: value,
+            onChanged: onChanged,
+            activeColor: Theme.of(context).primaryColor,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Gateway card (now only shows fields + test mode)
+  Widget _buildGatewayCard({
+    required RxBool enabled,
+    required RxBool testMode,
+    required List<Widget> fields,
+  }) {
+    return Obx(
+      () => enabled.value
+          ? CustomCardWidget(
+              child: Column(
+                children: [
+                  // Test/Sandbox Mode
+                  CheckboxListTile(
+                    title: Text('Test / Sandbox Mode', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14)),
+                    value: testMode.value,
+                    onChanged: (v) => testMode.value = v ?? true,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  // Fields
+                  ...fields,
+                ],
+              ),
+            )
+          : const SizedBox.shrink(),
+    );
+  }
+
+  Widget _buildField(String label, TextEditingController ctrl, {bool obscure = false}) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
+      child: TextField(
         controller: ctrl,
         obscureText: obscure,
         decoration: AppDecoration.customInputDecoration(
@@ -219,7 +258,7 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
           labelText: label,
           hintText: label,
         ),
-        validator: controller.paypalEnabled.value || controller.stripeEnabled.value || controller.xenditEnabled.value ? FormBuilderValidators.required() : null,
+        style: Theme.of(context).textTheme.bodyMedium,
       ),
     );
   }

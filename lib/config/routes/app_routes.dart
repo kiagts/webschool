@@ -7,6 +7,9 @@ import 'package:skulhub/features/backend/content_management/views/content_manage
 import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/features/backend/event/views/event_screen.dart';
+import 'package:skulhub/features/backend/finance/views/payment_screen.dart';
+import 'package:skulhub/features/backend/finance/views/stripe_payment_success_screen.dart';
+import 'package:skulhub/features/backend/finance/views/xendit_payment_success_screen.dart';
 import 'package:skulhub/features/backend/forum/views/forum_detail_screen.dart';
 import 'package:skulhub/features/backend/forum/views/forum_screen.dart';
 import 'package:skulhub/features/backend/forum/views/my_post_screen.dart';
@@ -45,7 +48,7 @@ class AppRoutes {
 
   static final GoRouter router = GoRouter(
     routerNeglect: true,
-    initialLocation: '/',
+    initialLocation: AppUrl.home,
     navigatorKey: rootNavigatorKey,
     errorPageBuilder: (context, state) {
       return MaterialPage(key: state.pageKey, child: ErrorScreen());
@@ -343,6 +346,36 @@ class AppRoutes {
         pageBuilder: (context, state) => buildPageWithTransition(
           GlobalWrapper(
             child: LoginScreen(),
+          ),
+          state,
+          type: TransitionType.fade,
+        ),
+      ),
+      GoRoute(
+        path: '/payment',
+        pageBuilder: (context, state) => buildPageWithTransition(
+          GlobalWrapper(
+            child: PaymentScreen(),
+          ),
+          state,
+          type: TransitionType.fade,
+        ),
+      ),
+      GoRoute(
+        path: '/payment-success/stripe',
+        pageBuilder: (context, state) => buildPageWithTransition(
+          GlobalWrapper(
+            child: StripePaymentSuccessScreen(queryParam: state.uri.queryParameters),
+          ),
+          state,
+          type: TransitionType.fade,
+        ),
+      ),
+      GoRoute(
+        path: '/payment-success/xendit',
+        pageBuilder: (context, state) => buildPageWithTransition(
+          GlobalWrapper(
+            child: XenditPaymentSuccessScreen(queryParam: state.uri.queryParameters),
           ),
           state,
           type: TransitionType.fade,

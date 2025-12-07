@@ -20,7 +20,7 @@ import 'package:url_strategy/url_strategy.dart';
 import 'config/language/language.dart';
 import 'controller/global_controller.dart';
 import 'controller/theme_controller.dart';
-import 'reference/firebase_default_platform.dart';
+import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

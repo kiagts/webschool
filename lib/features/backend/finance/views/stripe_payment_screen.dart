@@ -1,4 +1,5 @@
 // screens/stripe_payment_screen.dart
+import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -62,7 +63,7 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
     setState(() => _isProcessing = true);
 
     try {
-      final result = await FirebaseFunctions.instanceFor(region: 'asia-southeast2').httpsCallable('stripePaymentIntentRequest').call({
+      final result = await stripePaymentIntentRequest.call({
         'amount': (controller.amount.value * 100).toInt(),
         'email': 'student@example.com',
         'schoolId': dbRefs.schoolId.value,

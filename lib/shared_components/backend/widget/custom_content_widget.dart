@@ -32,10 +32,10 @@ class CustomContentWidget extends StatelessWidget {
       );
     } else if (data['type'] == 'youtube') {
       return SizedBox(
-        height: videoHeight ?? 200,
-        child: AspectRatio(
-          aspectRatio: 16 / 9,
-          child: YoutubeVideoPlayerWidget(youtubeUrl: '${data['content'] ?? ''}'),
+        height: videoHeight,
+        child: YoutubeVideoPlayerWidget(
+          maxHeight: videoHeight,
+          youtubeUrl: '${data['content'] ?? ''}',
         ),
       );
     } else if (data['type'] == 'text') {

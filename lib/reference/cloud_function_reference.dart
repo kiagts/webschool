@@ -12,3 +12,11 @@ HttpsCallable encryptDataCloud = FirebaseFunctions.instanceFor(region: region).h
 HttpsCallable decryptDataCloud = FirebaseFunctions.instanceFor(region: region).httpsCallable('decryptData');
 
 HttpsCallable deleteAllUthUser = FirebaseFunctions.instanceFor(region: region).httpsCallable('deleteAllAuthUsers');
+
+HttpsCallable stripePaymentIntentRequest = FirebaseFunctions.instanceFor(region: region).httpsCallable('stripePaymentIntentRequest');
+HttpsCallable verifyAndFinalizeStripePayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('verifyAndFinalizeStripePayment');
+
+HttpsCallable createXenditInvoice = FirebaseFunctions.instanceFor(region: region).httpsCallable('createXenditInvoice');
+
+HttpsCallable createPayPalPayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('createPayPalPayment');
+HttpsCallable paypalCaptureOrder = FirebaseFunctions.instanceFor(region: region).httpsCallable('paypalCaptureOrder');

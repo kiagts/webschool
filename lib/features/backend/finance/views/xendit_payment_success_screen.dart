@@ -69,14 +69,14 @@ class _XenditPaymentSuccessScreenState extends State<XenditPaymentSuccessScreen>
             }
 
             final data = snapshot.data!.data() as Map<String, dynamic>;
-            final status = data['status'] ?? 'PENDING';
+            final status = data['status'] ?? 'pending';
 
             // 3. Status Handling
-            if (status == 'PAID' || status == 'COMPLETED') {
+            if (status == 'paid' || status == 'completed' || status == 'succeeded') {
               return _buildSuccessView();
-            } else if (status == 'EXPIRED') {
+            } else if (status == 'expired') {
               return _buildErrorView("Waktu pembayaran habis (Expired).");
-            } else if (status == 'FAILED') {
+            } else if (status == 'failed') {
               return _buildErrorView("Pembayaran gagal.");
             }
 

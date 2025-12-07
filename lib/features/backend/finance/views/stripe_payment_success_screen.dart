@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:universal_web/web.dart' as web;
@@ -63,7 +64,7 @@ class _StripePaymentSuccessScreenState extends State<StripePaymentSuccessScreen>
     final dbRefs = Get.find<FirestoreReferences>();
 
     try {
-      final result = await FirebaseFunctions.instanceFor(region: 'asia-southeast2').httpsCallable('verifyAndFinalizeStripePayment').call({
+      final result = await verifyAndFinalizeStripePayment.call({
         'paymentIntentId': paymentIntentId,
         'schoolId': dbRefs.schoolId.value,
         //'invoiceId': invoiceId,

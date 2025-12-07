@@ -1,7 +1,7 @@
 // controllers/paypal_payment_controller.dart
 import 'package:get/get.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import '../controllers/payment_controller.dart';
 
@@ -19,8 +19,6 @@ class PaypalPaymentController extends GetxController {
 
   final RxString approvalUrl = ''.obs; // BARU: untuk WebView
   final RxString currentOrderId = ''.obs; // BARU: simpan order_id lokal
-
-  final functions = FirebaseFunctions.instanceFor(region: 'asia-southeast2');
 
   @override
   void onInit() {
@@ -42,7 +40,7 @@ class PaypalPaymentController extends GetxController {
       currentOrderId.value = orderId;
 
       // LANGSUNG BUAT ORDER + DAPATKAN APPROVAL URL (untuk WebView)
-      final result = await functions.httpsCallable('createPayPalPayment').call({
+      final result = await createPayPalPayment.call({
         'schoolId': schoolId,
         'userId': userId,
         'amount': paymentCtrl.amount.value.toStringAsFixed(2),
@@ -79,7 +77,7 @@ class PaypalPaymentController extends GetxController {
   Future<void> capturePayment() async {
     try {
       isLoading.value = true;
-      final result = await functions.httpsCallable('paypalCaptureOrder').call({
+      final result = await paypalCaptureOrder.call({
         'schoolId': dbRefs.schoolId.value,
         'orderID': currentOrderId.value, // pakai order_id lokal
       });

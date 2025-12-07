@@ -109,6 +109,7 @@ dependencies:
   animated_flip_counter: ^0.3.4
   path_parsing: ^1.1.0
   webview_flutter: ^4.13.0
+  webview_flutter_web: ^0.2.3+4
   universal_html: ^2.3.0
   flutter_paypal_payment: ^1.0.8
   flutter_stripe: ^12.1.1

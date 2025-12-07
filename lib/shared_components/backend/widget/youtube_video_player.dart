@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_fullscreen/flutter_fullscreen.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
@@ -21,7 +20,7 @@ class YoutubeVideoPlayerWidget extends StatefulWidget {
   State<YoutubeVideoPlayerWidget> createState() => _YoutubeVideoPlayerWidgetState();
 }
 
-class _YoutubeVideoPlayerWidgetState extends State<YoutubeVideoPlayerWidget> with FullScreenListener {
+class _YoutubeVideoPlayerWidgetState extends State<YoutubeVideoPlayerWidget> {
   late YoutubePlayerController videoController;
   ValueNotifier<double> currentSliderValue = ValueNotifier(0);
   final isFullscreen = RxBool(false);
@@ -31,14 +30,15 @@ class _YoutubeVideoPlayerWidgetState extends State<YoutubeVideoPlayerWidget> wit
   @override
   void initState() {
     super.initState();
-    FullScreen.addListener(this);
+
     videoController = YoutubePlayerController(
       params: const YoutubePlayerParams(
         playsInline: true,
         showControls: false,
         strictRelatedVideos: true,
         mute: false,
-        showFullscreenButton: false,
+        enableCaption: false,
+        showFullscreenButton: true,
         loop: false,
       ),
     );
@@ -53,21 +53,15 @@ class _YoutubeVideoPlayerWidgetState extends State<YoutubeVideoPlayerWidget> wit
 
   @override
   void dispose() {
-    FullScreen.removeListener(this);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
     sliderController?.cancel();
     videoController.close();
     super.dispose();
   }
 
-  @override
-  void onFullScreenChanged(bool enabled, SystemUiMode? systemUiMode) {
-    isFullscreen.value = enabled;
-  }
-
   void _toggleFullscreen() {
-    isFullscreen.value = !isFullscreen.value;
-    FullScreen.setFullScreen(isFullscreen.value);
+    //isFullscreen.value = !isFullscreen.value;
+    videoController.toggleFullScreen();
   }
 
   @override
@@ -75,15 +69,10 @@ class _YoutubeVideoPlayerWidgetState extends State<YoutubeVideoPlayerWidget> wit
     return Stack(
       alignment: Alignment.bottomLeft,
       children: [
-        Obx(
-          () => ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: widget.maxHeight ?? double.infinity),
-            child: YoutubePlayer(
-              controller: videoController,
-              gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
-              aspectRatio: isFullscreen.value ? MediaQuery.of(context).size.width / MediaQuery.of(context).size.height : 16 / 9,
-            ),
-          ),
+        YoutubePlayer(
+          controller: videoController,
+          gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
+          aspectRatio: 16 / 9,
         ),
         Positioned.fill(
           child: PointerInterceptor(
@@ -126,14 +115,14 @@ class _YoutubeVideoPlayerWidgetState extends State<YoutubeVideoPlayerWidget> wit
                   value.metaData.duration.toHHMMSS(),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontSize: 12),
                 ),
-                IconButton(
-                  icon: Icon(
-                    isFullscreen.value ? Remix.ri_collapse_diagonal_line : Remix.ri_expand_diagonal_line,
-                    size: 20,
-                    color: Colors.white,
-                  ),
-                  onPressed: _toggleFullscreen,
-                ),
+                // IconButton(
+                //   icon: Icon(
+                //     isFullscreen.value ? Remix.ri_collapse_diagonal_line : Remix.ri_expand_diagonal_line,
+                //     size: 20,
+                //     color: Colors.white,
+                //   ),
+                //   onPressed: _toggleFullscreen,
+                // ),
               ],
             );
           },

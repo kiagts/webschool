@@ -137,13 +137,18 @@ class TaskReviewController extends GetxController {
         return null;
       }
 
-      // Validate rubric scores against activity.taskRubric
+      // 1. Validate rubric scores against activity.taskRubric and calculate total scores
       final taskRubrics = activity.taskRubric ?? [];
+      double totalMaxScore = 0;
+      double totalEarnedScore = 0;
+
       for (var entry in rubrics.asMap().entries) {
         final index = entry.key;
         final rubric = entry.value;
         final inputScore = (rubric['score'] as num?)?.toInt() ?? 0;
         final maxScore = taskRubrics.length > index ? (taskRubrics[index]['score'] as num?)?.toInt() ?? 0 : 0;
+
+        // --- Validation ---
         if (inputScore < 0 || inputScore > maxScore) {
           errorMessage.value = 'Score for "${rubric['description'] ?? 'Rubric ${index + 1}'}" must be between 0 and $maxScore';
           if (context.mounted) {
@@ -151,15 +156,32 @@ class TaskReviewController extends GetxController {
           }
           return null;
         }
+
+        // --- Score Calculation ---
+        totalEarnedScore += inputScore;
+        totalMaxScore += maxScore;
       }
 
-      // If validation passes, proceed with update
+      // 2. Calculate the percentage grade
+      int? gradePercentage;
+      if (totalMaxScore > 0) {
+        // Calculate percentage: (Earned Score / Max Score) * 100, then round to the nearest integer
+        gradePercentage = ((totalEarnedScore / totalMaxScore) * 100).round();
+      }
+
+      print(submission.id);
+
+      print('Grade Percentage ${gradePercentage}');
+
+      // 3. If validation passes, proceed with update
       final now = Timestamp.now();
       final updatedSubmission = submission.copyWith(
         status: selectedStatus.value,
         rubrics: rubrics,
         feedback: feedback.isNotEmpty ? feedback : null,
         reviewedAt: now,
+        // Include the calculated grade percentage
+        grade: gradePercentage,
         submissionLog: [
           ...(submission.submissionLog ?? []),
           SubmissionLog(

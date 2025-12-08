@@ -153,7 +153,7 @@ class TaskSubmission {
   factory TaskSubmission.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
     return TaskSubmission(
-      id: doc.id,
+      id: data['id'] ?? doc.id,
       classroomId: data['classroomId'] as String? ?? '',
       activityId: data['activityId'] as String? ?? '',
       programId: data['studyProgramId'] as String? ?? '',
@@ -178,6 +178,7 @@ class TaskSubmission {
 
   Map<String, dynamic> toFirestore() {
     final Map<String, dynamic> jsonMap = {
+      'id': id,
       'classroomId': classroomId,
       'activityId': activityId,
       'studyProgramId': programId,

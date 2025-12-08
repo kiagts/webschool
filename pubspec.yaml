@@ -114,6 +114,7 @@ dependencies:
   flutter_paypal_payment: ^1.0.8
   flutter_stripe: ^12.1.1
   material_symbols_icons: ^4.2892.0
+  flutter_date_range_picker: ^0.2.1
   #flutter_stripe_web: ^7.1.1
   
 dependency_overrides:

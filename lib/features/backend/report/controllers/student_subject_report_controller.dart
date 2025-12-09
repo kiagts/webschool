@@ -341,7 +341,7 @@ class StudentSubjectReportController extends GetxController {
           maxTotalActs = totalActs;
         }
 
-        double activityScore = totalActs > 0 ? (learnedActs / totalActs) * 100 : 0.0;
+        double activityScore = totalActs > 0 ? (learnedActs / maxTotalActs) * 100 : 0.0;
 
         // --- E. Final Weight Calculation ---
         double totalWeight = weightAttendance.value + weightTask.value + weightQuiz.value + weightActivity.value;
@@ -364,7 +364,7 @@ class StudentSubjectReportController extends GetxController {
             averageTaskGrade: avgTaskGrade,
             quizzesTaken: quizzesAttemptedCount,
             averageQuizScore: avgQuizScore,
-            totalActivities: totalActs,
+            totalActivities: maxTotalActs,
             activitiesCompleted: learnedActs,
             progressPercentage: activityScore,
             finalGrade: finalGrade,

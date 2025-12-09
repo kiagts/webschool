@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:skulhub/controller/institution_setting_controller.dart'; // Required for runningYear
-import 'package:skulhub/controller/user_controller.dart'; // Required for user role/ID
+import 'package:skulhub/controller/institution_setting_controller.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/quiz_result_model.dart';
 import 'package:skulhub/models/activity/task_submission_model.dart';
@@ -11,11 +11,11 @@ import 'package:skulhub/models/curriculum/student_study_program_relation.dart';
 import 'package:skulhub/models/curriculum/study_program.dart';
 import 'package:skulhub/models/report/student_subject_report_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
-import 'package:skulhub/models/subject/subject_model.dart'; // Assuming this model exists
-import 'package:skulhub/models/teracher/teaching_assignment_model.dart'; // Assuming this model exists
+import 'package:skulhub/models/subject/subject_model.dart';
+import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/user_service.dart';
-import 'package:skulhub/utils/services/academy_service.dart'; // Assuming this service exists
+import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -48,6 +48,12 @@ class StudentSubjectReportController extends GetxController {
   var totalAssignedTasks = 0.obs;
   var totalAssignedQuizzes = 0.obs;
   var totalAvailableActivities = 0.obs;
+
+  // Overall Averages for the class (NEW)
+  var overallAttAverage = 0.0.obs;
+  var overallTaskAverage = 0.0.obs;
+  var overallQuizAverage = 0.0.obs;
+  var overallActivityAverage = 0.0.obs;
 
   RxMap<String, Map<String, dynamic>> detailedStudentData = <String, Map<String, dynamic>>{}.obs;
 
@@ -143,7 +149,7 @@ class StudentSubjectReportController extends GetxController {
   }
 
   /// ----------------------------------------------------
-  /// Report Generation Logic (Unchanged from previous step)
+  /// Report Generation Logic
   /// ----------------------------------------------------
   Future<void> generateReport({
     required String subjectId,
@@ -160,6 +166,12 @@ class StudentSubjectReportController extends GetxController {
     totalAssignedTasks.value = 0;
     totalAssignedQuizzes.value = 0;
     totalAvailableActivities.value = 0;
+
+    // Reset overall averages (NEW)
+    overallAttAverage.value = 0.0;
+    overallTaskAverage.value = 0.0;
+    overallQuizAverage.value = 0.0;
+    overallActivityAverage.value = 0.0;
 
     try {
       // 1. Fetch Students (All in class or single target)
@@ -378,6 +390,25 @@ class StudentSubjectReportController extends GetxController {
 
       // Set the global total available activities using the maximum found
       totalAvailableActivities.value = maxTotalActs;
+
+      // 5. Calculate Overall Class Averages (NEW)
+      if (generatedReports.isNotEmpty) {
+        final count = generatedReports.length;
+        final totalAtt = generatedReports.map((r) => r.attendancePercentage).reduce((a, b) => a + b);
+        final totalTask = generatedReports.map((r) => r.averageTaskGrade).reduce((a, b) => a + b);
+        final totalQuiz = generatedReports.map((r) => r.averageQuizScore).reduce((a, b) => a + b);
+        final totalActivity = generatedReports.map((r) => r.progressPercentage).reduce((a, b) => a + b);
+
+        overallAttAverage.value = totalAtt / count;
+        overallTaskAverage.value = totalTask / count;
+        overallQuizAverage.value = totalQuiz / count;
+        overallActivityAverage.value = totalActivity / count;
+      } else {
+        overallAttAverage.value = 0.0;
+        overallTaskAverage.value = 0.0;
+        overallQuizAverage.value = 0.0;
+        overallActivityAverage.value = 0.0;
+      }
 
       generatedReports.sort((a, b) => (a.student.name ?? '').compareTo(b.student.name ?? ''));
       reportList.assignAll(generatedReports);

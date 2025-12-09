@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:loading_overlay/loading_overlay.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -237,6 +238,207 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
     );
   }
 
+  // --- NEW: STATISTIC CARD WIDGETS ---
+
+  Widget _buildStatCard(BuildContext context, String title, RxDouble average, IconData icon) {
+    return Obx(() {
+      final score = average.value;
+      final colorUsed = _getGradeColor(score);
+      return Container(
+        padding: EdgeInsets.all(kSpacing),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(kSpacing),
+          boxShadow: [BoxShadow(color: Theme.of(context).shadowColor.withOpacity(0.05), blurRadius: 4, offset: Offset(0, 2))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Icon(icon, size: 24, color: colorUsed),
+                Text(
+                  '${score.toStringAsFixed(0)}%',
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: colorUsed,
+                    fontSize: 24,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: kSpacing / 2),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12, color: Colors.grey),
+            ),
+            SizedBox(height: kSpacing / 4),
+            LinearProgressIndicator(
+              value: score / 100,
+              backgroundColor: Colors.grey.withOpacity(0.2),
+              color: colorUsed,
+              minHeight: 4,
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildStatisticCards(BuildContext context) {
+    return Obx(() {
+      if (controller.reportList.isEmpty && !controller.isLoading.value) {
+        return SizedBox.shrink();
+      }
+
+      return StaggeredGrid.count(
+        crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 4 : 2,
+        crossAxisSpacing: kSpacing,
+        mainAxisSpacing: kSpacing,
+        children: [
+          StaggeredGridTile.fit(
+            crossAxisCellCount: 1,
+            child: _buildStatCard(
+              context,
+              'Attendance Average',
+              controller.overallAttAverage,
+              Symbols.person_check,
+            ),
+          ),
+
+          StaggeredGridTile.fit(
+            crossAxisCellCount: 1,
+            child: _buildStatCard(
+              context,
+              'Task Average',
+              controller.overallTaskAverage,
+              Symbols.task,
+            ),
+          ),
+
+          StaggeredGridTile.fit(
+            crossAxisCellCount: 1,
+            child: _buildStatCard(
+              context,
+              'Quiz Average',
+              controller.overallQuizAverage,
+              Symbols.quiz,
+            ),
+          ),
+
+          StaggeredGridTile.fit(
+            crossAxisCellCount: 1,
+            child: _buildStatCard(
+              context,
+              'Activity Average',
+              controller.overallActivityAverage,
+              Symbols.directions_run,
+            ),
+          ),
+        ],
+      );
+    });
+  }
+
+  // --- NEW: BEHAVIOR DETECTION LOGIC ---
+
+  String _detectStudentBehavior(StudentSubjectReportModel report) {
+    final att = report.attendancePercentage;
+    final task = report.averageTaskGrade;
+    final quiz = report.averageQuizScore;
+    final activity = report.progressPercentage;
+
+    const highThreshold = 85.0;
+    const lowThreshold = 50.0;
+    const inconsistentThreshold = 20.0;
+
+    final scores = [att, task, quiz, activity];
+    final minScore = scores.reduce((a, b) => a < b ? a : b);
+    final maxScore = scores.reduce((a, b) => a > b ? a : b);
+    final variance = maxScore - minScore;
+
+    if (minScore >= highThreshold) {
+      return "High Performer: Consistent excellence across all metrics. This student is a model learner.";
+    }
+
+    if (att >= highThreshold && activity >= highThreshold && (task < highThreshold || quiz < highThreshold)) {
+      if (task >= 60 && quiz >= 60) {
+        return "Engaged and Motivated: High participation and attendance, with moderate assessment scores. Focus on increasing average grades.";
+      } else {
+        return "Highly Engaged but Struggling: Excellent attendance and activity participation, but struggling significantly with assessments. Needs personalized intervention.";
+      }
+    }
+
+    if (att < lowThreshold || activity < lowThreshold) {
+      return "Disengaged/Absent: Low attendance or activity participation is severely impacting overall score. Investigate external factors.";
+    }
+
+    if (variance > inconsistentThreshold && maxScore >= 70) {
+      return "Inconsistent Performance: Shows high capability in some areas but struggles significantly in others. Identify areas of strength (e.g., Task) vs weakness (e.g., Quiz).";
+    }
+
+    if (maxScore < 60) {
+      return "Overall Low Achievement: Scores consistently below the passing threshold. A comprehensive academic review is recommended.";
+    }
+
+    return "Stable Performance: Scores are generally consistent and indicate an average level of achievement for the reporting period.";
+  }
+
+  // --- NEW: CHART PLACEHOLDER WIDGET (Replaces Syncfusion Chart) ---
+
+  Widget _buildPerformanceChart(BuildContext context, StudentSubjectReportModel report) {
+    final metrics = [
+      {'label': 'Attendance', 'score': report.attendancePercentage},
+      {'label': 'Tasks', 'score': report.averageTaskGrade},
+      {'label': 'Quizzes', 'score': report.averageQuizScore},
+      {'label': 'Activities', 'score': report.progressPercentage},
+    ];
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      height: 160,
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(kBorderRadius),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: metrics.map((m) {
+          final score = m['score'] as double;
+          final label = m['label'] as String;
+
+          final barHeight = 100.0 * (score / 100.0);
+
+          return Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Text('${score.toStringAsFixed(0)}%', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Tooltip(
+                message: '$label: ${score.toStringAsFixed(1)}%',
+                child: Container(
+                  width: 25,
+                  height: barHeight.clamp(5, 120), // Ensure minimum height of 5, max 120
+                  decoration: BoxDecoration(
+                    color: _getGradeColor(score),
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(4),
+                      topRight: Radius.circular(4),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600)),
+            ],
+          );
+        }).toList(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Obx(
@@ -375,7 +577,13 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
                 ),
               ),
 
-              // --- 3. Report Table Section ---
+              // --- 3. Statistic Cards (NEW) ---
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing, vertical: kSpacing),
+                sliver: SliverToBoxAdapter(child: _buildStatisticCards(context)),
+              ),
+
+              // --- 4. Report Table Section ---
               SliverPadding(
                 padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
                 sliver: SliverToBoxAdapter(
@@ -520,18 +728,13 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
                 context,
                 report.averageTaskGrade.toStringAsFixed(0),
                 alignCenter: true,
-                subText: "(${report.tasksSubmitted}/${report.tasksAssigned})", // Added submission count
+                subText: "(${report.tasksSubmitted}/${report.tasksAssigned})",
               ),
               // Quizzes: Mark | (Attempts/Assigned)
               _tableCell(
                 context,
                 report.averageQuizScore.toStringAsFixed(0),
                 alignCenter: true,
-                //subText: "(${report.quizzesTaken}/${report.tasksAssigned})", // Added attempts count (using tasksAssigned as the total available quizzes - which is now 'totalAssignedQuizzes' in controller, let's fix the report model for 'quizzesAssigned')
-                // Note: The model has quizzesTaken. Let's use controller's 'totalAssignedQuizzes' for the denominator,
-                // or ensure 'tasksAssigned' in model is correct for the denominator.
-                // Assuming 'tasksAssigned' is correctly reused in the old model as the denominator for quizzes, we keep it, but it should ideally be quizzesAssigned.
-                // Since the controller already sets totalAvailableQuizzes, let's use that for the denominator in the subText, and update the existing line.
                 subText: "(${report.quizzesTaken}/${controller.totalAssignedQuizzes.value})",
               ),
               // Activities: Mark | (Completed/Total Activities)
@@ -539,7 +742,7 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
                 context,
                 "${report.progressPercentage.toStringAsFixed(0)}%",
                 alignCenter: true,
-                subText: "(${report.activitiesCompleted}/${report.totalActivities})", // Added completed count
+                subText: "(${report.activitiesCompleted}/${report.totalActivities})",
               ),
               // Final Grade
               Container(
@@ -692,12 +895,41 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
       return attempts.map((score) => score.toStringAsFixed(0)).join(', ');
     }
 
+    final behaviorText = _detectStudentBehavior(report);
+
     // Build the content of the modal
     Widget buildDetailList() {
       return SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // --- NEW: PERFORMANCE REPORT & BEHAVIOR ANALYSIS ---
+            Text(
+              AppHelper.translate('Performance Report').toTitleCase(),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            Divider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.2)),
+
+            // Behavior Analysis
+            Container(
+              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(bottom: 15),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(kBorderRadius),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withOpacity(0.2)),
+              ),
+              child: Text(
+                behaviorText,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontStyle: FontStyle.italic),
+              ),
+            ),
+
+            // Performance Chart (Custom Bar Chart replacing Syncfusion Chart)
+            _buildPerformanceChart(context, report),
+
+            const SizedBox(height: 20),
+
             // --- TASK DETAILS ---
             Text(
               AppHelper.translate('Task Details').toTitleCase(),

@@ -580,7 +580,7 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
               // --- 3. Statistic Cards (NEW) ---
               SliverPadding(
                 padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing, vertical: kSpacing),
-                sliver: SliverToBoxAdapter(child: _buildStatisticCards(context)),
+                sliver: SliverToBoxAdapter(child: !controller.isLoading.value ? _buildStatisticCards(context) : SizedBox.shrink()),
               ),
 
               // --- 4. Report Table Section ---

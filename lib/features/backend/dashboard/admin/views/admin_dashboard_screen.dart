@@ -1,6 +1,5 @@
 import 'package:easy_sticky_header/easy_sticky_header.dart';
 import 'package:flutter/material.dart';
-import 'package:skulhub/features/backend/dashboard/admin/components/active_project_card.dart';
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
@@ -10,10 +9,7 @@ import '../../../../../constans/app_constants.dart';
 import '../../../../../constans/assets_path.dart';
 import '../../../../../shared_components/backend/widget/list_profil_image.dart';
 import '../../announcement_tile_component.dart';
-import '../components/progress_card.dart';
-import '../components/progress_report_card.dart';
 import '../components/stats_tile_card.dart';
-import '../components/team_member.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -142,71 +138,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildProgress({Axis axis = Axis.horizontal}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: kSpacing),
-      child: (axis == Axis.horizontal)
-          ? Row(
-              children: [
-                Flexible(
-                  flex: 5,
-                  child: ProgressCard(data: const ProgressCardData(totalUndone: 10, totalTaskInProress: 2), onPressedCheck: () {}),
-                ),
-                const SizedBox(width: kSpacing),
-                const Flexible(
-                  flex: 4,
-                  child: ProgressReportCard(data: ProgressReportCardData(title: "1st Sprint", doneTask: 5, percent: .3, task: 3, undoneTask: 2)),
-                ),
-              ],
-            )
-          : Column(
-              children: [
-                ProgressCard(data: const ProgressCardData(totalUndone: 10, totalTaskInProress: 2), onPressedCheck: () {}),
-                const SizedBox(height: kSpacing),
-                const ProgressReportCard(data: ProgressReportCardData(title: "1st Sprint", doneTask: 5, percent: .3, task: 3, undoneTask: 2)),
-              ],
-            ),
-    );
-  }
-
-  Widget _buildTeamMember({required List<ImageProvider> data}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: kSpacing),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TeamMember(totalMember: data.length, onPressedAdd: () {}),
-          const SizedBox(height: kSpacing / 2),
-          ListProfilImage(maxImages: 6, images: data),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActiveProject({required List<ProjectCardData> data, int crossAxisCount = 6, int crossAxisCellCount = 2}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: kSpacing),
-      child: ActiveProjectCard(
-        onPressedSeeAll: () {},
-        child: SizedBox(),
-        // child: StaggeredGridView.countBuilder(
-        //   physics: const NeverScrollableScrollPhysics(),
-        //   padding: EdgeInsets.zero,
-        //   crossAxisCount: crossAxisCount,
-        //   itemCount: data.length,
-        //   addAutomaticKeepAlives: false,
-        //   mainAxisSpacing: kSpacing,
-        //   crossAxisSpacing: kSpacing,
-        //   shrinkWrap: true,
-        //   itemBuilder: (context, index) {
-        //     return ProjectCard(data: data[index]);
-        //   },
-        //   staggeredTileBuilder: (int index) => StaggeredTile.fit(crossAxisCellCount),
-        // ),
-      ),
     );
   }
 }

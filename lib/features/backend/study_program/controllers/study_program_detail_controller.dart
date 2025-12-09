@@ -199,6 +199,8 @@ class StudyProgramDetailController extends GetxController {
       final learnedIds = relation.activityProgress.where((p) => p.isLearned).map((p) => p.activityId).toList();
       learnedActivityIds.assignAll(learnedIds);
     }
+    // Refresh roots after loading progress to update UI (required for Obx to detect change)
+    roots.refresh();
   }
 
   Future<void> _loadAllStudentsProgress() async {

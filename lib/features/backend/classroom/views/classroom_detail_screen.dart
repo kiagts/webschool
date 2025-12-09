@@ -10,6 +10,7 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/classroom/components/class_study_program.dart';
 import 'package:skulhub/features/backend/classroom/components/class_today_slots.dart';
 import 'package:skulhub/features/backend/classroom/views/class_subject_screen.dart';
+import 'package:skulhub/features/backend/report/views/student_report_view_screen.dart';
 import 'package:skulhub/features/backend/report/views/student_subject_report_screen.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -265,7 +266,15 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                     toolTip: AppHelper.translate('report').toTitleCase(),
                     minimumSize: Size(50, 44),
                     borderRadius: BorderRadius.circular(50),
-                    onTap: () => AppRoutes.pushGlobalScreen(child: StudentSubjectReportScreen(classroom: widget.classroom)),
+                    onTap: () {
+                      if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
+                        AppRoutes.pushGlobalScreen(child: StudentSubjectReportScreen(classroom: widget.classroom));
+                      } else if (user.value?.role == 'student') {
+                        AppRoutes.pushGlobalScreen(
+                          child: StudentReportViewScreen(classroom: widget.classroom, studentId: user.value?.id ?? 'xxx'),
+                        );
+                      }
+                    },
                     builder: (isHovered) {
                       return Row(
                         mainAxisSize: MainAxisSize.min,

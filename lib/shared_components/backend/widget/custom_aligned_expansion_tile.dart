@@ -24,7 +24,16 @@ class CustomAlignedExpansionTile extends StatelessWidget {
       valueListenable: isExpanded,
       builder: (context, expanded, _) {
         return Theme(
-          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          data: Theme.of(context).copyWith(
+            dividerColor: Colors.transparent,
+            // 👇 Remove all splash / hover / highlight inside ExpansionTile
+            splashColor: Colors.transparent,
+            highlightColor: Colors.transparent,
+            hoverColor: Colors.transparent,
+
+            // Needed to override InkWell defaults used internally
+            splashFactory: NoSplash.splashFactory,
+          ),
           child: ExpansionTile(
             key: PageStorageKey(isExpanded),
             initiallyExpanded: expanded,
@@ -34,8 +43,11 @@ class CustomAlignedExpansionTile extends StatelessWidget {
             },
             //trailing: const SizedBox.shrink(), // we override with builder below
             showTrailingIcon: false,
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: const EdgeInsets.only(left: 28),
+
+            backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.05),
+            collapsedBackgroundColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.02),
+            tilePadding: EdgeInsets.symmetric(horizontal: 10),
+            childrenPadding: EdgeInsets.zero,
             iconColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
             collapsedIconColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
             title: Row(

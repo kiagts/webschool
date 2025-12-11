@@ -3,7 +3,7 @@ description: "A Modern Education Platform SAAS"
 
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 1.0.0+2
+version: 1.0.0+3
 
 environment:
   sdk: ^3.8.1
@@ -115,10 +115,15 @@ dependencies:
   flutter_stripe: ^12.1.1
   material_symbols_icons: ^4.2892.0
   flutter_date_range_picker: ^0.2.1
+  syncfusion_flutter_gauges: ^31.2.18
+  syncfusion_flutter_charts: ^31.2.18
+  fl_chart: ^1.1.1
+  bubble_chart: ^0.5.0
   #flutter_stripe_web: ^7.1.1
   
 dependency_overrides:
   intl: ^0.20.2  # Forces intl to 0.20.2, overriding all other constraints
+  flutter_lints: ^5.0.0
 
 dev_dependencies:
   flutter_test:

@@ -198,7 +198,7 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                         controller.deleteSlide(controller.currentSlideIndex.value);
                       } else if (value == 'clear') {
                         controller.drawingController.clear();
-                        controller.saveToFirebase();
+                        controller.writeDrawingToFirebase();
                       }
                     },
                     itemBuilder: (context) => [

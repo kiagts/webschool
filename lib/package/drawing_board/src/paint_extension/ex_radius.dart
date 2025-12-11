@@ -9,9 +9,10 @@ extension ExRadius on Radius {
   }
 }
 
+/// Safely converts JSON map to Radius – never throws, works with int/String/null
 Radius jsonToRadius(Map<String, dynamic> data) {
   return Radius.elliptical(
-    data['x'] as double,
-    data['y'] as double,
+    double.tryParse(data['x']?.toString() ?? '') ?? 0.0,
+    double.tryParse(data['y']?.toString() ?? '') ?? 0.0,
   );
 }

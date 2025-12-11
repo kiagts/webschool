@@ -5,12 +5,12 @@ class CubicTo extends OperationStep {
 
   factory CubicTo.fromJson(Map<String, dynamic> data) {
     return CubicTo(
-      data['x1'] as double,
-      data['y1'] as double,
-      data['x2'] as double,
-      data['y2'] as double,
-      data['x3'] as double,
-      data['y3'] as double,
+      double.tryParse(data['x1'].toString()) ?? 0.0,
+      double.tryParse(data['y1'].toString()) ?? 0.0,
+      double.tryParse(data['x2'].toString()) ?? 0.0,
+      double.tryParse(data['y2'].toString()) ?? 0.0,
+      double.tryParse(data['x3'].toString()) ?? 0.0,
+      double.tryParse(data['y3'].toString()) ?? 0.0,
     );
   }
 

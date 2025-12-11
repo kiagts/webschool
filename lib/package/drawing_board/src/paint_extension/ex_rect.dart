@@ -12,10 +12,11 @@ extension ExRect on Rect {
 }
 
 Rect jsonToRect(Map<String, dynamic> data) {
+  // Apply safe double parsing for all four components of the Rect
   return Rect.fromLTRB(
-    data['left'] as double,
-    data['top'] as double,
-    data['right'] as double,
-    data['bottom'] as double,
+    double.tryParse(data['left'].toString()) ?? 0.0,
+    double.tryParse(data['top'].toString()) ?? 0.0,
+    double.tryParse(data['right'].toString()) ?? 0.0,
+    double.tryParse(data['bottom'].toString()) ?? 0.0,
   );
 }

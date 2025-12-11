@@ -6,6 +6,10 @@ extension ExOffset on Offset {
   }
 }
 
-Offset jsonToOffset(Map<String, dynamic> data) {
-  return Offset(data['dx'] as double, data['dy'] as double);
+Offset jsonToOffset(Map<String, dynamic> json) {
+  // Safely parse the 'dx' and 'dy' values, defaulting to 0.0 if parsing fails
+  final double dx = double.tryParse(json['dx'].toString()) ?? 0.0;
+  final double dy = double.tryParse(json['dy'].toString()) ?? 0.0;
+
+  return Offset(dx, dy);
 }

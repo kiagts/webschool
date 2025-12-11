@@ -177,6 +177,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.1.0"
+  bubble_chart:
+    dependency: "direct main"
+    description:
+      name: bubble_chart
+      sha256: "17ba1b3187dd93befc5999e403ac598bab022e2ef20e26550e5f9cf0e0efd675"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.5.0"
   build:
     dependency: transitive
     description:
@@ -814,6 +822,14 @@ packages:
     description:
       name: fixnum
       sha256: b6dc7065e46c974bc7c5f143080a6764ec7a4be6da1285ececdc37be96de53be
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.1.1"
+  fl_chart:
+    dependency: "direct main"
+    description:
+      name: fl_chart
+      sha256: "7ca9a40f4eb85949190e54087be8b4d6ac09dc4c54238d782a34cf1f7c011de9"
       url: "https://pub.dev"
     source: hosted
     version: "1.1.1"
@@ -2218,14 +2234,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "31.1.19"
+  syncfusion_flutter_charts:
+    dependency: "direct main"
+    description:
+      name: syncfusion_flutter_charts
+      sha256: a4c0dc5a5ff43f525c1d6d6802630a7500815b8b9125f38743c8fbaa8b0efc7c
+      url: "https://pub.dev"
+    source: hosted
+    version: "31.2.18"
   syncfusion_flutter_core:
     dependency: transitive
     description:
       name: syncfusion_flutter_core
-      sha256: "2d878bce96c4fd1092205a4f72b328f7f05d86b27c3bd55db7fd440e6017352a"
+      sha256: e1fdfcc3ed7e1f040ba95838780b2eb1857e3e5eccb817fbe94ea2b09c35eac4
       url: "https://pub.dev"
     source: hosted
-    version: "31.1.19"
+    version: "31.2.18"
   syncfusion_flutter_datepicker:
     dependency: transitive
     description:
@@ -2234,6 +2258,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "31.1.19"
+  syncfusion_flutter_gauges:
+    dependency: "direct main"
+    description:
+      name: syncfusion_flutter_gauges
+      sha256: "636116506073ff27c457b3e237b3335fabfe6e82c74c4c6e225e772f643f80c4"
+      url: "https://pub.dev"
+    source: hosted
+    version: "31.2.18"
   syncfusion_localizations:
     dependency: transitive
     description:
@@ -2700,4 +2732,4 @@ packages:
     version: "3.1.2"
 sdks:
   dart: ">=3.9.0 <4.0.0"
-  flutter: ">=3.32.0"
+  flutter: ">=3.35.1"

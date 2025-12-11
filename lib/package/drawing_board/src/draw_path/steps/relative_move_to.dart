@@ -1,12 +1,12 @@
 import 'operation_step.dart';
 
 class RelativeMoveTo extends OperationStep {
-  RelativeMoveTo(this.dx, this.dy);
+  const RelativeMoveTo(this.dx, this.dy);
 
   factory RelativeMoveTo.fromJson(Map<String, dynamic> data) {
     return RelativeMoveTo(
-      data['dx'] as double,
-      data['dy'] as double,
+      double.tryParse(data['dx']?.toString() ?? '') ?? 0.0,
+      double.tryParse(data['dy']?.toString() ?? '') ?? 0.0,
     );
   }
 

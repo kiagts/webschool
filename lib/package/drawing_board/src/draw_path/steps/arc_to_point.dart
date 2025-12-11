@@ -18,9 +18,12 @@ class ArcToPoint extends OperationStep {
     return ArcToPoint(
       jsonToOffset(data['arcEnd'] as Map<String, dynamic>),
       jsonToRadius(data['radius'] as Map<String, dynamic>),
-      data['rotation'] as double,
-      data['largeArc'] as bool,
-      data['clockwise'] as bool,
+      // Safe parsing for double (rotation)
+      double.tryParse(data['rotation'].toString()) ?? 0.0,
+      // Safe parsing for boolean (largeArc)
+      data['largeArc'] as bool? ?? false,
+      // Safe parsing for boolean (clockwise)
+      data['clockwise'] as bool? ?? true, // Clockwise is often the default
     );
   }
 

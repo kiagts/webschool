@@ -1,12 +1,10 @@
 import 'dart:ui';
-
 import '../../paint_extension/ex_offset.dart';
 import '../../paint_extension/ex_radius.dart';
-
 import 'operation_step.dart';
 
 class RelativeArcToPoint extends OperationStep {
-  RelativeArcToPoint(
+  const RelativeArcToPoint(
     this.arcEndDelta,
     this.radius,
     this.rotation,
@@ -15,12 +13,15 @@ class RelativeArcToPoint extends OperationStep {
   );
 
   factory RelativeArcToPoint.fromJson(Map<String, dynamic> data) {
+    final Map<String, dynamic>? endDeltaMap = data['arcEndDelta'] as Map<String, dynamic>?;
+    final Map<String, dynamic>? radiusMap = data['radius'] as Map<String, dynamic>?;
+
     return RelativeArcToPoint(
-      jsonToOffset(data['arcEndDelta'] as Map<String, dynamic>),
-      jsonToRadius(data['radius'] as Map<String, dynamic>),
-      data['rotation'] as double,
-      data['largeArc'] as bool,
-      data['clockwise'] as bool,
+      endDeltaMap != null ? jsonToOffset(endDeltaMap) : Offset.zero,
+      radiusMap != null ? jsonToRadius(radiusMap) : Radius.zero,
+      double.tryParse(data['rotation']?.toString() ?? '') ?? 0.0,
+      data['largeArc'] as bool? ?? false,
+      data['clockwise'] as bool? ?? false,
     );
   }
 

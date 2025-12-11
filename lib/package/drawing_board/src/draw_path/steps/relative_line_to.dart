@@ -5,8 +5,8 @@ class RelativeLineTo extends OperationStep {
 
   factory RelativeLineTo.fromJson(Map<String, dynamic> data) {
     return RelativeLineTo(
-      data['dx'] as double,
-      data['dy'] as double,
+      double.tryParse(data['dx'].toString()) ?? 0.0,
+      double.tryParse(data['dy'].toString()) ?? 0.0,
     );
   }
 

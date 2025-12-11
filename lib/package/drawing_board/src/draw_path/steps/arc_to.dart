@@ -15,9 +15,9 @@ class ArcTo extends OperationStep {
   factory ArcTo.fromJson(Map<String, dynamic> data) {
     return ArcTo(
       rect: jsonToRect(data['rect'] as Map<String, dynamic>),
-      startAngle: data['startAngle'] as double,
-      sweepAngle: data['sweepAngle'] as double,
-      forceMoveTo: data['forceMoveTo'] as bool,
+      startAngle: double.tryParse(data['startAngle'].toString()) ?? 0.0,
+      sweepAngle: double.tryParse(data['sweepAngle'].toString()) ?? 0.0,
+      forceMoveTo: data['forceMoveTo'] as bool? ?? false,
     );
   }
 

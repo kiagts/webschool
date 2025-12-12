@@ -1,11 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:get/Get.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'admin/views/admin_dashboard_screen.dart';
+import 'teacher/views/teacher_dashboard_screen.dart';
 
 class DashboardWrapper extends StatelessWidget {
   const DashboardWrapper({super.key});
 
   @override
   Widget build(BuildContext context) {
+    UserController userController = Get.find<UserController>();
+
+    return Obx(() {
+      switch (userController.userData.value?.role) {
+        case 'admin':
+          return const AdminDashboardScreen();
+        case 'teacher':
+          return TeacherDashboardScreen();
+        // case UserRole.student:
+        //   return StudentDashboardScreen(studentId: userId);
+        // case UserRole.parent:
+        //   return ParentDashboardScreen(parentId: userId);
+        default:
+          return const Center(child: Text('Access Denied or Unknown Role'));
+      }
+      if (userController.userData.value?.role == 'admin') return AdminDashboardScreen();
+    });
+
     return AdminDashboardScreen();
   }
 }

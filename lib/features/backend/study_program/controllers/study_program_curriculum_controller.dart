@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:skulhub/models/curriculum/module.dart';
 import 'package:skulhub/models/curriculum/learning_unit.dart';
 import 'package:skulhub/models/activity/activity.dart';
+import 'package:skulhub/models/curriculum/study_program.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -23,7 +24,7 @@ class StudyProgramCurriculumController extends GetxController {
 
   final RxList<CurriculumEntity> roots = <CurriculumEntity>[].obs;
   late final TreeController<CurriculumEntity> treeController;
-  final RxString studyProgramName = 'Study Program'.obs;
+  final studyProgram = Rxn<StudyProgram>();
 
   // Map to store expansion state of nodes
   final Map<String, bool> _expansionState = {};
@@ -40,7 +41,7 @@ class StudyProgramCurriculumController extends GetxController {
   void onInit() {
     super.onInit();
     firestoreRefs.init().then((_) {
-      loadStudyProgramName();
+      loadStudyProgram();
       loadEntities();
     });
   }
@@ -85,12 +86,11 @@ class StudyProgramCurriculumController extends GetxController {
     }
   }
 
-  Future<void> loadStudyProgramName() async {
+  Future<void> loadStudyProgram() async {
     try {
       final doc = await firestoreRefs.studyProgramRef.doc(studyProgramId).get();
       if (doc.exists) {
-        final data = doc.data() as Map<String, dynamic>? ?? {};
-        studyProgramName.value = data['name'] as String? ?? 'Study Program';
+        studyProgram.value = StudyProgram.fromFirestore(doc);
       }
     } catch (e) {
       debugPrint('Error loading study program name: $e');
@@ -155,7 +155,7 @@ class StudyProgramCurriculumController extends GetxController {
   }
 
   void buildHierarchy(List<CurriculumEntity> modules, List<CurriculumEntity> units, List<CurriculumEntity> activities) {
-    final root = StudyProgramEntity(id: studyProgramId, title: studyProgramName.value, order: 0);
+    final root = StudyProgramEntity(id: studyProgramId, title: studyProgram.value?.name ?? '', order: 0);
     modules.sort((a, b) => (a.order).compareTo(b.order));
     units.sort((a, b) => (a.order).compareTo(b.order));
     activities.sort((a, b) => (a.order).compareTo(b.order));

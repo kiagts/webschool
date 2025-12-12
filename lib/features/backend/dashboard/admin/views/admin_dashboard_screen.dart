@@ -37,7 +37,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ResponsiveBuilder.isDesktop(context) ? const Color(0xFFF5F7FA) : Theme.of(context).cardColor,
+      backgroundColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).canvasColor : Theme.of(context).cardColor,
       body: ResponsiveBuilder(
         mobileBuilder: (context, constraints) => _mobileBuilder(),
         desktopBuilder: (context, constraints) => _desktopBuilder(),
@@ -546,14 +546,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final List<BubbleNode> leafNodes = data.map((classroomData) {
       final className = classroomData['className'] as String;
       // Fetch the percentage value
+      final goodThreshold = 85;
+      final warningThreshold = 70;
       final presentPercentage = double.tryParse(classroomData['presentPercentage'].toString()) ?? 0.0;
       final totalStudents = double.tryParse(classroomData['totalStudents'].toString()) ?? 0;
 
       // Use a consistent color for 'Present' attendance
-      Color bubbleColor = Colors.green;
+      Color bubbleColor = Colors.red;
 
-      if (presentPercentage < 90) {
-        bubbleColor = Colors.red;
+      if (presentPercentage >= goodThreshold) {
+        bubbleColor = Colors.green;
+      } else if (presentPercentage >= warningThreshold) {
+        bubbleColor = Colors.amber;
       }
 
       return BubbleNode.leaf(
@@ -579,7 +583,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
                 Text(
                   // Display percentage
-                  '${presentPercentage.toStringAsFixed(0)}% Present',
+                  '${presentPercentage.toStringAsFixed(0)}%',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: bubbleColor,

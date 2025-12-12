@@ -218,6 +218,8 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
   void editEntity(CurriculumEntity entity) {
     final data = entity.data;
     final type = entity.type;
+
+    print(data);
     switch (type) {
       case CurriculumEntityType.module:
         AppRoutes.pushGlobalScreen(
@@ -466,7 +468,8 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
                   itemBuilder: (context) {
                     final currentUser = Get.find<UserController>().userData.value;
                     List<PopupMenuItem<String>> items = [];
-                    if (currentUser?.role == 'admin') {
+
+                    if (currentUser?.role == 'admin' || ((currentUser?.id ?? '') != '' && controller.studyProgram.value?.userId == currentUser?.id)) {
                       items.addAll([
                         PopupMenuItem(
                           value: 'edit',

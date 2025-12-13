@@ -4,6 +4,7 @@ import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -24,6 +25,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../../subject_attendance/views/subject_attendance_admin_view_screen.dart';
 import '../../subject_attendance/views/subject_attendance_student_view_screen.dart';
+import '../components/class_active_task_quiz_component.dart';
 import '../components/class_members.dart';
 import 'class_routine_screen.dart';
 
@@ -55,7 +57,12 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
           cacheExtent: 10000,
           padding: const EdgeInsets.all(kSpacing * 2),
           children: [
-            buildHeader(),
+            buildHeader(false),
+            const SizedBox(height: kSpacing * 2),
+            ClassActiveTaskQuizComponent(
+              classroomId: widget.classroom.id ?? '',
+              key: ValueKey(widget.classroom.id),
+            ),
             const SizedBox(height: kSpacing * 2),
             ClassTodaySlots(
               classroomId: widget.classroom.id ?? '',
@@ -86,7 +93,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          buildHeader(isMobile: true),
+          buildHeader(true),
           const SizedBox(height: kSpacing * 2),
           // Today's Slots
           ClassTodaySlots(
@@ -100,213 +107,218 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
     ),
   );
 
-  Widget buildHeader({bool isMobile = false}) => Stack(
-    clipBehavior: Clip.none,
-    children: [
-      Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).primaryColor,
-          borderRadius: BorderRadius.circular(kBorderRadius),
-        ),
-        width: double.infinity,
-        constraints: BoxConstraints(minHeight: isMobile ? 180 : 220),
-        margin: EdgeInsets.only(bottom: 20),
-        child: Column(
-          children: [
-            Container(
-              margin: EdgeInsets.only(top: 20, bottom: 10),
-              height: isMobile ? 100 : 120,
-              width: isMobile ? 100 : 120,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(120),
-                border: Border.all(color: Colors.white, width: 3),
+  Widget buildHeader(bool isMobile) {
+    return Container(
+      width: double.infinity, // Ensures full width
+      decoration: BoxDecoration(
+        gradient: AppTheme.primaryGradient,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFFC5C7D).withOpacity(0.3),
+            blurRadius: 12,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          // Decorative Background
+          Positioned(
+            right: -20,
+            top: -20,
+            child: Opacity(
+              opacity: 0.15,
+              child: SvgPicture.asset(
+                ImageVectorPath.happy2,
+                height: isMobile ? 150 : 200,
+                colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
               ),
-              child: (widget.classroom.image ?? '') != ''
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(140),
-                      child: PhotoViewerImage(
-                        placeholder: (p0, p1) {
-                          return const LoadingAnimationWidget();
-                        },
-                        imageUrl: (widget.classroom.image ?? '') != '' ? widget.classroom.image! : classImageDefault,
-                        fit: BoxFit.cover,
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisSize: MainAxisSize.max,
+              children: [
+                // Top Row: Teacher Info & Classroom Name
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(color: Colors.white.withOpacity(0.25), shape: BoxShape.circle),
+                      child: ImageWidget(
+                        width: 60,
+                        height: 60,
+                        borderRadius: 30,
+                        imageUrl: widget.classroom.image,
+                        initial: AppHelper.getInitials(widget.classroom.name),
+                        bgColor: AppHelper.getBgImageColor(widget.classroom.id),
                       ),
-                    )
-                  : ImageWidget(
-                      borderRadius: 140,
-                      imageUrl: null,
-                      initialFontSize: 30,
-                      bgColor: AppHelper.getBgImageColor(widget.classroom.id),
-                      initial: AppHelper.getInitials(widget.classroom.name),
                     ),
-            ),
-            Text(
-              widget.classroom.name ?? 'Classroom',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, color: Colors.white, fontSize: isMobile ? 18 : 24),
-            ),
-            Text(
-              '${AppHelper.translate('running_year').toTitleCase()} : ${widget.classroom.runningYear}',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w400, color: Colors.white, fontSize: isMobile ? 13 : 14),
-            ),
-            SizedBox(height: kSpacing),
-            Padding(
-              padding: const EdgeInsets.all(kSpacing),
-              child: Wrap(
-                spacing: ResponsiveBuilder.isDesktop(context) ? kSpacing : kSpacing / 2,
-                runSpacing: ResponsiveBuilder.isDesktop(context) ? kSpacing : kSpacing / 2,
-                alignment: WrapAlignment.center,
-                children: [
-                  if (isMobile)
-                    DynamicButton(
-                      toolTip: AppHelper.translate('users').toTitleCase(),
-                      minimumSize: Size(50, 44),
-                      borderRadius: BorderRadius.circular(50),
-                      onTap: () {
-                        SideSheet.right(
-                          context: context,
-                          useRootNavigator: true,
-                          sheetColor: Theme.of(context).cardColor,
-                          width: 300,
-                          body: (BuildContext modalContext) => SafeArea(
-                            bottom: false,
-                            child: ClassMembers(
-                              classroom: widget.classroom,
-                              key: ValueKey(widget.classroom),
-                            ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.classroom.name ?? "Classroom",
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
                           ),
-                        );
-                      },
-                      builder: (isHovered) {
-                        return Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 4,
-                          children: [
-                            Icon(Symbols.account_child_rounded, color: Theme.of(context).primaryColor, size: 22),
-                            Text(
-                              AppHelper.translate('users').toTitleCase(),
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        );
-                      },
-                      backgroundColor: Colors.white,
-                      hoverColor: Colors.white.withOpacity(0.8),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.classroom.runningYear ?? '-',
+                            style: TextStyle(fontSize: 14, color: Colors.white.withOpacity(0.9)),
+                          ),
+                        ],
+                      ),
                     ),
-                  DynamicButton(
-                    minimumSize: Size(50, 44),
-                    borderRadius: BorderRadius.circular(50),
-                    toolTip: AppHelper.translate('subjects').toTitleCase(),
-                    onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: widget.classroom)),
-                    builder: (isHovered) {
-                      return Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 4,
-                        children: [
-                          Icon(Symbols.topic_rounded, color: Theme.of(context).primaryColor, size: 22),
-                          Text(
-                            AppHelper.translate('subjects').toTitleCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      );
-                    },
-                    backgroundColor: Colors.white,
-                    hoverColor: Colors.white.withOpacity(0.8),
+                  ],
+                ),
+
+                Padding(
+                  padding: const EdgeInsets.only(top: 50),
+                  child: Wrap(
+                    spacing: kSpacing,
+                    runSpacing: kSpacing,
+                    children: [
+                      if (isMobile)
+                        _buildGlassButton(
+                          context,
+                          icon: Symbols.account_child_rounded,
+                          label: AppHelper.translate('users').toTitleCase(),
+                          onTap: () {
+                            SideSheet.right(
+                              context: context,
+                              useRootNavigator: true,
+                              sheetColor: Theme.of(context).cardColor,
+                              width: 300,
+                              body: (BuildContext modalContext) => SafeArea(
+                                bottom: false,
+                                child: ClassMembers(
+                                  classroom: widget.classroom,
+                                  key: ValueKey(widget.classroom),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      _buildGlassButton(
+                        context,
+                        icon: Symbols.book_2_rounded,
+                        label: AppHelper.translate('subject').toTitleCase(),
+                        onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: widget.classroom)),
+                      ),
+                      _buildGlassButton(
+                        context,
+                        icon: Symbols.event_available_rounded,
+                        label: AppHelper.translate('attendance').toTitleCase(),
+                        onTap: () {
+                          if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
+                            AppRoutes.pushGlobalScreen(child: SubjectAttendanceAdminViewScreen(classroom: widget.classroom));
+                          } else {
+                            AppRoutes.pushGlobalScreen(child: SubjectAttendanceStudentViewScreen(classroom: widget.classroom));
+                          }
+                        },
+                      ),
+                      _buildGlassButton(
+                        context,
+                        icon: Symbols.calendar_clock_rounded,
+                        label: AppHelper.translate('timetable').toTitleCase(),
+                        onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx')),
+                      ),
+                      _buildGlassButton(
+                        context,
+                        icon: Symbols.finance_mode_rounded,
+                        label: AppHelper.translate('report').toTitleCase(),
+                        onTap: () {
+                          if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
+                            AppRoutes.pushGlobalScreen(child: StudentSubjectReportScreen(classroom: widget.classroom));
+                          } else if (user.value?.role == 'student') {
+                            AppRoutes.pushGlobalScreen(
+                              child: StudentReportViewScreen(classroom: widget.classroom, studentId: user.value?.id ?? 'xxx'),
+                            );
+                          }
+                        },
+                      ),
+                    ],
                   ),
-                  DynamicButton(
-                    minimumSize: Size(50, 44),
-                    toolTip: AppHelper.translate('attendance').toTitleCase(),
-                    borderRadius: BorderRadius.circular(50),
-                    onTap: () {
-                      if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
-                        AppRoutes.pushGlobalScreen(child: SubjectAttendanceAdminViewScreen(classroom: widget.classroom));
-                      } else {
-                        AppRoutes.pushGlobalScreen(child: SubjectAttendanceStudentViewScreen(classroom: widget.classroom));
-                      }
-                    },
-                    builder: (isHovered) {
-                      return Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 4,
-                        children: [
-                          Icon(Symbols.event_available_rounded, color: Theme.of(context).primaryColor, size: 22),
-                          Text(
-                            AppHelper.translate('attendance').toTitleCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      );
-                    },
-                    backgroundColor: Colors.white,
-                    hoverColor: Colors.white.withOpacity(0.8),
-                  ),
-                  DynamicButton(
-                    toolTip: AppHelper.translate('timetable').toTitleCase(),
-                    minimumSize: Size(50, 44),
-                    borderRadius: BorderRadius.circular(50),
-                    onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx')),
-                    builder: (isHovered) {
-                      return Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 4,
-                        children: [
-                          Icon(Symbols.calendar_clock_rounded, color: Theme.of(context).primaryColor, size: 22),
-                          Text(
-                            AppHelper.translate('timetable').toTitleCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      );
-                    },
-                    backgroundColor: Colors.white,
-                    hoverColor: Colors.white.withOpacity(0.8),
-                  ),
-                  DynamicButton(
-                    toolTip: AppHelper.translate('report').toTitleCase(),
-                    minimumSize: Size(50, 44),
-                    borderRadius: BorderRadius.circular(50),
-                    onTap: () {
-                      if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
-                        AppRoutes.pushGlobalScreen(child: StudentSubjectReportScreen(classroom: widget.classroom));
-                      } else if (user.value?.role == 'student') {
-                        AppRoutes.pushGlobalScreen(
-                          child: StudentReportViewScreen(classroom: widget.classroom, studentId: user.value?.id ?? 'xxx'),
-                        );
-                      }
-                    },
-                    builder: (isHovered) {
-                      return Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 4,
-                        children: [
-                          Icon(Symbols.finance_mode_rounded, color: Theme.of(context).primaryColor, size: 22),
-                          Text(
-                            AppHelper.translate('report').toTitleCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      );
-                    },
-                    backgroundColor: Colors.white,
-                    hoverColor: Colors.white.withOpacity(0.8),
-                  ),
-                ],
-              ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGlassButton(BuildContext context, {required IconData icon, required String label, required VoidCallback onTap}) {
+    return DynamicButton(
+      toolTip: label,
+      minimumSize: Size(50, 44),
+      borderRadius: BorderRadius.circular(kBorderRadius),
+      onTap: onTap,
+      builder: (isHovered) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            Icon(icon, color: Colors.white, size: 18),
+            Text(
+              label,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
             ),
           ],
+        );
+      },
+      backgroundColor: Colors.white.withOpacity(0.2),
+      hoverColor: Colors.white.withOpacity(0.1),
+      strokeColor: Colors.white.withOpacity(0.3),
+    );
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        splashColor: Colors.white.withOpacity(0.2),
+        highlightColor: Colors.white.withOpacity(0.1),
+        child: Container(
+          // Removed width constraints to allow expanding
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.2),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.white.withOpacity(0.3), width: 1),
+          ),
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
+          ),
+          // child: Row(
+          //   mainAxisAlignment: MainAxisAlignment.center,
+          //   children: [
+          //     Icon(icon, color: Colors.white, size: 20),
+          //     const SizedBox(width: 8),
+          //     Text(
+          //       label,
+          //       style: const TextStyle(
+          //         color: Colors.white,
+          //         fontWeight: FontWeight.w600,
+          //         fontSize: 13,
+          //       ),
+          //     ),
+          //   ],
+          // ),
         ),
       ),
-      Positioned(
-        right: 10,
-        top: 10,
-        child: SvgPicture.asset(ImageVectorPath.happy2, fit: BoxFit.contain, height: isMobile ? 100 : 180),
-      ),
-      // Positioned(
-      //   bottom: -10,
-      //   left: -10,
-      //   child: SvgPicture.asset(ImageVectorPath.wavyBus, fit: BoxFit.contain, height: isMobile ? 80 : 140),
-      // ),
-    ],
-  );
+    );
+  }
 }

@@ -12,7 +12,7 @@ class FirebaseService {
     required CollectionReference collectionRef,
     required List<dynamic> listIds,
     required T Function(DocumentSnapshot) fromFirestore,
-    String field = 'id', // Default field to query, can be overridden
+    String? field, // Default field to query, can be overridden
   }) async {
     // Remove null values and check if list is empty
     listIds.removeWhere((element) => element == null);
@@ -27,7 +27,7 @@ class FirebaseService {
 
     for (List chunk in chunkedList) {
       // Perform whereIn query for each chunk
-      QuerySnapshot querySnapshot = await collectionRef.where(field, whereIn: chunk).get();
+      QuerySnapshot querySnapshot = await collectionRef.where(field ?? FieldPath.documentId, whereIn: chunk).get();
 
       // Map documents to model instances with slight delay for better performance
       resultList.addAll(

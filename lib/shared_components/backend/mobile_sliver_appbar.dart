@@ -2,7 +2,6 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/notification_controller.dart';
 import 'package:skulhub/controller/theme_controller.dart';
 import 'package:skulhub/controller/global_controller.dart';
@@ -43,106 +42,172 @@ class _MobileSliverAppbarState extends State<MobileSliverAppbar> {
             icon: Icon(themeController.isDark.value ? EvaIcons.moon : EvaIcons.sun),
           );
         }),
+
+        // --- MODIFIED NOTIFICATION MENU ---
         MenuAnchor(
+          alignmentOffset: const Offset(-200, 10), // Adjusted offset for mobile right alignment
           style: MenuStyle(
             padding: WidgetStateProperty.all(EdgeInsets.zero),
+            backgroundColor: WidgetStateProperty.all(Theme.of(context).cardColor),
+            elevation: WidgetStateProperty.all(5),
             shape: WidgetStateProperty.all(
-              RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(kBorderRadius),
-              ),
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             ),
           ),
           menuChildren: [
             SizedBox(
-              width: 300,
+              width: 320, // Slightly narrower for mobile safety
               child: Obx(() {
                 final notifications = notificationController.notifications;
                 final userId = userController.userData.value?.id;
-                final latestNotifications = notifications.take(4).toList();
+                final latestNotifications = notifications.take(5).toList();
+                final unreadCount = notificationController.unreadCount.value;
+
                 return Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(kSpacing),
-                      width: double.infinity,
-                      color: Theme.of(context).primaryColor,
+                    // Modern Header
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
                       child: Row(
-                        spacing: 4,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Icon(
-                            EvaIcons.bellOutline,
-                            color: Colors.white,
-                          ),
                           Text(
                             AppHelper.translate('notifications').toTitleCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                              fontSize: 17,
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
+                          if (unreadCount > 0)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).primaryColor.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                "$unreadCount New",
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(context).primaryColor,
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
+                    Divider(height: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.2)),
 
+                    // Notification List
                     if (latestNotifications.isEmpty)
                       Padding(
-                        padding: const EdgeInsets.only(left: kSpacing, right: kSpacing, bottom: kSpacing),
-                        child: Text(
-                          'No notifications',
-                          style: Theme.of(context).textTheme.bodySmall,
+                        padding: const EdgeInsets.all(40.0),
+                        child: Center(
+                          child: Column(
+                            children: [
+                              Icon(EvaIcons.bellOffOutline, size: 40, color: Theme.of(context).disabledColor),
+                              const SizedBox(height: 10),
+                              Text(
+                                'No notifications',
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: Theme.of(context).disabledColor,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       )
                     else
-                      ...latestNotifications.map(
-                        (notification) => Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ListTile(
-                              contentPadding: EdgeInsets.symmetric(horizontal: kSpacing),
-                              title: Text(
-                                notification.title,
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  fontSize: 13,
-                                  fontWeight: notification.readByIds.contains(userId) ? FontWeight.normal : FontWeight.w600,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                      ...latestNotifications.map((notification) {
+                        final isRead = notification.readByIds.contains(userId);
+                        return InkWell(
+                          onTap: () {
+                            if (!isRead) notificationController.markAsRead(notification.id);
+                            NotificationHelper.navigateTo(context, notification);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                            decoration: BoxDecoration(
+                              color: isRead ? Colors.transparent : Theme.of(context).primaryColor.withOpacity(0.03),
+                              border: Border(
+                                left: isRead ? BorderSide.none : BorderSide(color: Theme.of(context).primaryColor, width: 3),
+                                bottom: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.5), width: 0.5),
                               ),
-                              subtitle: Text(
-                                notification.message,
-                                style: Theme.of(context).textTheme.bodySmall,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              onTap: () {
-                                if (!notification.readByIds.contains(userId)) {
-                                  notificationController.markAsRead(notification.id);
-                                }
-                                NotificationHelper.navigateTo(context, notification);
-                              },
-                              tileColor: notification.readByIds.contains(userId) ? Colors.transparent : Theme.of(context).primaryColor.withOpacity(0.2),
                             ),
-                            if ((latestNotifications.indexOf(notification) + 1) < latestNotifications.length) Divider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), height: 1),
-                          ],
-                        ),
-                      ),
-                    Divider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), height: 1),
-                    MenuItemButton(
-                      onPressed: () {
-                        AppRoutes.pushGlobalScreen(child: const NotificationsScreen());
-                      },
-                      child: Center(
-                        child: Text(
-                          AppHelper.translate('show_all').toTitleCase(),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: Theme.of(context).primaryColor,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Icon Bubble
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: isRead ? Theme.of(context).dividerColor.withOpacity(0.1) : Theme.of(context).primaryColor.withOpacity(0.1),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    EvaIcons.bellOutline,
+                                    size: 18,
+                                    color: isRead ? Theme.of(context).disabledColor : Theme.of(context).primaryColor,
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                // Text Content
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        notification.title,
+                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          fontSize: 14,
+                                          fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        notification.message,
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                          color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.8),
+                                          height: 1.3,
+                                        ),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+
+                    // Footer Button
+                    if (latestNotifications.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(8.0),
+                        child: TextButton(
+                          onPressed: () {
+                            AppRoutes.pushGlobalScreen(child: const NotificationsScreen());
+                          },
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(double.infinity, 45),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: Text(
+                            AppHelper.translate('show_all').toTitleCase(),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).primaryColor,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                   ],
                 );
               }),
@@ -155,7 +220,7 @@ class _MobileSliverAppbarState extends State<MobileSliverAppbar> {
                 isLabelVisible: unreadCount > 0,
                 label: Text(
                   unreadCount.toString(),
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: Colors.white, fontSize: 10),
                 ),
                 backgroundColor: Theme.of(context).colorScheme.error,
                 offset: const Offset(3, 4),
@@ -167,6 +232,7 @@ class _MobileSliverAppbarState extends State<MobileSliverAppbar> {
             });
           },
         ),
+        // --- END MODIFICATION ---
 
         /// 🔹 Profile menu using MenuAnchor
         Padding(

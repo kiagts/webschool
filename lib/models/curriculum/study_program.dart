@@ -35,6 +35,7 @@ class StudyProgram {
 
   Map<String, dynamic> toFirestore() {
     final jsonMap = {
+      'id': id,
       'userId': userId,
       'subjectId': subjectId,
       'name': name,
@@ -54,7 +55,7 @@ class StudyProgram {
   factory StudyProgram.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
     return StudyProgram(
-      id: doc.id,
+      id: data['id'] ?? doc.id,
       userId: data['userId'] as String? ?? '',
       subjectId: data['subjectId'] as String? ?? '',
       name: data['name'] as String? ?? '',

@@ -80,10 +80,10 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               // 3. Animation Floating Above Card
               Container(
-                height: 150,
-                margin: const EdgeInsets.only(bottom: 30),
+                height: 180,
+                margin: const EdgeInsets.only(bottom: 20),
                 child: Lottie.asset(
-                  'assets/lottie/welcome.lottie',
+                  'assets/lottie/welcome.json',
                   fit: BoxFit.contain,
                   errorBuilder: (context, error, stackTrace) {
                     // Fallback if lottie fails or isn't loaded yet
@@ -148,16 +148,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                SizedBox(
-                  height: 400,
-                  child: Lottie.asset(
-                    'assets/lottie/education_login.json',
-                    // 'https://assets5.lottiefiles.com/packages/lf20_jcikwtux.json',
-                    errorBuilder: (context, error, stackTrace) {
-                      return Image.asset('assets/images/raster/login-image.png');
-                    },
-                  ),
-                ),
+                SizedBox(height: 400, child: Image.asset('assets/images/raster/login-image.png')),
                 const SizedBox(height: 30),
                 Text(
                   "Empowering Education",

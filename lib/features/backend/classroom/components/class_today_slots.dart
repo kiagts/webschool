@@ -3,12 +3,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/schedule/teacher_schedule_model.dart';
-import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
@@ -16,6 +14,26 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
+
+// --- MODEL FOR LIST ENTRIES ---
+class TodayRoutineEntry {
+  final TimeRange? timeRange;
+  final ScheduleSlotData? slotData; // Null if break or free (if free, we might create a dummy slotData)
+  final BreakConfig? breakConfig; // Null if class or free
+  final bool isFreePeriod;
+  final int? slotNumber;
+
+  TodayRoutineEntry({
+    this.timeRange,
+    this.slotData,
+    this.breakConfig,
+    this.isFreePeriod = false,
+    this.slotNumber,
+  });
+
+  bool get isBreak => breakConfig != null;
+  bool get isClass => slotData != null && !isFreePeriod;
+}
 
 class ClassTodaySlots extends StatefulWidget {
   final String classroomId;
@@ -30,10 +48,10 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
 
   @override
   void dispose() {
-    super.dispose();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Get.delete<ClassTodaySlotsController>(tag: widget.classroomId);
     });
+    super.dispose();
   }
 
   @override
@@ -42,255 +60,487 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
       () => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            AppHelper.translate('today_slots').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: 18),
-          ),
+          _buildHeader(context),
           controller.isSlotsLoading.value
-              ? Column(
-                  children: [
-                    for (var i = 0; i < 4; i++)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Container(
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05),
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                        ),
-                      ),
-                  ],
-                )
-              : controller.todaySlots.isEmpty
-              ? SizedBox(
-                  height: 150,
-                  child: Text(
-                    AppHelper.translate('no_slots_today'),
-                    style: Theme.of(context).textTheme.bodySmall,
-                    textAlign: TextAlign.center,
-                  ),
-                )
-              : _buildTimetable(context),
+              ? _buildLoadingState(context)
+              : controller.todayEntries.isEmpty
+              ? _buildEmptyState(context)
+              : _buildModernTimeline(context),
         ],
       ),
     );
   }
 
-  Widget _buildTimetable(BuildContext context) {
-    final currentTime = TimeOfDay.fromDateTime(controller.today);
-    final dayConfig = controller._dayConfigs.firstWhereOrNull((config) => config.day == controller._todayDay && config.isActive);
-    final timeRanges =
-        dayConfig?.timeRanges ??
-        List.generate(
-          10,
-          (index) => TimeRange(
-            startTime: TimeOfDay(hour: 7 + index ~/ 2, minute: index % 2 == 0 ? 0 : 30),
-            endTime: TimeOfDay(hour: 7 + (index + 1) ~/ 2, minute: (index + 1) % 2 == 0 ? 0 : 30),
+  Widget _buildHeader(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                AppHelper.translate('today_schedule').toTitleCase(),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                DateFormat('EEEE, MMM dd').format(controller.today),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey),
+              ),
+            ],
           ),
-        );
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: Theme.of(context).primaryColor.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              '${controller.todayEntries.where((e) => e.isClass).length} Slots',
+              style: TextStyle(
+                color: Theme.of(context).primaryColor,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
+  Widget _buildLoadingState(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8.0),
-          child: Text(
-            DateFormat('EEEE, MMMM dd, yyyy').format(controller.today),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 12),
+      children: List.generate(
+        3,
+        (index) => Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Row(
+            children: [
+              Container(
+                width: 60,
+                height: 80,
+                decoration: BoxDecoration(
+                  color: Colors.grey.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Container(
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        SingleChildScrollView(
-          scrollDirection: Axis.vertical,
-          child: SizedBox(
-            width: double.infinity,
-            child: Table(
-              border: TableBorder.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
-              columnWidths: const {
-                0: FlexColumnWidth(1.8), // Time column
-                1: FlexColumnWidth(3), // Subject & Status column
-              },
-              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(32),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.grey.withOpacity(0.1)),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.event_busy_rounded, size: 48, color: Colors.grey.shade300),
+          const SizedBox(height: 16),
+          Text(
+            AppHelper.translate('no_classes_today'),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            "Enjoy your free day!",
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModernTimeline(BuildContext context) {
+    final currentTime = TimeOfDay.fromDateTime(controller.today);
+    final nowMinutes = currentTime.hour * 60 + currentTime.minute;
+
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: controller.todayEntries.length,
+      padding: EdgeInsets.zero,
+      itemBuilder: (context, index) {
+        final entry = controller.todayEntries[index];
+        final timeRange = entry.timeRange;
+
+        // Default calculations
+        bool isCurrent = false;
+        bool isPast = false;
+        String startTimeStr = "--:--";
+        String endTimeStr = "";
+
+        if (timeRange != null) {
+          final startMinutes = timeRange.startTime.hour * 60 + timeRange.startTime.minute;
+          final endMinutes = timeRange.endTime.hour * 60 + timeRange.endTime.minute;
+
+          isCurrent = nowMinutes >= startMinutes && nowMinutes < endMinutes;
+          isPast = nowMinutes >= endMinutes;
+
+          startTimeStr = timeRange.startTime.format(context);
+          endTimeStr = timeRange.endTime.format(context);
+        } else if (entry.isBreak) {
+          // Heuristic for break time display: usually between previous slot end and next slot start
+          // For simplicity, we can leave it empty or show a label
+          startTimeStr = "Break";
+        }
+
+        return FadeInUp(
+          duration: Duration(milliseconds: 300 + (index * 50)),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TableRow(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceVariant,
-                  ),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: Text(
-                        'Time',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: Text(
-                        'Subject & Status',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-                ...timeRanges.asMap().entries.map((entry) {
-                  final index = entry.key;
-                  final timeRange = entry.value;
-                  final slot = controller.todaySlots.firstWhereOrNull((slot) => slot.timeRange == timeRange);
-                  final isPast = timeRange.startTime.hour < currentTime.hour || (timeRange.startTime.hour == currentTime.hour && timeRange.startTime.minute <= currentTime.minute);
-                  final status = slot?.status ?? 'N/A';
-                  Color dividerColor;
-                  IconData statusIcon;
-                  switch (status) {
-                    case 'present':
-                      dividerColor = Colors.lightBlue;
-                      statusIcon = Icons.check_circle;
-                      break;
-                    case 'absent':
-                      dividerColor = Colors.redAccent;
-                      statusIcon = Icons.cancel;
-                      break;
-                    case 'sick':
-                      dividerColor = Colors.grey;
-                      statusIcon = Icons.local_hospital;
-                      break;
-                    case 'permission':
-                      dividerColor = Colors.indigo;
-                      statusIcon = Icons.note;
-                      break;
-                    case 'Already Set':
-                      dividerColor = Colors.green;
-                      statusIcon = Icons.check_circle;
-                      break;
-                    default:
-                      dividerColor = isPast ? Colors.grey.shade400 : Colors.amber;
-                      statusIcon = isPast ? Icons.check_circle_outline : Icons.lock;
-                  }
-
-                  Widget statusWidget = Row(
+                // 1. Time Column
+                SizedBox(
+                  width: 80,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Icon(
-                        statusIcon,
-                        size: 16,
-                        color: dividerColor,
-                      ),
-                      const SizedBox(width: 4),
                       Text(
-                        AppHelper.translate(status).toTitleCase(),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: dividerColor),
+                        startTimeStr,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: isCurrent
+                              ? Theme.of(context).primaryColor
+                              : isPast
+                              ? Colors.grey
+                              : Theme.of(context).textTheme.bodyMedium?.color,
+                          fontStyle: entry.isBreak ? FontStyle.italic : FontStyle.normal,
+                        ),
                       ),
+                      if (endTimeStr.isNotEmpty)
+                        Text(
+                          endTimeStr,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Colors.grey,
+                            fontSize: 10,
+                          ),
+                        ),
                     ],
-                  );
+                  ),
+                ),
 
-                  if ((controller.userController.userData.value?.role == 'teacher' || controller.userController.userData.value?.role == 'admin') && status == 'Already Set') {
-                    final matchingAttendance = controller.attendanceRecords.firstWhereOrNull(
-                      (attendance) =>
-                          attendance.slotNumbers?.contains(slot?.slotNumber) == true &&
-                          attendance.subjectId == slot?.subjectId &&
-                          attendance.dateTime?.toDate().year == controller.today.year &&
-                          attendance.dateTime?.toDate().month == controller.today.month &&
-                          attendance.dateTime?.toDate().day == controller.today.day,
-                    );
-                    if (matchingAttendance != null && matchingAttendance.attendanceData != null) {
-                      int absentCount = 0, presentCount = 0, sickCount = 0, permissionCount = 0;
-                      matchingAttendance.attendanceData!.forEach((studentId, data) {
-                        final studentStatus = data['status'] as String? ?? 'N/A';
-                        switch (studentStatus) {
-                          case 'absent':
-                            absentCount++;
-                            break;
-                          case 'present':
-                            presentCount++;
-                            break;
-                          case 'sick':
-                            sickCount++;
-                            break;
-                          case 'permission':
-                            permissionCount++;
-                            break;
-                        }
-                      });
-                      statusWidget = Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(statusIcon, size: 16, color: dividerColor),
-                              const SizedBox(width: 4),
-                              Text(
-                                AppHelper.translate(status).toTitleCase(),
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: dividerColor),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Present: $presentCount, Absent: $absentCount, Sick: $sickCount, Permission: $permissionCount',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11),
-                          ),
-                        ],
-                      );
-                    }
-                  }
-
-                  return TableRow(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                    ),
+                // 2. Timeline Line
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                  child: Column(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Text(
-                          '${timeRange.startTime.format(context)} - ${timeRange.endTime.format(context)}',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: FadeInUp(
-                          duration: const Duration(milliseconds: 500),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                slot?.subject ?? 'No Class',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              statusWidget,
-                            ],
-                          ),
+                      _buildTimelineIndicator(context, isCurrent, isPast, entry),
+                      Expanded(
+                        child: Container(
+                          width: 2,
+                          color: index == controller.todayEntries.length - 1 ? Colors.transparent : Colors.grey.withOpacity(0.2),
                         ),
                       ),
                     ],
-                  );
-                }).toList(),
+                  ),
+                ),
+
+                // 3. Content Card
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 30.0),
+                    child: _buildEntryCard(context, entry, isCurrent, isPast),
+                  ),
+                ),
               ],
             ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildTimelineIndicator(BuildContext context, bool isCurrent, bool isPast, TodayRoutineEntry entry) {
+    Color color;
+    if (isCurrent) {
+      color = Theme.of(context).primaryColor;
+    } else if (isPast) {
+      color = Colors.grey.shade400;
+    } else if (entry.isBreak) {
+      color = entry.breakConfig?.color ?? Colors.orangeAccent;
+    } else if (entry.isFreePeriod) {
+      color = Colors.grey.shade300;
+    } else {
+      color = Theme.of(context).colorScheme.secondary;
+    }
+
+    // Different shape for breaks?
+    if (entry.isBreak) {
+      return Container(
+        width: 14,
+        height: 14,
+        decoration: BoxDecoration(
+          color: isCurrent ? color.withOpacity(0.2) : Colors.transparent,
+          shape: BoxShape.rectangle,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: color, width: 2),
+        ),
+        child: Center(child: Icon(Icons.coffee, size: 8, color: color)),
+      );
+    }
+
+    return Container(
+      width: 14,
+      height: 14,
+      decoration: BoxDecoration(
+        color: isCurrent ? color.withOpacity(0.2) : Colors.transparent,
+        shape: BoxShape.circle,
+        border: Border.all(color: color, width: 2),
+      ),
+      child: Center(
+        child: Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(
+            color: isCurrent ? color : Colors.transparent,
+            shape: BoxShape.circle,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEntryCard(BuildContext context, TodayRoutineEntry entry, bool isCurrent, bool isPast) {
+    if (entry.isBreak) {
+      return _buildBreakCard(context, entry.breakConfig!);
+    }
+    if (entry.isFreePeriod) {
+      return _buildEmptySlotCard(context, isCurrent, isPast);
+    }
+    if (entry.slotData != null) {
+      return _buildClassCard(context, entry.slotData!, isCurrent, isPast);
+    }
+    return const SizedBox.shrink();
+  }
+
+  Widget _buildBreakCard(BuildContext context, BreakConfig breakConfig) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: breakConfig.color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: breakConfig.color.withOpacity(0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.coffee_rounded, size: 18, color: breakConfig.color),
+          const SizedBox(width: 12),
+          Text(
+            breakConfig.name,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: breakConfig.color,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildClassCard(BuildContext context, ScheduleSlotData slot, bool isCurrent, bool isPast) {
+    final statusColor = _getStatusColor(slot.status ?? 'N/A', isPast);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isCurrent ? Theme.of(context).primaryColor.withOpacity(0.04) : Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isCurrent ? Theme.of(context).primaryColor.withOpacity(0.3) : Colors.grey.withOpacity(0.1),
+        ),
+        boxShadow: [
+          if (!isPast && !isCurrent)
+            BoxShadow(
+              color: Colors.grey.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+        ],
+      ),
+      padding: EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  slot.subject,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: isPast ? Colors.grey : null,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              _buildStatusChip(context, slot.status ?? 'N/A', statusColor, isPast),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Icon(Icons.person_outline_rounded, size: 14, color: Colors.grey),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  slot.teacher,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Colors.grey.shade600,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          if ((controller.userController.userData.value?.role == 'teacher' || controller.userController.userData.value?.role == 'admin') && slot.status == 'Already Set') _buildTeacherStats(context, slot),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptySlotCard(BuildContext context, bool isCurrent, bool isPast) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.grey.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.transparent, style: BorderStyle.none),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.hourglass_empty_rounded, size: 16, color: Colors.grey.shade400),
+          const SizedBox(width: 8),
+          Text(
+            AppHelper.translate('free_period'),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Colors.grey.shade500,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatusChip(BuildContext context, String status, Color color, bool isPast) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            AppHelper.translate(status).toTitleCase(),
+            style: TextStyle(
+              color: color,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTeacherStats(BuildContext context, ScheduleSlotData slot) {
+    final matchingAttendance = controller.attendanceRecords.firstWhereOrNull(
+      (attendance) =>
+          attendance.slotNumbers?.contains(slot.slotNumber) == true && attendance.subjectId == slot.subjectId && attendance.dateTime?.toDate().year == controller.today.year && attendance.dateTime?.toDate().month == controller.today.month && attendance.dateTime?.toDate().day == controller.today.day,
+    );
+
+    if (matchingAttendance == null || matchingAttendance.attendanceData == null) {
+      return const SizedBox.shrink();
+    }
+
+    int absent = 0, present = 0, sick = 0, permission = 0;
+    matchingAttendance.attendanceData!.forEach((_, data) {
+      final s = data['status'] as String? ?? 'N/A';
+      if (s == 'absent') absent++;
+      if (s == 'present') present++;
+      if (s == 'sick') sick++;
+      if (s == 'permission') permission++;
+    });
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12.0),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Colors.grey.withOpacity(0.1)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _statItem(context, Icons.check_circle, Colors.green, present),
+            _statItem(context, Icons.cancel, Colors.redAccent, absent),
+            _statItem(context, Icons.local_hospital, Colors.orange, sick),
+            _statItem(context, Icons.note, Colors.indigo, permission),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statItem(BuildContext context, IconData icon, Color color, int count) {
+    return Row(
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 4),
+        Text(
+          count.toString(),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: color,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildDivider(Color color) {
-    return Container(
-      width: 3,
-      height: 40,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(3),
-        gradient: LinearGradient(
-          colors: [
-            color,
-            color.withOpacity(0.6),
-          ],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-      ),
-    );
+  Color _getStatusColor(String status, bool isPast) {
+    switch (status) {
+      case 'present':
+        return Colors.green;
+      case 'absent':
+        return Colors.redAccent;
+      case 'sick':
+        return Colors.orange;
+      case 'permission':
+        return Colors.indigo;
+      case 'Already Set':
+        return Colors.green;
+      default:
+        return isPast ? Colors.grey : Colors.amber;
+    }
   }
 }
 
@@ -303,12 +553,15 @@ class ClassTodaySlotsController extends GetxController {
   final userController = Get.find<UserController>();
   final _today = Rxn<DateTime>();
   final RxList<DayConfig> _dayConfigs = <DayConfig>[].obs;
-  final todaySlots = RxList<ScheduleSlotData>([]);
+
+  // Changed from pure SlotData to Generic Entry to support Breaks and Free periods
+  final todayEntries = RxList<TodayRoutineEntry>([]);
+
   final isSlotsLoading = RxBool(true);
   final RxList<SubjectAttendanceModel> attendanceRecords = RxList<SubjectAttendanceModel>([]);
 
   DateTime get today => _today.value ?? DateTime.now().toUtc();
-  String get _todayDay => DateFormat('EEEE').format(today.toLocal()); // Match Firestore's "Monday"
+  String get _todayDay => DateFormat('EEEE').format(today.toLocal());
 
   @override
   void onInit() {
@@ -320,6 +573,7 @@ class ClassTodaySlotsController extends GetxController {
     try {
       final internetTime = await AppService.getInternetTime();
       _today.value = internetTime ?? DateTime.now();
+
       await _fetchData();
     } catch (e) {
       debugPrint('Error initializing today: $e');
@@ -330,71 +584,60 @@ class ClassTodaySlotsController extends GetxController {
   Future<void> _fetchData() async {
     try {
       isSlotsLoading.value = true;
-      todaySlots.clear();
+      todayEntries.clear();
       attendanceRecords.clear();
 
       final runningYear = institutionSettingController.schoolSetting.value?.runningYear ?? '2025-2026';
       final userRole = userController.userData.value?.role ?? '';
       final userId = userController.userData.value?.id ?? '';
 
-      // Fetch day configurations
+      // 1. Fetch Day Configs
       final days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
       DocumentSnapshot settingsDoc = await dbRefs.scheduleRef.doc(runningYear).get();
       if (settingsDoc.exists) {
         final data = settingsDoc.data() as Map<String, dynamic>?;
         if (data != null && data.containsKey('dayConfigs')) {
           _dayConfigs.value = (data['dayConfigs'] as List<dynamic>).map((json) => DayConfig.fromJson(json)).toList();
-          for (var config in _dayConfigs) {
-            config.ensureTimeRanges();
-          }
         } else {
           _dayConfigs.value = days.map((day) => DayConfig(day: day)).toList();
-          for (var config in _dayConfigs) {
-            config.ensureTimeRanges();
-          }
         }
       } else {
         _dayConfigs.value = days.map((day) => DayConfig(day: day)).toList();
-        for (var config in _dayConfigs) {
-          config.ensureTimeRanges();
-        }
       }
 
-      // Fetch today's schedule slots
+      // Ensure time ranges
+      for (var config in _dayConfigs) {
+        config.ensureTimeRanges();
+      }
+
+      // 2. Identify Today's Config
+      final dayConfig = _dayConfigs.firstWhereOrNull((c) => c.day == _todayDay) ?? DayConfig(day: _todayDay, isActive: false);
+
+      if (!dayConfig.isActive || dayConfig.slots == 0) {
+        isSlotsLoading.value = false;
+        return; // No schedule today
+      }
+
+      // 3. Fetch Timeslot Data from Firestore for Today
       final snapshot = await dbRefs.scheduleRef.doc(runningYear).collection('timeslot').where('day', isEqualTo: _todayDay).where('classroomId', isEqualTo: classroomId).get();
 
-      debugPrint('Timeslot snapshot size: ${snapshot.docs.length}');
-      if (snapshot.docs.isNotEmpty) {
-        debugPrint('Sample timeslot document: ${snapshot.docs.first.data()}');
-      } else {
-        debugPrint('No timeslot documents found for day: $_todayDay, classroomId: $classroomId');
-        final allSnapshot = await dbRefs.scheduleRef.doc(runningYear).collection('timeslot').get();
-        debugPrint('All timeslot documents count: ${allSnapshot.docs.length}');
-        for (var doc in allSnapshot.docs) {
-          debugPrint('Timeslot document: ${doc.data()}');
+      // Map Firestore Data by Slot Number for easy lookup
+      final Map<int, ScheduleSlot> slotDataMap = {};
+      for (var doc in snapshot.docs) {
+        final data = doc.data();
+        final slotNum = data['slotNumber'] as int?;
+        if (slotNum != null) {
+          slotDataMap[slotNum] = ScheduleSlot.fromJson(data);
         }
       }
 
-      final slots = snapshot.docs
-          .map((doc) {
-            final slot = ScheduleSlot.fromJson(doc.data());
-            slot.slotNumber = doc['slotNumber'] as int?;
-            return slot;
-          })
-          .where((slot) => !slot.isEmpty)
-          .toList();
+      // 4. Pre-fetch Subjects and Teachers
+      final subjectIds = slotDataMap.values.map((s) => s.subjectId).where((id) => id != null && id.isNotEmpty).toSet().toList();
+      final teacherIds = slotDataMap.values.map((s) => s.teacherId).where((id) => id != null && id.isNotEmpty).toSet().toList();
 
-      if (slots.isEmpty) {
-        debugPrint('No schedule slots found for today');
-        isSlotsLoading.value = false;
-        return;
-      }
+      List<SubjectModel> subjects = [];
+      List<UserModel> teachers = [];
 
-      // Collect unique subject and teacher IDs
-      final subjectIds = slots.map((slot) => slot.subjectId).where((id) => id != null && id.isNotEmpty).toSet().toList();
-      final teacherIds = slots.map((slot) => slot.teacherId).where((id) => id != null && id.isNotEmpty).toSet().toList();
-
-      // Fetch subjects and teachers in bulk
       final fetchFutures = [
         if (subjectIds.isNotEmpty)
           FirebaseService.getItemsByListId<SubjectModel>(
@@ -411,55 +654,79 @@ class ClassTodaySlotsController extends GetxController {
       ];
 
       final results = await Future.wait(fetchFutures);
-      final subjects = results.isNotEmpty && results[0] is List<SubjectModel> ? results[0] as List<SubjectModel> : <SubjectModel>[];
-      final teachers = results.length > 1 && results[1] is List<UserModel> ? results[1] as List<UserModel> : <UserModel>[];
+      if (subjectIds.isNotEmpty && results.isNotEmpty) subjects = results[0] as List<SubjectModel>;
+      if (teacherIds.isNotEmpty && results.length > (subjectIds.isEmpty ? 0 : 1)) teachers = results.last as List<UserModel>;
 
-      final subjectMap = {for (var subject in subjects) subject.id ?? '': subject};
-      final teacherMap = {for (var teacher in teachers) teacher.id ?? '': teacher};
+      final subjectMap = {for (var s in subjects) s.id ?? '': s};
+      final teacherMap = {for (var t in teachers) t.id ?? '': t};
 
-      // Fetch student IDs for the classroom
-      final studentSnapshot = await dbRefs.studentAdmissionRef.where('classroom_id', isEqualTo: classroomId).where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get();
-      final studentIds = studentSnapshot.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc).userId).where((id) => id != null).toSet().toList();
-
-      // Fetch attendance for today
+      // 5. Fetch Attendance
       final dayStart = DateTime.utc(today.year, today.month, today.day);
       final dayEnd = DateTime.utc(today.year, today.month, today.day, 23, 59, 59, 999);
       final attendanceQuery = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(dayStart)).where('date_time', isLessThan: Timestamp.fromDate(dayEnd)).where('running_year', isEqualTo: runningYear).get();
 
       attendanceRecords.value = attendanceQuery.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
 
-      // Process slots
-      for (var slot in slots) {
-        final subjectName = subjectMap[slot.subjectId]?.name ?? 'Unknown';
-        final teacherName = teacherMap[slot.teacherId]?.name ?? 'Unknown';
-        final slotNum = slot.slotNumber ?? 0;
-        final timeRange = _getTimeRangeForSlot(slotNum, _todayDay);
+      // 6. BUILD THE LIST (Interleaving Slots and Breaks)
+      for (int i = 1; i <= dayConfig.slots; i++) {
+        final timeRange = _getTimeRangeForSlot(i, dayConfig);
+        final rawSlot = slotDataMap[i];
 
-        // Determine status based on user role
-        String? status;
-        final matchingAttendance = attendanceRecords.firstWhereOrNull(
-          (attendance) => attendance.slotNumbers?.contains(slotNum) == true && attendance.subjectId == slot.subjectId && attendance.dateTime?.toDate().year == today.year && attendance.dateTime?.toDate().month == today.month && attendance.dateTime?.toDate().day == today.day,
-        );
+        // --- ADD SLOT ENTRY ---
+        if (rawSlot != null && !rawSlot.isEmpty && rawSlot.subjectId != null) {
+          // It is a valid Class
+          final subjectName = subjectMap[rawSlot.subjectId]?.name ?? 'Unknown';
+          final teacherName = teacherMap[rawSlot.teacherId]?.name ?? 'Unknown';
 
-        if (userRole == 'student') {
-          status = matchingAttendance != null && matchingAttendance.attendanceData != null ? matchingAttendance.attendanceData?[userId]?['status'] ?? 'N/A' : 'N/A';
+          // Determine status
+          String? status;
+          final matchingAttendance = attendanceRecords.firstWhereOrNull(
+            (attendance) => attendance.slotNumbers?.contains(i) == true && attendance.subjectId == rawSlot.subjectId,
+          );
+
+          if (userRole == 'student') {
+            status = matchingAttendance?.attendanceData?[userId]?['status'] ?? 'N/A';
+          } else {
+            status = (matchingAttendance?.attendanceData?.isNotEmpty ?? false) ? 'Already Set' : 'N/A';
+          }
+
+          todayEntries.add(
+            TodayRoutineEntry(
+              timeRange: timeRange,
+              slotNumber: i,
+              slotData: ScheduleSlotData(
+                subject: subjectName,
+                teacher: teacherName,
+                timeRange: timeRange,
+                status: status,
+                slotNumber: i,
+                subjectId: rawSlot.subjectId,
+              ),
+            ),
+          );
         } else {
-          status = (matchingAttendance != null && matchingAttendance.attendanceData != null && matchingAttendance.attendanceData!.isNotEmpty) ? 'Already Set' : 'N/A';
+          // It is a Free Period (Configured in dayConfig, but no data in Firestore)
+          todayEntries.add(
+            TodayRoutineEntry(
+              timeRange: timeRange,
+              slotNumber: i,
+              isFreePeriod: true,
+              slotData: null,
+            ),
+          );
         }
 
-        todaySlots.add(
-          ScheduleSlotData(
-            subject: subjectName,
-            teacher: teacherName,
-            timeRange: timeRange,
-            status: status,
-            slotNumber: slotNum,
-            subjectId: slot.subjectId,
-          ),
-        );
+        // --- CHECK FOR BREAK AFTER THIS SLOT ---
+        final breakConfig = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == i);
+        if (breakConfig != null) {
+          todayEntries.add(
+            TodayRoutineEntry(
+              breakConfig: breakConfig,
+              timeRange: null, // UI handles break time manually or ignores it
+            ),
+          );
+        }
       }
-
-      todaySlots.sort((a, b) => a.timeRange.startTime.hour * 60 + a.timeRange.startTime.minute - (b.timeRange.startTime.hour * 60 + b.timeRange.startTime.minute));
     } catch (e, stackTrace) {
       debugPrint('Error fetching today slots: $e');
       debugPrint('Stack trace: $stackTrace');
@@ -468,14 +735,11 @@ class ClassTodaySlotsController extends GetxController {
     }
   }
 
-  TimeRange _getTimeRangeForSlot(int slotNum, String day) {
-    final dayConfig = _dayConfigs.firstWhereOrNull((config) => config.day == day && config.isActive);
-    if (dayConfig != null) {
-      dayConfig.ensureTimeRanges();
-      if (slotNum > 0 && slotNum <= dayConfig.timeRanges.length) {
-        return dayConfig.timeRanges[slotNum - 1];
-      }
+  TimeRange _getTimeRangeForSlot(int slotNum, DayConfig dayConfig) {
+    if (slotNum > 0 && slotNum <= dayConfig.timeRanges.length) {
+      return dayConfig.timeRanges[slotNum - 1];
     }
+    // Fallback if config mismatches
     return TimeRange(
       startTime: TimeOfDay(hour: 7 + slotNum - 1, minute: 0),
       endTime: TimeOfDay(hour: 7 + slotNum, minute: 0),
@@ -499,107 +763,4 @@ class ScheduleSlotData {
     required this.slotNumber,
     this.subjectId,
   });
-}
-
-class ClassSlotData {
-  final DateTime date;
-  final String subject;
-  final String status;
-
-  const ClassSlotData({
-    required this.date,
-    required this.subject,
-    required this.status,
-  });
-}
-
-class ClassSlotWidget extends StatefulWidget {
-  const ClassSlotWidget({
-    required this.data,
-    required this.onPressed,
-    this.dividerColor,
-    super.key,
-  });
-
-  final ClassSlotData data;
-  final Function() onPressed;
-  final Color? dividerColor;
-
-  @override
-  State<ClassSlotWidget> createState() => _ClassSlotWidgetState();
-}
-
-class _ClassSlotWidgetState extends State<ClassSlotWidget> {
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: widget.onPressed,
-      borderRadius: BorderRadius.circular(kBorderRadius),
-      child: Padding(
-        padding: const EdgeInsets.all(kSpacing / 2),
-        child: Row(
-          children: [
-            _buildHours(),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: kSpacing),
-              child: _buildDivider(),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildTitle(),
-                  const SizedBox(height: 5),
-                  _buildSubtitle(),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHours() {
-    return Text(
-      DateFormat.Hm().format(widget.data.date),
-      style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
-    );
-  }
-
-  Widget _buildDivider() {
-    return Container(
-      width: 3,
-      height: 40,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(3),
-        gradient: LinearGradient(
-          colors: [
-            widget.dividerColor ?? Colors.amber,
-            widget.dividerColor?.withOpacity(.6) ?? Colors.amber.withOpacity(.6),
-          ],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTitle() {
-    return Text(
-      widget.data.status,
-      maxLines: 1,
-      style: Theme.of(context).textTheme.bodyMedium,
-      overflow: TextOverflow.ellipsis,
-    );
-  }
-
-  Widget _buildSubtitle() {
-    return Text(
-      widget.data.subject,
-      maxLines: 1,
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-      overflow: TextOverflow.ellipsis,
-    );
-  }
 }

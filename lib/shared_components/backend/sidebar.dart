@@ -12,6 +12,24 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'sidebar_header.dart';
 
+// --- DATA MODEL ---
+class _NavItemData {
+  final IconData activeIcon;
+  final IconData icon;
+  final String label;
+  final String route;
+  final int? totalNotif;
+
+  _NavItemData({
+    required this.activeIcon,
+    required this.icon,
+    required this.label,
+    required this.route,
+    this.totalNotif,
+  });
+}
+
+// --- SIDEBAR WIDGET ---
 class Sidebar extends StatelessWidget {
   final String currentLocation;
   final bool insideDrawer;
@@ -19,9 +37,9 @@ class Sidebar extends StatelessWidget {
   Sidebar({super.key, required this.currentLocation, this.insideDrawer = false});
 
   final SidebarController c = Get.put(SidebarController());
-  Rxn<UserModel> user = Get.find<UserController>().userData;
+  final Rxn<UserModel> user = Get.find<UserController>().userData;
 
-  // Moved navItems to class level for accessibility
+  // Standard Navigation Items
   final List<_NavItemData> navItems = [
     _NavItemData(
       activeIcon: EvaIcons.grid,
@@ -29,6 +47,7 @@ class Sidebar extends StatelessWidget {
       label: "dashboard",
       route: AppUrl.dashboard,
     ),
+    // Re-added 'events' as in your original file if needed, or 'schedule'
     // _NavItemData(
     //   activeIcon: EvaIcons.calendar,
     //   icon: EvaIcons.calendarOutline,
@@ -61,286 +80,352 @@ class Sidebar extends StatelessWidget {
     ),
   ];
 
-  List<_NavItemData> get adminItems => [
-    _NavItemData(
-      activeIcon: EvaIcons.archive,
-      icon: EvaIcons.archiveOutline,
-      label: "learning_management",
-      route: AppUrl.learningManagement,
-    ),
-    if (user.value?.role == 'admin') ...[
-      _NavItemData(
-        activeIcon: EvaIcons.briefcase,
-        icon: EvaIcons.briefcaseOutline,
-        label: "academy_management",
-        route: AppUrl.academyManagement,
-      ),
-      _NavItemData(
-        activeIcon: EvaIcons.layers,
-        icon: EvaIcons.layersOutline,
-        label: "content_management",
-        route: AppUrl.contentManagement,
-      ),
-      _NavItemData(
-        activeIcon: EvaIcons.creditCard,
-        icon: EvaIcons.creditCardOutline,
-        label: "finance_management",
-        route: AppUrl.financeManagement,
-      ),
-      _NavItemData(
-        activeIcon: EvaIcons.browser,
-        icon: EvaIcons.browserOutline,
-        label: "fronted_management",
-        route: AppUrl.frontedSetting,
-      ),
-      _NavItemData(
-        activeIcon: EvaIcons.settings,
-        icon: EvaIcons.settingsOutline,
-        label: "school_setting",
-        route: AppUrl.setting,
-      ),
-    ],
-  ];
-
   @override
   Widget build(BuildContext context) {
+    // Sync active state on build
+    c.syncWithRoute(currentLocation);
+
     return Container(
+      width: 280,
       decoration: BoxDecoration(
-        borderRadius: insideDrawer ? null : BorderRadius.circular(kBorderRadius),
         color: Theme.of(context).cardColor,
         border: insideDrawer ? null : Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-      ),
-      height: double.infinity,
-      child: SingleChildScrollView(
-        padding: EdgeInsets.zero,
-        child: Obx(
-          () => Column(
-            children: [
-              Padding(padding: const EdgeInsets.all(kSpacing), child: SidebarHeader()),
-              Divider(thickness: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-              _buildNavItems(),
-              if (user.value?.role == 'admin' || user.value?.role == 'teacher') ...[
-                Divider(thickness: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-                _buildAdminMenu(context),
+        borderRadius: BorderRadius.circular(kBorderRadius),
+        boxShadow: insideDrawer
+            ? []
+            : [
+                BoxShadow(
+                  color: Colors.grey.withOpacity(0.05),
+                  blurRadius: 20,
+                  offset: const Offset(5, 0),
+                ),
               ],
-              const SizedBox(height: kSpacing * 2),
-              // UpgradePremiumCard(
-              //   backgroundColor: Theme.of(context).canvasColor.withOpacity(.4),
-              //   onPressed: () {},
-              // ),
-            ],
-          ),
+      ),
+      child: SafeArea(
+        child: Column(
+          children: [
+            // Header Area
+            Padding(
+              padding: const EdgeInsets.all(kSpacing),
+              child: const SidebarHeader(),
+            ),
+
+            // Divider with gradient fade
+            Container(
+              height: 1,
+              margin: const EdgeInsets.symmetric(horizontal: 24),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Colors.grey.withOpacity(0.05), Colors.grey.withOpacity(0.2), Colors.grey.withOpacity(0.05)],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Scrollable Menu
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Obx(() {
+                  final role = user.value?.role;
+                  final isAdmin = role == 'admin';
+                  final isTeacher = role == 'teacher';
+
+                  // --- COUNT LOGIC (Learning Center) ---
+                  // We update the "community" or relevant item notification count dynamically
+                  int notifCount = 0;
+                  if (Get.isRegistered<LearningCenterController>()) {
+                    final lc = Get.find<LearningCenterController>();
+                    // Example logic from your code:
+                    notifCount = lc.unreadMessages.values.fold(0, (sum, count) => sum + count);
+                  }
+
+                  // Create a local list to modify notification counts without mutating final
+                  List<_NavItemData> displayItems = List.from(navItems);
+
+                  // Update 'community' item with notifications if it exists
+                  final commIndex = displayItems.indexWhere((item) => item.label == 'community');
+                  if (commIndex != -1 && notifCount > 0) {
+                    displayItems[commIndex] = _NavItemData(
+                      activeIcon: displayItems[commIndex].activeIcon,
+                      icon: displayItems[commIndex].icon,
+                      label: displayItems[commIndex].label,
+                      route: displayItems[commIndex].route,
+                      totalNotif: notifCount,
+                    );
+                  }
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Main Menu Label
+                      _buildSectionLabel("MAIN MENU"),
+
+                      // Main Nav Items
+                      ...displayItems.asMap().entries.map((entry) {
+                        return _buildAnimatedNavItem(
+                          context: context,
+                          item: entry.value,
+                          isSelected: currentLocation.startsWith(entry.value.route),
+                          onTap: () {
+                            c.selectMenu(entry.key);
+                            _navigate(context, entry.value.route);
+                          },
+                        );
+                      }).toList(),
+
+                      // Admin / Management Section
+                      if (isAdmin || isTeacher) ...[
+                        const SizedBox(height: 24),
+                        _buildSectionLabel("MANAGEMENT"),
+
+                        _buildAdminDropdown(context, isAdmin, isTeacher),
+                      ],
+
+                      const SizedBox(height: 40),
+                    ],
+                  );
+                }),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildNavItems() {
-    // Access LearningCenterController safely
-    final LearningCenterController learningCenterController = Get.find<LearningCenterController>();
-
-    return ListView.builder(
-      padding: EdgeInsets.zero,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: navItems.length,
-      itemBuilder: (context, index) {
-        final item = navItems[index];
-        final isSelected = currentLocation.startsWith(item.route);
-
-        if (item.label == "community") {
-          return Obx(
-            () {
-              final totalNotif = learningCenterController.unreadMessages.values.fold(0, (sum, count) => sum + count) > 0 ? learningCenterController.unreadMessages.values.fold(0, (sum, count) => sum + count) : null;
-              return _NavButton(
-                icon: item.icon,
-                activeIcon: item.activeIcon,
-                label: item.label,
-                totalNotif: totalNotif,
-                isSelected: isSelected,
-                onTap: () {
-                  context.go(item.route);
-                  c.selectMenu(index);
-                  final GlobalController globalController = Get.find<GlobalController>();
-                  if (insideDrawer) globalController.toggleDrawer();
-                },
-              );
-            },
-          );
-        }
-
-        return _NavButton(
-          icon: item.icon,
-          activeIcon: item.activeIcon,
-          label: item.label,
-          isSelected: isSelected,
-          onTap: () {
-            context.go(item.route);
-            c.selectMenu(index);
-            final GlobalController globalController = Get.find<GlobalController>();
-            if (insideDrawer) globalController.toggleDrawer();
-          },
-        );
-      },
-    );
+  void _navigate(BuildContext context, String route) {
+    if (insideDrawer) {
+      final GlobalController globalController = Get.find<GlobalController>();
+      globalController.toggleDrawer();
+    }
+    context.go(route);
   }
 
-  Widget _buildAdminMenu(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (adminItems.map((e) => e.route).contains(currentLocation)) {
-        c.isAdminExpanded.value = true;
-      }
-    });
-
-    return Obx(
-      () => Column(
-        children: [
-          ListTile(
-            leading: Icon(
-              size: 22,
-              c.isAdminExpanded.value || adminItems.map((e) => e.route).contains(currentLocation) ? EvaIcons.cube : EvaIcons.cubeOutline,
-              color: c.isAdminExpanded.value || adminItems.map((e) => e.route).contains(currentLocation) ? Theme.of(context).colorScheme.primary : null,
-            ),
-            title: Text(
-              AppHelper.translate("management").toTitleCase(),
-              style: TextStyle(
-                fontSize: 14,
-                color: c.isAdminExpanded.value || adminItems.map((e) => e.route).contains(currentLocation) ? Theme.of(context).colorScheme.primary : null,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            trailing: Icon(
-              size: 20,
-              color: c.isAdminExpanded.value || adminItems.map((e) => e.route).contains(currentLocation) ? Theme.of(context).colorScheme.primary : null,
-              c.isAdminExpanded.value ? EvaIcons.arrowIosDownward : EvaIcons.arrowIosForward,
-            ),
-            onTap: () => c.toggleAdmin(),
-          ),
-          if (c.isAdminExpanded.value)
-            ListView.builder(
-              padding: EdgeInsets.fromLTRB(20, 0, 0, 0),
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: adminItems.length,
-              itemBuilder: (context, index) {
-                final item = adminItems[index];
-                // Offset index so admin menus don’t clash with navItems
-                final realIndex = navItems.length + index;
-                final isSelected = currentLocation.startsWith(item.route);
-                return _NavButton(
-                  icon: item.icon,
-                  activeIcon: item.activeIcon,
-                  label: item.label,
-                  isSelected: isSelected,
-                  onTap: () {
-                    final GlobalController globalController = Get.find<GlobalController>();
-                    context.go(item.route);
-                    c.selectMenu(realIndex);
-                    if (insideDrawer) globalController.toggleDrawer();
-                  },
-                );
-              },
-            ),
-        ],
+  Widget _buildSectionLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 12, bottom: 8, top: 8),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: Colors.grey.shade400,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.2,
+        ),
       ),
     );
   }
-}
 
-class _NavItemData {
-  final IconData icon;
-  final IconData activeIcon;
-  final String label;
-  final String route;
-  final int? totalNotif;
-
-  _NavItemData({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-    required this.route,
-    this.totalNotif,
-  });
-}
-
-class _NavButton extends StatefulWidget {
-  final IconData icon;
-  final IconData activeIcon;
-  final String label;
-  final int? totalNotif;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _NavButton({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-    this.totalNotif,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  _NavButtonState createState() => _NavButtonState();
-}
-
-class _NavButtonState extends State<_NavButton> {
-  bool _isHovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final baseColor = Colors.transparent;
-    final primaryColor = Theme.of(context).colorScheme.primary.withOpacity(0.1);
-    final textColor = Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: kSpacing / 2, vertical: 2),
-      child: InkWell(
-        onTap: widget.onTap,
-        onHover: (hovered) => setState(() => _isHovered = hovered),
-        borderRadius: BorderRadius.circular(12),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 400),
-          curve: Curves.easeInOut,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: _isHovered || widget.isSelected ? primaryColor : baseColor,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                _isHovered || widget.isSelected ? widget.activeIcon : widget.icon,
-                size: 22,
-                color: _isHovered || widget.isSelected ? Theme.of(context).colorScheme.primary : textColor,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  AppHelper.translate(widget.label).toTitleCase(),
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: _isHovered || widget.isSelected ? Theme.of(context).colorScheme.primary : textColor,
-                  ),
+  // --- Animated Nav Item ---
+  Widget _buildAnimatedNavItem({
+    required BuildContext context,
+    required _NavItemData item,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          hoverColor: const Color(0xFF6A82FB).withOpacity(0.05),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: isSelected ? const Color(0xFF6A82FB) : Colors.transparent, // Primary Color
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color: const Color(0xFF6A82FB).withOpacity(0.3),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : [],
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  isSelected ? item.activeIcon : item.icon,
+                  color: isSelected ? Colors.white : Colors.grey.shade500,
+                  size: 20,
                 ),
-              ),
-              if (widget.totalNotif != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.error,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                const SizedBox(width: 14),
+                Expanded(
                   child: Text(
-                    widget.totalNotif! > 99 ? '99+' : widget.totalNotif.toString(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
+                    AppHelper.translate(item.label).toTitleCase(),
+                    style: TextStyle(
+                      color: isSelected ? Colors.white : Colors.grey.shade700,
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                      fontSize: 14,
                     ),
                   ),
                 ),
-            ],
+                if ((item.totalNotif ?? 0) > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: isSelected ? Colors.white.withOpacity(0.2) : Theme.of(context).colorScheme.error,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      (item.totalNotif! > 99) ? '99+' : item.totalNotif.toString(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- Admin Dropdown ---
+  Widget _buildAdminDropdown(BuildContext context, bool isAdmin, bool isTeacher) {
+    // Check if any admin route is active to expand automatically
+    // Using Routes available in your AppUrl
+    final adminRoutes = [
+      AppUrl.learningManagement,
+      AppUrl.academyManagement,
+      AppUrl.contentManagement,
+      AppUrl.financeManagement,
+      AppUrl.frontedSetting,
+      AppUrl.setting,
+    ];
+
+    if (adminRoutes.any((r) => currentLocation.startsWith(r))) {
+      c.isAdminExpanded.value = true;
+    }
+
+    return Column(
+      children: [
+        // Header
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: c.toggleAdmin,
+            borderRadius: BorderRadius.circular(12),
+            child: Obx(
+              () => Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: c.isAdminExpanded.value ? const Color(0xFF6A82FB).withOpacity(0.3) : Colors.transparent),
+                  color: c.isAdminExpanded.value ? const Color(0xFF6A82FB).withOpacity(0.05) : Colors.transparent,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: c.isAdminExpanded.value ? const Color(0xFF6A82FB) : Colors.grey.shade200,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        EvaIcons.shieldOutline,
+                        size: 14,
+                        color: c.isAdminExpanded.value ? Colors.white : Colors.grey.shade600,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        AppHelper.translate("management").toTitleCase(),
+                        style: TextStyle(
+                          color: c.isAdminExpanded.value ? const Color(0xFF6A82FB) : Colors.grey.shade700,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      c.isAdminExpanded.value ? EvaIcons.chevronUp : EvaIcons.chevronDown,
+                      color: Colors.grey.shade500,
+                      size: 20,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+
+        // Children (Animated Size)
+        Obx(
+          () => AnimatedSize(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOut,
+            child: c.isAdminExpanded.value
+                ? Container(
+                    margin: const EdgeInsets.only(top: 8, left: 12), // Indent children
+                    padding: const EdgeInsets.only(left: 12),
+                    decoration: BoxDecoration(
+                      border: Border(left: BorderSide(color: Colors.grey.shade200, width: 2)),
+                    ),
+                    child: Column(
+                      children: [
+                        // Items for Both or Teachers
+                        _buildSubMenuItem(context, "learning_management", EvaIcons.archiveOutline, AppUrl.learningManagement),
+
+                        // Items for Admin Only
+                        if (isAdmin) ...[
+                          _buildSubMenuItem(context, "academy_management", EvaIcons.briefcaseOutline, AppUrl.academyManagement),
+                          _buildSubMenuItem(context, "content_management", EvaIcons.layersOutline, AppUrl.contentManagement),
+                          _buildSubMenuItem(context, "finance_management", EvaIcons.creditCardOutline, AppUrl.financeManagement),
+                          _buildSubMenuItem(context, "fronted_management", EvaIcons.browserOutline, AppUrl.frontedSetting),
+                          _buildSubMenuItem(context, "school_setting", EvaIcons.settingsOutline, AppUrl.setting),
+                        ],
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSubMenuItem(BuildContext context, String label, IconData icon, String route) {
+    bool isSelected = currentLocation.startsWith(route);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _navigate(context, route),
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: isSelected ? const Color(0xFF6A82FB).withOpacity(0.1) : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: isSelected ? const Color(0xFF6A82FB) : Colors.grey.shade500),
+                const SizedBox(width: 12),
+                Text(
+                  AppHelper.translate(label).toTitleCase(),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: isSelected ? const Color(0xFF6A82FB) : Colors.grey.shade600,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -348,6 +433,7 @@ class _NavButtonState extends State<_NavButton> {
   }
 }
 
+// --- CONTROLLER ---
 class SidebarController extends GetxController {
   var selectedIndex = 0.obs;
   var isAdminExpanded = false.obs;
@@ -355,7 +441,6 @@ class SidebarController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    // Sync with initial route
     syncWithRoute(Get.currentRoute);
   }
 
@@ -367,7 +452,6 @@ class SidebarController extends GetxController {
     isAdminExpanded.value = !isAdminExpanded.value;
   }
 
-  // Mapping route to sidebar index
   void syncWithRoute(String location) {
     if (location.startsWith(AppUrl.dashboard)) {
       selectedIndex.value = 0;
@@ -379,7 +463,7 @@ class SidebarController extends GetxController {
       selectedIndex.value = 3;
     } else if (location.startsWith(AppUrl.forum)) {
       selectedIndex.value = 4;
-    } else if (location.startsWith(AppUrl.learningManagement)) {
+    } else if (location.startsWith(AppUrl.support)) {
       selectedIndex.value = 5;
     } else if (location.startsWith(AppUrl.academyManagement)) {
       selectedIndex.value = 6;

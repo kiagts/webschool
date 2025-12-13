@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:get/get.dart';
 import 'package:percent_indicator/percent_indicator.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/theme_controller.dart';
@@ -79,8 +80,12 @@ class _ProgressIndicator extends StatelessWidget {
           percent: percent,
           center: center,
           circularStrokeCap: CircularStrokeCap.round,
+
+          linearGradient: AppTheme.primaryGradient,
+
           backgroundColor: themeController.isDark.value ? Theme.of(context).canvasColor : Colors.grey.shade200,
-          progressColor: Theme.of(context).primaryColor,
+
+          // progressColor: Theme.of(context).primaryColor,
         );
       },
     );

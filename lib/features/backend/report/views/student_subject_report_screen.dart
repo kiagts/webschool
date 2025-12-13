@@ -89,7 +89,6 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
       builder: (context, onDateRangeChanged) => drp.DateRangePickerWidget(
         doubleMonth: ResponsiveBuilder.isDesktop(context), // Use double month on desktop
         initialDateRange: selectedDateRange != null ? drp.DateRange(selectedDateRange!.start, selectedDateRange!.end) : drp.DateRange(DateTime.now().subtract(const Duration(days: 7)), DateTime.now()),
-
         onDateRangeChanged: (drp.DateRange? newRange) {
           if (newRange != null) {
             setState(() {
@@ -97,44 +96,46 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
             });
           }
         },
-        quickDateRanges: [
-          drp.QuickDateRange(dateRange: null, label: "Remove date range"),
-          drp.QuickDateRange(
-            label: 'Last 3 days',
-            dateRange: drp.DateRange(
-              DateTime.now().subtract(const Duration(days: 3)),
-              DateTime.now(),
-            ),
-          ),
-          drp.QuickDateRange(
-            label: 'Last 7 days',
-            dateRange: drp.DateRange(
-              DateTime.now().subtract(const Duration(days: 7)),
-              DateTime.now(),
-            ),
-          ),
-          drp.QuickDateRange(
-            label: 'Last 30 days',
-            dateRange: drp.DateRange(
-              DateTime.now().subtract(const Duration(days: 30)),
-              DateTime.now(),
-            ),
-          ),
-          drp.QuickDateRange(
-            label: 'Last 90 days',
-            dateRange: drp.DateRange(
-              DateTime.now().subtract(const Duration(days: 90)),
-              DateTime.now(),
-            ),
-          ),
-          drp.QuickDateRange(
-            label: 'Last 180 days',
-            dateRange: drp.DateRange(
-              DateTime.now().subtract(const Duration(days: 180)),
-              DateTime.now(),
-            ),
-          ),
-        ],
+        quickDateRanges: !ResponsiveBuilder.isDesktop(context)
+            ? []
+            : [
+                drp.QuickDateRange(dateRange: null, label: "Remove date range"),
+                drp.QuickDateRange(
+                  label: 'Last 3 days',
+                  dateRange: drp.DateRange(
+                    DateTime.now().subtract(const Duration(days: 3)),
+                    DateTime.now(),
+                  ),
+                ),
+                drp.QuickDateRange(
+                  label: 'Last 7 days',
+                  dateRange: drp.DateRange(
+                    DateTime.now().subtract(const Duration(days: 7)),
+                    DateTime.now(),
+                  ),
+                ),
+                drp.QuickDateRange(
+                  label: 'Last 30 days',
+                  dateRange: drp.DateRange(
+                    DateTime.now().subtract(const Duration(days: 30)),
+                    DateTime.now(),
+                  ),
+                ),
+                drp.QuickDateRange(
+                  label: 'Last 90 days',
+                  dateRange: drp.DateRange(
+                    DateTime.now().subtract(const Duration(days: 90)),
+                    DateTime.now(),
+                  ),
+                ),
+                drp.QuickDateRange(
+                  label: 'Last 180 days',
+                  dateRange: drp.DateRange(
+                    DateTime.now().subtract(const Duration(days: 180)),
+                    DateTime.now(),
+                  ),
+                ),
+              ],
         maximumDateRangeLength: 365, // Example maximum range
         minimumDateRangeLength: 1,
       ),

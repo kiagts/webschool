@@ -73,18 +73,17 @@ class _TuitionInvoiceManagementScreenState extends State<TuitionInvoiceManagemen
             ],
           ),
         ),
-        Expanded(
-          child: Obx(
-            () => controller.firstLoading.value
-                ? const LoadingAnimationWidget()
-                : controller.displayItems.isEmpty
-                ? Center(child: Text(AppHelper.translate('no_invoices_found').toSentenceCase()))
-                : ListView.builder(
-                    padding: const EdgeInsets.all(kSpacing),
-                    itemCount: controller.displayItems.length,
-                    itemBuilder: (_, i) => invoiceCard(controller.displayItems[i]),
-                  ),
-          ),
+        Obx(
+          () => controller.firstLoading.value
+              ? const LoadingAnimationWidget()
+              : controller.displayItems.isEmpty
+              ? Center(child: Text(AppHelper.translate('no_invoices_found').toSentenceCase()))
+              : ListView.builder(
+                  padding: const EdgeInsets.all(kSpacing),
+                  shrinkWrap: true,
+                  itemCount: controller.displayItems.length,
+                  itemBuilder: (_, i) => invoiceCard(controller.displayItems[i]),
+                ),
         ),
         _paginationBar(),
       ],

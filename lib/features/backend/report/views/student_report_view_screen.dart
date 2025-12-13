@@ -79,11 +79,13 @@ class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
           }
         },
         // Using a subset of quick ranges for simplicity
-        quickDateRanges: [
-          drp.QuickDateRange(dateRange: null, label: "Remove date range"),
-          drp.QuickDateRange(label: 'Last 7 days', dateRange: drp.DateRange(DateTime.now().subtract(const Duration(days: 7)), DateTime.now())),
-          drp.QuickDateRange(label: 'Last 30 days', dateRange: drp.DateRange(DateTime.now().subtract(const Duration(days: 30)), DateTime.now())),
-        ],
+        quickDateRanges: !ResponsiveBuilder.isDesktop(context)
+            ? []
+            : [
+                drp.QuickDateRange(dateRange: null, label: "Remove date range"),
+                drp.QuickDateRange(label: 'Last 7 days', dateRange: drp.DateRange(DateTime.now().subtract(const Duration(days: 7)), DateTime.now())),
+                drp.QuickDateRange(label: 'Last 30 days', dateRange: drp.DateRange(DateTime.now().subtract(const Duration(days: 30)), DateTime.now())),
+              ],
         maximumDateRangeLength: 365,
         minimumDateRangeLength: 1,
       ),

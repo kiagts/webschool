@@ -6,14 +6,19 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:bubble_chart/bubble_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 // NOTE: Please verify the paths below are correct for your project structure
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../../announcement_tile_component.dart';
 import 'package:intl/intl.dart';
+
+// Date Picker Import
+import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
 
 import '../controllers/admin_dashboard_controller.dart';
 
@@ -29,7 +34,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   @override
   void dispose() {
-    // TODO: implement dispose
     super.dispose();
     Get.delete<AdminDashboardController>();
   }
@@ -45,7 +49,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // --- Layout Builders (Unchanged) ---
+  // --- Layout Builders ---
 
   Widget _mobileBuilder() {
     return StickyHeader(
@@ -61,10 +65,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   const SizedBox(height: kSpacing),
                   AspectRatio(aspectRatio: 1, child: _buildAdmissionPieChart()),
                   const SizedBox(height: kSpacing),
-                  AspectRatio(aspectRatio: 3 / 2, child: _buildAttendanceBarChart()),
+                  // Radar Chart with Date Filter
+                  AspectRatio(aspectRatio: 1, child: _buildAttendanceRadarChart()),
                   const SizedBox(height: kSpacing),
                   AspectRatio(aspectRatio: 3 / 2, child: _buildMonthlyGrowthChart()),
                   const SizedBox(height: kSpacing),
+                  // Daily Present (Bubble Chart)
                   AspectRatio(
                     aspectRatio: 1,
                     child: _buildDailyAttendanceChart(),
@@ -96,7 +102,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 _buildSummaryGrid(crossAxisCount: 4),
                 const SizedBox(height: kSpacing * 2),
 
-                // Row 1: Pie + Overall Bars
+                // Row 1: Pie + Overall Radar
                 SizedBox(
                   height: 350,
                   child: Row(
@@ -104,7 +110,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     children: [
                       Expanded(flex: 1, child: _buildAdmissionPieChart()),
                       const SizedBox(width: kSpacing),
-                      Expanded(flex: 2, child: _buildAttendanceBarChart()),
+                      Expanded(flex: 2, child: _buildAttendanceRadarChart()),
                     ],
                   ),
                 ),
@@ -248,7 +254,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               children: [
                                 CircleAvatar(backgroundColor: _getColorForAdmissionStatus(e.key), radius: 4),
                                 const SizedBox(width: 8),
-                                Text("${e.key} (${e.value.toInt()})", style: const TextStyle(fontSize: 11)),
+                                Text("${e.key.toTitleCase()} (${e.value.toInt()})", style: const TextStyle(fontSize: 11)),
                               ],
                             ),
                           ),
@@ -264,73 +270,112 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Widget _buildAttendanceBarChart() {
+  // --- UPDATED: Radar Chart with Date Range Picker ---
+  Widget _buildAttendanceRadarChart() {
     return Container(
       padding: const EdgeInsets.all(kSpacing),
       decoration: _cardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("Overall Attendance Status", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-          SizedBox(height: 15),
+          // Header Row
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text("Overall Attendance", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+
+              // Date Picker Button
+              Obx(() {
+                final range = controller.selectedAttendanceRange.value;
+                final String label = range == null ? "All Time" : "${DateFormat('d MMM').format(range.start)} - ${DateFormat('d MMM').format(range.end)}";
+
+                return TextButton.icon(
+                  onPressed: () => _pickDateRange(context),
+                  icon: Icon(EvaIcons.calendarOutline, size: 16, color: Theme.of(context).primaryColor),
+                  label: Text(label, style: const TextStyle(fontSize: 12)),
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                );
+              }),
+            ],
+          ),
+
+          const SizedBox(height: 15),
           Expanded(
             child: Obx(() {
               final data = controller.attendanceOverview;
-              if (data.values.every((element) => element == 0)) return const Center(child: Text("No Overall Attendance Data"));
 
-              final maxY = (data.values.reduce((a, b) => a > b ? a : b)) > 0 ? (data.values.reduce((a, b) => a > b ? a : b)) * 1.1 : 100.0;
+              if (data.values.every((element) => element == 0)) {
+                return const Center(child: Text("No Data for Selected Period"));
+              }
 
-              return BarChart(
-                BarChartData(
-                  alignment: BarChartAlignment.spaceAround,
-                  maxY: maxY,
-                  barTouchData: BarTouchData(
-                    enabled: true,
-                    touchTooltipData: BarTouchTooltipData(getTooltipColor: (_) => Colors.blueGrey),
-                  ),
-                  titlesData: FlTitlesData(
-                    show: true,
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        getTitlesWidget: (double value, TitleMeta meta) {
-                          final style = TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.bold, fontSize: 11);
-                          String text;
-                          switch (value.toInt()) {
-                            case 0:
-                              text = 'Present';
-                              break;
-                            case 1:
-                              text = 'Absent';
-                              break;
-                            case 2:
-                              text = 'Sick';
-                              break;
-                            case 3:
-                              text = 'Permit';
-                              break;
-                            default:
-                              text = '';
-                          }
-                          return SideTitleWidget(
-                            meta: meta,
-                            child: Text(text, style: style),
-                          );
-                        },
+              // Data values
+              final present = data['Present'] ?? 0.0;
+              final absent = data['Absent'] ?? 0.0;
+              final sick = data['Sick'] ?? 0.0;
+              final permit = data['Permission'] ?? 0.0;
+
+              // Color Logic
+              final total = present + absent + sick + permit;
+              final presentPercentage = total > 0 ? (present / total) * 100 : 0.0;
+
+              Color radarColor = Colors.red;
+              if (presentPercentage >= 85) {
+                radarColor = Colors.green;
+              } else if (presentPercentage >= 70) {
+                radarColor = Colors.orange;
+              }
+
+              final gridColor = Colors.grey.withOpacity(0.2);
+
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: RadarChart(
+                  RadarChartData(
+                    radarTouchData: RadarTouchData(enabled: true),
+                    dataSets: [
+                      RadarDataSet(
+                        fillColor: radarColor.withOpacity(0.2),
+
+                        borderColor: radarColor,
+                        entryRadius: 3,
+                        borderWidth: 2,
+                        dataEntries: [
+                          RadarEntry(value: present),
+                          RadarEntry(value: absent),
+                          RadarEntry(value: sick),
+                          RadarEntry(value: permit),
+                        ],
                       ),
-                    ),
-                    leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    ],
+                    radarBackgroundColor: Colors.transparent,
+                    borderData: FlBorderData(show: false),
+                    radarBorderData: const BorderSide(color: Colors.transparent),
+
+                    titlePositionPercentageOffset: 0.2,
+                    titleTextStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey),
+                    tickCount: 5,
+                    ticksTextStyle: const TextStyle(color: Colors.transparent, fontSize: 0),
+                    gridBorderData: BorderSide(color: gridColor, width: 1),
+                    tickBorderData: BorderSide(color: gridColor, width: 1),
+                    getTitle: (index, angle) {
+                      switch (index) {
+                        case 0:
+                          return RadarChartTitle(
+                            text: 'Present\n(${present.toInt()})',
+                            angle: angle,
+                          );
+                        case 1:
+                          return RadarChartTitle(text: 'Absent\n(${absent.toInt()})', angle: angle);
+                        case 2:
+                          return RadarChartTitle(text: 'Sick\n(${sick.toInt()})', angle: angle);
+                        case 3:
+                          return RadarChartTitle(text: 'Permit\n(${permit.toInt()})', angle: angle);
+                        default:
+                          return const RadarChartTitle(text: '');
+                      }
+                    },
                   ),
-                  gridData: FlGridData(show: false),
-                  borderData: FlBorderData(show: false),
-                  barGroups: [
-                    _makeBarData(0, data['Present'] ?? 0, Colors.green, maxY),
-                    _makeBarData(1, data['Absent'] ?? 0, Colors.red, maxY),
-                    _makeBarData(2, data['Sick'] ?? 0, Colors.orange, maxY),
-                    _makeBarData(3, data['Permission'] ?? 0, Colors.blue, maxY),
-                  ],
+                  swapAnimationDuration: const Duration(milliseconds: 400),
                 ),
               );
             }),
@@ -339,6 +384,64 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     );
   }
+
+  // --- UPDATED: Date Picker Logic ---
+  Future<void> _pickDateRange(BuildContext context) async {
+    final initialStart = controller.selectedAttendanceRange.value?.start ?? DateTime.now().subtract(const Duration(days: 30));
+    final initialEnd = controller.selectedAttendanceRange.value?.end ?? DateTime.now();
+
+    drp.DateRange? pickedRange = await drp.showDateRangePickerModalDialog(
+      context: context,
+      footerBuilder: ({selectedDateRange}) {
+        return Row(
+          children: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context, rootNavigator: true).pop();
+              },
+              child: const Text("Close"),
+            ),
+            TextButton(
+              onPressed: () {
+                if (selectedDateRange != null) {
+                  controller.updateAttendanceFilter(DateTimeRange(start: selectedDateRange.start, end: selectedDateRange.end));
+                }
+                Navigator.of(context, rootNavigator: true).pop();
+              },
+              child: const Text("Confirm"),
+            ),
+          ],
+        );
+      },
+      builder: (context, onDateRangeChanged) => drp.DateRangePickerWidget(
+        doubleMonth: ResponsiveBuilder.isDesktop(context),
+        initialDateRange: drp.DateRange(initialStart, initialEnd),
+        onDateRangeChanged: onDateRangeChanged,
+        quickDateRanges: !ResponsiveBuilder.isDesktop(context)
+            ? []
+            : [
+                drp.QuickDateRange(dateRange: null, label: "All Time (Remove Filter)"),
+                drp.QuickDateRange(
+                  label: 'Last 7 days',
+                  dateRange: drp.DateRange(
+                    DateTime.now().subtract(const Duration(days: 7)),
+                    DateTime.now(),
+                  ),
+                ),
+                drp.QuickDateRange(
+                  label: 'Last 30 days',
+                  dateRange: drp.DateRange(
+                    DateTime.now().subtract(const Duration(days: 30)),
+                    DateTime.now(),
+                  ),
+                ),
+              ],
+        maximumDateRangeLength: 365,
+      ),
+    );
+  }
+
+  // --- Other Charts ---
 
   Widget _buildMonthlyGrowthChart() {
     Color getColorForStatus(String status) {
@@ -362,13 +465,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("Monthly Attendance Trends", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          Text("Monthly Trends", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
           SizedBox(height: 15),
           Expanded(
             child: Obx(() {
               final data = controller.monthlyAttendanceTrend;
               if (data.isEmpty || data.values.every((map) => map.values.every((count) => count == 0))) {
-                return const Center(child: Text("No Monthly Attendance Data"));
+                return const Center(child: Text("No Data"));
               }
 
               final allStatuses = ['Present', 'Absent', 'Sick', 'Permission'];
@@ -403,66 +506,39 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
               final finalMaxY = maxTotalY * 1.1;
 
-              return Column(
-                children: [
-                  // Legend
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8.0),
-                    child: Wrap(
-                      spacing: 12,
-                      runSpacing: 4,
-                      children: allStatuses
-                          .map(
-                            (status) => Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                CircleAvatar(backgroundColor: getColorForStatus(status), radius: 4),
-                                const SizedBox(width: 4),
-                                Text(status, style: const TextStyle(fontSize: 10)),
-                              ],
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ),
-                  Expanded(
-                    child: LineChart(
-                      LineChartData(
-                        gridData: FlGridData(show: true, drawVerticalLine: false),
-                        titlesData: FlTitlesData(
-                          show: true,
-                          bottomTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              reservedSize: 30,
-                              interval: 1,
-                              getTitlesWidget: (value, meta) {
-                                const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                                if (value >= 1 && value <= 12) {
-                                  return SideTitleWidget(
-                                    meta: meta,
-                                    child: Text(months[value.toInt() - 1], style: const TextStyle(fontSize: 10)),
-                                  );
-                                }
-                                return Container();
-                              },
-                            ),
-                          ),
-                          leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 40)),
-                          topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                          rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                        ),
-                        borderData: FlBorderData(show: false),
-                        minX: 1,
-                        maxX: 12,
-                        minY: 0,
-                        maxY: finalMaxY,
-                        lineBarsData: barData,
-                        lineTouchData: const LineTouchData(enabled: true),
+              return LineChart(
+                LineChartData(
+                  gridData: FlGridData(show: true, drawVerticalLine: false),
+                  titlesData: FlTitlesData(
+                    show: true,
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 30,
+                        interval: 1,
+                        getTitlesWidget: (value, meta) {
+                          const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                          if (value >= 1 && value <= 12) {
+                            return SideTitleWidget(
+                              child: Text(months[value.toInt() - 1], style: TextStyle(fontSize: 10)),
+                              meta: meta,
+                            );
+                          }
+                          return Container();
+                        },
                       ),
                     ),
+                    leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 40)),
+                    topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
                   ),
-                ],
+                  borderData: FlBorderData(show: false),
+                  minX: 1,
+                  maxX: 12,
+                  minY: 0,
+                  maxY: finalMaxY,
+                  lineBarsData: barData,
+                ),
               );
             }),
           ),
@@ -471,8 +547,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // --- Daily Attendance Bubble Chart (MODIFIED) ---
-
+  // --- UNTOUCHED: Daily Present Chart (Bubble Chart with Single Date Picker) ---
   Widget _buildDailyAttendanceChart() {
     return Container(
       padding: const EdgeInsets.all(kSpacing),
@@ -487,7 +562,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // UPDATED TITLE
                 Text("Daily Present", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
 
                 TextButton.icon(
@@ -504,7 +578,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8.0),
               child: Text(
-                // UPDATED HELPER TEXT
                 'Attendance for: $dateString (Bubble size indicates Present Percentage)',
                 style: const TextStyle(fontSize: 11, color: Colors.grey),
               ),
@@ -532,7 +605,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-  // MODIFIED: Bubble Chart Content using the new 'presentPercentage' data field
   Widget _buildDailyChartContent(DateTime selectedDate) {
     // This variable now holds [{className: 'A', presentPercentage: 80.0, totalStudents: 30}, ...]
     final data = controller.dailyAttendanceClassroomData;
@@ -542,16 +614,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       return Center(child: Text(isToday ? "No data found today" : "No data found on this date."));
     }
 
-    // 1. Map controller data to BubbleNode.leaf
     final List<BubbleNode> leafNodes = data.map((classroomData) {
       final className = classroomData['className'] as String;
-      // Fetch the percentage value
       final goodThreshold = 85;
       final warningThreshold = 70;
       final presentPercentage = double.tryParse(classroomData['presentPercentage'].toString()) ?? 0.0;
-      final totalStudents = double.tryParse(classroomData['totalStudents'].toString()) ?? 0;
 
-      // Use a consistent color for 'Present' attendance
       Color bubbleColor = Colors.red;
 
       if (presentPercentage >= goodThreshold) {
@@ -561,12 +629,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       }
 
       return BubbleNode.leaf(
-        // The 'value' determines the relative size of the bubble.
-        // Use percentage (0-100). Adding a small offset (0.1) for visibility if percentage is 0.
         value: presentPercentage < 10 ? 10 : presentPercentage,
         options: BubbleOptions(
           color: bubbleColor.withOpacity(0.05),
-          // Use a small border to make zero-attendance dots visible against the background
           border: Border.all(color: bubbleColor, width: 1),
           child: FittedBox(
             child: Column(
@@ -575,14 +640,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 Text(
                   className,
                   textAlign: TextAlign.center,
-                  // Ensure text is readable on the bubble
                   style: TextStyle(
                     color: bubbleColor,
                     fontSize: 12,
                   ),
                 ),
                 Text(
-                  // Display percentage
                   '${presentPercentage.toStringAsFixed(0)}%',
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -590,16 +653,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     fontSize: 10,
                   ),
                 ),
-                // if (totalStudents > 0)
-                //   Text(
-                //     // Optionally display the total number of students
-                //     '($totalStudents students)',
-                //     textAlign: TextAlign.center,
-                //     style: const TextStyle(
-                //       color: Colors.white70,
-                //       fontSize: 8,
-                //     ),
-                //   ),
               ],
             ),
           ),
@@ -607,16 +660,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       );
     }).toList();
 
-    // 2. Create a root node to contain and arrange all leaves in the BubbleChartLayout
     final BubbleNode rootNode = BubbleNode.node(
-      padding: 10, // Padding around the cluster of bubbles
+      padding: 10,
       children: leafNodes,
-      options: BubbleOptions(
-        color: Colors.transparent, // Make the container node invisible
-      ),
+      options: BubbleOptions(color: Colors.transparent),
     );
 
-    // 3. Render the BubbleChartLayout
     return BubbleChartLayout(
       children: [rootNode],
       duration: const Duration(milliseconds: 400),
@@ -641,23 +690,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           CalendarComponent(),
         ],
       ),
-    );
-  }
-
-  // --- Helpers ---
-
-  BarChartGroupData _makeBarData(int x, double y, Color color, double maxY) {
-    return BarChartGroupData(
-      x: x,
-      barRods: [
-        BarChartRodData(
-          toY: y,
-          color: color,
-          width: 20,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
-          backDrawRodData: BackgroundBarChartRodData(show: true, toY: maxY, color: color.withOpacity(0.1)),
-        ),
-      ],
     );
   }
 

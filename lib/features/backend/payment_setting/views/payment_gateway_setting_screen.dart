@@ -183,6 +183,7 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
                       ),
                     ),
                   ),
+                  SafeArea(top: false, child: SizedBox()),
                 ],
               ),
             ),

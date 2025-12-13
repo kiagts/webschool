@@ -1,10 +1,9 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:flashy_tab_bar2/flashy_tab_bar2.dart';
+import 'package:eva_icons_flutter/eva_icons_flutter.dart'; // Reverted to EvaIcons
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_nav_bar/google_nav_bar.dart';
 import 'package:skulhub/config/routes/app_url.dart';
-import 'package:skulhub/controller/theme_controller.dart';
 import 'package:skulhub/features/backend/learning_center/controllers/learning_center_controller.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -17,110 +16,149 @@ class BottomNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final themeController = Get.find<ThemeController>();
+    int selectedIndex = _getSelectedIndex(currentLocation);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final navItems = [
-      _NavItemData(
-        icon: EvaIcons.grid,
-        label: AppHelper.translate('dashboard').toTitleCase(),
-        route: AppUrl.dashboard,
-      ),
-      _NavItemData(
-        icon: EvaIcons.inbox,
-        label: AppHelper.translate('classroom').toTitleCase(),
-        route: AppUrl.classroom,
-      ),
-      _NavItemData(
-        icon: EvaIcons.bookOpen,
-        label: AppHelper.translate('community').toTitleCase(),
-        route: AppUrl.community,
-      ),
-      _NavItemData(
-        icon: EvaIcons.messageSquare,
-        label: AppHelper.translate('forum').toTitleCase(),
-        route: AppUrl.forum,
-      ),
-    ];
+    // Theme-based Colors
+    final backgroundColor = isDark ? Theme.of(context).cardColor : Colors.white;
+    final shadowColor = isDark ? Colors.black.withOpacity(0.3) : const Color(0xFF6A82FB).withOpacity(0.08);
+    final inactiveColor = isDark ? Colors.grey.shade500 : Colors.grey.shade400;
 
-    // cari index aktif dari currentLocation
-    final selectedIndex = navItems.indexWhere(
-      (item) => currentLocation.startsWith(item.route),
-    );
+    return Container(
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        boxShadow: [
+          BoxShadow(
+            color: shadowColor,
+            blurRadius: 30,
+            offset: const Offset(0, -5),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: FlashyTabBar(
+          selectedIndex: selectedIndex == -1 ? 0 : selectedIndex,
+          showElevation: false,
+          onItemSelected: (index) => _onItemTapped(context, index),
+          backgroundColor: backgroundColor,
+          iconSize: 24, // Keeps icons neat
+          animationDuration: const Duration(milliseconds: 500),
+          animationCurve: Curves.easeOutQuint,
 
-    return SafeArea(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: const BorderRadius.all(Radius.circular(100)),
-          boxShadow: [
-            BoxShadow(
-              spreadRadius: -10,
-              blurRadius: 60,
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(.1),
-              offset: const Offset(0, 25),
+          items: [
+            // 1. DASHBOARD
+            FlashyTabBarItem(
+              icon: Icon(selectedIndex == 0 ? EvaIcons.grid : EvaIcons.gridOutline),
+              title: Text(
+                AppHelper.translate('dashboard').toTitleCase(),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Urbanist'),
+              ),
+              activeColor: const Color(0xFF6A82FB), // Royal Blue
+              inactiveColor: inactiveColor,
+            ),
+
+            // 2. CLASSROOM
+            FlashyTabBarItem(
+              icon: Icon(selectedIndex == 1 ? EvaIcons.bookOpen : EvaIcons.bookOpenOutline),
+              title: Text(
+                AppHelper.translate('classroom').toTitleCase(),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Urbanist'),
+              ),
+              activeColor: const Color(0xFF00B4DB), // Cyan
+              inactiveColor: inactiveColor,
+            ),
+
+            // 3. COMMUNITY (With Badge)
+            FlashyTabBarItem(
+              icon: _buildBadgeIcon(
+                context,
+                selectedIndex == 2 ? EvaIcons.people : EvaIcons.peopleOutline,
+              ),
+              title: Text(
+                AppHelper.translate('community').toTitleCase(),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Urbanist'),
+              ),
+              activeColor: const Color(0xFF11998e), // Teal
+              inactiveColor: inactiveColor,
+            ),
+
+            // 4. FORUM
+            FlashyTabBarItem(
+              icon: Icon(selectedIndex == 3 ? EvaIcons.messageSquare : EvaIcons.messageSquareOutline),
+              title: Text(
+                AppHelper.translate('forum').toTitleCase(),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Urbanist'),
+              ),
+              activeColor: const Color(0xFFFC5C7D), // Pink
+              inactiveColor: inactiveColor,
             ),
           ],
-        ),
-        child: Obx(
-          () {
-            final LearningCenterController learningCenterController = Get.find<LearningCenterController>();
-            int totalNotif = learningCenterController.unreadMessages.values.fold(0, (sum, count) => sum + count);
-            String notifLabel = totalNotif > 99 ? '99+' : totalNotif.toString();
-
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3.0, vertical: 5),
-              child: GNav(
-                selectedIndex: selectedIndex == -1 ? 0 : selectedIndex,
-                gap: 5,
-                onTabChange: (index) {
-                  context.go(navItems[index].route);
-                },
-
-                tabs: navItems.map((item) {
-                  int index = navItems.indexOf(item);
-
-                  return GButton(
-                    gap: 5,
-                    iconActiveColor: Theme.of(context).primaryColor,
-                    iconColor: themeController.isDark.value ? Colors.white70 : Colors.black,
-                    textColor: Theme.of(context).primaryColor,
-                    backgroundColor: Theme.of(context).primaryColor.withOpacity(.2),
-                    iconSize: 22,
-                    leading: index != (selectedIndex == -1 ? 0 : selectedIndex) && index == 2 && totalNotif > 0
-                        ? badges.Badge(
-                            position: badges.BadgePosition.topEnd(top: -15, end: -18),
-                            badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: Theme.of(context).colorScheme.error),
-                            badgeContent: Text(
-                              notifLabel,
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, color: Colors.white, fontWeight: FontWeight.w600),
-                            ),
-                            child: Icon(item.icon, size: 22),
-                          )
-                        : null,
-                    padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-                    icon: item.icon,
-                    text: item.label,
-                    textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12, color: selectedIndex == index ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
-                  );
-                }).toList(),
-              ),
-            );
-          },
         ),
       ),
     );
   }
-}
 
-class _NavItemData {
-  final IconData icon;
-  final String label;
-  final String route;
+  /// Builds the icon with an optional notification badge
+  Widget _buildBadgeIcon(BuildContext context, IconData icon) {
+    // Basic Icon
+    final iconWidget = Icon(icon);
 
-  _NavItemData({
-    required this.icon,
-    required this.label,
-    required this.route,
-  });
+    if (!Get.isRegistered<LearningCenterController>()) {
+      return iconWidget;
+    }
+
+    final controller = Get.find<LearningCenterController>();
+
+    return Obx(() {
+      final int totalNotif = controller.unreadMessages.values.fold(0, (sum, count) => sum + count);
+
+      if (totalNotif == 0) {
+        return iconWidget;
+      }
+
+      return badges.Badge(
+        position: badges.BadgePosition.topEnd(top: -10, end: -8),
+        badgeAnimation: const badges.BadgeAnimation.scale(
+          animationDuration: Duration(milliseconds: 200),
+          curve: Curves.fastOutSlowIn,
+        ),
+        badgeStyle: badges.BadgeStyle(
+          badgeColor: const Color(0xFFFF5E62),
+          padding: const EdgeInsets.all(5),
+          elevation: 0,
+          borderSide: BorderSide(color: Theme.of(context).cardColor, width: 2),
+        ),
+        badgeContent: Text(
+          totalNotif > 99 ? '99+' : totalNotif.toString(),
+          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900),
+        ),
+        child: iconWidget,
+      );
+    });
+  }
+
+  int _getSelectedIndex(String location) {
+    if (location.startsWith(AppUrl.dashboard)) return 0;
+    if (location.startsWith(AppUrl.classroom)) return 1;
+    if (location.startsWith(AppUrl.community)) return 2;
+    if (location.startsWith(AppUrl.forum)) return 3;
+    return 0;
+  }
+
+  void _onItemTapped(BuildContext context, int index) {
+    switch (index) {
+      case 0:
+        context.go(AppUrl.dashboard);
+        break;
+      case 1:
+        context.go(AppUrl.classroom);
+        break;
+      case 2:
+        context.go(AppUrl.community);
+        break;
+      case 3:
+        context.go(AppUrl.forum);
+        break;
+    }
+  }
 }

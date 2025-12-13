@@ -61,7 +61,13 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
           ? LoadingAnimationWidget()
           : SingleChildScrollView(
               padding: EdgeInsets.all(kSpacing),
-              child: form(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  form(),
+                  SafeArea(top: false, child: SizedBox()),
+                ],
+              ),
             ),
     );
   }

@@ -11,7 +11,7 @@ import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
 class AdminDashboardController extends GetxController {
-  // Initialize your Firestore references (assuming this is managed by Get)
+  // Initialize your Firestore references
   final dbRefs = Get.find<FirestoreReferences>();
 
   InstitutionSettingController? get institutionSettingController {
@@ -24,8 +24,15 @@ class AdminDashboardController extends GetxController {
   // State Variables
   final isLoading = true.obs;
 
-  // Dynamic Date for Daily Attendance
+  // Dynamic Date for Daily Attendance (Bubble Chart)
   final selectedAttendanceDate = DateTime.now().obs;
+
+  // --- NEW: Date Range Filter for Overall Attendance (Radar Chart) ---
+  // Null means "All Time" / No Filter
+  final selectedAttendanceRange = Rxn<DateTimeRange>();
+
+  // Cache for attendance data to allow local filtering without re-fetching
+  List<SubjectAttendanceModel> _cachedAttendanceList = [];
 
   // Summary Stats
   final totalStudents = 0.obs;
@@ -47,7 +54,7 @@ class AdminDashboardController extends GetxController {
   // Monthly Attendance Trends: Month (1-12) -> Map of Status -> Count
   final monthlyAttendanceTrend = <int, Map<String, double>>{}.obs;
 
-  // Daily Attendance Percentage (Overall for the day, kept for other potential uses)
+  // Daily Attendance Percentage
   final dailyAttendancePercentage = <String, double>{
     'Present': 0.0,
     'Absent': 0.0,
@@ -55,10 +62,10 @@ class AdminDashboardController extends GetxController {
     'Permission': 0.0,
   }.obs;
 
-  // Daily Attendance by Classroom for Bubble Chart: [{className: 'A', presentPercentage: 80.0, totalStudents: 30}, ...]
-  final dailyAttendanceClassroomData = <Map<String, dynamic>>[].obs; // <<< NEW VARIABLE
+  // Daily Attendance by Classroom for Bubble Chart
+  final dailyAttendanceClassroomData = <Map<String, dynamic>>[].obs;
 
-  // Helper to map ID to Name (kept for completeness, though not strictly used in current charts)
+  // Helper to map ID to Name
   final Map<String, String> _classroomNames = {};
 
   @override
@@ -67,13 +74,20 @@ class AdminDashboardController extends GetxController {
     fetchDashboardData();
   }
 
+  // --- Methods ---
+
   void updateSelectedDate(DateTime newDate) {
-    // Only update if the date has actually changed (to prevent unnecessary refreshes)
     if (newDate.day != selectedAttendanceDate.value.day || newDate.month != selectedAttendanceDate.value.month || newDate.year != selectedAttendanceDate.value.year) {
       selectedAttendanceDate.value = newDate;
-      // Trigger a refresh of only the 'Daily Attendance' chart
       _fetchDailyAttendance(institutionSettingController?.schoolSetting.value?.runningYear ?? '2024-2025');
     }
+  }
+
+  // NEW: Update Date Range Filter
+  void updateAttendanceFilter(DateTimeRange? range) {
+    selectedAttendanceRange.value = range;
+    // Recalculate stats using the cached data and the new filter
+    _calculateAttendanceAnalytics();
   }
 
   Future<void> fetchDashboardData() async {
@@ -96,7 +110,6 @@ class AdminDashboardController extends GetxController {
     }
   }
 
-  // Helper function to correctly extract status from the nested map
   String _getAttendanceStatus(dynamic rawValue) {
     if (rawValue is Map) {
       final statusMap = Map<String, dynamic>.from(rawValue);
@@ -108,7 +121,6 @@ class AdminDashboardController extends GetxController {
   Future<void> _fetchClassroomNames(String runningYear) async {
     try {
       final snapshot = await dbRefs.classroomRef.where('running_year', isEqualTo: runningYear).get();
-
       _classroomNames.clear();
       for (var doc in snapshot.docs) {
         final c = ClassroomModel.fromFirestore(doc);
@@ -123,7 +135,6 @@ class AdminDashboardController extends GetxController {
 
   Future<void> _fetchSummaryStats(String runningYear) async {
     try {
-      // Using .count().get() for efficient counting (requires recent Firestore version)
       final studentQuery = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).count().get();
       totalStudents.value = studentQuery.count ?? 0;
 
@@ -156,71 +167,91 @@ class AdminDashboardController extends GetxController {
     }
   }
 
+  // MODIFIED: Split into Fetch and Calculate
   Future<void> _fetchAttendanceAnalytics(String runningYear) async {
     try {
+      // Fetch ALL attendance for the year and cache it
       final snapshot = await dbRefs.subjectAttendanceRef.where('running_year', isEqualTo: runningYear).get();
 
-      double present = 0;
-      double absent = 0;
-      double sick = 0;
-      double permission = 0;
+      _cachedAttendanceList = snapshot.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
 
-      final Map<int, Map<String, double>> monthlyCounts = {};
-
-      for (var doc in snapshot.docs) {
-        final attendance = SubjectAttendanceModel.fromFirestore(doc);
-
-        if (attendance.attendanceData != null && attendance.attendanceData!.isNotEmpty) {
-          if (attendance.dateTime != null) {
-            final date = attendance.dateTime!.toDate();
-            final month = date.month;
-
-            monthlyCounts.putIfAbsent(month, () => {'Present': 0.0, 'Absent': 0.0, 'Sick': 0.0, 'Permission': 0.0});
-
-            attendance.attendanceData!.forEach((studentId, rawStatus) {
-              final status = _getAttendanceStatus(rawStatus);
-
-              if (status == 'present') {
-                present++;
-                monthlyCounts[month]!['Present'] = (monthlyCounts[month]!['Present'] ?? 0) + 1;
-              } else if (status == 'absent') {
-                absent++;
-                monthlyCounts[month]!['Absent'] = (monthlyCounts[month]!['Absent'] ?? 0) + 1;
-              } else if (status == 'sick') {
-                sick++;
-                monthlyCounts[month]!['Sick'] = (monthlyCounts[month]!['Sick'] ?? 0) + 1;
-              } else if (status == 'permission') {
-                permission++;
-                monthlyCounts[month]!['Permission'] = (monthlyCounts[month]!['Permission'] ?? 0) + 1;
-              }
-            });
-          }
-        }
-      }
-
-      attendanceOverview.value = {
-        'Present': present,
-        'Absent': absent,
-        'Sick': sick,
-        'Permission': permission,
-      };
-
-      monthlyAttendanceTrend.value = monthlyCounts;
+      // Perform initial calculation (with no filter or default filter)
+      _calculateAttendanceAnalytics();
     } catch (e) {
       debugPrint('Error fetching attendance analytics: $e');
     }
   }
 
-  // MODIFIED: Calculate Daily Attendance by Classroom for Bubble Chart (using percentage)
+  // NEW: Calculation Logic with Date Filtering
+  void _calculateAttendanceAnalytics() {
+    double present = 0;
+    double absent = 0;
+    double sick = 0;
+    double permission = 0;
+
+    final Map<int, Map<String, double>> monthlyCounts = {};
+
+    for (var attendance in _cachedAttendanceList) {
+      if (attendance.attendanceData != null && attendance.attendanceData!.isNotEmpty) {
+        if (attendance.dateTime != null) {
+          final date = attendance.dateTime!.toDate();
+
+          // --- FILTER LOGIC ---
+          if (selectedAttendanceRange.value != null) {
+            final start = selectedAttendanceRange.value!.start;
+            final end = selectedAttendanceRange.value!.end;
+            // Check if date is strictly before start or after end
+            // We use isBefore/isAfter but normalizing dates might be safer.
+            // Assuming date has time, and range might vary.
+            // Simplest: Check if date is within the range [start, end]
+            // Adjust end to include the full end day if needed, but DateTimeRange typically covers it if constructed well.
+            // Here we assume standard compare.
+            if (date.isBefore(start) || date.isAfter(end.add(const Duration(days: 1)).subtract(const Duration(milliseconds: 1)))) {
+              continue; // Skip this record
+            }
+          }
+          // --------------------
+
+          final month = date.month;
+          monthlyCounts.putIfAbsent(month, () => {'Present': 0.0, 'Absent': 0.0, 'Sick': 0.0, 'Permission': 0.0});
+
+          attendance.attendanceData!.forEach((studentId, rawStatus) {
+            final status = _getAttendanceStatus(rawStatus);
+
+            if (status == 'present') {
+              present++;
+              monthlyCounts[month]!['Present'] = (monthlyCounts[month]!['Present'] ?? 0) + 1;
+            } else if (status == 'absent') {
+              absent++;
+              monthlyCounts[month]!['Absent'] = (monthlyCounts[month]!['Absent'] ?? 0) + 1;
+            } else if (status == 'sick') {
+              sick++;
+              monthlyCounts[month]!['Sick'] = (monthlyCounts[month]!['Sick'] ?? 0) + 1;
+            } else if (status == 'permission') {
+              permission++;
+              monthlyCounts[month]!['Permission'] = (monthlyCounts[month]!['Permission'] ?? 0) + 1;
+            }
+          });
+        }
+      }
+    }
+
+    attendanceOverview.value = {
+      'Present': present,
+      'Absent': absent,
+      'Sick': sick,
+      'Permission': permission,
+    };
+
+    monthlyAttendanceTrend.value = monthlyCounts;
+  }
+
   Future<void> _fetchDailyAttendance(String runningYear) async {
     try {
       final selectedDate = selectedAttendanceDate.value;
       final startOfDay = DateTime(selectedDate.year, selectedDate.month, selectedDate.day);
       final endOfDay = DateTime(selectedDate.year, selectedDate.month, selectedDate.day, 23, 59, 59);
 
-      // --- MODIFICATION START ---
-
-      // 1. Get ALL Classrooms for the running year
       final allClassroomSnapshot = await dbRefs.classroomRef.where('running_year', isEqualTo: runningYear).get();
       final Map<String, String> allClassroomsMap = {};
       final Map<String, Map<String, double>> classroomAttendance = {};
@@ -229,15 +260,12 @@ class AdminDashboardController extends GetxController {
         final c = ClassroomModel.fromFirestore(doc);
         if (c.id != null && c.name != null) {
           allClassroomsMap[c.id!] = c.name!;
-          // Initialize every classroom with 0 present and 0 total
           classroomAttendance[c.id!] = {'present': 0.0, 'total': 0.0};
         }
       }
 
-      // 2. Query actual attendance records for the selected day
       final attendanceSnapshot = await dbRefs.subjectAttendanceRef.where('running_year', isEqualTo: runningYear).where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay)).where('date_time', isLessThanOrEqualTo: Timestamp.fromDate(endOfDay)).get();
 
-      // Data structure for overall percentage calculation
       double overallTotalPresent = 0;
       double overallTotalAbsent = 0;
       double overallTotalSick = 0;
@@ -248,18 +276,12 @@ class AdminDashboardController extends GetxController {
         final attendance = SubjectAttendanceModel.fromFirestore(doc);
         final classId = attendance.classroomId;
 
-        // Ensure classId and attendance data exist, and that the classroom exists in our initial list
         if (classId == null || attendance.attendanceData == null || !allClassroomsMap.containsKey(classId)) continue;
-
-        // At this point, classroomAttendance[classId] is already initialized to {0.0, 0.0}
 
         attendance.attendanceData!.forEach((k, rawStatus) {
           final status = _getAttendanceStatus(rawStatus);
 
-          // Overall Count
           overallGrandTotal++;
-
-          // Per-Classroom Count
           classroomAttendance[classId]!['total'] = (classroomAttendance[classId]!['total'] ?? 0) + 1;
 
           if (status == 'present') {
@@ -275,15 +297,12 @@ class AdminDashboardController extends GetxController {
         });
       }
 
-      // 3. Calculate and populate dailyAttendanceClassroomData (for Bubble Chart)
       final List<Map<String, dynamic>> classroomDataList = [];
       classroomAttendance.forEach((classId, counts) {
-        // Use the name from the allClassroomsMap
         final className = allClassroomsMap[classId] ?? 'Unknown Class';
         final total = counts['total'] ?? 0.0;
         final present = counts['present'] ?? 0.0;
 
-        // Calculate percentage (will be 0.0 if total is 0)
         final presentPercentage = total > 0 ? (present / total) * 100 : 0.0;
 
         classroomDataList.add({
@@ -293,12 +312,18 @@ class AdminDashboardController extends GetxController {
           'totalStudents': total.toInt(),
         });
       });
-      dailyAttendanceClassroomData.value = classroomDataList; // Set the new variable
+      dailyAttendanceClassroomData.value = classroomDataList;
 
-      // 4. Calculate and populate overall dailyAttendancePercentage (remaining logic for other charts)
-      // ... (rest of the overall percentage calculation is correct and can stay as is)
-
-      // --- MODIFICATION END ---
+      if (overallGrandTotal > 0) {
+        dailyAttendancePercentage.value = {
+          'Present': (overallTotalPresent / overallGrandTotal) * 100,
+          'Absent': (overallTotalAbsent / overallGrandTotal) * 100,
+          'Sick': (overallTotalSick / overallGrandTotal) * 100,
+          'Permission': (overallTotalPermission / overallGrandTotal) * 100,
+        };
+      } else {
+        dailyAttendancePercentage.value = {'Present': 0.0, 'Absent': 0.0, 'Sick': 0.0, 'Permission': 0.0};
+      }
     } catch (e) {
       dailyAttendanceClassroomData.value = [];
       dailyAttendancePercentage.value = {'Present': 0.0, 'Absent': 0.0, 'Sick': 0.0, 'Permission': 0.0};

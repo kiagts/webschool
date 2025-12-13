@@ -1,107 +1,157 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:skulhub/constans/assets_path.dart';
 
 class AppTheme {
-  static const Color _primary = Color(0xFF806DFF); // Ungu utama
-  static const Color _primaryDark = Color(0xFF6F58FF);
-  static const Color _primaryLight = Color(0xFF9F54FC);
+  // --- MAIN BRAND COLORS (Updated to match Dashboard Harmony) ---
+  static const Color _primary = Color(0xFF6A82FB); // Soft Royal Blue
+  static const Color _secondary = Color(0xFFFC5C7D); // Soft Pink/Red
+  static const Color _tertiary = Color(0xFF11998e); // Teal Green
+  static const Color _background = Color(0xFFF5F7FA); // Light Blue-Grey Background
 
-  static const Color _secondary = Color(0xFF1E293B);
-  static const Color _tertiary = Color(0xFF4ADE80);
+  // --- HARMONY COLOR PALETTE (Static Access) ---
+  static const Color purple = Color(0xFF8E2DE2);
+  static const Color deepBlue = Color(0xFF4A00E0);
+  static const Color cyan = Color(0xFF00B4DB);
+  static const Color blue = Color(0xFF0083B0);
+  static const Color orange = Color(0xFFFF9966);
+  static const Color red = Color(0xFFFF5E62);
+  static const Color green = Color(0xFF38ef7d);
 
-  /// 🔹 Custom MaterialColor untuk warna ungu
+  // --- BEAUTIFUL GRADIENTS ---
+  static const LinearGradient primaryGradient = LinearGradient(
+    colors: [Color(0xFF6A82FB), Color(0xFFFC5C7D)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static const LinearGradient blueCyanGradient = LinearGradient(
+    colors: [Color(0xFF00B4DB), Color(0xFF0083B0)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static const LinearGradient purpleGradient = LinearGradient(
+    colors: [Color(0xFF8E2DE2), Color(0xFF4A00E0)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static const LinearGradient orangeRedGradient = LinearGradient(
+    colors: [Color(0xFFFF9966), Color(0xFFFF5E62)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static const LinearGradient greenTealGradient = LinearGradient(
+    colors: [Color(0xFF11998e), Color(0xFF38ef7d)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  // --- GRADIENT LIST (For Loop/Grid usage) ---
+  static const List<LinearGradient> harmonyGradients = [
+    primaryGradient, // Blue -> Pink
+    greenTealGradient, // Teal -> Green
+    orangeRedGradient, // Orange -> Red
+    blueCyanGradient, // Cyan -> Blue
+    purpleGradient, // Purple -> Deep Blue
+  ];
+
+  /// 🔹 Custom MaterialColor based on Primary
   static const MaterialColor _primarySwatch = MaterialColor(
-    0xFF806DFF,
+    0xFF6A82FB,
     <int, Color>{
-      50: Color(0xFFF5F2FF),
-      100: Color(0xFFE6E0FF),
-      200: Color(0xFFD0C6FF),
-      300: Color(0xFFB1A1FF),
-      400: Color(0xFF9884FF),
-      500: Color(0xFF806DFF), // warna utama
-      600: Color(0xFF735FF8),
-      700: Color(0xFF624DF0),
-      800: Color(0xFF503BDB),
-      900: Color(0xFF3923C2),
+      50: Color(0xFFF0F3FF),
+      100: Color(0xFFD9E0FF),
+      200: Color(0xFFB3C2FF),
+      300: Color(0xFF8DA3FF),
+      400: Color(0xFF6A82FB), // Primary
+      500: Color(0xFF5068F0),
+      600: Color(0xFF4055E0),
+      700: Color(0xFF3042D0),
+      800: Color(0xFF2030C0),
+      900: Color(0xFF1020B0),
     },
   );
 
-  /// 🔹 Elevated Button Theme (dipakai di light & dark)
+  /// 🔹 Elevated Button Theme
   static ElevatedButtonThemeData get _elevatedButtonTheme => ElevatedButtonThemeData(
     style: ElevatedButton.styleFrom(
       backgroundColor: _primary,
       foregroundColor: Colors.white,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
-      textStyle: const TextStyle(
-        fontWeight: FontWeight.bold,
-      ),
+      elevation: 4,
+      shadowColor: _primary.withOpacity(0.4),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
     ),
   );
 
-  /// DARK THEME
-  static ThemeData get dark => ThemeData(
-    brightness: Brightness.dark,
-    fontFamily: Font.poppins,
-
-    primaryColor: _primary,
-    primaryColorDark: _primaryDark,
-    primaryColorLight: _primaryLight,
-    primarySwatch: _primarySwatch,
-    elevatedButtonTheme: _elevatedButtonTheme,
-    scaffoldBackgroundColor: const Color(0xFF1F1D2C),
-    appBarTheme: AppBarTheme(
-      color: const Color(0xFF262837),
-      scrolledUnderElevation: 0,
-      elevation: 0,
+  /// 🔹 Input Decoration Theme
+  static InputDecorationTheme get _inputDecorationTheme => InputDecorationTheme(
+    filled: true,
+    fillColor: Colors.white,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: Colors.grey.shade200),
     ),
-    colorScheme: const ColorScheme.dark(
-      primary: _primary,
-      secondary: _secondary,
-      tertiary: _tertiary,
-      surface: Color(0xFF262837),
-      background: Color(0xFF1F1D2C),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: Colors.grey.shade200),
     ),
-    canvasColor: const Color(0xFF1F1D2C),
-    cardColor: const Color(0xFF262837),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: _primary, width: 2),
+    ),
+    errorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: Color(0xFFFF5E62), width: 1.5),
+    ),
+    hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
   );
 
-  /// LIGHT THEME
-  static ThemeData get light => ThemeData(
+  // ================= LIGHT THEME =================
+  static final ThemeData light = ThemeData(
+    useMaterial3: true,
+    fontFamily: 'Urbanist', // Assuming you use a modern font like Urbanist or Poppins
     brightness: Brightness.light,
-    fontFamily: Font.poppins,
     primaryColor: _primary,
-    primaryColorDark: _primaryDark,
-    primaryColorLight: _primaryLight,
     primarySwatch: _primarySwatch,
-    scaffoldBackgroundColor: const Color(0xFFF5F5F5),
-    elevatedButtonTheme: _elevatedButtonTheme,
-    appBarTheme: AppBarTheme(
-      color: Colors.white,
-      scrolledUnderElevation: 0,
-      elevation: 0,
-    ),
+    scaffoldBackgroundColor: _background,
+
     colorScheme: const ColorScheme.light(
       primary: _primary,
       secondary: _secondary,
       tertiary: _tertiary,
       surface: Colors.white,
-      background: Color(0xFFF5F5F5),
+      background: _background,
+      error: Color(0xFFFF5E62),
     ),
-    canvasColor: Color(0xFFF5F5F5),
+
+    // Components
+    canvasColor: _background,
     cardColor: Colors.white,
     cardTheme: const CardThemeData(
-      elevation: 0.5,
+      elevation: 0,
       color: Colors.white,
+      margin: EdgeInsets.zero,
       surfaceTintColor: Colors.white,
     ),
-    dialogTheme: const DialogThemeData(
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      centerTitle: true,
+      iconTheme: IconThemeData(color: Colors.black87),
+      titleTextStyle: TextStyle(color: Colors.black87, fontSize: 18, fontWeight: FontWeight.bold),
+      systemOverlayStyle: SystemUiOverlayStyle.dark,
+    ),
+    elevatedButtonTheme: _elevatedButtonTheme,
+    inputDecorationTheme: _inputDecorationTheme,
+    dialogTheme: DialogThemeData(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
     popupMenuTheme: const PopupMenuThemeData(
       color: Colors.white,
@@ -109,29 +159,57 @@ class AppTheme {
     ),
   );
 
+  // ================= DARK THEME (Optional Update) =================
+  static final ThemeData dark = ThemeData(
+    useMaterial3: true,
+    fontFamily: 'Urbanist',
+    brightness: Brightness.dark,
+    primaryColor: _primary,
+    primarySwatch: _primarySwatch,
+    scaffoldBackgroundColor: const Color(0xFF1A1C28), // Deep Blue Grey
+
+    colorScheme: const ColorScheme.dark(
+      primary: _primary,
+      secondary: _secondary,
+      surface: Color(0xFF262837),
+      background: Color(0xFF1A1C28),
+    ),
+
+    cardColor: const Color(0xFF262837),
+    canvasColor: const Color(0xFF1A1C28),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      centerTitle: true,
+      iconTheme: IconThemeData(color: Colors.white),
+      titleTextStyle: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+      systemOverlayStyle: SystemUiOverlayStyle.light,
+    ),
+    elevatedButtonTheme: _elevatedButtonTheme,
+    inputDecorationTheme: _inputDecorationTheme.copyWith(
+      fillColor: const Color(0xFF262837),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF35384B)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF35384B)),
+      ),
+      hintStyle: TextStyle(color: Colors.grey.shade600),
+    ),
+  );
+
   static ThemeData get basic => light;
 
-  /// NEW: Dynamic Navigation Bar Setter
+  /// Helper for Navigation Bar Color
   static void setNavigationBarTheme(BuildContext context, bool isDark) {
     SystemChrome.setSystemUIOverlayStyle(
       SystemUiOverlayStyle(
-        systemNavigationBarColor: isDark ? Color(0xFF262837) : Colors.white, // ✅ corrected
+        systemNavigationBarColor: isDark ? const Color(0xFF262837) : Colors.white,
         systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
         systemNavigationBarDividerColor: Colors.transparent,
       ),
     );
   }
-
-  // static void setNavigationBarTheme(BuildContext context) {
-  //   final theme = Theme.of(context);
-  //   final isDark = theme.brightness == Brightness.dark;
-  //
-  //   SystemChrome.setSystemUIOverlayStyle(
-  //     SystemUiOverlayStyle(
-  //       systemNavigationBarColor: theme.cardColor,
-  //       systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
-  //       systemNavigationBarDividerColor: Colors.transparent,
-  //     ),
-  //   );
-  // }
 }

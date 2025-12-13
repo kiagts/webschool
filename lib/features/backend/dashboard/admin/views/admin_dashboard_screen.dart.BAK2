@@ -1,0 +1,155 @@
+import 'package:easy_sticky_header/easy_sticky_header.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:skulhub/config/themes/app_colors.dart';
+
+// Existing imports
+import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
+import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
+import '../../../../../constans/app_constants.dart';
+import '../../announcement_tile_component.dart';
+
+// NEW Dashboard Imports
+import '../../components/dashboard_card.dart';
+import '../../components/sf_column_chart.dart';
+import '../controllers/admin_dashboard_controller.dart';
+// Note: StatsTileCard, CalendarComponent are removed
+
+class AdminDashboardScreen extends StatefulWidget {
+  const AdminDashboardScreen({super.key});
+
+  @override
+  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
+}
+
+class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  final AdminDashboardController controller = Get.put(AdminDashboardController());
+  final Color primaryColor = AppColors.adminPrimary;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: ResponsiveBuilder.isDesktop(context) ? null : Theme.of(context).cardColor,
+      body: ResponsiveBuilder(
+        mobileBuilder: (context, constraints) => mobileBuilder(),
+        desktopBuilder: (context, constraints) => desktopBuilder(),
+      ),
+    );
+  }
+
+  Widget _buildAdminGrid(int crossAxisCount, {required bool isDesktop}) {
+    // Chart takes full width (2 columns on mobile, 4 on desktop)
+    int chartSpan = crossAxisCount;
+
+    // Show a loading indicator if data is still being fetched
+    if (controller.isLoading.value) {
+      return Center(
+        child: Padding(
+          padding: EdgeInsets.only(top: kSpacing * 4),
+          child: CircularProgressIndicator(color: primaryColor),
+        ),
+      );
+    }
+
+    return StaggeredGrid.count(
+      crossAxisCount: crossAxisCount,
+      mainAxisSpacing: kSpacing,
+      crossAxisSpacing: kSpacing,
+      children: [
+        // --- 1. Key Metrics Cards (4 tiles) ---
+        ...controller.keyMetrics.map((model) {
+          IconData icon;
+          switch (model.icon) {
+            case 'Symbols.school':
+              icon = Symbols.school;
+              break;
+            case 'Symbols.group':
+              icon = Symbols.group;
+              break;
+            case 'Symbols.door_open':
+              icon = Symbols.door_open;
+              break;
+            default:
+              icon = Symbols.credit_card_off;
+          }
+          return StaggeredGridTile.fit(
+            crossAxisCellCount: 1,
+            child: DashboardCard(
+              title: model.title,
+              value: model.value,
+              subtext: model.subtext,
+              icon: icon,
+              color: primaryColor,
+            ),
+          );
+        }).toList(),
+
+        // --- 2. Enrollment Trend Chart (Syncfusion Column Chart, Full Width) ---
+        StaggeredGridTile.extent(
+          crossAxisCellCount: chartSpan,
+          mainAxisExtent: 400,
+          child: SfColumnChart(
+            title: 'Student Enrollment Trend (Annual)',
+            xAxisTitle: 'Year',
+            yAxisTitle: 'Students',
+            data: controller.enrollmentTrendData,
+            palette: [primaryColor, Colors.lightBlue.shade300, Colors.indigo.shade300],
+          ),
+        ),
+
+        // --- 3. Announcement Tile (Full Width) ---
+        StaggeredGridTile.fit(
+          crossAxisCellCount: chartSpan,
+          child: AnnouncementTilePage(),
+        ),
+      ],
+    );
+  }
+
+  Widget mobileBuilder() {
+    return StickyHeader(
+      child: CustomScrollView(
+        slivers: [
+          MobileSliverAppbar(),
+          SliverToBoxAdapter(child: const SizedBox(height: kSpacing)),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+              child: _buildAdminGrid(2, isDesktop: false),
+            ),
+          ),
+          SliverToBoxAdapter(child: SafeArea(bottom: true, top: false, child: SizedBox())),
+        ],
+      ),
+    );
+  }
+
+  Widget desktopBuilder() {
+    return Column(
+      children: [
+        DesktopAppBar(),
+        SizedBox(height: kSpacing),
+        Expanded(
+          child: Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+              color: Theme.of(context).cardColor,
+              border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(kSpacing * 2),
+                child: _buildAdminGrid(4, isDesktop: true),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

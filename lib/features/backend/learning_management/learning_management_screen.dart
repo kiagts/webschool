@@ -102,7 +102,7 @@ class _LearningManagementScreenState extends State<LearningManagementScreen> wit
               margin: EdgeInsets.symmetric(horizontal: kSpacing / 2, vertical: kSpacing / 2),
               decoration: BoxDecoration(
                 color: Theme.of(context).canvasColor,
-                borderRadius: BorderRadius.circular(kBorderRadius),
+                borderRadius: BorderRadius.circular(kBorderRadius * 2),
               ),
               child: TabBar(
                 controller: _tabController,
@@ -110,20 +110,21 @@ class _LearningManagementScreenState extends State<LearningManagementScreen> wit
                 physics: NeverScrollableScrollPhysics(),
                 tabAlignment: TabAlignment.start,
                 labelColor: Colors.white,
-                splashBorderRadius: BorderRadius.circular(kBorderRadius),
+                splashBorderRadius: BorderRadius.circular(kBorderRadius * 2),
                 indicatorSize: TabBarIndicatorSize.tab,
                 unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                 indicator: BoxDecoration(
-                  borderRadius: BorderRadius.circular(kBorderRadius),
+                  borderRadius: BorderRadius.circular(kBorderRadius * 2),
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 dividerColor: Colors.transparent,
                 labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
                 unselectedLabelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
-                padding: EdgeInsets.zero,
+                padding: EdgeInsets.all(5),
                 tabs: _tabKeys.asMap().entries.map((entry) {
                   final key = entry.value;
                   return Tab(
+                    height: 40,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

@@ -58,7 +58,13 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
   Widget mobileBuilder() {
     return SingleChildScrollView(
       padding: EdgeInsets.all(kSpacing),
-      child: form(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          form(),
+          SafeArea(top: false, child: SizedBox()),
+        ],
+      ),
     );
   }
 

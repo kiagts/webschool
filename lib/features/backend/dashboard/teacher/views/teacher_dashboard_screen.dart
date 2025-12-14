@@ -2,7 +2,9 @@ import 'package:easy_sticky_header/easy_sticky_header.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
@@ -249,93 +251,87 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   }
 
   Widget _buildTimelineItem(TeacherScheduleSlotData slot, bool isLast) {
-    // Define Gradients based on Status and Attendance
-    LinearGradient cardGradient;
-    Color shadowColor;
+    // 1. Determine Status Colors & Config (Clean Logic)
+    Color accentColor;
+    Color badgeBgColor;
+    Color badgeTextColor;
+    String statusText;
     IconData statusIcon;
-    Color iconColor = Colors.white;
 
-    if (slot.isAttendanceTaken) {
-      // Green Gradient for Completed Attendance
-      cardGradient = const LinearGradient(
-        colors: [Color(0xFF11998e), Color(0xFF38ef7d)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      );
-      shadowColor = const Color(0xFF38ef7d);
+    // Logic: Priority is "Current" -> then "Attendance Check" -> then "Standard Status"
+    if (slot.status == ScheduleStatus.inProgress) {
+      accentColor = const Color(0xFF00B4DB); // Bright Blue
+      badgeBgColor = const Color(0xFFE1F5FE);
+      badgeTextColor = const Color(0xFF0288D1);
+      statusText = "HAPPENING NOW";
+      statusIcon = EvaIcons.radioButtonOn;
+    } else if (slot.isAttendanceTaken) {
+      accentColor = const Color(0xFF00C853); // Green
+      badgeBgColor = const Color(0xFFE8F5E9);
+      badgeTextColor = const Color(0xFF2E7D32);
+      statusText = "Attendance Submitted";
       statusIcon = EvaIcons.checkmarkCircle2;
+    } else if (slot.status == ScheduleStatus.passed && !slot.isAttendanceTaken) {
+      accentColor = const Color(0xFFFF9800); // Orange/Warning
+      badgeBgColor = const Color(0xFFFFF3E0);
+      badgeTextColor = const Color(0xFFEF6C00);
+      statusText = "Attendance Missing";
+      statusIcon = EvaIcons.alertTriangleOutline;
     } else {
-      switch (slot.status) {
-        case ScheduleStatus.inProgress:
-          // Blue/Cyan for Now
-          cardGradient = const LinearGradient(
-            colors: [Color(0xFF00B4DB), Color(0xFF0083B0)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          );
-          shadowColor = const Color(0xFF00B4DB);
-          statusIcon = EvaIcons.radioButtonOn;
-          break;
-        case ScheduleStatus.upcoming:
-          // Soft Blue/Purple for Upcoming
-          cardGradient = const LinearGradient(
-            colors: [Color(0xFF6A82FB), Color(0xFFFC5C7D)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          );
-          shadowColor = const Color(0xFF6A82FB);
-          statusIcon = EvaIcons.clockOutline;
-          break;
-        case ScheduleStatus.passed:
-        default:
-          // Grey for passed without attendance
-          cardGradient = LinearGradient(
-            colors: [Colors.grey.shade400, Colors.grey.shade500],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          );
-          shadowColor = Colors.grey;
-          statusIcon = EvaIcons.alertTriangleOutline; // Alert teacher they missed it?
-          break;
-      }
+      // Upcoming
+      accentColor = const Color(0xFF9E9E9E); // Grey/Neutral
+      badgeBgColor = const Color(0xFFF5F5F5);
+      badgeTextColor = const Color(0xFF616161);
+      statusText = "Upcoming";
+      statusIcon = EvaIcons.clockOutline;
     }
 
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Time Column
-          SizedBox(
-            width: 80,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  slot.timeRange.startTime.format(context),
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black87),
-                ),
-                Text(
-                  slot.timeRange.endTime.format(context),
-                  style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
-                ),
-              ],
-            ),
-          ),
+    // Dim the card slightly if it's purely historical (passed & done)
+    final double cardOpacity = (slot.status == ScheduleStatus.passed && slot.isAttendanceTaken) ? 0.8 : 1.0;
 
-          // Timeline Line & Dot
-          Container(
-            width: 40,
-            child: Column(
+    return IntrinsicHeight(
+      child: Opacity(
+        opacity: cardOpacity,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch, // Stretch to match height
+          children: [
+            // --- 1. Time Column ---
+            SizedBox(
+              width: 70,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    slot.timeRange.startTime.format(context),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: slot.status == ScheduleStatus.inProgress ? accentColor : Theme.of(context).textTheme.bodyMedium?.color,
+                    ),
+                  ),
+                  Text(
+                    slot.timeRange.endTime.format(context),
+                    style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(width: 12),
+
+            // --- 2. Timeline Line & Dot ---
+            Column(
               children: [
                 Container(
+                  margin: const EdgeInsets.only(top: 2),
+                  width: 12,
+                  height: 12,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    boxShadow: [BoxShadow(color: shadowColor.withOpacity(0.4), blurRadius: 6, spreadRadius: 1)],
-                  ),
-                  child: CircleAvatar(
-                    radius: 8,
-                    backgroundColor: Colors.white,
-                    child: Icon(statusIcon, size: 12, color: cardGradient.colors.first),
+                    color: Colors.white,
+                    border: Border.all(
+                      color: slot.status == ScheduleStatus.inProgress ? accentColor : Colors.grey.shade300,
+                      width: slot.status == ScheduleStatus.inProgress ? 3 : 2,
+                    ),
                   ),
                 ),
                 if (!isLast)
@@ -348,114 +344,108 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                   ),
               ],
             ),
-          ),
 
-          // Colorful Gradient Card
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 20.0),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: cardGradient,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: shadowColor.withOpacity(0.3),
-                      blurRadius: 10,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Header Row
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            const SizedBox(width: 12),
+
+            // --- 3. Clean Modern Card ---
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 20.0),
+                child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.grey.withOpacity(0.15)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.03),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: IntrinsicHeight(
+                    child: Row(
                       children: [
-                        Expanded(
-                          child: Text(
-                            slot.subjectName,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: Colors.white,
-                            ),
-                          ),
+                        // Accent Strip (Left Border)
+                        Container(
+                          width: 4,
+                          color: accentColor,
                         ),
-                        if (slot.isAttendanceTaken)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              children: const [
-                                Icon(Icons.check, size: 12, color: Colors.white),
-                                SizedBox(width: 4),
+
+                        // Content
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                // Subject Title
                                 Text(
-                                  "ATTENDANCE SET",
-                                  style: TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
+                                  slot.subjectName,
+                                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+
+                                // Classroom
+                                Row(
+                                  children: [
+                                    Icon(EvaIcons.mapOutline, size: 14, color: Colors.grey.shade500),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      slot.classroomName,
+                                      style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                                    ),
+                                  ],
+                                ),
+
+                                const SizedBox(height: 12),
+
+                                // Status Badge / Chip
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: badgeBgColor,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(statusIcon, size: 14, color: badgeTextColor),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        statusText.toUpperCase(),
+                                        style: TextStyle(
+                                          color: badgeTextColor,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: 0.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
-                          )
-                        else if (slot.status == ScheduleStatus.inProgress)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              "HAPPENING NOW",
-                              style: TextStyle(fontSize: 10, color: cardGradient.colors.first, fontWeight: FontWeight.bold),
-                            ),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Location Row
-                    Row(
-                      children: [
-                        const Icon(EvaIcons.mapOutline, size: 16, color: Colors.white70),
-                        const SizedBox(width: 6),
-                        Text(
-                          slot.classroomName,
-                          style: const TextStyle(fontSize: 14, color: Colors.white),
                         ),
                       ],
                     ),
-
-                    // Footer / Warning for missed attendance
-                    if (slot.status == ScheduleStatus.passed && !slot.isAttendanceTaken)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12.0),
-                        child: Row(
-                          children: const [
-                            Icon(EvaIcons.alertTriangle, size: 14, color: Colors.white70),
-                            SizedBox(width: 6),
-                            Text(
-                              "Attendance not set yet",
-                              style: TextStyle(color: Colors.white70, fontSize: 12, fontStyle: FontStyle.italic),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  // --- Active Activities Section (Updated with Progress) ---
   Widget _buildActiveActivitiesSection() {
     return Container(
       decoration: _cardDecoration(context),
@@ -475,6 +465,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           ),
           const SizedBox(height: kSpacing),
           Obx(() {
+            // Note: This only rebuilds when items are added/removed from the list
             if (controller.isLoading.value && controller.activeActivities.isEmpty) {
               return const Center(
                 child: Padding(
@@ -509,231 +500,206 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   }
 
   Widget _buildActivityInsightCard(TeacherActivityInsight activity) {
-    // 1. Define Theme based on Activity Type (Quiz vs Task)
+    // 1. Define Theme based on Activity Type
     final isQuiz = activity.type == ActivityType.quiz;
-
-    // Gradients for the Card Accent
-    final LinearGradient typeGradient = isQuiz
-        ? const LinearGradient(colors: [Color(0xFF8E2DE2), Color(0xFF4A00E0)]) // Purple for Quiz
-        : const LinearGradient(colors: [Color(0xFF00B4DB), Color(0xFF0083B0)]); // Blue for Task
+    final LinearGradient typeGradient = isQuiz ? const LinearGradient(colors: [Color(0xFF8E2DE2), Color(0xFF4A00E0)]) : const LinearGradient(colors: [Color(0xFF00B4DB), Color(0xFF0083B0)]);
 
     final Color typeColor = isQuiz ? const Color(0xFF4A00E0) : const Color(0xFF0083B0);
     final IconData typeIcon = isQuiz ? EvaIcons.questionMarkCircleOutline : EvaIcons.clipboardOutline;
 
-    // 2. Define Progress Color based on Percentage
-    final double percentage = activity.progress; // 0.0 to 1.0
-    LinearGradient progressGradient;
-
-    if (percentage < 0.3) {
-      progressGradient = const LinearGradient(colors: [Color(0xFFFF5F6D), Color(0xFFFFC371)]); // Red/Orange (Low)
-    } else if (percentage < 0.7) {
-      progressGradient = const LinearGradient(colors: [Color(0xFFF2994A), Color(0xFFF2C94C)]); // Orange/Yellow (Medium)
-    } else {
-      progressGradient = const LinearGradient(colors: [Color(0xFF11998e), Color(0xFF38ef7d)]); // Green (High)
-    }
-
-    // 3. Status Text Logic (Keep urgency red if due today)
     Color statusColor = Colors.grey.shade600;
     String statusText = 'Due ${DateFormat('MMM dd').format(activity.dueDate)}';
 
     if (activity.status == ActivityDueStatus.dueToday) {
-      statusColor = const Color(0xFFFC5C7D); // Red for urgency
+      statusColor = const Color(0xFFFC5C7D);
       statusText = 'Due Today, ${DateFormat.Hm().format(activity.dueDate)}';
     } else if (activity.status == ActivityDueStatus.nearDue) {
       statusColor = const Color(0xFFFF9966);
     }
 
-    // Layout Calculation
     double cardWidth = ResponsiveBuilder.isDesktop(context) ? (MediaQuery.of(context).size.width * 0.9 - kSpacing * 10) / 4 : (ResponsiveBuilder.isTablet(context) ? (MediaQuery.of(context).size.width * 0.9 - kSpacing * 10) / 2 : MediaQuery.of(context).size.width * 0.9 - kSpacing * 6);
 
-    return Container(
-      width: cardWidth,
-      constraints: BoxConstraints(minWidth: 150, maxWidth: cardWidth),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: typeColor.withOpacity(0.1),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
-          ),
-        ],
-        // Subtle Gradient Border effect using a background container would be complex,
-        // so we use a clean border with a left colored strip
-        border: Border.all(color: Colors.grey.withOpacity(0.1)),
-      ),
-      child: Stack(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // --- Header: Icon & Status ---
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      gradient: typeGradient,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: typeColor.withOpacity(0.3),
-                          blurRadius: 8,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+    return InkWell(
+      splashColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+      onTap: () => context.push('${AppUrl.classroom}/${activity.classroomId}/study-program/${activity.studyProgramId}?activity=${activity.activityId}'),
+
+      child: Container(
+        width: cardWidth,
+        constraints: BoxConstraints(minWidth: 150, maxWidth: cardWidth),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: typeColor.withOpacity(0.1),
+              blurRadius: 15,
+              offset: const Offset(0, 8),
+            ),
+          ],
+          border: Border.all(color: Colors.grey.withOpacity(0.1)),
+        ),
+        child: Stack(
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // --- Header ---
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        gradient: typeGradient,
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [BoxShadow(color: typeColor.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 4))],
+                      ),
+                      child: Icon(typeIcon, color: Colors.white, size: 20),
                     ),
-                    child: Icon(typeIcon, color: Colors.white, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          Activity.activityTypeString(activity.type)?.toUpperCase() ?? 'ACTIVITY',
-                          style: TextStyle(
-                            color: typeColor,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.5,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            Activity.activityTypeString(activity.type)?.toUpperCase() ?? 'ACTIVITY',
+                            style: TextStyle(color: typeColor, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.5),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          statusText,
-                          style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 11),
-                        ),
-                      ],
+                          const SizedBox(height: 4),
+                          Text(
+                            statusText,
+                            style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 11),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 16),
-
-              // --- Content: Title & Class ---
-              Text(
-                activity.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+                  ],
                 ),
-                // style: const TextStyle(
-                //   fontSize: 16,
-                //   fontWeight: FontWeight.bold,
-                //   color: Colors.black87,
-                // ),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Icon(EvaIcons.bookOpenOutline, size: 14, color: Colors.grey.shade500),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      '${activity.classroomName} • ${activity.subjectName}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                const SizedBox(height: 16),
+
+                // --- Title ---
+                Text(
+                  activity.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 6),
+
+                // --- LAZY LOADED: Subject Name ---
+                Row(
+                  children: [
+                    Icon(EvaIcons.bookOpenOutline, size: 14, color: Colors.grey.shade500),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Obx(
+                        () => Text(
+                          '${activity.classroomName} • ${activity.subjectName.value}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
 
-              const SizedBox(height: 20),
+                const SizedBox(height: 20),
 
-              // --- Beautiful Progress Bar ---
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                // --- LAZY LOADED: Progress Section ---
+                Obx(() {
+                  final isLoadingCounts = !activity.isCountsLoaded;
+
+                  // Progress Color Logic
+                  final double percentage = activity.progress;
+                  LinearGradient progressGradient;
+                  if (percentage < 0.3) {
+                    progressGradient = const LinearGradient(colors: [Color(0xFFFF5F6D), Color(0xFFFFC371)]);
+                  } else if (percentage < 0.7) {
+                    progressGradient = const LinearGradient(colors: [Color(0xFFF2994A), Color(0xFFF2C94C)]);
+                  } else {
+                    progressGradient = const LinearGradient(colors: [Color(0xFF11998e), Color(0xFF38ef7d)]);
+                  }
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(
-                        "Submission Progress",
-                        style: TextStyle(fontSize: 11, color: Colors.grey.shade500, fontWeight: FontWeight.w600),
-                      ),
-                      RichText(
-                        text: TextSpan(
-                          children: [
-                            TextSpan(
-                              text: "${activity.submittedCount}",
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              // style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 13),
-                            ),
-                            TextSpan(
-                              text: "/${activity.totalStudents}",
-                              style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            "Submission Progress",
+                            style: TextStyle(fontSize: 11, color: Colors.grey.shade500, fontWeight: FontWeight.w600),
+                          ),
 
-                  // Custom Gradient Progress Bar
-                  Stack(
-                    children: [
-                      // Background Track
-                      Container(
-                        height: 8,
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      // Foreground Gradient
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          return Container(
-                            height: 8,
-                            width: constraints.maxWidth * activity.progress,
-                            decoration: BoxDecoration(
-                              gradient: progressGradient,
-                              borderRadius: BorderRadius.circular(10),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: progressGradient.colors.first.withOpacity(0.4),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
+                          // Show Spinner if loading, else show counts
+                          isLoadingCounts
+                              ? SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.grey.shade300))
+                              : RichText(
+                                  text: TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: "${activity.submittedCount.value}",
+                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                                      ),
+                                      TextSpan(
+                                        text: "/${activity.totalStudents.value}",
+                                        style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ],
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Progress Bar
+                      Stack(
+                        children: [
+                          Container(
+                            height: 8,
+                            width: double.infinity,
+                            decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(10)),
+                          ),
+                          if (!isLoadingCounts)
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                return Container(
+                                  height: 8,
+                                  width: constraints.maxWidth * percentage,
+                                  decoration: BoxDecoration(
+                                    gradient: progressGradient,
+                                    borderRadius: BorderRadius.circular(10),
+                                    boxShadow: [BoxShadow(color: progressGradient.colors.first.withOpacity(0.4), blurRadius: 6, offset: const Offset(0, 2))],
+                                  ),
+                                );
+                              },
                             ),
-                          );
-                        },
+                        ],
                       ),
                     ],
-                  ),
-                ],
-              ),
-            ],
-          ),
+                  );
+                }),
+              ],
+            ),
 
-          // Decorative Top Right Dot
-          Positioned(
-            right: 0,
-            top: 0,
-            child: Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: activity.status == ActivityDueStatus.dueToday ? Colors.red : Colors.transparent,
+            // Decoration
+            Positioned(
+              right: 0,
+              top: 0,
+              child: Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: activity.status == ActivityDueStatus.dueToday ? Colors.red : Colors.transparent,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -2,7 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/curriculum/study_program.dart';
@@ -13,48 +15,71 @@ import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 
-// --- Model for this Component ---
-class ClassActivityInsight {
+// --- Data Models ---
+
+/// Holds data available immediately after the initial fetch (Activity + Program + IDs)
+class ActivityMainData {
   final Activity activity;
   final DateTime dueDate;
   final ActivityDueStatus dueStatus;
 
-  // Enriched Details
-  final String subjectName;
-  final String teacherName;
-  final String? teacherAvatarUrl;
+  // Data from Study Program (Available immediately after filter)
   final String programName;
+  final String studyProgramId;
+  final String teacherId;
+  final String subjectId;
 
-  // IDs for Navigation/Reference
-  final String studyProgramId; // Added
-  final String teacherId; // Added
-
-  // Teacher/Admin View Data
-  final int submittedCount;
-  final int totalStudents;
-
-  // Student View Data
-  final bool isSubmitted;
-  final String? studentStatus;
-
-  ClassActivityInsight({
+  ActivityMainData({
     required this.activity,
     required this.dueDate,
     required this.dueStatus,
-    required this.subjectName,
-    required this.teacherName,
-    this.teacherAvatarUrl,
     required this.programName,
-    required this.studyProgramId, // Required
-    required this.teacherId, // Required
+    required this.studyProgramId,
+    required this.teacherId,
+    required this.subjectId,
+  });
+}
+
+/// Holds data loaded lazily (Subject Name, Teacher Avatar, Stats)
+class ActivitySecondaryDetails {
+  final String subjectName;
+  final String teacherName;
+  final String? teacherAvatarUrl;
+
+  final int submittedCount;
+  final int totalStudents;
+  final bool isSubmitted;
+
+  ActivitySecondaryDetails({
+    this.subjectName = 'Loading...',
+    this.teacherName = '...',
+    this.teacherAvatarUrl,
     this.submittedCount = 0,
     this.totalStudents = 0,
     this.isSubmitted = false,
-    this.studentStatus,
   });
+
+  ActivitySecondaryDetails copyWith({
+    String? subjectName,
+    String? teacherName,
+    String? teacherAvatarUrl,
+    int? submittedCount,
+    int? totalStudents,
+    bool? isSubmitted,
+  }) {
+    return ActivitySecondaryDetails(
+      subjectName: subjectName ?? this.subjectName,
+      teacherName: teacherName ?? this.teacherName,
+      teacherAvatarUrl: teacherAvatarUrl ?? this.teacherAvatarUrl,
+      submittedCount: submittedCount ?? this.submittedCount,
+      totalStudents: totalStudents ?? this.totalStudents,
+      isSubmitted: isSubmitted ?? this.isSubmitted,
+    );
+  }
 
   double get progress => totalStudents > 0 ? submittedCount / totalStudents : 0.0;
 }
@@ -62,6 +87,7 @@ class ClassActivityInsight {
 enum ActivityDueStatus { passed, nearDue, dueToday, upcoming }
 
 // --- Controller ---
+
 class ClassActiveTaskQuizController extends GetxController {
   final String classroomId;
   ClassActiveTaskQuizController(this.classroomId);
@@ -69,19 +95,25 @@ class ClassActiveTaskQuizController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final userController = Get.find<UserController>();
 
-  final isLoading = true.obs;
-  final RxList<ClassActivityInsight> activeActivities = <ClassActivityInsight>[].obs;
+  // State
+  final isInitialLoading = true.obs;
+
+  // The main list (Activities + Programs)
+  final RxList<ActivityMainData> activityList = <ActivityMainData>[].obs;
+
+  // The cache for secondary details (Subject/Teacher/Stats)
+  final RxMap<String, ActivitySecondaryDetails> detailsCache = <String, ActivitySecondaryDetails>{}.obs;
 
   int? _totalStudentsInClass;
 
   @override
   void onInit() {
     super.onInit();
-    fetchClassActivities();
+    fetchData();
   }
 
-  Future<void> fetchClassActivities() async {
-    isLoading.value = true;
+  Future<void> fetchData() async {
+    isInitialLoading.value = true;
     try {
       final user = userController.userData.value;
       if (user == null) return;
@@ -89,73 +121,107 @@ class ClassActiveTaskQuizController extends GetxController {
       final String currentUserId = user.id ?? '';
       final String userRole = user.role ?? 'student';
 
-      // 1. Fetch Activities
-      final snapshot = await dbRefs.activityRef.where('assignedClassIds', arrayContains: classroomId).get();
+      // ---------------------------------------------------------
+      // STEP 1: Fetch Activities & Study Programs (Blocked UI)
+      // ---------------------------------------------------------
+
+      // A. Fetch Activities
+      final snapshot = await dbRefs.activityRef.where('assignedClassIds', arrayContains: classroomId).where('type', whereIn: ['quiz', 'task']).get();
 
       final List<Activity> allActivities = snapshot.docs.map((doc) => Activity.fromFirebase(doc)).toList();
 
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
 
+      // Temporary lists
       final List<Activity> timeFilteredActivities = [];
       final Set<String> studyProgramIds = {};
 
+      // B. Time Filter
       for (var activity in allActivities) {
         if (activity.type != ActivityType.quiz && activity.type != ActivityType.task) continue;
 
         final scheduleMap = activity.classSchedules?[classroomId];
         if (scheduleMap == null) continue;
-
         final dueDateTimestamp = scheduleMap['endTime'];
         if (dueDateTimestamp is! Timestamp) continue;
         final dueDate = dueDateTimestamp.toDate();
         final dueDateTime = DateTime(dueDate.year, dueDate.month, dueDate.day);
 
-        // Hide old items (older than yesterday)
+        // Hide items older than yesterday
         if (dueDateTime.isBefore(today.subtract(const Duration(days: 1)))) continue;
 
         timeFilteredActivities.add(activity);
         studyProgramIds.add(activity.studyProgramId);
       }
 
-      // 2. Fetch Study Programs
+      // C. Fetch Study Programs (Batch)
       final studyPrograms = await FirebaseService.getItemsByListId<StudyProgram>(
         collectionRef: dbRefs.studyProgramRef,
         listIds: studyProgramIds.toList(),
         fromFirestore: StudyProgram.fromFirestore,
       );
-
       final studyProgramMap = {for (var sp in studyPrograms) sp.id: sp};
 
-      // 3. Filter Privacy & Collect IDs
-      final List<Activity> fullyFilteredActivities = [];
-      final Set<String> subjectIds = {};
-      final Set<String> teacherIds = {};
+      // D. Filter by Teacher Privacy & Build Main List
+      final List<ActivityMainData> finalList = [];
 
       for (var activity in timeFilteredActivities) {
         final program = studyProgramMap[activity.studyProgramId];
+
+        // Safety check + Privacy Filter
         if (program == null) continue;
+        if (userRole == 'teacher' && program.userId != currentUserId) continue;
 
-        // Teacher Privacy: Only show own activities
-        if (userRole == 'teacher') {
-          if (program.userId != currentUserId) continue;
+        // Calculate Status
+        final scheduleMap = activity.classSchedules?[classroomId];
+        final dueDate = (scheduleMap?['endTime'] as Timestamp).toDate();
+        final dueDateTime = DateTime(dueDate.year, dueDate.month, dueDate.day);
+
+        ActivityDueStatus status;
+        if (dueDateTime.isAtSameMomentAs(today)) {
+          status = ActivityDueStatus.dueToday;
+        } else if (dueDateTime.difference(today).inDays <= 3 && dueDateTime.isAfter(today)) {
+          status = ActivityDueStatus.nearDue;
+        } else if (dueDateTime.isBefore(today)) {
+          status = ActivityDueStatus.passed;
+        } else {
+          status = ActivityDueStatus.upcoming;
         }
 
-        fullyFilteredActivities.add(activity);
+        // Add to List
+        finalList.add(
+          ActivityMainData(
+            activity: activity,
+            dueDate: dueDate,
+            dueStatus: status,
+            programName: program.name,
+            studyProgramId: program.id,
+            subjectId: program.subjectId,
+            teacherId: program.userId,
+          ),
+        );
 
-        subjectIds.add(program.subjectId);
-        teacherIds.add(program.userId);
+        // Initialize cache for secondary details
+        detailsCache[activity.id] = ActivitySecondaryDetails();
       }
 
-      // Pre-fetch student count
-      if (userRole == 'teacher' || userRole == 'admin') {
-        if (_totalStudentsInClass == null) {
-          final students = await UserService.getStudentByClass(classroomId);
-          _totalStudentsInClass = students.length;
-        }
-      }
+      // E. UNLOCK UI (User sees Activities + Program Name)
+      finalList.sort((a, b) => a.dueDate.compareTo(b.dueDate));
+      activityList.value = finalList;
+      isInitialLoading.value = false;
 
-      // 4. Fetch Subjects and Teachers
+      // ---------------------------------------------------------
+      // STEP 2: Fetch Subjects & Teachers (Background)
+      // ---------------------------------------------------------
+
+      if (finalList.isEmpty) return;
+
+      // Collect IDs
+      final Set<String> subjectIds = finalList.map((e) => e.subjectId).toSet();
+      final Set<String> teacherIds = finalList.map((e) => e.teacherId).toSet();
+
+      // Fetch
       final results = await Future.wait([
         FirebaseService.getItemsByListId<SubjectModel>(
           collectionRef: dbRefs.subjectRef,
@@ -172,79 +238,52 @@ class ClassActiveTaskQuizController extends GetxController {
       final subjectMap = {for (var s in (results[0] as List<SubjectModel>)) s.id: s.name};
       final teacherMap = {for (var t in (results[1] as List<UserModel>)) t.id: t};
 
-      // 5. Build Insights
-      final List<ClassActivityInsight> insights = [];
-
-      for (var activity in fullyFilteredActivities) {
-        final program = studyProgramMap[activity.studyProgramId]!;
-
-        final scheduleMap = activity.classSchedules?[classroomId];
-        final dueDateTimestamp = scheduleMap?['endTime'] ?? Timestamp.now();
-        final dueDate = dueDateTimestamp.toDate();
-        final dueDateTime = DateTime(dueDate.year, dueDate.month, dueDate.day);
-
-        ActivityDueStatus status;
-        if (dueDateTime.isAtSameMomentAs(today)) {
-          status = ActivityDueStatus.dueToday;
-        } else if (dueDateTime.difference(today).inDays <= 3 && dueDateTime.isAfter(today)) {
-          status = ActivityDueStatus.nearDue;
-        } else if (dueDateTime.isBefore(today)) {
-          status = ActivityDueStatus.passed;
-        } else {
-          status = ActivityDueStatus.upcoming;
-        }
-
-        final subjectName = subjectMap[program.subjectId] ?? 'Unknown Subject';
-        final teacherUser = teacherMap[program.userId];
-        final teacherName = teacherUser?.name ?? 'Unknown Teacher';
-        final teacherAvatar = teacherUser?.image;
-        final programName = program.name;
-
-        if (userRole == 'student') {
-          final isSubmitted = await _checkStudentSubmission(activity, currentUserId);
-          insights.add(
-            ClassActivityInsight(
-              activity: activity,
-              dueDate: dueDate,
-              dueStatus: status,
-              subjectName: subjectName,
-              teacherName: teacherName,
-              teacherAvatarUrl: teacherAvatar,
-              programName: programName,
-              // Added IDs
-              studyProgramId: program.id,
-              teacherId: program.userId,
-              isSubmitted: isSubmitted,
-              studentStatus: isSubmitted ? 'Submitted' : 'Pending',
-            ),
-          );
-        } else {
-          final submittedCount = await _fetchSubmissionCount(activity.type, activity.id, classroomId);
-          insights.add(
-            ClassActivityInsight(
-              activity: activity,
-              dueDate: dueDate,
-              dueStatus: status,
-              subjectName: subjectName,
-              teacherName: teacherName,
-              teacherAvatarUrl: teacherAvatar,
-              programName: programName,
-              // Added IDs
-              studyProgramId: program.id,
-              teacherId: program.userId,
-              submittedCount: submittedCount,
-              totalStudents: _totalStudentsInClass ?? 0,
-            ),
-          );
+      // Pre-fetch student count
+      if (userRole == 'teacher' || userRole == 'admin') {
+        if (_totalStudentsInClass == null) {
+          final students = await UserService.getStudentByClass(classroomId);
+          _totalStudentsInClass = students.length;
         }
       }
 
-      insights.sort((a, b) => a.dueDate.compareTo(b.dueDate));
-      activeActivities.value = insights;
+      // Update Cache
+      for (var item in finalList) {
+        final teacherUser = teacherMap[item.teacherId];
+
+        // Update Name/Avatar
+        final currentDetails = detailsCache[item.activity.id]!;
+        detailsCache[item.activity.id] = currentDetails.copyWith(
+          subjectName: subjectMap[item.subjectId] ?? 'Unknown Subject',
+          teacherName: teacherUser?.name ?? 'Unknown Teacher',
+          teacherAvatarUrl: teacherUser?.image,
+        );
+
+        // Load Stats
+        _loadStatsForItem(item.activity, currentUserId, userRole);
+      }
     } catch (e) {
       debugPrint("Error fetching class activities: $e");
-    } finally {
-      isLoading.value = false;
+      isInitialLoading.value = false;
+    }
+  }
+
+  Future<void> _loadStatsForItem(Activity activity, String userId, String userRole) async {
+    bool isSubmitted = false;
+    int submittedCount = 0;
+
+    if (userRole == 'student') {
+      isSubmitted = await _checkStudentSubmission(activity, userId);
+    } else {
+      submittedCount = await _fetchSubmissionCount(activity.type, activity.id, classroomId);
+    }
+
+    if (detailsCache.containsKey(activity.id)) {
+      final currentDetails = detailsCache[activity.id]!;
+      detailsCache[activity.id] = currentDetails.copyWith(
+        isSubmitted: isSubmitted,
+        submittedCount: submittedCount,
+        totalStudents: _totalStudentsInClass ?? 0,
+      );
     }
   }
 
@@ -296,6 +335,7 @@ class ClassActiveTaskQuizController extends GetxController {
 }
 
 // --- Component Widget ---
+
 class ClassActiveTaskQuizComponent extends StatefulWidget {
   final String classroomId;
   const ClassActiveTaskQuizComponent({super.key, required this.classroomId});
@@ -335,7 +375,7 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
               ),
               IconButton(
                 icon: const Icon(EvaIcons.refreshOutline, size: 18),
-                onPressed: controller.fetchClassActivities,
+                onPressed: controller.fetchData,
                 color: Colors.grey,
               ),
             ],
@@ -343,7 +383,8 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
         ),
 
         Obx(() {
-          if (controller.isLoading.value) {
+          // 1. Initial Loading (Waits for Activities + Programs)
+          if (controller.isInitialLoading.value) {
             return const Center(
               child: Padding(
                 padding: EdgeInsets.all(20.0),
@@ -352,18 +393,19 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
             );
           }
 
-          if (controller.activeActivities.isEmpty) {
+          if (controller.activityList.isEmpty) {
             return _buildEmptyState();
           }
 
+          // 2. Render List
           return SizedBox(
             height: 200,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: controller.activeActivities.length,
+              itemCount: controller.activityList.length,
               separatorBuilder: (c, i) => const SizedBox(width: 16),
               itemBuilder: (context, index) {
-                return _buildActivityCard(controller.activeActivities[index]);
+                return _buildActivityCard(controller.activityList[index]);
               },
             ),
           );
@@ -394,8 +436,8 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
     );
   }
 
-  Widget _buildActivityCard(ClassActivityInsight insight) {
-    final activity = insight.activity;
+  Widget _buildActivityCard(ActivityMainData mainData) {
+    final activity = mainData.activity;
     final isQuiz = activity.type == ActivityType.quiz;
     final userRole = controller.userController.userData.value?.role;
     final isStudent = userRole == 'student';
@@ -406,163 +448,183 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
     final IconData typeIcon = isQuiz ? EvaIcons.questionMarkCircleOutline : EvaIcons.clipboardOutline;
 
     Color statusColor = Colors.grey.shade600;
-    String statusText = 'Due ${DateFormat('MMM dd').format(insight.dueDate)}';
+    String statusText = 'Due ${DateFormat('MMM dd').format(mainData.dueDate)}';
 
-    if (insight.dueStatus == ActivityDueStatus.dueToday) {
+    if (mainData.dueStatus == ActivityDueStatus.dueToday) {
       statusColor = const Color(0xFFFC5C7D);
-      statusText = 'Due Today, ${DateFormat.Hm().format(insight.dueDate)}';
-    } else if (insight.dueStatus == ActivityDueStatus.nearDue) {
+      statusText = 'Due Today, ${DateFormat.Hm().format(mainData.dueDate)}';
+    } else if (mainData.dueStatus == ActivityDueStatus.nearDue) {
       statusColor = const Color(0xFFFF9966);
-    } else if (insight.dueStatus == ActivityDueStatus.passed) {
+    } else if (mainData.dueStatus == ActivityDueStatus.passed) {
       statusColor = Colors.red;
       statusText = 'Overdue';
     }
 
     double cardWidth = ResponsiveBuilder.isMobile(context) ? 280.0 : 320.0;
 
-    return Container(
-      width: cardWidth,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: typeColor.withOpacity(0.08),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-        border: Border.all(color: Colors.grey.withOpacity(0.1)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 1. Header: Icon + Type + Date + Subject Badge
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  gradient: typeGradient,
-                  borderRadius: BorderRadius.circular(12),
+    return InkWell(
+      splashColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+      onTap: () => context.push('${AppUrl.classroom}/${widget.classroomId}/study-program/${activity.studyProgramId}?activity=${activity.id}'),
+      child: Container(
+        width: cardWidth,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: typeColor.withOpacity(0.08),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+          border: Border.all(color: Colors.grey.withOpacity(0.1)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 1. Header: Icon + Type + Date + Subject Badge
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    gradient: typeGradient,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(typeIcon, color: Colors.white, size: 20),
                 ),
-                child: Icon(typeIcon, color: Colors.white, size: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            Activity.activityTypeString(activity.type)?.toUpperCase() ?? 'ACTIVITY',
+                            style: TextStyle(
+                              color: typeColor,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          // ** Subject Badge (Reactive) **
+                          Flexible(
+                            child: Obx(() {
+                              final details = controller.detailsCache[activity.id] ?? ActivitySecondaryDetails();
+                              return Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: typeColor.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  details.subjectName,
+                                  style: TextStyle(fontSize: 9, color: typeColor, fontWeight: FontWeight.bold),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              );
+                            }),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        statusText,
+                        style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 11),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 12),
+
+            // 2. Title
+            Text(
+              activity.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            ),
+
+            const SizedBox(height: 8),
+
+            // 3. Program & Teacher (Partially Reactive)
+            Obx(() {
+              final details = controller.detailsCache[activity.id] ?? ActivitySecondaryDetails();
+              return Row(
+                children: [
+                  ImageWidget(
+                    width: 25,
+                    height: 25,
+                    borderRadius: 25,
+                    imageUrl: details.teacherAvatarUrl,
+                    initialFontSize: 10,
+                    initial: AppHelper.getInitials(details.teacherName),
+                    bgColor: AppHelper.getBgImageColor(mainData.teacherId),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          Activity.activityTypeString(activity.type)?.toUpperCase() ?? 'ACTIVITY',
-                          style: TextStyle(
-                            color: typeColor,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.5,
+                        // Program Name (Available Immediately from MainData)
+                        InkWell(
+                          splashColor: Colors.transparent,
+                          hoverColor: Colors.transparent,
+                          onTap: () => context.push('${AppUrl.classroom}/${widget.classroomId}/study-program/${activity.studyProgramId}'),
+                          child: Text(
+                            mainData.programName,
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodyMedium?.color),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        // ** Subject Badge **
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: typeColor.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              insight.subjectName,
-                              style: TextStyle(fontSize: 9, color: typeColor, fontWeight: FontWeight.bold),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
+                        // Teacher Name (Reactive)
+                        Text(
+                          details.teacherName,
+                          style: TextStyle(fontSize: 10, color: Colors.grey.shade500),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      statusText,
-                      style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 11),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+                  ),
+                ],
+              );
+            }),
 
-          const SizedBox(height: 12),
+            const Spacer(),
 
-          // 2. Title
-          Text(
-            activity.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              fontSize: 15,
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
-          // 3. Program & Teacher Details (with Avatar)
-          Row(
-            children: [
-              // Avatar
-              ImageWidget(
-                imageUrl: insight.teacherAvatarUrl,
-                height: 28,
-                width: 28,
-                borderRadius: 28,
-                bgColor: AppHelper.getBgImageColor(insight.teacherId),
-                initial: AppHelper.getInitials(insight.teacherName),
-                initialFontSize: 8,
-              ),
-
-              const SizedBox(width: 8),
-
-              // Info
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      insight.programName,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodyMedium?.color),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      insight.teacherName,
-                      style: TextStyle(fontSize: 10, color: Colors.grey.shade500),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          const Spacer(),
-
-          // 4. Footer: Status/Stats
-          if (isStudent) _buildStudentStatus(context, insight) else _buildTeacherStatsWithGradient(context, insight),
-        ],
+            // 4. Footer: Status/Stats (Reactive)
+            Obx(() {
+              final details = controller.detailsCache[activity.id] ?? ActivitySecondaryDetails();
+              if (isStudent) {
+                return _buildStudentStatus(context, details.isSubmitted);
+              } else {
+                return _buildTeacherStatsWithGradient(context, details.progress, details.submittedCount, details.totalStudents);
+              }
+            }),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildStudentStatus(BuildContext context, ClassActivityInsight insight) {
-    final isSubmitted = insight.isSubmitted;
+  Widget _buildStudentStatus(BuildContext context, bool isSubmitted) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -602,10 +664,7 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
     );
   }
 
-  Widget _buildTeacherStatsWithGradient(BuildContext context, ClassActivityInsight insight) {
-    final progress = insight.progress; // 0.0 to 1.0
-
-    // Threshold Logic (from Teacher Dashboard)
+  Widget _buildTeacherStatsWithGradient(BuildContext context, double progress, int submitted, int total) {
     LinearGradient progressGradient;
 
     if (progress < 0.3) {
@@ -623,18 +682,18 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              "Progress",
+              AppHelper.translate('submission').toTitleCase(),
               style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
             ),
             RichText(
               text: TextSpan(
                 children: [
                   TextSpan(
-                    text: "${insight.submittedCount}",
+                    text: "$submitted",
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   TextSpan(
-                    text: "/${insight.totalStudents}",
+                    text: "/$total",
                     style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
                   ),
                 ],

@@ -97,6 +97,7 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
                   height: 80,
                   viewportFraction: 1.0,
                   autoPlay: true,
+                  scrollPhysics: NeverScrollableScrollPhysics(),
                   autoPlayInterval: const Duration(seconds: 6),
                   autoPlayAnimationDuration: const Duration(milliseconds: 800),
                   autoPlayCurve: Curves.fastOutSlowIn,

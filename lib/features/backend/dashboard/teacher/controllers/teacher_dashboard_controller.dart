@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/curriculum/study_program.dart';
 import 'package:skulhub/models/schedule/teacher_schedule_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
@@ -11,7 +12,6 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/models/activity/activity.dart';
-// Import the attendance model
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 
 enum ScheduleStatus { passed, inProgress, upcoming }
@@ -25,7 +25,7 @@ class TeacherScheduleSlotData {
   final TimeRange timeRange;
   final ScheduleStatus status;
   final int slotNumber;
-  final bool isAttendanceTaken; // New field
+  final bool isAttendanceTaken;
 
   TeacherScheduleSlotData({
     required this.id,
@@ -38,30 +38,46 @@ class TeacherScheduleSlotData {
   });
 }
 
+// MODIFIED: Properties are now Reactive (Rx) to support lazy loading updates
 class TeacherActivityInsight {
   final String id;
+  final String activityId; // Added for lookups
   final String title;
   final ActivityType type;
+  final String classroomId; // Added for lookups
   final String classroomName;
-  final String subjectName;
+  final String studyProgramId; // Added for lookups
   final DateTime dueDate;
   final ActivityDueStatus status;
-  final int submittedCount;
-  final int totalStudents;
+
+  // Lazy Loaded Fields
+  final RxString subjectName;
+  final RxString studyProgramName;
+  final RxInt submittedCount;
+  final RxInt totalStudents;
 
   TeacherActivityInsight({
     required this.id,
+    required this.activityId,
     required this.title,
     required this.type,
+    required this.classroomId,
     required this.classroomName,
-    required this.subjectName,
+    required this.studyProgramId,
     required this.dueDate,
     required this.status,
-    required this.submittedCount,
-    required this.totalStudents,
-  });
+    String? initialSubject,
+    String? initialProgram,
+    int? initialSubmitted,
+    int? initialTotal,
+  }) : subjectName = (initialSubject ?? 'Loading...').obs,
+       studyProgramName = (initialProgram ?? '...').obs,
+       submittedCount = (initialSubmitted ?? -1).obs, // -1 represents loading state
+       totalStudents = (initialTotal ?? -1).obs;
 
-  double get progress => totalStudents > 0 ? submittedCount / totalStudents : 0.0;
+  // Computed progress based on reactive values
+  double get progress => totalStudents.value > 0 ? submittedCount.value / totalStudents.value : 0.0;
+  bool get isCountsLoaded => totalStudents.value != -1 && submittedCount.value != -1;
 }
 
 class TeacherDashboardController extends GetxController {
@@ -84,9 +100,8 @@ class TeacherDashboardController extends GetxController {
 
   // Caches
   final Map<String, String> _classroomNameMap = {};
-  final Map<String, int> _classStudentCountMap = {};
+  final Map<String, int> _classStudentCountMap = {}; // Cache for student counts
   final Map<String, String> _subjectNameMap = {};
-  final Map<String, List<String>> _classToSubjectIdsMap = {};
 
   // Summary Stats
   final totalClassesSelectedDay = 0.obs;
@@ -125,10 +140,11 @@ class TeacherDashboardController extends GetxController {
     try {
       await _fetchTeacherStatsAndCaches(runningYear, teacherId);
 
-      await Future.wait([
-        _fetchScheduleAndSlots(runningYear, teacherId),
-        _fetchActiveQuizzesAndTasks(runningYear, teacherId),
-      ]);
+      // Fetch schedule (Blocking/Standard)
+      await _fetchScheduleAndSlots(runningYear, teacherId);
+
+      // Fetch Activities (Non-blocking lazy load)
+      await _fetchActiveQuizzesAndTasks(runningYear, teacherId);
     } catch (e) {
       debugPrint("Error loading teacher dashboard: $e");
     } finally {
@@ -136,10 +152,10 @@ class TeacherDashboardController extends GetxController {
     }
   }
 
+  // ... [ _fetchTeacherStatsAndCaches REMAINS SAME ] ...
   Future<void> _fetchTeacherStatsAndCaches(String runningYear, String teacherId) async {
     _classroomNameMap.clear();
     _subjectNameMap.clear();
-    _classToSubjectIdsMap.clear();
 
     final assignmentSnapshot = await dbRefs.teachingAssignmentRef.where('teacher_id', isEqualTo: teacherId).where('running_year', isEqualTo: runningYear).get();
 
@@ -152,41 +168,39 @@ class TeacherDashboardController extends GetxController {
       final classroomId = data['classroom_id'] as String?;
 
       if (subjectId != null) uniqueSubjectIds.add(subjectId);
-      if (classroomId != null) {
-        uniqueClassroomIds.add(classroomId);
-        _classToSubjectIdsMap.update(classroomId, (list) {
-          if (subjectId != null && !list.contains(subjectId)) list.add(subjectId);
-          return list;
-        }, ifAbsent: () => subjectId != null ? [subjectId] : []);
-      }
+      if (classroomId != null) uniqueClassroomIds.add(classroomId);
     }
 
-    final subjects = await FirebaseService.getItemsByListId<SubjectModel>(
-      collectionRef: dbRefs.subjectRef,
-      listIds: uniqueSubjectIds.toList(),
-      fromFirestore: SubjectModel.fromFirestore,
-    );
-
+    // Only fetch basic classroom names and initial subject names here
+    // Heavy lifting for student counts and dynamic subjects happens later
     final classrooms = await FirebaseService.getItemsByListId<ClassroomModel>(
       collectionRef: dbRefs.classroomRef,
       listIds: uniqueClassroomIds.toList(),
       fromFirestore: ClassroomModel.fromFirestore,
     );
 
-    for (var s in subjects) {
-      _subjectNameMap[s.id ?? 'xxx'] = s.name ?? '';
-    }
     for (var c in classrooms) {
       _classroomNameMap[c.id ?? 'xxx'] = c.name ?? '';
+    }
+
+    // Note: We also fetch subjects here for the stats cards,
+    // but the specific activity subjects will be lazy loaded if not found here.
+    final subjects = await FirebaseService.getItemsByListId<SubjectModel>(
+      collectionRef: dbRefs.subjectRef,
+      listIds: uniqueSubjectIds.toList(),
+      fromFirestore: SubjectModel.fromFirestore,
+    );
+    for (var s in subjects) {
+      _subjectNameMap[s.id ?? 'xxx'] = s.name ?? '';
     }
 
     totalSubjects.value = uniqueSubjectIds.length;
     totalClassrooms.value = uniqueClassroomIds.length;
   }
 
+  // ... [ _fetchScheduleAndSlots REMAINS SAME ] ...
   Future<void> _fetchScheduleAndSlots(String runningYear, String teacherId) async {
     scheduleSlots.clear();
-
     // 1. Setup Time Configs
     if (_dayConfigs.isEmpty) {
       final days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -197,7 +211,6 @@ class TeacherDashboardController extends GetxController {
           _dayConfigs.value = (data['dayConfigs'] as List<dynamic>).map((json) => DayConfig.fromJson(json)).toList();
         }
       }
-
       if (_dayConfigs.isEmpty) {
         _dayConfigs.value = days.map((day) => DayConfig(day: day)).toList();
       }
@@ -206,7 +219,6 @@ class TeacherDashboardController extends GetxController {
       }
     }
 
-    // 2. Fetch Schedule Slots
     final snapshot = await dbRefs.scheduleRef.doc(runningYear).collection('timeslot').where('day', isEqualTo: _selectedDayName).where('teacherId', isEqualTo: teacherId).get();
 
     final rawSlots = snapshot.docs
@@ -224,10 +236,7 @@ class TeacherDashboardController extends GetxController {
       return;
     }
 
-    // 3. Fetch Attendance Data for this day to check what is completed
     final attendanceSet = await _fetchAttendanceSet(teacherId);
-
-    // 4. Process Slots
     final now = DateTime.now();
     final isToday = selectedDate.value.year == now.year && selectedDate.value.month == now.month && selectedDate.value.day == now.day;
     final isPastDate = selectedDate.value.isBefore(DateTime(now.year, now.month, now.day));
@@ -235,8 +244,8 @@ class TeacherDashboardController extends GetxController {
     for (var slot in rawSlots) {
       final slotNum = slot.slotNumber ?? 0;
       final timeRange = _getTimeRangeForSlot(slotNum, _selectedDayName);
-
       ScheduleStatus status;
+
       if (isPastDate) {
         status = ScheduleStatus.passed;
       } else if (!isToday && !isPastDate) {
@@ -256,9 +265,6 @@ class TeacherDashboardController extends GetxController {
         }
       }
 
-      // Check if attendance is taken for this specific slot
-      final isAttendanceTaken = attendanceSet.contains(slotNum);
-
       scheduleSlots.add(
         TeacherScheduleSlotData(
           id: '${slot.day}_${slot.slotNumber}',
@@ -267,35 +273,27 @@ class TeacherDashboardController extends GetxController {
           timeRange: timeRange,
           status: status,
           slotNumber: slotNum,
-          isAttendanceTaken: isAttendanceTaken,
+          isAttendanceTaken: attendanceSet.contains(slotNum),
         ),
       );
     }
-
     scheduleSlots.sort((a, b) {
       double aVal = a.timeRange.startTime.hour * 60.0 + a.timeRange.startTime.minute;
       double bVal = b.timeRange.startTime.hour * 60.0 + b.timeRange.startTime.minute;
       return aVal.compareTo(bVal);
     });
-
     totalClassesSelectedDay.value = scheduleSlots.length;
     pendingClassesSelectedDay.value = scheduleSlots.where((s) => s.status != ScheduleStatus.passed).length;
   }
 
-  // Fetch set of slot numbers where attendance was taken for the selected date
+  // ... [ _fetchAttendanceSet REMAINS SAME ] ...
   Future<Set<int>> _fetchAttendanceSet(String teacherId) async {
     try {
       final dateStart = DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day);
       final dateEnd = dateStart.add(const Duration(days: 1));
-
-      // Assuming 'subject_attendance' collection is available.
-      // If dbRefs.subjectAttendanceRef is not defined in your snippets, use raw collection:
       final CollectionReference attendanceRef = dbRefs.subjectAttendanceRef;
-
       final snapshot = await attendanceRef.where('teacher_id', isEqualTo: teacherId).where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(dateStart)).where('date_time', isLessThan: Timestamp.fromDate(dateEnd)).get();
-
       final Set<int> completedSlots = {};
-
       for (var doc in snapshot.docs) {
         final data = SubjectAttendanceModel.fromFirestore(doc);
         if (data.slotNumbers != null) {
@@ -304,117 +302,173 @@ class TeacherDashboardController extends GetxController {
       }
       return completedSlots;
     } catch (e) {
-      debugPrint("Error fetching attendance: $e");
       return {};
     }
   }
 
+  // MODIFIED: Fetch basic Activity data immediately, then trigger lazy load for details
   Future<void> _fetchActiveQuizzesAndTasks(String runningYear, String teacherId) async {
-    activeActivities.clear();
-    final assignedClassIds = _classroomNameMap.keys.toList();
-    if (assignedClassIds.isEmpty) return;
+    try {
+      activeActivities.clear();
+      final assignedClassIds = _classroomNameMap.keys.toList();
+      if (assignedClassIds.isEmpty) return;
 
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final threeDaysFromNow = today.add(const Duration(days: 3));
-    final sevenDaysFromNow = today.add(const Duration(days: 7));
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final threeDaysFromNow = today.add(const Duration(days: 3));
+      final sevenDaysFromNow = today.add(const Duration(days: 7));
+      final List<ActivityType> targetTypes = [ActivityType.quiz, ActivityType.task];
 
-    final List<ActivityType> targetTypes = [ActivityType.quiz, ActivityType.task];
+      // 1. Fetch Activities (Fastest part)
+      final snapshot = await dbRefs.activityRef.where('type', whereIn: targetTypes.map((t) => Activity.activityTypeString(t)).toList()).where('userId', isEqualTo: teacherId).get();
 
-    final snapshot = await dbRefs.activityRef.where('type', whereIn: targetTypes.map((t) => Activity.activityTypeString(t)).toList()).get();
+      final List<Activity> activities = snapshot.docs.map((doc) => Activity.fromFirebase(doc)).toList();
 
-    final List<Activity> activities = snapshot.docs.map((doc) => Activity.fromFirebase(doc)).toList();
+      // 2. Build Initial Objects (Without heavy details)
+      for (var activity in activities) {
+        if (activity.assignedClassIds == null || activity.classSchedules == null) continue;
 
-    Set<String> requiredClassIds = {};
-    for (var activity in activities) {
-      if (activity.assignedClassIds != null) {
-        requiredClassIds.addAll(activity.assignedClassIds!.where((id) => assignedClassIds.contains(id)));
-      }
-    }
+        final relevantClassIds = activity.assignedClassIds!.where((classId) => assignedClassIds.contains(classId));
 
-    for (var classId in requiredClassIds) {
-      if (!_classStudentCountMap.containsKey(classId)) {
-        try {
-          final students = await UserService.getStudentByClass(classId);
-          _classStudentCountMap[classId] = students.length;
-        } catch (e) {
-          debugPrint("Error fetching students for class $classId: $e");
-          _classStudentCountMap[classId] = 0;
+        for (var classId in relevantClassIds) {
+          final scheduleMap = activity.classSchedules![classId];
+          if (scheduleMap == null) continue;
+
+          final dueDateTimestamp = scheduleMap['endTime'];
+          if (dueDateTimestamp is! Timestamp) continue;
+
+          final dueDate = dueDateTimestamp.toDate();
+          final dueDateTime = DateTime(dueDate.year, dueDate.month, dueDate.day);
+
+          if (dueDateTime.isBefore(today)) continue;
+          if (dueDateTime.isAfter(sevenDaysFromNow)) continue;
+
+          ActivityDueStatus status;
+          if (dueDateTime.isAtSameMomentAs(today)) {
+            status = ActivityDueStatus.dueToday;
+          } else if (dueDateTime.isBefore(threeDaysFromNow)) {
+            status = ActivityDueStatus.nearDue;
+          } else {
+            status = ActivityDueStatus.upcoming;
+          }
+
+          // Add to list IMMEDIATELY with loading states (-1) and placeholders
+          activeActivities.add(
+            TeacherActivityInsight(
+              id: '${activity.id}_$classId',
+              activityId: activity.id,
+              title: activity.title,
+              type: activity.type,
+              classroomId: classId,
+              classroomName: _classroomNameMap[classId] ?? 'Unknown Class',
+              studyProgramId: activity.studyProgramId,
+              dueDate: dueDate,
+              status: status,
+              initialSubject: _subjectNameMap[activity.studyProgramId], // Might be null initially
+              initialProgram: '...', // Placeholder
+              initialSubmitted: -1, // Loading
+              initialTotal: -1, // Loading
+            ),
+          );
         }
       }
+
+      activeActivities.sort((a, b) => a.dueDate.compareTo(b.dueDate));
+
+      // 3. Trigger Lazy Loading in Background (Do not await this if you want UI to render now)
+      _lazyLoadActivityDetails();
+    } catch (e) {
+      debugPrint("Error in _fetchActiveQuizzesAndTasks: $e");
     }
-
-    for (var activity in activities) {
-      if (activity.assignedClassIds == null || activity.classSchedules == null) continue;
-
-      final relevantClassIds = activity.assignedClassIds!.where((classId) => assignedClassIds.contains(classId));
-
-      for (var classId in relevantClassIds) {
-        final scheduleMap = activity.classSchedules![classId];
-        if (scheduleMap == null) continue;
-
-        final dueDateTimestamp = scheduleMap['endTime'];
-        if (dueDateTimestamp is! Timestamp) continue;
-
-        final dueDate = dueDateTimestamp.toDate();
-        final dueDateTime = DateTime(dueDate.year, dueDate.month, dueDate.day);
-
-        if (dueDateTime.isBefore(today)) continue;
-        if (dueDateTime.isAfter(sevenDaysFromNow)) continue;
-
-        ActivityDueStatus status;
-        if (dueDateTime.isAtSameMomentAs(today)) {
-          status = ActivityDueStatus.dueToday;
-        } else if (dueDateTime.isBefore(threeDaysFromNow)) {
-          status = ActivityDueStatus.nearDue;
-        } else {
-          status = ActivityDueStatus.upcoming;
-        }
-
-        String subjectName = 'N/A';
-        final subjectIdsInClass = _classToSubjectIdsMap[classId];
-        if (subjectIdsInClass != null && subjectIdsInClass.isNotEmpty) {
-          subjectName = _subjectNameMap[subjectIdsInClass.first] ?? 'N/A';
-        }
-
-        final totalStudents = _classStudentCountMap[classId] ?? 0;
-        final submittedCount = await _fetchSubmissionCount(activity.type, activity.id, classId);
-
-        activeActivities.add(
-          TeacherActivityInsight(
-            id: '${activity.id}_$classId',
-            title: activity.title,
-            type: activity.type,
-            classroomName: _classroomNameMap[classId] ?? 'Unknown Class',
-            subjectName: subjectName,
-            dueDate: dueDate,
-            status: status,
-            submittedCount: submittedCount,
-            totalStudents: totalStudents,
-          ),
-        );
-      }
-    }
-
-    activeActivities.sort((a, b) => a.dueDate.compareTo(b.dueDate));
   }
 
+  // NEW: Background method to fetch heavy data
+  Future<void> _lazyLoadActivityDetails() async {
+    // A. Batch Fetch Study Programs & Subjects
+    final Set<String> studyProgramIds = activeActivities.map((a) => a.studyProgramId).toSet();
+    final Map<String, StudyProgram> studyProgramMap = {};
+
+    if (studyProgramIds.isNotEmpty) {
+      final studyPrograms = await FirebaseService.getItemsByListId<StudyProgram>(
+        collectionRef: dbRefs.studyProgramRef,
+        listIds: studyProgramIds.toList(),
+        fromFirestore: StudyProgram.fromFirestore,
+      );
+
+      final Set<String> subjectIdsToFetch = {};
+
+      for (var sp in studyPrograms) {
+        studyProgramMap[sp.id] = sp;
+        if (!_subjectNameMap.containsKey(sp.subjectId)) {
+          subjectIdsToFetch.add(sp.subjectId);
+        }
+      }
+
+      // Fetch missing subjects
+      if (subjectIdsToFetch.isNotEmpty) {
+        final subjects = await FirebaseService.getItemsByListId<SubjectModel>(
+          collectionRef: dbRefs.subjectRef,
+          listIds: subjectIdsToFetch.toList(),
+          fromFirestore: SubjectModel.fromFirestore,
+        );
+        for (var s in subjects) {
+          _subjectNameMap[s.id!] = s.name ?? 'Unknown Subject';
+        }
+      }
+    }
+
+    // Update Names First (Fast UI feedback)
+    for (var insight in activeActivities) {
+      final sp = studyProgramMap[insight.studyProgramId];
+      if (sp != null) {
+        insight.studyProgramName.value = sp.name ?? 'Unknown Program';
+        insight.subjectName.value = _subjectNameMap[sp.subjectId] ?? 'Unknown Subject';
+      }
+    }
+
+    // B. Fetch Student & Submission Counts (Heavier)
+    // We can do this safely in parallel groupings or just loop through
+    for (var insight in activeActivities) {
+      // 1. Get/Cache Student Count
+      int totalStudents = 0;
+      if (_classStudentCountMap.containsKey(insight.classroomId)) {
+        totalStudents = _classStudentCountMap[insight.classroomId]!;
+      } else {
+        try {
+          final students = await UserService.getStudentByClass(insight.classroomId);
+          totalStudents = students.length;
+          _classStudentCountMap[insight.classroomId] = totalStudents;
+        } catch (e) {
+          debugPrint("Lazy Load Error (Student Count): $e");
+        }
+      }
+
+      // 2. Get Submission Count
+      int submittedCount = 0;
+      try {
+        submittedCount = await _fetchSubmissionCount(insight.type, insight.activityId, insight.classroomId);
+      } catch (e) {
+        debugPrint("Lazy Load Error (Submissions): $e");
+      }
+
+      // 3. Update Observable properties to trigger UI refresh for this specific card
+      insight.totalStudents.value = totalStudents;
+      insight.submittedCount.value = submittedCount;
+    }
+  }
+
+  // ... [ _fetchSubmissionCount REMAINS SAME ] ...
   Future<int> _fetchSubmissionCount(ActivityType type, String activityId, String classroomId) async {
     try {
       if (type == ActivityType.quiz) {
         final snapshot = await dbRefs.quizResultRef.where('activityId', isEqualTo: activityId).where('classroomId', isEqualTo: classroomId).get();
-
         final uniqueUserIds = snapshot.docs.map((doc) => (doc.data() as Map<String, dynamic>)['userId'] as String?).where((uid) => uid != null && uid.isNotEmpty).toSet();
-
         return uniqueUserIds.length;
       } else if (type == ActivityType.task) {
         final snapshot = await dbRefs.taskSubmissionsRef.where('activityId', isEqualTo: activityId).where('classroomId', isEqualTo: classroomId).get();
-
         final uniqueStudentIds = <String>{};
-
         for (var doc in snapshot.docs) {
           final data = doc.data() as Map<String, dynamic>;
-
           final studentIds = data['studentIds'];
           if (studentIds is List && studentIds.isNotEmpty) {
             uniqueStudentIds.addAll(List<String>.from(studentIds));
@@ -433,6 +487,7 @@ class TeacherDashboardController extends GetxController {
     return 0;
   }
 
+  // ... [ _getTimeRangeForSlot REMAINS SAME ] ...
   TimeRange _getTimeRangeForSlot(int slotNum, String day) {
     final dayConfig = _dayConfigs.firstWhereOrNull((config) => config.day == day && config.isActive);
     if (dayConfig != null) {

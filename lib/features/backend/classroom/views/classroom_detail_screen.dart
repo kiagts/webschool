@@ -54,19 +54,17 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
     children: [
       Expanded(
         child: ListView(
-          cacheExtent: 10000,
+          cacheExtent: 100000,
           padding: const EdgeInsets.all(kSpacing * 2),
           children: [
             buildHeader(false),
             const SizedBox(height: kSpacing * 2),
             ClassActiveTaskQuizComponent(
               classroomId: widget.classroom.id ?? '',
-              key: ValueKey(widget.classroom.id),
             ),
             const SizedBox(height: kSpacing * 2),
             ClassTodaySlots(
               classroomId: widget.classroom.id ?? '',
-              key: ValueKey(widget.classroom.id),
             ),
             const SizedBox(height: kSpacing * 2),
             ClassStudyProgram(classroomId: widget.classroom.id ?? ''),

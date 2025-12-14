@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/Get.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'admin/views/admin_dashboard_screen.dart';
+import 'student/views/student_dashboard_screen.dart';
 import 'teacher/views/teacher_dashboard_screen.dart';
 
 class DashboardWrapper extends StatelessWidget {
@@ -17,8 +18,8 @@ class DashboardWrapper extends StatelessWidget {
           return const AdminDashboardScreen();
         case 'teacher':
           return TeacherDashboardScreen();
-        // case UserRole.student:
-        //   return StudentDashboardScreen(studentId: userId);
+        case 'student':
+          return StudentDashboardScreen();
         // case UserRole.parent:
         //   return ParentDashboardScreen(parentId: userId);
         default:

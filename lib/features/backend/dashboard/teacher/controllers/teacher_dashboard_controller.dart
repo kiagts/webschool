@@ -93,6 +93,7 @@ class TeacherDashboardController extends GetxController {
 
   // State
   final isLoading = true.obs;
+  final updatingDate = false.obs;
   final selectedDate = DateTime.now().obs;
   final RxList<TeacherScheduleSlotData> scheduleSlots = <TeacherScheduleSlotData>[].obs;
   final RxList<TeacherActivityInsight> activeActivities = <TeacherActivityInsight>[].obs;
@@ -117,13 +118,29 @@ class TeacherDashboardController extends GetxController {
     fetchDashboardData();
   }
 
-  void updateSelectedDate(DateTime date) {
+  void updateSelectedDate(DateTime date) async {
+    updatingDate.value = true;
     final newDateOnly = DateTime(date.year, date.month, date.day);
     final currentSelectedDateOnly = DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day);
 
     if (newDateOnly != currentSelectedDateOnly) {
       selectedDate.value = date;
-      fetchDashboardData();
+
+      try {
+        final runningYear = institutionSettingController?.schoolSetting.value?.runningYear ?? '2025-2026';
+        final teacherId = userController.userData.value?.id;
+        if (teacherId == null) {
+          updatingDate.value = false;
+          return;
+        }
+        await _fetchTeacherStatsAndCaches(runningYear, teacherId);
+        // Fetch schedule (Blocking/Standard)
+        await _fetchScheduleAndSlots(runningYear, teacherId);
+      } catch (e) {
+        debugPrint("Error updating Slots: $e");
+      } finally {
+        updatingDate.value = false;
+      }
     }
   }
 

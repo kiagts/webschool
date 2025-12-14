@@ -207,8 +207,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           // Scrollable Content
           Expanded(
             child: Obx(() {
-              if (controller.isLoading.value && controller.scheduleSlots.isEmpty) {
-                return const Center(child: CircularProgressIndicator());
+              if ((controller.isLoading.value && controller.scheduleSlots.isEmpty) || controller.updatingDate.value) {
+                return const LoadingAnimationWidget();
               }
               if (controller.scheduleSlots.isEmpty) {
                 return Center(

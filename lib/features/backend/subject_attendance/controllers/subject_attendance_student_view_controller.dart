@@ -14,6 +14,7 @@ class SubjectAttendanceStudentViewController extends GetxController {
   final TickerProvider provider;
   final ClassroomModel classroom;
   SubjectAttendanceStudentViewController({required this.provider, required this.classroom});
+
   final dbRefs = Get.find<FirestoreReferences>();
   UserModel? get user => Get.find<UserController>().userData.value;
 
@@ -22,13 +23,18 @@ class SubjectAttendanceStudentViewController extends GetxController {
   final listSubject = RxList<SubjectModel>([]);
   final isLoading = RxBool(false);
   final firstLoading = RxBool(true);
-  final gettingStudent = RxBool(false);
+
   final startDate = Rxn<DateTime>();
   final endDate = Rxn<DateTime>();
+
   final currentPage = RxInt(1);
-  final pageSize = RxInt(50); // Set to 1 as per your test case
+  final pageSize = RxInt(50);
   final totalPages = RxInt(1);
   TabController? tabController;
+
+  // Calendar State
+  final isCalendarView = RxBool(false);
+  final focusedMonth = Rx<DateTime>(DateTime.now());
 
   @override
   void onInit() {
@@ -47,10 +53,28 @@ class SubjectAttendanceStudentViewController extends GetxController {
     refreshData();
   }
 
+  void changeMonth(int offset) {
+    final current = focusedMonth.value;
+    // Safely calculate new month
+    focusedMonth.value = DateTime(current.year, current.month + offset, 1);
+  }
+
+  // 🔹 Manual helper to avoid 'DateUtils' import conflicts
+  int getDaysInMonth(int year, int month) {
+    // DateTime(year, month + 1, 0) gives the last day of the current month
+    return DateTime(year, month + 1, 0).day;
+  }
+
+  List<SubjectAttendanceModel> getAttendanceForDate(DateTime date) {
+    return listData.where((element) {
+      if (element.dateTime == null) return false;
+      return element.dateTime!.toDate().year == date.year && element.dateTime!.toDate().month == date.month && element.dateTime!.toDate().day == date.day;
+    }).toList();
+  }
+
   Future<void> fetchAllSubjects() async {
     try {
       listSubject.value = await AcademyService.getSubjectTAByClass(classId: classroom.id!);
-      debugPrint('Fetched ${listSubject.length} subjects');
     } catch (e) {
       debugPrint('Error fetching subjects: $e');
       listSubject.clear();
@@ -63,14 +87,9 @@ class SubjectAttendanceStudentViewController extends GetxController {
   }
 
   Future<void> getAttendance({int? page}) async {
-    if (isLoading.value) {
-      debugPrint('getAttendance skipped: already loading');
-      return;
-    }
+    if (isLoading.value) return;
     isLoading.value = true;
-    if (page == null) {
-      firstLoading.value = true;
-    }
+    if (page == null) firstLoading.value = true;
 
     try {
       if (user?.id == null) {
@@ -81,40 +100,29 @@ class SubjectAttendanceStudentViewController extends GetxController {
 
       Query query = dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroom.id).where('list_student_id', arrayContains: user!.id);
 
-      // Apply subject filter
       if (selectedSubject.value != null) {
         query = query.where('subject_id', isEqualTo: selectedSubject.value?.id);
-        debugPrint('Applying subject filter: ${selectedSubject.value?.id}');
       }
 
-      // Apply date range filter
       if (startDate.value != null && endDate.value != null) {
         final startTimestamp = Timestamp.fromDate(startDate.value!);
         final endTimestamp = Timestamp.fromDate(endDate.value!.add(const Duration(days: 1)));
         query = query.where('date_time', isGreaterThanOrEqualTo: startTimestamp).where('date_time', isLessThan: endTimestamp);
-        debugPrint('Applying date range filter: $startTimestamp to $endTimestamp');
       }
 
-      // Order by date_time
       query = query.orderBy('date_time', descending: true);
 
-      // Get total count for pagination
       QuerySnapshot countSnapshot = await query.get();
       int totalRecords = countSnapshot.docs.length;
       totalPages.value = (totalRecords / pageSize.value).ceil();
       if (totalPages.value < 1) totalPages.value = 1;
 
-      debugPrint('Pagination: page=${page ?? currentPage.value}, totalRecords=$totalRecords, totalPages=${totalPages.value}, pageSize=${pageSize.value}');
-
-      // Apply pagination
       int pageToFetch = page ?? currentPage.value;
       if (pageToFetch > 1) {
         final lastDoc = await _getLastDocument(pageToFetch);
         if (lastDoc != null) {
           query = query.startAfterDocument(lastDoc);
-          debugPrint('Using startAfterDocument for page $pageToFetch');
         } else {
-          debugPrint('No last document found for page ${pageToFetch - 1}, no records available for page $pageToFetch');
           listData.clear();
           currentPage.value = pageToFetch;
           return;
@@ -130,21 +138,15 @@ class SubjectAttendanceStudentViewController extends GetxController {
           SubjectAttendanceModel data = SubjectAttendanceModel.fromFirestore(document);
           if (data.attendanceData?.containsKey(user!.id) ?? false) {
             tmpList.add(data);
-          } else {
-            debugPrint('Skipping document ${document.id}: no attendance data for user ${user!.id}');
           }
         } catch (e) {
-          debugPrint('Error parsing document ${document.id}: $e');
+          debugPrint('Error parsing document: $e');
         }
       }
 
-      debugPrint('Fetched ${tmpList.length} records for page $pageToFetch');
-
-      // Update data and page
       listData.assignAll(tmpList);
       currentPage.value = pageToFetch;
 
-      // Update TabController if needed
       if (listData.isNotEmpty && (tabController == null || tabController!.length != listData.length)) {
         tabController?.dispose();
         tabController = TabController(length: listData.length, vsync: provider);
@@ -160,14 +162,10 @@ class SubjectAttendanceStudentViewController extends GetxController {
   }
 
   Future<DocumentSnapshot?> _getLastDocument(int page) async {
-    // Calculate the number of documents to skip to get the last document of the previous page
     int docsToSkip = (page - 1) * pageSize.value;
-    if (docsToSkip < 0) {
-      debugPrint('Invalid skip count for page $page: $docsToSkip');
-      return null;
-    }
+    if (docsToSkip < 0) return null;
 
-    Query query = dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroom.id).where('list_student_id', arrayContains: user?.id ?? fiEqualSafety).orderBy('date_time', descending: true);
+    Query query = dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroom.id).where('list_student_id', arrayContains: user?.id ?? '').orderBy('date_time', descending: true);
 
     if (selectedSubject.value != null) {
       query = query.where('subject_id', isEqualTo: selectedSubject.value?.id);
@@ -179,13 +177,8 @@ class SubjectAttendanceStudentViewController extends GetxController {
       query = query.where('date_time', isGreaterThanOrEqualTo: startTimestamp).where('date_time', isLessThan: endTimestamp);
     }
 
-    // Fetch up to the last document needed
     query = query.limit(docsToSkip);
-
     QuerySnapshot snapshot = await query.get();
-    debugPrint('Last document query for page $page skipped $docsToSkip docs, returned ${snapshot.docs.length} docs');
-
-    // Return the last document if available
     return snapshot.docs.isNotEmpty ? snapshot.docs.last : null;
   }
 
@@ -213,7 +206,6 @@ class SubjectAttendanceStudentViewController extends GetxController {
         }
       }
     }
-
     return summary;
   }
 

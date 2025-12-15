@@ -63,17 +63,18 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 children: [
                   _buildSummaryGrid(crossAxisCount: 2),
                   const SizedBox(height: kSpacing),
-                  // Mobile: Stack Performance Chart then Activity List
+                  SizedBox(height: 230, child: _buildActiveActivitiesSection()),
+                  const SizedBox(height: kSpacing),
+                  AnnouncementTilePage(),
+                  const SizedBox(height: kSpacing),
+                  SizedBox(height: 400, child: _buildTimelineSection()),
+                  const SizedBox(height: kSpacing),
                   AspectRatio(aspectRatio: 1.3, child: _buildPerformanceChart()),
-                  // const SizedBox(height: kSpacing),
-                  // _buildActiveActivitiesSection(),
-                  // const SizedBox(height: kSpacing),
-                  // _buildTimelineSection(),
-                  // const SizedBox(height: kSpacing),
-                  // AnnouncementTilePage(),
-                  // const SizedBox(height: kSpacing),
-                  // _buildCalendarSection(),
-                  // const SafeArea(top: false, child: SizedBox.shrink()),
+                  const SizedBox(height: kSpacing),
+                  AspectRatio(aspectRatio: 4 / 3, child: _buildAttendanceSection()),
+                  const SizedBox(height: kSpacing),
+                  _buildCalendarSection(),
+                  const SafeArea(top: false, child: SizedBox.shrink()),
                 ],
               ),
             ),
@@ -121,7 +122,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(flex: 4, child: _buildTimelineSection()),
+                    Expanded(flex: 4, child: SizedBox(height: 530, child: _buildTimelineSection())),
                     const SizedBox(width: kSpacing * 2),
                     Expanded(flex: 3, child: _buildCalendarSection()),
                   ],
@@ -589,7 +590,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   // --- Timeline Section ---
   Widget _buildTimelineSection() {
     return Container(
-      height: 550,
       padding: const EdgeInsets.all(kSpacing),
       decoration: _cardDecoration(context),
       child: Column(
@@ -815,17 +815,17 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                                     fontSize: 16,
                                   ),
                                 ),
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    Icon(EvaIcons.mapOutline, size: 14, color: Colors.grey.shade500),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      slot.classroomName,
-                                      style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-                                    ),
-                                  ],
-                                ),
+                                // const SizedBox(height: 4),
+                                // Row(
+                                //   children: [
+                                //     Icon(EvaIcons.mapOutline, size: 14, color: Colors.grey.shade500),
+                                //     const SizedBox(width: 4),
+                                //     Text(
+                                //       slot.classroomName,
+                                //       style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                                //     ),
+                                //   ],
+                                // ),
                                 const SizedBox(height: 12),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

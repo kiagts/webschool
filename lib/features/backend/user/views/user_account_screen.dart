@@ -1,23 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
-import 'package:easy_separator/easy_separator.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
-import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
-import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/imaget_picker_sheet.dart';
-import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
-
 import '../controllers/user_account_controller.dart';
 
 class UserAccountScreen extends StatefulWidget {
@@ -38,247 +30,553 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
 
   @override
   void dispose() {
-    super.dispose();
     Get.delete<UserAccountController>();
+    super.dispose();
+  }
+
+  String? _validateRequired(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return AppHelper.translate('required');
+    }
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    // Brand Colors from AppTheme
+    final primaryColor = theme.primaryColor;
+    final scaffoldBg = theme.scaffoldBackgroundColor;
+    final surfaceColor = isDark ? const Color(0xFF262837) : Colors.white;
+    final headerTextColor = isDark ? Colors.white : Colors.black87;
+
     return Obx(
-      () => Scaffold(
-        appBar: AppBar(
-          leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Remix.arrow_left_s_line)),
-          title: Text(
-            AppHelper.translate('user_account').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-        ),
-        body: FormBuilder(
-          key: userFormController.formKey,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
-            child: EasySeparatedColumn(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              separatorBuilder: (context, index) => const SizedBox(height: 20),
-              children: [
-                _buildImageField(),
-                FormBuilderTextField(
-                  name: 'name',
-                  controller: userFormController.nameController,
-                  decoration: AppDecoration.customInputDecoration(
-                    context,
-                    labelText: '${AppHelper.translate('name').toTitleCase()}*',
-                    hintText: AppHelper.translate('name').toTitleCase(),
-                    prefixIcon: const Icon(Remix.user_line, color: Colors.grey),
-                  ),
-                  style: AppDecoration.inputTextStyle(context),
-                  validator: FormBuilderValidators.compose([
-                    FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                  ]),
+      () => Stack(
+        children: [
+          Scaffold(
+            backgroundColor: scaffoldBg,
+            appBar: AppBar(
+              backgroundColor: scaffoldBg,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              leading: IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: Icon(Remix.arrow_left_s_line, size: 28, color: headerTextColor),
+              ),
+              title: Text(
+                AppHelper.translate('edit_profile').toTitleCase(),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: headerTextColor,
                 ),
-                _gender(),
-                _birthdateField(),
-                FormBuilderTextField(
-                  name: 'email',
-                  enabled: false,
-                  controller: userFormController.emailController,
-                  decoration: AppDecoration.customInputDecoration(
-                    context,
-                    labelText: '${AppHelper.translate('email').toTitleCase()}*',
-                    hintText: AppHelper.translate('email').toTitleCase(),
-                    prefixIcon: const Icon(Remix.mail_line, color: Colors.grey),
-                  ),
-                  style: AppDecoration.inputTextStyle(context),
-                  validator: FormBuilderValidators.compose([
-                    FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                    FormBuilderValidators.email(errorText: AppHelper.translate('enter_valid_email_address').toSentenceCase()),
-                  ]),
-                ),
-                FormBuilderTextField(
-                  name: 'phone',
-                  controller: userFormController.phoneController,
-                  decoration: AppDecoration.customInputDecoration(
-                    context,
-                    hintText: AppHelper.translate('phone').toTitleCase(),
-                    prefixIcon: const Icon(Remix.phone_line, color: Colors.grey),
-                  ),
-                  style: AppDecoration.inputTextStyle(context),
-                ),
-                FormBuilderTextField(
-                  name: 'address',
-                  controller: userFormController.addressController,
-                  decoration: AppDecoration.customInputDecoration(
-                    context,
-                    hintText: AppHelper.translate('address').toTitleCase(),
-                    prefixIcon: const Icon(Remix.map_pin_2_line, color: Colors.grey),
-                  ),
-                  style: AppDecoration.inputTextStyle(context),
-                ),
-                FormBuilderTextField(
-                  name: 'description',
-                  controller: userFormController.descriptionController,
-                  decoration: AppDecoration.customInputDecoration(
-                    context,
-                    hintText: AppHelper.translate('description').toTitleCase(),
-                  ),
-                  style: AppDecoration.inputTextStyle(context),
-                  maxLines: 5,
-                ),
-                Text(
-                  '* ${AppHelper.translate('is_required')}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold, fontStyle: FontStyle.italic),
-                ),
-                DynamicButton(
-                  onTap: () => userFormController.save(context: context),
-                  builder: (isHovered) => Text(
-                    AppHelper.translate('save').toTitleCase(),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+              ),
+              centerTitle: false,
+            ),
+            body: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: Form(
+                  key: userFormController.formKey,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        // Profile Header Card
+                        Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: surfaceColor,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
+                                blurRadius: 20,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              _buildAvatarSection(context),
+                              const SizedBox(width: 24),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    // Use Obx or controller values to update header immediately on rebuild
+                                    Text(
+                                      userFormController.nameController.text.isEmpty ? "User Name" : userFormController.nameController.text,
+                                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: headerTextColor),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      userFormController.emailController.text,
+                                      style: TextStyle(
+                                        color: isDark ? Colors.grey[400] : Colors.grey[600],
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 24),
+
+                        // Form Fields Card
+                        Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: surfaceColor,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
+                                blurRadius: 20,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildSectionTitle(context, "Personal Information"),
+                              const SizedBox(height: 24),
+
+                              LayoutBuilder(
+                                builder: (context, constraints) {
+                                  bool isWide = constraints.maxWidth > 600;
+                                  return Column(
+                                    children: [
+                                      Flex(
+                                        direction: isWide ? Axis.horizontal : Axis.vertical,
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            flex: isWide ? 1 : 0,
+                                            child: _buildModernTextField(
+                                              context,
+                                              controller: userFormController.nameController,
+                                              label: AppHelper.translate('name'),
+                                              hint: "John Doe",
+                                              validator: _validateRequired,
+                                              prefixIcon: Remix.user_line,
+                                            ),
+                                          ),
+                                          SizedBox(width: isWide ? 20 : 0, height: isWide ? 0 : 20),
+                                          Expanded(
+                                            flex: isWide ? 1 : 0,
+                                            child: _buildModernTextField(
+                                              context,
+                                              controller: userFormController.phoneController,
+                                              label: AppHelper.translate('phone'),
+                                              prefixIcon: Remix.phone_line,
+                                              keyboardType: TextInputType.phone,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 20),
+
+                                      Flex(
+                                        direction: isWide ? Axis.horizontal : Axis.vertical,
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            flex: isWide ? 1 : 0,
+                                            child: _buildGenderSelector(context),
+                                          ),
+                                          SizedBox(width: isWide ? 20 : 0, height: isWide ? 0 : 20),
+                                          Expanded(
+                                            flex: isWide ? 1 : 0,
+                                            child: _buildDateSelector(context),
+                                          ),
+                                        ],
+                                      ),
+
+                                      const SizedBox(height: 20),
+
+                                      _buildModernTextField(
+                                        context,
+                                        controller: userFormController.emailController,
+                                        label: AppHelper.translate('email'),
+                                        readOnly: true,
+                                        prefixIcon: Remix.mail_line,
+                                      ),
+                                      const SizedBox(height: 20),
+                                      _buildModernTextField(
+                                        context,
+                                        controller: userFormController.addressController,
+                                        label: AppHelper.translate('address'),
+                                        prefixIcon: Remix.map_pin_line,
+                                      ),
+                                      const SizedBox(height: 20),
+                                      _buildModernTextField(
+                                        context,
+                                        controller: userFormController.descriptionController,
+                                        label: AppHelper.translate('bio'),
+                                        maxLines: 4,
+                                      ),
+                                    ],
+                                  );
+                                },
+                              ),
+
+                              const SizedBox(height: 30),
+
+                              DynamicButton(
+                                isLoading: userFormController.isLoading.value,
+                                onTap: () => userFormController.save(context: context),
+                                builder: (isHovered) => Text(
+                                  AppHelper.translate('save_changes').toTitleCase(),
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.white),
+                                ),
+                                backgroundColor: primaryColor,
+                                hoverColor: primaryColor.withOpacity(0.9),
+                                padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  backgroundColor: Theme.of(context).primaryColor,
-                  hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                  padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                  borderRadius: BorderRadius.circular(5),
                 ),
-              ],
+              ),
             ),
+          ),
+
+          // --- Loading Overlay ---
+          if (userFormController.isLoading.value) _buildLoadingOverlay(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLoadingOverlay(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      backgroundColor: Colors.black.withOpacity(0.5), // Dim background,
+      body: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 32),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF262837) : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 20, offset: Offset(0, 10))],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(color: Theme.of(context).primaryColor),
+              const SizedBox(height: 16),
+              Text(
+                "Saving...",
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildImageField() => Center(
-    child: ImageFieldWidget(
-      onTap: () => AppModal.show(
-        context: context,
-        builder: (ctx) => ImagePickerSheet(
-          cameraTap: () async {
-            Navigator.pop(ctx);
-            var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
-            if (getImage == null) return;
-            userFormController.fileImage.value = getImage;
-          },
-          galleryTap: () async {
-            Navigator.pop(ctx);
-            var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
-            if (getImage == null) return;
-            userFormController.fileImage.value = getImage;
-          },
+  // --- Widgets (Same as before) ---
+
+  Widget _buildSectionTitle(BuildContext context, String title) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Text(
+      title,
+      style: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.bold,
+        color: isDark ? Colors.white : Colors.black87,
+      ),
+    );
+  }
+
+  Widget _buildAvatarSection(BuildContext context) {
+    return Stack(
+      children: [
+        ImageFieldWidget(
+          onTap: _showImagePicker,
+          imageUrl: userFormController.imageUrl.value,
+          fileImage: userFormController.fileImage.value,
+          width: 80,
+          height: 80,
+          borderRadius: 80,
         ),
-        alignment: Alignment.bottomCenter,
-      ),
-      imageUrl: userFormController.imageUrl.value,
-      fileImage: userFormController.fileImage.value,
-      width: 100,
-      height: 100,
-      borderRadius: 100,
-    ),
-  );
-
-  Widget _gender() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        AppHelper.translate('gender').toTitleCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
-      ),
-      Row(
-        children: <Widget>[
-          FormBuilderRadioGroup<String>(
-            name: 'gender',
-            initialValue: userFormController.gender.value,
-            onChanged: (value) => userFormController.gender.value = value,
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              contentPadding: EdgeInsets.zero,
+        Positioned(
+          bottom: 0,
+          right: 0,
+          child: GestureDetector(
+            onTap: _showImagePicker,
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: Theme.of(context).primaryColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2),
+              ),
+              child: const Icon(Remix.camera_line, color: Colors.white, size: 16),
             ),
-            options: [
-              FormBuilderFieldOption(
-                value: 'male',
-                child: Text(
-                  AppHelper.translate('male').toTitleCase(),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
-                ),
-              ),
-              FormBuilderFieldOption(
-                value: 'female',
-                child: Text(
-                  AppHelper.translate('female').toTitleCase(),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
-                ),
-              ),
-            ],
-            orientation: OptionsOrientation.horizontal,
           ),
-        ],
-      ),
-    ],
-  );
+        ),
+      ],
+    );
+  }
 
-  Widget buildChoice({required String label, Function(bool value)? onSelect, required bool selected}) => ChoiceChip(
-    label: Text(
-      label,
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        fontSize: 13,
-        color: selected ? Colors.white : Colors.grey,
-      ),
-    ),
-    checkmarkColor: Colors.white,
-    selected: selected,
-    selectedColor: Theme.of(context).primaryColor,
-    onSelected: onSelect,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide.none),
-    backgroundColor: Colors.blueGrey.shade100,
-    side: BorderSide.none,
-    disabledColor: Colors.blueGrey.shade100,
-  );
-
-  Widget _birthdateField() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        AppHelper.translate('birthdate').toTitleCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
-      ),
-      const SizedBox(height: 5),
-      GestureDetector(
-        onTap: () async {
-          var showDate = await showDatePicker(
-            context: context,
-            initialDate: userFormController.birthdate.value?.toDate() ?? DateTime.now(),
-            firstDate: DateTime(1800),
-            lastDate: DateTime.now(),
-          );
-          if (showDate == null) return;
-          userFormController.birthdate.value = Timestamp.fromDate(showDate);
+  void _showImagePicker() {
+    AppModal.show(
+      context: context,
+      builder: (ctx) => ImagePickerSheet(
+        cameraTap: () async {
+          Navigator.pop(ctx);
+          var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
+          if (getImage != null) userFormController.fileImage.value = getImage;
         },
-        child: Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 15),
-          decoration: BoxDecoration(color: Colors.blueGrey.shade50, borderRadius: BorderRadius.circular(10)),
-          child: Row(
-            children: [
-              const Icon(Remix.calendar_line, color: Colors.grey),
-              const SizedBox(width: 15),
-              if (userFormController.birthdate.value == null) ...[
-                Text(
-                  AppHelper.translate('select_birthdate').toSentenceCase(),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.grey),
+        galleryTap: () async {
+          Navigator.pop(ctx);
+          var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
+          if (getImage != null) userFormController.fileImage.value = getImage;
+        },
+      ),
+      alignment: Alignment.bottomCenter,
+    );
+  }
+
+  Widget _buildModernTextField(
+    BuildContext context, {
+    required TextEditingController controller,
+    required String label,
+    String? hint,
+    IconData? prefixIcon,
+    bool readOnly = false,
+    int maxLines = 1,
+    TextInputType? keyboardType,
+    String? Function(String?)? validator,
+  }) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    final fillColor = isDark ? const Color(0xFF1A1C28) : const Color(0xFFF5F7FA);
+    final borderColor = isDark ? const Color(0xFF35384B) : Colors.transparent;
+    final textColor = isDark ? Colors.white : Colors.black87;
+    final hintColor = isDark ? Colors.grey.shade500 : Colors.grey[400];
+    final labelColor = isDark ? Colors.grey.shade400 : Colors.grey[600];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label.toTitleCase(),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: labelColor,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: controller,
+          readOnly: readOnly,
+          maxLines: maxLines,
+          keyboardType: keyboardType,
+          validator: validator,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+            color: readOnly ? (isDark ? Colors.grey : Colors.grey[600]) : textColor,
+          ),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: TextStyle(color: hintColor, fontSize: 14),
+            filled: true,
+            fillColor: fillColor,
+            prefixIcon: prefixIcon != null ? Icon(prefixIcon, color: readOnly ? Colors.grey : labelColor, size: 20) : null,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: borderColor),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: theme.primaryColor, width: 1.5),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Colors.redAccent, width: 1),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Colors.redAccent, width: 1),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGenderSelector(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final fillColor = isDark ? const Color(0xFF1A1C28) : const Color(0xFFF5F7FA);
+    final borderColor = isDark ? const Color(0xFF35384B) : Colors.transparent;
+    final textColor = isDark ? Colors.white : Colors.black87;
+    final labelColor = isDark ? Colors.grey.shade400 : Colors.grey[600];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppHelper.translate('gender').toTitleCase(),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: labelColor),
+        ),
+        const SizedBox(height: 8),
+        GestureDetector(
+          onTap: () => _showGenderBottomSheet(context),
+          child: Container(
+            height: 50,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: fillColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Obx(
+                  () => Text(
+                    userFormController.gender.value == null ? AppHelper.translate('select') : AppHelper.translate(userFormController.gender.value!).toTitleCase(),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: userFormController.gender.value == null ? (isDark ? Colors.grey.shade500 : Colors.grey[400]) : textColor,
+                    ),
+                  ),
                 ),
-              ] else ...[
-                Text(
-                  AppHelper.dateFormat(timestamp: userFormController.birthdate.value, format: 'dd/MM/YYYY'),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                Icon(Remix.arrow_down_s_line, size: 18, color: labelColor),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showGenderBottomSheet(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? const Color(0xFF262837) : Colors.white;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: bgColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)),
+            ),
+            const SizedBox(height: 20),
+            _buildBottomSheetOption("Male", "male", ctx),
+            _buildBottomSheetOption("Female", "female", ctx),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomSheetOption(String label, String value, BuildContext ctx) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return ListTile(
+      title: Text(
+        AppHelper.translate(label).toTitleCase(),
+        style: TextStyle(fontWeight: FontWeight.w600, color: isDark ? Colors.white : Colors.black87),
+      ),
+      onTap: () {
+        userFormController.gender.value = value;
+        Navigator.pop(ctx);
+      },
+      trailing: userFormController.gender.value == value ? Icon(Remix.check_line, color: Theme.of(context).primaryColor) : null,
+    );
+  }
+
+  Widget _buildDateSelector(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final fillColor = isDark ? const Color(0xFF1A1C28) : const Color(0xFFF5F7FA);
+    final borderColor = isDark ? const Color(0xFF35384B) : Colors.transparent;
+    final textColor = isDark ? Colors.white : Colors.black87;
+    final labelColor = isDark ? Colors.grey.shade400 : Colors.grey[600];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppHelper.translate('birthdate').toTitleCase(),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: labelColor),
+        ),
+        const SizedBox(height: 8),
+        GestureDetector(
+          onTap: () async {
+            DateTime? picked = await showDatePicker(
+              context: context,
+              initialDate: userFormController.birthdate.value?.toDate() ?? DateTime(2000),
+              firstDate: DateTime(1900),
+              lastDate: DateTime.now(),
+              builder: (context, child) {
+                return Theme(
+                  data: Theme.of(context).copyWith(
+                    colorScheme: isDark ? ColorScheme.dark(primary: Theme.of(context).primaryColor, surface: const Color(0xFF262837)) : ColorScheme.light(primary: Theme.of(context).primaryColor),
+                  ),
+                  child: child!,
+                );
+              },
+            );
+            if (picked != null) {
+              userFormController.birthdate.value = Timestamp.fromDate(picked);
+            }
+          },
+          child: Container(
+            height: 50,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: fillColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor),
+            ),
+            child: Row(
+              children: [
+                Icon(Remix.calendar_line, size: 18, color: labelColor),
+                const SizedBox(width: 10),
+                Obx(
+                  () => Text(
+                    userFormController.birthdate.value == null ? 'DD/MM/YYYY' : AppHelper.dateFormat(timestamp: userFormController.birthdate.value, format: 'dd/MM/yyyy'),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: userFormController.birthdate.value == null ? (isDark ? Colors.grey.shade500 : Colors.grey[400]) : textColor,
+                    ),
+                  ),
                 ),
               ],
-            ],
+            ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }

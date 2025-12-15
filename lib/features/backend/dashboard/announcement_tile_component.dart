@@ -41,8 +41,7 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
       }
 
       return Container(
-        height: 100, // Slightly taller for better spacing
-        margin: const EdgeInsets.symmetric(vertical: 8),
+        height: 100,
         padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
         decoration: BoxDecoration(
           // Modern Gradient Background

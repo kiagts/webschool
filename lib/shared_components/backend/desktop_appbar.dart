@@ -11,6 +11,7 @@ import 'package:skulhub/controller/theme_controller.dart';
 import 'package:skulhub/controller/global_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/notification_screen.dart';
+import 'package:skulhub/features/backend/user/views/user_account_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -48,7 +49,7 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
             );
           }),
 
-          // --- MODIFIED NOTIFICATION MENU ---
+          // --- NOTIFICATION MENU ---
           MenuAnchor(
             alignmentOffset: const Offset(-120, 10),
             style: MenuStyle(
@@ -72,7 +73,7 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Modern Header
+                      // Header
                       Padding(
                         padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
                         child: Row(
@@ -105,7 +106,7 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
                       ),
                       Divider(height: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
 
-                      // Notification List
+                      // List
                       if (latestNotifications.isEmpty)
                         Padding(
                           padding: const EdgeInsets.all(40.0),
@@ -144,7 +145,6 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  // Icon Bubble
                                   Container(
                                     padding: const EdgeInsets.all(8),
                                     decoration: BoxDecoration(
@@ -158,7 +158,6 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
                                     ),
                                   ),
                                   const SizedBox(width: 14),
-                                  // Text Content
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -191,7 +190,7 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
                           );
                         }),
 
-                      // Footer Button
+                      // Footer
                       if (latestNotifications.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.all(8.0),
@@ -238,92 +237,117 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
             },
           ),
 
-          // --- END MODIFICATION ---
+          // --- MODIFIED USER MENU ---
           Padding(
             padding: const EdgeInsets.all(10.0),
             child: MenuAnchor(
+              alignmentOffset: const Offset(-80, 10),
               style: MenuStyle(
+                padding: WidgetStateProperty.all(EdgeInsets.zero),
+                backgroundColor: WidgetStateProperty.all(Theme.of(context).cardColor),
+                elevation: WidgetStateProperty.all(5),
                 shape: WidgetStateProperty.all(
                   RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                 ),
               ),
               menuChildren: [
-                Container(
-                  padding: const EdgeInsets.all(8.0),
-                  width: 240,
-                  child: Obx(() {
-                    final user = userController.userData.value;
-                    return Row(
-                      children: [
-                        ImageWidget(
-                          width: 40,
-                          height: 40,
-                          borderRadius: 40,
-                          imageUrl: user?.image,
-                          initial: AppHelper.getInitials(user?.name),
-                          bgColor: AppHelper.getBgImageColor(user?.id),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                SizedBox(
+                  width: 280,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // --- 1. USER INFO HEADER ---
+                      Obx(() {
+                        final user = userController.userData.value;
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 20, 20, 15),
+                          child: Row(
                             children: [
-                              Text(
-                                user?.name ?? "Guest",
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 13),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                              ImageWidget(
+                                width: 48,
+                                height: 48,
+                                borderRadius: 48,
+                                imageUrl: user?.image,
+                                initial: AppHelper.getInitials(user?.name),
+                                bgColor: AppHelper.getBgImageColor(user?.id),
                               ),
-                              Text(
-                                user?.email ?? "-",
-                                style: Theme.of(context).textTheme.bodySmall,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      user?.name ?? "Guest",
+                                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      user?.email ?? "-",
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                      ],
-                    );
-                  }),
-                ),
-                Divider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.2)),
-                MenuItemButton(
-                  onPressed: () => showModalBottomSheet(
-                    context: context,
-                    builder: (context) => const LanguageBottomSheet(),
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(width: 40, child: Text(Language.languageList().firstWhere((element) => Locale(element.languageCode) == context.locale).flag, style: const TextStyle(fontSize: 18))),
+                        );
+                      }),
 
-                      Text(Language.languageList().firstWhere((element) => Locale(element.languageCode) == context.locale).name, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
-                    ],
-                  ),
-                ),
-                MenuItemButton(
-                  onPressed: () {
-                    AppDialog.show(
-                      context: AppRoutes.rootNavigatorKey.currentContext!,
-                      title: "Confirm Logout",
-                      content: "Are you sure you want to logout?",
-                      cancelText: "Cancel",
-                      confirmText: "Logout",
-                      onConfirm: () => userController.logOut(),
-                    );
-                  },
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 40,
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Icon(EvaIcons.logOut, size: 18),
+                      Divider(height: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+
+                      // --- 2. MENU ITEMS ---
+
+                      // My Profile Button
+                      _buildMenuItem(
+                        context,
+                        icon: EvaIcons.personOutline,
+                        text: AppHelper.translate('my_profile').toTitleCase(),
+                        onTap: () => AppRoutes.pushGlobalScreen(child: UserAccountScreen()),
+                      ),
+
+                      // Language Button
+                      _buildMenuItem(
+                        context,
+                        iconWidget: Text(
+                          Language.languageList().firstWhere((element) => Locale(element.languageCode) == context.locale).flag,
+                          style: const TextStyle(fontSize: 18),
+                        ),
+                        text: Language.languageList().firstWhere((element) => Locale(element.languageCode) == context.locale).name,
+                        onTap: () => showModalBottomSheet(
+                          context: context,
+                          builder: (context) => const LanguageBottomSheet(),
                         ),
                       ),
-                      Text(AppHelper.translate('log_out').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
+
+                      // Logout Button
+                      _buildMenuItem(
+                        context,
+                        icon: EvaIcons.logOutOutline,
+                        text: AppHelper.translate('log_out').toTitleCase(),
+                        hasBorder: false, // Last item
+                        onTap: () {
+                          AppDialog.show(
+                            context: AppRoutes.rootNavigatorKey.currentContext!,
+                            title: "Confirm Logout",
+                            content: "Are you sure you want to logout?",
+                            cancelText: "Cancel",
+                            confirmText: "Logout",
+                            onConfirm: () => userController.logOut(),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 8),
                     ],
                   ),
                 ),
@@ -349,6 +373,45 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // Helper widget to mimic notification item style
+  Widget _buildMenuItem(BuildContext context, {IconData? icon, Widget? iconWidget, required String text, required VoidCallback onTap, bool hasBorder = true}) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: BoxDecoration(
+          border: hasBorder ? Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1))) : null,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: Theme.of(context).primaryColor.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: iconWidget ?? Icon(icon, size: 18, color: Theme.of(context).primaryColor),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                text,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+            Icon(Icons.chevron_right, size: 16, color: Theme.of(context).disabledColor.withOpacity(0.5)),
+          ],
+        ),
       ),
     );
   }

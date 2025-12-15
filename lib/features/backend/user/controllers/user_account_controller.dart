@@ -14,9 +14,14 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class UserAccountController extends GetxController {
   InstitutionSettingController setting = Get.find();
-  UserModel? userData = Get.find<UserController>().userData.value;
+  // Ensure we get the reactive variable correctly
+  final userController = Get.find<UserController>();
+
+  UserModel? get userData => userController.userData.value;
+
   final dbRefs = Get.find<FirestoreReferences>();
   GlobalKey<FormState> formKey = GlobalKey<FormState>();
+
   TextEditingController nameController = TextEditingController();
   TextEditingController emailController = TextEditingController();
   TextEditingController descriptionController = TextEditingController();
@@ -45,57 +50,70 @@ class UserAccountController extends GetxController {
       birthdate.value = userData!.birthdate;
       emailController.text = userData!.email ?? '';
       gender.value = userData!.gender;
-      addressController.text = userData!.address ?? '';
     }
-  }
-
-  void clearData() {
-    nameController.text = '';
-    descriptionController.text = '';
-    addressController.text = '';
-    phoneController.text = '';
-    imageUrl.value = '';
-    birthdate.value = null;
-    gender.value = null;
-    addressController.text = '';
   }
 
   void save({required BuildContext context}) async {
     if (isLoading.value || userData == null) return;
+
     if (!formKey.currentState!.validate()) {
       if (context.mounted) {
         AppSnackbar.error(context, AppHelper.translate('fill_required_field'));
       }
       return;
     }
-    isLoading.value = true;
-    DocumentReference ref = dbRefs.userRef.doc(userData?.id);
 
-    if (fileImage.value != null) {
-      await uploadImage();
+    try {
+      isLoading.value = true;
+      DocumentReference ref = dbRefs.userRef.doc(userData?.id);
+
+      // Upload image if selected
+      if (fileImage.value != null) {
+        await uploadImage();
+      }
+
+      // Create updated model
+      UserModel dataUser = userData!.copyWith(
+        name: nameController.text,
+        gender: gender.value,
+        birthdate: birthdate.value,
+        searchIndex: AppHelper.searchIndexGenerator(nameController.text.trim()),
+        description: descriptionController.text,
+        image: imageUrl.value,
+        phone: phoneController.text.trim(),
+        address: addressController.text,
+      );
+
+      // 1. Update Firestore
+      await ref.set(dataUser.toMap(), SetOptions(merge: true));
+
+      // 2. Immediate Local Update (Reflects in app immediately)
+      userController.userData.value = dataUser;
+      userController.userData.refresh();
+
+      // 3. Show Success Snackbar
+      if (context.mounted) {
+        AppSnackbar.success(context, "Profile updated successfully");
+      }
+
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.error(context, "Error updating profile: $e");
+      }
+    } finally {
+      isLoading.value = false;
     }
-
-    UserModel dataUser = userData!.copyWith(
-      name: nameController.text,
-      gender: gender.value,
-      birthdate: birthdate.value,
-      searchIndex: AppHelper.searchIndexGenerator(nameController.text.trim()),
-      description: descriptionController.text,
-      image: imageUrl.value,
-      phone: phoneController.text.trim(),
-      address: addressController.text,
-    );
-
-    await ref.set(dataUser.toMap(), SetOptions(merge: true));
-
-    isLoading.value = false;
   }
 
   Future<void> uploadImage() async {
     String fileName = DateTime.now().millisecondsSinceEpoch.toString();
     String extension = '.jpg';
     String uploadPath = 'user/$fileName$extension';
-    TaskSnapshot? uploadTasks = await StorageService.uploadFile(file: fileImage.value!, path: uploadPath, contentType: 'image/jpeg');
+    TaskSnapshot? uploadTasks = await StorageService.uploadFile(
+        file: fileImage.value!,
+        path: uploadPath,
+        contentType: 'image/jpeg'
+    );
     if (uploadTasks != null) {
       imageUrl.value = await uploadTasks.ref.getDownloadURL();
     }

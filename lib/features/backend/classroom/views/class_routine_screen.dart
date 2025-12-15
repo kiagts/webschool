@@ -1,9 +1,11 @@
+import 'dart:math';
+import 'dart:ui'; // Required for ImageFilter
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -15,15 +17,18 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
+// Ensure this points to your actual AppTheme file
 import '../../../../models/schedule/teacher_schedule_model.dart';
+
+// --- MODELS ---
 
 class ClassRoutineEntry {
   final String day;
-  final int? slotNumber; // Null for breaks
-  final TimeRange? timeRange; // Null for breaks
-  final String? subjectName; // Null for breaks
-  final String? teacherName; // Null for breaks
-  final BreakConfig? breakConfig; // Non-null for breaks
+  final int? slotNumber;
+  final TimeRange? timeRange;
+  final String? subjectName;
+  final String? teacherName;
+  final BreakConfig? breakConfig;
 
   ClassRoutineEntry({
     required this.day,
@@ -37,7 +42,8 @@ class ClassRoutineEntry {
   bool get isBreak => breakConfig != null;
 }
 
-// ClassRoutineController
+// --- CONTROLLER ---
+
 class ClassRoutineController extends GetxController {
   final String? classroomId;
 
@@ -46,14 +52,41 @@ class ClassRoutineController extends GetxController {
   final UserController userController = Get.find<UserController>();
   final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
   final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
+
   final RxList<ClassRoutineEntry> routine = <ClassRoutineEntry>[].obs;
   final RxBool isLoading = true.obs;
   final RxList<DayConfig> dayConfigs = <DayConfig>[].obs;
   final RxMap<String, SubjectModel> subjects = <String, SubjectModel>{}.obs;
   final RxMap<String, UserModel> teachers = <String, UserModel>{}.obs;
-  final RxMap<String, Color> subjectColors = <String, Color>{}.obs;
+  final RxMap<String, LinearGradient> subjectGradients = <String, LinearGradient>{}.obs;
+
   String? runningYear;
   final List<String> days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+  // --- EXTENDED GRADIENT PALETTE (20+ Varieties) ---
+  final List<LinearGradient> _gradientPalette = [
+    const LinearGradient(colors: [Color(0xFF6A82FB), Color(0xFFFC5C7D)]), // Primary
+    const LinearGradient(colors: [Color(0xFF11998e), Color(0xFF38ef7d)]), // Green
+    const LinearGradient(colors: [Color(0xFF00B4DB), Color(0xFF0083B0)]), // Blue
+    const LinearGradient(colors: [Color(0xFF8E2DE2), Color(0xFF4A00E0)]), // Purple
+    const LinearGradient(colors: [Color(0xFFFF9966), Color(0xFFFF5E62)]), // Orange-Red
+    const LinearGradient(colors: [Color(0xFF56CCF2), Color(0xFF2F80ED)]), // Sky Blue
+    const LinearGradient(colors: [Color(0xFFF2994A), Color(0xFFF2C94C)]), // Yellow-Orange
+    const LinearGradient(colors: [Color(0xFFEB3349), Color(0xFFF45C43)]), // Red
+    const LinearGradient(colors: [Color(0xFF4CB8C4), Color(0xFF3CD3AD)]), // Teal
+    const LinearGradient(colors: [Color(0xFFDD5E89), Color(0xFFF7BB97)]), // Pink-Skin
+    const LinearGradient(colors: [Color(0xFF1D976C), Color(0xFF93F9B9)]), // Greenish
+    const LinearGradient(colors: [Color(0xFF2bc0e4), Color(0xFFeaecc6)]), // Light Cyan
+    const LinearGradient(colors: [Color(0xFF403B4A), Color(0xFFE7E9BB)]), // Dark-Gold
+    const LinearGradient(colors: [Color(0xFFDA22FF), Color(0xFF9733EE)]), // Violet
+    const LinearGradient(colors: [Color(0xFFFF8008), Color(0xFFFFC837)]), // Sun
+    const LinearGradient(colors: [Color(0xFFcc2b5e), Color(0xFF753a88)]), // Purple-Pink
+    const LinearGradient(colors: [Color(0xFF42275a), Color(0xFF734b6d)]), // Dark Purple
+    const LinearGradient(colors: [Color(0xFF20002c), Color(0xFFcbb4d4)]), // Dark-Light
+    const LinearGradient(colors: [Color(0xFF3494E6), Color(0xFFEC6EAD)]), // Blue-Pink
+    const LinearGradient(colors: [Color(0xFFec008c), Color(0xFFfc6767)]), // Strong Pink
+    const LinearGradient(colors: [Color(0xFF141E30), Color(0xFF243B55)]), // Night
+  ];
 
   @override
   void onReady() {
@@ -62,22 +95,15 @@ class ClassRoutineController extends GetxController {
     fetchClassRoutine();
   }
 
-  Color _generateColor(String subjectId) {
-    if (subjectColors.containsKey(subjectId)) return subjectColors[subjectId]!;
+  LinearGradient _generateGradient(String subjectId) {
+    if (subjectGradients.containsKey(subjectId)) return subjectGradients[subjectId]!;
 
     final hash = subjectId.hashCode;
-    int r = (hash & 0xFF0000) >> 16;
-    int g = (hash & 0x00FF00) >> 8;
-    int b = hash & 0x0000FF;
+    final index = hash.abs() % _gradientPalette.length;
+    final gradient = _gradientPalette[index];
 
-    const double darkenFactor = 0.9;
-    r = (r * darkenFactor).clamp(0, 255).toInt();
-    g = (g * darkenFactor).clamp(0, 255).toInt();
-    b = (b * darkenFactor).clamp(0, 255).toInt();
-
-    final color = Color.fromRGBO(r, g, b, 1.0);
-    subjectColors[subjectId] = color;
-    return color;
+    subjectGradients[subjectId] = gradient;
+    return gradient;
   }
 
   Future<void> fetchClassRoutine() async {
@@ -87,16 +113,15 @@ class ClassRoutineController extends GetxController {
       dayConfigs.clear();
       subjects.clear();
       teachers.clear();
-      subjectColors.clear();
+      subjectGradients.clear();
 
-      // Fetch day configurations
+      // 1. Fetch Day Configs
       DocumentSnapshot settingsDoc = await firestoreRefs.scheduleRef.doc(runningYear).get();
       if (settingsDoc.exists) {
         final data = settingsDoc.data() as Map<String, dynamic>?;
         if (data != null && data.containsKey('dayConfigs')) {
           List<dynamic> configs = data['dayConfigs'];
           final fetchedConfigs = configs.map((json) => DayConfig.fromJson(json)).toList();
-          // Ensure all days are included
           dayConfigs.value = days.map((day) {
             final config = fetchedConfigs.firstWhereOrNull((c) => c.day == day);
             if (config != null) {
@@ -107,41 +132,37 @@ class ClassRoutineController extends GetxController {
             return DayConfig(day: day, isActive: false, slots: 0);
           }).toList();
         } else {
-          debugPrint('No dayConfigs found in Firestore, using defaults');
           dayConfigs.value = days.map((day) => DayConfig(day: day, isActive: false, slots: 0)).toList();
         }
       } else {
-        debugPrint('Schedule settings document does not exist, using defaults');
         dayConfigs.value = days.map((day) => DayConfig(day: day, isActive: false, slots: 0)).toList();
       }
 
-      // Fetch subjects
+      // 2. Fetch Subjects
       QuerySnapshot subjectSnapshot = await firestoreRefs.subjectRef.where('running_year', isEqualTo: runningYear).get();
       subjects.value = {for (var doc in subjectSnapshot.docs) doc.id: SubjectModel.fromFirestore(doc)};
+      // Pre-assign gradients
       for (var subject in subjects.values) {
-        _generateColor(subject.id!);
+        _generateGradient(subject.id!);
       }
 
-      // Fetch teachers
+      // 3. Fetch Teachers
       QuerySnapshot teacherSnapshot = await firestoreRefs.userRef.where('schoolId', isEqualTo: firestoreRefs.schoolId.value).where('role', isEqualTo: 'teacher').get();
       teachers.value = {for (var doc in teacherSnapshot.docs) doc.id: UserModel.fromFirestore(doc)};
 
-      // Fetch timeslots for the specific classroom
+      // 4. Fetch Schedule
       QuerySnapshot scheduleSnapshot = await firestoreRefs.scheduleRef.doc(runningYear).collection('timeslot').where('classroomId', isEqualTo: classroomId).get();
 
-      // Build routine for each active day
+      // 5. Build Routine
       for (var dayConfig in dayConfigs) {
         if (!dayConfig.isActive) continue;
         final day = dayConfig.day;
         final slotsPerDay = dayConfig.slots;
-
-        // List to hold slots and breaks for this day
-        final List<ClassRoutineEntry> dayEntries = [];
-
-        // Initialize slots (default to empty)
         final List<ScheduleSlot?> slots = List.filled(slotsPerDay, null);
 
-        // Populate slots from Firestore data
+        // --- FIXED: Variable defined inside loop ---
+        final List<ClassRoutineEntry> dayEntries = [];
+
         for (var doc in scheduleSnapshot.docs) {
           final data = doc.data() as Map<String, dynamic>;
           final slotDay = data['day'] as String;
@@ -151,7 +172,6 @@ class ClassRoutineController extends GetxController {
           }
         }
 
-        // Add slots to routine
         for (int slotNum = 1; slotNum <= slotsPerDay; slotNum++) {
           final slot = slots[slotNum - 1];
           final timeRange = dayConfig.timeRanges[slotNum - 1];
@@ -171,74 +191,45 @@ class ClassRoutineController extends GetxController {
               timeRange: timeRange,
               subjectName: subjectName,
               teacherName: teacherName,
-              breakConfig: null,
             ),
           );
 
-          // Add break if it exists after this slot
-          final breakConfig = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == slotNum - 1);
+          // Check for break
+          final breakConfig = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == slotNum);
           if (breakConfig != null) {
-            dayEntries.add(
-              ClassRoutineEntry(
-                day: day,
-                slotNumber: null,
-                timeRange: null,
-                subjectName: null,
-                teacherName: null,
-                breakConfig: breakConfig,
-              ),
-            );
+            dayEntries.add(ClassRoutineEntry(day: day, breakConfig: breakConfig));
           }
-        }
-
-        // Add any remaining breaks at the end of the day
-        final remainingBreaks = dayConfig.breaks.where((b) => b.afterSlot == slotsPerDay).toList();
-        for (var breakConfig in remainingBreaks) {
-          dayEntries.add(
-            ClassRoutineEntry(
-              day: day,
-              slotNumber: null,
-              timeRange: null,
-              subjectName: null,
-              teacherName: null,
-              breakConfig: breakConfig,
-            ),
-          );
         }
 
         routine.addAll(dayEntries);
       }
     } catch (e) {
-      debugPrint('Error fetching class routine: $e');
+      debugPrint('Error fetching routine: $e');
     } finally {
       isLoading.value = false;
     }
   }
 
-  Color getColorForEntry(ClassRoutineEntry entry) {
-    if (entry.isBreak) {
-      return entry.breakConfig!.color;
-    }
-    if (entry.subjectName == null || entry.teacherName == null) {
-      return Colors.grey[200]!; // Empty slot color
-    }
+  LinearGradient getGradientForEntry(ClassRoutineEntry entry) {
+    if (entry.isBreak) return const LinearGradient(colors: [Colors.grey, Colors.grey]);
+    if (entry.subjectName == null) return const LinearGradient(colors: [Colors.grey, Colors.grey]);
+
     MapEntry<String, SubjectModel>? subjectEntry;
     try {
-      subjectEntry = subjects.entries.firstWhere(
-        (s) => s.value.name == entry.subjectName,
-      );
+      subjectEntry = subjects.entries.firstWhere((s) => s.value.name == entry.subjectName);
     } catch (e) {
-      subjectEntry = null; // No matching subject found
+      subjectEntry = null;
     }
+
     final subjectId = subjectEntry?.key;
-    return subjectId != null ? _generateColor(subjectId) : Colors.blue[100]!; // Fallback color
+    return subjectId != null ? _generateGradient(subjectId) : AppTheme.primaryGradient;
   }
 }
 
-// ClassRoutineScreen Widget
+// --- SCREEN ---
+
 class ClassRoutineScreen extends StatefulWidget {
   final String classroomId;
-
   const ClassRoutineScreen({super.key, required this.classroomId});
 
   @override
@@ -250,10 +241,16 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
   final ScrollController headerHorizontalController = ScrollController();
   final ScrollController contentHorizontalController = ScrollController();
 
+  // Layout Constants for Uniformity
+  final double _rowHeight = 110.0;
+  final double _breakHeight = 50.0;
+
   @override
   void initState() {
     super.initState();
     controller = Get.put(ClassRoutineController(classroomId: widget.classroomId), tag: widget.classroomId);
+
+    // Scroll Synchronization
     headerHorizontalController.addListener(() {
       if (headerHorizontalController.hasClients && contentHorizontalController.hasClients) {
         if (contentHorizontalController.offset != headerHorizontalController.offset) {
@@ -273,115 +270,195 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
 
   @override
   void dispose() {
-    super.dispose();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      headerHorizontalController.dispose();
-      contentHorizontalController.dispose();
-      Get.delete<ClassRoutineController>(tag: widget.classroomId);
+      if (mounted) {
+        headerHorizontalController.dispose();
+        contentHorizontalController.dispose();
+        Get.delete<ClassRoutineController>(tag: widget.classroomId);
+      }
     });
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: Theme.of(context).cardColor,
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: true,
+        flexibleSpace: ClipRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            child: Container(
+              color: theme.colorScheme.surface.withOpacity(0.4),
+            ),
+          ),
+        ),
         title: Text(
           AppHelper.translate('class_routine').toTitleCase(),
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+          style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
         ),
       ),
-      body: Obx(
-        () {
-          if (controller.isLoading.value) {
-            return const Center(child: LoadingAnimationWidget());
-          }
-
-          final days = controller.dayConfigs.where((config) => config.isActive).map((config) => config.day).toList();
-          if (days.isEmpty) {
-            return Center(child: Text(AppHelper.translate('no_active_days')));
-          }
-
-          if (controller.routine.isEmpty) {
-            return Center(child: Text(AppHelper.translate('no_routine_available')));
-          }
-
-          return SingleChildScrollView(
-            padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing, vertical: kSpacing),
-
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final defaultColumnWidth = constraints.maxWidth < 600 ? 120.0 : 200.0;
-                final columnWidth = _calculateColumnWidth(context, days, defaultColumnWidth, constraints.maxWidth);
-                final adjustedTotalWidth = days.length * (columnWidth + 4);
-
-                return ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(context).copyWith(
-                    scrollbars: true,
-                    dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse},
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SingleChildScrollView(
-                        controller: headerHorizontalController,
-                        scrollDirection: Axis.horizontal,
-                        child: _buildHeader(days, columnWidth, adjustedTotalWidth),
-                      ),
-                      SingleChildScrollView(
-                        controller: contentHorizontalController,
-                        scrollDirection: Axis.horizontal,
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.vertical,
-                          child: _buildRoutineTable(context, days, columnWidth, adjustedTotalWidth),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+      body: Stack(
+        children: [
+          // 1. BACKGROUND GRADIENT
+          Container(
+            decoration: BoxDecoration(
+              gradient: isDark ? const LinearGradient(colors: [Color(0xFF1A1C28), Color(0xFF2D3047)], begin: Alignment.topCenter, end: Alignment.bottomCenter) : const LinearGradient(colors: [Color(0xFFF5F7FA), Color(0xFFDEE4EA)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
             ),
-          );
-        },
+          ),
+
+          // 2. DECORATIVE BLOBS (Atmosphere)
+          Positioned(
+            top: -100,
+            right: -100,
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: theme.primaryColor.withOpacity(0.1),
+                boxShadow: [
+                  BoxShadow(
+                    color: theme.primaryColor.withOpacity(0.2),
+                    blurRadius: 100,
+                    spreadRadius: 20,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: -50,
+            left: -50,
+            child: Container(
+              width: 200,
+              height: 200,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: theme.colorScheme.secondary.withOpacity(0.1),
+                boxShadow: [
+                  BoxShadow(
+                    color: theme.colorScheme.secondary.withOpacity(0.15),
+                    blurRadius: 80,
+                    spreadRadius: 10,
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // 3. MAIN CONTENT
+          Obx(() {
+            if (controller.isLoading.value) {
+              return const Center(child: LoadingAnimationWidget());
+            }
+
+            final days = controller.dayConfigs.where((config) => config.isActive).map((config) => config.day).toList();
+
+            if (days.isEmpty) {
+              return Center(child: Text(AppHelper.translate('no_active_days')));
+            }
+
+            // DYNAMIC TOP PADDING: StatusBar + AppBar + Extra Spacing
+            final topPadding = MediaQuery.of(context).padding.top + kToolbarHeight + 16;
+
+            return Padding(
+              padding: EdgeInsets.only(top: topPadding),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing, vertical: 0),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final defaultColumnWidth = constraints.maxWidth < 600 ? 150.0 : 220.0;
+                    final columnWidth = _calculateColumnWidth(context, days, defaultColumnWidth, constraints.maxWidth);
+                    final adjustedTotalWidth = days.length * (columnWidth + 12);
+
+                    return ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(context).copyWith(
+                        scrollbars: false,
+                        dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse},
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Header (Days)
+                          SingleChildScrollView(
+                            controller: headerHorizontalController,
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.only(bottom: 12),
+                            physics: const ClampingScrollPhysics(),
+                            child: _buildHeader(days, columnWidth, adjustedTotalWidth),
+                          ),
+                          // Body (Slots)
+                          SingleChildScrollView(
+                            controller: contentHorizontalController,
+                            scrollDirection: Axis.horizontal,
+                            physics: const ClampingScrollPhysics(),
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.vertical,
+                              padding: const EdgeInsets.only(bottom: 50),
+                              child: _buildRoutineTable(context, days, columnWidth, adjustedTotalWidth),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            );
+          }),
+        ],
       ),
     );
   }
 
   Widget _buildHeader(List<String> days, double columnWidth, double totalWidth) {
-    final today = DateFormat('EEEE').format(DateTime.now()); // Highlights Friday, September 12, 2025
-    return Container(
+    final today = DateFormat('EEEE').format(DateTime.now());
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return SizedBox(
       width: totalWidth,
-      height: 40,
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1))),
-      ),
+      height: 55,
       child: Row(
-        children: days
-            .map(
-              (day) => Container(
-                width: columnWidth,
-                height: 40,
-                margin: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: day == today ? Theme.of(context).colorScheme.primary.withOpacity(0.1) : Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Center(
-                  child: Text(
-                    day,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: day == today ? FontWeight.bold : FontWeight.normal, color: day == today ? Theme.of(context).colorScheme.primary : null),
-                    textAlign: TextAlign.center,
+        children: days.map((day) {
+          final isToday = day == today;
+          return Container(
+            width: columnWidth,
+            margin: const EdgeInsets.only(right: 12),
+            child: GlassContainer(
+              opacity: isToday ? 0.2 : 0.05,
+              blur: 8,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isToday ? theme.primaryColor.withOpacity(0.5) : (isDark ? Colors.white.withOpacity(0.1) : Colors.black.withOpacity(0.05)),
+              ),
+              child: Center(
+                child: Text(
+                  day,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: isToday ? FontWeight.bold : FontWeight.w500,
+                    color: isToday ? theme.primaryColor : theme.textTheme.bodyLarge?.color,
                   ),
                 ),
               ),
-            )
-            .toList(),
+            ),
+          );
+        }).toList(),
       ),
     );
   }
 
   Widget _buildRoutineTable(BuildContext context, List<String> days, double columnWidth, double totalWidth) {
+    final theme = Theme.of(context);
+
+    // Calculate Max Rows
     final maxRows = days.isNotEmpty
         ? controller.dayConfigs.where((config) => config.isActive).fold<int>(0, (max, config) {
             final breaks = config.breaks.length;
@@ -389,6 +466,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
           })
         : 0;
 
+    // Prepare Data
     final dayContents = <String, List<ClassRoutineEntry?>>{};
     for (var day in days) {
       final dayConfig = controller.dayConfigs.firstWhere(
@@ -401,13 +479,11 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
         final slotNumber = slotIndex + 1;
         ClassRoutineEntry? entry;
         try {
-          entry = controller.routine.firstWhere(
-            (e) => e.day == day && e.slotNumber == slotNumber && !e.isBreak,
-          );
-        } catch (e) {
-          entry = null;
-        }
+          entry = controller.routine.firstWhere((e) => e.day == day && e.slotNumber == slotNumber && !e.isBreak);
+        } catch (_) {}
+
         final dayTimeRange = _getTimeRangeForSlot(slotNumber, day);
+
         if (entry != null && dayTimeRange != null) {
           content.add(
             ClassRoutineEntry(
@@ -416,42 +492,26 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
               timeRange: dayTimeRange,
               subjectName: entry.subjectName,
               teacherName: entry.teacherName,
-              breakConfig: entry.breakConfig,
+              breakConfig: null,
             ),
           );
         } else {
-          content.add(null);
-        }
-
-        final breakConfig = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == slotIndex);
-        if (breakConfig != null) {
+          // Empty/Ghost Slot
           content.add(
             ClassRoutineEntry(
               day: day,
-              slotNumber: null,
-              timeRange: null,
+              slotNumber: slotNumber,
+              timeRange: dayTimeRange,
               subjectName: null,
               teacherName: null,
-              breakConfig: breakConfig,
+              breakConfig: null,
             ),
           );
         }
-      }
 
-      final breakConfig = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == dayConfig.slots);
-      if (breakConfig != null) {
-        content.add(
-          ClassRoutineEntry(
-            day: day,
-            slotNumber: null,
-            timeRange: null,
-            subjectName: null,
-            teacherName: null,
-            breakConfig: breakConfig,
-          ),
-        );
+        final breakConfig = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == slotNumber);
+        if (breakConfig != null) content.add(ClassRoutineEntry(day: day, breakConfig: breakConfig));
       }
-
       dayContents[day] = content;
     }
 
@@ -460,123 +520,153 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: List.generate(maxRows, (rowIndex) {
-          return Row(
-            children: days.map((day) {
-              final dayConfig = controller.dayConfigs.firstWhere(
-                (config) => config.day == day,
-                orElse: () => DayConfig(day: day, isActive: false, slots: 0),
-              );
-              final content = dayContents[day]!;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: days.map((day) {
+                final content = dayContents[day]!;
 
-              if (rowIndex >= content.length) {
-                return Container(
-                  width: columnWidth,
-                  height: 60,
-                  margin: const EdgeInsets.all(2),
-                  color: Theme.of(context).cardColor,
-                );
-              }
-
-              final entry = content[rowIndex];
-
-              if (entry == null || (!entry.isBreak && entry.subjectName == null)) {
-                int slotCount = 0;
-                for (int i = 0; i <= rowIndex && i < content.length; i++) {
-                  final e = content[i];
-                  if (e != null && !e.isBreak) {
-                    slotCount++;
-                  }
+                if (rowIndex >= content.length) {
+                  return SizedBox(width: columnWidth, height: _rowHeight);
                 }
 
-                if (slotCount > dayConfig.slots || slotCount == 0) {
+                final entry = content[rowIndex];
+
+                // --- 1. UNASSIGNED (GHOST CARD) ---
+                if (entry == null || (!entry.isBreak && entry.subjectName == null)) {
+                  final timeText = entry?.timeRange?.format(context) ?? "--:--";
                   return Container(
                     width: columnWidth,
-                    height: 60,
-                    margin: const EdgeInsets.all(2),
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
+                    height: _rowHeight,
+                    margin: const EdgeInsets.only(right: 12),
+                    child: DashedGlassCard(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            "Free",
+                            style: theme.textTheme.bodyMedium?.copyWith(color: theme.disabledColor, fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            timeText,
+                            style: theme.textTheme.labelSmall?.copyWith(color: theme.disabledColor.withOpacity(0.5)),
+                          ),
+                        ],
+                      ),
+                    ),
                   );
                 }
 
+                // --- 2. BREAK (PILL) ---
+                if (entry.isBreak) {
+                  return Container(
+                    width: columnWidth,
+                    height: _breakHeight,
+                    margin: const EdgeInsets.only(right: 12),
+                    child: GlassContainer(
+                      color: entry.breakConfig!.color.withOpacity(0.2),
+                      border: Border.all(color: entry.breakConfig!.color.withOpacity(0.3)),
+                      borderRadius: BorderRadius.circular(25),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.coffee, size: 16, color: entry.breakConfig!.color),
+                          const SizedBox(width: 8),
+                          Text(
+                            entry.breakConfig!.name,
+                            style: theme.textTheme.labelMedium?.copyWith(color: entry.breakConfig!.color, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                // --- 3. ACTIVE CLASS (GRADIENT CARD) ---
+                final gradient = controller.getGradientForEntry(entry);
                 return Container(
                   width: columnWidth,
-                  height: 60,
-                  margin: const EdgeInsets.all(2),
-                  padding: const EdgeInsets.all(4),
-                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  height: _rowHeight,
+                  margin: const EdgeInsets.only(right: 12),
+                  decoration: BoxDecoration(
+                    gradient: gradient,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: gradient.colors.last.withOpacity(0.3),
+                        blurRadius: 12,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Stack(
                     children: [
-                      Text(
-                        AppHelper.translate('unassigned'),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(),
-                        overflow: TextOverflow.ellipsis,
+                      // Texture overlay
+                      GlassContainer(
+                        opacity: 0,
+                        blur: 0,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.white.withOpacity(0.2)),
+                        child: Container(),
                       ),
-                      Text(
-                        AppHelper.translate('na'),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        _getTimeRangeForSlot(slotCount, day)?.format(context) ?? AppHelper.translate('na'),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10),
-                        overflow: TextOverflow.ellipsis,
+                      Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  entry.subjectName!,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(color: Colors.black.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                                  child: Text(
+                                    entry.timeRange?.format(context) ?? "N/A",
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Row(
+                              children: [
+                                const Icon(Icons.person_outline, color: Colors.white70, size: 14),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    entry.teacherName ?? "Unknown",
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 12,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 );
-              }
-
-              if (entry.isBreak) {
-                return Container(
-                  width: columnWidth,
-                  height: 60,
-                  margin: const EdgeInsets.all(2),
-                  padding: const EdgeInsets.all(4),
-                  color: entry.breakConfig!.color,
-                  child: Center(
-                    child: Text(
-                      entry.breakConfig!.name,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white, fontStyle: FontStyle.italic),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                );
-              }
-
-              final color = controller.getColorForEntry(entry);
-              return Container(
-                width: columnWidth,
-                height: 60,
-                margin: const EdgeInsets.all(2),
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: color,
-                  border: Border.all(color: color),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entry.subjectName ?? AppHelper.translate('unassigned'),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      entry.teacherName ?? AppHelper.translate('na'),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10, color: Colors.white),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      entry.timeRange?.format(context) ?? AppHelper.translate('na'),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10, color: Colors.white),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
+              }).toList(),
+            ),
           );
         }),
       ),
@@ -585,16 +675,11 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
 
   double _calculateColumnWidth(BuildContext context, List<String> days, double defaultColumnWidth, double constraintsMaxWidth) {
     if (days.isEmpty) return defaultColumnWidth;
-
-    final totalMargin = days.length * 4;
+    final totalMargin = days.length * 12;
     final availableWidth = constraintsMaxWidth - totalMargin;
-
-    if (constraintsMaxWidth < 600) {
-      return defaultColumnWidth;
-    }
-
+    if (constraintsMaxWidth < 600) return defaultColumnWidth;
     final calculatedColumnWidth = availableWidth / days.length;
-    return calculatedColumnWidth.clamp(120.0, defaultColumnWidth);
+    return calculatedColumnWidth.clamp(140.0, defaultColumnWidth);
   }
 
   TimeRange? _getTimeRangeForSlot(int slotNumber, String day) {
@@ -602,9 +687,97 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
       (config) => config.day == day,
       orElse: () => DayConfig(day: day, isActive: false, slots: 0),
     );
-    if (!dayConfig.isActive || slotNumber > dayConfig.timeRanges.length) {
-      return null;
-    }
+    if (!dayConfig.isActive || slotNumber > dayConfig.timeRanges.length) return null;
     return dayConfig.timeRanges[slotNumber - 1];
   }
+}
+
+// --- HELPER WIDGETS ---
+
+class GlassContainer extends StatelessWidget {
+  final Widget child;
+  final double opacity;
+  final double blur;
+  final BorderRadius? borderRadius;
+  final BoxBorder? border;
+  final Color? color;
+
+  const GlassContainer({
+    super.key,
+    required this.child,
+    this.opacity = 0.1,
+    this.blur = 10,
+    this.borderRadius,
+    this.border,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: borderRadius ?? BorderRadius.zero,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        child: Container(
+          decoration: BoxDecoration(
+            color: color ?? Theme.of(context).colorScheme.surface.withOpacity(opacity),
+            borderRadius: borderRadius,
+            border: border ?? Border.all(color: Colors.white.withOpacity(0.2)),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class DashedGlassCard extends StatelessWidget {
+  final Widget child;
+
+  const DashedGlassCard({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: DashedBorderPainter(color: Theme.of(context).disabledColor.withOpacity(0.2)),
+      child: Container(
+        decoration: BoxDecoration(color: Theme.of(context).cardColor.withOpacity(0.05), borderRadius: BorderRadius.circular(16)),
+        child: Center(child: child),
+      ),
+    );
+  }
+}
+
+class DashedBorderPainter extends CustomPainter {
+  final Color color;
+  DashedBorderPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.0
+      ..style = PaintingStyle.stroke;
+
+    const dashWidth = 5.0;
+    const dashSpace = 4.0;
+    final rrect = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(16));
+    final path = Path()..addRRect(rrect);
+
+    Path dashedPath = Path();
+    for (PathMetric pathMetric in path.computeMetrics()) {
+      double distance = 0.0;
+      while (distance < pathMetric.length) {
+        dashedPath.addPath(
+          pathMetric.extractPath(distance, distance + dashWidth),
+          Offset.zero,
+        );
+        distance += dashWidth + dashSpace;
+      }
+    }
+    canvas.drawPath(dashedPath, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

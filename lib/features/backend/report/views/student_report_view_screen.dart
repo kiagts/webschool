@@ -1,24 +1,17 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:loading_overlay/loading_overlay.dart';
-import 'package:material_symbols_icons/symbols.dart';
-import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:intl/intl.dart';
+import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
+import 'package:loading_overlay/loading_overlay.dart'; // Ensure this package is added
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
-import 'package:skulhub/models/report/student_subject_report_model.dart';
-import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
-// 1. Add the date range picker package import with an alias
-import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
-
-// For ReportDateRange model
-import '../controllers/student_report_view_controller.dart'; // The new controller
+import '../controllers/student_report_view_controller.dart';
 
 class StudentReportViewScreen extends StatefulWidget {
   final ClassroomModel classroom;
@@ -35,19 +28,17 @@ class StudentReportViewScreen extends StatefulWidget {
 }
 
 class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
-  late StudentReportViewController controller;
+  late final StudentReportViewController controller;
+
+  static const double desktopPadding = 120.0;
 
   @override
   void initState() {
     super.initState();
-    // Initialize the controller, passing required dependencies
-    controller = Get.put(
-      StudentReportViewController(
-        classroomId: widget.classroom.id!,
-        studentId: widget.studentId,
-        context: context,
-      ),
-    );
+    controller = Get.put(StudentReportViewController());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      controller.fetchStudentReport(widget.classroom.id!, widget.studentId);
+    });
   }
 
   @override
@@ -56,17 +47,419 @@ class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
     super.dispose();
   }
 
-  // --- Logic Helpers ---
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Theme.of(context).canvasColor,
+      appBar: AppBar(
+        title: const Text("Student Progress Report", style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: Theme.of(context).cardColor,
+        elevation: 0.5,
+        iconTheme: IconThemeData(color: Theme.of(context).textTheme.bodyLarge?.color),
+        titleTextStyle: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color, fontSize: 18, fontWeight: FontWeight.bold),
+        actions: [
+          // --- AppBar Generate Button ---
+          Padding(
+            padding: const EdgeInsets.only(right: 16.0),
+            child: IconButton(
+              tooltip: "Regenerate Report",
+              onPressed: () {
+                controller.fetchStudentReport(widget.classroom.id!, widget.studentId);
+              },
+              icon: Icon(EvaIcons.refreshOutline, color: Theme.of(context).primaryColor),
+            ),
+          ),
+        ],
+      ),
+      body: Obx(() {
+        if (controller.isLoading.value) {
+          return const Center(child: LoadingAnimationWidget());
+        }
 
+        // --- Loading Overlay for "Generate" Action ---
+        return LoadingOverlay(
+          isLoading: controller.isGenerating.value,
+          color: Colors.black.withOpacity(0.3),
+          progressIndicator: const LoadingAnimationWidget(),
+          child: controller.reportCards.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(EvaIcons.fileTextOutline, size: 64, color: Colors.grey.shade300),
+                      const SizedBox(height: 16),
+                      Text("No academic data available.", style: TextStyle(color: Colors.grey.shade500)),
+                    ],
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: () async => controller.fetchStudentReport(widget.classroom.id!, widget.studentId),
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverPadding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: ResponsiveBuilder.isDesktop(context) ? desktopPadding : kSpacing,
+                          vertical: kSpacing,
+                        ),
+                        sliver: SliverList(
+                          delegate: SliverChildListDelegate([
+                            // --- 1. Date Filter ---
+                            _buildDateFilterHeader(),
+                            const SizedBox(height: kSpacing),
+
+                            // --- 2. Overall Statistics Card (NEW) ---
+                            _buildOverallPerformanceCard(),
+                            const SizedBox(height: kSpacing),
+                          ]),
+                        ),
+                      ),
+
+                      // --- 3. Individual Subject Cards ---
+                      SliverPadding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: ResponsiveBuilder.isDesktop(context) ? desktopPadding : kSpacing,
+                        ),
+                        sliver: SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) {
+                              final report = controller.reportCards[index];
+                              return _buildSubjectReportCard(report);
+                            },
+                            childCount: controller.reportCards.length,
+                          ),
+                        ),
+                      ),
+
+                      const SliverToBoxAdapter(child: SizedBox(height: kSpacing * 2)),
+                    ],
+                  ),
+                ),
+        );
+      }),
+    );
+  }
+
+  // --- NEW: Overall Performance Card ---
+  Widget _buildOverallPerformanceCard() {
+    final overallGrade = controller.overallGrade;
+    final color = _getGradeColor(overallGrade);
+
+    // Aggregate Counts
+    final totalQuizzes = controller.reportCards.fold(0, (sum, item) => sum + item.quizzesAssigned);
+    final totalTasks = controller.reportCards.fold(0, (sum, item) => sum + item.tasksAssigned);
+    final totalSubjects = controller.reportCards.length;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [Theme.of(context).primaryColor, Theme.of(context).primaryColor.withOpacity(0.7)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: Theme.of(context).primaryColor.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 5))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                "Overall Performance",
+                style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              Icon(EvaIcons.awardOutline, color: Colors.white.withOpacity(0.8)),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Text("GPA Avg: ", style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    Text(
+                      "${overallGrade.toStringAsFixed(1)}%",
+                      style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 20),
+              Expanded(
+                child: Wrap(
+                  spacing: 16,
+                  runSpacing: 8,
+                  children: [
+                    _buildOverallStatItem("$totalSubjects", "Subjects"),
+                    _buildOverallStatItem("$totalQuizzes", "Quizzes"),
+                    _buildOverallStatItem("$totalTasks", "Tasks"),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOverallStatItem(String value, String label) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+        ),
+        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10)),
+      ],
+    );
+  }
+
+  Widget _buildDateFilterHeader() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10)],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), shape: BoxShape.circle),
+            child: const Icon(EvaIcons.calendarOutline, color: Colors.blue),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text("Reporting Period", style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+                const SizedBox(height: 4),
+                Obx(() {
+                  final range = controller.selectedDateRange.value;
+                  if (range == null) {
+                    return const Text("All Time", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16));
+                  }
+                  return Text(
+                    "${DateFormat('d MMM yyyy').format(range.start)} - ${DateFormat('d MMM yyyy').format(range.end)}",
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  );
+                }),
+              ],
+            ),
+          ),
+          TextButton.icon(
+            onPressed: () => _pickDateRange(context),
+            icon: const Icon(EvaIcons.editOutline, size: 16),
+            label: const Text("Change"),
+            style: TextButton.styleFrom(
+              backgroundColor: Theme.of(context).canvasColor,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSubjectReportCard(SubjectSummaryReportModel report) {
+    final subjectName = report.subject.name ?? "Unknown Subject";
+    final finalGrade = report.finalGrade;
+    final color = _getGradeColor(finalGrade);
+
+    // --- Metric Widgets ---
+    final attWidget = _buildMetricItem("Attendance", report.attendancePercentage, EvaIcons.peopleOutline, Colors.blue);
+    final quizWidget = _buildMetricItem("Quizzes", report.averageQuizScore, EvaIcons.questionMarkCircleOutline, Colors.orange);
+    final taskWidget = _buildMetricItem("Tasks", report.averageTaskGrade, EvaIcons.edit2Outline, Colors.purple);
+    final progWidget = _buildMetricItem("Progress", report.progressPercentage, EvaIcons.trendingUpOutline, Colors.teal);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: kSpacing),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.withOpacity(0.1)),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 8, offset: const Offset(0, 4))],
+      ),
+      child: Column(
+        children: [
+          // 1. Header
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(subjectName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Text("Est. Average", style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+                          const SizedBox(width: 4),
+                          Tooltip(
+                            message: "This grade is an estimate based on available data. Official grading by teachers may vary.",
+                            triggerMode: TooltipTriggerMode.tap,
+                            child: Icon(EvaIcons.infoOutline, size: 14, color: Colors.grey.shade400),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        "(May differ from official grading)",
+                        style: TextStyle(fontSize: 10, color: Colors.grey.shade400, fontStyle: FontStyle.italic),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: color.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: color.withOpacity(0.2)),
+                  ),
+                  child: Text(
+                    "${finalGrade.toStringAsFixed(1)}%",
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: color),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // 2. Metrics Grid (Responsive: 4 Columns Desktop, 2 Columns Mobile)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: ResponsiveBuilder.isDesktop(context)
+                ? Row(
+                    // Desktop: Single Row of 4
+                    children: [
+                      Expanded(child: attWidget),
+                      const SizedBox(width: 16),
+                      Expanded(child: quizWidget),
+                      const SizedBox(width: 16),
+                      Expanded(child: taskWidget),
+                      const SizedBox(width: 16),
+                      Expanded(child: progWidget),
+                    ],
+                  )
+                : Column(
+                    // Mobile: 2 Rows of 2
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: attWidget),
+                          const SizedBox(width: 16),
+                          Expanded(child: quizWidget),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(child: taskWidget),
+                          const SizedBox(width: 16),
+                          Expanded(child: progWidget),
+                        ],
+                      ),
+                    ],
+                  ),
+          ),
+
+          // 3. Footer
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).canvasColor.withOpacity(0.5),
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  "${report.quizzesAssigned} Quizzes • ${report.tasksAssigned} Tasks Assigned",
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+                ),
+                InkWell(
+                  onTap: () => _showStudyProgramFilter(report.subject.id!),
+                  child: Row(
+                    children: [
+                      Icon(EvaIcons.options2Outline, size: 16, color: Theme.of(context).primaryColor),
+                      const SizedBox(width: 6),
+                      Text(
+                        "Filter Topics",
+                        style: TextStyle(fontSize: 12, color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetricItem(String label, double value, IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.1)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(fontSize: 11, color: Colors.grey.shade600, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                "${value.toStringAsFixed(0)}%",
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- Date Range Picker ---
   Future<void> _pickDateRange(BuildContext context) async {
     final drp.DateRange? pickDateRange = await drp.showDateRangePickerModalDialog(
       context: context,
       footerBuilder: ({selectedDateRange}) {
-        return TextButton(
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
-          child: Text(AppHelper.translate('close').toTitleCase()),
+        print(selectedDateRange);
+        return Row(
+          children: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+              child: Text(AppHelper.translate('close').toTitleCase()),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop(selectedDateRange);
+              },
+              child: Text(AppHelper.translate('confirm').toTitleCase()),
+            ),
+          ],
         );
       },
       builder: (context, onDateRangeChanged) => drp.DateRangePickerWidget(
@@ -74,11 +467,9 @@ class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
         initialDateRange: controller.selectedDateRange.value != null ? drp.DateRange(controller.selectedDateRange.value!.start, controller.selectedDateRange.value!.end) : drp.DateRange(DateTime.now().subtract(const Duration(days: 7)), DateTime.now()),
         onDateRangeChanged: (drp.DateRange? newRange) {
           if (newRange != null) {
-            controller.selectedDateRange.value = ReportDateRange(start: newRange.start, end: newRange.end);
-            // Don't pop yet, wait for the main dialog to close
+            onDateRangeChanged(newRange);
           }
         },
-        // Using a subset of quick ranges for simplicity
         quickDateRanges: !ResponsiveBuilder.isDesktop(context)
             ? []
             : [
@@ -92,330 +483,97 @@ class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
     );
 
     if (pickDateRange != null) {
-      // Update the controller's date range and regenerate report
-      controller.selectedDateRange.value = ReportDateRange(start: pickDateRange.start, end: pickDateRange.end);
-      controller.generateOverallReport();
+      controller.setDateRange(DateTimeRange(start: pickDateRange.start, end: pickDateRange.end));
     }
   }
 
-  Color _getGradeColor(double grade) {
-    if (grade >= 80) return Colors.green;
-    if (grade >= 60) return Colors.orange;
-    return Colors.redAccent;
-  }
-
-  // --- Widget Builders ---
-
-  Widget _buildReportTable(BuildContext context) {
-    return Obx(() {
-      if (controller.subjectReports.isEmpty) {
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: Text(
-              controller.isLoading.value ? "Calculating report..." : AppHelper.translate('no_subject_data_found_for_this_period').toSentenceCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.grey),
-            ),
+  void _showStudyProgramFilter(String subjectId) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) {
+        return Container(
+          height: MediaQuery.of(context).size.height * 0.6,
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           ),
-        );
-      }
-
-      // Calculate Overall GPA
-      final totalSubjects = controller.subjectReports.length;
-      final overallGradeSum = controller.subjectReports.map((r) => r.finalGrade).reduce((a, b) => a + b);
-      final overallAverage = totalSubjects > 0 ? overallGradeSum / totalSubjects : 0.0;
-
-      return Column(
-        children: [
-          // Overall Average GPA Card
-          Container(
-            padding: EdgeInsets.all(kSpacing),
-            margin: EdgeInsets.only(bottom: kSpacing),
-            decoration: BoxDecoration(
-              color: _getGradeColor(overallAverage).withOpacity(0.1),
-              borderRadius: BorderRadius.circular(kSpacing),
-              border: Border.all(color: _getGradeColor(overallAverage).withOpacity(0.5)),
-            ),
-            child: Row(
-              children: [
-                Icon(Symbols.grade, size: 30, color: _getGradeColor(overallAverage)),
-                SizedBox(width: kSpacing),
-                Text(
-                  'Overall GPA:',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                Spacer(),
-                Text(
-                  overallAverage.toStringAsFixed(2),
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 30,
-                    color: _getGradeColor(overallAverage),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Subject-by-Subject Table
-          Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-              borderRadius: BorderRadius.circular(kSpacing),
-            ),
-            child: Table(
-              border: TableBorder.all(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-                width: 1,
-              ),
-              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-              columnWidths: ResponsiveBuilder.isDesktop(context)
-                  ? const {
-                      0: FixedColumnWidth(50),
-                      1: FlexColumnWidth(3), // Subject Name
-                      2: FlexColumnWidth(1), // Att.
-                      3: FlexColumnWidth(1), // Task
-                      4: FlexColumnWidth(1), // Quiz
-                      5: FlexColumnWidth(1), // Act.
-                      6: FlexColumnWidth(1), // Final
-                    }
-                  : const {
-                      0: FixedColumnWidth(30),
-                      1: FlexColumnWidth(3),
-                      2: FixedColumnWidth(50),
-                      3: FixedColumnWidth(50),
-                      4: FixedColumnWidth(50),
-                      5: FixedColumnWidth(50),
-                      6: FixedColumnWidth(50),
-                    },
-              children: [
-                // --- Header Row ---
-                TableRow(
-                  decoration: BoxDecoration(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
-                  children: [
-                    _tableHeaderCell(context, "No"),
-                    _tableHeaderCell(context, AppHelper.translate('Subject').toTitleCase()),
-                    _tableHeaderCell(context, "Att.", alignCenter: true),
-                    _tableHeaderCell(context, "Task", alignCenter: true),
-                    _tableHeaderCell(context, "Quiz", alignCenter: true),
-                    _tableHeaderCell(context, "Act.", alignCenter: true),
-                    _tableHeaderCell(context, "Final", alignCenter: true),
-                  ],
-                ),
-                // --- Data Rows ---
-                ...controller.subjectReports.asMap().entries.map((entry) {
-                  final index = entry.key;
-                  final report = entry.value;
-
-                  return TableRow(
-                    children: [
-                      _tableCell(context, (index + 1).toString(), alignCenter: true),
-                      _tableCell(context, report.subject.name ?? '', maxLines: 2),
-                      _tableCell(context, "${report.attendancePercentage.toStringAsFixed(0)}%", alignCenter: true, subText: "(${report.totalSessions})"),
-                      _tableCell(context, report.averageTaskGrade.toStringAsFixed(0), alignCenter: true, subText: "(${report.tasksAssigned})"),
-                      _tableCell(context, report.averageQuizScore.toStringAsFixed(0), alignCenter: true, subText: "(${report.quizzesAssigned})"),
-                      _tableCell(context, "${report.progressPercentage.toStringAsFixed(0)}%", alignCenter: true, subText: "(${report.activitiesTotal})"),
-                      // Final Grade Cell
-                      Container(
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(color: _getGradeColor(report.finalGrade), borderRadius: BorderRadius.circular(12)),
-                          child: Text(
-                            report.finalGrade.toStringAsFixed(1),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                }).toList(),
-              ],
-            ),
-          ),
-        ],
-      );
-    });
-  }
-
-  Widget _tableHeaderCell(BuildContext context, String text, {bool alignCenter = false}) {
-    return Padding(
-      padding: const EdgeInsets.all(8.0),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-        ),
-        textAlign: alignCenter ? TextAlign.center : TextAlign.left,
-      ),
-    );
-  }
-
-  Widget _tableCell(
-    BuildContext context,
-    String text, {
-    bool alignCenter = false,
-    int maxLines = 1,
-    String? subText,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: alignCenter ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-        children: [
-          Text(
-            text,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: subText == null ? FontWeight.w500 : null,
-            ),
-            maxLines: maxLines,
-            overflow: TextOverflow.ellipsis,
-          ),
-          if (subText != null)
-            Text(
-              subText,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10, color: Colors.grey[600]),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget headerData({required String label, required String data, VoidCallback? onTap}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8.0),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 90,
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
-            ),
-          ),
-          Flexible(
-            child: InkWell(
-              onTap: onTap,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Flexible(
-                    child: Text(
-                      ': $data',
-                      style: (onTap == null) ? Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.grey, fontStyle: FontStyle.italic) : Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w500),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (onTap != null)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4),
-                      child: Icon(EvaIcons.editOutline, size: 14, color: Theme.of(context).primaryColor.withOpacity(0.5)),
-                    ),
+                  const Text("Filter Topics", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(EvaIcons.close)),
                 ],
               ),
-            ),
+              const Text(
+                "Grades will calculate only based on selected topics.",
+                style: TextStyle(color: Colors.grey, fontSize: 13),
+              ),
+              const SizedBox(height: 20),
+              Expanded(
+                child: Obx(() {
+                  final allPrograms = controller.subjectStudyPrograms[subjectId] ?? [];
+                  final selectedSet = controller.selectedProgramIds[subjectId] ?? {};
+
+                  if (allPrograms.isEmpty) {
+                    return const Center(child: Text("No topics found for this subject."));
+                  }
+
+                  return ListView.separated(
+                    itemCount: allPrograms.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final program = allPrograms[index];
+                      final isSelected = selectedSet.contains(program.id);
+
+                      return InkWell(
+                        onTap: () => controller.toggleStudyProgram(subjectId, program.id!),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: isSelected ? Theme.of(context).primaryColor : Colors.grey.shade300),
+                            borderRadius: BorderRadius.circular(10),
+                            color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.05) : Colors.transparent,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                isSelected ? EvaIcons.checkmarkSquare2 : EvaIcons.squareOutline,
+                                color: isSelected ? Theme.of(context).primaryColor : Colors.grey,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  program.name ?? "Unknown Topic",
+                                  style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.normal, color: isSelected ? Colors.black87 : Colors.grey.shade600),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                }),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Obx(
-      () => LoadingOverlay(
-        isLoading: controller.isLoading.value,
-        color: Colors.white.withAlpha((255 * 0.5).round()),
-        progressIndicator: SizedBox(
-          width: double.infinity,
-          height: double.infinity,
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            body: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const LoadingAnimationWidget(),
-                const SizedBox(height: 10),
-                Text(
-                  'Generating Report for ${controller.subjectReports.length} subjects...',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).primaryColor),
-                ),
-              ],
-            ),
-          ),
-        ),
-        child: Scaffold(
-          appBar: AppBar(
-            title: Obx(
-              () => Text(
-                (controller.student.value?.name ?? 'Student').toTitleCase() + ' - Overall Report',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
-              ),
-            ),
-            actions: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: DynamicButton(
-                  onTap: controller.isLoading.value ? null : controller.generateOverallReport,
-                  builder: (isHovered) => Row(
-                    children: [
-                      Icon(Remix.refresh_line, size: 16, color: Colors.white),
-                      SizedBox(width: 5),
-                      Text(
-                        AppHelper.translate('refresh').toSentenceCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          body: CustomScrollView(
-            slivers: [
-              // --- 1. Filter Section (Date Range) ---
-              SliverPadding(
-                padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
-                sliver: SliverToBoxAdapter(
-                  child: Container(
-                    padding: EdgeInsets.all(kSpacing),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-                      borderRadius: BorderRadius.circular(kSpacing),
-                    ),
-                    child: Obx(
-                      () => headerData(
-                        label: 'Date Range',
-                        data: controller.selectedDateRange.value == null
-                            ? 'Not Set'
-                            : '${AppHelper.dateFormat(timestamp: Timestamp.fromDate(controller.selectedDateRange.value!.start), format: 'd MMM yyyy')} - ${AppHelper.dateFormat(timestamp: Timestamp.fromDate(controller.selectedDateRange.value!.end), format: 'd MMM yyyy')}',
-                        onTap: () => _pickDateRange(context),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-              // --- 2. Report Table Section ---
-              SliverPadding(
-                padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
-                sliver: SliverToBoxAdapter(
-                  child: _buildReportTable(context),
-                ),
-              ),
-              SliverToBoxAdapter(child: SizedBox(height: kSpacing * 2)), // Padding at the bottom
-            ],
-          ),
-        ),
-      ),
-    );
+  Color _getGradeColor(double grade) {
+    if (grade >= 85) return const Color(0xFF2ebf91);
+    if (grade >= 70) return Colors.blue;
+    if (grade >= 50) return Colors.orange;
+    return const Color(0xFFFF5E62);
   }
 }

@@ -152,7 +152,7 @@ class StudentDashboardController extends GetxController {
   void updateAttendanceFilter(DateTimeRange? range) {
     if (range != null) {
       selectedAttendanceRange.value = range;
-      _processAttendanceStats();
+      _processAttendanceStats(); // This will now have data to loop through
     }
   }
 
@@ -174,11 +174,32 @@ class StudentDashboardController extends GetxController {
         await _fetchScheduleAndSlots(runningYear, _currentClassroomId);
         await _fetchActiveQuizzesAndTasks(runningYear, studentId, _currentClassroomId);
         await _fetchPerformanceStats(runningYear, _currentClassroomId, studentId);
+        await fetchAttendanceHistory();
       }
     } catch (e) {
       debugPrint("Error loading student dashboard: $e");
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  Future<void> fetchAttendanceHistory() async {
+    final studentId = userController.userData.value?.id;
+    if (studentId == null || _currentAdmission == null) return;
+
+    try {
+      final runningYear = institutionSettingController?.schoolSetting.value?.runningYear ?? '2025-2026';
+
+      // Fetch all attendance for this class in the running year
+      final snapshot = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: _currentClassroomId).where('running_year', isEqualTo: runningYear).get();
+
+      // Populate the cache
+      _cachedAttendanceDocs = snapshot.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
+
+      // Now process the stats for the chart
+      _processAttendanceStats();
+    } catch (e) {
+      debugPrint("Error fetching attendance history: $e");
     }
   }
 
@@ -321,7 +342,7 @@ class StudentDashboardController extends GetxController {
 
       final snapshot = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(dayStart)).where('date_time', isLessThan: Timestamp.fromDate(dayEnd)).where('running_year', isEqualTo: runningYear).get();
 
-      print(snapshot.size);
+      print('attendance Map ${snapshot.size}');
 
       final Map<int, String> slotStatusMap = {};
 
@@ -491,20 +512,36 @@ class StudentDashboardController extends GetxController {
 
   Future<void> _fetchPerformanceStats(String runningYear, String classroomId, String studentId) async {
     try {
-      final attendanceSnapshot = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('running_year', isEqualTo: runningYear).get();
+      // 1. Calculate Attendance Percentage
+      final attSnap = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('running_year', isEqualTo: runningYear).get();
 
-      _cachedAttendanceDocs = attendanceSnapshot.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
+      int totalSessions = 0;
+      int presentSessions = 0;
 
-      _processAttendanceStats();
+      for (var doc in attSnap.docs) {
+        final data = SubjectAttendanceModel.fromFirestore(doc);
+        if (data.attendanceData != null && data.attendanceData!.containsKey(studentId)) {
+          totalSessions++;
+          final raw = data.attendanceData![studentId];
+          final status = (raw is Map ? raw['status'] : 'present').toString().toLowerCase();
+          if (status == 'present') presentSessions++;
+        }
+      }
+      performanceMetrics['Attendance'] = totalSessions == 0 ? 0.0 : (presentSessions / totalSessions) * 100;
 
-      _calculateOverallAttendancePercentage(studentId);
-
+      // ---------------------------------------------------------
+      // 2. Fetch ALL Assigned Activities (The Denominator)
+      // ---------------------------------------------------------
       final activitySnapshot = await dbRefs.activityRef.where('assignedClassIds', arrayContains: classroomId).get();
+
       final Set<String> assignedQuizIds = {};
       final Set<String> assignedTaskIds = {};
 
       for (var doc in activitySnapshot.docs) {
         final activity = Activity.fromFirebase(doc);
+
+        // Filter by running year if your Activity model has it, otherwise assume active
+        // Logic assumes fetching all for the class context
         if (activity.type == ActivityType.quiz) {
           assignedQuizIds.add(activity.id);
         } else if (activity.type == ActivityType.task) {
@@ -512,20 +549,33 @@ class StudentDashboardController extends GetxController {
         }
       }
 
+      // ---------------------------------------------------------
+      // 3. Calculate Quiz Performance
+      // ---------------------------------------------------------
       double totalQuizScore = 0.0;
+
       if (assignedQuizIds.isNotEmpty) {
-        final quizResultsSnapshot = await dbRefs.quizResultRef.where('userId', isEqualTo: studentId).get();
+        // Fetch valid results for this student
+        final quizResultsSnapshot = await dbRefs.quizResultRef
+            .where('userId', isEqualTo: studentId)
+            .where('runningYear', isEqualTo: runningYear) // Changed to snake_case to match your DB convention usually
+            .where('isValidated', isEqualTo: true) // Optional: specific to your logic
+            .get();
 
         final Map<String, double> bestQuizScores = {};
 
         for (var doc in quizResultsSnapshot.docs) {
           final result = QuizResultModel.fromFirestore(doc);
+
+          // Only count if this result belongs to a currently assigned quiz
           if (assignedQuizIds.contains(result.activityId)) {
+            // Calculate percentage safely
             double currentPercentage = result.markPercentage ?? 0.0;
             if (currentPercentage == 0.0 && (result.maxMark ?? 0) > 0) {
               currentPercentage = (result.totalMark ?? 0) / result.maxMark! * 100;
             }
 
+            // Logic: Keep the BEST score if multiple attempts exist
             if (bestQuizScores.containsKey(result.activityId)) {
               if (currentPercentage > bestQuizScores[result.activityId]!) {
                 bestQuizScores[result.activityId] = currentPercentage;
@@ -535,47 +585,48 @@ class StudentDashboardController extends GetxController {
             }
           }
         }
+
+        // Sum the best score for every attempted quiz
         totalQuizScore = bestQuizScores.values.fold(0.0, (sum, score) => sum + score);
       }
+
+      // Average = (Total Score of Submitted) / (Total Number of ASSIGNED Quizzes)
+      // If a student missed a quiz, it contributes 0 to the sum but keeps the denominator high.
       performanceMetrics['Quiz'] = assignedQuizIds.isNotEmpty ? (totalQuizScore / assignedQuizIds.length) : 0.0;
 
+      // ---------------------------------------------------------
+      // 4. Calculate Task Performance
+      // ---------------------------------------------------------
       double totalTaskScore = 0.0;
+
       if (assignedTaskIds.isNotEmpty) {
-        final taskSubSnapshot = await dbRefs.taskSubmissionsRef.where('studentIds', arrayContains: studentId).get();
+        // Fetch accepted tasks
+        final taskSubSnapshot = await dbRefs.taskSubmissionsRef
+            .where('studentIds', arrayContains: studentId)
+            .where('runningYear', isEqualTo: runningYear)
+            .where('status', isEqualTo: 'accepted') // Only count accepted/graded
+            .get();
 
         final Map<String, double> taskScores = {};
 
         for (var doc in taskSubSnapshot.docs) {
           final submission = TaskSubmission.fromFirestore(doc);
+
           if (assignedTaskIds.contains(submission.activityId)) {
             double score = (submission.grade ?? 0).toDouble();
+            // Store (overwrite is fine for tasks as usually 1 submission per student)
             taskScores[submission.activityId] = score;
           }
         }
+
         totalTaskScore = taskScores.values.fold(0.0, (sum, score) => sum + score);
       }
+
+      // Average = (Total Score of Accepted Tasks) / (Total Number of ASSIGNED Tasks)
       performanceMetrics['Task'] = assignedTaskIds.isNotEmpty ? (totalTaskScore / assignedTaskIds.length) : 0.0;
     } catch (e) {
       debugPrint("Error fetching performance stats: $e");
     }
-  }
-
-  void _calculateOverallAttendancePercentage(String studentId) {
-    int totalSessions = 0;
-    int presentSessions = 0;
-
-    for (var data in _cachedAttendanceDocs) {
-      if (data.attendanceData != null && data.attendanceData!.containsKey(studentId)) {
-        totalSessions++;
-        final attendanceData = data.attendanceData![studentId] is Map ? data.attendanceData![studentId] : {};
-        final status = attendanceData?['status']?.toString().toLowerCase() ?? 'absent';
-        if (status == 'present') {
-          presentSessions++;
-        }
-      }
-    }
-    final attendancePct = totalSessions > 0 ? (presentSessions / totalSessions) * 100 : 0.0;
-    performanceMetrics['Attendance'] = attendancePct;
   }
 
   void _processAttendanceStats() {

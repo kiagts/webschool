@@ -35,65 +35,66 @@ class BottomNavigation extends StatelessWidget {
           ),
         ],
       ),
-      child: SafeArea(
-        child: FlashyTabBar(
-          selectedIndex: selectedIndex == -1 ? 0 : selectedIndex,
-          showElevation: false,
-          onItemSelected: (index) => _onItemTapped(context, index),
-          backgroundColor: backgroundColor,
-          iconSize: 24, // Keeps icons neat
-          animationDuration: const Duration(milliseconds: 500),
-          animationCurve: Curves.easeOutQuint,
+      child: FlashyTabBar(
+        selectedIndex: selectedIndex == -1 ? 0 : selectedIndex,
+        showElevation: false,
+        onItemSelected: (index) => _onItemTapped(context, index),
+        backgroundColor: backgroundColor,
+        iconSize: 20, // Keeps icons neat
 
-          items: [
-            // 1. DASHBOARD
-            FlashyTabBarItem(
-              icon: Icon(selectedIndex == 0 ? EvaIcons.grid : EvaIcons.gridOutline),
-              title: Text(
-                AppHelper.translate('dashboard').toTitleCase(),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Urbanist'),
-              ),
-              activeColor: const Color(0xFF6A82FB), // Royal Blue
-              inactiveColor: inactiveColor,
+        animationDuration: const Duration(milliseconds: 500),
+        animationCurve: Curves.easeOutQuint,
+        height: 55,
+        items: [
+          // 1. DASHBOARD
+          FlashyTabBarItem(
+            icon: Icon(selectedIndex == 0 ? EvaIcons.grid : EvaIcons.gridOutline),
+
+            title: Text(
+              AppHelper.translate('dashboard').toTitleCase(),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Urbanist', fontSize: 12),
             ),
 
-            // 2. CLASSROOM
-            FlashyTabBarItem(
-              icon: Icon(selectedIndex == 1 ? EvaIcons.bookOpen : EvaIcons.bookOpenOutline),
-              title: Text(
-                AppHelper.translate('classroom').toTitleCase(),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Urbanist'),
-              ),
-              activeColor: const Color(0xFF00B4DB), // Cyan
-              inactiveColor: inactiveColor,
-            ),
+            activeColor: const Color(0xFF6A82FB), // Royal Blue
+            inactiveColor: inactiveColor,
+          ),
 
-            // 3. COMMUNITY (With Badge)
-            FlashyTabBarItem(
-              icon: _buildBadgeIcon(
-                context,
-                selectedIndex == 2 ? EvaIcons.people : EvaIcons.peopleOutline,
-              ),
-              title: Text(
-                AppHelper.translate('community').toTitleCase(),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Urbanist'),
-              ),
-              activeColor: const Color(0xFF11998e), // Teal
-              inactiveColor: inactiveColor,
+          // 2. CLASSROOM
+          FlashyTabBarItem(
+            icon: Icon(selectedIndex == 1 ? EvaIcons.bookOpen : EvaIcons.bookOpenOutline),
+            title: Text(
+              AppHelper.translate('classroom').toTitleCase(),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Urbanist', fontSize: 12),
             ),
+            activeColor: const Color(0xFF00B4DB), // Cyan
+            inactiveColor: inactiveColor,
+          ),
 
-            // 4. FORUM
-            FlashyTabBarItem(
-              icon: Icon(selectedIndex == 3 ? EvaIcons.messageSquare : EvaIcons.messageSquareOutline),
-              title: Text(
-                AppHelper.translate('forum').toTitleCase(),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Urbanist'),
-              ),
-              activeColor: const Color(0xFFFC5C7D), // Pink
-              inactiveColor: inactiveColor,
+          // 3. COMMUNITY (With Badge)
+          FlashyTabBarItem(
+            icon: _buildBadgeIcon(
+              context,
+              selectedIndex == 2 ? EvaIcons.people : EvaIcons.peopleOutline,
             ),
-          ],
-        ),
+            title: Text(
+              AppHelper.translate('community').toTitleCase(),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Urbanist', fontSize: 12),
+            ),
+            activeColor: const Color(0xFF11998e), // Teal
+            inactiveColor: inactiveColor,
+          ),
+
+          // 4. FORUM
+          FlashyTabBarItem(
+            icon: Icon(selectedIndex == 3 ? EvaIcons.messageSquare : EvaIcons.messageSquareOutline),
+            title: Text(
+              AppHelper.translate('forum').toTitleCase(),
+              style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Urbanist', fontSize: 12),
+            ),
+            activeColor: const Color(0xFFFC5C7D), // Pink
+            inactiveColor: inactiveColor,
+          ),
+        ],
       ),
     );
   }

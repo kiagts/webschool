@@ -119,12 +119,14 @@ class AppTheme {
     primaryColor: _primary,
     primarySwatch: _primarySwatch,
     scaffoldBackgroundColor: _background,
+    dividerColor: Colors.grey.withOpacity(0.1),
 
     colorScheme: const ColorScheme.light(
       primary: _primary,
       secondary: _secondary,
       tertiary: _tertiary,
       surface: Colors.white,
+      onSurface: Colors.black87,
       background: _background,
       error: Color(0xFFFF5E62),
     ),
@@ -167,7 +169,7 @@ class AppTheme {
     primaryColor: _primary,
     primarySwatch: _primarySwatch,
     scaffoldBackgroundColor: const Color(0xFF1A1C28), // Deep Blue Grey
-
+    dividerColor: Colors.grey.withOpacity(0.1),
     colorScheme: const ColorScheme.dark(
       primary: _primary,
       secondary: _secondary,

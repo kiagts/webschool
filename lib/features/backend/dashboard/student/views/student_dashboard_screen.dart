@@ -69,7 +69,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                   const SizedBox(height: kSpacing),
                   SizedBox(height: 400, child: _buildTimelineSection()),
                   const SizedBox(height: kSpacing),
-                  AspectRatio(aspectRatio: 1.3, child: _buildPerformanceChart()),
+                  AspectRatio(aspectRatio: 1.3, child: _buildPerformanceSection()),
                   const SizedBox(height: kSpacing),
                   AspectRatio(aspectRatio: 4 / 3, child: _buildAttendanceSection()),
                   const SizedBox(height: kSpacing),
@@ -112,7 +112,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                         child: _buildAttendanceSection(),
                       ),
                       const SizedBox(width: kSpacing * 2),
-                      Expanded(flex: 1, child: _buildPerformanceChart()),
+                      Expanded(flex: 1, child: _buildPerformanceSection()),
                     ],
                   ),
                 ),
@@ -192,82 +192,162 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
   }
 
-  Widget _buildPerformanceChart() {
+  Widget _buildPerformanceSection() {
     return Container(
-      padding: const EdgeInsets.all(kSpacing),
       decoration: _cardDecoration(context),
+      padding: const EdgeInsets.all(kSpacing),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("My Performance", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-              Icon(EvaIcons.activityOutline, color: Theme.of(context).primaryColor),
+              Text("Performance Overview", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+              Icon(EvaIcons.barChart2Outline, color: Theme.of(context).primaryColor),
             ],
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: kSpacing),
           Expanded(
             child: Obx(() {
               final metrics = controller.performanceMetrics;
-              // Ensure we have data or default to 0
+
               final attendance = metrics['Attendance'] ?? 0.0;
               final quiz = metrics['Quiz'] ?? 0.0;
               final task = metrics['Task'] ?? 0.0;
 
-              // Color logic based on average
-              final avg = (attendance + quiz + task) / 3;
-              Color radarColor = Colors.red;
-              if (avg >= 80)
-                radarColor = Colors.green;
-              else if (avg >= 60)
-                radarColor = Colors.orange;
+              // Simple Average for Scorecard
+              final double overallScore = (attendance + quiz + task) / 3;
 
-              return RadarChart(
-                RadarChartData(
-                  radarTouchData: RadarTouchData(enabled: true),
-                  dataSets: [
-                    RadarDataSet(
-                      fillColor: radarColor.withOpacity(0.2),
-                      borderColor: radarColor,
-                      entryRadius: 3,
-                      borderWidth: 2,
-                      dataEntries: [
-                        RadarEntry(value: attendance),
-                        RadarEntry(value: quiz),
-                        RadarEntry(value: task),
+              return Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          height: 100,
+                          width: 100,
+                          child: Stack(
+                            children: [
+                              Center(
+                                child: SizedBox(
+                                  height: 100,
+                                  width: 100,
+                                  child: CircularProgressIndicator(
+                                    value: 1,
+                                    strokeWidth: 10,
+                                    color: Colors.grey.withOpacity(0.1),
+                                  ),
+                                ),
+                              ),
+                              Center(
+                                child: SizedBox(
+                                  height: 100,
+                                  width: 100,
+                                  child: CircularProgressIndicator(
+                                    value: overallScore / 100,
+                                    strokeWidth: 10,
+                                    strokeCap: StrokeCap.round,
+                                    color: _getScoreColor(overallScore),
+                                  ),
+                                ),
+                              ),
+                              Center(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      overallScore.toStringAsFixed(0),
+                                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: _getScoreColor(overallScore)),
+                                    ),
+                                    const Text("Avg.", style: TextStyle(fontSize: 10, color: Colors.grey)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: _getScoreColor(overallScore).withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            _getScoreLabel(overallScore),
+                            style: TextStyle(color: _getScoreColor(overallScore), fontWeight: FontWeight.bold, fontSize: 12),
+                          ),
+                        ),
                       ],
                     ),
-                  ],
-                  radarBackgroundColor: Colors.transparent,
-                  borderData: FlBorderData(show: false),
-                  radarBorderData: const BorderSide(color: Colors.transparent),
-                  titlePositionPercentageOffset: 0.2,
-                  titleTextStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
-                  tickCount: 4,
-                  ticksTextStyle: const TextStyle(color: Colors.transparent, fontSize: 0),
-                  gridBorderData: BorderSide(color: Colors.grey.withOpacity(0.2), width: 1),
-                  tickBorderData: BorderSide(color: Colors.grey.withOpacity(0.2), width: 1),
-                  getTitle: (index, angle) {
-                    switch (index) {
-                      case 0:
-                        return RadarChartTitle(text: 'Attendance\n${attendance.toInt()}%', angle: angle);
-                      case 1:
-                        return RadarChartTitle(text: 'Quiz\n${quiz.toInt()}%', angle: angle);
-                      case 2:
-                        return RadarChartTitle(text: 'Task\n${task.toInt()}%', angle: angle);
-                      default:
-                        return const RadarChartTitle(text: '');
-                    }
-                  },
-                ),
-                swapAnimationDuration: const Duration(milliseconds: 400),
+                  ),
+
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 3,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _buildMetricRow("Attendance", attendance, EvaIcons.personOutline, Colors.blue),
+                        const SizedBox(height: 12),
+                        _buildMetricRow("Quizzes", quiz, EvaIcons.questionMarkCircleOutline, Colors.orange),
+                        const SizedBox(height: 12),
+                        _buildMetricRow("Tasks", task, EvaIcons.edit2Outline, Colors.purple),
+                      ],
+                    ),
+                  ),
+                ],
               );
             }),
           ),
         ],
       ),
     );
+  }
+
+  Widget _buildMetricRow(String label, double value, IconData icon, Color color) {
+    return Column(
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 14, color: Colors.grey.shade600),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+            ),
+            Text(
+              "${value.toStringAsFixed(1)}%",
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        LinearProgressIndicator(
+          value: value / 100,
+          backgroundColor: color.withOpacity(0.1),
+          color: color,
+          minHeight: 6,
+          borderRadius: BorderRadius.circular(3),
+        ),
+      ],
+    );
+  }
+
+  Color _getScoreColor(double score) {
+    if (score >= 85) return const Color(0xFF2ebf91);
+    if (score >= 70) return Colors.blue;
+    if (score >= 50) return Colors.orange;
+    return const Color(0xFFFF5E62);
+  }
+
+  String _getScoreLabel(double score) {
+    if (score >= 90) return "Excellent";
+    if (score >= 80) return "Very Good";
+    if (score >= 70) return "Good";
+    if (score >= 50) return "Average";
+    return "At Risk";
   }
 
   // --- Active Activities Section ---

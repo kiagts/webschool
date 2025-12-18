@@ -152,7 +152,12 @@ class _FinanceManagementScreenState extends State<FinanceManagementScreen> with 
             controller: _tabController,
             children: [
               TuitionInvoiceManagementScreen(),
-              QuestionListScreen(),
+              SizedBox(
+                height: 400,
+                child: Center(
+                  child: Text('Coming Soon'),
+                ),
+              ),
             ],
           ),
         ),
@@ -241,7 +246,9 @@ class _FinanceManagementScreenState extends State<FinanceManagementScreen> with 
                       controller: _tabController,
                       children: [
                         TuitionInvoiceManagementScreen(),
-                        QuestionListScreen(),
+                        Center(
+                          child: Text('Coming Soon'),
+                        ),
                       ],
                     ),
                   ),

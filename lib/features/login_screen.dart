@@ -204,7 +204,7 @@ class _LoginScreenState extends State<LoginScreen> {
           }
           return const SizedBox.shrink();
         }),
-        const SizedBox(height: 20),
+        const SizedBox(height: 10),
 
         // Welcome Text
         Text(
@@ -220,10 +220,11 @@ class _LoginScreenState extends State<LoginScreen> {
           "Please sign in to access your dashboard.",
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: Colors.grey,
+            fontSize: 12,
           ),
           textAlign: isMobile ? TextAlign.left : TextAlign.center,
         ),
-        const SizedBox(height: 40),
+        const SizedBox(height: 20),
 
         // Form
         FormBuilder(
@@ -331,7 +332,7 @@ class _LoginScreenState extends State<LoginScreen> {
       prefixIcon: Icon(icon, size: 20, color: Colors.grey),
       filled: true,
       fillColor: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
-      contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+      contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: borderColor),

@@ -82,7 +82,7 @@ class DynamicButton extends StatelessWidget {
                 style: ButtonStyle(
                   // 1. DIMENSIONS
                   minimumSize: WidgetStateProperty.all(minimumSize),
-                  padding: WidgetStateProperty.all(padding ?? const EdgeInsets.symmetric(horizontal: 20, vertical: 12)),
+                  padding: WidgetStateProperty.all(padding ?? const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
 
                   // 2. COLORS & VISUALS
                   // Background/Foreground Colors: Uses state-driven approach

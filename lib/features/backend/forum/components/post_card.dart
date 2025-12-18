@@ -40,18 +40,17 @@ class _PostCardState extends State<PostCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Title (clickable)
-          DynamicButton(
+          InkWell(
             onTap: () => context.push('${AppUrl.forum}/details?id=${widget.post.id}'),
-            backgroundColor: Colors.transparent,
+            splashColor: Colors.transparent,
             hoverColor: Colors.transparent,
             borderRadius: BorderRadius.circular(8),
-            padding: EdgeInsets.zero,
-            builder: (isHovered) => Text(
+            child: Text(
               widget.post.title,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
                 fontSize: ResponsiveBuilder.isDesktop(context) ? 17 : 15,
-                color: isHovered ? Theme.of(context).colorScheme.primary.withOpacity(0.8) : Theme.of(context).colorScheme.onSurface,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
           ),

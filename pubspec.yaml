@@ -32,7 +32,6 @@ dependencies:
   device_preview: ^1.3.1
   easy_sticky_header: ^1.1.1
   easy_localization: ^3.0.8
-  google_nav_bar: ^5.0.7
   badges: ^3.1.2
   url_strategy: ^0.3.0
   universal_web: ^1.1.1

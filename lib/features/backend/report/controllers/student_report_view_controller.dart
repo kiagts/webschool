@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -8,30 +7,26 @@ import 'package:skulhub/models/activity/task_submission_model.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/curriculum/student_study_program_relation.dart';
 import 'package:skulhub/models/curriculum/study_program.dart';
-import 'package:skulhub/models/report/student_subject_report_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
-import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
-import 'package:skulhub/utils/services/academy_service.dart';
-import 'package:skulhub/utils/services/user_service.dart';
-import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:skulhub/utils/services/firebase_service.dart';
 
-// NEW Model for the overall report: Subject-level summary
 class SubjectSummaryReportModel {
   final SubjectModel subject;
-  final String studyProgramId;
+  final String studyProgramId; // Comma separated IDs of selected programs
   final double finalGrade;
   final double attendancePercentage;
   final double averageTaskGrade;
   final double averageQuizScore;
   final double progressPercentage;
+
+  // UI Metrics
   final int totalSessions;
   final int tasksAssigned;
   final int quizzesAssigned;
   final int activitiesTotal;
+  final int activitiesCompleted;
 
   SubjectSummaryReportModel({
     required this.subject,
@@ -45,249 +40,274 @@ class SubjectSummaryReportModel {
     required this.tasksAssigned,
     required this.quizzesAssigned,
     required this.activitiesTotal,
+    required this.activitiesCompleted,
   });
 }
 
 class StudentReportViewController extends GetxController {
-  final String classroomId;
-  final String studentId;
-  final BuildContext context;
-  final FirestoreReferences firestoreRefs = FirestoreReferences.instance;
+  final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
 
-  // Dependencies
-  final settingController = Get.find<InstitutionSettingController>();
+  // --- State ---
+  final isLoading = true.obs;
+  final isGenerating = false.obs; // For Overlay Loading
 
-  // Observable state for UI
-  var isLoading = false.obs;
-  var student = Rxn<UserModel>();
-  var subjectReports = <SubjectSummaryReportModel>[].obs;
+  final RxList<SubjectSummaryReportModel> reportCards = <SubjectSummaryReportModel>[].obs;
+  final Rxn<DateTimeRange> selectedDateRange = Rxn<DateTimeRange>();
 
-  // Configuration for filtering
-  final availableSubjects = <SubjectModel>[].obs;
-  final selectedDateRange = Rxn<ReportDateRange>();
+  // Filters
+  final RxMap<String, List<StudyProgram>> subjectStudyPrograms = <String, List<StudyProgram>>{}.obs;
+  final RxMap<String, Set<String>> selectedProgramIds = <String, Set<String>>{}.obs;
 
-  String get _runningYear => settingController.schoolSetting.value?.runningYear ?? '${DateTime.now().year}-${DateTime.now().year + 1}';
+  // Local Cache
+  List<SubjectModel> _allSubjects = [];
+  List<SubjectAttendanceModel> _allAttendance = [];
+  List<QuizResultModel> _allQuizResults = [];
+  List<TaskSubmission> _allTaskSubmissions = [];
+  List<Activity> _allClassroomActivities = [];
+  List<StudentStudyProgramRelation> _allRelations = [];
 
-  StudentReportViewController({
-    required this.classroomId,
-    required this.studentId,
-    required this.context,
-  });
+  String? _classroomId;
+  String? _studentId;
 
-  @override
-  void onInit() {
-    super.onInit();
-    // Initialize date range to this month for convenience
-    final now = DateTime.now();
-    selectedDateRange.value = ReportDateRange(start: DateTime(now.year, now.month, 1), end: now);
+  // --- Actions ---
 
-    fetchStudentAndSubjects();
+  // Calculate Overall Average across all subjects
+  double get overallGrade {
+    if (reportCards.isEmpty) return 0.0;
+    double sum = reportCards.fold(0.0, (prev, element) => prev + element.finalGrade);
+    return sum / reportCards.length;
   }
 
-  /// ----------------------------------------------------
-  /// Initial Data Fetching
-  /// ----------------------------------------------------
+  void setDateRange(DateTimeRange? range) {
+    selectedDateRange.value = range;
+    generateOverallReport();
+  }
 
-  Future<void> fetchStudentAndSubjects() async {
+  Future<void> generateOverallReport() async {
+    isGenerating.value = true;
+
+    // Simulate a short delay for UX so user sees the loading overlay
+    await Future.delayed(const Duration(milliseconds: 800));
+
+    if (_allSubjects.isNotEmpty) {
+      final List<SubjectSummaryReportModel> temp = [];
+      for (var subject in _allSubjects) {
+        temp.add(_calculateSingleSubject(subject));
+      }
+      reportCards.value = temp;
+      reportCards.refresh();
+    }
+
+    isGenerating.value = false;
+  }
+
+  void toggleStudyProgram(String subjectId, String programId) {
+    if (!selectedProgramIds.containsKey(subjectId)) return;
+
+    final currentSet = selectedProgramIds[subjectId]!;
+    final newSet = Set<String>.from(currentSet);
+
+    if (newSet.contains(programId)) {
+      newSet.remove(programId);
+    } else {
+      newSet.add(programId);
+    }
+
+    selectedProgramIds[subjectId] = newSet;
+    _recalculateSubjectReport(subjectId);
+  }
+
+  Future<void> fetchStudentReport(String classroomId, String studentId) async {
     isLoading.value = true;
+    _classroomId = classroomId;
+    _studentId = studentId;
+
     try {
-      // 1. Fetch Student Data
-      student.value = await UserService.getUserById(studentId);
+      final runningYear = Get.find<InstitutionSettingController>().schoolSetting.value?.runningYear ?? '2025-2026';
 
-      // 2. Fetch all Subjects assigned to the classroom in the running year
-      Query query = firestoreRefs.teachingAssignmentRef;
-      query = query.where('classroom_id', isEqualTo: classroomId).where('running_year', isEqualTo: _runningYear);
+      // 1. Fetch Subjects
+      final assignmentSnap = await dbRefs.teachingAssignmentRef.where('classroom_id', isEqualTo: classroomId).where('running_year', isEqualTo: runningYear).get();
 
-      QuerySnapshot assignmentSnapshot = await query.get();
-
-      final assignments = assignmentSnapshot.docs.map<TeachingAssignmentModel>((document) => TeachingAssignmentModel.fromFirestore(document));
-      Set<String> subjectIds = assignments.map((e) => e.subjectId ?? '').toSet();
-
-      if (subjectIds.isNotEmpty) {
-        final fetchedSubjects = await AcademyService.getSubjectByListId(subjectIds.toList());
-        availableSubjects.assignAll(fetchedSubjects);
+      final Set<String> subjectIds = {};
+      for (var doc in assignmentSnap.docs) {
+        TeachingAssignmentModel ta = TeachingAssignmentModel.fromFirestore(doc);
+        if ((ta.subjectId ?? '').isNotEmpty) {
+          subjectIds.add(ta.subjectId as String);
+        }
       }
 
-      // If all initial data is ready, generate the report
-      if (availableSubjects.isNotEmpty && selectedDateRange.value != null) {
-        await generateOverallReport();
+      if (subjectIds.isEmpty) {
+        reportCards.clear();
+        isLoading.value = false;
+        return;
+      }
+
+      // 2. Parallel Fetch
+      await Future.wait([
+        _fetchSubjects(subjectIds.toList()),
+        _fetchStudyPrograms(subjectIds.toList()),
+        _fetchClassroomActivities(classroomId),
+        _fetchRawData(studentId, runningYear),
+      ]);
+
+      // 3. Initialize Filters
+      _initializeFilters();
+
+      // 4. Calculate Initial Report
+      // We don't need overlay here since we have the main isLoading
+      if (_allSubjects.isNotEmpty) {
+        final List<SubjectSummaryReportModel> temp = [];
+        for (var subject in _allSubjects) {
+          temp.add(_calculateSingleSubject(subject));
+        }
+        reportCards.value = temp;
       }
     } catch (e) {
-      debugPrint("Error fetching student/subjects: $e");
-      AppSnackbar.error(context, AppHelper.translate('error_fetching_data').toSentenceCase());
+      debugPrint("Error fetching student report: $e");
     } finally {
       isLoading.value = false;
     }
   }
 
-  /// ----------------------------------------------------
-  /// Report Generation Logic
-  /// ----------------------------------------------------
-
-  Future<void> generateOverallReport() async {
-    if (availableSubjects.isEmpty || student.value == null || selectedDateRange.value == null) {
-      subjectReports.clear();
-      return;
-    }
-
-    isLoading.value = true;
-    subjectReports.clear();
-
-    final futures = availableSubjects.map((subject) => _calculateSubjectReport(subject, selectedDateRange.value!)).toList();
-    final results = await Future.wait(futures);
-
-    // Filter out null results (subjects where no program was found)
-    subjectReports.assignAll(results.whereType<SubjectSummaryReportModel>());
-    // Sort by subject name
-    subjectReports.sort((a, b) => a.subject.name!.compareTo(b.subject.name!));
-
-    isLoading.value = false;
+  // ... (Keep _fetchSubjects, _fetchStudyPrograms, _fetchClassroomActivities, _fetchRawData, _initializeFilters as they were) ...
+  Future<void> _fetchSubjects(List<String> ids) async {
+    _allSubjects = await FirebaseService.getItemsByListId<SubjectModel>(collectionRef: dbRefs.subjectRef, listIds: ids, fromFirestore: SubjectModel.fromFirestore);
   }
 
-  Future<SubjectSummaryReportModel?> _calculateSubjectReport(SubjectModel subject, ReportDateRange dateRange) async {
-    final uid = studentId;
-    final subjectId = subject.id!;
+  Future<void> _fetchStudyPrograms(List<String> subjectIds) async {
+    subjectStudyPrograms.clear();
+    final programs = await FirebaseService.getItemsByListId<StudyProgram>(collectionRef: dbRefs.studyProgramRef, listIds: subjectIds, field: 'subjectId', fromFirestore: StudyProgram.fromFirestore);
+    for (var p in programs) {
+      if (!subjectStudyPrograms.containsKey(p.subjectId)) subjectStudyPrograms[p.subjectId] = [];
+      subjectStudyPrograms[p.subjectId]!.add(p);
+    }
+  }
 
-    // 1. Determine the Study Program (Assuming one primary program per subject/class)
-    final programSnapshot = await firestoreRefs.studyProgramRef
-        .where('subjectId', isEqualTo: subjectId)
-        .limit(1) // Assuming one primary program is enough for the overview
-        .get();
+  Future<void> _fetchClassroomActivities(String classroomId) async {
+    final snapshot = await dbRefs.activityRef.where('assignedClassIds', arrayContains: classroomId).where('type', whereIn: ['quiz', 'task']).get();
+    _allClassroomActivities = snapshot.docs.map((doc) => Activity.fromFirebase(doc)).toList();
+  }
 
-    if (programSnapshot.docs.isEmpty) {
-      return null;
+  Future<void> _fetchRawData(String studentId, String runningYear) async {
+    final attSnap = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: _classroomId).where('running_year', isEqualTo: runningYear).get();
+    _allAttendance = attSnap.docs.map((d) => SubjectAttendanceModel.fromFirestore(d)).toList();
+    final quizSnap = await dbRefs.quizResultRef.where('userId', isEqualTo: studentId).where('runningYear', isEqualTo: runningYear).get();
+    _allQuizResults = quizSnap.docs.map((d) => QuizResultModel.fromFirestore(d)).toList();
+    final taskSnap = await dbRefs.taskSubmissionsRef.where('studentIds', arrayContains: studentId).where('runningYear', isEqualTo: runningYear).where('status', isEqualTo: 'accepted').get();
+    _allTaskSubmissions = taskSnap.docs.map((d) => TaskSubmission.fromFirestore(d)).toList();
+    final relSnap = await dbRefs.studentStudyProgramRelationRef.where('studentId', isEqualTo: studentId).get();
+    _allRelations = relSnap.docs.map((d) => StudentStudyProgramRelation.fromFirestore(d)).toList();
+  }
+
+  void _initializeFilters() {
+    selectedProgramIds.clear();
+    for (var subject in _allSubjects) {
+      final programs = subjectStudyPrograms[subject.id] ?? [];
+      selectedProgramIds[subject.id!] = programs.map((p) => p.id).toSet();
+    }
+  }
+
+  void _recalculateSubjectReport(String subjectId) {
+    final subject = _allSubjects.firstWhereOrNull((s) => s.id == subjectId);
+    if (subject == null) return;
+    final updatedReport = _calculateSingleSubject(subject);
+    final index = reportCards.indexWhere((r) => r.subject.id == subject.id);
+    if (index != -1)
+      reportCards[index] = updatedReport;
+    else
+      reportCards.add(updatedReport);
+    reportCards.refresh();
+  }
+
+  SubjectSummaryReportModel _calculateSingleSubject(SubjectModel subject) {
+    // ... (Same calculation logic as previous correct version) ...
+    // Copying the robust calculation logic from previous response:
+    final range = selectedDateRange.value;
+    final validProgramIds = selectedProgramIds[subject.id] ?? {};
+
+    bool isDateInRange(DateTime? date) {
+      if (range == null || date == null) return true;
+      final start = range.start;
+      final end = range.end.add(const Duration(days: 1)).subtract(const Duration(seconds: 1));
+      return date.isAfter(start.subtract(const Duration(seconds: 1))) && date.isBefore(end);
     }
 
-    final StudyProgram program = StudyProgram.fromFirestore(programSnapshot.docs.first);
-    final String studyProgramId = program.id;
+    final validActivities = _allClassroomActivities.where((a) => validProgramIds.contains(a.studyProgramId));
+    final validActivityIds = validActivities.map((a) => a.id).toSet();
+    final assignedQuizzes = validActivities.where((a) => a.type == ActivityType.quiz).toList();
+    final assignedTasks = validActivities.where((a) => a.type == ActivityType.task).toList();
 
-    // 2. Fetch all necessary data concurrently for the subject/program
-    final Future<QuerySnapshot> attendanceFuture = firestoreRefs.subjectAttendanceRef
-        .where('classroom_id', isEqualTo: classroomId)
-        .where('subject_id', isEqualTo: subjectId)
-        .where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(dateRange.start))
-        .where('date_time', isLessThanOrEqualTo: Timestamp.fromDate(dateRange.end))
-        .get();
-
-    final Future<QuerySnapshot> tasksFuture = firestoreRefs.taskSubmissionsRef
-        .where('classroomId', isEqualTo: classroomId)
-        .where('studyProgramId', isEqualTo: studyProgramId)
-        .where('studentIds', arrayContains: uid) // Filter for student's submissions
-        .get();
-
-    final Future<QuerySnapshot> quizzesFuture = firestoreRefs.quizResultRef
-        .where('classroomId', isEqualTo: classroomId)
-        .where('programId', isEqualTo: studyProgramId)
-        .where('userId', isEqualTo: uid)
-        .where('status', isEqualTo: 'finish') // Only finished results
-        .get();
-
-    final Future<QuerySnapshot> activityRelationFuture = firestoreRefs.studentStudyProgramRelationRef
-        .where('classroomId', isEqualTo: classroomId)
-        .where('studyProgramId', isEqualTo: studyProgramId)
-        .where('studentId', isEqualTo: uid)
-        .limit(1) // Expecting only one relation per student/program
-        .get();
-
-    // Fetch all AVAILABLE activities (the true denominator for calculation)
-    final Future<QuerySnapshot> activityDefinitionsFuture = firestoreRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).where('assignedClassIds', arrayContains: classroomId).get();
-
-    final results = await Future.wait([attendanceFuture, tasksFuture, quizzesFuture, activityRelationFuture, activityDefinitionsFuture]);
-
-    // 3. Parse Data
-    final attendanceList = results[0].docs.map((d) => SubjectAttendanceModel.fromFirestore(d)).toList();
-    final taskList = results[1].docs.map((d) => TaskSubmission.fromFirestore(d)).toList();
-    final quizList = results[2].docs.map((d) => QuizResultModel.fromFirestore(d)).toList();
-    final relationList = results[3].docs.map((d) => StudentStudyProgramRelation.fromFirestore(d)).toList();
-    final List<Activity> availableActivities = results[4].docs.map((d) => Activity.fromFirebase(d)).toList();
-
-    // Filter by assumed activity type
-    final List<String> availableTaskIds = availableActivities.where((a) => a.type == ActivityType.task).map((a) => a.id).toList();
-    final List<String> availableQuizIds = availableActivities.where((a) => a.type == ActivityType.quiz).map((a) => a.id).toList();
-
-    final totalAvailableTasks = availableTaskIds.length;
-    final totalAvailableQuizzes = availableQuizIds.length;
-
-    // --- A. Calculate Attendance ---
-    int present = 0, late = 0;
+    // Attendance
+    final subjectAttendance = _allAttendance.where((a) => a.subjectId == subject.id && isDateInRange(a.dateTime?.toDate())).toList();
     int totalSessions = 0;
-    for (var att in attendanceList) {
-      if (att.attendanceData != null && att.attendanceData!.containsKey(uid)) {
+    double earnedPoints = 0.0;
+    for (var att in subjectAttendance) {
+      if (att.attendanceData != null && att.attendanceData!.containsKey(_studentId)) {
         totalSessions++;
-        String status = att.attendanceData![uid]['status'] ?? 'absent';
-        if (status == 'present' || status == 'late') {
-          present++;
+        final raw = att.attendanceData![_studentId];
+        final status = (raw is Map ? raw['status'] : (raw is String ? raw : 'present')).toString().toLowerCase();
+        if (status == 'present')
+          earnedPoints += 1.0;
+        else if (status == 'sick' || status == 'permission')
+          earnedPoints += 0.5;
+      }
+    }
+    double attendanceScore = totalSessions == 0 ? 100.0 : (earnedPoints / totalSessions) * 100;
+
+    // Quiz
+    double totalQuizScore = 0.0;
+    if (assignedQuizzes.isNotEmpty) {
+      final Map<String, double> bestScores = {};
+      for (var res in _allQuizResults) {
+        if (validActivityIds.contains(res.activityId)) {
+          double score = res.markPercentage ?? 0.0;
+          if (score == 0.0 && (res.maxMark ?? 0) > 0) score = (res.totalMark ?? 0) / res.maxMark! * 100;
+          if (!bestScores.containsKey(res.activityId) || score > bestScores[res.activityId]!) bestScores[res.activityId] = score;
         }
       }
+      totalQuizScore = bestScores.values.fold(0.0, (sum, val) => sum + val);
     }
-    // Attendance Score (out of 100)
-    double attScore = totalSessions > 0 ? ((present) / totalSessions) * 100 : 0.0;
+    double quizScore = assignedQuizzes.isEmpty ? 100.0 : (totalQuizScore / assignedQuizzes.length);
 
-    // --- B. Calculate Tasks ---
-    double totalTaskGradeSum = 0;
-    for (var taskId in availableTaskIds) {
-      final studentSubmission = taskList.firstWhereOrNull((t) => t.activityId == taskId && t.grade != null);
-      // Assuming grade is already a percentage/score out of 100, if not, normalization is required here.
-      double grade = double.tryParse('${studentSubmission?.grade ?? 0.0}') ?? 0;
-      totalTaskGradeSum += grade;
-    }
-    // Average Task Grade (out of 100)
-    double avgTaskGrade = totalAvailableTasks > 0 ? totalTaskGradeSum / totalAvailableTasks : 0.0;
-
-    // --- C. Calculate Quizzes ---
-    double totalBestQuizScoreSum = 0;
-    final Map<String, List<QuizResultModel>> resultsByQuizActivityId = {};
-    for (var result in quizList) {
-      if (result.activityId.isNotEmpty && result.status == QuizResultStatus.finish) {
-        resultsByQuizActivityId.putIfAbsent(result.activityId, () => []).add(result);
-      }
-    }
-
-    for (var quizId in availableQuizIds) {
-      final attempts = resultsByQuizActivityId[quizId] ?? [];
-      double bestScorePercentage = 0.0;
-
-      if (attempts.isNotEmpty) {
-        for (var attempt in attempts) {
-          double currentAttemptPercentage = 0.0;
-          if (attempt.maxMark != null && attempt.maxMark! > 0 && attempt.totalMark != null) {
-            currentAttemptPercentage = (attempt.totalMark! / attempt.maxMark!) * 100;
-          } else {
-            currentAttemptPercentage = attempt.markPercentage ?? 0.0;
-          }
-          if (currentAttemptPercentage > bestScorePercentage) {
-            bestScorePercentage = currentAttemptPercentage;
-          }
+    // Task
+    double totalTaskScore = 0.0;
+    if (assignedTasks.isNotEmpty) {
+      final Map<String, double> taskScores = {};
+      for (var sub in _allTaskSubmissions) {
+        if (validActivityIds.contains(sub.activityId)) {
+          double score = (sub.grade ?? 0).toDouble();
+          taskScores[sub.activityId] = score;
         }
-        totalBestQuizScoreSum += bestScorePercentage;
       }
+      totalTaskScore = taskScores.values.fold(0.0, (sum, val) => sum + val);
     }
-    // Average Quiz Score (out of 100)
-    double avgQuizScore = totalAvailableQuizzes > 0 ? totalBestQuizScoreSum / totalAvailableQuizzes : 0.0;
+    double taskScore = assignedTasks.isEmpty ? 100.0 : (totalTaskScore / assignedTasks.length);
 
-    // --- D. Activity Progress ---
-    final relation = relationList.isNotEmpty ? relationList.first : null;
-    int totalActs = relation?.activityProgress.length ?? 0;
-    int learnedActs = relation?.activityProgress.where((a) => a.isLearned).length ?? 0;
-    // Activity Progress (out of 100)
-    double activityScore = totalActs > 0 ? (learnedActs / totalActs) * 100 : 0.0;
+    // Progress
+    int totalModules = 0;
+    int learnedModules = 0;
+    final relevantRelations = _allRelations.where((r) => validProgramIds.contains(r.studyProgramId));
+    for (var rel in relevantRelations) {
+      totalModules += rel.activityProgress.length;
+      learnedModules += rel.activityProgress.where((p) => p.isLearned).length;
+    }
+    double progressScore = totalModules == 0 ? 0.0 : (learnedModules / totalModules) * 100;
 
-    // --- E. Final Grade Calculation (Unweighted Average) ---
-    int componentCount = 4; // Attendance, Task, Quiz, Activity
-    double finalGrade = (attScore + avgTaskGrade + avgQuizScore + activityScore) / componentCount;
+    double finalGrade = (attendanceScore + quizScore + taskScore + progressScore) / 4;
 
     return SubjectSummaryReportModel(
       subject: subject,
-      studyProgramId: studyProgramId,
+      studyProgramId: validProgramIds.join(','),
       finalGrade: finalGrade,
-      attendancePercentage: attScore,
-      averageTaskGrade: avgTaskGrade,
-      averageQuizScore: avgQuizScore,
-      progressPercentage: activityScore,
+      attendancePercentage: attendanceScore,
+      averageTaskGrade: taskScore,
+      averageQuizScore: quizScore,
+      progressPercentage: progressScore,
       totalSessions: totalSessions,
-      tasksAssigned: totalAvailableTasks,
-      quizzesAssigned: totalAvailableQuizzes,
-      activitiesTotal: totalActs,
+      tasksAssigned: assignedTasks.length,
+      quizzesAssigned: assignedQuizzes.length,
+      activitiesTotal: totalModules,
+      activitiesCompleted: learnedModules,
     );
   }
 }

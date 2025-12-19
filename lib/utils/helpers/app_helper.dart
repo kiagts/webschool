@@ -18,6 +18,10 @@ class AppHelper {
     );
   }
 
+  static String formatDate(DateTime date, {String format = 'dd MMM yyyy'}) {
+    return DateFormat(format).format(date);
+  }
+
   static String generateRandomString(int len) {
     var r = Random();
     const chars = 'AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz1234567890';

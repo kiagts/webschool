@@ -119,7 +119,7 @@ class AppTheme {
     primaryColor: _primary,
     primarySwatch: _primarySwatch,
     scaffoldBackgroundColor: _background,
-    dividerColor: Colors.grey.withOpacity(0.1),
+    dividerColor: Colors.grey.withOpacity(0.3),
 
     colorScheme: const ColorScheme.light(
       primary: _primary,

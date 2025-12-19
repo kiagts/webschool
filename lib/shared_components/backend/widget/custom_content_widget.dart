@@ -11,7 +11,13 @@ class CustomContentWidget extends StatelessWidget {
   final Map data;
   final double? imageHeight;
   final double? videoHeight;
-  const CustomContentWidget({super.key, required this.data, this.fontSize, this.imageHeight, this.videoHeight});
+  const CustomContentWidget({
+    super.key,
+    required this.data,
+    this.fontSize = 14,
+    this.imageHeight,
+    this.videoHeight,
+  });
 
   @override
   Widget build(BuildContext context) {

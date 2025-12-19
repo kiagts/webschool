@@ -269,6 +269,47 @@ class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
     );
   }
 
+  String _detectStudentBehavior(SubjectSummaryReportModel report) {
+    // Defined locally as Equal Percentage (25%) since controller is unchanged
+    const double wAtt = 25.0;
+    const double wTask = 25.0;
+    const double wQuiz = 25.0;
+    const double wAct = 25.0;
+
+    final lostAtt = (100 - report.attendancePercentage) * (wAtt / 100);
+    final lostTask = (100 - report.averageTaskGrade) * (wTask / 100);
+    final lostQuiz = (100 - report.averageQuizScore) * (wQuiz / 100);
+    final lostAct = (100 - report.progressPercentage) * (wAct / 100);
+
+    final losses = {'Attendance': lostAtt, 'Tasks': lostTask, 'Quizzes': lostQuiz, 'Activities': lostAct};
+
+    // Safety check for empty losses to avoid reduce error (though unlikely with fixed keys)
+    if (losses.isEmpty) return "Data insufficient for analysis.";
+
+    final biggestDrag = losses.entries.reduce((a, b) => a.value > b.value ? a : b);
+    final biggestDragKey = biggestDrag.key;
+    final biggestDragValue = biggestDrag.value;
+
+    if (report.finalGrade >= 85) {
+      if (biggestDragValue < 2.0) return "Top Performer: Near-perfect scores across all weighted categories.";
+      return "High Performer: Excellent overall, with minor room for improvement in $biggestDragKey.";
+    }
+    if (report.finalGrade < 50) return "At Risk: Grade is critically low. The biggest negative factor is $biggestDragKey, which is reducing the final grade by ${biggestDragValue.toStringAsFixed(1)} points.";
+    if (biggestDragValue > 10.0) return "Inconsistent: Overall performance is being heavily impacted by $biggestDragKey. Improving this single area would significantly boost the final grade.";
+
+    final maxWeight = [wAtt, wTask, wQuiz, wAct].reduce((a, b) => a > b ? a : b);
+    if (maxWeight > 60 && losses.entries.firstWhere((e) => e.value == biggestDragValue).key == biggestDragKey) {
+      return "Weight Sensitivity: This grade is highly sensitive to $biggestDragKey (weighted at ${maxWeight.toStringAsFixed(0)}%). Focus improvement efforts here.";
+    }
+    return "Stable Performance: The student shows average consistency. To improve, focus on $biggestDragKey (currently costing ${biggestDragValue.toStringAsFixed(1)} grade points).";
+  }
+
+  Color _getBehaviorColor(double grade) {
+    if (grade >= 85) return const Color(0xFF2ebf91);
+    if (grade < 50) return const Color(0xFFFF5E62);
+    return Colors.blue;
+  }
+
   Widget _buildSubjectReportCard(SubjectSummaryReportModel report) {
     final subjectName = report.subject.name ?? "Unknown Subject";
     final finalGrade = report.finalGrade;
@@ -279,6 +320,11 @@ class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
     final quizWidget = _buildMetricItem("Quizzes", report.averageQuizScore, EvaIcons.questionMarkCircleOutline, Colors.orange);
     final taskWidget = _buildMetricItem("Tasks", report.averageTaskGrade, EvaIcons.edit2Outline, Colors.purple);
     final progWidget = _buildMetricItem("Progress", report.progressPercentage, EvaIcons.trendingUpOutline, Colors.teal);
+
+    // --- Behavior Note ---
+    // Applying the logic requested by user
+    final behaviorNote = _detectStudentBehavior(report);
+    final behaviorColor = _getBehaviorColor(finalGrade);
 
     return Container(
       margin: const EdgeInsets.only(bottom: kSpacing),
@@ -335,12 +381,11 @@ class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
             ),
           ),
 
-          // 2. Metrics Grid (Responsive: 4 Columns Desktop, 2 Columns Mobile)
+          // 2. Metrics Grid
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: ResponsiveBuilder.isDesktop(context)
                 ? Row(
-                    // Desktop: Single Row of 4
                     children: [
                       Expanded(child: attWidget),
                       const SizedBox(width: 16),
@@ -352,7 +397,6 @@ class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
                     ],
                   )
                 : Column(
-                    // Mobile: 2 Rows of 2
                     children: [
                       Row(
                         children: [
@@ -373,7 +417,33 @@ class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
                   ),
           ),
 
-          // 3. Footer
+          // 3. Insight / Behavior Note
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: behaviorColor.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: behaviorColor.withOpacity(0.2)),
+              ),
+              child: Row(
+                children: [
+                  Icon(EvaIcons.bulbOutline, color: behaviorColor, size: 20),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      behaviorNote,
+                      style: TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // 4. Footer
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(

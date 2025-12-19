@@ -46,8 +46,9 @@ class QuizDetailController extends GetxController {
       return;
     }
     if (user.value?.role == 'student') {
+      // FIX: Only call fetchQuizResults.
+      // validateQuizAvailability will be called internally after data is loaded.
       fetchQuizResults();
-      validateQuizAvailability();
     }
     isLoading.value = false;
   }
@@ -79,6 +80,9 @@ class QuizDetailController extends GetxController {
       results.sort((a, b) => (a.startAt ?? Timestamp.now()).compareTo(b.startAt ?? Timestamp.now()));
 
       quizResults.assignAll(results);
+
+      // FIX: Validate availability ONLY after results are fetched and assigned
+      await validateQuizAvailability();
     } catch (e) {
       errorMessage.value = 'Failed to fetch quiz results: $e';
       AppSnackbar.error(context, errorMessage.value);
@@ -104,12 +108,11 @@ class QuizDetailController extends GetxController {
     final endTime = activity.classSchedules?[classroomId]?['endTime']?.toDate();
     final isWithinTime = startTime != null && endTime != null && now.isAfter(startTime) && now.isBefore(endTime);
 
+    // Logic: Allowed if attempts < max AND no active quiz AND within time window
     canStartQuiz.value = attemptCount < maxAttempts && !hasPendingOrInProgressQuiz && isWithinTime;
 
-    if (!isWithinTime) {
-      errorMessage.value = 'Quiz is not available at this time.';
-      AppSnackbar.error(context, errorMessage.value);
-    }
+    // Optional: You can set specific error messages here if needed for debugging
+    // if (!isWithinTime) errorMessage.value = 'Quiz is not available at this time.';
   }
 
   bool hasPendingOrInProgressQuiz() {
@@ -172,11 +175,10 @@ class QuizDetailController extends GetxController {
             classroomId: classroomId,
             programId: programId,
             onQuizSubmitted: (QuizResultModel updatedResult) {
-              // Update quizResults reactively
               quizResults.removeWhere((result) => result.id == updatedResult.id);
               quizResults.add(updatedResult);
               quizResults.sort((a, b) => (a.startAt ?? Timestamp.now()).compareTo(b.startAt ?? Timestamp.now()));
-              validateQuizAvailability(); // Re-validate to update canStartQuiz
+              validateQuizAvailability();
             },
           ),
         );
@@ -199,6 +201,7 @@ class QuizDetailController extends GetxController {
       await setNewQuizResult();
     } else {
       QuizResultModel quizResult = QuizResultModel.fromFirestore(checkAttemptQuery.docs.first);
+      // Logic for existing attempt but not finished (edge case handled by resume usually)
       if (quizResult.status != QuizResultStatus.finish) {
         AppRoutes.pushGlobalScreen(
           child: QuizTakingScreen(
@@ -207,23 +210,26 @@ class QuizDetailController extends GetxController {
             classroomId: classroomId,
             programId: programId,
             onQuizSubmitted: (QuizResultModel updatedResult) {
-              // Update quizResults reactively
               quizResults.removeWhere((result) => result.id == updatedResult.id);
               quizResults.add(updatedResult);
               quizResults.sort((a, b) => (a.startAt ?? Timestamp.now()).compareTo(b.startAt ?? Timestamp.now()));
-              validateQuizAvailability(); // Re-validate to update canStartQuiz
+              validateQuizAvailability();
             },
           ),
         );
       } else {
+        // Check max attempts
         if ((activity.quizNumberOfAttempt ?? 0) > 0) {
           if (checkAttemptQuery.size < (activity.quizNumberOfAttempt ?? 0)) {
             await setNewQuizResult();
           } else {
-            AppSnackbar.error(context, 'You have already followed this quiz');
+            // This is the fallback safety, but UI should prevent it first
+            AppSnackbar.error(context, 'You have reached the maximum number of attempts.');
             return;
           }
         } else {
+          // 0 means unlimited? or if not set. Usually > 0.
+          // Assuming 0/null logic is handled in validateQuizAvailability as '1' or 'unlimited'
           await setNewQuizResult();
         }
       }
@@ -278,6 +284,8 @@ class QuizDetailController extends GetxController {
     );
 
     await ref.set(data.toFirestore(), SetOptions(merge: true));
+
+    // Navigate
     AppRoutes.pushGlobalScreen(
       child: QuizTakingScreen(
         activityId: activity.id,
@@ -285,11 +293,10 @@ class QuizDetailController extends GetxController {
         classroomId: classroomId,
         programId: programId,
         onQuizSubmitted: (QuizResultModel updatedResult) {
-          // Update quizResults reactively
           quizResults.removeWhere((result) => result.id == updatedResult.id);
           quizResults.add(updatedResult);
           quizResults.sort((a, b) => (a.startAt ?? Timestamp.now()).compareTo(b.startAt ?? Timestamp.now()));
-          validateQuizAvailability(); // Re-validate to update canStartQuiz
+          validateQuizAvailability();
         },
       ),
     );

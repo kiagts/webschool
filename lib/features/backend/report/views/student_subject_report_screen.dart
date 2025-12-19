@@ -138,6 +138,7 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
           width: ResponsiveBuilder.isDesktop(context) ? 400 : double.maxFinite,
           child: ListView.builder(
             shrinkWrap: true,
+            padding: EdgeInsets.zero,
             itemCount: items.length,
             itemBuilder: (context, index) {
               final item = items[index];
@@ -214,6 +215,7 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
             height: 300,
             child: ListView.builder(
               shrinkWrap: true,
+              padding: EdgeInsets.zero,
               itemCount: controller.availablePrograms.length,
               itemBuilder: (context, index) {
                 final program = controller.availablePrograms[index];

@@ -597,6 +597,7 @@ class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
 
                   return ListView.separated(
                     itemCount: allPrograms.length,
+                    padding: EdgeInsets.zero,
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final program = allPrograms[index];

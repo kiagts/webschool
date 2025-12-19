@@ -228,6 +228,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                   return ListView.builder(
                                     shrinkWrap: true,
                                     physics: const NeverScrollableScrollPhysics(),
+                                    padding: EdgeInsets.zero,
                                     itemCount: logs.length,
                                     itemBuilder: (context, index) {
                                       final log = logs[index];
@@ -702,6 +703,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
       return ListView.separated(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
         itemCount: groups.length,
         separatorBuilder: (_, __) => SizedBox(
           height: 12,
@@ -719,6 +721,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
       return ListView.separated(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
         itemCount: controller.students.length,
         separatorBuilder: (_, __) => SizedBox(
           height: 12,

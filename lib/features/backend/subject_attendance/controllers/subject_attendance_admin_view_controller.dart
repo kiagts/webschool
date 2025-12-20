@@ -5,7 +5,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/subject_attendance/views/subject_attendance_form_screen.dart';
@@ -23,6 +22,9 @@ import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
+// Date Range Picker Import
+import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
+
 class SubjectAttendanceAdminViewController extends GetxController {
   final ClassroomModel classroom;
   SubjectAttendanceAdminViewController({required this.classroom});
@@ -31,12 +33,15 @@ class SubjectAttendanceAdminViewController extends GetxController {
   final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
   Rxn<UserModel> get user => Get.find<UserController>().userData;
 
-  //final selectedTeacherId = Rxn<String>();
   String? runningYear;
   final teachingAssignments = RxList<TeachingAssignmentModel>();
   final subjects = RxList<SubjectModel>();
   final listData = RxList<SubjectAttendanceModel>();
   final selectedSubject = Rxn<SubjectModel>();
+
+  // Date Range Variable
+  final selectedDateRange = Rxn<drp.DateRange>();
+
   final listStudent = RxList<UserModel>();
   final isLoading = RxBool(false);
   final gettingStudent = RxBool(false);
@@ -44,7 +49,7 @@ class SubjectAttendanceAdminViewController extends GetxController {
   final teacherSlots = RxList<ScheduleSlot>();
   final dayConfigs = RxList<DayConfig>();
   final canEditSelectedAttendance = RxBool(false);
-  final invalidSlotsDetected = RxMap<String, bool>({}); // Map to track invalid slots per attendance ID
+  final invalidSlotsDetected = RxMap<String, bool>({});
 
   @override
   void onReady() {
@@ -53,10 +58,73 @@ class SubjectAttendanceAdminViewController extends GetxController {
     initData();
   }
 
+  void initData() async {
+    isLoading.value = true;
+    await fetchSubjectsTeachingAssignments();
+    await fetchDayConfigs();
+    await fetchStudents();
+    isLoading.value = false;
+  }
+
+  Future<void> fetchStudents() async {
+    gettingStudent.value = true;
+    try {
+      listStudent.assignAll(await UserService.getStudentByClass(classroom.id!));
+      listStudent.sort((a, b) => ((a.name ?? '').trim().toLowerCase()).compareTo((b.name ?? '').trim().toLowerCase()));
+    } catch (e) {
+      debugPrint('Error fetching students: $e');
+    } finally {
+      gettingStudent.value = false;
+    }
+  }
+
+  Map<String, int> getAggregatedStats() {
+    int present = 0;
+    int absent = 0;
+    int permission = 0;
+    int sick = 0;
+    int na = 0;
+
+    // Total expected records = Sessions * Students
+    // N/A is calculated as remaining checks not found in the explicit status
+
+    for (var attendance in listData) {
+      for (var student in listStudent) {
+        final status = attendance.attendanceData?[student.id]?['status'] ?? '';
+
+        switch (status) {
+          case 'present':
+            present++;
+            break;
+          case 'absent':
+            absent++;
+            break;
+          case 'permission':
+            permission++;
+            break;
+          case 'sick':
+            sick++;
+            break;
+          default:
+            na++;
+            break;
+        }
+      }
+    }
+
+    return {
+      'present': present,
+      'absent': absent,
+      'permission': permission,
+      'sick': sick,
+      'na': na,
+    };
+  }
+
   Future<void> fetchSubjectsTeachingAssignments() async {
     String? teacherId = user.value?.role == 'admin' ? null : user.value?.id;
     Query query = firestoreRefs.teachingAssignmentRef;
-    if (teacherId != '') {
+    if (teacherId != null && teacherId.isNotEmpty) {
       query = query.where('teacher_id', isEqualTo: teacherId);
     }
     query = query.where('classroom_id', isEqualTo: classroom.id ?? 'xxx');
@@ -67,202 +135,46 @@ class SubjectAttendanceAdminViewController extends GetxController {
     subjects.assignAll(await AcademyService.getSubjectByListId(teachingAssignments.map((e) => e.subjectId).toSet().toList()));
   }
 
-  Future<Timestamp> getServerTime() async {
-    try {
-      final result = await AppService.getInternetTime();
-      if (result == null) {
-        throw Exception('Failed to parse server time');
-      }
-      return Timestamp.fromDate(result);
-    } catch (e) {
-      debugPrint('Error fetching server time: $e');
-      return Timestamp.now();
+  // --- Updated getAttendance: Client Side Sorting ---
+  Future<void> getAttendance() async {
+    if (selectedSubject.value == null) {
+      listData.clear();
+      return;
     }
-  }
 
-  Future<void> fetchDayConfigs() async {
-    if (runningYear == null) return;
+    isLoading.value = true;
+    listData.clear();
+    index.value = 0;
 
     try {
-      DocumentSnapshot settingsDoc = await firestoreRefs.scheduleRef.doc(runningYear).get();
-      if (settingsDoc.exists) {
-        final data = settingsDoc.data() as Map<String, dynamic>?;
-        if (data != null && data.containsKey('dayConfigs')) {
-          List<dynamic> configs = data['dayConfigs'];
-          dayConfigs.value = configs.map((json) => DayConfig.fromJson(json)).toList();
-          for (var config in dayConfigs) {
-            config.ensureTimeRanges();
-          }
-        }
+      Query query = firestoreRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroom.id).where('subject_id', isEqualTo: selectedSubject.value!.id).where('running_year', isEqualTo: runningYear);
+
+      // Apply Date Range Filter
+      if (selectedDateRange.value != null) {
+        DateTime start = DateUtils.dateOnly(selectedDateRange.value!.start);
+        DateTime end = DateUtils.dateOnly(selectedDateRange.value!.end).add(const Duration(days: 1));
+
+        query = query.where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(start)).where('date_time', isLessThan: Timestamp.fromDate(end));
       }
-      if (dayConfigs.isEmpty) {
-        dayConfigs.value = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => DayConfig(day: day)).toList();
-        for (var config in dayConfigs) {
-          config.ensureTimeRanges();
-        }
-      }
+
+      // REMOVED: query = query.orderBy('date_time', descending: true);
+
+      QuerySnapshot snapshot = await query.get();
+
+      listData.assignAll(snapshot.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList());
+
+      // ADDED: Client side sorting (Newest first)
+      listData.sort((a, b) => (b.dateTime ?? Timestamp.now()).compareTo(a.dateTime ?? Timestamp.now()));
+
+      await validateAllAttendanceSlots();
     } catch (e) {
-      debugPrint('Error fetching day configs: $e');
+      debugPrint("Error fetching attendance: $e");
+    } finally {
+      isLoading.value = false;
     }
   }
 
-  Future<void> validateAllAttendanceSlots() async {
-    if (listData.isEmpty) {
-      invalidSlotsDetected.clear();
-      return;
-    }
-
-    // Skip slot validation for admins
-    if (user.value?.role == 'admin') {
-      for (var attendance in listData) {
-        invalidSlotsDetected[attendance.id!] = false;
-      }
-      await checkSelectedAttendanceSlot();
-      return;
-    }
-
-    // Proceed with slot validation for non-admins
-    for (var attendance in listData) {
-      if (attendance.slotNumbers != null && attendance.slotNumbers!.isNotEmpty) {
-        final attendanceDate = attendance.dateTime!.toDate();
-        final currentDay = DateFormat('EEEE').format(attendanceDate);
-        final currentSlotNumbers = attendance.slotNumbers!;
-        final validSlots = teacherSlots.where((slot) => slot.day == currentDay && slot.classroomId == attendance.classroomId && slot.subjectId == attendance.subjectId && slot.slotNumber != null && currentSlotNumbers.contains(slot.slotNumber)).map((slot) => slot.slotNumber!).toSet();
-
-        invalidSlotsDetected[attendance.id!] = currentSlotNumbers.any((slotNumber) => !validSlots.contains(slotNumber));
-      } else {
-        invalidSlotsDetected[attendance.id!] = false;
-      }
-    }
-
-    debugPrint(invalidSlotsDetected.toString());
-    await checkSelectedAttendanceSlot();
-  }
-
-  Future<void> checkSelectedAttendanceSlot() async {
-    if (listData.isEmpty || index.value < 0 || index.value >= listData.length) {
-      canEditSelectedAttendance.value = false;
-      return;
-    }
-
-    final selectedAttendance = listData[index.value];
-    final attendanceDate = selectedAttendance.dateTime!.toDate();
-    final currentDay = DateFormat('EEEE').format(attendanceDate);
-    final serverTime = await getServerTime();
-    final now = serverTime.toDate();
-
-    // Check if attendance is from today
-    final attendanceDateOnly = DateTime(attendanceDate.year, attendanceDate.month, attendanceDate.day);
-    final currentDateOnly = DateTime(now.year, now.month, now.day);
-    if (attendanceDateOnly.isAtSameMomentAs(currentDateOnly)) {
-      // For teachers, check if current time is within valid slot time range
-      if (user.value?.role == 'teacher') {
-        final dayConfig = dayConfigs.firstWhereOrNull((config) => config.day == currentDay && config.isActive);
-        if (dayConfig != null && selectedAttendance.slotNumbers != null) {
-          bool isValidTime = false;
-          for (var slotNumber in selectedAttendance.slotNumbers!) {
-            final slotIndex = slotNumber - 1;
-            if (slotIndex >= 0 && slotIndex < dayConfig.timeRanges.length) {
-              final timeRange = dayConfig.timeRanges[slotIndex];
-              final slotStart = DateTime(
-                now.year,
-                now.month,
-                now.day,
-                timeRange.startTime.hour,
-                timeRange.startTime.minute,
-              );
-              final slotEnd = DateTime(
-                now.year,
-                now.month,
-                now.day,
-                timeRange.endTime.hour,
-                timeRange.endTime.minute,
-              );
-              if (now.isAfter(slotStart) && now.isBefore(slotEnd)) {
-                isValidTime = true;
-                break;
-              }
-            }
-          }
-          canEditSelectedAttendance.value = isValidTime;
-        } else {
-          canEditSelectedAttendance.value = false;
-        }
-      } else {
-        // Admins can always edit
-        canEditSelectedAttendance.value = true;
-      }
-    } else {
-      // Only admins can edit past attendance
-      canEditSelectedAttendance.value = user.value?.role == 'admin';
-    }
-  }
-
-  Future<void> initData() async {
-    isLoading.value = true;
-    await fetchDayConfigs();
-    await fetchSubjectsTeachingAssignments();
-    getClassStudent();
-    isLoading.value = false;
-    index.value = 0;
-    selectedSubject.value = null;
-    invalidSlotsDetected.clear();
-    getClassStudent();
-  }
-
-  String timestampToString(Timestamp? timestamp) {
-    return AppHelper.dateFormat(timestamp: timestamp ?? Timestamp.now(), format: 'd MMM yy');
-  }
-
-  String formatSlots(SubjectAttendanceModel attendance, BuildContext context) {
-    if (attendance.slotNumbers == null || attendance.slotNumbers!.isEmpty) return 'No slots';
-    final attendanceDate = attendance.dateTime!.toDate();
-    final currentDay = DateFormat('EEEE').format(attendanceDate);
-    final dayConfig = dayConfigs.firstWhereOrNull((config) => config.day == currentDay && config.isActive);
-    if (dayConfig == null) return 'No schedule';
-
-    return attendance.slotNumbers!
-        .map((slotNumber) {
-          final slotIndex = slotNumber - 1;
-          if (slotIndex >= 0 && slotIndex < dayConfig.timeRanges.length) {
-            final timeRange = dayConfig.timeRanges[slotIndex];
-            return 'Slot $slotNumber (${timeRange.format(context)})';
-          }
-          return 'Slot $slotNumber';
-        })
-        .join(', ');
-  }
-
-  void getClassStudent() async {
-    if (gettingStudent.value) return;
-    gettingStudent.value = true;
-    listStudent.value = await UserService.getStudentByClass(classroom.id ?? fiEqualSafety);
-    listStudent.sort((a, b) => (a.name?.toLowerCase() ?? '').compareTo((b.name?.toLowerCase() ?? '')));
-    gettingStudent.value = false;
-  }
-
-  void getAttendance() async {
-    if (isLoading.value || selectedSubject.value == null) return;
-    index.value = 0;
-    isLoading.value = true;
-
-    QuerySnapshot getAtt = await firestoreRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroom.id ?? fiEqualSafety).where('subject_id', isEqualTo: selectedSubject.value?.id!).get();
-    List<SubjectAttendanceModel> tmpList = [];
-
-    var futureLoop = getAtt.docs.map((document) async {
-      SubjectAttendanceModel data = SubjectAttendanceModel.fromFirestore(document);
-      tmpList.add(data);
-      await Future.delayed(const Duration(microseconds: 1));
-    }).toList();
-
-    await Future.wait(futureLoop);
-    listData.value = tmpList;
-    // Sort descending by dateTime
-    listData.sort((a, b) => (b.dateTime ?? Timestamp.now()).compareTo(a.dateTime ?? Timestamp.now()));
-
-    await validateAllAttendanceSlots();
-    isLoading.value = false;
-  }
+  // --- Functions Preserved from your snippets ---
 
   void getToAdd(BuildContext context) async {
     if (selectedSubject.value == null) {
@@ -340,11 +252,103 @@ class SubjectAttendanceAdminViewController extends GetxController {
     }
   }
 
+  // --- End of Preserved Functions ---
+
+  Future<Timestamp> getServerTime() async {
+    try {
+      final result = await AppService.getInternetTime();
+      if (result == null) {
+        throw Exception('Failed to parse server time');
+      }
+      return Timestamp.fromDate(result);
+    } catch (e) {
+      debugPrint('Error fetching server time: $e');
+      return Timestamp.now();
+    }
+  }
+
+  Future<void> fetchDayConfigs() async {
+    if (runningYear == null) return;
+    try {
+      DocumentSnapshot settingsDoc = await firestoreRefs.scheduleRef.doc(runningYear).get();
+      if (settingsDoc.exists) {
+        final data = settingsDoc.data() as Map<String, dynamic>?;
+        if (data != null && data.containsKey('dayConfigs')) {
+          List<dynamic> configs = data['dayConfigs'];
+          dayConfigs.value = configs.map((json) => DayConfig.fromJson(json)).toList();
+          for (var config in dayConfigs) {
+            config.ensureTimeRanges();
+          }
+        }
+      }
+      if (dayConfigs.isEmpty) {
+        dayConfigs.value = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => DayConfig(day: day)).toList();
+        for (var config in dayConfigs) {
+          config.ensureTimeRanges();
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching day configs: $e');
+    }
+  }
+
+  Future<void> validateAllAttendanceSlots() async {
+    if (listData.isEmpty) {
+      invalidSlotsDetected.clear();
+      return;
+    }
+    if (user.value?.role == 'admin') {
+      for (var attendance in listData) {
+        invalidSlotsDetected[attendance.id!] = false;
+      }
+      await checkSelectedAttendanceSlot();
+      return;
+    }
+    for (var attendance in listData) {
+      if (attendance.slotNumbers != null && attendance.slotNumbers!.isNotEmpty) {
+        final attendanceDate = attendance.dateTime!.toDate();
+        final currentDay = DateFormat('EEEE').format(attendanceDate);
+        final currentSlotNumbers = attendance.slotNumbers!;
+        final validSlots = teacherSlots.where((slot) => slot.day == currentDay && slot.classroomId == attendance.classroomId && slot.subjectId == attendance.subjectId && slot.slotNumber != null && currentSlotNumbers.contains(slot.slotNumber)).map((slot) => slot.slotNumber!).toSet();
+        invalidSlotsDetected[attendance.id!] = currentSlotNumbers.any((slotNumber) => !validSlots.contains(slotNumber));
+      } else {
+        invalidSlotsDetected[attendance.id!] = false;
+      }
+    }
+    await checkSelectedAttendanceSlot();
+  }
+
+  Future<void> checkSelectedAttendanceSlot() async {
+    if (listData.isEmpty || index.value < 0 || index.value >= listData.length) {
+      canEditSelectedAttendance.value = false;
+      return;
+    }
+    if (user.value?.role == 'admin') {
+      canEditSelectedAttendance.value = true;
+      return;
+    }
+
+    final attendance = listData[index.value];
+    final serverTime = await getServerTime();
+    final creationTime = attendance.dateTime!;
+    final difference = serverTime.toDate().difference(creationTime.toDate()).inHours;
+
+    bool isTeacher = user.value?.id == attendance.teacherId;
+    bool isRecent = difference < 24;
+
+    canEditSelectedAttendance.value = isTeacher && isRecent;
+  }
+
   void deleteAttendance(BuildContext context, String attendanceId) async {
     if (isLoading.value) return;
     final attendance = listData.firstWhereOrNull((att) => att.id == attendanceId);
     if (attendance == null) return;
-    if (user.value?.role != 'admin' && user.value?.id != attendance.teacherId) return;
+
+    // Only Admin or the Creator (Teacher) can delete
+    if (user.value?.role != 'admin' && user.value?.id != attendance.teacherId) {
+      AppSnackbar.error(context, AppHelper.translate('permission_denied'));
+      return;
+    }
 
     isLoading.value = true;
     try {
@@ -368,9 +372,16 @@ class SubjectAttendanceAdminViewController extends GetxController {
     int count = 0;
     for (var attendance in listData) {
       if ((attendance.attendanceData?[studentId]?['status'] ?? '') == status) {
-        count += 1;
+        count++;
       }
     }
-    return '$count';
+    return count.toString();
+  }
+
+  String formatSlots(SubjectAttendanceModel attendance, BuildContext context) {
+    if (attendance.slotNumbers == null || attendance.slotNumbers!.isEmpty) {
+      return '';
+    }
+    return attendance.slotNumbers!.join(', ');
   }
 }

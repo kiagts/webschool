@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:excel/excel.dart' as excel_package;
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
@@ -7,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/quiz_result_model.dart';
@@ -22,7 +20,6 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
-import 'package:universal_platform/universal_platform.dart';
 
 import '../controllers/quiz_management_controller.dart';
 import 'quiz_result_statistic_screen.dart';
@@ -78,77 +75,181 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
     if (isExporting) return;
     setState(() => isExporting = true);
 
+    // 1. Create Excel & Sheet
     final excel = excel_package.Excel.createExcel();
-    final excel_package.Sheet sheet = excel[excel.getDefaultSheet()!];
+    final String sheetName = 'Quiz Report';
+    excel.rename(excel.getDefaultSheet()!, sheetName);
+    final excel_package.Sheet sheet = excel[sheetName];
 
+    // 2. Fetch Data
     Activity? quiz;
     ClassroomModel? classroom;
     DocumentSnapshot quizDoc = await dbRefs.activityRef.doc(widget.activityId).get();
     DocumentSnapshot classDoc = await dbRefs.classroomRef.doc(widget.classroomId).get();
-    if (quizDoc.exists) {
-      quiz = Activity.fromFirebase(quizDoc);
-    }
-    if (classDoc.exists) {
-      classroom = ClassroomModel.fromFirestore(classDoc);
+
+    if (quizDoc.exists) quiz = Activity.fromFirebase(quizDoc);
+    if (classDoc.exists) classroom = ClassroomModel.fromFirestore(classDoc);
+
+    // --- 3. DEFINE STYLES ---
+
+    // A. Subtle Border (Used everywhere now)
+    final borderSideSubtle = excel_package.Border(
+      borderStyle: excel_package.BorderStyle.Thin,
+      borderColorHex: excel_package.ExcelColor.fromHexString('FFD6D6D6'), // Very light grey
+    );
+
+    // B. Base Style
+    final baseStyle = excel_package.CellStyle(
+      fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri),
+      fontSize: 10,
+      verticalAlign: excel_package.VerticalAlign.Center,
+      horizontalAlign: excel_package.HorizontalAlign.Center,
+      leftBorder: borderSideSubtle,
+      rightBorder: borderSideSubtle,
+      topBorder: borderSideSubtle,
+      bottomBorder: borderSideSubtle,
+    );
+
+    // C. Header Style (Clean Blue, No Thick Borders)
+    final headerStyle = baseStyle.copyWith(
+      fontSizeVal: 11,
+      boldVal: true,
+      fontColorHexVal: excel_package.ExcelColor.white,
+      backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FF1565C0'), // Deep Blue
+      // Borders are now the same subtle thin line as the rest
+    );
+
+    // D. Title Styles
+    final titleStyle = excel_package.CellStyle(
+      fontSize: 14,
+      bold: true,
+      fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri),
+      horizontalAlign: excel_package.HorizontalAlign.Left,
+      verticalAlign: excel_package.VerticalAlign.Center,
+    );
+
+    // E. Status Styles
+    final passStyle = baseStyle.copyWith(
+      backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FFE8F5E9'), // Pale Green
+      fontColorHexVal: excel_package.ExcelColor.fromHexString('FF2E7D32'), // Dark Green
+      boldVal: true,
+    );
+
+    final failStyle = baseStyle.copyWith(
+      backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FFFFEBEE'), // Pale Red
+      fontColorHexVal: excel_package.ExcelColor.fromHexString('FFC62828'), // Dark Red
+      boldVal: true,
+    );
+
+    final nameStyle = baseStyle.copyWith(
+      horizontalAlignVal: excel_package.HorizontalAlign.Left,
+    );
+
+    // --- 4. BUILD REPORT CONTENT ---
+
+    List<String> columns = ['No', 'Student Name', 'Mark (%)', 'Status', 'Start Time', 'Finish Time', 'Duration (Min)', 'Flags', 'Attempts'];
+    int colCount = columns.length;
+
+    // -- Merged Title Header --
+    sheet.merge(excel_package.CellIndex.indexByString("A1"), excel_package.CellIndex.indexByColumnRow(columnIndex: colCount - 1, rowIndex: 0));
+    var titleCell = sheet.cell(excel_package.CellIndex.indexByString("A1"));
+    titleCell.value = excel_package.TextCellValue((quiz?.title ?? 'Quiz Report').toUpperCase());
+    titleCell.cellStyle = titleStyle;
+    sheet.setRowHeight(0, 30.0);
+
+    sheet.merge(excel_package.CellIndex.indexByString("A2"), excel_package.CellIndex.indexByColumnRow(columnIndex: colCount - 1, rowIndex: 1));
+    var classCell = sheet.cell(excel_package.CellIndex.indexByString("A2"));
+    classCell.value = excel_package.TextCellValue("Classroom: ${classroom?.name ?? '-'} | Generated: ${AppHelper.dateFormat(timestamp: Timestamp.now(), format: 'dd MMM yyyy, HH:mm')}");
+    classCell.cellStyle = titleStyle.copyWith(fontSizeVal: 11, boldVal: false);
+    sheet.setRowHeight(1, 20.0);
+
+    sheet.setRowHeight(2, 10.0); // Spacer
+
+    // -- Table Headers --
+    int headerRowIndex = 3;
+    sheet.setRowHeight(headerRowIndex, 25.0);
+
+    for (var i = 0; i < columns.length; i++) {
+      _setCell(sheet, i, headerRowIndex, columns[i], headerStyle);
     }
 
-    // Adding headers
-    List headers = ['No', 'Student', 'Mark (%)', 'Passing Status', 'Start Time', 'Finish Time', 'Time Spent', 'Suspicious Attempts', 'Number of Attempts'];
-
-    for (var i = 0; i < headers.length; i++) {
-      var cell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0));
-      cell.cellStyle = excel_package.CellStyle(backgroundColorHex: excel_package.ExcelColor.fromHexString('#D2D2D2'), fontSize: 10, bold: true);
-      cell.value = excel_package.TextCellValue(headers[i].toString());
-    }
-
+    // -- Data Rows --
     int studentCount = 1;
-    int rowCount = 0;
+    int currentRowIndex = headerRowIndex + 1;
+
     for (UserModel student in controller.listStudent) {
       List<QuizResultModel> quizResults = controller.listResults.where((element) => element.userId == student.id).toList();
       quizResults.sort((a, b) => (b.startAt ?? Timestamp.now()).compareTo(a.startAt ?? Timestamp.now()));
 
+      // Default row height
+      sheet.setRowHeight(currentRowIndex, 22.0);
+
       if (quizResults.isEmpty) {
-        List rows = [studentCount, (student.name ?? ''), '', '', '', '', '', '', '0'];
-        sheet.appendRow(rows.map((row) => excel_package.TextCellValue(row.toString())).toList());
-        var cell1 = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: rowCount + 1));
-        cell1.cellStyle = excel_package.CellStyle(fontSize: 10, bold: true);
-        var cell2 = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: rowCount + 1));
-        cell2.cellStyle = excel_package.CellStyle(fontSize: 10, bold: true);
-        rowCount++;
+        _setCell(sheet, 0, currentRowIndex, studentCount, baseStyle);
+        _setCell(sheet, 1, currentRowIndex, student.name ?? '', nameStyle);
+        for (int c = 2; c < columns.length; c++) {
+          _setCell(sheet, c, currentRowIndex, '-', baseStyle);
+        }
+        currentRowIndex++;
       } else {
         for (var i = 0; i < quizResults.length; i++) {
+          sheet.setRowHeight(currentRowIndex, 22.0); // Ensure height is set for every row loop
           QuizResultModel result = quizResults[i];
-          List rows = [
-            i == 0 ? studentCount : '',
-            i == 0 ? (student.name ?? '') : '',
-            (result.markPercentage ?? 0).toStringAsFixed(0),
-            result.status == QuizResultStatus.finish ? quizResultPassingStatusRequest(result.passingStatus) : '',
-            AppHelper.dateFormat(timestamp: result.startAt, format: 'dd/MM/yyyy HH:mm'),
-            AppHelper.dateFormat(timestamp: result.finishAt, format: 'dd/MM/yyyy HH:mm'),
-            '${(result.timeSpent! / 60).toStringAsFixed(0)} Minute',
-            '${result.suspiciousAttempted ?? 0}',
-            quizResults.length.toString(),
-          ];
-          sheet.appendRow(rows.map((row) => excel_package.TextCellValue(row.toString())).toList());
-          rowCount++;
-          var cell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: rowCount));
-          cell.cellStyle = excel_package.CellStyle(backgroundColorHex: excel_package.ExcelColor.fromHexString(result.status == QuizResultStatus.finish ? (result.passingStatus == QuizResultPassingStatus.passed ? '#00ff00' : '#ff0000') : '#ffffff'));
+
+          excel_package.CellStyle statusStyle = baseStyle;
+          String statusText = '-';
+
+          if (result.status == QuizResultStatus.finish) {
+            if (result.passingStatus == QuizResultPassingStatus.passed) {
+              statusStyle = passStyle;
+              statusText = "PASSED";
+            } else {
+              statusStyle = failStyle;
+              statusText = "FAILED";
+            }
+          }
+
+          _setCell(sheet, 0, currentRowIndex, i == 0 ? studentCount : '', baseStyle);
+          _setCell(sheet, 1, currentRowIndex, i == 0 ? (student.name ?? '') : '', nameStyle);
+          _setCell(sheet, 2, currentRowIndex, (result.markPercentage ?? 0).toStringAsFixed(1), baseStyle);
+          _setCell(sheet, 3, currentRowIndex, statusText, statusStyle);
+          _setCell(sheet, 4, currentRowIndex, AppHelper.dateFormat(timestamp: result.startAt, format: 'dd/MM/yy HH:mm'), baseStyle);
+          _setCell(sheet, 5, currentRowIndex, AppHelper.dateFormat(timestamp: result.finishAt, format: 'dd/MM/yy HH:mm'), baseStyle);
+          _setCell(sheet, 6, currentRowIndex, (result.timeSpent! / 60).toStringAsFixed(0), baseStyle);
+          _setCell(sheet, 7, currentRowIndex, (result.suspiciousAttempted ?? 0).toString(), baseStyle);
+          _setCell(sheet, 8, currentRowIndex, quizResults.length.toString(), baseStyle);
+
+          currentRowIndex++;
         }
       }
       studentCount++;
     }
 
-    for (var i = 0; i < headers.length; i++) {
+    // --- 5. COLUMN WIDTHS ---
+    // Specific small width for 'No' column (Index 0)
+    sheet.setColumnWidth(0, 8.0);
+
+    // Wider width for 'Student Name' (Index 1)
+    sheet.setColumnWidth(1, 35.0);
+
+    // Auto-fit the rest roughly, then override specific ones for consistency
+    for (var i = 2; i < columns.length; i++) {
       sheet.setColumnAutoFit(i);
     }
 
-    String fileName = DateTime.now().millisecondsSinceEpoch.toString();
-    var fileBytes = excel.encode();
+    // Consistent widths for time/date columns for cleaner look
+    sheet.setColumnWidth(4, 18.0); // Start Time
+    sheet.setColumnWidth(5, 18.0); // Finish Time
+
+    // --- 6. SAVE ---
+    String fileName = '${DateTime.now().millisecondsSinceEpoch}_${classroom?.name}_${quiz?.title}';
+    var fileBytes = excel.save();
 
     if (fileBytes == null) {
       if (context.mounted) {
         AppSnackbar.error(context, AppHelper.translate('excel_encoding_failed').toSentenceCase());
       }
+      setState(() => isExporting = false);
       return;
     }
 
@@ -156,14 +257,14 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
 
     if (kIsWeb) {
       await FileSaver.instance.saveFile(
-        name: '${fileName}_${classroom?.name}_${quiz?.title}',
+        name: fileName,
         bytes: uint8list,
         fileExtension: 'xlsx',
         mimeType: MimeType.microsoftExcel,
       );
     } else {
       await FileSaver.instance.saveAs(
-        name: '${fileName}_${classroom?.name}_${quiz?.title}',
+        name: fileName,
         bytes: uint8list,
         fileExtension: 'xlsx',
         mimeType: MimeType.microsoftExcel,
@@ -171,6 +272,19 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
     }
 
     setState(() => isExporting = false);
+  }
+
+  // Helper (Unchanged)
+  void _setCell(excel_package.Sheet sheet, int col, int row, dynamic value, excel_package.CellStyle style) {
+    var cell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: col, rowIndex: row));
+    if (value is int) {
+      cell.value = excel_package.IntCellValue(value);
+    } else if (value is double) {
+      cell.value = excel_package.DoubleCellValue(value);
+    } else {
+      cell.value = excel_package.TextCellValue(value.toString());
+    }
+    cell.cellStyle = style;
   }
 
   // --- UI Build ---

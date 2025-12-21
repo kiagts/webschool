@@ -9,6 +9,7 @@ import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/quiz_result_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -561,5 +562,12 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
       AppSnackbar.error(context, 'Failed to submit quiz: $e');
       loading.value = false;
     }
+
+    AcademyService.setActivityRelationNoTimer(
+      studentIds: [user.value?.id ?? ''],
+      programId: programId,
+      activityId: quiz.value?.id ?? 'xxx',
+      classroomId: classroomId,
+    );
   }
 }

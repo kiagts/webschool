@@ -9,6 +9,8 @@ class AssignmentGraderSubmissionModel {
   final String? content;
   final String? fileUrl;
   String? feedback;
+  // NEW: Grade field added for statistics
+  final double? grade;
   final Timestamp? timestamp;
 
   AssignmentGraderSubmissionModel({
@@ -20,6 +22,7 @@ class AssignmentGraderSubmissionModel {
     this.content,
     this.fileUrl,
     this.feedback,
+    this.grade,
     this.timestamp,
   });
 
@@ -34,6 +37,8 @@ class AssignmentGraderSubmissionModel {
       content: data['content'] as String?,
       fileUrl: data['file_url'] as String?,
       feedback: data['feedback'] as String?,
+      // Parse grade safely as double
+      grade: (data['grade'] as num?)?.toDouble(),
       timestamp: data['timestamp'] is Timestamp ? data['timestamp'] as Timestamp : Timestamp.now(),
     );
   }
@@ -48,6 +53,7 @@ class AssignmentGraderSubmissionModel {
       'content': content,
       'file_url': fileUrl,
       'feedback': feedback,
+      'grade': grade,
       'timestamp': timestamp ?? FieldValue.serverTimestamp(),
     };
     jsonMap.removeWhere((key, value) => value == null);

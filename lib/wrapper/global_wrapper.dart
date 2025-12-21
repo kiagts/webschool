@@ -32,6 +32,7 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
   final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
   final TextEditingController urlText = TextEditingController();
   final ThemeController themeController = Get.find<ThemeController>();
+  bool _isConnecting = false;
 
   @override
   void initState() {
@@ -64,69 +65,130 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
     }
   }
 
-  Widget noSchoolIdWidget() => kIsWeb ? Scaffold(body: Center(child: Image.asset('assets/images/raster/404.png'))) : setUrlWidget();
+  Widget noSchoolIdWidget() => kIsWeb
+      ? Scaffold(
+          body: Center(child: Image.asset('assets/images/raster/404.png')),
+        )
+      : setUrlWidget();
 
-  Widget setUrlWidget() => Scaffold(
-    backgroundColor: Theme.of(context).cardColor,
-    body: Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisSize: MainAxisSize.max,
-        children: [
-          Lottie.asset('assets/lottie/community.json'),
-          TextField(
-            controller: urlText,
-            style: AppDecoration.inputTextStyle(context),
-            decoration: AppDecoration.customInputDecoration(
-              context,
-              prefixIcon: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 4),
-                child: Text(
-                  'https://',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontSize: 13,
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
+  Widget setUrlWidget() {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Scaffold(
+      backgroundColor: theme.cardColor,
+      // SafeArea ensures content doesn't overlap with notches or status bars
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 20),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // 1. Engaging Visual
+                Lottie.asset(
+                  'assets/lottie/welcome.json',
+                  height: 220,
+                  repeat: true,
+                ),
+                const SizedBox(height: 20),
+
+                // 2. Clear Headline and Subtitle
+                Text(
+                  "Find Your School",
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onSurface,
                   ),
                 ),
-              ),
+                const SizedBox(height: 8),
+                Text(
+                  "Please enter your school's unique domain to get started.",
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurface.withOpacity(0.6),
+                  ),
+                ),
+                const SizedBox(height: 32),
+
+                // 3. Modernized Input Field
+                TextField(
+                  controller: urlText,
+                  style: AppDecoration.inputTextStyle(context),
+                  decoration: AppDecoration.customInputDecoration(
+                    context,
+                    prefixIcon: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
+                      child: Text(
+                        'https://',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.primary.withOpacity(0.7),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // 4. Primary Action Button
+                SizedBox(
+                  width: double.infinity,
+                  height: 45,
+                  child: DynamicButton(
+                    isLoading: _isConnecting,
+                    onTap: _isConnecting
+                        ? null
+                        : () async {
+                            String url = urlText.text.trim();
+                            if (url.isNotEmpty) {
+                              setState(() => _isConnecting = true); // Start Loading
+                              try {
+                                String domain = url.toLowerCase();
+                                QuerySnapshot querySnapshot = await _dbRefs.schoolsRef.where('domain', isEqualTo: domain).limit(1).get();
+
+                                if (querySnapshot.size > 0) {
+                                  String schoolId = querySnapshot.docs.first.id;
+                                  await _dbRefs.setSchoolId(schoolId, domain);
+                                } else {
+                                  _showErrorSnackBar('No school found for: $domain');
+                                }
+                              } catch (e) {
+                                _showErrorSnackBar('Connection failed: $e');
+                              } finally {
+                                if (mounted) setState(() => _isConnecting = false); // Stop Loading
+                              }
+                            }
+                          },
+                    builder: (isHovered) => Text(
+                      AppHelper.translate('connect_now').toTitleCase(),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 15),
-          DynamicButton(
-            onTap: () async {
-              String url = urlText.text;
-              if (url.isNotEmpty) {
-                try {
-                  String domain = url.toLowerCase().trim();
-                  QuerySnapshot querySnapshot = await _dbRefs.schoolsRef.where('domain', isEqualTo: domain).limit(1).get();
-                  if (querySnapshot.size > 0) {
-                    String schoolId = querySnapshot.docs.first.id;
-                    await _dbRefs.setSchoolId(schoolId, domain);
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('No school found for domain: $domain')),
-                    );
-                  }
-                } catch (e) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Invalid URL: $e')),
-                  );
-                }
-              }
-            },
-            builder: (isHovered) => Text(
-              AppHelper.translate('submit').toTitleCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w400,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+
+  // Helper method for consistent error messages
+  void _showErrorSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.redAccent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -382,6 +382,8 @@ class StudentDashboardController extends GetxController {
 
       final snapshot = await dbRefs.activityRef.where('type', whereIn: targetTypes.map((t) => Activity.activityTypeString(t)).toList()).where('assignedClassIds', arrayContains: classroomId).get();
 
+      print('snapshot ${snapshot.size}');
+
       final List<Activity> activities = snapshot.docs.map((doc) => Activity.fromFirebase(doc)).toList();
 
       for (var activity in activities) {
@@ -398,6 +400,8 @@ class StudentDashboardController extends GetxController {
 
         if (dueDateTime.isBefore(today)) continue;
         if (dueDateTime.isAfter(sevenDaysFromNow)) continue;
+
+        print('due ${dueDateTime}');
 
         ActivityDueStatus status;
         if (dueDateTime.isAtSameMomentAs(today)) {

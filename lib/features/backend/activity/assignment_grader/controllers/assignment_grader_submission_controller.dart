@@ -8,8 +8,10 @@ import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/assignment_grader_submission_model.dart';
+import 'package:skulhub/models/curriculum/student_study_program_relation.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -147,6 +149,12 @@ class AssignmentGraderSubmissionController extends GetxController {
       }
     } finally {
       isLoading.value = false;
+      AcademyService.setActivityRelationNoTimer(
+        studentIds: [userController.userData.value?.id ?? ''],
+        programId: programId,
+        activityId: activity.id,
+        classroomId: classroomId,
+      );
     }
   }
 

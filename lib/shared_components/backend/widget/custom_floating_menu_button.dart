@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 
 class FloatingMenuItem {
   final Widget icon;
@@ -40,7 +41,7 @@ class CustomFloatingMenuButton extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Padding(
-      padding: padding ?? const EdgeInsets.only(bottom: kBottomNavigationBarHeight),
+      padding: padding ?? EdgeInsets.only(bottom: ResponsiveBuilder.isMobile(context) ? kBottomNavigationBarHeight + 40 : 0),
       child: SlideTransition(
         position:
             Tween<Offset>(

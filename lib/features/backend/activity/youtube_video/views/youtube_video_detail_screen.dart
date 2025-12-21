@@ -1,7 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_fullscreen/flutter_fullscreen.dart';
-import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/backend/widget/youtube_video_player.dart';
@@ -15,120 +12,174 @@ class YoutubeVideoDetailScreen extends StatefulWidget {
   State<YoutubeVideoDetailScreen> createState() => _YoutubeVideoDetailScreenState();
 }
 
-class _YoutubeVideoDetailScreenState extends State<YoutubeVideoDetailScreen> with FullScreenListener {
-  final isFullscreen = RxBool(false);
-
-  @override
-  void initState() {
-    super.initState();
-    FullScreen.addListener(this);
-  }
-
-  @override
-  void dispose() {
-    FullScreen.removeListener(this);
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
-    super.dispose();
-  }
-
-  @override
-  void onFullScreenChanged(bool enabled, SystemUiMode? systemUiMode) {
-    isFullscreen.value = enabled;
-  }
-
+class _YoutubeVideoDetailScreenState extends State<YoutubeVideoDetailScreen> {
   @override
   Widget build(BuildContext context) {
-    return ResponsiveBuilder(
-      mobileBuilder: (context, constraints) => mobileBuilder(context),
-      desktopBuilder: (context, constraints) => desktopBuilder(context),
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Scaffold(
+      backgroundColor: colorScheme.surfaceVariant.withOpacity(0.2),
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          // 1. Standard Scrollable AppBar
+          SliverAppBar(
+            expandedHeight: 60.0,
+            floating: true,
+            snap: true,
+            pinned: false,
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            leading: BackButton(color: colorScheme.onSurface),
+            centerTitle: true,
+            title: Text(
+              "Lesson View",
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ),
+
+          // 2. Main Content Body
+          SliverToBoxAdapter(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: ResponsiveBuilder.isDesktop(context) ? 1000 : double.infinity,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: kSpacing),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Video Player Container
+                      Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: Colors.black,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.15),
+                              blurRadius: 25,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        // No Stack needed anymore, just the player
+                        child: YoutubeVideoPlayerWidget(
+                          youtubeUrl: widget.activity.lessonVideoUrl ?? '',
+                        ),
+                      ),
+                      const SizedBox(height: 30),
+
+                      // Study Notes Card
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: theme.cardColor,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: colorScheme.onSurface.withOpacity(0.05)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.02),
+                              blurRadius: 20,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildLessonHeader(colorScheme, theme),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 20),
+                              child: Divider(height: 1, color: theme.dividerColor),
+                            ),
+                            _buildNotesContent(colorScheme, theme),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 50),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget mobileBuilder(BuildContext context) => Obx(
-    () => Scaffold(
-      backgroundColor: Theme.of(context).cardColor,
-
-      appBar: !isFullscreen.value
-          ? AppBar(
-              backgroundColor: Colors.transparent,
-            )
-          : null,
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            YoutubeVideoPlayerWidget(youtubeUrl: widget.activity.lessonVideoUrl ?? ''),
-            if (!isFullscreen.value) ...[
-              Divider(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-              ),
-              Padding(
-                padding: EdgeInsets.all(kSpacing),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: kSpacing,
-                  children: [
-                    Text(
-                      widget.activity.title,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      widget.activity.lessonNote ?? '',
-                      textAlign: TextAlign.justify,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                  ],
+  Widget _buildLessonHeader(ColorScheme colorScheme, ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: colorScheme.primary.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            "Current Lesson",
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: colorScheme.primary,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        IntrinsicHeight(
+          child: Row(
+            children: [
+              VerticalDivider(thickness: 4, width: 4, color: colorScheme.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  widget.activity.title,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      ],
+    );
+  }
 
-  Widget desktopBuilder(BuildContext context) => Obx(
-    () => Scaffold(
-      backgroundColor: Theme.of(context).cardColor,
-      appBar: !isFullscreen.value ? AppBar() : null,
-      body: SingleChildScrollView(
-        padding: isFullscreen.value
-            ? EdgeInsets.zero
-            : EdgeInsets.symmetric(
-                vertical: kSpacing,
-                horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-              ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: kSpacing,
+  Widget _buildNotesContent(ColorScheme colorScheme, ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            YoutubeVideoPlayerWidget(youtubeUrl: widget.activity.lessonVideoUrl ?? ''),
-            if (!isFullscreen.value) ...[
-              Text(
-                widget.activity.title,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
-                  fontWeight: FontWeight.w700,
-                ),
+            Icon(Icons.auto_stories_outlined, size: 20, color: colorScheme.primary),
+            const SizedBox(width: 8),
+            Text(
+              "Study Notes",
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface.withOpacity(0.6),
               ),
-              Text(
-                widget.activity.lessonNote ?? '',
-                textAlign: TextAlign.justify,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ],
+            ),
           ],
         ),
-      ),
-    ),
-  );
+        const SizedBox(height: 16),
+        Text(
+          widget.activity.lessonNote ?? 'No notes available.',
+          textAlign: TextAlign.justify,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            height: 1.8,
+            fontSize: 15,
+            color: colorScheme.onSurface.withOpacity(0.85),
+          ),
+        ),
+      ],
+    );
+  }
 }

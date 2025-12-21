@@ -274,7 +274,7 @@ class _ReadingMaterialFormScreenState extends State<ReadingMaterialFormScreen> {
                     child: PdfViewer.uri(
                       Uri.parse(controller.lessonDocumentUrl.value!),
                       params: PdfViewerParams(
-                        enableTextSelection: false,
+                        textSelectionParams: PdfTextSelectionParams(enabled: false),
                       ),
                     ),
                   ),

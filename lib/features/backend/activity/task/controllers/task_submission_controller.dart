@@ -7,6 +7,7 @@ import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/task_submission_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/services/app_service.dart'; // Import AppService
@@ -185,6 +186,14 @@ class TaskSubmissionController extends GetxController {
       await firestoreRef.taskSubmissionsRef.doc(submission.id).set(submission.toFirestore());
       submissions.removeWhere((s) => s.id == submission.id);
       submissions.add(submission);
+
+      AcademyService.setActivityRelationNoTimer(
+        studentIds: isGroupTask ? group?.memberIds ?? [] : [user.id ?? ''],
+        programId: programId,
+        activityId: activity.id,
+        classroomId: classroomId,
+      );
+
       if (context.mounted) {
         AppSnackbar.success(context, existingSubmission == null ? 'Submission created' : 'Submission updated');
       }

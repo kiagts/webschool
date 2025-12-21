@@ -628,6 +628,7 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
         data: theme.copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
           initiallyExpanded: false,
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
           tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           leading: Container(
             padding: const EdgeInsets.all(8),

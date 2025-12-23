@@ -461,7 +461,7 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
             side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.3)),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.all(16),
             child: ViewQuestionContent(question: widget.question),
           ),
         ),

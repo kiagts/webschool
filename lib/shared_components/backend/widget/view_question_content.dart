@@ -12,16 +12,17 @@ import 'youtube_video_player.dart';
 
 class ViewQuestionContent extends StatelessWidget {
   final QuestionModel question;
-  const ViewQuestionContent({super.key, required this.question});
+  final double fontSize;
+  const ViewQuestionContent({super.key, required this.question, this.fontSize = 14});
 
   @override
   Widget build(BuildContext context) {
     return EasySeparatedColumn(
       mainAxisSize: MainAxisSize.min,
-      separatorBuilder: (context, index) => const SizedBox(height: 10),
+      separatorBuilder: (context, index) => const SizedBox(height: 20),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: (question.questionContent ?? []).map((q) {
-        if (q['type'] == 'text') return HtmlTextWidget(text: q['data'] ?? '', fontSize: 13);
+        if (q['type'] == 'text') return HtmlTextWidget(text: q['data'] ?? '', fontSize: fontSize);
         if (q['type'] == 'image') {
           return ClipRRect(
             borderRadius: BorderRadius.circular(kBorderRadius),
@@ -33,7 +34,7 @@ class ViewQuestionContent extends StatelessWidget {
           );
         }
         if (q['type'] == 'audio') return AudioPlayerWidget(url: q['data'] ?? '');
-        if (q['type'] == 'youtube') return YoutubeVideoPlayerWidget(youtubeUrl: q['data'] ?? '', maxHeight: 400);
+        if (q['type'] == 'youtube') return YoutubeVideoPlayerWidget(youtubeUrl: q['data'] ?? '');
 
         return const SizedBox();
       }).toList(),

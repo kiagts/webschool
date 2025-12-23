@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -31,21 +32,34 @@ class StorageService {
 
   static Future<XFile?> getImage({required ImageSource source, required BuildContext context, bool disableCrop = false}) async {
     XFile? pickImage = await StorageService.pickImage(source: source);
-    if (pickImage == null) return null;
 
-    if (disableCrop) return pickImage;
+    print('getting Image $pickImage');
 
-    if (context.mounted) {
-      CroppedFile? croppedImage = await cropImage(image: pickImage, context: context);
-      if (croppedImage == null) return null;
-      return XFile(croppedImage.path);
+    if (pickImage == null) {
+      return null;
     }
+
+    if (disableCrop) {
+      print('disable crop $disableCrop');
+      return pickImage;
+    }
+
+    print(context.mounted);
+
+    //if (context.mounted) {
+    CroppedFile? croppedImage = await cropImage(image: pickImage, context: context);
+    if (croppedImage == null) return null;
+    return XFile(croppedImage.path);
+    //}
     return null;
   }
 
   static Future<XFile?> pickImage({required ImageSource source}) async {
     ImagePicker imagePicker = ImagePicker();
     XFile? pickedFile = await imagePicker.pickImage(source: source);
+
+    print('picked Image $pickedFile');
+
     if (pickedFile == null) return null;
     return pickedFile;
   }

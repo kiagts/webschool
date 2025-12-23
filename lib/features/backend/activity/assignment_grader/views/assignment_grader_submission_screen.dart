@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:file_saver/file_saver.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
@@ -19,13 +18,11 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
+import 'package:skulhub/models/activity/assignment_grader_submission_model.dart'; // Ensure this is imported
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
-import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/helpers/markdown_helper.dart';
-import 'package:universal_platform/universal_platform.dart';
 
 import '../controllers/assignment_grader_submission_controller.dart';
 
@@ -61,6 +58,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
   static const Color _accentGreen = Color(0xFF00C853);
   static const Color _accentOrange = Color(0xFFFFAB00);
   static const Color _accentBlue = Color(0xFF6A82FB);
+  static const Color _accentRed = Color(0xFFFF3D00); // Added for low grades
 
   @override
   void initState() {
@@ -364,8 +362,8 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                     ),
                     const SizedBox(height: 24),
 
-                    // 1. Status Card (Gradient - Mimicking Management Screen)
-                    _buildStatusCard(context, isSubmitted),
+                    // 1. Status Card (Updated to show Grade)
+                    _buildStatusCard(context, submission),
                     const SizedBox(height: 24),
 
                     // 2. Info Accordion (With Description Inside)
@@ -400,7 +398,20 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
 
   // --- WIDGET COMPONENTS ---
 
-  Widget _buildStatusCard(BuildContext context, bool isSubmitted) {
+  Widget _buildStatusCard(BuildContext context, AssignmentGraderSubmissionModel? submission) {
+    final isSubmitted = submission != null;
+    final grade = submission?.grade;
+
+    // Determine grade color
+    Color gradeColor = _accentRed;
+    if (grade != null) {
+      if (grade >= 75) {
+        gradeColor = _accentGreen;
+      } else if (grade >= 50) {
+        gradeColor = _accentOrange;
+      }
+    }
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
@@ -446,6 +457,30 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
               ],
             ),
           ),
+
+          // --- NEW: Grade Display on the Right ---
+          if (grade != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 4))],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    "GRADE",
+                    style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                  ),
+                  Text(
+                    grade.toInt().toString(), // No decimal
+                    style: TextStyle(color: gradeColor, fontSize: 22, fontWeight: FontWeight.w900),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -580,61 +615,26 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
             ),
             const SizedBox(height: 20),
 
-            // File Upload UI
-            // _buildLabel(context, "Attach File (Optional)"),
-            // const SizedBox(height: 8),
-            // InkWell(
-            //   onTap: _pickFile,
-            //   borderRadius: BorderRadius.circular(12),
-            //   child: Container(
-            //     width: double.infinity,
-            //     padding: const EdgeInsets.all(16),
-            //     decoration: BoxDecoration(
-            //       color: theme.scaffoldBackgroundColor,
-            //       borderRadius: BorderRadius.circular(12),
-            //       border: Border.all(color: theme.dividerColor, style: BorderStyle.solid),
-            //     ),
-            //     child: Obx(() {
-            //       final file = controller.uploadedFile.value;
-            //       if (file != null) {
-            //         return Row(
-            //           children: [
-            //             const Icon(Remix.file_text_line, color: _accentBlue),
-            //             const SizedBox(width: 12),
-            //             Expanded(
-            //               child: Column(
-            //                 crossAxisAlignment: CrossAxisAlignment.start,
-            //                 children: [
-            //                   Text(file.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-            //                   Text(_formatBytes(file.size), style: theme.textTheme.bodySmall),
-            //                 ],
-            //               ),
-            //             ),
-            //             IconButton(icon: const Icon(EvaIcons.close), onPressed: () => controller.setUploadedFile(null)),
-            //           ],
-            //         );
-            //       }
-            //       return Row(
-            //         mainAxisAlignment: MainAxisAlignment.center,
-            //         children: [
-            //           Icon(EvaIcons.cloudUploadOutline, color: theme.hintColor),
-            //           const SizedBox(width: 8),
-            //           Text("Click to upload file", style: TextStyle(color: theme.hintColor)),
-            //         ],
-            //       );
-            //     }),
-            //   ),
-            // ),
-            // const SizedBox(height: 24),
-
             // Submit Button
             SizedBox(
               width: double.infinity,
               child: DynamicButton(
                 isLoading: controller.isLoading.value,
-                onTap: () {
+                onTap: () async {
                   if (_formKey.currentState?.saveAndValidate() ?? false) {
-                    controller.submitAssignment(context);
+                    await controller.submitAssignment(context);
+
+                    // --- SCROLL TO BOTTOM AFTER SUBMISSION ---
+                    // This ensures the user sees the "Generating Feedback" UI
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (_scrollController.hasClients) {
+                        _scrollController.animateTo(
+                          _scrollController.position.maxScrollExtent,
+                          duration: const Duration(milliseconds: 800),
+                          curve: Curves.easeOutQuart,
+                        );
+                      }
+                    });
                   }
                 },
                 builder: (isHovered) => Row(
@@ -676,36 +676,21 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
               const Icon(EvaIcons.fileTextOutline, color: _accentGreen),
               const SizedBox(width: 12),
               Text("Your Submission", style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-              const Spacer(),
-              if (submission.grade != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: _accentOrange.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                  child: Text(
-                    "Grade: ${submission.grade}",
-                    style: const TextStyle(color: _accentOrange, fontWeight: FontWeight.bold),
-                  ),
-                ),
+              // const Spacer(),
+              // // kept as secondary indicator, user requested change in StatusCard mainly
+              // if (submission.grade != null)
+              //   Container(
+              //     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              //     decoration: BoxDecoration(color: _accentOrange.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+              //     child: Text(
+              //       "Grade: ${submission.grade}",
+              //       style: const TextStyle(color: _accentOrange, fontWeight: FontWeight.bold),
+              //     ),
+              //   ),
             ],
           ),
           Divider(height: 32, color: theme.dividerColor.withOpacity(0.1)),
           Text(submission.content ?? "No content.", style: theme.textTheme.bodyMedium?.copyWith(height: 1.6)),
-          // if (submission.fileUrl != null) ...[
-          //   const SizedBox(height: 16),
-          //   Container(
-          //     padding: const EdgeInsets.all(12),
-          //     decoration: BoxDecoration(color: theme.scaffoldBackgroundColor, borderRadius: BorderRadius.circular(10)),
-          //     child: Row(
-          //       children: const [
-          //         Icon(Remix.attachment_line, size: 20),
-          //         SizedBox(width: 8),
-          //         Text("Attached File", style: TextStyle(fontWeight: FontWeight.bold)),
-          //         Spacer(),
-          //         Icon(Remix.download_line, size: 20),
-          //       ],
-          //     ),
-          //   ),
-          // ],
         ],
       ),
     );

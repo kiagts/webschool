@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
@@ -16,6 +17,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:word_search_safety/word_search_safety.dart';
 
 class QuestionFormController extends GetxController {
   final QuestionModel? question;
@@ -36,10 +38,12 @@ class QuestionFormController extends GetxController {
   final TextEditingController explanation = TextEditingController();
   TextEditingController crossWordAnswerController = TextEditingController();
   TextEditingController subjectiveAnswerController = TextEditingController();
+
+  // Inputs that invalidate ALL grids if changed
   final crossWordGrid = RxDouble(5);
   final crossWordAnswer = RxList<String>([]);
-  final mcqBestAnswer = RxList<String>([]);
 
+  final mcqBestAnswer = RxList<String>([]);
   final subjectiveAutoValidate = RxBool(false);
   final subjectiveAnswer = RxList<String>([]);
   final subjectiveAllowFileUpload = RxBool(false);
@@ -58,11 +62,141 @@ class QuestionFormController extends GetxController {
   final videoDuration = RxnString();
   final selectedTeacher = Rxn<UserModel>();
 
+  // --- CROSSWORD PREVIEW VARIABLES ---
+  final previewGrids = RxList<List<List<String>>>([]);
+  final solvedLocationsList = RxList<List<WSLocation>>([]);
+  final notFoundWordsList = RxList<List<String>>([]);
+
+  final numVariations = RxInt(1);
+  final currentVariationIndex = RxInt(0);
+  final isGenerating = RxBool(false);
+
+  bool _isLoadingData = false;
+
+  final WordSearchSafety wordSearch = WordSearchSafety();
+  // ------------------------------------------------------------
+
   @override
   void onReady() {
     initValueEditForm();
+
+    // 1. Critical Changes (Words/Size) -> Wipe everything and start fresh
+    ever(crossWordGrid, (_) => resetAndRegenerate());
+    ever(crossWordAnswer, (_) => resetAndRegenerate());
+
+    // 2. Incremental Changes (Quantity) -> Only add/remove, don't wipe existing
+    ever(numVariations, (_) => ensureVariationCount());
+
     super.onReady();
   }
+
+  void _clearPreviewData() {
+    previewGrids.clear();
+    solvedLocationsList.clear();
+    notFoundWordsList.clear();
+    currentVariationIndex.value = 0;
+  }
+
+  // Called when Inputs change (Size or Words)
+  Future<void> resetAndRegenerate() async {
+    if (_isLoadingData) return;
+
+    // Clear everything because the old grids are now invalid
+    _clearPreviewData();
+
+    // Generate fresh batch
+    await ensureVariationCount();
+  }
+
+  // Called when numVariations changes OR by resetAndRegenerate
+  Future<void> ensureVariationCount() async {
+    if (_isLoadingData) return;
+    if (crossWordAnswer.isEmpty) {
+      _clearPreviewData();
+      return;
+    }
+
+    int currentCount = previewGrids.length;
+    int targetCount = numVariations.value;
+
+    // CASE A: We have too many (User reduced variations)
+    // Just remove the extras from the end.
+    if (currentCount > targetCount) {
+      previewGrids.removeRange(targetCount, currentCount);
+      solvedLocationsList.removeRange(targetCount, currentCount);
+      notFoundWordsList.removeRange(targetCount, currentCount);
+
+      // Adjust index if we were looking at a deleted variation
+      if (currentVariationIndex.value >= targetCount) {
+        currentVariationIndex.value = targetCount > 0 ? targetCount - 1 : 0;
+      }
+      return;
+    }
+
+    // CASE B: We have enough (Do nothing)
+    if (currentCount == targetCount) return;
+
+    // CASE C: We need more (User increased variations)
+    // Generate ONLY the missing amount
+    isGenerating.value = true;
+
+    // Small delay only if we are actually generating
+    await Future.delayed(const Duration(milliseconds: 50));
+
+    int requestedSize = crossWordGrid.value.toInt();
+    final WSSettings ws = WSSettings(
+      width: requestedSize,
+      height: requestedSize,
+      orientations: List.from([
+        WSOrientation.horizontal,
+        WSOrientation.horizontalBack,
+        WSOrientation.vertical,
+        WSOrientation.verticalUp,
+        WSOrientation.diagonal,
+        WSOrientation.diagonalBack,
+        WSOrientation.diagonalUp,
+        WSOrientation.diagonalUpBack,
+      ]),
+    );
+
+    // Loop from current count up to target
+    for (int i = currentCount; i < targetCount; i++) {
+      List<String> inputWords = List.from(crossWordAnswer)..shuffle();
+      final WSNewPuzzle newPuzzle = wordSearch.newPuzzle(inputWords, ws);
+
+      if (newPuzzle.puzzle != null) {
+        int h = newPuzzle.puzzle!.length;
+        int w = newPuzzle.puzzle!.isNotEmpty ? newPuzzle.puzzle![0].length : 0;
+
+        if (h <= requestedSize && w <= requestedSize) {
+          previewGrids.add(newPuzzle.puzzle!);
+          final WSSolved solved = wordSearch.solvePuzzle(newPuzzle.puzzle!, crossWordAnswer.toList());
+          solvedLocationsList.add(solved.found ?? []);
+          notFoundWordsList.add(newPuzzle.errors ?? []);
+        } else {
+          // Fallback for invalid size generated (rare but safe to handle)
+          _addEmptyFallback();
+        }
+      } else {
+        _addEmptyFallback();
+      }
+    }
+
+    // Final safety check: if we somehow ended up with 0 grids (all failed), add one empty
+    if (previewGrids.isEmpty && targetCount > 0) {
+      _addEmptyFallback();
+    }
+
+    isGenerating.value = false;
+  }
+
+  void _addEmptyFallback() {
+    previewGrids.add([]);
+    solvedLocationsList.add([]);
+    notFoundWordsList.add(crossWordAnswer.toList());
+  }
+
+  // --- SAVING AND LOADING (Standard) ---
 
   Future<void> saveContent() async {
     if (savingContent.value) return;
@@ -182,6 +316,13 @@ class QuestionFormController extends GetxController {
     }
   }
 
+  List<String> _getGridVariationsAsList() {
+    if (questionType.value == QuestionType.crossWord && previewGrids.isNotEmpty) {
+      return previewGrids.map((grid) => jsonEncode(grid)).toList();
+    }
+    return [];
+  }
+
   Future<void> addData(BuildContext context) async {
     DocumentReference ref = dbRefs.questionRef.doc();
     QuestionModel data = QuestionModel(
@@ -195,6 +336,7 @@ class QuestionFormController extends GetxController {
       mcqAnswers: mcqBestAnswer,
       crosswordGrid: crossWordGrid.value.toInt(),
       crosswordAnswers: crossWordAnswer,
+      crosswordLayouts: _getGridVariationsAsList(),
       subjectivePossibleAnswers: subjectiveAnswer,
       subjectiveAutoValidate: subjectiveAutoValidate.value,
       subjectiveAllowFileUpload: subjectiveAllowFileUpload.value,
@@ -220,6 +362,7 @@ class QuestionFormController extends GetxController {
       mcqAnswers: mcqBestAnswer,
       crosswordGrid: crossWordGrid.value.toInt(),
       crosswordAnswers: crossWordAnswer,
+      crosswordLayouts: _getGridVariationsAsList(),
       subjectivePossibleAnswers: subjectiveAnswer,
       subjectiveAutoValidate: subjectiveAutoValidate.value,
       subjectiveAllowFileUpload: subjectiveAllowFileUpload.value,
@@ -236,39 +379,79 @@ class QuestionFormController extends GetxController {
 
   Future<void> initValueEditForm() async {
     if (question == null) return;
-    questionType.value = question!.questionType;
-    mark.text = '${question!.mark}';
-    timer.text = '${question!.timer ?? ''}';
-    mcqBestAnswer.value = question!.mcqAnswers ?? [];
-    crossWordGrid.value = (question!.crosswordGrid ?? 5).toDouble();
-    crossWordAnswer.value = question!.crosswordAnswers ?? [];
-    subjectiveAnswer.value = question!.subjectivePossibleAnswers ?? [];
-    subjectiveAutoValidate.value = question!.subjectiveAutoValidate ?? false;
-    subjectiveAllowFileUpload.value = question!.subjectiveAllowFileUpload ?? false;
-    explanation.text = question!.explanation ?? '';
 
-    selectedTeacher.value = await UserService.getUserById(question!.authorId ?? 'xxx');
+    _isLoadingData = true;
 
-    // Load existing questionContent
-    if (question!.questionContent != null && question!.questionContent!.isNotEmpty) {
-      questionContent.value = question!.questionContent!;
-    }
+    try {
+      questionType.value = question!.questionType;
+      mark.text = '${question!.mark}';
+      timer.text = '${question!.timer ?? ''}';
+      mcqBestAnswer.value = question!.mcqAnswers ?? [];
 
-    // Load MCQ options
-    if (question!.mcqOptions != null && question!.mcqOptions!.isNotEmpty) {
-      mcqOptions.value = question!.mcqOptions!.map((e) {
-        McqOptionModel option = e;
-        mcqOptionsText[option.id!] = TextEditingController(text: option.text ?? '');
-        return option;
-      }).toList();
-    }
+      crossWordGrid.value = (question!.crosswordGrid ?? 5).toDouble();
+      crossWordAnswer.value = question!.crosswordAnswers ?? [];
 
-    if (question!.groupId != null && question!.groupId!.isNotEmpty) {
-      DocumentSnapshot doc = await dbRefs.questionGroupRef.doc(question!.groupId!).get();
-      if (doc.exists) {
-        questionGroup.value = QuestionGroupModel.fromFirestore(doc);
+      subjectiveAnswer.value = question!.subjectivePossibleAnswers ?? [];
+      subjectiveAutoValidate.value = question!.subjectiveAutoValidate ?? false;
+      subjectiveAllowFileUpload.value = question!.subjectiveAllowFileUpload ?? false;
+      explanation.text = question!.explanation ?? '';
+
+      selectedTeacher.value = await UserService.getUserById(question!.authorId ?? 'xxx');
+
+      if (question!.questionContent != null && question!.questionContent!.isNotEmpty) {
+        questionContent.value = question!.questionContent!;
       }
+
+      if (question!.mcqOptions != null && question!.mcqOptions!.isNotEmpty) {
+        mcqOptions.value = question!.mcqOptions!.map((e) {
+          McqOptionModel option = e;
+          mcqOptionsText[option.id!] = TextEditingController(text: option.text ?? '');
+          return option;
+        }).toList();
+      }
+
+      if (question!.groupId != null && question!.groupId!.isNotEmpty) {
+        DocumentSnapshot doc = await dbRefs.questionGroupRef.doc(question!.groupId!).get();
+        if (doc.exists) {
+          questionGroup.value = QuestionGroupModel.fromFirestore(doc);
+        }
+      }
+
+      bool layoutLoaded = false;
+      if (question!.crosswordLayouts != null && question!.crosswordLayouts!.isNotEmpty) {
+        try {
+          previewGrids.clear();
+          solvedLocationsList.clear();
+          notFoundWordsList.clear();
+
+          for (String encodedGrid in question!.crosswordLayouts!) {
+            List<dynamic> decodedRows = jsonDecode(encodedGrid);
+            List<List<String>> grid = decodedRows.map((row) => List<String>.from(row)).toList();
+            _processLoadedGrid(grid);
+          }
+
+          numVariations.value = previewGrids.length > 0 ? previewGrids.length : 1;
+          layoutLoaded = true;
+        } catch (e) {
+          print("Error decoding saved crossword layouts: $e");
+        }
+      }
+
+      if (!layoutLoaded) {
+        _isLoadingData = false;
+        await resetAndRegenerate();
+        _isLoadingData = true;
+      }
+    } finally {
+      _isLoadingData = false;
     }
+  }
+
+  void _processLoadedGrid(List<List<String>> grid) {
+    previewGrids.add(grid);
+    final WSSolved solved = wordSearch.solvePuzzle(grid, crossWordAnswer);
+    solvedLocationsList.add(solved.found ?? []);
+    notFoundWordsList.add(solved.notFound ?? []);
   }
 
   Future<String> uploadImage() async {

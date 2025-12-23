@@ -7,13 +7,17 @@ class QuestionModel {
   final String id;
   String? authorId;
   final List<String?> authorisedUsers;
-  String? prompt; // Renamed from referenceTitle
+  String? prompt;
   List<dynamic>? questionContent;
   QuestionType? questionType;
   List<McqOptionModel>? mcqOptions;
   List<String>? mcqAnswers;
   int? crosswordGrid;
   List<String>? crosswordAnswers;
+
+  // CHANGED: Store a list of encoded JSON strings, one for each variation
+  List<String>? crosswordLayouts;
+
   List<String>? subjectivePossibleAnswers;
   bool? subjectiveAutoValidate;
   bool? subjectiveAllowFileUpload;
@@ -34,6 +38,7 @@ class QuestionModel {
     this.mcqAnswers,
     this.crosswordGrid,
     this.crosswordAnswers,
+    this.crosswordLayouts, // Updated
     this.subjectivePossibleAnswers,
     this.subjectiveAutoValidate,
     this.subjectiveAllowFileUpload,
@@ -53,13 +58,17 @@ class QuestionModel {
       id: data['id'] as String? ?? document.id,
       authorId: data['author_id'] as String? ?? '',
       authorisedUsers: data['authorised_users'] is List ? List<String>.from(data['authorised_users'].map((e) => e as String? ?? '')) : [],
-      prompt: data['prompt'] as String? ?? '', // Updated from reference_title
+      prompt: data['prompt'] as String? ?? '',
       groupId: data['group_id'] as String?,
       questionContent: data['question_content'] is List ? List<dynamic>.from(data['question_content']) : [],
       questionType: questionTypeEnum(data['question_type']),
       mcqOptions: data['mcq_options'] is List ? (data['mcq_options'] as List).map((e) => McqOptionModel.fromMap(e as Map<String, dynamic>)).toList() : [],
       mcqAnswers: data['mcq_answers'] is List ? List<String>.from(data['mcq_answers'].map((e) => e as String? ?? '')) : [],
       crosswordAnswers: data['crossword_answers'] is List ? List<String>.from(data['crossword_answers'].map((e) => e as String? ?? '')) : [],
+
+      // Load List<String> from Firestore
+      crosswordLayouts: data['crossword_layouts'] is List ? List<String>.from(data['crossword_layouts'].map((e) => e.toString())) : [],
+
       subjectivePossibleAnswers: data['subjective_possible_answers'] is List ? List<String>.from(data['subjective_possible_answers'].map((e) => e as String? ?? '')) : [],
       subjectiveAutoValidate: data['subjective_auto_validate'] is bool ? data['subjective_auto_validate'] as bool : false,
       subjectiveAllowFileUpload: data['subjective_allow_file_upload'] is bool ? data['subjective_allow_file_upload'] as bool : false,
@@ -76,7 +85,7 @@ class QuestionModel {
       'id': id,
       'author_id': authorId,
       'authorised_users': authorisedUsers,
-      'prompt': prompt, // Updated from reference_title
+      'prompt': prompt,
       'group_id': groupId,
       'question_content': questionContent,
       'question_type': questionTypeString(questionType),
@@ -84,6 +93,7 @@ class QuestionModel {
       'mcq_answers': mcqAnswers,
       'crossword_grid': crosswordGrid,
       'crossword_answers': crosswordAnswers,
+      'crossword_layouts': crosswordLayouts, // Save List<String>
       'subjective_possible_answers': subjectivePossibleAnswers,
       'subjective_auto_validate': subjectiveAutoValidate,
       'subjective_allow_file_upload': subjectiveAllowFileUpload,
@@ -100,13 +110,14 @@ class QuestionModel {
     String? id,
     String? authorId,
     List<String?>? authorisedUsers,
-    String? prompt, // Updated from referenceTitle
+    String? prompt,
     List<dynamic>? questionContent,
     QuestionType? questionType,
     List<McqOptionModel>? mcqOptions,
     List<String>? mcqAnswers,
     int? crosswordGrid,
     List<String>? crosswordAnswers,
+    List<String>? crosswordLayouts, // Updated
     List<String>? subjectivePossibleAnswers,
     bool? subjectiveAutoValidate,
     bool? subjectiveAllowFileUpload,
@@ -120,13 +131,14 @@ class QuestionModel {
       id: id ?? this.id,
       authorId: authorId ?? this.authorId,
       authorisedUsers: authorisedUsers ?? this.authorisedUsers,
-      prompt: prompt ?? this.prompt, // Updated from referenceTitle
+      prompt: prompt ?? this.prompt,
       questionContent: questionContent ?? this.questionContent,
       questionType: questionType ?? this.questionType,
       mcqOptions: mcqOptions ?? this.mcqOptions,
       mcqAnswers: mcqAnswers ?? this.mcqAnswers,
       crosswordGrid: crosswordGrid ?? this.crosswordGrid,
       crosswordAnswers: crosswordAnswers ?? this.crosswordAnswers,
+      crosswordLayouts: crosswordLayouts ?? this.crosswordLayouts,
       subjectivePossibleAnswers: subjectivePossibleAnswers ?? this.subjectivePossibleAnswers,
       subjectiveAutoValidate: subjectiveAutoValidate ?? this.subjectiveAutoValidate,
       subjectiveAllowFileUpload: subjectiveAllowFileUpload ?? this.subjectiveAllowFileUpload,

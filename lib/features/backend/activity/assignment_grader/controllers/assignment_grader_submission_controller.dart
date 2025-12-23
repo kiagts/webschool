@@ -8,7 +8,6 @@ import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/assignment_grader_submission_model.dart';
-import 'package:skulhub/models/curriculum/student_study_program_relation.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
@@ -185,11 +184,6 @@ class AssignmentGraderSubmissionController extends GetxController {
       return;
     }
 
-    if (userController.userData.value == null) {
-      errorMessage.value = 'User is empty';
-      return;
-    }
-
     if (submission.value == null) {
       errorMessage.value = 'Submission not available';
       return;
@@ -200,56 +194,152 @@ class AssignmentGraderSubmissionController extends GetxController {
     errorMessage.value = '';
 
     try {
-      // Format rubric items as a string for the prompt
+      // 1. Prepare Rubric Data & Context
       final rubricItems = activity.aiRubricItems;
-      final rubricItemsString = rubricItems != null && rubricItems.isNotEmpty ? rubricItems.map((item) => 'Content: ${item.content}, Description: ${item.description}, Score: ${item.score}').join('; ') : null;
+      double totalPossiblePoints = 0;
+      String rubricItemsString = "";
+
+      if (rubricItems != null && rubricItems.isNotEmpty) {
+        rubricItemsString = rubricItems
+            .map((item) {
+              double score = (item.score ?? 0).toDouble();
+              totalPossiblePoints += score;
+              return 'Item: "${item.content}" (Description: ${item.description}) [Max Score: $score]';
+            })
+            .join('\n');
+      }
+
       final language = activity.aiLanguage ?? 'English';
+
+      // 2. ENHANCED PROMPT: "The Personal Tutor Strategy"
       final prompt =
           '''
-Provide highly descriptive feedback for the following student submission, prioritizing the grading instructions as the primary basis for evaluation, with assignment details${rubricItemsString != null ? ' and rubric items' : ''} as additional context.  
-Assignment details: "${activity.aiAssignmentGraderDetails ?? ''}".  
-Grading instructions: "${activity.aiAssignmentGraderInstructions ?? ''}".  
-${rubricItemsString != null ? 'Rubric items: "$rubricItemsString".' : ''}  
-Student submission: "${submission.value!.content ?? ''}".  
+You are an expert, empathetic, and thorough academic tutor. Your goal is not just to grade, but to TEACH.
+   
+CONTEXT:
+Assignment Details: "${activity.aiAssignmentGraderDetails ?? ''}"
+Instructions: "${activity.aiAssignmentGraderInstructions ?? ''}"
+Student Submission: "${submission.value!.content ?? ''}"
 
-Output language: "${language}".  
-Return feedback in well-formatted Markdown with the following structure, using section headings translated into "${language}" (e.g., in Indonesian, use "## Komentar Keseluruhan" for "## Overall Comments"):  
-1. "# Score: X/100" (numerical score from 0-100, keep "Score" in English).  
-2. "## Overall Comments" (summary of submission quality, translated, e.g., "## Komentar Keseluruhan" in Indonesian).  
-3. "## What you did well" (specific strengths with at least three direct quotes from the submission, translated, e.g., "## Apa yang Anda Lakukan dengan Baik" in Indonesian).  
-4. "## What to improve" (specific areas for enhancement with actionable suggestions, translated, e.g., "## Apa yang Perlu Diperbaiki" in Indonesian).  
-5. "## Next steps" (actionable items as a list with checkboxes, e.g., "- [ ] Item", translated, e.g., "## Langkah Selanjutnya" in Indonesian).  
-${rubricItemsString != null ? '6. "## Rubric Evaluation" (a Markdown table listing each rubric item\'s content, description, awarded score (e.g., X/Y), and brief comments explaining the score, concluding with the total score normalized to 0-100, translated, e.g., "## Evaluasi Rubrik" in Indonesian). ' : ''}  
+RUBRIC (Total Max Points: $totalPossiblePoints):
+$rubricItemsString
 
-Ensure feedback is comprehensive, engaging, and aligns primarily with the grading instructions. Include at least three specific examples (quotes) from the submission, clear strengths, actionable improvements, and a constructive, student-friendly tone. All content, including table comments and headings, must be in "${language}". Respond as a stream of text.
+YOUR TASK:
+Provide a comprehensive, long-form evaluation. Do not be brief.
+The student needs to understand exactly WHY they got their score and HOW to improve.
+
+OUTPUT STRUCTURE & CONTENT REQUIREMENTS:
+
+1. **## Overall Feedback & Explanation** (Title translated to $language):
+   - Write 2–3 clear paragraphs explaining the overall quality of the submission.
+   - Explain WHY the student received their performance level in simple, instructional language.
+
+2. **## Deep Dive Analysis** (Title translated to $language):
+   - Write 2 long paragraphs analyzing logical flow, clarity, creativity, and adherence to instructions.
+   - Highlight misunderstandings and explain the correct concepts clearly.
+
+3. **## Key Strengths** (Title translated to $language):
+   - List 3–4 bullet points with specific evidence from the student’s work.
+
+4. **## Areas for Improvement & Concepts to Review** (Title translated to $language):
+   - List 3–4 bullet points.
+   - Include a short “Mini-Lesson” for each weakness.
+
+5. **## Recommended Study Plan** (Title translated to $language):
+   - Provide a clear step-by-step plan (Step 1, Step 2, Step 3).
+
+6. **## Rubric Evaluation Table** (Title translated to $language):
+   - Place this section AT THE VERY END of the response.
+   - Create a Markdown table with columns:
+     | Item | Score (Awarded / Max) | Detailed Feedback & Evidence |
+   - Write 2–3 sentences per item.
+   - Quote specific phrases from the student’s submission as evidence.
+
+FORMATTING RULES:
+- Output Language: $language.
+- Use bold text for emphasis.
+- Tone: Encouraging, professional, but strict on grading standards.
+- IMPORTANT:
+  - Do NOT write a "# Score: X/100" header yourself.
+  - The Rubric Evaluation Table MUST appear at the VERY END of the response.
+  - Do NOT place the table before comments or analysis.
 ''';
 
       final stream = openAIClient!.createChatCompletionStream(
         request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-4o-mini'),
+          model: ChatCompletionModel.modelId('gpt-4o-mini'), // or 'gpt-4o' for even better reasoning
           messages: [
-            ChatCompletionMessage.system(content: 'You are an AI assistant that generates structured feedback in Markdown format for student assignments.'),
+            ChatCompletionMessage.system(content: 'You are a dedicated teacher who provides extensive, educational feedback.'),
             ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
           ],
-          temperature: 0.7,
+          temperature: 0.4, // Slightly higher to allow for more expressive language, but still controlled
         ),
       );
 
       StringBuffer buffer = StringBuffer();
+
       _streamSubscription = stream.listen(
         (event) {
           final content = event.choices?.first.delta?.content;
           if (content != null) {
             buffer.write(content);
-            feedbackStream.value = buffer.toString();
+            feedbackStream.value = buffer.toString(); // User sees the text growing
           }
         },
         onDone: () async {
           isStreaming.value = false;
+          String finalContent = buffer.toString();
+          double finalCalculatedGrade = 0.0;
+
+          // --- CALCULATION LOGIC (Same as before for safety) ---
+          try {
+            double totalAwarded = 0;
+            double totalMax = 0;
+
+            // Robust Regex to find table rows like: | Item Name | 8 / 10 | Comment |
+            final regExp = RegExp(r'\|\s*.*?\s*\|\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*\|');
+            final matches = regExp.allMatches(finalContent);
+
+            for (final match in matches) {
+              double awarded = double.tryParse(match.group(1) ?? '0') ?? 0;
+              double max = double.tryParse(match.group(2) ?? '0') ?? 0;
+              totalAwarded += awarded;
+              totalMax += max;
+            }
+
+            if (totalMax > 0) {
+              finalCalculatedGrade = (totalAwarded / totalMax) * 100;
+            }
+
+            // Prepend the Score
+            finalContent = "# Score: ${finalCalculatedGrade.toStringAsFixed(1)}/100\n\n$finalContent";
+            feedbackStream.value = finalContent;
+          } catch (e) {
+            debugPrint("Error parsing scores: $e");
+          }
+
+          // --- SAVE TO FIRESTORE ---
           try {
             await _firestoreRef.assignmentGraderSubmissionsRef.doc(submission.value!.id).update({
-              'feedback': feedbackStream.value,
+              'feedback': finalContent,
+              'grade': finalCalculatedGrade,
             });
+
+            if (submission.value != null) {
+              submission.value = AssignmentGraderSubmissionModel(
+                id: submission.value!.id,
+                classroomId: submission.value!.classroomId,
+                assignmentId: submission.value!.assignmentId,
+                userId: submission.value!.userId,
+                userName: submission.value!.userName,
+                content: submission.value!.content,
+                fileUrl: submission.value!.fileUrl,
+                timestamp: submission.value!.timestamp,
+                feedback: finalContent,
+                grade: finalCalculatedGrade,
+              );
+              submission.refresh();
+            }
           } catch (e) {
             errorMessage.value = 'Error saving feedback: $e';
           }

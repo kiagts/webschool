@@ -18,6 +18,8 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_bottomshet.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:word_search_safety/word_search_safety.dart';
 
 import '../components/question_text_area.dart';
 import '../controllers/question_form_controller.dart';
@@ -326,74 +328,264 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
     ],
   );
 
-  Widget crossWordField() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const SizedBox(height: 20),
-      Text('${AppHelper.translate('grid_number').toSentenceCase()}: ${formController.crossWordGrid.value.toInt()}', style: Theme.of(context).textTheme.bodyMedium),
-      Slider(
-        value: formController.crossWordGrid.value,
-        label: '${formController.crossWordGrid.value}',
-        onChanged: (value) {
-          formController.crossWordGrid.value = value;
-          formController.crossWordAnswer.clear();
-        },
-        divisions: 15,
-        min: 5,
-        max: 20,
-      ),
-      Text(
-        'Choose appropriate grid number for difficulty purposes, number of character in answer must not > grid number',
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontStyle: FontStyle.italic),
-      ),
-      const SizedBox(height: 20),
-      Text(AppHelper.translate('list_of_crossword_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium),
-      const SizedBox(height: 10),
-      TagEditor(
-        controller: formController.crossWordAnswerController,
-        length: formController.crossWordAnswer.length,
-        delimiters: const [',', ' '],
-        hasAddButton: false,
-        minTextFieldWidth: 120,
-        tagSpacing: 10,
-        textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
-        inputDecoration: InputDecoration(
-          fillColor: Colors.grey.shade100,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: Colors.transparent),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: Colors.transparent),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: Colors.transparent),
-          ),
-          filled: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 0),
-          hintText: AppHelper.translate('crossword_answer').toSentenceCase(),
+  Widget crossWordField() => Obx(
+    () => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 20),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('${AppHelper.translate('grid_number').toSentenceCase()}: ${formController.crossWordGrid.value.toInt()}', style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              '${formController.crossWordGrid.value.toInt()} x ${formController.crossWordGrid.value.toInt()}',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
+            ),
+          ],
         ),
-        resetTextOnSubmitted: true,
-        onSubmitted: (newValue) {
-          if (formController.crossWordAnswer.contains(newValue.toLowerCase()) || newValue == '' || newValue.length > formController.crossWordGrid.value) return;
-          formController.crossWordAnswer.add(newValue.toLowerCase());
-        },
-        onTagChanged: (newValue) {
-          if (formController.crossWordAnswer.contains(newValue.toLowerCase()) || newValue == '' || newValue.length > formController.crossWordGrid.value) return;
-          formController.crossWordAnswer.add(newValue.toLowerCase());
-        },
-        tagBuilder: (context, index) => TagChipWidget(
-          index: index,
-          label: formController.crossWordAnswer[index],
-          onDeleted: (index) {
-            formController.crossWordAnswer.removeAt(index);
+        Slider(
+          value: formController.crossWordGrid.value,
+          label: '${formController.crossWordGrid.value.toInt()}',
+          onChanged: (value) {
+            formController.crossWordGrid.value = value;
           },
+          divisions: 15,
+          min: 5,
+          max: 20,
         ),
-      ),
-    ],
+        Text(
+          'Choose appropriate grid number for difficulty purposes, number of character in answer must not > grid number',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontStyle: FontStyle.italic),
+        ),
+        const SizedBox(height: 20),
+
+        // --- Variations Selector ---
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('Number of variations: ${formController.numVariations.value}', style: Theme.of(context).textTheme.bodyMedium),
+            SizedBox(
+              height: 40,
+              child: ToggleButtons(
+                isSelected: List.generate(4, (index) => formController.numVariations.value == index + 1),
+                onPressed: (index) => formController.numVariations.value = index + 1,
+                borderRadius: BorderRadius.circular(8),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 30),
+                children: const [Text('1'), Text('2'), Text('3'), Text('4')],
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 20),
+        Text(AppHelper.translate('list_of_crossword_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height: 10),
+        TagEditor(
+          controller: formController.crossWordAnswerController,
+          length: formController.crossWordAnswer.length,
+          delimiters: const [',', ' '],
+          hasAddButton: false,
+          minTextFieldWidth: 120,
+          tagSpacing: 10,
+          textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+          inputDecoration: InputDecoration(
+            hintText: AppHelper.translate('crossword_answer').toSentenceCase(),
+          ),
+          resetTextOnSubmitted: true,
+          onSubmitted: (newValue) {
+            if (newValue.trim() == '') return;
+            if (newValue.length > formController.crossWordGrid.value.toInt()) {
+              AppSnackbar.error(context, "Word '${newValue}' is too long for grid size ${formController.crossWordGrid.value.toInt()}");
+              return;
+            }
+            if (formController.crossWordAnswer.contains(newValue.toLowerCase())) {
+              AppSnackbar.error(context, "Word already added");
+              return;
+            }
+            formController.crossWordAnswer.add(newValue.toLowerCase());
+          },
+          onTagChanged: (newValue) {
+            if (newValue.trim() == '') return;
+            if (newValue.length > formController.crossWordGrid.value.toInt()) {
+              AppSnackbar.error(context, "Word '${newValue}' is too long for grid size ${formController.crossWordGrid.value.toInt()}");
+              return;
+            }
+            if (formController.crossWordAnswer.contains(newValue.toLowerCase())) {
+              AppSnackbar.error(context, "Word already added");
+              return;
+            }
+            formController.crossWordAnswer.add(newValue.toLowerCase());
+          },
+          tagBuilder: (context, index) => TagChipWidget(
+            index: index,
+            label: formController.crossWordAnswer[index],
+            onDeleted: (index) {
+              formController.crossWordAnswer.removeAt(index);
+            },
+          ),
+        ),
+
+        // --- PREVIEW SECTION START ---
+        const SizedBox(height: 30),
+        if (formController.crossWordAnswer.isNotEmpty) ...[
+          // Header with Regenerate Button
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text("Grid Previews", style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold)),
+              if (!formController.isGenerating.value)
+                TextButton.icon(
+                  onPressed: () => formController.resetAndRegenerate(),
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: Text(AppHelper.translate('regenerate').toSentenceCase()),
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
+          // Loading State
+          if (formController.isGenerating.value)
+            const Center(
+              child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()),
+            ),
+
+          if (!formController.isGenerating.value && formController.previewGrids.isNotEmpty) ...[
+            // Responsive Grid Layout
+            LayoutBuilder(
+              builder: (context, constraints) {
+                // Determine layout based on device width
+                // Mobile: Full width (1 column)
+                // Desktop: Side by side (2 columns)
+                final bool isMobile = ResponsiveBuilder.isMobile(context) || constraints.maxWidth < 600;
+                final double spacing = 20.0;
+                // If desktop, width is half minus spacing. If mobile, full width.
+                final double itemWidth = isMobile ? constraints.maxWidth : (constraints.maxWidth - spacing) / 2;
+
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: List.generate(formController.previewGrids.length, (index) {
+                    return SizedBox(
+                      width: itemWidth,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("Variation ${index + 1}", style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 5),
+                          _buildSinglePreviewGrid(index, itemWidth),
+                        ],
+                      ),
+                    );
+                  }),
+                );
+              },
+            ),
+          ],
+        ],
+        // --- PREVIEW SECTION END ---
+      ],
+    ),
   );
+
+  Widget _buildSinglePreviewGrid(int index, double width) {
+    // Safety check
+    if (index >= formController.previewGrids.length) return const SizedBox();
+    if (index >= formController.notFoundWordsList.length) return const SizedBox();
+
+    var currentGrid = formController.previewGrids[index];
+    List<String> missing = formController.notFoundWordsList[index];
+
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        border: Border.all(color: Colors.grey.withOpacity(0.3)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Warning for Missing Words
+          if (missing.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(8),
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: Colors.orange.withOpacity(0.1),
+                border: Border.all(color: Colors.orange),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    "⚠️ Missing words:",
+                    style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange, fontSize: 12),
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: missing
+                        .map(
+                          (word) => Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                            color: Colors.white,
+                            child: Text(word, style: const TextStyle(fontSize: 10)),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
+              ),
+            ),
+
+          // The Grid
+          if (currentGrid.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Text("Could not generate.", style: TextStyle(color: Colors.red, fontSize: 12)),
+            )
+          else
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                // Ensure the grid fits within the container (width provided by parent Wrap)
+                // We use the full available width inside this container
+                double gridSize = constraints.maxWidth;
+                int numBoxPerRow = formController.crossWordGrid.value.toInt();
+                final double space = gridSize / numBoxPerRow;
+                final Offset spacing = Offset(space, space);
+
+                return SizedBox(
+                  width: gridSize,
+                  height: gridSize, // Keep it square
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05),
+                    ),
+                    child: CustomPaint(
+                      painter: CrosswordPreviewPainter(
+                        letters: currentGrid,
+                        solvedLocations: formController.solvedLocationsList[index],
+                        spacing: spacing,
+                        textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontSize: (space * 0.6).clamp(10, 20), // Dynamic font size based on cell size
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      size: Size(gridSize, gridSize),
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget subjectiveField() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -514,4 +706,111 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
     bestAnswerText.sort((a, b) => a.compareTo(b));
     return bestAnswerText.join(', ');
   }
+}
+
+class CrosswordPreviewPainter extends CustomPainter {
+  final List<List<String>> letters;
+  final List<WSLocation> solvedLocations; // Receive solved locations
+  final Offset spacing;
+  final TextStyle? textStyle;
+
+  CrosswordPreviewPainter({
+    required this.letters,
+    required this.solvedLocations, // Add to constructor
+    required this.spacing,
+    this.textStyle,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paintLine = Paint()
+      ..color = Colors.black12
+      ..strokeWidth = 1.0
+      ..style = PaintingStyle.stroke;
+
+    final paintHighlight = Paint()
+      ..color = Colors.green.withOpacity(0.3)
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = spacing.dx * 0.6; // Width relative to cell size
+
+    // 1. Draw Highlights (Auto Paint)
+    for (var location in solvedLocations) {
+      // Calculate coordinates
+      int startX = location.x;
+      int startY = location.y;
+      int endX = startX;
+      int endY = startY;
+      int length = location.overlap - 1;
+
+      switch (location.orientation) {
+        case WSOrientation.horizontal:
+          endX += length;
+          break;
+        case WSOrientation.horizontalBack:
+          endX -= length;
+          break;
+        case WSOrientation.vertical:
+          endY += length;
+          break;
+        case WSOrientation.verticalUp:
+          endY -= length;
+          break;
+        case WSOrientation.diagonal:
+          endX += length;
+          endY += length;
+          break;
+        case WSOrientation.diagonalUp:
+          endX += length;
+          endY -= length;
+          break;
+        case WSOrientation.diagonalBack:
+          endX -= length;
+          endY += length;
+          break;
+        case WSOrientation.diagonalUpBack:
+          endX -= length;
+          endY -= length;
+          break;
+      }
+
+      // Convert grid coordinates to pixel center coordinates
+      final p1 = Offset((startX * spacing.dx) + (spacing.dx / 2), (startY * spacing.dy) + (spacing.dy / 2));
+      final p2 = Offset((endX * spacing.dx) + (spacing.dx / 2), (endY * spacing.dy) + (spacing.dy / 2));
+
+      canvas.drawLine(p1, p2, paintHighlight);
+    }
+
+    // 2. Draw Grid and Letters
+    for (int y = 0; y < letters.length; y++) {
+      for (int x = 0; x < letters[y].length; x++) {
+        // Draw Border
+        final rect = Rect.fromLTWH(x * spacing.dx, y * spacing.dy, spacing.dx, spacing.dy);
+        canvas.drawRect(rect, paintLine);
+
+        // Draw Letter
+        String char = letters[y][x];
+        if (char.isNotEmpty) {
+          final textSpan = TextSpan(
+            text: char.toUpperCase(),
+            style: textStyle ?? const TextStyle(color: Colors.black, fontSize: 16),
+          );
+          final textPainter = TextPainter(
+            text: textSpan,
+            textDirection: TextDirection.ltr,
+          );
+          textPainter.layout();
+
+          final offset = Offset(
+            rect.left + (rect.width - textPainter.width) / 2,
+            rect.top + (rect.height - textPainter.height) / 2,
+          );
+          textPainter.paint(canvas, offset);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }

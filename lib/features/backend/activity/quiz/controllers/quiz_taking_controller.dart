@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart' as firestore;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -203,7 +204,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
     final endTime = activeQuizResult.value?.endAt?.toDate() ?? DateTime.now();
     if (internetTime.isAfter(endTime)) {
       AppSnackbar.error(context, 'Quiz has ended');
-      await submitQuiz();
+      await submitQuiz(force: true);
       return;
     }
 
@@ -310,6 +311,37 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
       }
       answer.mcqAnswer = answer.mcqAnswer?.toSet().toList() ?? [];
       listAnswer[index] = answer;
+    }
+  }
+
+  Future<void> saveCrosswordGrid({required QuestionModel question, required List<List<String>> grid}) async {
+    // Encode the grid to JSON string
+    String encodedGrid = jsonEncode(grid);
+
+    // 1. Update Local State
+    ExamResultAnswerModel? answer = listAnswer.firstWhereOrNull((element) => element.questionId == question.id);
+
+    if (answer != null) {
+      answer.crosswordGrid = encodedGrid;
+    } else {
+      listAnswer.add(
+        ExamResultAnswerModel(
+          questionId: question.id,
+          crosswordGrid: encodedGrid,
+        ),
+      );
+    }
+
+    // 2. Sync with main model
+    activeQuizResult.value?.answers = listAnswer.map((e) => e.toMap()).toList();
+
+    // 3. Save to Database
+    if (activeQuizResult.value?.id != null) {
+      try {
+        await dbRefs.quizResultRef.doc(activeQuizResult.value!.id).update({'answers': activeQuizResult.value?.answers});
+      } catch (e) {
+        debugPrint("Error saving crossword grid: $e");
+      }
     }
   }
 
@@ -442,8 +474,11 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
     warningDialogOpen.value = false;
   }
 
-  Future<void> submitQuiz() async {
-    if (loading.value) return;
+  Future<void> submitQuiz({bool force = false}) async {
+    print('submit Quiz');
+    print('isLoading ${loading.value}');
+
+    if (loading.value && force == false) return;
     loading.value = true;
 
     try {

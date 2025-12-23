@@ -144,6 +144,7 @@ class ExamResultAnswerModel {
   String? questionId;
   List<dynamic>? mcqAnswer;
   List<dynamic>? crosswordAnswer;
+  String? crosswordGrid; // Changed to String to store encoded JSON
   String? subjectiveAnswer;
   String? answerFile;
   bool? inReview;
@@ -154,6 +155,7 @@ class ExamResultAnswerModel {
     this.questionId,
     this.mcqAnswer,
     this.crosswordAnswer,
+    this.crosswordGrid,
     this.subjectiveAnswer,
     this.answerFile,
     this.inReview,
@@ -166,6 +168,7 @@ class ExamResultAnswerModel {
       questionId: data['questionId'] as String? ?? '',
       mcqAnswer: data['mcqAnswer'] is List ? List<dynamic>.from(data['mcqAnswer']) : [],
       crosswordAnswer: data['crosswordAnswer'] is List ? List<dynamic>.from(data['crosswordAnswer']) : [],
+      crosswordGrid: data['crosswordGrid'] as String?, // Parse as String
       subjectiveAnswer: data['subjectiveAnswer'] as String? ?? '',
       answerFile: data['answerFile'] as String? ?? '',
       inReview: data['inReview'] is bool ? data['inReview'] as bool : false,
@@ -179,13 +182,13 @@ class ExamResultAnswerModel {
       'questionId': questionId,
       'mcqAnswer': mcqAnswer,
       'crosswordAnswer': crosswordAnswer,
+      'crosswordGrid': crosswordGrid, // Store as String
       'subjectiveAnswer': subjectiveAnswer,
       'answerFile': answerFile,
       'inReview': inReview,
       'mark': mark,
       'maxMark': maxMark,
     };
-    jsonMap.removeWhere((key, value) => value == null);
     return jsonMap;
   }
 }

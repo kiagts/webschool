@@ -1,18 +1,23 @@
+import 'dart:ui'; // Required for FontFeature
+
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:loading_overlay/loading_overlay.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
+import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/user_controller.dart'; // Added for Student Info
 import 'package:skulhub/models/activity/quiz_result_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
-import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
+
 import '../components/crossword_question_quiz_start.dart';
 import '../components/mcq_question_quiz_start.dart';
 import '../components/subjective_question_quiz_start.dart';
@@ -23,7 +28,7 @@ class QuizTakingScreen extends StatefulWidget {
   final String? quizResultId;
   final String classroomId;
   final String programId;
-  final Function(QuizResultModel)? onQuizSubmitted; // New callback
+  final Function(QuizResultModel)? onQuizSubmitted;
 
   const QuizTakingScreen({
     super.key,
@@ -52,7 +57,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
         classroomId: widget.classroomId,
         programId: widget.programId,
         context: context,
-        onQuizSubmitted: widget.onQuizSubmitted, // Pass callback to controller
+        onQuizSubmitted: widget.onQuizSubmitted,
       ),
       tag: widget.quizResultId ?? widget.activityId,
     );
@@ -68,7 +73,6 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.detached) return;
 
     final isBackground = state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
@@ -90,40 +94,52 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
         return WillPopScope(
           onWillPop: () async => false,
           child: Container(
-            padding: const EdgeInsets.all(20),
-            constraints: BoxConstraints(maxWidth: 600),
+            padding: const EdgeInsets.all(24),
+            constraints: const BoxConstraints(maxWidth: 500),
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(kBorderRadius),
+              borderRadius: BorderRadius.circular(24),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Image.asset("assets/images/raster/red_flag.png"),
-                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppTheme.red.withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(EvaIcons.alertTriangleOutline, size: 40, color: AppTheme.red),
+                ),
+                const SizedBox(height: 16),
                 Text(
-                  'Suspicious Activity Detected!',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16),
+                  'Suspicious Activity Detected',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 8),
                 Text(
-                  'You did suspicious activity in this quiz. If you repeat this activity again, your data will be submitted automatically or You will be disqualified',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.redAccent),
+                  'Leaving the app during the quiz is prohibited. Further attempts may result in disqualification.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 15),
-                DynamicButton(
-                  backgroundColor: Theme.of(context).primaryColor,
-                  hoverColor: Theme.of(context).primaryColor.withOpacity(0.6),
-                  onTap: () {
-                    Navigator.pop(context);
-                    controller.setSuspiciousAttempt();
-                  },
-                  builder: (isHovered) => Text(
-                    'Sorry',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.red,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      controller.setSuspiciousAttempt();
+                    },
+                    child: const Text(
+                      'I Understand',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
               ],
@@ -133,6 +149,213 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
       },
     );
     controller.warningDialogOpen.value = false;
+  }
+
+  /// Displays the Quiz Details Modal
+  void _showQuizDetails() {
+    final quiz = controller.quiz.value;
+    if (quiz == null) return;
+
+    // Logic for Question Count display
+    final int configuredCount = quiz.quizNumberOfQuestion ?? 0;
+    final int actualAddedCount = (quiz.quizQuestions ?? []).length;
+    final int displayCount = actualAddedCount > configuredCount ? configuredCount : actualAddedCount;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.6, // Slightly taller to accommodate user info
+          minChildSize: 0.4,
+          maxChildSize: 0.9,
+          expand: false,
+          builder: (context, scrollController) {
+            return SingleChildScrollView(
+              controller: scrollController,
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.withOpacity(0.3),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // --- STUDENT INFO ---
+                  _buildStudentInfo(context),
+                  const SizedBox(height: 24),
+
+                  // Title
+                  Text(
+                    quiz.title,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+
+                  // Brief Description
+                  if (quiz.briefDescription?.isNotEmpty ?? false) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      quiz.briefDescription!,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey),
+                    ),
+                  ],
+
+                  const SizedBox(height: 24),
+
+                  // --- STATS ROW ---
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Theme.of(context).dividerColor),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _detailItem(context, "Duration", "${quiz.quizDuration} mins", EvaIcons.clockOutline, AppTheme.orange),
+                        _detailItem(context, "Pass Grade", "${quiz.quizPassingGrade ?? 0}", EvaIcons.awardOutline, AppTheme.green),
+                        _detailItem(context, "Questions", "$displayCount", EvaIcons.questionMarkCircleOutline, AppTheme.blue),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
+                  Divider(color: Theme.of(context).dividerColor),
+                  const SizedBox(height: 16),
+
+                  // Instructions
+                  if (quiz.quizInstruction?.isNotEmpty ?? false) ...[
+                    Row(
+                      children: [
+                        Icon(EvaIcons.bookOpenOutline, size: 20, color: Theme.of(context).textTheme.titleMedium?.color),
+                        const SizedBox(width: 8),
+                        Text(
+                          "Instructions",
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      quiz.quizInstruction!,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5, fontSize: 14),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  const SizedBox(height: 40),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildStudentInfo(BuildContext context) {
+    // Access User Controller
+    final userController = Get.find<UserController>();
+    final user = userController.userData.value;
+
+    if (user == null) return const SizedBox.shrink();
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Row(
+      children: [
+        // Avatar
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppTheme.deepBlue.withOpacity(0.1),
+            border: Border.all(color: AppTheme.deepBlue.withOpacity(0.2)),
+            image: (user.image != null && user.image!.isNotEmpty)
+                ? DecorationImage(
+                    image: NetworkImage(user.image!),
+                    fit: BoxFit.cover,
+                  )
+                : null,
+          ),
+          child: (user.image == null || user.image!.isEmpty)
+              ? Center(
+                  child: Text(
+                    (user.name ?? 'S').substring(0, 1).toUpperCase(),
+                    style: TextStyle(
+                      color: AppTheme.deepBlue,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 20,
+                    ),
+                  ),
+                )
+              : null,
+        ),
+        const SizedBox(width: 14),
+
+        // Name & ID
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                user.name ?? 'Student',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 15),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              //if (user.regId != null && user.regId!.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).dividerColor.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  'ID: ${user.regId ?? '-'}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.8)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _detailItem(BuildContext context, String label, String value, IconData icon, Color color) {
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: color, size: 20),
+        ),
+        const SizedBox(height: 8),
+        Text(value, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 2),
+        Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey, fontSize: 11)),
+      ],
+    );
   }
 
   Widget viewQuestion(QuestionModel question) {
@@ -146,278 +369,523 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
     return const SizedBox();
   }
 
-  Widget questionsList() {
+  // --- RIGHT SIDE SHEET (Overview) ---
+  Widget questionsSideSheet(BuildContext sheetContext) {
     return Obx(
-      () => SingleChildScrollView(
-        child: Container(
-          padding: const EdgeInsets.all(kSpacing),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(15)),
-          ),
-          child: Column(
-            children: [
-              Text('Question List', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 17)),
-              Divider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-              Wrap(
-                runSpacing: 8,
-                spacing: 8,
-                children: (controller.activeQuizResult.value?.questions ?? []).asMap().entries.map((entry) {
-                  final index = entry.key;
-                  final questionId = entry.value;
+      () => Container(
+        height: double.infinity,
+        color: Theme.of(sheetContext).cardColor,
+        child: Column(
+          children: [
+            // Header
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
+              child: Row(
+                children: [
+                  Text(
+                    'Question Overview',
+                    style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    onPressed: () => Navigator.pop(sheetContext),
+                    icon: Icon(EvaIcons.close, color: Theme.of(sheetContext).iconTheme.color?.withOpacity(0.5)),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: Theme.of(sheetContext).dividerColor),
+
+            // Grid
+            Expanded(
+              child: GridView.builder(
+                padding: const EdgeInsets.all(24),
+                // This delegate forces exactly 5 columns
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 5, // <--- SETS 5 COLUMNS
+                  mainAxisSpacing: 12, // Vertical spacing between items
+                  crossAxisSpacing: 12, // Horizontal spacing between items
+                  childAspectRatio: 1, // 1.0 = Square items. < 1.0 = Tall, > 1.0 = Wide
+                ),
+                itemCount: (controller.activeQuizResult.value?.questions ?? []).length,
+                itemBuilder: (context, index) {
+                  final questionId = controller.activeQuizResult.value!.questions![index];
                   final answer = controller.listAnswer.firstWhereOrNull((element) => element.questionId == questionId);
+
+                  final isCurrent = controller.activePage.value == index;
+                  final statusColor = getQuestionStatusColor(answer);
+                  final isDark = Theme.of(sheetContext).brightness == Brightness.dark;
+
                   return InkWell(
-                    hoverColor: Colors.transparent,
-                    splashColor: Colors.transparent,
                     onTap: () {
                       if (!(controller.activeQuizResult.value?.questionTimer ?? false)) {
                         controller.changePage(index);
+                        Navigator.pop(sheetContext);
                       }
                     },
+                    borderRadius: BorderRadius.circular(16),
                     child: Container(
-                      height: 50,
-                      width: 50,
+                      // Note: Width and Height are removed because GridView controls the size
                       alignment: Alignment.center,
-                      padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: getQuestionListColor(answer),
-                        borderRadius: BorderRadius.circular(5),
+                        color: isCurrent ? Theme.of(context).primaryColor : (answer == null ? (isDark ? Colors.grey.shade800 : Colors.grey.shade100) : statusColor.withOpacity(0.1)),
+                        borderRadius: BorderRadius.circular(16),
+                        border: isCurrent ? null : Border.all(color: answer == null ? (isDark ? Colors.grey.shade700 : Colors.grey.shade300) : statusColor.withOpacity(0.3), width: 1),
+                        boxShadow: isCurrent
+                            ? [
+                                BoxShadow(
+                                  color: Theme.of(context).primaryColor.withOpacity(0.4),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ]
+                            : [],
                       ),
-                      child: FittedBox(
-                        child: Text(
-                          '${index + 1}',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                          textAlign: TextAlign.center,
-                        ),
+                      child: Text(
+                        '${index + 1}',
+                        style: TextStyle(color: isCurrent ? Colors.white : (answer == null ? (isDark ? Colors.grey.shade400 : Colors.grey.shade600) : statusColor), fontWeight: FontWeight.bold, fontSize: 16),
                       ),
                     ),
                   );
-                }).toList(),
+                },
               ),
-            ],
-          ),
+            ),
+
+            // Legend
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Theme.of(sheetContext).scaffoldBackgroundColor,
+                border: Border(top: BorderSide(color: Theme.of(sheetContext).dividerColor)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _buildLegendPill(AppTheme.green, "Done", sheetContext),
+                  _buildLegendPill(AppTheme.orange, "Review", sheetContext),
+                  _buildLegendPill(Colors.grey.shade400, "Left", sheetContext),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Color getQuestionListColor(ExamResultAnswerModel? answer) {
-    if (answer == null) return Theme.of(context).canvasColor;
-    if (answer.inReview ?? false) return Colors.amber;
-    if ((answer.mcqAnswer ?? []).isNotEmpty) return Colors.green;
-    if ((answer.crosswordAnswer ?? []).isNotEmpty) return Colors.green;
-    if ((answer.subjectiveAnswer ?? '') != '' || (answer.answerFile ?? '') != '') return Colors.green;
-    return Theme.of(context).canvasColor;
+  Widget _buildLegendPill(Color color, String label, BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          label,
+          style: TextStyle(fontSize: 12, color: Theme.of(context).textTheme.bodySmall?.color, fontWeight: FontWeight.w600),
+        ),
+      ],
+    );
   }
 
-  Widget bottomButton() {
+  Color getQuestionStatusColor(ExamResultAnswerModel? answer) {
+    if (answer == null) return Colors.grey.shade600;
+    if (answer.inReview ?? false) return AppTheme.orange;
+    if ((answer.mcqAnswer ?? []).isNotEmpty) return AppTheme.green;
+    if ((answer.crosswordAnswer ?? []).isNotEmpty) return AppTheme.green;
+    if ((answer.subjectiveAnswer ?? '') != '' || (answer.answerFile ?? '') != '') return AppTheme.green;
+    return Colors.grey.shade600;
+  }
+
+  // --- BOTTOM BAR ---
+  Widget buildBottomBar() {
     if ((controller.activeQuizResult.value?.questions ?? []).isEmpty || controller.quiz.value == null) {
       return const SizedBox(height: 60, child: LoadingAnimationWidget());
     }
 
     final activeQuestionId = controller.activeQuizResult.value!.questions![controller.activePage.value];
     final answer = controller.listAnswer.firstWhereOrNull((element) => element.questionId == activeQuestionId);
-    return Row(
-      mainAxisSize: MainAxisSize.max,
-      mainAxisAlignment: MainAxisAlignment.center,
-      spacing: kSpacing / 2,
-      children: [
-        if (!(controller.activeQuizResult.value?.questionTimer ?? false)) ...[
-          DynamicButton(
-            onTap: controller.activePage.value == 0 ? null : controller.previous,
-            backgroundColor: controller.activePage.value == 0 ? Colors.grey.shade300 : Theme.of(context).colorScheme.primary,
-            hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-            minimumSize: const Size(40, 40),
-            builder: (isHovered) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(EvaIcons.arrowBackOutline, color: Colors.white),
-                const SizedBox(width: 8),
-                Text('Prev', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white)),
-              ],
-            ),
+    final isLastPage = controller.activePage.value + 1 >= (controller.activeQuizResult.value?.questions ?? []).length;
+    final isFirstPage = controller.activePage.value == 0;
+    final isReviewing = answer?.inReview ?? false;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final actionGradient = AppTheme.primaryGradient;
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 24, vertical: 12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), offset: const Offset(0, -5), blurRadius: 20)],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Tools (Review & Grid)
+          Row(
+            children: [
+              _buildToolButton(
+                icon: isReviewing ? EvaIcons.eye : EvaIcons.eyeOffOutline,
+                isActive: isReviewing,
+                activeColor: AppTheme.orange,
+                onTap: controller.review,
+                tooltip: "Mark for Review",
+              ),
+              const SizedBox(width: 12),
+              _buildToolButton(
+                icon: EvaIcons.gridOutline,
+                isActive: false,
+                activeColor: AppTheme.deepBlue,
+                onTap: () {
+                  SideSheet.right(
+                    context: context,
+                    width: 320,
+                    body: (sheetContext) => questionsSideSheet(sheetContext),
+                  );
+                },
+                tooltip: "Overview",
+              ),
+            ],
           ),
-          DynamicButton(
-            onTap: controller.review,
-            backgroundColor: (answer?.inReview ?? false) ? Colors.redAccent : Colors.amber,
-            hoverColor: (answer?.inReview ?? false) ? Colors.redAccent.withOpacity(0.8) : Colors.amber.withOpacity(0.8),
-            minimumSize: const Size(40, 40),
-            builder: (isHovered) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(EvaIcons.eye, color: Colors.white),
-                const SizedBox(width: 8),
-                Text((answer?.inReview ?? false) ? 'UnReview' : 'Review', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white)),
-              ],
-            ),
-          ),
-          DynamicButton(
-            onTap: () => showModalBottomSheet(
-              context: context,
-              builder: (context) => questionsList(),
-            ),
-            backgroundColor: Colors.blueAccent,
-            hoverColor: Colors.blueAccent.withOpacity(0.8),
-            builder: (isHovered) => Icon(EvaIcons.questionMark, color: Colors.white),
-            minimumSize: const Size(40, 40), // Adjusted for icon-only button
-          ),
-        ],
-        if (controller.activePage.value + 1 < (controller.activeQuizResult.value?.questions ?? []).length) ...[
-          DynamicButton(
-            onTap: controller.next,
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-            minimumSize: const Size(40, 40),
-            builder: (isHovered) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Next', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white)),
-                const SizedBox(width: 8),
-                Icon(EvaIcons.arrowForwardOutline, color: Colors.white),
-              ],
-            ),
-          ),
-        ] else ...[
-          DynamicButton(
-            onTap: () async {
-              controller.submitAlertDialogOpen.value = true;
-              await showDialog(
-                context: context,
-                barrierDismissible: false,
-                builder: (context) => AlertDialog(
-                  title: Text(AppHelper.translate('finish_quiz').toTitleCase()),
-                  content: Text(AppHelper.translate('are_you_sure_want_finish_this_quiz').toTitleCase()),
-                  actions: [
-                    TextButton(
-                      child: Text(AppHelper.translate('cancel').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, color: Colors.grey)),
-                      onPressed: () => context.pop(),
+
+          // Navigation
+          Row(
+            children: [
+              if (!(controller.activeQuizResult.value?.questionTimer ?? false)) ...[
+                if (!isFirstPage)
+                  TextButton.icon(
+                    onPressed: controller.previous,
+                    style: TextButton.styleFrom(
+                      foregroundColor: isDark ? Colors.grey.shade300 : Colors.grey.shade600,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     ),
-                    TextButton(
-                      child: Text(AppHelper.translate('yes').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, color: Theme.of(context).colorScheme.primary)),
-                      onPressed: () {
-                        controller.submitQuiz();
-                        context.pop();
-                      },
-                    ),
-                  ],
+                    icon: const Icon(EvaIcons.arrowIosBack, size: 18),
+                    label: const Text("Previous", style: TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                const SizedBox(width: 8),
+              ],
+
+              // Main "Next/Finish" Button
+              InkWell(
+                onTap: isLastPage ? () => _showSubmitDialog() : controller.next,
+                borderRadius: BorderRadius.circular(30),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                  decoration: BoxDecoration(
+                    gradient: actionGradient,
+                    borderRadius: BorderRadius.circular(30),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.blue.withOpacity(0.3),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        isLastPage ? 'Finish' : 'Next',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(isLastPage ? EvaIcons.checkmarkCircle2 : EvaIcons.arrowIosForward, color: Colors.white, size: 18),
+                    ],
+                  ),
                 ),
-              );
-              controller.submitAlertDialogOpen.value = false;
-            },
-            backgroundColor: Colors.green,
-            hoverColor: Colors.green.withOpacity(0.8),
-            minimumSize: const Size(40, 40),
-            builder: (isHovered) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Submit', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white)),
-                const SizedBox(width: 8),
-                Icon(EvaIcons.checkmark, color: Colors.white),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
-      ],
+      ),
     );
+  }
+
+  Widget _buildToolButton({required IconData icon, required bool isActive, required Color activeColor, required VoidCallback onTap, String? tooltip}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Tooltip(
+      message: tooltip ?? '',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            height: 44,
+            width: 44,
+            decoration: BoxDecoration(
+              color: isActive ? activeColor.withOpacity(0.1) : (isDark ? Colors.white.withOpacity(0.05) : Colors.grey.shade50),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isActive ? activeColor.withOpacity(0.3) : (isDark ? Colors.white.withOpacity(0.1) : Colors.grey.shade200),
+              ),
+            ),
+            child: Icon(icon, color: isActive ? activeColor : (isDark ? Colors.grey.shade300 : Colors.grey.shade500), size: 22),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showSubmitDialog() async {
+    controller.submitAlertDialogOpen.value = true;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        backgroundColor: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: AppTheme.green.withOpacity(0.1), shape: BoxShape.circle),
+              child: Icon(EvaIcons.checkmarkCircle2, color: AppTheme.green),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              AppHelper.translate('finish_quiz').toTitleCase(),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).textTheme.titleLarge?.color),
+            ),
+          ],
+        ),
+        content: Text(
+          AppHelper.translate('are_you_sure_want_finish_this_quiz').toTitleCase(),
+          style: TextStyle(color: isDark ? Colors.grey.shade300 : Colors.grey.shade700, height: 1.5),
+        ),
+        actionsPadding: const EdgeInsets.all(20),
+        actions: [
+          TextButton(
+            child: Text(
+              AppHelper.translate('cancel').toSentenceCase(),
+              style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontWeight: FontWeight.bold),
+            ),
+            onPressed: () => context.pop(),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.green,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: Text(AppHelper.translate('yes_submit').toSentenceCase()),
+            onPressed: () {
+              controller.submitQuiz();
+              context.pop();
+            },
+          ),
+        ],
+      ),
+    );
+    controller.submitAlertDialogOpen.value = false;
   }
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = !ResponsiveBuilder.isDesktop(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    // --- APP BAR ACTIONS ---
+    List<Widget> appBarActions = [
+      // Timer Pill
+      Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: AppTheme.red.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(EvaIcons.clockOutline, size: 16, color: AppTheme.red),
+              const SizedBox(width: 4),
+              Obx(
+                () => Text(
+                  AppHelper.formatCountDown(
+                    controller.activeQuizResult.value?.questionTimer ?? false ? controller.qDuration.value : controller.duration.value,
+                  ),
+                  style: const TextStyle(
+                    color: AppTheme.red,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+
+      // Details Button (Adaptive)
+      Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: InkWell(
+          onTap: _showQuizDetails,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: isMobile ? const EdgeInsets.all(8) : const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(isMobile ? 50 : 20),
+              border: Border.all(color: isDark ? Colors.white.withOpacity(0.1) : Colors.grey.shade300),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(EvaIcons.infoOutline, size: 18, color: Theme.of(context).iconTheme.color),
+                if (!isMobile) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    "Info",
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodyMedium?.color),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    ];
+
     return WillPopScope(
       onWillPop: () async => false,
       child: Obx(
         () => LoadingOverlay(
           isLoading: controller.loading.value,
-          color: Colors.white,
-          progressIndicator: SizedBox(
-            width: double.infinity,
-            height: double.infinity,
-            child: Scaffold(
-              backgroundColor: Theme.of(context).cardColor,
-              body: LoadingAnimationWidget(),
-            ),
-          ),
+          color: Theme.of(context).scaffoldBackgroundColor,
+          progressIndicator: const LoadingAnimationWidget(),
           child: Scaffold(
-            backgroundColor: Theme.of(context).cardColor,
-            body: SafeArea(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing, vertical: kSpacing),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '${controller.activePage.value + 1}/${(controller.activeQuizResult.value?.questions ?? []).length}',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
-                        ),
-                        Obx(() {
-                          final question = controller.questionMap[controller.currentQuestion.value];
-                          return Text(
-                            '${QuestionModel.questionTypeText(question?.questionType)}',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          );
-                        }),
-                        Container(
-                          padding: const EdgeInsets.all(kSpacing),
-                          decoration: BoxDecoration(
-                            color: Colors.red,
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(EvaIcons.clockOutline, color: Colors.white, size: 18),
-                              SizedBox(width: 6),
-                              Text(
-                                AppHelper.formatCountDown(
-                                  controller.activeQuizResult.value?.questionTimer ?? false ? controller.qDuration.value : controller.duration.value,
-                                ),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontSize: 13),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+
+            // --- STANDARD APPBAR ---
+            appBar: AppBar(
+              backgroundColor: Theme.of(context).cardColor,
+              elevation: 0,
+              surfaceTintColor: Theme.of(context).cardColor,
+              centerTitle: false,
+              automaticallyImplyLeading: false,
+
+              // Title: "Question X / Y"
+              title: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.deepBlue.withOpacity(0.1),
+                      shape: BoxShape.circle,
                     ),
-                    SizedBox(height: kSpacing),
-                    if (controller.activeQuizResult.value?.questionTimer ?? false)
-                      Obx(
-                        () => Padding(
-                          padding: const EdgeInsets.only(bottom: kSpacing),
-                          child: LinearPercentIndicator(
-                            padding: EdgeInsets.zero,
-                            linearGradient: LinearGradient(
-                              colors: [
-                                Theme.of(context).colorScheme.primary,
-                                Theme.of(context).colorScheme.primary.withOpacity(0.4),
-                              ],
-                            ),
-                            backgroundColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-                            percent: controller.qProgressValue.value.clamp(0.0, 1.0),
-                            barRadius: const Radius.circular(10),
-                            lineHeight: 4,
-                            clipLinearGradient: true,
-                          ),
-                        ),
+                    child: const Icon(EvaIcons.questionMark, size: 18, color: AppTheme.deepBlue),
+                  ),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Q ${controller.activePage.value + 1} / ${(controller.activeQuizResult.value?.questions ?? []).length}',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: Theme.of(context).textTheme.titleLarge?.color),
                       ),
-                    Expanded(
-                      child: PageView(
-                        controller: controller.pageController,
-                        physics: const NeverScrollableScrollPhysics(),
-                        children: (controller.activeQuizResult.value?.questions ?? []).map((questionId) {
-                          final question = controller.questionMap[questionId];
-                          if (question == null) return const LoadingAnimationWidget();
-                          return viewQuestion(question);
-                        }).toList(),
-                      ),
+                      //if (!isMobile)
+                      Obx(() {
+                        final question = controller.questionMap[controller.currentQuestion.value];
+                        return Text(
+                          QuestionModel.questionTypeText(question?.questionType) ?? '',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
+                        );
+                      }),
+                    ],
+                  ),
+                ],
+              ),
+
+              actions: appBarActions,
+
+              // Bottom: Progress Bar
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(4),
+                child: Obx(() {
+                  bool isQuestionTimer = controller.activeQuizResult.value?.questionTimer ?? false;
+                  int remainingSeconds = isQuestionTimer ? controller.qDuration.value : controller.duration.value;
+
+                  // Total Seconds for Progress Calculation
+                  double totalSeconds = (controller.quiz.value?.quizDuration ?? 0) * 60.0;
+                  if (totalSeconds == 0) totalSeconds = 1;
+
+                  double progressPercent;
+                  if (isQuestionTimer) {
+                    progressPercent = (1.0 - controller.qProgressValue.value);
+                  } else {
+                    progressPercent = remainingSeconds / totalSeconds;
+                  }
+
+                  // Dynamic Color Logic (Urgent if < 5 mins)
+                  bool isUrgent = remainingSeconds < 300;
+                  LinearGradient safeGradient = const LinearGradient(colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)]);
+                  LinearGradient urgentGradient = LinearGradient(colors: [AppTheme.red, AppTheme.orange]);
+
+                  return LinearPercentIndicator(
+                    padding: EdgeInsets.zero,
+                    linearGradient: isUrgent ? urgentGradient : safeGradient,
+                    backgroundColor: Colors.transparent,
+                    percent: progressPercent.clamp(0.0, 1.0),
+                    lineHeight: 4,
+                    animation: !isQuestionTimer,
+                    animateFromLastPercent: !isQuestionTimer,
+                  );
+                }),
+              ),
+            ),
+
+            // --- BODY ---
+            body: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+                vertical: kSpacing,
+              ),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.03),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
                     ),
-                    SizedBox(height: kSpacing),
-                    bottomButton(),
                   ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: PageView(
+                    controller: controller.pageController,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: (controller.activeQuizResult.value?.questions ?? []).map((questionId) {
+                      final question = controller.questionMap[questionId];
+                      if (question == null) return const Center(child: LoadingAnimationWidget());
+                      return viewQuestion(question);
+                    }).toList(),
+                  ),
                 ),
               ),
             ),
+
+            // --- BOTTOM NAVIGATION BAR ---
+            bottomNavigationBar: buildBottomBar(),
           ),
         ),
       ),

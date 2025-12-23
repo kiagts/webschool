@@ -363,7 +363,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Number of variations: ${formController.numVariations.value}', style: Theme.of(context).textTheme.bodyMedium),
+            Text('Variations: ${formController.numVariations.value}', style: Theme.of(context).textTheme.bodyMedium),
             SizedBox(
               height: 40,
               child: ToggleButtons(
@@ -416,12 +416,15 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
             }
             formController.crossWordAnswer.add(newValue.toLowerCase());
           },
-          tagBuilder: (context, index) => TagChipWidget(
-            index: index,
-            label: formController.crossWordAnswer[index],
-            onDeleted: (index) {
-              formController.crossWordAnswer.removeAt(index);
-            },
+          tagBuilder: (context, index) => Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: TagChipWidget(
+              index: index,
+              label: formController.crossWordAnswer[index],
+              onDeleted: (index) {
+                formController.crossWordAnswer.removeAt(index);
+              },
+            ),
           ),
         ),
 
@@ -564,7 +567,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                   height: gridSize, // Keep it square
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05),
+                      color: Theme.of(context).cardColor,
                     ),
                     child: CustomPaint(
                       painter: CrosswordPreviewPainter(
@@ -793,7 +796,7 @@ class CrosswordPreviewPainter extends CustomPainter {
         if (char.isNotEmpty) {
           final textSpan = TextSpan(
             text: char.toUpperCase(),
-            style: textStyle ?? const TextStyle(color: Colors.black, fontSize: 16),
+            style: textStyle ?? const TextStyle(fontSize: 16),
           );
           final textPainter = TextPainter(
             text: textSpan,

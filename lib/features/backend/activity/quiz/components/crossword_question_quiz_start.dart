@@ -320,7 +320,7 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
             aspectRatio: 1, // Ensures 1:1 Square
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
@@ -681,7 +681,6 @@ class CrosswordQuizPainter extends CustomPainter {
     TextStyle textStyle = theme.textTheme.bodyLarge!.copyWith(
       fontSize: boxSize * 0.45,
       fontWeight: FontWeight.bold,
-      color: Colors.grey[800],
     );
 
     for (int y = 0; y < grid.length; y++) {

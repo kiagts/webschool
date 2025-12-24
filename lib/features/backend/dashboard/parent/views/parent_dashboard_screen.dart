@@ -8,12 +8,10 @@ import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
 import 'package:skulhub/models/activity/activity.dart';
-import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
-import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 
 import '../../announcement_tile_component.dart';
 import '../controllers/parent_dashboard_controller.dart';
@@ -713,53 +711,167 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
   // Re-pasting standard blocks for completeness if needed by context
 
   Widget _buildChildSelector() {
-    final selectedChild = controller.selectedChild.value;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.withOpacity(0.2)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)],
-      ),
-      child: Row(
-        children: [
-          ImageWidget(
-            width: 45,
-            height: 45,
-            borderRadius: 22.5,
-            imageUrl: selectedChild?.image,
-            initial: selectedChild?.name?[0] ?? 'C',
-            bgColor: Colors.blue.shade100,
+    return Obx(() {
+      final selectedChild = controller.selectedChild.value;
+
+      // Fallback if no child is selected (though controller handles init)
+      if (selectedChild == null) return const SizedBox.shrink();
+
+      return InkWell(
+        onTap: () => _showStudentSwitchModal(context),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey.withOpacity(0.1)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.03),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text("Viewing Dashboard For", style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
-                DropdownButtonHideUnderline(
-                  child: DropdownButton<UserModel>(
-                    value: selectedChild,
-                    isDense: true,
-                    isExpanded: true,
-                    icon: const Icon(EvaIcons.arrowIosDownwardOutline),
-                    items: controller.myChildren.map((child) {
-                      return DropdownMenuItem(
-                        value: child,
-                        child: Text(child.name ?? 'Unknown', style: const TextStyle(fontWeight: FontWeight.bold)),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) controller.selectChild(val);
-                    },
+          child: Row(
+            children: [
+              // 1. Current Student Avatar
+              Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.2), width: 2),
+                ),
+                child: CircleAvatar(
+                  radius: 24,
+                  backgroundColor: Colors.grey.shade100,
+                  backgroundImage: selectedChild.image != null && selectedChild.image!.isNotEmpty ? NetworkImage(selectedChild.image!) : null,
+                  child: (selectedChild.image == null || selectedChild.image!.isEmpty) ? Icon(EvaIcons.person, color: Colors.grey.shade400) : null,
+                ),
+              ),
+              const SizedBox(width: 16),
+
+              // 2. Student Info
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Viewing Dashboard for",
+                      style: TextStyle(fontSize: 12, color: Colors.grey.shade500, fontWeight: FontWeight.w500),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      selectedChild.name ?? "Unknown Student",
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+
+              // 3. Switch Button/Icon
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).primaryColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      "Switch",
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(EvaIcons.swapOutline, size: 16, color: Theme.of(context).primaryColor),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  // Add this new method to handle the Modal Sheet
+  void _showStudentSwitchModal(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Modal Header
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withOpacity(0.3),
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                "Select Student",
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+
+              // Student List
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: controller.myChildren.length,
+                  separatorBuilder: (context, index) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final child = controller.myChildren[index];
+                    final isSelected = child.id == controller.selectedChild.value?.id;
+
+                    return ListTile(
+                      contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      onTap: () {
+                        controller.selectChild(child);
+                        Navigator.pop(context); // Close modal
+                      },
+                      leading: CircleAvatar(
+                        radius: 24,
+                        backgroundColor: isSelected ? Theme.of(context).primaryColor.withOpacity(0.1) : Colors.grey.shade100,
+                        backgroundImage: child.image != null && child.image!.isNotEmpty ? NetworkImage(child.image!) : null,
+                        child: (child.image == null || child.image!.isEmpty) ? Icon(EvaIcons.person, color: isSelected ? Theme.of(context).primaryColor : Colors.grey.shade400) : null,
+                      ),
+                      title: Text(
+                        child.name ?? "No Name",
+                        style: TextStyle(
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          color: isSelected ? Theme.of(context).primaryColor : null,
+                        ),
+                      ),
+                      subtitle: Text(
+                        "Student ID: ${child.regId ?? 'N/A'}", // Adjust field name based on your UserModel
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                      ),
+                      trailing: isSelected ? Icon(EvaIcons.checkmarkCircle2, color: Theme.of(context).primaryColor) : null,
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 

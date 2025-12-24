@@ -545,7 +545,6 @@ class WhiteboardDetailController extends GetxController {
   Future<void> addDraggableImage(BuildContext context) async {
     if (!canDraw.value || isSaving.value || whiteboard.value == null) return;
 
-    isAddingImage.value = true;
     try {
       final file = await StorageService.getImage(
         source: ImageSource.gallery,
@@ -553,6 +552,8 @@ class WhiteboardDetailController extends GetxController {
         disableCrop: false,
       );
       if (file == null) return;
+
+      isAddingImage.value = true;
 
       final path = 'presentations/${activity.id}/img_${currentSlideIndex.value}_${Timestamp.now().millisecondsSinceEpoch}.jpg';
       await StorageService.uploadFile(path: path, file: file, contentType: 'image/jpeg');
@@ -578,7 +579,6 @@ class WhiteboardDetailController extends GetxController {
   Future<void> setSlideBackground(BuildContext context) async {
     if (!isAdmin || whiteboard.value == null) return;
 
-    isAddingImage.value = true;
     final now = Timestamp.now();
     final currentUserId = sanitizeFirebaseKey(user.value?.id ?? '');
     final currentSlide = currentSlideIndex.value;
@@ -590,6 +590,8 @@ class WhiteboardDetailController extends GetxController {
         disableCrop: false,
       );
       if (file == null) return;
+
+      isAddingImage.value = true;
 
       final path = 'presentations/${activity.id}/bg_${currentSlideIndex.value}_${Timestamp.now().millisecondsSinceEpoch}.jpg';
       await StorageService.uploadFile(path: path, file: file, contentType: 'image/jpeg');
@@ -710,7 +712,7 @@ class WhiteboardDetailController extends GetxController {
     final initSlide = Slide(drawingData: <Map<String, dynamic>>[], backgroundUrl: '');
     final newWhiteboard = Whiteboard(
       id: activity.id,
-      title: 'Untitled Whiteboard',
+      title: activity.title,
       slides: [initSlide],
       adminUserId: user.value?.id ?? '',
       currentSlideIndex: 0,

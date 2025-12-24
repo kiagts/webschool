@@ -67,26 +67,56 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
   }
 
   Future<void> generateCrossWord() async {
-    // FIX: Wait for the build phase to complete before updating state/controllers
-    // This prevents "setState() or markNeedsBuild() called during build" error
+    // Prevent setState during build error
     await Future.delayed(Duration.zero);
 
     List<List<String>>? puzzleGrid;
 
-    // 1. Check for saved grid in Controller (persisted for this user's attempt)
-    ExamResultAnswerModel? existingAnswer = widget.controller.listAnswer.firstWhereOrNull((element) => element.questionId == widget.question.id);
+    // Flag to determine if we should keep the student's previous answers
+    bool shouldRestoreAnswers = false;
 
-    if (existingAnswer?.crosswordGrid != null && existingAnswer!.crosswordGrid!.isNotEmpty) {
-      try {
-        List<dynamic> decoded = jsonDecode(existingAnswer.crosswordGrid!);
-        puzzleGrid = decoded.map((row) => List<String>.from(row)).toList();
-      } catch (e) {
-        if (kDebugMode) debugPrint("Error restoring crossword grid: $e");
+    // 1. Get Saved Answer
+    ExamResultAnswerModel? existingAnswer = widget.controller.listAnswer.firstWhereOrNull((element) => element.questionId == widget.question.id);
+    String? savedGridString = existingAnswer?.crosswordGrid;
+
+    // 2. Safety Check
+    bool isGridValid = false;
+
+    if (savedGridString != null && savedGridString.isNotEmpty) {
+      // If layouts are restricted by the teacher, verify the saved grid matches one of them.
+      if (widget.question.crosswordLayouts != null && widget.question.crosswordLayouts!.isNotEmpty) {
+        if (widget.question.crosswordLayouts!.contains(savedGridString)) {
+          isGridValid = true;
+        } else {
+          if (kDebugMode) debugPrint("Safety Violation: Saved grid layout was removed by teacher. Regenerating.");
+          isGridValid = false;
+        }
+      } else {
+        // Dynamic mode (no layouts stored), assume validity if exists
+        isGridValid = true;
       }
     }
 
-    // 2. Load from DB Layouts or Generate New
+    // 3. Load Grid if Valid
+    if (isGridValid) {
+      try {
+        List<dynamic> decoded = jsonDecode(savedGridString!);
+        puzzleGrid = decoded.map((row) => List<String>.from(row)).toList();
+
+        // IMPORTANT: Only restore answers if the grid logic determines the grid is the SAME
+        shouldRestoreAnswers = true;
+      } catch (e) {
+        if (kDebugMode) debugPrint("Error decoding saved grid: $e");
+        shouldRestoreAnswers = false;
+      }
+    }
+
+    // 4. Fallback: Generate New Grid (If valid grid wasn't found or was invalid)
     if (puzzleGrid == null) {
+      // Since we are generating a NEW grid, the old answers are definitely wrong/mismatched.
+      shouldRestoreAnswers = false;
+
+      // Try from Layouts
       if (widget.question.crosswordLayouts != null && widget.question.crosswordLayouts!.isNotEmpty) {
         try {
           int randomIndex = Random().nextInt(widget.question.crosswordLayouts!.length);
@@ -98,7 +128,7 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
         }
       }
 
-      // Fallback: Generate fresh
+      // Try Dynamic Generation
       if (puzzleGrid == null) {
         final WSSettings ws = WSSettings(
           width: numBoxPerRow,
@@ -120,12 +150,13 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
         }
       }
 
-      // Save the assigned grid
+      // Save the new grid
       if (puzzleGrid != null) {
         widget.controller.saveCrosswordGrid(question: widget.question, grid: puzzleGrid);
       }
     }
 
+    // 5. Apply State
     if (puzzleGrid != null) {
       if (mounted) {
         setState(() {
@@ -134,12 +165,20 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
         });
       }
 
-      // Restore previously found answers
-      if (existingAnswer?.crosswordAnswer != null) {
+      if (shouldRestoreAnswers && existingAnswer?.crosswordAnswer != null) {
+        // Restore previous answers because the grid is the same
         List<String> savedAnswers = List<String>.from(existingAnswer!.crosswordAnswer!);
         userSelectedAnswers = savedAnswers.map((e) => e.toLowerCase()).toList();
-        updateSolvedLocations();
+      } else {
+        // Grid Changed (or invalid): Reset answers
+        userSelectedAnswers = [];
+
+        // CRITICAL: Update the controller/database to clear the old mismatched answers
+        // so we don't have "New Grid" + "Old Answers" in the database.
+        widget.controller.selectCrosswordAnswer(crosswordAnswer: [], question: widget.question);
       }
+
+      updateSolvedLocations();
     }
   }
 
@@ -567,7 +606,7 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
             children: [
               _buildGridAndAnswersSection(),
               const SizedBox(height: 24),
-              const Divider(),
+              Divider(color: Theme.of(context).dividerColor),
               const SizedBox(height: 16),
               _buildQuestionSection(),
               const SizedBox(height: 40),

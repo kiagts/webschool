@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/whiteboard/image_content.dart';
 import 'package:skulhub/models/activity/whiteboard/triangle.dart';
 import 'package:skulhub/models/activity/whiteboard/whiteboard_model.dart';
+import 'package:skulhub/models/user/user_model.dart'; // Ensure UserAccess is imported if not in whiteboard_model
 import 'package:skulhub/package/drawing_board/flutter_drawing_board.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -78,167 +80,39 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
     super.dispose();
   }
 
+  // --- UI HELPERS ---
+
+  BoxDecoration _softDecoration(BuildContext context, {Color? color, double radius = 16}) {
+    return BoxDecoration(
+      color: color ?? Theme.of(context).cardColor,
+      borderRadius: BorderRadius.circular(radius),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withOpacity(0.05),
+          blurRadius: 10,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.activity.id.isEmpty) {
       return const Scaffold(body: SizedBox.shrink());
     }
 
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
       key: _scaffoldKey,
       resizeToAvoidBottomInset: false,
-      appBar: AppBar(
-        elevation: 0,
-        leadingWidth: 100,
-        leading: ValueListenableBuilder<DrawConfig>(
-          valueListenable: controller.drawingController.drawConfig,
-          builder: (context, config, child) {
-            return Obx(
-              () => Row(
-                children: [
-                  IconButton(
-                    onPressed: () => AppRoutes.goBack(context: context),
-                    icon: const Icon(Remix.close_line),
-                  ),
-                  IconButton(
-                    onPressed: !controller.canDraw.value
-                        ? null
-                        : () {
-                            showDialog(
-                              context: context,
-                              builder: (BuildContext ctx) {
-                                return AlertDialog(
-                                  backgroundColor: Colors.white,
-                                  title: Text(AppHelper.translate('pick_a_color')),
-                                  content: SingleChildScrollView(
-                                    child: SizedBox(
-                                      width: 500,
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Obx(
-                                            () => Slider(
-                                              value: controller.colorOpacity.value,
-                                              onChanged: (double v) {
-                                                controller.colorOpacity.value = v;
-                                                controller.drawingController.setStyle(
-                                                  color: controller.drawingController.drawConfig.value.color.withOpacity(v),
-                                                );
-                                              },
-                                            ),
-                                          ),
-                                          Wrap(
-                                            spacing: 8,
-                                            runSpacing: 8,
-                                            children: [
-                                              _colorBox(Colors.black),
-                                              _colorBox(Colors.white),
-                                              ...[...Colors.primaries, ...Colors.accents].map((c) => _colorBox(c)),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.of(ctx).pop(),
-                                      child: Text(AppHelper.translate('cancel')),
-                                    ),
-                                  ],
-                                );
-                              },
-                            );
-                          },
-                    icon: const Icon(Remix.paint_fill),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-        actions: [
-          Obx(() {
-            final bool isAdmin = controller.isAdmin;
-            return Row(
-              children: [
-                if (isAdmin)
-                  IconButton(
-                    onPressed: (controller.currentSlideIndex.value == 0 || (!isAdmin && !controller.presentationExists.value))
-                        ? null
-                        : () {
-                            controller.updateSlideIndex(controller.currentSlideIndex.value - 1);
-                          },
-                    icon: const Icon(Remix.arrow_left_s_line),
-                  ),
-
-                Text('${controller.currentSlideIndex.value + 1}/${controller.whiteboard.value?.slides.length}'),
-
-                if (isAdmin)
-                  IconButton(
-                    onPressed: (controller.currentSlideIndex.value == (controller.whiteboard.value?.slides ?? []).length - 1 || (!isAdmin && !controller.presentationExists.value))
-                        ? null
-                        : () {
-                            controller.updateSlideIndex(controller.currentSlideIndex.value + 1);
-                          },
-                    icon: const Icon(Remix.arrow_right_s_line),
-                  ),
-              ],
-            );
-          }),
-
-          Obx(
-            () => controller.isAdmin
-                ? PopupMenuButton<String>(
-                    icon: const Icon(Remix.more_2_line, size: 22),
-                    onSelected: (value) {
-                      if (value == 'add') {
-                        controller.addNewSlide();
-                      } else if (value == 'delete') {
-                        controller.deleteSlide(controller.currentSlideIndex.value);
-                      } else if (value == 'clear') {
-                        controller.drawingController.clear();
-                        controller.writeDrawingToFirebase();
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem<String>(
-                        value: 'add',
-                        child: Text(AppHelper.translate('add_new_slide').toSentenceCase()),
-                      ),
-                      if ((controller.whiteboard.value?.slides ?? []).length > 1)
-                        PopupMenuItem<String>(
-                          value: 'delete',
-                          child: Text(AppHelper.translate('delete_current_slide').toSentenceCase()),
-                        ),
-                      PopupMenuItem<String>(
-                        value: 'clear',
-                        child: Text(AppHelper.translate('clear_slide').toSentenceCase()),
-                      ),
-                    ],
-                  )
-                : const SizedBox.shrink(),
-          ),
-
-          IconButton(
-            onPressed: () {
-              SideSheet.right(
-                body: (_) => _buildUserList(context),
-                context: context,
-                width: 300,
-                sheetBorderRadius: 0,
-                sheetColor: Theme.of(context).cardColor,
-              );
-            },
-            icon: const Icon(Icons.people_alt_outlined, size: 22),
-          ),
-          const SizedBox(width: kSpacing),
-        ],
-      ),
-      body: Column(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      body: Stack(
         children: <Widget>[
-          const SizedBox(height: 2),
-          Expanded(
+          // 1. MAIN CANVAS
+          Positioned.fill(
             child: Obx(
               () => Stack(
                 children: [
@@ -252,7 +126,7 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                         height: 500,
                         color: Colors.white,
                         child: url.isEmpty
-                            ? SizedBox.shrink()
+                            ? const SizedBox.shrink()
                             : ImageWidget(
                                 imageUrl: url,
                                 height: 500,
@@ -283,62 +157,316 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                     },
                   ),
 
-                  Obx(() {
-                    if (!controller.isAdmin) return const SizedBox.shrink();
-
-                    final wb = controller.whiteboard.value;
-                    if (wb == null) return const SizedBox.shrink();
-                    if (wb.slides.isEmpty) return const SizedBox.shrink();
-
-                    final index = controller.currentSlideIndex.value;
-                    if (index < 0 || index >= wb.slides.length) return const SizedBox.shrink();
-
-                    final hasBg = (wb.slides[index].backgroundUrl ?? '').isNotEmpty;
-
-                    return Positioned(
-                      top: 12,
-                      right: 12,
-                      child: Column(
-                        children: [
-                          FloatingActionButton.small(
-                            heroTag: 'set_bg',
-                            backgroundColor: Theme.of(context).primaryColor,
-                            onPressed: () => controller.setSlideBackground(context),
-                            child: const Icon(Icons.wallpaper, size: 20),
-                          ),
-                          const SizedBox(height: 8),
-                          if (hasBg)
-                            FloatingActionButton.small(
-                              heroTag: 'remove_bg',
-                              backgroundColor: Colors.red.shade400,
-                              onPressed: controller.removeSlideBackground,
-                              child: const Icon(Icons.close, size: 18),
-                            ),
-                        ],
-                      ),
-                    );
-                  }),
-
+                  // Status / Errors
                   if (controller.firstLoading.value)
-                    const LoadingAnimationWidget()
+                    Container(
+                      color: theme.scaffoldBackgroundColor,
+                      child: const LoadingAnimationWidget(),
+                    )
                   else if (!controller.presentationExists.value)
                     Center(
-                      child: Text(
-                        '${AppHelper.translate('presentation_does_not_exist')} ${controller.errorValue.value}',
-                        style: const TextStyle(fontSize: 16),
-                        textAlign: TextAlign.center,
+                      child: Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: _softDecoration(context),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.error_outline, size: 40, color: theme.colorScheme.error),
+                            const SizedBox(height: 16),
+                            Text(
+                              '${AppHelper.translate('presentation_does_not_exist')}\n${controller.errorValue.value}',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyLarge,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                 ],
               ),
             ),
           ),
+
+          // 2. FLOATING TOP BAR
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // LEFT: Back & Color Picker
+                    Container(
+                      decoration: _softDecoration(context),
+                      padding: const EdgeInsets.all(4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            onPressed: () => AppRoutes.goBack(context: context),
+                            icon: Icon(Remix.arrow_left_line, color: theme.iconTheme.color),
+                            tooltip: 'Back',
+                          ),
+                          Container(width: 1, height: 24, color: theme.dividerColor),
+                          ValueListenableBuilder<DrawConfig>(
+                            valueListenable: controller.drawingController.drawConfig,
+                            builder: (context, config, child) {
+                              return Obx(
+                                () => IconButton(
+                                  onPressed: !controller.canDraw.value ? null : () => _showColorPickerDialog(context),
+                                  icon: Icon(Remix.palette_line, color: config.color == Colors.white && !isDark ? Colors.black : config.color),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const Spacer(),
+
+                    // CENTER: Slide Navigation
+                    Obx(() {
+                      if (!controller.presentationExists.value) return const SizedBox.shrink();
+
+                      return Container(
+                        decoration: _softDecoration(context, radius: 30),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              onPressed: (controller.isAdmin && controller.currentSlideIndex.value > 0) ? () => controller.updateSlideIndex(controller.currentSlideIndex.value - 1) : null,
+                              icon: const Icon(Remix.arrow_left_s_line),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              child: Text(
+                                '${controller.currentSlideIndex.value + 1} / ${controller.whiteboard.value?.slides.length ?? 1}',
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: (controller.isAdmin && controller.currentSlideIndex.value < (controller.whiteboard.value?.slides.length ?? 1) - 1) ? () => controller.updateSlideIndex(controller.currentSlideIndex.value + 1) : null,
+                              icon: const Icon(Remix.arrow_right_s_line),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+
+                    const Spacer(),
+
+                    // RIGHT: Actions & Users
+                    Container(
+                      decoration: _softDecoration(context),
+                      padding: const EdgeInsets.all(4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Obx(() {
+                            if (!controller.isAdmin) return const SizedBox.shrink();
+
+                            return PopupMenuButton<String>(
+                              icon: const Icon(Remix.more_2_fill),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              color: theme.cardColor,
+                              surfaceTintColor: theme.cardColor,
+                              onSelected: (value) {
+                                switch (value) {
+                                  case 'add_slide':
+                                    controller.addNewSlide();
+                                    break;
+                                  case 'delete_slide':
+                                    controller.deleteSlide(controller.currentSlideIndex.value);
+                                    break;
+                                  case 'set_bg':
+                                    controller.setSlideBackground(context);
+                                    break;
+                                  case 'remove_bg':
+                                    controller.removeSlideBackground();
+                                    break;
+                                  case 'clear':
+                                    controller.drawingController.clear();
+                                    controller.writeDrawingToFirebase();
+                                    break;
+                                }
+                              },
+                              itemBuilder: (context) {
+                                final wb = controller.whiteboard.value;
+                                final hasSlides = (wb?.slides.length ?? 0) > 1;
+                                final index = controller.currentSlideIndex.value;
+                                final hasBg = (index >= 0 && index < (wb?.slides.length ?? 0)) ? (wb!.slides[index].backgroundUrl?.isNotEmpty ?? false) : false;
+
+                                return [
+                                  // Slide Actions
+                                  PopupMenuItem(value: 'add_slide', child: _buildPopupItem(Icons.add_to_photos_outlined, 'New Slide')),
+                                  if (hasSlides) PopupMenuItem(value: 'delete_slide', child: _buildPopupItem(Icons.delete_outline, 'Delete Slide', isDestructive: true)),
+
+                                  // Background Actions
+                                  PopupMenuItem(value: 'set_bg', child: _buildPopupItem(hasBg ? Icons.image : Icons.add_photo_alternate_outlined, hasBg ? 'Replace Background' : 'Add Background')),
+                                  if (hasBg) PopupMenuItem(value: 'remove_bg', child: _buildPopupItem(Icons.layers_clear, 'Remove Background', isDestructive: true)),
+
+                                  // Canvas Actions
+                                  PopupMenuItem(value: 'clear', child: _buildPopupItem(Icons.cleaning_services_outlined, 'Clear Canvas')),
+                                ];
+                              },
+                            );
+                          }),
+
+                          IconButton(
+                            onPressed: () {
+                              SideSheet.right(
+                                body: (_) => _buildUserList(context),
+                                context: context,
+                                width: 320,
+                                sheetBorderRadius: 0,
+                                sheetColor: theme.cardColor,
+                              );
+                            },
+                            icon: const Icon(Remix.group_line),
+                            tooltip: 'Participants',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // 3. OVERLAY LOADING INDICATOR (For Image Uploads)
+          // This blocks the UI when an image is being added/uploaded.
+          Obx(() {
+            return Positioned.fill(
+              child: controller.isAddingImage.value
+                  ? Container(
+                      color: Colors.black.withOpacity(0.5),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const LoadingAnimationWidget(),
+                            const SizedBox(height: 16),
+                            Text(
+                              "Uploading Image...",
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : SizedBox.shrink(),
+            );
+          }),
         ],
       ),
     );
   }
 
-  Widget _colorBox(Color color) {
+  // --- WIDGET COMPONENTS ---
+
+  Widget _buildPopupItem(IconData icon, String text, {bool isDestructive = false}) {
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: isDestructive ? AppTheme.red : null),
+        const SizedBox(width: 12),
+        Text(text, style: TextStyle(color: isDestructive ? AppTheme.red : null)),
+      ],
+    );
+  }
+
+  void _showColorPickerDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (BuildContext ctx) {
+        return AlertDialog(
+          backgroundColor: Theme.of(context).cardColor,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: Text(
+            AppHelper.translate('pick_a_color'),
+            style: const TextStyle(fontWeight: FontWeight.bold),
+            textAlign: TextAlign.center,
+          ),
+          content: SizedBox(
+            width: 400,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Obx(
+                  () => Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text("Opacity", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                          Text("${(controller.colorOpacity.value * 100).toInt()}%", style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                      SliderTheme(
+                        data: SliderThemeData(
+                          activeTrackColor: Theme.of(context).primaryColor,
+                          thumbColor: Theme.of(context).primaryColor,
+                          trackHeight: 4,
+                        ),
+                        child: Slider(
+                          value: controller.colorOpacity.value,
+                          onChanged: (double v) {
+                            controller.colorOpacity.value = v;
+                            controller.drawingController.setStyle(
+                              color: controller.drawingController.drawConfig.value.color.withOpacity(v),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    _colorCircle(Colors.black),
+                    _colorCircle(Colors.white, border: true),
+                    _colorCircle(Colors.red),
+                    _colorCircle(Colors.orange),
+                    _colorCircle(Colors.amber),
+                    _colorCircle(Colors.green),
+                    _colorCircle(Colors.cyan),
+                    _colorCircle(Colors.blue),
+                    _colorCircle(Colors.blueAccent),
+                    _colorCircle(Colors.purple),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actionsAlignment: MainAxisAlignment.center,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              style: TextButton.styleFrom(foregroundColor: Colors.grey),
+              child: Text(AppHelper.translate('close').toUpperCase()),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _colorCircle(Color color, {bool border = false}) {
     return GestureDetector(
       onTap: () {
         controller.drawingController.setStyle(
@@ -346,13 +474,47 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
         );
         Navigator.of(context).pop();
       },
-      child: Container(width: 40, height: 40, color: color),
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: border ? Border.all(color: Colors.grey.shade300) : null,
+          boxShadow: [
+            BoxShadow(
+              color: color.withOpacity(0.4),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
+  // --- MINIMALIST USER LIST ---
+
   Widget _buildUserList(BuildContext context) {
     return Obx(() {
-      final sortedAccessedBy = List<UserAccess>.from(controller.accessedBy);
+      // 1. Get raw list
+      final rawList = List<UserAccess>.from(controller.accessedBy);
+
+      // 2. Sort by timestamp descending (newest first) to ensure we keep the latest status
+      rawList.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+
+      // 3. Deduplicate by userId
+      final uniqueUsersMap = <String, UserAccess>{};
+      for (var user in rawList) {
+        if (!uniqueUsersMap.containsKey(user.userId)) {
+          uniqueUsersMap[user.userId] = user;
+        }
+      }
+
+      // 4. Create the final list
+      final sortedAccessedBy = uniqueUsersMap.values.toList();
+
+      // 5. Sort: Admin -> Me -> Others
       sortedAccessedBy.sort((a, b) {
         if (a.userId == controller.adminUserId.value) return -1;
         if (b.userId == controller.adminUserId.value) return 1;
@@ -361,109 +523,169 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
         return a.userId.compareTo(b.userId);
       });
 
-      return sortedAccessedBy.isEmpty
-          ? Center(child: Text(AppHelper.translate('no_users_yet')))
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(15),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      return Container(
+        color: Theme.of(context).cardColor,
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      AppHelper.translate('users_list').toTitleCase(),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      AppHelper.translate('users_list').toUpperCase(),
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.2,
+                        color: Theme.of(context).hintColor,
+                      ),
                     ),
-                    SizedBox(height: kSpacing),
-                    Expanded(
-                      child: ListView.builder(
-                        itemCount: sortedAccessedBy.length,
-                        itemBuilder: (context, index) {
-                          return Obx(
-                            () {
-                              final user = sortedAccessedBy[index];
-                              final lastAccessTime = user.timestamp.toDate();
-                              final isActive = user.isActive;
-                              final isAdmin = controller.isAdmin;
-                              final hasDrawingAccess = controller.userDrawingAccess.contains(user.userId);
-
-                              return ListTile(
-                                title: Text(
-                                  user.name,
-                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                subtitle: Row(
-                                  children: [
-                                    if (user.userId == controller.adminUserId.value) ...[
-                                      const Icon(Icons.security, size: 16, color: Colors.blue),
-                                      const SizedBox(width: 5),
-                                    ],
-                                    if (hasDrawingAccess) ...[
-                                      Icon(Icons.draw, size: 16, color: Theme.of(context).primaryColor),
-                                      const SizedBox(width: 5),
-                                    ],
-                                    CircleAvatar(
-                                      backgroundColor: isActive ? Colors.green : Colors.grey.shade400,
-                                      radius: 4,
-                                    ),
-                                    const SizedBox(width: 5),
-                                    if (isActive) ...[
-                                      Text(
-                                        AppHelper.translate('active'),
-                                        style: const TextStyle(color: Colors.green, fontSize: 10),
-                                      ),
-                                    ] else ...[
-                                      Text(
-                                        lastAccessTime.toString().split('.')[0],
-                                        style: const TextStyle(fontSize: 10),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                contentPadding: EdgeInsets.zero,
-                                minVerticalPadding: 0,
-                                visualDensity: const VisualDensity(vertical: -4),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (isAdmin && user.userId != controller.adminUserId.value)
-                                      PopupMenuButton<String>(
-                                        color: Theme.of(context).cardColor,
-                                        surfaceTintColor: Theme.of(context).cardColor,
-                                        icon: const Icon(Remix.more_2_line, size: 18),
-                                        onSelected: (value) {
-                                          if (value == 'grant') {
-                                            controller.grantDrawingAccess(user.userId);
-                                          } else if (value == 'revoke') {
-                                            controller.revokeDrawingAccess(user.userId);
-                                          }
-                                        },
-                                        itemBuilder: (context) => [
-                                          if (!hasDrawingAccess)
-                                            PopupMenuItem<String>(
-                                              value: 'grant',
-                                              child: Text(AppHelper.translate('grant_drawing_access').toSentenceCase()),
-                                            ),
-                                          if (hasDrawingAccess)
-                                            PopupMenuItem<String>(
-                                              value: 'revoke',
-                                              child: Text(AppHelper.translate('revoke_drawing_access').toSentenceCase()),
-                                            ),
-                                        ],
-                                      ),
-                                  ],
-                                ),
-                              );
-                            },
-                          );
-                        },
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).dividerColor.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        "${sortedAccessedBy.length}",
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).textTheme.bodySmall?.color),
                       ),
                     ),
                   ],
                 ),
               ),
-            );
+              Divider(height: 1, color: Theme.of(context).dividerColor),
+              Expanded(
+                child: sortedAccessedBy.isEmpty
+                    ? Center(
+                        child: Text(AppHelper.translate('no_users_yet'), style: TextStyle(color: Theme.of(context).hintColor)),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.symmetric(vertical: 0),
+                        itemCount: sortedAccessedBy.length,
+                        itemBuilder: (context, index) {
+                          return _buildUserTile(context, sortedAccessedBy[index]);
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      );
     });
+  }
+
+  Widget _buildUserTile(BuildContext context, UserAccess user) {
+    return Obx(() {
+      final lastAccessTime = user.timestamp.toDate();
+      final isActive = user.isActive;
+      final isAdmin = controller.isAdmin;
+      final isMe = user.userId == controller.user.value?.id;
+      final isUserAdmin = user.userId == controller.adminUserId.value;
+      final hasDrawingAccess = controller.userDrawingAccess.contains(user.userId);
+
+      final theme = Theme.of(context);
+
+      return ListTile(
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+        horizontalTitleGap: 12,
+        leading: Stack(
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: isUserAdmin ? AppTheme.primaryGradient.colors.first.withOpacity(0.1) : theme.dividerColor.withOpacity(0.3),
+              child: Text(
+                user.name.isNotEmpty ? user.name[0].toUpperCase() : '?',
+                style: TextStyle(color: isUserAdmin ? AppTheme.primaryGradient.colors.first : theme.textTheme.bodyMedium?.color, fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+            ),
+            if (isActive)
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: AppTheme.green,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: theme.cardColor, width: 2),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                isMe ? "${user.name} (You)" : user.name,
+                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: isMe ? FontWeight.bold : FontWeight.normal),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (isUserAdmin) ...[
+              const SizedBox(width: 6),
+              const Tooltip(
+                message: "Admin / Host",
+                triggerMode: TooltipTriggerMode.tap,
+                child: Icon(Icons.verified, size: 14, color: AppTheme.blue),
+              ),
+            ],
+          ],
+        ),
+        subtitle: hasDrawingAccess
+            ? Row(
+                children: [
+                  Icon(Icons.edit, size: 10, color: theme.primaryColor),
+                  const SizedBox(width: 4),
+                  Text(
+                    "Can Draw",
+                    style: TextStyle(fontSize: 10, color: theme.primaryColor, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              )
+            : Text(
+                !isActive ? "Last seen ${_formatTime(lastAccessTime)}" : "Online",
+                style: theme.textTheme.bodySmall?.copyWith(fontSize: 10, color: theme.hintColor),
+              ),
+        trailing: (isAdmin && !isUserAdmin)
+            ? PopupMenuButton<String>(
+                icon: Icon(Icons.more_horiz, size: 18, color: theme.hintColor),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                color: theme.cardColor,
+                elevation: 4,
+                onSelected: (value) {
+                  if (value == 'grant')
+                    controller.grantDrawingAccess(user.userId);
+                  else if (value == 'revoke')
+                    controller.revokeDrawingAccess(user.userId);
+                },
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: hasDrawingAccess ? 'revoke' : 'grant',
+                    height: 32,
+                    child: Row(
+                      children: [
+                        Icon(hasDrawingAccess ? Icons.block : Icons.edit, size: 16, color: hasDrawingAccess ? AppTheme.red : AppTheme.green),
+                        const SizedBox(width: 10),
+                        Text(hasDrawingAccess ? 'Revoke' : 'Allow Draw', style: const TextStyle(fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                ],
+              )
+            : null,
+      );
+    });
+  }
+
+  String _formatTime(DateTime dt) {
+    return "${dt.hour}:${dt.minute.toString().padLeft(2, '0')}";
   }
 }

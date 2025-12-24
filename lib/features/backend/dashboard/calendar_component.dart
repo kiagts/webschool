@@ -4,6 +4,8 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/models/event/event_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/features/backend/event/views/event_detail_screen.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 
@@ -189,7 +191,7 @@ class _CalendarComponentState extends State<CalendarComponent> {
             separatorBuilder: (_, __) => const SizedBox(height: 8),
             itemBuilder: (context, index) {
               final event = _selectedEvents[index];
-              return _buildEventCard(event);
+              return _buildEventCard(context, event);
             },
           ),
         ] else ...[
@@ -212,18 +214,15 @@ class _CalendarComponentState extends State<CalendarComponent> {
     );
   }
 
-  Widget _buildEventCard(EventModel event) {
+  // --- MODIFIED: Added Context and InkWell ---
+  Widget _buildEventCard(BuildContext context, EventModel event) {
     final bool isHoliday = event.isHoliday ?? false;
 
-    // Gradients matching Teacher Dashboard
-    final Gradient bgGradient = isHoliday
-        ? const LinearGradient(colors: [Color(0xFFFC5C7D), Color(0xFFFF9966)]) // Pink/Orange for Holiday
-        : const LinearGradient(colors: [Color(0xFF6A82FB), Color(0xFF0083B0)]); // Blue for Regular
+    final Gradient bgGradient = isHoliday ? const LinearGradient(colors: [Color(0xFFFC5C7D), Color(0xFFFF9966)]) : const LinearGradient(colors: [Color(0xFF6A82FB), Color(0xFF0083B0)]);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        gradient: bgGradient.withOpacity(0.1) as LinearGradient, // Light background
+        gradient: bgGradient.withOpacity(0.1) as LinearGradient,
         borderRadius: BorderRadius.circular(12),
         border: Border(
           left: BorderSide(
@@ -232,47 +231,62 @@ class _CalendarComponentState extends State<CalendarComponent> {
           ),
         ),
       ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4)],
-            ),
-            child: Icon(
-              isHoliday ? EvaIcons.star : EvaIcons.briefcaseOutline,
-              color: isHoliday ? const Color(0xFFFC5C7D) : const Color(0xFF6A82FB),
-              size: 16,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          // --- NAVIGATION LOGIC HERE ---
+          onTap: () {
+            AppRoutes.pushGlobalScreen(
+              child: EventDetailScreen(event: event),
+              type: TransitionType.slideFromRight,
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
               children: [
-                Text(
-                  event.title ?? "Untitled Event",
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                ),
-                if (event.startAt != null)
-                  Text(
-                    "${DateFormat.Hm().format((event.startAt as Timestamp).toDate())} - ${DateFormat.Hm().format((event.endAt as Timestamp).toDate())}",
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4)],
                   ),
+                  child: Icon(
+                    isHoliday ? EvaIcons.star : EvaIcons.briefcaseOutline,
+                    color: isHoliday ? const Color(0xFFFC5C7D) : const Color(0xFF6A82FB),
+                    size: 16,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        event.title ?? "Untitled Event",
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      ),
+                      if (event.startAt != null)
+                        Text(
+                          "${DateFormat.Hm().format((event.startAt as Timestamp).toDate())} - ${DateFormat.Hm().format((event.endAt as Timestamp).toDate())}",
+                          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, size: 20, color: Colors.black.withOpacity(0.3)),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-// Extension to safely apply opacity to Gradient if needed,
-// but here we used `colors.first` logic manually.
-// A simpler helper for gradient opacity:
+// Extension helper
 extension GradientOpacity on Gradient {
   Gradient withOpacity(double opacity) {
     if (this is LinearGradient) {

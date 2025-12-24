@@ -34,7 +34,7 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
   Widget build(BuildContext context) {
     return Obx(() {
       if (controller.isLoading.value) {
-        return const SizedBox.shrink(); // Or a skeleton loader if preferred
+        return const SizedBox.shrink();
       }
       if (controller.announcements.isEmpty) {
         return const SizedBox.shrink();
@@ -44,7 +44,6 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
         height: 100,
         padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
         decoration: BoxDecoration(
-          // Modern Gradient Background
           gradient: const LinearGradient(
             colors: [Color(0xFF6A82FB), Color(0xFFFC5C7D)],
             begin: Alignment.topLeft,
@@ -90,17 +89,20 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
                 carouselController: controller.carouselController,
                 itemBuilder: (context, index, realIndex) {
                   final announcement = controller.announcements[index];
-                  return _buildAnnouncementItem(announcement);
+                  return GestureDetector(
+                    onTap: () => _showDetailModal(context, announcement),
+                    child: _buildAnnouncementItem(announcement),
+                  );
                 },
                 options: CarouselOptions(
                   height: 80,
                   viewportFraction: 1.0,
                   autoPlay: true,
-                  scrollPhysics: NeverScrollableScrollPhysics(),
+                  scrollPhysics: const NeverScrollableScrollPhysics(),
                   autoPlayInterval: const Duration(seconds: 6),
                   autoPlayAnimationDuration: const Duration(milliseconds: 800),
                   autoPlayCurve: Curves.fastOutSlowIn,
-                  scrollDirection: Axis.vertical, // Vertical scroll looks elegant for tickers
+                  scrollDirection: Axis.vertical,
                 ),
               ),
             ),
@@ -126,8 +128,17 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
     });
   }
 
+  void _showDetailModal(BuildContext context, NoticeBoardModel data) {
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (BuildContext context) {
+        return _AnnouncementDetailModal(data: data);
+      },
+    );
+  }
+
   Widget _buildAnnouncementItem(NoticeBoardModel data) {
-    // Format date efficiently
     String dateText = "";
     if (data.createdAt != null) {
       dateText = DateFormat('MMM dd, yyyy').format(data.createdAt!.toDate());
@@ -145,10 +156,10 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(4),
               ),
-              child: Text(
+              child: const Text(
                 "NEW",
                 style: TextStyle(
-                  color: const Color(0xFFFC5C7D),
+                  color: Color(0xFFFC5C7D),
                   fontSize: 9,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 0.5,
@@ -186,14 +197,21 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
           ),
         ),
         const SizedBox(height: 2),
-        Text(
-          data.description ?? 'Tap to read more details...',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: Colors.white.withOpacity(0.85),
-            fontSize: 12,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                data.description ?? 'Tap to read more details...',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.85),
+                  fontSize: 12,
+                ),
+              ),
+            ),
+            Icon(Icons.arrow_forward_ios_rounded, size: 10, color: Colors.white.withOpacity(0.7)),
+          ],
         ),
       ],
     );
@@ -215,7 +233,206 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
   }
 }
 
-// AnnouncementTileController
+// --- NEW COMPONENT: PROFESSIONAL DETAIL MODAL ---
+class _AnnouncementDetailModal extends StatelessWidget {
+  final NoticeBoardModel data;
+
+  const _AnnouncementDetailModal({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? const Color(0xFF262837) : Colors.white;
+    final textColor = isDark ? Colors.white : Colors.black87;
+    final secondaryText = isDark ? Colors.white70 : Colors.black54;
+
+    final formattedDate = data.createdAt != null ? DateFormat('EEEE, MMM dd, yyyy • hh:mm a').format(data.createdAt!.toDate()) : '';
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(20),
+      child: Container(
+        width: double.infinity,
+        constraints: BoxConstraints(
+          maxWidth: 600,
+          maxHeight: MediaQuery.of(context).size.height * 0.80, // Increased height limit
+        ),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.25),
+              blurRadius: 25,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // --- 1. Header (Image or Gradient) ---
+            Stack(
+              children: [
+                Container(
+                  height: 200,
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                    gradient: (data.image == null || data.image!.isEmpty)
+                        ? const LinearGradient(
+                            colors: [Color(0xFF6A82FB), Color(0xFFFC5C7D)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          )
+                        : null,
+                    image: (data.image != null && data.image!.isNotEmpty)
+                        ? DecorationImage(
+                            image: NetworkImage(data.image!),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
+                  ),
+                  child: (data.image == null || data.image!.isEmpty)
+                      ? Center(
+                          child: Icon(Remix.megaphone_fill, color: Colors.white.withOpacity(0.5), size: 60),
+                        )
+                      : null,
+                ),
+
+                // Close Button
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => Navigator.of(context).pop(),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.3),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.close, color: Colors.white, size: 20),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            // --- 2. Content Body (Scrollable) ---
+            Flexible(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // --- FIXED OVERFLOW ISSUE HERE ---
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF6A82FB).withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            "ANNOUNCEMENT",
+                            style: TextStyle(
+                              color: Color(0xFF6A82FB),
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        // Wrap the date row in Flexible to prevent overflow
+                        Flexible(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Remix.time_line, size: 14, color: secondaryText),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  formattedDate,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis, // Truncate if too long
+                                  style: TextStyle(
+                                    color: secondaryText,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Title
+                    Text(
+                      data.title ?? 'No Title',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        height: 1.3,
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+                    Divider(color: secondaryText.withOpacity(0.1), height: 1),
+                    const SizedBox(height: 16),
+
+                    // Description (Full Text, Scrolls due to SingleChildScrollView)
+                    Text(
+                      data.description ?? 'No details available.',
+                      style: TextStyle(
+                        color: textColor.withOpacity(0.9),
+                        fontSize: 15,
+                        height: 1.6,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // --- 3. Footer ---
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              child: SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isDark ? const Color(0xFF35384B) : const Color(0xFFF5F7FA),
+                    foregroundColor: isDark ? Colors.white : Colors.black87,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text("Dismiss", style: TextStyle(fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class AnnouncementTileController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final isLoading = RxBool(true);
@@ -233,10 +450,7 @@ class AnnouncementTileController extends GetxController {
     isLoading.value = true;
     errorMessage.value = null;
     try {
-      final snapshot = await dbRefs.noticeboardRef
-          .orderBy('created_at', descending: true)
-          .limit(5) // Limit to 5 latest to keep performance high
-          .get();
+      final snapshot = await dbRefs.noticeboardRef.orderBy('created_at', descending: true).limit(5).get();
       announcements.assignAll(snapshot.docs.map((doc) => NoticeBoardModel.fromFirestore(doc)).toList());
     } catch (e) {
       errorMessage.value = AppHelper.translate('error_load_data');

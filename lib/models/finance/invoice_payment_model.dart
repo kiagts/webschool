@@ -13,7 +13,7 @@ class InvoicePaymentModel {
   final String schoolId;
 
   // --- Foreign Keys ---
-  final String invoiceId; // Links to TuitionInvoiceModel
+  final String invoiceId; // Links to InstitutionInvoiceModel
   // 🌟 NEW FIELD: Links to the successful TransactionModel 🌟
   final String? transactionId;
 

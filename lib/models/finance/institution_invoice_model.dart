@@ -10,7 +10,7 @@ enum InvoiceTargetType {
 
 // NOTE: InvoiceStatus enum has been removed.
 
-class TuitionInvoiceModel {
+class InstitutionInvoiceModel {
   final String id;
   final String schoolId;
   final String? createdBy;
@@ -38,7 +38,7 @@ class TuitionInvoiceModel {
   // Payment tracking fields (All explicit payment status fields like status, transactionId, paidAt, and amountPaid have been removed)
   final Timestamp updatedAt;
 
-  TuitionInvoiceModel({
+  InstitutionInvoiceModel({
     required this.id,
     required this.schoolId,
     this.createdBy,
@@ -59,7 +59,7 @@ class TuitionInvoiceModel {
   });
 
   // ---------- Factory from Firestore ----------
-  factory TuitionInvoiceModel.fromFirestore(DocumentSnapshot doc) {
+  factory InstitutionInvoiceModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
 
     List<String> parseStringList(dynamic value) => List<String>.from(value ?? []);
@@ -72,7 +72,7 @@ class TuitionInvoiceModel {
       }
     }
 
-    return TuitionInvoiceModel(
+    return InstitutionInvoiceModel(
       id: doc.id,
       schoolId: data['school_id'] as String,
       createdBy: data['created_by'] as String?,

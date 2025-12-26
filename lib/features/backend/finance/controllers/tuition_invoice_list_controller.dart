@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
-import 'package:skulhub/models/finance/invoice_model.dart';
+import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
@@ -21,10 +21,10 @@ class TuitionInvoiceListController extends GetxController {
   final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
 
   // --- Core Data State (All items fetched from Firestore) ---
-  final items = <TuitionInvoiceModel>[].obs; // Holds all fetched invoices
+  final items = <InstitutionInvoiceModel>[].obs; // Holds all fetched invoices
 
   // --- Display/UI State (Filtered & Paginated) ---
-  final displayItems = <TuitionInvoiceModel>[].obs; // Holds displayed invoices
+  final displayItems = <InstitutionInvoiceModel>[].obs; // Holds displayed invoices
   final classroomMap = <String, ClassroomModel>{}.obs;
 
   // --- Filter State ---
@@ -101,7 +101,7 @@ class TuitionInvoiceListController extends GetxController {
 
       final snapshot = await query.get();
 
-      final allInvoices = snapshot.docs.map((doc) => TuitionInvoiceModel.fromFirestore(doc)).toList();
+      final allInvoices = snapshot.docs.map((doc) => InstitutionInvoiceModel.fromFirestore(doc)).toList();
 
       print(allInvoices.length);
 
@@ -131,7 +131,7 @@ class TuitionInvoiceListController extends GetxController {
     isLoading.value = true;
 
     // 1. FILTERING
-    List<TuitionInvoiceModel> filteredItems = List.from(items);
+    List<InstitutionInvoiceModel> filteredItems = List.from(items);
     final currentQuery = searchQuery.value.trim().toLowerCase();
 
     // Filter by Running Year
@@ -230,7 +230,7 @@ class TuitionInvoiceListController extends GetxController {
   }
 
   // --- DELETE INVOICE METHOD (ADDED) ---
-  Future<bool> deleteInvoice({required TuitionInvoiceModel data}) async {
+  Future<bool> deleteInvoice({required InstitutionInvoiceModel data}) async {
     try {
       // Logic to check for dependencies (e.g., payments made against this invoice)
       // ... (Add your dependency check logic here)

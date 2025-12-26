@@ -53,13 +53,74 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: ResponsiveBuilder.isDesktop(context) ? null : Theme.of(context).cardColor,
-      body: ResponsiveBuilder(
-        mobileBuilder: (context, constraints) => mobileBuilder(context, widget.child),
-        desktopBuilder: (context, constraints) => desktopBuilder(context, widget.child),
-      ),
-    );
+    // --- ACCESS CONTROL CHECK ---
+    return Obx(() {
+      final role = user.value?.role;
+      const allowedRoles = ['student', 'teacher', 'admin'];
+
+      // If user role is NOT in the allowed list, show unauthorized screen
+      if (!allowedRoles.contains(role)) {
+        return Scaffold(
+          backgroundColor: Theme.of(context).colorScheme.background,
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.error.withOpacity(0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      EvaIcons.shieldOffOutline,
+                      size: 48,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    AppHelper.translate('access_restricted').toTitleCase(),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    AppHelper.translate('you_dont_have_permission_to_access_this_page').toSentenceCase(),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  OutlinedButton.icon(
+                    onPressed: () => context.go(AppUrl.dashboard),
+                    icon: const Icon(EvaIcons.arrowBackOutline, size: 18),
+                    label: Text(AppHelper.translate('back_to_dashboard').toTitleCase()),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: Theme.of(context).dividerColor),
+                      foregroundColor: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+
+      // --- AUTHORIZED CONTENT ---
+      return Scaffold(
+        backgroundColor: ResponsiveBuilder.isDesktop(context) ? null : Theme.of(context).cardColor,
+        body: ResponsiveBuilder(
+          mobileBuilder: (context, constraints) => mobileBuilder(context, widget.child),
+          desktopBuilder: (context, constraints) => desktopBuilder(context, widget.child),
+        ),
+      );
+    });
   }
 
   Widget mobileBuilder(BuildContext context, Widget child) {

@@ -1,9 +1,10 @@
 import 'package:flashy_tab_bar2/flashy_tab_bar2.dart';
-import 'package:eva_icons_flutter/eva_icons_flutter.dart'; // Reverted to EvaIcons
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/controller/user_controller.dart'; // Added User Controller
 import 'package:skulhub/features/backend/learning_center/controllers/learning_center_controller.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -16,13 +17,62 @@ class BottomNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    int selectedIndex = _getSelectedIndex(currentLocation);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Theme-based Colors
     final backgroundColor = isDark ? Theme.of(context).cardColor : Colors.white;
     final shadowColor = isDark ? Colors.black.withOpacity(0.3) : const Color(0xFF6A82FB).withOpacity(0.08);
     final inactiveColor = isDark ? Colors.grey.shade500 : Colors.grey.shade400;
+
+    // 1. Get User Role
+    String? role;
+    if (Get.isRegistered<UserController>()) {
+      role = Get.find<UserController>().userData.value?.role;
+    }
+
+    // 2. Define All Navigation Items Data
+    final List<Map<String, dynamic>> allNavItems = [
+      {
+        'label': 'dashboard',
+        'route': AppUrl.dashboard,
+        'activeIcon': EvaIcons.grid,
+        'icon': EvaIcons.gridOutline,
+        'color': const Color(0xFF6A82FB), // Royal Blue
+      },
+      {
+        'label': 'classroom',
+        'route': AppUrl.classroom,
+        'activeIcon': EvaIcons.bookOpen,
+        'icon': EvaIcons.bookOpenOutline,
+        'color': const Color(0xFF00B4DB), // Cyan
+      },
+      {
+        'label': 'community',
+        'route': AppUrl.community,
+        'activeIcon': EvaIcons.people,
+        'icon': EvaIcons.peopleOutline,
+        'color': const Color(0xFF11998e), // Teal
+      },
+      {
+        'label': 'forum',
+        'route': AppUrl.forum,
+        'activeIcon': EvaIcons.messageSquare,
+        'icon': EvaIcons.messageSquareOutline,
+        'color': const Color(0xFFFC5C7D), // Pink
+      },
+    ];
+
+    // 3. Filter Items (Exclude Community for Parents)
+    final displayItems = allNavItems.where((item) {
+      if (item['label'] == 'community' && role == 'parent') {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    // 4. Calculate Selected Index based on filtered list
+    int selectedIndex = displayItems.indexWhere((item) => currentLocation.startsWith(item['route']));
+    if (selectedIndex == -1) selectedIndex = 0; // Default to first item (Dashboard)
 
     return Container(
       decoration: BoxDecoration(
@@ -36,65 +86,42 @@ class BottomNavigation extends StatelessWidget {
         ],
       ),
       child: FlashyTabBar(
-        selectedIndex: selectedIndex == -1 ? 0 : selectedIndex,
+        selectedIndex: selectedIndex,
         showElevation: false,
-        onItemSelected: (index) => _onItemTapped(context, index),
+        onItemSelected: (index) => context.go(displayItems[index]['route']),
         backgroundColor: backgroundColor,
-        iconSize: 20, // Keeps icons neat
-
+        iconSize: 20,
         animationDuration: const Duration(milliseconds: 500),
         animationCurve: Curves.easeOutQuint,
         height: 55,
-        items: [
-          // 1. DASHBOARD
-          FlashyTabBarItem(
-            icon: Icon(selectedIndex == 0 ? EvaIcons.grid : EvaIcons.gridOutline),
+        // 5. Generate Tab Items dynamically
+        items: displayItems.asMap().entries.map((entry) {
+          final int index = entry.key;
+          final Map<String, dynamic> item = entry.value;
+          final bool isSelected = index == selectedIndex;
 
-            title: Text(
-              AppHelper.translate('dashboard').toTitleCase(),
-              style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Urbanist', fontSize: 12),
-            ),
+          Widget iconWidget;
 
-            activeColor: const Color(0xFF6A82FB), // Royal Blue
-            inactiveColor: inactiveColor,
-          ),
-
-          // 2. CLASSROOM
-          FlashyTabBarItem(
-            icon: Icon(selectedIndex == 1 ? EvaIcons.bookOpen : EvaIcons.bookOpenOutline),
-            title: Text(
-              AppHelper.translate('classroom').toTitleCase(),
-              style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Urbanist', fontSize: 12),
-            ),
-            activeColor: const Color(0xFF00B4DB), // Cyan
-            inactiveColor: inactiveColor,
-          ),
-
-          // 3. COMMUNITY (With Badge)
-          FlashyTabBarItem(
-            icon: _buildBadgeIcon(
+          // Special handling for Community Badge
+          if (item['label'] == 'community') {
+            iconWidget = _buildBadgeIcon(
               context,
-              selectedIndex == 2 ? EvaIcons.people : EvaIcons.peopleOutline,
-            ),
-            title: Text(
-              AppHelper.translate('community').toTitleCase(),
-              style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Urbanist', fontSize: 12),
-            ),
-            activeColor: const Color(0xFF11998e), // Teal
-            inactiveColor: inactiveColor,
-          ),
+              isSelected ? item['activeIcon'] : item['icon'],
+            );
+          } else {
+            iconWidget = Icon(isSelected ? item['activeIcon'] : item['icon']);
+          }
 
-          // 4. FORUM
-          FlashyTabBarItem(
-            icon: Icon(selectedIndex == 3 ? EvaIcons.messageSquare : EvaIcons.messageSquareOutline),
+          return FlashyTabBarItem(
+            icon: iconWidget,
             title: Text(
-              AppHelper.translate('forum').toTitleCase(),
+              AppHelper.translate(item['label']).toTitleCase(),
               style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Urbanist', fontSize: 12),
             ),
-            activeColor: const Color(0xFFFC5C7D), // Pink
+            activeColor: item['color'],
             inactiveColor: inactiveColor,
-          ),
-        ],
+          );
+        }).toList(),
       ),
     );
   }
@@ -136,30 +163,5 @@ class BottomNavigation extends StatelessWidget {
         child: iconWidget,
       );
     });
-  }
-
-  int _getSelectedIndex(String location) {
-    if (location.startsWith(AppUrl.dashboard)) return 0;
-    if (location.startsWith(AppUrl.classroom)) return 1;
-    if (location.startsWith(AppUrl.community)) return 2;
-    if (location.startsWith(AppUrl.forum)) return 3;
-    return 0;
-  }
-
-  void _onItemTapped(BuildContext context, int index) {
-    switch (index) {
-      case 0:
-        context.go(AppUrl.dashboard);
-        break;
-      case 1:
-        context.go(AppUrl.classroom);
-        break;
-      case 2:
-        context.go(AppUrl.community);
-        break;
-      case 3:
-        context.go(AppUrl.forum);
-        break;
-    }
   }
 }

@@ -130,20 +130,25 @@ class Sidebar extends StatelessWidget {
                   final role = user.value?.role;
                   final isAdmin = role == 'admin';
                   final isTeacher = role == 'teacher';
+                  // final isStudent = role == 'student'; // Optional helper if needed later
 
                   // --- COUNT LOGIC (Learning Center) ---
-                  // We update the "community" or relevant item notification count dynamically
                   int notifCount = 0;
                   if (Get.isRegistered<LearningCenterController>()) {
                     final lc = Get.find<LearningCenterController>();
-                    // Example logic from your code:
                     notifCount = lc.unreadMessages.values.fold(0, (sum, count) => sum + count);
                   }
 
                   // Create a local list to modify notification counts without mutating final
                   List<_NavItemData> displayItems = List.from(navItems);
 
-                  // Update 'community' item with notifications if it exists
+                  // --- FILTER LOGIC ---
+                  // Remove 'community' if role is NOT admin, teacher, OR student
+                  if (role != 'admin' && role != 'teacher' && role != 'student') {
+                    displayItems.removeWhere((item) => item.label == 'community');
+                  }
+
+                  // Update 'community' item with notifications if it still exists in the list
                   final commIndex = displayItems.indexWhere((item) => item.label == 'community');
                   if (commIndex != -1 && notifCount > 0) {
                     displayItems[commIndex] = _NavItemData(

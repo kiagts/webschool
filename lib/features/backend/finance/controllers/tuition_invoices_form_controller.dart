@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
-import 'package:skulhub/models/finance/invoice_model.dart';
+import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -15,7 +15,7 @@ import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class TuitionInvoicesFormController extends GetxController {
-  final TuitionInvoiceModel? invoiceData;
+  final InstitutionInvoiceModel? invoiceData;
   TuitionInvoicesFormController({this.invoiceData});
 
   // Dependencies
@@ -82,7 +82,7 @@ class TuitionInvoicesFormController extends GetxController {
     return '$currentYear-${currentYear + 1}';
   }
 
-  void _loadData(TuitionInvoiceModel data) {
+  void _loadData(InstitutionInvoiceModel data) {
     title.value = data.title;
     description.value = data.description;
     amount.value = data.amount; // Renamed
@@ -137,7 +137,7 @@ class TuitionInvoicesFormController extends GetxController {
       final isNew = invoiceData == null;
       final docRef = isNew ? tuitionInvoicesRef.doc() : tuitionInvoicesRef.doc(invoiceData!.id);
 
-      final dataInvoice = TuitionInvoiceModel(
+      final dataInvoice = InstitutionInvoiceModel(
         id: docRef.id,
         schoolId: dbRefs.schoolId.value!,
         createdBy: dbRefs.auth.currentUser?.uid,

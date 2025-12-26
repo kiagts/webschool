@@ -7,7 +7,7 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/finance/views/tuition_invoices_form_screen.dart';
-import 'package:skulhub/models/finance/invoice_model.dart';
+import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -253,7 +253,7 @@ class _TuitionInvoiceManagementScreenState extends State<TuitionInvoiceManagemen
     );
   }
 
-  Widget invoiceCard(TuitionInvoiceModel invoice) {
+  Widget invoiceCard(InstitutionInvoiceModel invoice) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

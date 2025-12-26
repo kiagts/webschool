@@ -11,7 +11,7 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
-import 'package:skulhub/models/finance/invoice_model.dart';
+import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
@@ -21,7 +21,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../controllers/tuition_invoices_form_controller.dart';
 
 class TuitionInvoicesFormScreen extends StatefulWidget {
-  final TuitionInvoiceModel? invoiceData;
+  final InstitutionInvoiceModel? invoiceData;
   const TuitionInvoicesFormScreen({super.key, this.invoiceData});
 
   @override

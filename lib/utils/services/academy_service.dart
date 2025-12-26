@@ -15,7 +15,7 @@ import 'firebase_service.dart';
 class AcademyService {
   static final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
 
-  static Future<List<ClassroomModel>> getClassroom(String filter) async {
+  static Future<List<ClassroomModel>> getClassroom() async {
     InstitutionSettingController setting = Get.find();
     QuerySnapshot snapshot = await dbRefs.classroomRef.where('running_year', isEqualTo: setting.schoolSetting.value?.runningYear ?? fiEqualSafety).get();
     List<ClassroomModel> classrooms = snapshot.docs.map((doc) {

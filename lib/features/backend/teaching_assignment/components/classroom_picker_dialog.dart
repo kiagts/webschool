@@ -47,7 +47,7 @@ class _ClassroomPickerDialogState extends State<ClassroomPickerDialog> {
 
   Future<void> _fetchClassrooms() async {
     try {
-      final classrooms = await AcademyService.getClassroom('');
+      final classrooms = await AcademyService.getClassroom();
       setState(() {
         _classrooms = classrooms;
         _filteredClassrooms = classrooms;

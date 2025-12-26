@@ -132,7 +132,7 @@ class _TeachingAssignmentFormScreenState extends State<TeachingAssignmentFormScr
       labelText: '${AppHelper.translate('classroom').toTitleCase()}*',
       hintText: AppHelper.translate('select_classroom').toSentenceCase(),
       selectedValue: controller.selectedClassroom.value,
-      asyncItems: (filter) async => AcademyService.getClassroom(''),
+      asyncItems: (filter) async => AcademyService.getClassroom(),
       itemAsString: (ClassroomModel item) => item.name ?? '',
       dropdownBuilder: (context, selectedItem) => Text(
         controller.selectedClassroom.value?.name ?? AppHelper.translate('select_classroom').toSentenceCase(),

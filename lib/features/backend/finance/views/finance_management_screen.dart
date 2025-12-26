@@ -3,7 +3,7 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/features/backend/finance/views/tuition_invoice_management_screen.dart';
+import 'package:skulhub/features/backend/finance/views/institution_invoice_management_screen.dart';
 import 'package:skulhub/features/backend/question/views/question_list_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
@@ -23,7 +23,7 @@ class _FinanceManagementScreenState extends State<FinanceManagementScreen> with 
   late TabController _tabController;
   ScrollController? _scrollController;
   final List<String> _tabKeys = [
-    'tuition_invoices',
+    'institution_invoices',
     'human_resources',
   ];
   final RxInt _activeTabIndex = 0.obs; // GetX reactive variable for active tab
@@ -131,7 +131,7 @@ class _FinanceManagementScreenState extends State<FinanceManagementScreen> with 
                       children: [
                         Icon(
                           {
-                            'tuition_invoices': EvaIcons.fileTextOutline,
+                            'institution_invoices': EvaIcons.fileTextOutline,
                             'human_resources': EvaIcons.peopleOutline,
                           }[key]!,
                           size: 18,
@@ -151,7 +151,7 @@ class _FinanceManagementScreenState extends State<FinanceManagementScreen> with 
             physics: NeverScrollableScrollPhysics(),
             controller: _tabController,
             children: [
-              TuitionInvoiceManagementScreen(),
+              InstitutionInvoiceManagementScreen(),
               SizedBox(
                 height: 400,
                 child: Center(
@@ -192,7 +192,7 @@ class _FinanceManagementScreenState extends State<FinanceManagementScreen> with 
                           final key = entry.value;
                           final label = AppHelper.translate(key).toTitleCase();
                           final icon = {
-                            'tuition_invoices': EvaIcons.fileTextOutline,
+                            'institution_invoices': EvaIcons.fileTextOutline,
                             'human_resources': EvaIcons.peopleOutline,
                           }[key]!;
                           final isSelected = _activeTabIndex.value == index;
@@ -245,7 +245,7 @@ class _FinanceManagementScreenState extends State<FinanceManagementScreen> with 
                       physics: NeverScrollableScrollPhysics(),
                       controller: _tabController,
                       children: [
-                        TuitionInvoiceManagementScreen(),
+                        InstitutionInvoiceManagementScreen(),
                         Center(
                           child: Text('Coming Soon'),
                         ),

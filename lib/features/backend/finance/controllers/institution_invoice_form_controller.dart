@@ -1,4 +1,4 @@
-// controllers/finance/tuition_invoices_form_controller.dart
+// controllers/finance/institution_invoice_form_controller.dart
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -14,9 +14,9 @@ import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
-class TuitionInvoicesFormController extends GetxController {
+class InstitutionInvoiceFormController extends GetxController {
   final InstitutionInvoiceModel? invoiceData;
-  TuitionInvoicesFormController({this.invoiceData});
+  InstitutionInvoiceFormController({this.invoiceData});
 
   // Dependencies
   final dbRefs = Get.find<FirestoreReferences>();
@@ -100,7 +100,7 @@ class TuitionInvoicesFormController extends GetxController {
     // --- MOCK DATA FETCH ---
     await Future.delayed(const Duration(milliseconds: 500));
     allStudents.value = await UserService.getStudentByClass('');
-    allClassrooms.value = await AcademyService.getClassroom('');
+    allClassrooms.value = await AcademyService.getClassroom();
 
     if (invoiceData != null) {
       final data = invoiceData!;

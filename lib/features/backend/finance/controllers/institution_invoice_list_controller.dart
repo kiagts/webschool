@@ -1,4 +1,4 @@
-// controllers/finance/tuition_invoice_list_controller.dart
+// controllers/finance/institution_invoice_list_controller.dart
 import 'dart:async'; // Required for Timer
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -13,9 +13,9 @@ import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
-class TuitionInvoiceListController extends GetxController {
+class InstitutionInvoiceListController extends GetxController {
   final BuildContext context;
-  TuitionInvoiceListController({required this.context});
+  InstitutionInvoiceListController({required this.context});
 
   final InstitutionSettingController setting = Get.find();
   final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();

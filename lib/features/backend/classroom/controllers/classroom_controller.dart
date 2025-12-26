@@ -56,7 +56,7 @@ class ClassroomController extends GetxController {
       final user = _userController.userData.value;
 
       if (user?.role == 'admin') {
-        fetchedClassrooms = await AcademyService.getClassroom('');
+        fetchedClassrooms = await AcademyService.getClassroom();
       } else if (user?.role == 'teacher') {
         fetchedClassrooms = await AcademyService.getTeacherClassroom(user?.id ?? 'xxx');
       } else if (user?.role == 'student') {

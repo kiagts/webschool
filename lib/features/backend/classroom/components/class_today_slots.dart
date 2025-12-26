@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
-import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/schedule/teacher_schedule_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
@@ -37,14 +36,18 @@ class TodayRoutineEntry {
 
 class ClassTodaySlots extends StatefulWidget {
   final String classroomId;
-  const ClassTodaySlots({super.key, required this.classroomId});
+  final UserModel user;
+  const ClassTodaySlots({super.key, required this.classroomId, required this.user});
 
   @override
   State<ClassTodaySlots> createState() => _ClassTodaySlotsState();
 }
 
 class _ClassTodaySlotsState extends State<ClassTodaySlots> {
-  ClassTodaySlotsController get controller => Get.put(ClassTodaySlotsController(classroomId: widget.classroomId), tag: widget.classroomId);
+  ClassTodaySlotsController get controller => Get.put(
+    ClassTodaySlotsController(classroomId: widget.classroomId, user: widget.user),
+    tag: widget.classroomId,
+  );
 
   @override
   void dispose() {
@@ -416,7 +419,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
               ),
             ],
           ),
-          if ((controller.userController.userData.value?.role == 'teacher' || controller.userController.userData.value?.role == 'admin') && slot.status == 'Already Set') _buildTeacherStats(context, slot),
+          if ((widget.user.role == 'teacher' || widget.user.role == 'admin') && slot.status == 'Already Set') _buildTeacherStats(context, slot),
         ],
       ),
     );
@@ -546,11 +549,11 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
 
 class ClassTodaySlotsController extends GetxController {
   final String classroomId;
-  ClassTodaySlotsController({required this.classroomId});
+  final UserModel user;
+  ClassTodaySlotsController({required this.classroomId, required this.user});
 
   final dbRefs = Get.find<FirestoreReferences>();
   final institutionSettingController = Get.find<InstitutionSettingController>();
-  final userController = Get.find<UserController>();
   final _today = Rxn<DateTime>();
   final RxList<DayConfig> _dayConfigs = <DayConfig>[].obs;
 
@@ -588,8 +591,8 @@ class ClassTodaySlotsController extends GetxController {
       attendanceRecords.clear();
 
       final runningYear = institutionSettingController.schoolSetting.value?.runningYear ?? '2025-2026';
-      final userRole = userController.userData.value?.role ?? '';
-      final userId = userController.userData.value?.id ?? '';
+      final userRole = user.role ?? '';
+      final userId = user.id ?? '';
 
       // 1. Fetch Day Configs
       final days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];

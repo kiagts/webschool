@@ -18,6 +18,7 @@ import 'package:skulhub/utils/services/local_notification_service.dart';
 import 'package:universal_platform/universal_platform.dart';
 import 'package:url_strategy/url_strategy.dart';
 import 'config/language/language.dart';
+import 'config/themes/scroll_beahaviour.dart';
 import 'controller/global_controller.dart';
 import 'controller/theme_controller.dart';
 import 'firebase_options.dart';
@@ -108,6 +109,7 @@ class MyApp extends StatelessWidget {
     return Obx(() {
       final themeController = Get.find<ThemeController>();
       return MaterialApp.router(
+        scrollBehavior: CustomScrollBehavior(),
         debugShowCheckedModeBanner: false,
         localizationsDelegates: [FlutterQuillLocalizations.delegate, ...context.localizationDelegates],
         supportedLocales: context.supportedLocales,

@@ -22,7 +22,8 @@ import '../controllers/subject_attendance_student_view_controller.dart';
 
 class SubjectAttendanceStudentViewScreen extends StatefulWidget {
   final ClassroomModel classroom;
-  const SubjectAttendanceStudentViewScreen({super.key, required this.classroom});
+  final UserModel user;
+  const SubjectAttendanceStudentViewScreen({super.key, required this.classroom, required this.user});
 
   @override
   State<SubjectAttendanceStudentViewScreen> createState() => _SubjectAttendanceStudentViewScreenState();
@@ -31,7 +32,6 @@ class SubjectAttendanceStudentViewScreen extends StatefulWidget {
 class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceStudentViewScreen> with TickerProviderStateMixin {
   late SubjectAttendanceStudentViewController controller;
   UserController userController = Get.find();
-  UserModel? get user => userController.userData.value;
   final ScrollController _localController = ScrollController();
   late final AnimationController _fabController;
   final ValueNotifier<bool> isFabVisible = ValueNotifier(true);
@@ -41,7 +41,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
   void initState() {
     super.initState();
     controller = Get.put(
-      SubjectAttendanceStudentViewController(provider: this, classroom: widget.classroom),
+      SubjectAttendanceStudentViewController(provider: this, classroom: widget.classroom, user: widget.user),
       tag: widget.classroom.id,
     );
 
@@ -197,7 +197,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
       ),
       body: SingleChildScrollView(
         controller: _localController,
-        padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isMobile(context) ? 16 : 32, vertical: 16),
+        padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 16, vertical: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -234,7 +234,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
   // --- 1. Beautiful Overview Card ---
   Widget _buildBeautifulOverviewCard() {
     return Obx(() {
-      final summary = controller.getAttendanceSummary(studentId: user?.id ?? '');
+      final summary = controller.getAttendanceSummary(studentId: widget.user.id ?? '');
 
       final presentColor = attStatusHex('present');
       final absentColor = attStatusHex('absent');
@@ -290,10 +290,33 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              if (userController.userData.value?.role != 'student') ...[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.2),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: Colors.white.withOpacity(0.3)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.child_care, color: Colors.white, size: 16),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        widget.user.name ?? 'Student',
+                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                              ],
                               Text(
                                 AppHelper.translate('attendance_overview').toTitleCase(),
                                 style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 0.5),
                               ),
+
                               const SizedBox(height: 4),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -553,12 +576,12 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
 
                       // Content
                       ...attendanceList.map((att) {
-                        final status = att.attendanceData?[user?.id]?['status'] ?? 'unknown';
+                        final status = att.attendanceData?[widget.user.id]?['status'] ?? 'unknown';
                         final color = attStatusHex(status);
                         final subjectName = controller.listSubject.firstWhereOrNull((s) => s.id == att.subjectId)?.name ?? 'Sub';
 
                         return GestureDetector(
-                          onTap: () => _showDetailDialog(att, att.attendanceData?[user?.id] ?? {}, null, status, color),
+                          onTap: () => _showDetailDialog(att, att.attendanceData?[widget.user.id] ?? {}, null, status, color),
                           child: Container(
                             margin: const EdgeInsets.only(bottom: 2),
                             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
@@ -643,7 +666,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
         crossAxisSpacing: 16,
         mainAxisSpacing: 16,
         children: controller.listData.map((attendance) {
-          Map? studentAtt = attendance.attendanceData?[user?.id];
+          Map? studentAtt = attendance.attendanceData?[widget.user.id];
           SubjectModel? subject = controller.listSubject.firstWhereOrNull((s) => s.id == attendance.subjectId);
           if (studentAtt == null) return const SizedBox();
           return StaggeredGridTile.fit(
@@ -730,6 +753,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         titlePadding: EdgeInsets.zero,
         title: Container(
+          width: 400,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: color.withOpacity(0.1),

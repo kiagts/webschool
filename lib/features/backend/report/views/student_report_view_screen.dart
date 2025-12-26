@@ -5,7 +5,9 @@ import 'package:intl/intl.dart';
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
 import 'package:loading_overlay/loading_overlay.dart'; // Ensure this package is added
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
+import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -15,12 +17,12 @@ import '../controllers/student_report_view_controller.dart';
 
 class StudentReportViewScreen extends StatefulWidget {
   final ClassroomModel classroom;
-  final String studentId;
+  final UserModel student;
 
   const StudentReportViewScreen({
     super.key,
     required this.classroom,
-    required this.studentId,
+    required this.student,
   });
 
   @override
@@ -29,6 +31,7 @@ class StudentReportViewScreen extends StatefulWidget {
 
 class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
   late final StudentReportViewController controller;
+  UserController userController = Get.find<UserController>();
 
   static const double desktopPadding = 120.0;
 
@@ -37,7 +40,7 @@ class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
     super.initState();
     controller = Get.put(StudentReportViewController());
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      controller.fetchStudentReport(widget.classroom.id!, widget.studentId);
+      controller.fetchStudentReport(widget.classroom.id!, widget.student.id ?? 'xxx');
     });
   }
 
@@ -52,7 +55,7 @@ class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).canvasColor,
       appBar: AppBar(
-        title: const Text("Student Progress Report", style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(userController.userData.value?.role == 'student' ? "My Progress Report" : '${widget.student.name} Progress Report', style: TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: Theme.of(context).cardColor,
         elevation: 0.5,
         iconTheme: IconThemeData(color: Theme.of(context).textTheme.bodyLarge?.color),
@@ -64,7 +67,7 @@ class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
             child: IconButton(
               tooltip: "Regenerate Report",
               onPressed: () {
-                controller.fetchStudentReport(widget.classroom.id!, widget.studentId);
+                controller.fetchStudentReport(widget.classroom.id!, widget.student.id ?? 'xxx');
               },
               icon: Icon(EvaIcons.refreshOutline, color: Theme.of(context).primaryColor),
             ),
@@ -93,7 +96,7 @@ class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
                   ),
                 )
               : RefreshIndicator(
-                  onRefresh: () async => controller.fetchStudentReport(widget.classroom.id!, widget.studentId),
+                  onRefresh: () async => controller.fetchStudentReport(widget.classroom.id!, widget.student.id ?? 'xxx'),
                   child: CustomScrollView(
                     slivers: [
                       SliverPadding(

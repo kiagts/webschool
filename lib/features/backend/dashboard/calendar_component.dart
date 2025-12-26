@@ -186,6 +186,7 @@ class _CalendarComponentState extends State<CalendarComponent> {
           const SizedBox(height: 10),
           ListView.separated(
             shrinkWrap: true,
+            padding: EdgeInsets.zero,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: _selectedEvents.length,
             separatorBuilder: (_, __) => const SizedBox(height: 8),

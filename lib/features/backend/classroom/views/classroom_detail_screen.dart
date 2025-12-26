@@ -1,4 +1,3 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
@@ -17,8 +16,6 @@ import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
-import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
-import 'package:skulhub/shared_components/backend/widget/photo_viewer.dart';
 import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -61,10 +58,12 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
             const SizedBox(height: kSpacing * 2),
             ClassActiveTaskQuizComponent(
               classroomId: widget.classroom.id ?? '',
+              user: user.value,
             ),
             const SizedBox(height: kSpacing * 2),
             ClassTodaySlots(
               classroomId: widget.classroom.id ?? '',
+              user: user.value ?? UserModel(),
             ),
             const SizedBox(height: kSpacing * 2),
             ClassStudyProgram(classroomId: widget.classroom.id ?? ''),
@@ -93,9 +92,15 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
         children: [
           buildHeader(true),
           const SizedBox(height: kSpacing * 2),
+          ClassActiveTaskQuizComponent(
+            classroomId: widget.classroom.id ?? '',
+            user: user.value,
+          ),
+          const SizedBox(height: kSpacing * 2),
           // Today's Slots
           ClassTodaySlots(
             classroomId: widget.classroom.id ?? '',
+            user: user.value ?? UserModel(),
             key: ValueKey(widget.classroom.id),
           ),
           const SizedBox(height: kSpacing * 2),
@@ -215,10 +220,14 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                         icon: Symbols.event_available_rounded,
                         label: AppHelper.translate('attendance').toTitleCase(),
                         onTap: () {
+                          if (user.value == null) return;
+
                           if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
                             AppRoutes.pushGlobalScreen(child: SubjectAttendanceAdminViewScreen(classroom: widget.classroom));
                           } else {
-                            AppRoutes.pushGlobalScreen(child: SubjectAttendanceStudentViewScreen(classroom: widget.classroom));
+                            AppRoutes.pushGlobalScreen(
+                              child: SubjectAttendanceStudentViewScreen(classroom: widget.classroom, user: user.value!),
+                            );
                           }
                         },
                       ),
@@ -236,8 +245,9 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                           if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
                             AppRoutes.pushGlobalScreen(child: StudentSubjectReportScreen(classroom: widget.classroom));
                           } else if (user.value?.role == 'student') {
+                            if (user.value == null) return;
                             AppRoutes.pushGlobalScreen(
-                              child: StudentReportViewScreen(classroom: widget.classroom, studentId: user.value?.id ?? 'xxx'),
+                              child: StudentReportViewScreen(classroom: widget.classroom, student: user.value!),
                             );
                           }
                         },
@@ -275,48 +285,6 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
       backgroundColor: Colors.white.withOpacity(0.2),
       hoverColor: Colors.white.withOpacity(0.1),
       strokeColor: Colors.white.withOpacity(0.3),
-    );
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        splashColor: Colors.white.withOpacity(0.2),
-        highlightColor: Colors.white.withOpacity(0.1),
-        child: Container(
-          // Removed width constraints to allow expanding
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.2),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withOpacity(0.3), width: 1),
-          ),
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
-            ),
-          ),
-          // child: Row(
-          //   mainAxisAlignment: MainAxisAlignment.center,
-          //   children: [
-          //     Icon(icon, color: Colors.white, size: 20),
-          //     const SizedBox(width: 8),
-          //     Text(
-          //       label,
-          //       style: const TextStyle(
-          //         color: Colors.white,
-          //         fontWeight: FontWeight.w600,
-          //         fontSize: 13,
-          //       ),
-          //     ),
-          //   ],
-          // ),
-        ),
-      ),
     );
   }
 }

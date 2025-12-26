@@ -800,6 +800,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
   void _showStudentSwitchModal(BuildContext context) {
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Theme.of(context).cardColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -825,22 +826,22 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
               const SizedBox(height: 24),
               const Text(
                 "Select Student",
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
 
               // Student List
               Flexible(
-                child: ListView.separated(
+                child: ListView.builder(
                   shrinkWrap: true,
+                  padding: EdgeInsets.zero,
                   itemCount: controller.myChildren.length,
-                  separatorBuilder: (context, index) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final child = controller.myChildren[index];
                     final isSelected = child.id == controller.selectedChild.value?.id;
 
                     return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 2),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       onTap: () {
                         controller.selectChild(child);

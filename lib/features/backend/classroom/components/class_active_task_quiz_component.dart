@@ -90,10 +90,10 @@ enum ActivityDueStatus { passed, nearDue, dueToday, upcoming }
 
 class ClassActiveTaskQuizController extends GetxController {
   final String classroomId;
-  ClassActiveTaskQuizController(this.classroomId);
+  final UserModel? user;
+  ClassActiveTaskQuizController(this.classroomId, this.user);
 
   final dbRefs = Get.find<FirestoreReferences>();
-  final userController = Get.find<UserController>();
 
   // State
   final isInitialLoading = true.obs;
@@ -115,11 +115,10 @@ class ClassActiveTaskQuizController extends GetxController {
   Future<void> fetchData() async {
     isInitialLoading.value = true;
     try {
-      final user = userController.userData.value;
       if (user == null) return;
 
-      final String currentUserId = user.id ?? '';
-      final String userRole = user.role ?? 'student';
+      final String currentUserId = user?.id ?? '';
+      final String userRole = user?.role ?? 'student';
 
       // ---------------------------------------------------------
       // STEP 1: Fetch Activities & Study Programs (Blocked UI)
@@ -338,7 +337,8 @@ class ClassActiveTaskQuizController extends GetxController {
 
 class ClassActiveTaskQuizComponent extends StatefulWidget {
   final String classroomId;
-  const ClassActiveTaskQuizComponent({super.key, required this.classroomId});
+  final UserModel? user;
+  const ClassActiveTaskQuizComponent({super.key, required this.classroomId, this.user});
 
   @override
   State<ClassActiveTaskQuizComponent> createState() => _ClassActiveTaskQuizComponentState();
@@ -350,7 +350,7 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
   @override
   void initState() {
     super.initState();
-    controller = Get.put(ClassActiveTaskQuizController(widget.classroomId), tag: 'active_task_${widget.classroomId}');
+    controller = Get.put(ClassActiveTaskQuizController(widget.classroomId, widget.user), tag: 'active_task_${widget.classroomId}');
   }
 
   @override
@@ -403,6 +403,7 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: controller.activityList.length,
+              padding: EdgeInsets.zero,
               separatorBuilder: (c, i) => const SizedBox(width: 16),
               itemBuilder: (context, index) {
                 return _buildActivityCard(controller.activityList[index]);
@@ -439,7 +440,7 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
   Widget _buildActivityCard(ActivityMainData mainData) {
     final activity = mainData.activity;
     final isQuiz = activity.type == ActivityType.quiz;
-    final userRole = controller.userController.userData.value?.role;
+    final userRole = controller.user?.role;
     final isStudent = userRole == 'student';
 
     final LinearGradient typeGradient = isQuiz ? const LinearGradient(colors: [Color(0xFF8E2DE2), Color(0xFF4A00E0)]) : const LinearGradient(colors: [Color(0xFF00B4DB), Color(0xFF0083B0)]);

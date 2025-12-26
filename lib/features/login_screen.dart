@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:lottie/lottie.dart'; // Import Lottie
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/navigation_service.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
@@ -241,6 +242,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   FormBuilderValidators.required(),
                   FormBuilderValidators.email(),
                 ]),
+                style: AppDecoration.inputTextStyle(context),
                 decoration: _inputDecoration(context, "Enter your email", Icons.email_outlined),
               ),
               const SizedBox(height: 20),
@@ -250,6 +252,7 @@ class _LoginScreenState extends State<LoginScreen> {
               FormBuilderTextField(
                 name: 'password',
                 obscureText: _obscure,
+                style: AppDecoration.inputTextStyle(context),
                 validator: FormBuilderValidators.required(),
                 decoration: _inputDecoration(context, "Enter your password", Icons.lock_outline).copyWith(
                   suffixIcon: IconButton(

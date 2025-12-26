@@ -1,26 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
+import 'package:skulhub/models/student/student_admission_model.dart';
+import 'package:skulhub/models/student/student_parent_model.dart';
+import 'package:skulhub/models/user/user_model.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/utils/services/firebase_service.dart';
 
 class ClassroomController extends GetxController {
   final BuildContext context;
   ClassroomController({required this.context});
 
   final UserController _userController = Get.find<UserController>();
+  final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
+
+  // Access institution settings for running year
+  InstitutionSettingController? get _institutionSettingController {
+    if (Get.isRegistered<InstitutionSettingController>()) {
+      return Get.find<InstitutionSettingController>();
+    }
+    return null;
+  }
+
   final classrooms = RxList<ClassroomModel>();
   final selectedClassroom = Rxn<ClassroomModel>();
   final isLoading = RxBool(true);
 
+  // --- Parent Specific State ---
+  final RxList<UserModel> myChildren = <UserModel>[].obs;
+  final Rxn<UserModel> selectedChild = Rxn<UserModel>();
+  final RxBool isLoadingParentData = false.obs;
+
   @override
   void onReady() {
     super.onReady();
-    fetchClassrooms();
+    final role = _userController.userData.value?.role;
+
+    if (role == 'parent') {
+      fetchChildrenForParent();
+    } else {
+      fetchClassrooms();
+    }
   }
 
+  // --- Teacher/Student/Admin Logic ---
   Future<void> fetchClassrooms() async {
     try {
       isLoading.value = true;
@@ -57,6 +85,68 @@ class ClassroomController extends GetxController {
       debugPrint('Error fetching classrooms: $e');
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  // --- Parent Logic ---
+  Future<void> fetchChildrenForParent() async {
+    final parentId = _userController.userData.value?.id;
+    if (parentId == null) return;
+
+    isLoadingParentData.value = true;
+    try {
+      // 1. Get Parent-Student Relations
+      final relationSnapshot = await dbRefs.studentParentRef.where('parent_id', isEqualTo: parentId).get();
+
+      final relations = relationSnapshot.docs.map((doc) => StudentParentModel.fromFirestore(doc)).toList();
+
+      final studentIds = relations.map((r) => r.studentId).where((id) => id != null && id.isNotEmpty).toList();
+
+      // 2. Fetch Student User Models
+      if (studentIds.isNotEmpty) {
+        final students = await FirebaseService.getItemsByListId<UserModel>(
+          collectionRef: dbRefs.userRef,
+          listIds: studentIds,
+          fromFirestore: UserModel.fromFirestore,
+        );
+
+        myChildren.value = students;
+
+        // Select first child automatically if none selected
+        if (myChildren.isNotEmpty && selectedChild.value == null) {
+          selectChild(myChildren.first);
+        }
+      }
+    } catch (e) {
+      debugPrint("Error fetching children for classroom: $e");
+    } finally {
+      isLoadingParentData.value = false;
+    }
+  }
+
+  Future<void> selectChild(UserModel child) async {
+    selectedChild.value = child;
+    selectedClassroom.value = null; // Clear current view while loading
+
+    final runningYear = _institutionSettingController?.schoolSetting.value?.runningYear ?? '2025-2026';
+
+    try {
+      // 1. Find Active Admission for this child
+      final admissionSnapshot = await dbRefs.studentAdmissionRef.where('user_id', isEqualTo: child.id).where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').limit(1).get();
+
+      if (admissionSnapshot.docs.isNotEmpty) {
+        final admission = StudentAdmissionModel.fromFirestore(admissionSnapshot.docs.first);
+
+        // 2. Fetch the Classroom details
+        if (admission.classroomId != null) {
+          final roomDoc = await dbRefs.classroomRef.doc(admission.classroomId).get();
+          if (roomDoc.exists) {
+            selectedClassroom.value = ClassroomModel.fromFirestore(roomDoc);
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint("Error fetching child classroom: $e");
     }
   }
 

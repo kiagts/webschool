@@ -1,8 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
@@ -13,10 +11,10 @@ import 'package:skulhub/utils/services/academy_service.dart';
 class SubjectAttendanceStudentViewController extends GetxController {
   final TickerProvider provider;
   final ClassroomModel classroom;
-  SubjectAttendanceStudentViewController({required this.provider, required this.classroom});
+  final UserModel user;
+  SubjectAttendanceStudentViewController({required this.provider, required this.classroom, required this.user});
 
   final dbRefs = Get.find<FirestoreReferences>();
-  UserModel? get user => Get.find<UserController>().userData.value;
 
   final listData = RxList<SubjectAttendanceModel>([]);
   final selectedSubject = Rxn<SubjectModel>();
@@ -92,13 +90,16 @@ class SubjectAttendanceStudentViewController extends GetxController {
     if (page == null) firstLoading.value = true;
 
     try {
-      if (user?.id == null) {
+      if (user.id == null) {
         listData.clear();
         totalPages.value = 1;
         return;
       }
 
-      Query query = dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroom.id).where('list_student_id', arrayContains: user!.id);
+      print('get attendance for ${user.name}');
+      print(classroom.name);
+
+      Query query = dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroom.id); //.where('list_student_id', arrayContains: user.id);
 
       if (selectedSubject.value != null) {
         query = query.where('subject_id', isEqualTo: selectedSubject.value?.id);
@@ -113,6 +114,9 @@ class SubjectAttendanceStudentViewController extends GetxController {
       query = query.orderBy('date_time', descending: true);
 
       QuerySnapshot countSnapshot = await query.get();
+
+      print(countSnapshot.size);
+
       int totalRecords = countSnapshot.docs.length;
       totalPages.value = (totalRecords / pageSize.value).ceil();
       if (totalPages.value < 1) totalPages.value = 1;

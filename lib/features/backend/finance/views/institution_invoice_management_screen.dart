@@ -10,6 +10,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/finance/views/institution_invoice_form_screen.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -86,11 +87,16 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
         Obx(
           () {
             if (controller.firstLoading.value) {
-              return SizedBox(height: 150, child: const LoadingAnimationWidget());
+              return isDesktop ? Expanded(child: LoadingAnimationWidget()) : SizedBox(height: 150, child: const LoadingAnimationWidget());
             }
 
             if (controller.displayItems.isEmpty) {
-              return _emptyState();
+              return isDesktop
+                  ? Expanded(child: _emptyState())
+                  : SizedBox(
+                      height: MediaQuery.of(context).size.height - 400,
+                      child: _emptyState(),
+                    );
             }
 
             Widget content = SingleChildScrollView(
@@ -112,6 +118,7 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
 
         // --- Pagination ---
         _paginationBar(),
+        if (!isDesktop) SafeArea(top: false, child: SizedBox()),
       ],
     );
   }
@@ -462,13 +469,13 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
       case InvoiceTargetType.byClassroom:
         pillColor = Colors.purple;
         icon = Remix.building_4_line;
-        label = "${invoice.targetClassroomIds.length} Classrooms";
+        label = "By Classrooms";
         isInteractive = true;
         break;
       case InvoiceTargetType.byStudent:
         pillColor = Colors.teal;
         icon = Remix.user_smile_line;
-        label = "${invoice.targetStudentIds.length} Students";
+        label = "By Students";
         isInteractive = true;
         break;
     }
@@ -507,28 +514,95 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
 
   void _showTargetDetails(InstitutionInvoiceModel invoice) {
     String title = "";
-    List<Widget> items = [];
+    Widget content;
 
     if (invoice.targetType == InvoiceTargetType.byClassroom) {
       title = AppHelper.translate('target_classrooms');
-      items = invoice.targetClassroomIds.map((id) {
-        final name = controller.classroomMap[id]?.name ?? 'Unknown Classroom';
-        return ListTile(
-          dense: true,
-          leading: const Icon(Remix.building_2_line, size: 18),
-          title: Text(name),
-        );
-      }).toList();
+
+      // 1. Wrap of Classrooms (Soft Pills)
+      content = SingleChildScrollView(
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: invoice.targetClassroomIds.map((id) {
+            final name = controller.classroomMap[id]?.name ?? 'Unknown';
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.purple.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.purple.withOpacity(0.2)),
+              ),
+              child: Text(
+                name,
+                style: const TextStyle(
+                  color: Colors.purple,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      );
     } else if (invoice.targetType == InvoiceTargetType.byStudent) {
       title = AppHelper.translate('target_students');
-      items = invoice.targetStudentIds.map((id) {
-        return ListTile(
-          dense: true,
-          leading: const Icon(Remix.user_line, size: 18),
-          title: Text(id),
-          subtitle: const Text("Student ID"),
-        );
-      }).toList();
+
+      // 2. List of Students (Image, Name, ID)
+      content = ListView.separated(
+        shrinkWrap: true,
+        itemCount: invoice.targetStudentIds.length,
+        separatorBuilder: (context, index) => Divider(
+          color: Theme.of(context).dividerColor.withOpacity(0.5),
+          height: 1,
+        ),
+        itemBuilder: (context, index) {
+          final id = invoice.targetStudentIds[index];
+          final student = controller.studentMap[id];
+
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8.0),
+            child: Row(
+              children: [
+                // Avatar
+                ImageWidget(
+                  imageUrl: student?.image,
+                  width: 40,
+                  height: 40,
+                  borderRadius: 40,
+                  bgColor: AppHelper.getBgImageColor(student?.id),
+                  initial: AppHelper.getInitials(student?.name),
+                ),
+                const SizedBox(width: 12),
+                // Text Info
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        student?.name ?? "Unknown Student",
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'ID: ${student?.regId}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).hintColor,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    } else {
+      content = const SizedBox();
     }
 
     AppModal.show(
@@ -539,8 +613,10 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
           color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(20),
         ),
-        width: 400,
-        constraints: const BoxConstraints(maxHeight: 600),
+        width: 450, // Slightly wider for better student list view
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.7,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -548,18 +624,22 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(title.toTitleCase(), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(EvaIcons.close)),
+                Text(
+                  title.toTitleCase(),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(EvaIcons.close),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
               ],
             ),
-            const SizedBox(height: 10),
-            Divider(color: Theme.of(context).dividerColor),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: items.isEmpty ? [const Padding(padding: EdgeInsets.all(10), child: Text("No items found"))] : items,
-              ),
-            ),
+            const SizedBox(height: 16),
+            Flexible(child: content),
           ],
         ),
       ),

@@ -7,9 +7,11 @@ import 'package:get/get.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';
+import 'package:skulhub/models/user/user_model.dart'; //
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
+import 'package:skulhub/utils/services/user_service.dart'; //
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
@@ -26,6 +28,7 @@ class InstitutionInvoiceListController extends GetxController {
   // --- Display/UI State (Filtered & Paginated) ---
   final displayItems = <InstitutionInvoiceModel>[].obs; // Holds displayed invoices
   final classroomMap = <String, ClassroomModel>{}.obs;
+  final studentMap = <String, UserModel>{}.obs; // Added for student details
 
   // --- Filter State ---
   final runningYears = <String>[].obs;
@@ -43,7 +46,7 @@ class InstitutionInvoiceListController extends GetxController {
   final pageSize = 20;
 
   // Debounce timer (manual)
-  Timer? _searchDebounceTimer; // <-- ADDED
+  Timer? _searchDebounceTimer;
 
   @override
   void onInit() {
@@ -57,7 +60,7 @@ class InstitutionInvoiceListController extends GetxController {
 
   @override
   void onClose() {
-    _searchDebounceTimer?.cancel(); // <-- ADDED CANCEL
+    _searchDebounceTimer?.cancel();
     super.onClose();
   }
 
@@ -89,6 +92,19 @@ class InstitutionInvoiceListController extends GetxController {
     }
   }
 
+  // Added: Fetch missing students
+  Future<void> _loadMissingStudents(List<String> requiredIds) async {
+    final missingIds = requiredIds.toSet().difference(studentMap.keys.toSet()).toList();
+    if (missingIds.isNotEmpty) {
+      try {
+        final users = await UserService.getUserByListId(missingIds);
+        studentMap.addAll({for (var u in users) u.id!: u});
+      } catch (e) {
+        debugPrint('Error loading missing students: $e');
+      }
+    }
+  }
+
   // --- Core Data Fetcher (fetches ALL data from Firestore) ---
   Future<void> getData() async {
     if (isLoading.value) return;
@@ -97,18 +113,14 @@ class InstitutionInvoiceListController extends GetxController {
 
     try {
       // Order by issued_at to ensure consistent in-memory sorting
-      Query query = dbRefs.tuitionInvoicesRef;
+      Query query = dbRefs.institutionInvoicesRef;
 
       final snapshot = await query.get();
 
       final allInvoices = snapshot.docs.map((doc) => InstitutionInvoiceModel.fromFirestore(doc)).toList();
 
-      print(allInvoices.length);
-
       // Final client-side sort: newest first
       allInvoices.sort((a, b) => b.issuedAt.compareTo(a.issuedAt));
-
-      print(allInvoices.length);
 
       items.assignAll(allInvoices);
       totalInvoices.value = items.length;
@@ -159,8 +171,6 @@ class InstitutionInvoiceListController extends GetxController {
     // Update total count after filtering
     totalInvoices.value = filteredItems.length;
 
-    print(filteredItems);
-
     // 2. PAGINATION
     final startIndex = (currentPage.value - 1) * pageSize;
     final endIndex = startIndex + pageSize;
@@ -172,9 +182,16 @@ class InstitutionInvoiceListController extends GetxController {
     displayItems.assignAll(paginatedItems);
     hasMorePages.value = endIndex < filteredItems.length;
 
-    // 3. Load Classrooms for displayed items
+    // 3. Load Dependencies (Classrooms AND Students)
     final displayedClassroomIds = paginatedItems.expand((i) => i.targetClassroomIds).toSet().toList();
-    await _loadMissingClassrooms(displayedClassroomIds);
+
+    final displayedStudentIds = paginatedItems.where((i) => i.targetType == InvoiceTargetType.byStudent).expand((i) => i.targetStudentIds).toSet().toList();
+
+    // Fetch both in parallel
+    await Future.wait([
+      _loadMissingClassrooms(displayedClassroomIds),
+      _loadMissingStudents(displayedStudentIds),
+    ]);
 
     isLoading.value = false;
     update(); // Force GetX update
@@ -194,56 +211,43 @@ class InstitutionInvoiceListController extends GetxController {
   }
 
   void onRunningYearChanged(String? year) {
-    // Clear search and reset page before updating filters
     searchQuery.value = '';
     _searchDebounceTimer?.cancel();
     currentPage.value = 1;
-
     selectedRunningYear.value = year;
-    updateDisplayItems(); // Trigger immediate update
+    updateDisplayItems();
   }
 
   void onClassroomChanged(ClassroomModel? classroom) {
-    // Clear search and reset page before updating filters
     searchQuery.value = '';
     _searchDebounceTimer?.cancel();
     currentPage.value = 1;
-
     selectedClassroom.value = classroom;
-    updateDisplayItems(); // Trigger immediate update
+    updateDisplayItems();
   }
 
   // Full refresh and data re-fetch
   Future<void> refreshData() async {
-    // Reset all filter states to their initial/null values
     currentPage.value = 1;
     searchQuery.value = '';
     selectedClassroom.value = null;
-    // Keep selectedRunningYear, as it is usually initialized to the default running year
-
-    // Clear local cache
     items.clear();
     displayItems.clear();
     classroomMap.clear();
-
-    await getData(); // Refetch all data from Firestore
+    studentMap.clear(); // Clear student cache
+    await getData();
   }
 
-  // --- DELETE INVOICE METHOD (ADDED) ---
+  // --- DELETE INVOICE METHOD ---
   Future<bool> deleteInvoice({required InstitutionInvoiceModel data}) async {
     try {
-      // Logic to check for dependencies (e.g., payments made against this invoice)
-      // ... (Add your dependency check logic here)
-
-      await dbRefs.tuitionInvoicesRef.doc(data.id).delete();
+      await dbRefs.institutionInvoicesRef.doc(data.id).delete();
       return true;
     } catch (e) {
       debugPrint('Error deleting invoice: $e');
-      // In a real application, you might use context here for AppSnackbar.error
       return false;
     }
   }
-  // -------------------------------------
 
   // --- Pagination Controls ---
 

@@ -1,13 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
-import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/config/themes/app_theme.dart'; // Assuming this exists based on quiz_detail
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';
@@ -20,7 +17,6 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
-import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../controllers/institution_invoice_form_controller.dart';
 
@@ -56,7 +52,7 @@ class _InstitutionInvoiceFormScreenState extends State<InstitutionInvoiceFormScr
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      // --- Custom App Bar ---
+      // --- App Bar ---
       appBar: AppBar(
         title: Text(
           widget.invoiceData == null ? AppHelper.translate('create_new_invoice').toTitleCase() : AppHelper.translate('edit_invoice').toTitleCase(),
@@ -74,55 +70,7 @@ class _InstitutionInvoiceFormScreenState extends State<InstitutionInvoiceFormScr
         ),
       ),
 
-      // --- Bottom Action Bar ---
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: theme.cardColor,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 20,
-              offset: const Offset(0, -5),
-            ),
-          ],
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              style: TextButton.styleFrom(
-                foregroundColor: theme.hintColor,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              ),
-              child: Text(AppHelper.translate('cancel').toTitleCase(), style: const TextStyle(fontWeight: FontWeight.w600)),
-            ),
-            const SizedBox(width: 16),
-            Obx(
-              () => DynamicButton(
-                isLoading: controller.isSaving.value,
-                onTap: controller.isSaving.value ? null : () => controller.submit(context),
-                builder: (isHovered) => Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(widget.invoiceData == null ? EvaIcons.paperPlaneOutline : EvaIcons.saveOutline, color: Colors.white),
-                    const SizedBox(width: 12),
-                    Text(
-                      widget.invoiceData == null ? 'CREATE INVOICE' : 'SAVE CHANGES',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, letterSpacing: 1.0, fontSize: 14),
-                    ),
-                  ],
-                ),
-                backgroundColor: theme.primaryColor,
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-          ],
-        ),
-      ),
-
+      // Removed bottomNavigationBar
       body: Obx(() {
         if (controller.isLoading.value) {
           return const Center(child: LoadingAnimationWidget());
@@ -298,7 +246,12 @@ class _InstitutionInvoiceFormScreenState extends State<InstitutionInvoiceFormScr
                       ),
                     ),
 
-                    const SizedBox(height: 100), // Spacing for FAB
+                    const SizedBox(height: 40),
+
+                    // 5. Action Buttons (Replaces Bottom Navigation Bar)
+                    _buildFormActions(context),
+
+                    const SizedBox(height: 40),
                   ],
                 ),
               ),
@@ -309,7 +262,49 @@ class _InstitutionInvoiceFormScreenState extends State<InstitutionInvoiceFormScr
     );
   }
 
-  // --- WIDGETS HELPERS (Based on Quiz Detail Style) ---
+  // --- WIDGETS HELPERS ---
+
+  Widget _buildFormActions(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        // Cancel Button
+        SizedBox(
+          height: 56,
+          child: TextButton(
+            onPressed: () => Navigator.pop(context),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).hintColor,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            ),
+            child: Text(AppHelper.translate('cancel').toTitleCase(), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+          ),
+        ),
+        const SizedBox(width: 16),
+        // Save Button
+        Obx(
+          () => DynamicButton(
+            isLoading: controller.isSaving.value,
+            onTap: controller.isSaving.value ? null : () => controller.submit(context),
+            builder: (isHovered) => Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(widget.invoiceData == null ? EvaIcons.paperPlaneOutline : EvaIcons.saveOutline, color: Colors.white),
+                const SizedBox(width: 12),
+                Text(
+                  widget.invoiceData == null ? 'CREATE INVOICE' : 'SAVE CHANGES',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.0, fontSize: 13),
+                ),
+              ],
+            ),
+            backgroundColor: Theme.of(context).primaryColor,
+
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _buildSectionHeader(BuildContext context, String titleKey, IconData icon) {
     return Padding(
@@ -449,7 +444,7 @@ class _InstitutionInvoiceFormScreenState extends State<InstitutionInvoiceFormScr
       case InvoiceTargetType.byClassroom:
         return 'Classrooms';
       case InvoiceTargetType.byStudent:
-        return 'Specific Students';
+        return 'By Students';
     }
   }
 
@@ -624,7 +619,7 @@ class _InstitutionInvoiceFormScreenState extends State<InstitutionInvoiceFormScr
 }
 
 // -----------------------------------------------------------------------------
-// CLASSROOM MULTI-PICKER DIALOG (New)
+// CLASSROOM MULTI-PICKER DIALOG
 // -----------------------------------------------------------------------------
 
 class ClassroomMultiPickerDialog extends StatefulWidget {
@@ -654,7 +649,6 @@ class _ClassroomMultiPickerDialogState extends State<ClassroomMultiPickerDialog>
 
   Future<void> _fetchClassrooms() async {
     try {
-      // Using AcademyService as requested, assuming it returns List<ClassroomModel>
       final classrooms = await AcademyService.getClassroom();
       if (mounted) {
         setState(() {
@@ -765,7 +759,7 @@ class _ClassroomMultiPickerDialogState extends State<ClassroomMultiPickerDialog>
 }
 
 // -----------------------------------------------------------------------------
-// STUDENT PICKER DIALOG (Reused from previous logic)
+// STUDENT PICKER DIALOG
 // -----------------------------------------------------------------------------
 
 class StudentPickerDialog extends StatefulWidget {

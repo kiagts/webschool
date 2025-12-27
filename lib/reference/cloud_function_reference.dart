@@ -13,6 +13,8 @@ HttpsCallable decryptDataCloud = FirebaseFunctions.instanceFor(region: region).h
 
 HttpsCallable deleteAllUthUser = FirebaseFunctions.instanceFor(region: region).httpsCallable('deleteAllAuthUsers');
 
+HttpsCallable setInstitutionInvoiceTargets = FirebaseFunctions.instanceFor(region: region).httpsCallable('setInstitutionInvoiceTargets');
+
 HttpsCallable stripePaymentIntentRequest = FirebaseFunctions.instanceFor(region: region).httpsCallable('stripePaymentIntentRequest');
 HttpsCallable verifyAndFinalizeStripePayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('verifyAndFinalizeStripePayment');
 

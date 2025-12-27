@@ -215,7 +215,7 @@ class FirestoreReferences extends GetxController {
   CollectionReference get whiteboardRef => _getSubcollectionRef('whiteboard');
 
   CollectionReference get transactions => _getSubcollectionRef('transactions');
-  CollectionReference get tuitionInvoicesRef => _getSubcollectionRef('tuition_invoices');
+  CollectionReference get institutionInvoicesRef => _getSubcollectionRef('institution_invoices');
 
   CollectionReference chatMessagesRef({required String roomId}) {
     _checkInitialization();

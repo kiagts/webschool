@@ -38,7 +38,7 @@ class _XenditPaymentSuccessScreenState extends State<XenditPaymentSuccessScreen>
   // Listen to the Transaction Document in Real-time
   Stream<DocumentSnapshot> _transactionStream() {
     // Construct path: school/{schoolId}/transactions/{orderId}
-    return dbRefs.transactions.doc(orderId).snapshots();
+    return dbRefs.transactionsRef.doc(orderId).snapshots();
   }
 
   Future<void> _continuePayment() async {

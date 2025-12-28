@@ -52,7 +52,7 @@ class _XenditPaymentScreenState extends State<XenditPaymentScreen> {
 
   Stream<DocumentSnapshot>? _transactionStream() {
     if (_orderId == null) return null;
-    return dbRefs.transactions.doc(_orderId).snapshots();
+    return dbRefs.transactionsRef.doc(_orderId).snapshots();
   }
 
   Future<void> _createInvoiceAndPay() async {

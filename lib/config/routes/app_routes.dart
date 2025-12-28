@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/features/backend/academy_management/academy_management_screen.dart';
 import 'package:skulhub/features/backend/activity/activity_detail_wrapper.dart';
+import 'package:skulhub/features/backend/billing_payments/views/billing_payment_detail_screen.dart';
+import 'package:skulhub/features/backend/billing_payments/views/billing_payment_screen.dart';
 import 'package:skulhub/features/backend/classroom/views/classroom_screen.dart';
 import 'package:skulhub/features/backend/content_management/views/content_management_screen.dart';
 import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
@@ -172,6 +174,27 @@ class AppRoutes {
                 pageBuilder: (context, state) => buildPageWithTransition(
                   LearningCenterDetailScreen(
                     learningCenterId: state.pathParameters['id']!,
+                    key: ValueKey(state.pathParameters['id']!),
+                  ),
+                  state,
+                  type: TransitionType.slideFromRight,
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: AppUrl.billing,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const BillingPaymentScreen(),
+              state,
+            ),
+            routes: [
+              GoRoute(
+                path: ':id',
+                parentNavigatorKey: rootNavigatorKey,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  BillingPaymentDetailScreen(
+                    invoiceId: state.pathParameters['id']!,
                     key: ValueKey(state.pathParameters['id']!),
                   ),
                   state,

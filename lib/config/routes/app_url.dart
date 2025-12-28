@@ -13,6 +13,7 @@ class AppUrl {
   static const faq = '/faq';
   static const classroom = '/classroom';
   static const community = '/community';
+  static const billing = '/billing';
   static const studyProgram = '/study-program';
   static const learningManagement = '/learning-management';
   static const academyManagement = '/academy-management';

@@ -72,6 +72,14 @@ class Sidebar extends StatelessWidget {
       label: "forum",
       route: AppUrl.forum,
     ),
+    // --- ADDED BILLING MENU HERE ---
+    _NavItemData(
+      activeIcon: EvaIcons.creditCard,
+      icon: EvaIcons.creditCardOutline,
+      label: "billing_payment",
+      route: AppUrl.billing,
+    ),
+    // -------------------------------
     _NavItemData(
       activeIcon: EvaIcons.questionMarkCircle,
       icon: EvaIcons.questionMarkCircleOutline,
@@ -143,9 +151,15 @@ class Sidebar extends StatelessWidget {
                   List<_NavItemData> displayItems = List.from(navItems);
 
                   // --- FILTER LOGIC ---
-                  // Remove 'community' if role is NOT admin, teacher, OR student
+
+                  // 1. Remove 'community' if role is NOT admin, teacher, OR student
                   if (role != 'admin' && role != 'teacher' && role != 'student') {
                     displayItems.removeWhere((item) => item.label == 'community');
+                  }
+
+                  // 2. Remove 'billing' if role IS teacher
+                  if (isTeacher) {
+                    displayItems.removeWhere((item) => item.label == 'billing_payment');
                   }
 
                   // Update 'community' item with notifications if it still exists in the list
@@ -468,12 +482,14 @@ class SidebarController extends GetxController {
       selectedIndex.value = 3;
     } else if (location.startsWith(AppUrl.forum)) {
       selectedIndex.value = 4;
-    } else if (location.startsWith(AppUrl.support)) {
+    } else if (location.startsWith(AppUrl.billing)) {
       selectedIndex.value = 5;
-    } else if (location.startsWith(AppUrl.academyManagement)) {
+    } else if (location.startsWith(AppUrl.support)) {
       selectedIndex.value = 6;
-    } else if (location.startsWith(AppUrl.setting)) {
+    } else if (location.startsWith(AppUrl.academyManagement)) {
       selectedIndex.value = 7;
+    } else if (location.startsWith(AppUrl.setting)) {
+      selectedIndex.value = 8;
     }
   }
 }

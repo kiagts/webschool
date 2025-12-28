@@ -179,6 +179,33 @@ class BillingPaymentDetailController extends GetxController {
     adminStudentStatuses.assignAll(statusList);
   }
 
+  // How many children in the list haven't fully paid yet?
+  int get unpaidChildCount {
+    if (invoice.value == null) return 0;
+    final totalAmount = invoice.value!.amount;
+
+    return studentPaymentDetails.where((detail) {
+      final paid = detail.payment?.amountCollected ?? 0.0;
+      // Consider unpaid if collected is less than total (minus small buffer)
+      return paid < (totalAmount - 1);
+    }).length;
+  }
+
+  // Is every single child fully paid?
+  bool get isAllChildrenPaid => studentPaymentDetails.isNotEmpty && unpaidChildCount == 0;
+
+  // Total remaining money across all children (useful for parents to see total debt)
+  double get totalFamilyRemaining {
+    if (invoice.value == null) return 0.0;
+    double sum = 0.0;
+    for (var detail in studentPaymentDetails) {
+      final paid = detail.payment?.amountCollected ?? 0.0;
+      final remaining = invoice.value!.amount - paid;
+      if (remaining > 0) sum += remaining;
+    }
+    return sum;
+  }
+
   List<List<T>> _chunkList<T>(List<T> list, int chunkSize) {
     List<List<T>> chunks = [];
     for (var i = 0; i < list.length; i += chunkSize) {

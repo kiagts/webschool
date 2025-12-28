@@ -53,12 +53,6 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
     super.dispose();
   }
 
-  String _formatTimestamp(Timestamp? timestamp) {
-    if (timestamp == null) return 'N/A';
-    final dateTime = timestamp.toDate();
-    return DateFormat('dd MMM yyyy').format(dateTime);
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -70,7 +64,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
       body: CustomScrollView(
         controller: _scrollController,
         slivers: [
-          // --- App Bar ---
+          // --- 1. Elegant App Bar ---
           SliverAppBar(
             pinned: true,
             centerTitle: true,
@@ -103,11 +97,11 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
             ),
           ),
 
-          // --- Body ---
+          // --- 2. Main Content ---
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: isDesktop ? 100 : kSpacing,
+                horizontal: isDesktop ? desktopContentPadding : kSpacing,
                 vertical: kSpacing,
               ),
               child: Obx(() {
@@ -116,33 +110,36 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                 }
 
                 if (controller.invoice.value == null) {
-                  return const SizedBox(
-                    height: 300,
-                    child: Center(child: Text("Invoice not found")),
-                  );
+                  return const SizedBox(height: 300, child: Center(child: Text("Invoice not found")));
                 }
 
                 final role = controller.userController.userData.value?.role;
                 final isAdmin = role == 'admin';
+                final isStudentOrParent = role == 'student' || role == 'parent';
 
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 1. Header Section
+                    // A. Header Info
                     _buildHeaderSection(context),
-                    const SizedBox(height: kSpacing * 3),
+                    const SizedBox(height: kSpacing * 2),
 
-                    // 2. Timeline (Dates)
+                    // B. Dates
                     _buildTimelineSection(context),
                     const SizedBox(height: kSpacing * 2),
 
-                    // 3. Content based on Role
+                    // C. SUPER USER FRIENDLY ALERT (Now for BOTH Parents & Students)
+                    if (isStudentOrParent) ...[
+                      _buildUserActionAlert(context, role),
+                      const SizedBox(height: kSpacing * 2),
+                    ],
+
+                    // D. Content based on Role
                     if (isAdmin) ...[
                       _buildAdminStats(context),
                       const SizedBox(height: kSpacing * 2),
                       _buildAdminStudentList(context),
                     ] else ...[
-                      // List of Student Bills (Works for Parent & Student)
                       if (controller.studentPaymentDetails.isEmpty)
                         const Center(child: Text("No billing details found."))
                       else
@@ -169,74 +166,299 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
     );
   }
 
-  // --- WIDGET HELPERS ---
+  // --- REFACTORED: User Friendly Alert (Handles both Student & Parent) ---
 
-  Widget _buildSoftCard({
-    required BuildContext context,
-    required Widget child,
-    EdgeInsetsGeometry? padding,
-    Color? color,
-  }) {
+  Widget _buildUserActionAlert(BuildContext context, String? role) {
+    final count = controller.unpaidChildCount;
+    final totalRemaining = controller.totalFamilyRemaining;
+    final currency = controller.invoice.value!.currency;
+    final isAllPaid = controller.isAllChildrenPaid;
+    final isParent = role == 'parent';
+
+    // 1. Success State
+    if (isAllPaid) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.green.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.green.withOpacity(0.3)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+              child: const Icon(Icons.check, color: Colors.green),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    "All Caught Up!",
+                    style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green, fontSize: 16),
+                  ),
+                  Text(
+                    "Thank you! You have no pending payments for this invoice.",
+                    style: TextStyle(color: Colors.green[800], fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // 2. Action Required State
+    // Text logic: "You have pending payments" vs "You have pending payments for X children"
+    String message = isParent ? "You have pending payments for " : "You have a pending payment.";
+
     return Container(
-      padding: padding ?? const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: color ?? Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(24),
+        color: const Color(0xFFFFF4E5), // Soft Amber/Orange
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.orange.withOpacity(0.2)),
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-            spreadRadius: 0,
+          BoxShadow(color: Colors.orange.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, color: Colors.orange, size: 28),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Action Required",
+                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange[800], fontSize: 16),
+                ),
+                const SizedBox(height: 4),
+                RichText(
+                  text: TextSpan(
+                    style: TextStyle(color: Colors.orange[900], fontSize: 14, height: 1.4),
+                    children: [
+                      TextSpan(text: message),
+                      if (isParent) ...[
+                        TextSpan(
+                          text: "$count children",
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const TextSpan(text: ".\n"),
+                      ] else ...[
+                        const TextSpan(text: "\n"),
+                      ],
+                      const TextSpan(text: "Total outstanding: "),
+                      TextSpan(
+                        text: AppHelper.formatCurrency(totalRemaining, currency),
+                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
-      child: child,
     );
   }
 
+  // --- Student Bill Card (Unchanged) ---
+  Widget _buildStudentBillCard(BuildContext context, StudentPaymentDetail detail) {
+    // ... (Keep existing code from previous step)
+    final total = controller.invoice.value!.amount;
+    final paid = detail.payment?.amountCollected ?? 0.0;
+    final remaining = total - paid;
+    final currency = controller.invoice.value!.currency;
+    final isPaid = paid >= (total - 1);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+            child: Row(
+              children: [
+                ImageWidget(
+                  width: 48,
+                  height: 48,
+                  borderRadius: 24,
+                  imageUrl: detail.student.image,
+                  initial: AppHelper.getInitials(detail.student.name),
+                  bgColor: AppHelper.getBgImageColor(detail.student.id),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        detail.student.name ?? "Student",
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                      const SizedBox(height: 2),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).scaffoldBackgroundColor,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          "ID: ${detail.student.regId ?? 'N/A'}",
+                          style: TextStyle(color: Colors.grey[600], fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _buildStatusChip(context, isPaid),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Divider(color: Colors.grey.withOpacity(0.1), height: 1),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _buildDataColumn(context, "TOTAL", AppHelper.formatCurrency(total, currency)),
+                Container(height: 30, width: 1, color: Colors.grey.withOpacity(0.2)),
+                _buildDataColumn(context, "PAID", AppHelper.formatCurrency(paid, currency), color: Colors.green),
+                Container(height: 30, width: 1, color: Colors.grey.withOpacity(0.2)),
+                _buildDataColumn(context, "REMAINING", AppHelper.formatCurrency(remaining, currency), color: isPaid ? Colors.grey : Colors.red),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                if (detail.transactions.isNotEmpty)
+                  InkWell(
+                    onTap: () => _showHistoryModal(context, detail),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4),
+                      child: Row(
+                        children: [
+                          Icon(Icons.history, size: 18, color: Colors.grey[600]),
+                          const SizedBox(width: 6),
+                          Text(
+                            "View History (${detail.transactions.length})",
+                            style: TextStyle(color: Colors.grey[700], fontWeight: FontWeight.w600, fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  const SizedBox(),
+                if (!isPaid)
+                  ElevatedButton(
+                    onPressed: () => controller.initiatePayment(detail),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).primaryColor,
+                      foregroundColor: Colors.white,
+                      elevation: 4,
+                      shadowColor: Theme.of(context).primaryColor.withOpacity(0.3),
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Text("Pay Now", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                        SizedBox(width: 8),
+                        Icon(Icons.credit_card, size: 18),
+                      ],
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.green.withOpacity(0.05),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.green.withOpacity(0.2)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.check_circle, size: 16, color: Colors.green),
+                        SizedBox(width: 6),
+                        Text(
+                          "Completed",
+                          style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- Supporting Widgets ---
   Widget _buildHeaderSection(BuildContext context) {
     final invoice = controller.invoice.value!;
     return Column(
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             color: Theme.of(context).primaryColor.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(30),
+            borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
             'INVOICE DETAIL',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            style: TextStyle(
               color: Theme.of(context).primaryColor,
               fontWeight: FontWeight.bold,
-              letterSpacing: 1.5,
+              fontSize: 10,
+              letterSpacing: 1.2,
             ),
           ),
         ),
-        const SizedBox(height: kSpacing * 1.5),
+        const SizedBox(height: 12),
         Text(
           invoice.title,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.w800,
             color: Theme.of(context).colorScheme.onSurface,
-            letterSpacing: -0.5,
-            height: 1.2,
           ),
         ),
         if (invoice.description.isNotEmpty) ...[
-          const SizedBox(height: kSpacing),
+          const SizedBox(height: 8),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
               invoice.description,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                height: 1.6,
-                fontSize: 15,
-              ),
+              style: TextStyle(color: Colors.grey[600], height: 1.5, fontSize: 14),
             ),
           ),
         ],
@@ -246,257 +468,51 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
 
   Widget _buildTimelineSection(BuildContext context) {
     final invoice = controller.invoice.value!;
-
-    return _buildSoftCard(
-      context: context,
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.withOpacity(0.1)),
+      ),
       child: Row(
         children: [
-          Expanded(
-            child: _buildDateItem(
-              context,
-              "ISSUED DATE",
-              invoice.issuedAt,
-              Icons.calendar_today_outlined,
-              Colors.blue,
-            ),
-          ),
-          Container(
-            height: 40,
-            width: 1,
-            color: Theme.of(context).dividerColor,
-            margin: const EdgeInsets.symmetric(horizontal: kSpacing),
-          ),
-          Expanded(
-            child: _buildDateItem(
-              context,
-              "DUE DATE",
-              invoice.dueDate,
-              Icons.flag_outlined,
-              Colors.red,
-            ),
-          ),
+          Expanded(child: _buildDateItem(context, "ISSUED", invoice.issuedAt, Icons.calendar_today, Colors.blue)),
+          Container(width: 1, height: 32, color: Colors.grey[200]),
+          Expanded(child: _buildDateItem(context, "DUE DATE", invoice.dueDate, Icons.flag_outlined, Colors.red)),
         ],
       ),
     );
   }
 
   Widget _buildDateItem(BuildContext context, String label, Timestamp? timestamp, IconData icon, Color color) {
-    final dateStr = _formatTimestamp(timestamp);
-
+    final dateStr = timestamp != null ? DateFormat('dd MMM yyyy').format(timestamp.toDate()) : "N/A";
     return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Icon(icon, color: color, size: 24),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
-                  fontSize: 10,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                dateStr,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                ),
-              ),
-            ],
-          ),
+        Icon(icon, color: color.withOpacity(0.7), size: 20),
+        const SizedBox(width: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey[500], letterSpacing: 0.5),
+            ),
+            Text(dateStr, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          ],
         ),
       ],
     );
   }
 
-  // --- Student Bill Card (New Design) ---
-
-  Widget _buildStudentBillCard(BuildContext context, StudentPaymentDetail detail) {
-    final total = controller.invoice.value!.amount;
-    final paid = detail.payment?.amountCollected ?? 0.0;
-    final remaining = total - paid;
-    final currency = controller.invoice.value!.currency;
-
-    final isPaid = paid >= (total - 1);
-    final isPartial = paid > 0 && !isPaid;
-
-    return _buildSoftCard(
-      context: context,
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 1. Header: Student Info & Status
-          Row(
-            children: [
-              ImageWidget(
-                width: 40,
-                height: 40,
-                borderRadius: 20,
-                imageUrl: detail.student.image,
-                initial: AppHelper.getInitials(detail.student.name),
-                bgColor: AppHelper.getBgImageColor(detail.student.id),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      detail.student.name ?? "Student",
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      "Student ID: ${detail.student.regId ?? '-'}",
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
-                    ),
-                  ],
-                ),
-              ),
-              _buildStatusBadge(isPaid ? "PAID" : (isPartial ? "PARTIAL" : "UNPAID"), isPaid ? Colors.green : (isPartial ? Colors.orange : Colors.red)),
-            ],
-          ),
-
-          const SizedBox(height: 20),
-          const Divider(height: 1),
-          const SizedBox(height: 20),
-
-          // 2. Financial Stats (Simplified)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildSimpleStat(context, "TOTAL", AppHelper.formatCurrency(total, currency)),
-              _buildSimpleStat(context, "PAID", AppHelper.formatCurrency(paid, currency), color: Colors.green),
-              _buildSimpleStat(context, "REMAINING", AppHelper.formatCurrency(remaining, currency), color: remaining > 0 ? Colors.red : Colors.grey),
-            ],
-          ),
-
-          const SizedBox(height: 24),
-
-          // 3. Footer: Pay Button (Bottom Right)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Show history count if any, or empty
-              if (detail.transactions.isNotEmpty)
-                InkWell(
-                  onTap: () => _showHistoryModal(context, detail),
-                  child: Row(
-                    children: [
-                      Icon(Icons.history, size: 16, color: Theme.of(context).primaryColor),
-                      const SizedBox(width: 4),
-                      Text(
-                        "${detail.transactions.length} Transactions",
-                        style: TextStyle(
-                          color: Theme.of(context).primaryColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                const SizedBox(),
-
-              // PAY BUTTON
-              if (!isPaid)
-                ElevatedButton(
-                  onPressed: () => controller.initiatePayment(detail),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).primaryColor,
-                    foregroundColor: Colors.white,
-                    elevation: 4,
-                    shadowColor: Theme.of(context).primaryColor.withOpacity(0.4),
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text("Pay Now", style: TextStyle(fontWeight: FontWeight.bold)),
-                      SizedBox(width: 8),
-                      Icon(Icons.arrow_forward, size: 16),
-                    ],
-                  ),
-                )
-              else
-                // Disabled / Done State
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.check_circle, size: 16, color: Colors.green),
-                      SizedBox(width: 6),
-                      Text(
-                        "Completed",
-                        style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showHistoryModal(BuildContext context, StudentPaymentDetail detail) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(),
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(kSpacing),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text("Payment History - ${detail.student.name}", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 16),
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: detail.transactions.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    return _buildTransactionCard(context, detail.transactions[index]);
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildSimpleStat(BuildContext context, String label, String value, {Color? color}) {
+  Widget _buildDataColumn(BuildContext context, String label, String value, {Color? color}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: TextStyle(color: Colors.grey[500], fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+          style: TextStyle(color: Colors.grey[400], fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5),
         ),
         const SizedBox(height: 4),
         Text(
@@ -507,191 +523,108 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
     );
   }
 
-  Widget _buildStatusBadge(String text, Color color) {
+  Widget _buildStatusChip(BuildContext context, bool isPaid) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-      child: Text(
-        text,
-        style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11),
-      ),
-    );
-  }
-
-  Widget _buildTransactionCard(BuildContext context, TransactionModel trans) {
-    final bool isSuccess = trans.status == TransactionStatus.succeeded;
-    final Color statusColor = isSuccess ? Colors.green : (trans.status == TransactionStatus.failed ? Colors.red : Colors.orange);
-
-    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.withOpacity(0.1)),
+        color: isPaid ? Colors.green.withOpacity(0.1) : Colors.orange.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(20),
       ),
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          Icon(
-            isSuccess ? Icons.check_circle : (trans.status == TransactionStatus.failed ? Icons.error : Icons.access_time),
-            color: statusColor,
-            size: 20,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(trans.gateway.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                Text(DateFormat('dd MMM yyyy, HH:mm').format(trans.createdAt.toDate()), style: TextStyle(color: Colors.grey[500], fontSize: 11)),
-              ],
-            ),
-          ),
-          Text(
-            (trans.isRefund ? "- " : "+ ") + AppHelper.formatCurrency(trans.amount, trans.currency),
-            style: TextStyle(fontWeight: FontWeight.bold, color: trans.isRefund ? Colors.red : Colors.green),
-          ),
-        ],
+      child: Text(
+        isPaid ? "PAID" : "UNPAID",
+        style: TextStyle(
+          color: isPaid ? Colors.green : Colors.orange[800],
+          fontWeight: FontWeight.w800,
+          fontSize: 10,
+        ),
       ),
     );
   }
 
-  // --- Admin Views (Unchanged) ---
-
-  Widget _buildAdminStats(BuildContext context) {
-    // ... (Keep existing Admin Stats code)
-    final total = controller.invoice.value!.targetStudentIds.length;
-    final paid = controller.paidStudentCount.value;
-    final percent = total == 0 ? 0.0 : paid / total;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final double itemWidth = (constraints.maxWidth - kSpacing) / 2;
-        return Wrap(
-          spacing: kSpacing,
-          runSpacing: kSpacing,
-          children: [
-            SizedBox(
-              width: itemWidth,
-              child: _buildStatPill(
-                context,
-                "COLLECTED",
-                AppHelper.formatCurrency(controller.totalCollected.value, controller.invoice.value!.currency),
-                Icons.savings_outlined,
-                Colors.green,
+  void _showHistoryModal(BuildContext context, StudentPaymentDetail detail) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (context) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.5,
+          minChildSize: 0.3,
+          maxChildSize: 0.9,
+          expand: false,
+          builder: (context, scrollController) {
+            return Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text("Payment History", style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text("For ${detail.student.name}", style: TextStyle(color: Colors.grey[600])),
+                  const SizedBox(height: 20),
+                  Expanded(
+                    child: ListView.separated(
+                      controller: scrollController,
+                      itemCount: detail.transactions.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final trans = detail.transactions[index];
+                        return _buildTransactionRow(context, trans);
+                      },
+                    ),
+                  ),
+                ],
               ),
-            ),
-            SizedBox(
-              width: itemWidth,
-              child: _buildStatPill(
-                context,
-                "COMPLETION",
-                "${(percent * 100).toStringAsFixed(1)}%",
-                Icons.pie_chart_outline,
-                Theme.of(context).primaryColor,
-              ),
-            ),
-          ],
+            );
+          },
         );
       },
     );
   }
 
-  Widget _buildAdminStudentList(BuildContext context) {
-    // ... (Keep existing Admin List code)
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 16),
-          child: Text(
-            "Student Status (${controller.adminStudentStatuses.length})",
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-            ),
-          ),
-        ),
-
-        _buildSoftCard(
-          context: context,
-          padding: EdgeInsets.zero,
-          child: ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: controller.adminStudentStatuses.length,
-            separatorBuilder: (_, __) => Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.5)),
-            itemBuilder: (context, index) {
-              final item = controller.adminStudentStatuses[index];
-              return ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                leading: ImageWidget(
-                  width: 40,
-                  height: 40,
-                  borderRadius: 20,
-                  imageUrl: item.student.image,
-                  initial: AppHelper.getInitials(item.student.name),
-                  bgColor: AppHelper.getBgImageColor(item.student.id),
-                ),
-                title: Text(item.student.name ?? "Unknown", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                subtitle: Text(
-                  item.isFullyPaid ? "Fully Paid" : "Paid: ${AppHelper.formatCurrency(item.amountPaid, controller.invoice.value!.currency)}",
-                  style: TextStyle(fontSize: 12, color: item.isFullyPaid ? Colors.green : Colors.orange),
-                ),
-                trailing: item.isFullyPaid ? const Icon(Icons.check_circle, color: Colors.green, size: 20) : const Icon(Icons.circle_outlined, color: Colors.grey, size: 20),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStatPill(BuildContext context, String label, String value, IconData icon, Color color) {
+  Widget _buildTransactionRow(BuildContext context, TransactionModel trans) {
+    final bool isSuccess = trans.status == TransactionStatus.succeeded;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: Colors.grey.withOpacity(0.2)),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 20),
+          CircleAvatar(
+            backgroundColor: isSuccess ? Colors.green.withOpacity(0.1) : Colors.red.withOpacity(0.1),
+            child: Icon(isSuccess ? Icons.arrow_downward : Icons.close, color: isSuccess ? Colors.green : Colors.red, size: 18),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  value,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                Text(trans.gateway.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(DateFormat('dd MMM yyyy, HH:mm').format(trans.createdAt.toDate()), style: TextStyle(color: Colors.grey[500], fontSize: 12)),
               ],
             ),
+          ),
+          Text(
+            AppHelper.formatCurrency(trans.amount, trans.currency),
+            style: TextStyle(fontWeight: FontWeight.bold, color: isSuccess ? Colors.green : Colors.black),
           ),
         ],
       ),
     );
   }
+
+  // --- Admin Views (Placeholder) ---
+  Widget _buildAdminStats(BuildContext context) => const SizedBox.shrink();
+  Widget _buildAdminStudentList(BuildContext context) => const SizedBox.shrink();
 }

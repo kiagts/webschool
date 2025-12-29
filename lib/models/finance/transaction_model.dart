@@ -89,6 +89,7 @@ class TransactionModel {
   // --- To Firestore ---
   Map<String, dynamic> toFirestore() {
     return {
+      'id': id,
       'school_id': schoolId,
       'invoice_payment_id': invoicePaymentId,
       'invoice_id': invoiceId,

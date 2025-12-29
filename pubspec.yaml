@@ -112,16 +112,15 @@ dependencies:
   universal_html: ^2.3.0
   flutter_paypal_payment: ^1.0.8
   flutter_stripe: ^12.1.1
+  flutter_stripe_web: ^7.1.1
   material_symbols_icons: ^4.2892.0
   flutter_date_range_picker: ^0.2.1
-#  syncfusion_flutter_gauges: ^31.2.18
-#  syncfusion_flutter_charts: ^31.2.18
   fl_chart: ^1.1.1
   bubble_chart: ^0.5.0
   table_calendar: ^3.2.0
   flashy_tab_bar2: ^0.0.10
   syncfusion_flutter_pdfviewer: ^32.1.19
-  #flutter_stripe_web: ^7.1.1
+  
   
 dependency_overrides:
   intl: ^0.20.2  # Forces intl to 0.20.2, overriding all other constraints

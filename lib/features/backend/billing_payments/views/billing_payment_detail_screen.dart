@@ -31,6 +31,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
   @override
   void initState() {
     super.initState();
+    // Initialize with Tag for uniqueness
     controller = Get.put(
       BillingPaymentDetailController(
         invoiceId: widget.invoiceId,
@@ -64,7 +65,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
       body: CustomScrollView(
         controller: _scrollController,
         slivers: [
-          // --- 1. Elegant App Bar ---
+          // --- 1. App Bar ---
           SliverAppBar(
             pinned: true,
             centerTitle: true,
@@ -97,7 +98,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
             ),
           ),
 
-          // --- 2. Main Content ---
+          // --- 2. Main Body ---
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.symmetric(
@@ -128,7 +129,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                     _buildTimelineSection(context),
                     const SizedBox(height: kSpacing * 2),
 
-                    // C. SUPER USER FRIENDLY ALERT (Now for BOTH Parents & Students)
+                    // C. User Action Alert (Friendly Message)
                     if (isStudentOrParent) ...[
                       _buildUserActionAlert(context, role),
                       const SizedBox(height: kSpacing * 2),
@@ -146,6 +147,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                         ListView.separated(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
+                          padding: EdgeInsets.zero,
                           itemCount: controller.studentPaymentDetails.length,
                           separatorBuilder: (_, __) => const SizedBox(height: kSpacing * 2),
                           itemBuilder: (context, index) {
@@ -166,7 +168,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
     );
   }
 
-  // --- REFACTORED: User Friendly Alert (Handles both Student & Parent) ---
+  // --- WIDGETS ---
 
   Widget _buildUserActionAlert(BuildContext context, String? role) {
     final count = controller.unpaidChildCount;
@@ -213,13 +215,12 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
     }
 
     // 2. Action Required State
-    // Text logic: "You have pending payments" vs "You have pending payments for X children"
     String message = isParent ? "You have pending payments for " : "You have a pending payment.";
 
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF4E5), // Soft Amber/Orange
+        color: const Color(0xFFFFF4E5), // Soft Amber
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.orange.withOpacity(0.2)),
         boxShadow: [
@@ -270,9 +271,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
     );
   }
 
-  // --- Student Bill Card (Unchanged) ---
   Widget _buildStudentBillCard(BuildContext context, StudentPaymentDetail detail) {
-    // ... (Keep existing code from previous step)
     final total = controller.invoice.value!.amount;
     final paid = detail.payment?.amountCollected ?? 0.0;
     final remaining = total - paid;
@@ -293,6 +292,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
       ),
       child: Column(
         children: [
+          // A. Card Header
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
             child: Row(
@@ -336,6 +336,8 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
           const SizedBox(height: 16),
           Divider(color: Colors.grey.withOpacity(0.1), height: 1),
           const SizedBox(height: 16),
+
+          // B. Financials
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
@@ -350,11 +352,14 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
             ),
           ),
           const SizedBox(height: 20),
+
+          // C. Footer (Pay Button)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
+                // History Link
                 if (detail.transactions.isNotEmpty)
                   InkWell(
                     onTap: () => _showHistoryModal(context, detail),
@@ -366,7 +371,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                           Icon(Icons.history, size: 18, color: Colors.grey[600]),
                           const SizedBox(width: 6),
                           Text(
-                            "View History (${detail.transactions.length})",
+                            "History (${detail.transactions.length})",
                             style: TextStyle(color: Colors.grey[700], fontWeight: FontWeight.w600, fontSize: 13),
                           ),
                         ],
@@ -375,9 +380,12 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                   )
                 else
                   const SizedBox(),
+
+                // PAY BUTTON
                 if (!isPaid)
                   ElevatedButton(
-                    onPressed: () => controller.initiatePayment(detail),
+                    // Pass CONTEXT here for Navigation
+                    onPressed: () => controller.initiatePayment(context, detail),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).primaryColor,
                       foregroundColor: Colors.white,
@@ -390,7 +398,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                       children: [
                         Text("Pay Now", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                         SizedBox(width: 8),
-                        Icon(Icons.credit_card, size: 18),
+                        Icon(Icons.arrow_forward_rounded, size: 18),
                       ],
                     ),
                   )
@@ -421,7 +429,8 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
     );
   }
 
-  // --- Supporting Widgets ---
+  // --- Supporting UI ---
+
   Widget _buildHeaderSection(BuildContext context) {
     final invoice = controller.invoice.value!;
     return Column(
@@ -575,6 +584,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                     child: ListView.separated(
                       controller: scrollController,
                       itemCount: detail.transactions.length,
+                      padding: EdgeInsets.zero,
                       separatorBuilder: (_, __) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
                         final trans = detail.transactions[index];
@@ -624,7 +634,265 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
     );
   }
 
-  // --- Admin Views (Placeholder) ---
-  Widget _buildAdminStats(BuildContext context) => const SizedBox.shrink();
-  Widget _buildAdminStudentList(BuildContext context) => const SizedBox.shrink();
+  // --- Admin Views (Placeholder - kept for structure) ---
+  Widget _buildAdminStats(BuildContext context) {
+    final invoice = controller.invoice.value!;
+    final totalStudents = invoice.targetStudentIds.length;
+    final paidCount = controller.paidStudentCount.value;
+    final collected = controller.totalCollected.value;
+    final currency = invoice.currency;
+
+    // Calculate potential total
+    final totalPotential = totalStudents * invoice.amount;
+    final progress = totalStudents == 0 ? 0.0 : (paidCount / totalStudents);
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            // 1. Total Collected Card
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.green.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.green.withOpacity(0.2)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.payments_outlined, size: 18, color: Colors.green[700]),
+                        const SizedBox(width: 8),
+                        Text(
+                          "COLLECTED",
+                          style: TextStyle(
+                            color: Colors.green[800],
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      AppHelper.formatCurrency(collected, currency),
+                      style: TextStyle(
+                        color: Colors.green[900],
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      "of ${AppHelper.formatCurrency(totalPotential, currency)}",
+                      style: TextStyle(color: Colors.green[700], fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: kSpacing),
+
+            // 2. Participation/Count Card
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.blue.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.blue.withOpacity(0.2)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.people_alt_outlined, size: 18, color: Colors.blue[700]),
+                        const SizedBox(width: 8),
+                        Text(
+                          "PAID COUNT",
+                          style: TextStyle(
+                            color: Colors.blue[800],
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      "$paidCount / $totalStudents",
+                      style: TextStyle(
+                        color: Colors.blue[900],
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    // Mini Progress Bar
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 6,
+                        backgroundColor: Colors.white,
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.blue[400]!),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAdminStudentList(BuildContext context) {
+    final invoice = controller.invoice.value!;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.grey.withOpacity(0.1)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  "Student Payments",
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    "${controller.adminStudentStatuses.length} Students",
+                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: Colors.grey.withOpacity(0.1)),
+
+          // List
+          if (controller.adminStudentStatuses.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(32.0),
+              child: Center(child: Text("No students found for this invoice.")),
+            )
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              itemCount: controller.adminStudentStatuses.length,
+              separatorBuilder: (_, __) => Divider(height: 1, color: Colors.grey.withOpacity(0.05)),
+              itemBuilder: (context, index) {
+                final status = controller.adminStudentStatuses[index];
+                final remaining = invoice.amount - status.amountPaid;
+
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  child: Row(
+                    children: [
+                      // Avatar
+                      ImageWidget(
+                        width: 40,
+                        height: 40,
+                        borderRadius: 20,
+                        imageUrl: status.student.image,
+                        initial: AppHelper.getInitials(status.student.name),
+                        bgColor: AppHelper.getBgImageColor(status.student.id),
+                      ),
+                      const SizedBox(width: 16),
+
+                      // Name & ID
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              status.student.name ?? "Unknown",
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              status.student.regId ?? "No ID",
+                              style: TextStyle(color: Colors.grey[500], fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Status & Amount
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (status.isFullyPaid)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.green.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                "PAID",
+                                style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 10),
+                              ),
+                            )
+                          else
+                            Text(
+                              "-${AppHelper.formatCurrency(remaining, invoice.currency)}",
+                              style: const TextStyle(
+                                color: Colors.red,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+
+                          const SizedBox(height: 4),
+                          Text(
+                            "${AppHelper.formatCurrency(status.amountPaid, invoice.currency)} paid",
+                            style: TextStyle(color: Colors.grey[400], fontSize: 10),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
 }

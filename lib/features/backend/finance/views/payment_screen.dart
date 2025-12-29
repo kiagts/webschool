@@ -179,16 +179,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                 );
                                 break;
                               case 'stripe':
-                                AppRoutes.pushGlobalScreen(
-                                  child: StripePaymentScreen(paymentCtrl: controller),
-                                  type: TransitionType.slideFromRight,
-                                );
+                                // AppRoutes.pushGlobalScreen(
+                                //   child: StripePaymentScreen(paymentCtrl: controller),
+                                //   type: TransitionType.slideFromRight,
+                                // );
                                 break;
                               case 'xendit':
-                                AppRoutes.pushGlobalScreen(
-                                  child: XenditPaymentScreen(paymentCtrl: controller),
-                                  type: TransitionType.slideFromRight,
-                                );
+                                // AppRoutes.pushGlobalScreen(
+                                //   child: XenditPaymentScreen(paymentCtrl: controller),
+                                //   type: TransitionType.slideFromRight,
+                                // );
                                 break;
                               // case 'bank_transfer':
                               //   AppRoutes.pushGlobalScreen(

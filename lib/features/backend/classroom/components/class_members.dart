@@ -232,6 +232,7 @@ class ClassMemberController extends GetxController {
     // Fetch students
     Query studentQuery = dbRefs.studentAdmissionRef;
     studentQuery = studentQuery.where('running_year', isEqualTo: setting.schoolSetting.value?.runningYear ?? fiEqualSafety);
+    studentQuery = studentQuery.where('admission_status', isEqualTo: 'active');
     studentQuery = studentQuery.where('classroom_id', isEqualTo: classroom.id);
 
     QuerySnapshot studentSnapshot = await studentQuery.get();

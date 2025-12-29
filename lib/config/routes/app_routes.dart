@@ -12,7 +12,6 @@ import 'package:skulhub/features/backend/event/views/event_screen.dart';
 import 'package:skulhub/features/backend/finance/views/finance_management_screen.dart';
 import 'package:skulhub/features/backend/finance/views/payment_screen.dart';
 import 'package:skulhub/features/backend/finance/views/stripe_payment_success_screen.dart';
-import 'package:skulhub/features/backend/finance/views/xendit_payment_success_screen.dart';
 import 'package:skulhub/features/backend/forum/views/forum_detail_screen.dart';
 import 'package:skulhub/features/backend/forum/views/forum_screen.dart';
 import 'package:skulhub/features/backend/forum/views/my_post_screen.dart';
@@ -398,16 +397,6 @@ class AppRoutes {
         pageBuilder: (context, state) => buildPageWithTransition(
           GlobalWrapper(
             child: StripePaymentSuccessScreen(queryParam: state.uri.queryParameters),
-          ),
-          state,
-          type: TransitionType.fade,
-        ),
-      ),
-      GoRoute(
-        path: '/payment-success/xendit',
-        pageBuilder: (context, state) => buildPageWithTransition(
-          GlobalWrapper(
-            child: XenditPaymentSuccessScreen(queryParam: state.uri.queryParameters),
           ),
           state,
           type: TransitionType.fade,

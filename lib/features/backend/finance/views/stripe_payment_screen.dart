@@ -1,107 +1,157 @@
-// screens/stripe_payment_screen.dart
-import 'package:skulhub/reference/cloud_function_reference.dart';
-import 'package:universal_web/js_interop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
-//import 'package:flutter_stripe_web/flutter_stripe_web.dart';
+import 'package:flutter_stripe_web/flutter_stripe_web.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/models/finance/payment_gateway_setting_model.dart';
+import 'package:skulhub/models/user/user_model.dart';
+import 'package:skulhub/reference/cloud_function_reference.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_card_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:universal_web/web.dart' as web;
-import '../controllers/payment_controller.dart';
-import 'package:skulhub/reference/firebase_reference.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 
 class StripePaymentScreen extends StatefulWidget {
-  final PaymentController paymentCtrl;
-  const StripePaymentScreen({super.key, required this.paymentCtrl});
+  final InstitutionInvoiceModel invoice;
+  final UserModel student;
+  final double amount;
+  final String transactionRef;
+  final String invoicePaymentId;
+
+  const StripePaymentScreen({
+    super.key,
+    required this.invoice,
+    required this.student,
+    required this.amount,
+    required this.transactionRef,
+    required this.invoicePaymentId,
+  });
 
   @override
   State<StripePaymentScreen> createState() => _StripePaymentScreenState();
 }
 
 class _StripePaymentScreenState extends State<StripePaymentScreen> {
-  late final PaymentController controller;
   final dbRefs = Get.find<FirestoreReferences>();
 
-  final paymentIntentClientSecret = RxString('');
-  final customerId = RxString('');
-  final ephemeralKeySecret = RxString('');
+  final _clientSecret = RxString('');
+  final _customerId = RxString('');
+  final _ephemeralKey = RxString('');
+
   bool _isProcessing = false;
+  String? _errorMessage;
+
+  // Rate for IDR to USD conversion (approximate)
+  static const double _idrToUsdRate = 1 / 16250;
 
   @override
   void initState() {
     super.initState();
-    controller = widget.paymentCtrl;
-    _initStripe();
+    _initStripeSequence();
 
     if (kIsWeb) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _checkForStripeRedirectAndNavigate();
+        _checkForStripeRedirect();
       });
     }
   }
 
-  Future<void> _initStripe() async {
-    final doc = await dbRefs.settingRef.collection('settings').doc('payment_gateways').get();
-    if (!doc.exists) return;
+  // --- 1. SETUP & CURRENCY LOGIC ---
 
-    final gateway = PaymentGatewaySettingsModel.fromFirestore(doc);
-    if ((gateway.stripePublishableKey ?? '').isEmpty) return;
+  double _getAmountInUsd() {
+    // 1. Check Currency
+    if (widget.invoice.currency.toUpperCase() == 'IDR') {
+      // 2. Convert IDR to USD
+      double converted = widget.amount * _idrToUsdRate;
+      // Stripe minimum is usually $0.50
+      return converted < 0.50 ? 0.50 : converted;
+    }
+    return widget.amount;
+  }
 
-    Stripe.publishableKey = gateway.stripePublishableKey;
-    await Stripe.instance.applySettings();
-    await _createPaymentIntent();
+  Future<void> _initStripeSequence() async {
+    try {
+      final doc = await dbRefs.settingRef.collection('settings').doc('payment_gateways').get();
+      if (!doc.exists) throw "Payment settings not found";
+
+      final gateway = PaymentGatewaySettingsModel.fromFirestore(doc);
+      if ((gateway.stripePublishableKey ?? '').isEmpty) throw "Stripe is disabled";
+
+      Stripe.publishableKey = gateway.stripePublishableKey!;
+      await Stripe.instance.applySettings();
+
+      await _createPaymentIntent();
+    } catch (e) {
+      _showError(e.toString());
+    }
   }
 
   Future<void> _createPaymentIntent() async {
-    if (_isProcessing) return;
-    setState(() => _isProcessing = true);
+    final finalAmount = _getAmountInUsd();
 
     try {
       final result = await stripePaymentIntentRequest.call({
-        'amount': (controller.amount.value * 100).toInt(),
-        'email': 'student@example.com',
-        'schoolId': dbRefs.schoolId.value,
+        'schoolId': widget.invoice.schoolId,
+        'userId': widget.student.id,
+        'email': widget.student.email ?? 'no-email@example.com',
+        'order_id': widget.transactionRef,
+        'invoicePaymentId': widget.invoicePaymentId,
+        'invoiceId': widget.invoice.id,
+
+        // Passing both currencies to fix partial payment issue
+        'amount': finalAmount,
+        'original_amount': widget.amount,
+        'original_currency': widget.invoice.currency,
+
+        'description': "Bill: ${widget.invoice.title}",
       });
 
-      if (!result.data['success']) throw Exception(result.data['error']);
+      final data = result.data as Map<String, dynamic>;
+      if (data['success'] != true) throw data['error'] ?? "Failed to init Stripe";
 
-      paymentIntentClientSecret.value = result.data['paymentIntent'];
-      ephemeralKeySecret.value = result.data['ephemeralKey'];
-      customerId.value = result.data['customer'];
+      _clientSecret.value = data['paymentIntent'];
+      _ephemeralKey.value = data['ephemeralKey'];
+      _customerId.value = data['customer'];
     } catch (e) {
       _showError(e.toString());
-    } finally {
-      setState(() => _isProcessing = false);
     }
   }
 
-  // WEB: Pay
+  // --- 2. WEB PAYMENT ---
+
   Future<void> _payWeb() async {
     if (_isProcessing) return;
     setState(() => _isProcessing = true);
 
     try {
-      // await WebStripe.instance.confirmPaymentElement(
-      //   ConfirmPaymentElementOptions(
-      //     confirmParams: ConfirmPaymentParams(
-      //       return_url: _getSuccessPageUrlWithParams(), // ← includes all params
-      //     ),
-      //   ),
-      // );
+      // Confirm Payment
+      await WebStripe.instance.confirmPaymentElement(
+        ConfirmPaymentElementOptions(
+          confirmParams: ConfirmPaymentParams(
+            return_url: _getSuccessPageUrlWithParams(),
+          ),
+          redirect: PaymentConfirmationRedirect.ifRequired,
+        ),
+      );
+
+      await _finalizeAndNavigate();
+    } on StripeException catch (e) {
+      _showError(e.error.localizedMessage ?? 'Payment Failed');
+      setState(() => _isProcessing = false);
     } catch (e) {
       _showError(e.toString());
-    } finally {
       setState(() => _isProcessing = false);
     }
   }
 
-  // MOBILE: Pay
+  // --- 3. MOBILE PAYMENT ---
+
   Future<void> _payMobile() async {
     if (_isProcessing) return;
     setState(() => _isProcessing = true);
@@ -109,84 +159,84 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
     try {
       await Stripe.instance.initPaymentSheet(
         paymentSheetParameters: SetupPaymentSheetParameters(
-          paymentIntentClientSecret: paymentIntentClientSecret.value,
-          customerId: customerId.value,
-          customerEphemeralKeySecret: ephemeralKeySecret.value,
-          merchantDisplayName: 'SkulHub',
-          returnURL: _getSuccessPageUrlWithParams(),
+          paymentIntentClientSecret: _clientSecret.value,
+          customerId: _customerId.value,
+          customerEphemeralKeySecret: _ephemeralKey.value,
+          merchantDisplayName: 'SkulHub School',
+          style: ThemeMode.light,
         ),
       );
 
       await Stripe.instance.presentPaymentSheet();
-
-      // Go with query params
-      //_goToSuccessScreen();
+      await _finalizeAndNavigate();
     } on StripeException catch (e) {
       if (e.error.code != FailureCode.Canceled) {
-        _showError(e.error.localizedMessage ?? 'Pembayaran gagal');
+        _showError(e.error.localizedMessage ?? 'Payment Failed');
       }
     } catch (e) {
       _showError(e.toString());
     } finally {
-      setState(() => _isProcessing = false);
+      if (mounted) setState(() => _isProcessing = false);
     }
   }
 
-  // Navigate with query parameters
-  void _goToSuccessScreen({String? paymentIntentId}) {
-    if (!mounted) return;
+  // --- 4. VERIFICATION & NAVIGATION ---
 
+  Future<void> _finalizeAndNavigate() async {
+    try {
+      final result = await verifyAndFinalizeStripePayment.call({
+        'paymentIntentId': _clientSecret.value.split('_secret')[0],
+        'schoolId': widget.invoice.schoolId,
+        'order_id': widget.transactionRef,
+      });
+
+      final data = result.data as Map<String, dynamic>;
+
+      if (data['success'] == true) {
+        _goToSuccessScreen();
+      } else {
+        throw data['error'] ?? "Payment verification failed";
+      }
+    } catch (e) {
+      _showError("Verification Error: $e");
+    }
+  }
+
+  void _goToSuccessScreen() {
     final params = {
-      'clientSecret': paymentIntentClientSecret.value,
-      'paymentIntentId': paymentIntentId ?? '',
-      'invoiceId': controller.invoiceId.value ?? '',
-      'amount': controller.amount.value.toString(),
-      'currency': controller.currency.value,
-      'description': controller.description.value, // Add Uri.encodeComponent() if description has spaces/special chars
+      'clientSecret': _clientSecret.value,
+      'amount': widget.amount.toString(),
+      'currency': widget.invoice.currency,
+      'description': widget.invoice.title,
     };
-
-    // Build full URI with query parameters
-    final uri = Uri(
-      path: '/payment-success/stripe',
-      queryParameters: params,
-    );
-
-    // Navigate with the full URI string
+    final uri = Uri(path: '/payment-success/stripe', queryParameters: params);
     context.go(uri.toString());
   }
 
-  // For web redirect: return_url with all needed params
   String _getSuccessPageUrlWithParams() {
-    final base = Uri.parse(web.window.location.origin);
+    final origin = web.window.location.origin;
     final uri = Uri(
       path: '/payment-success/stripe',
       queryParameters: {
-        'clientSecret': paymentIntentClientSecret.value,
-        // 'paymentIntentId': paymentIntentClientSecret.value, // Filled by Stripe
-        // 'invoiceId': controller.invoiceId.value ?? '',
-        'amount': controller.amount.value.toString(),
-        'currency': controller.currency.value,
-        'description': Uri.encodeComponent(controller.description.value),
+        'clientSecret': _clientSecret.value,
+        'amount': widget.amount.toString(),
+        'currency': widget.invoice.currency,
+        'description': Uri.encodeComponent(widget.invoice.title),
       },
     );
-    return base.resolveUri(uri).toString(); // Full absolute URL for Stripe
+    return "$origin${uri.toString()}";
   }
 
-  // Check if redirected back from Stripe (web only)
-  void _checkForStripeRedirectAndNavigate() {
+  void _checkForStripeRedirect() {
     if (!kIsWeb) return;
-
     final uri = Uri.parse(web.window.location.href);
-    final clientSecret = uri.queryParameters['clientSecret'];
-    final pi = uri.queryParameters['payment_intent'];
+    final redirectStatus = uri.queryParameters['redirect_status'];
 
-    if (clientSecret != null && pi != null) {
-      // Clean URL (optional but recommended)
-      web.window.history.replaceState(null.jsify(), '', '/payment-success/stripe');
-
-      // Already on /payment-success → let success screen handle it
-      // Or force refresh state
-      if (mounted) setState(() {});
+    if (redirectStatus == 'succeeded') {
+      if (uri.queryParameters.containsKey('payment_intent_client_secret')) {
+        _clientSecret.value = uri.queryParameters['payment_intent_client_secret']!;
+      }
+      _finalizeAndNavigate();
     }
   }
 
@@ -195,28 +245,30 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(msg), backgroundColor: Colors.red),
     );
+    setState(() => _errorMessage = msg);
   }
+
+  // --- UI ---
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Stripe Payment',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('Stripe Payment'), centerTitle: true),
       body: Obx(() {
-        if (paymentIntentClientSecret.value.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
+        if (_clientSecret.value.isEmpty) {
+          if (_errorMessage != null) {
+            return Center(
+              child: Text(_errorMessage!, style: const TextStyle(color: Colors.red)),
+            );
+          }
+          return const Center(child: LoadingAnimationWidget());
         }
 
+        final convertedAmt = _getAmountInUsd();
+        final isConverting = widget.invoice.currency.toUpperCase() != 'USD';
+
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing, vertical: kSpacing),
           children: [
             CustomCardWidget(
               child: Padding(
@@ -224,12 +276,24 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Detail Pembayaran', style: Theme.of(context).textTheme.titleMedium),
-                    const Divider(height: 32),
-                    _buildRow('Total', controller.formattedAmount, isBold: true),
+                    // TRANSLATED
+                    Text('Payment Details', style: Theme.of(context).textTheme.titleMedium),
+                    Divider(height: 32, color: Theme.of(context).dividerColor),
+
+                    _buildRow('Total', AppHelper.formatCurrency(widget.amount, widget.invoice.currency), isBold: true),
+
+                    if (isConverting)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4.0),
+                        child: Text(
+                          "Converted to approx \$${convertedAmt.toStringAsFixed(2)} USD for processing",
+                          style: const TextStyle(fontSize: 12, color: Colors.grey, fontStyle: FontStyle.italic),
+                        ),
+                      ),
+
                     const SizedBox(height: 8),
-                    _buildRow('Deskripsi', controller.description.value),
-                    if (controller.invoiceId.value != null) _buildRow('Invoice', controller.invoiceId.value!),
+                    // TRANSLATED
+                    _buildRow('Description', widget.invoice.title),
                   ],
                 ),
               ),
@@ -237,19 +301,27 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
             const SizedBox(height: kSpacing),
 
             if (kIsWeb)
-              // PaymentElement(
-              //   onCardChanged: (details) {},
-              //   clientSecret: paymentIntentClientSecret.value,
-              //   autofocus: true,
-              // ),
-              const SizedBox(height: kSpacing),
+              PaymentElement(
+                autofocus: true,
+                clientSecret: _clientSecret.value,
+                onCardChanged: (details) {},
+              ),
+
+            if (!kIsWeb)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Icon(Icons.credit_card, size: 80, color: Colors.blueGrey),
+              ),
+
+            const SizedBox(height: kSpacing),
 
             Align(
               alignment: Alignment.centerRight,
               child: DynamicButton(
                 onTap: _isProcessing ? null : (kIsWeb ? _payWeb : _payMobile),
                 builder: (_) => Text(
-                  _isProcessing ? 'Memproses...' : 'Bayar ${controller.formattedAmount}',
+                  // TRANSLATED
+                  _isProcessing ? 'Processing...' : 'Pay Now',
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
                 ),
               ),
@@ -266,8 +338,8 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label),
-          Text(value, style: TextStyle(fontWeight: isBold ? FontWeight.bold : null)),
+          Text(label, style: const TextStyle(color: Colors.grey)),
+          Text(value, style: TextStyle(fontWeight: isBold ? FontWeight.bold : FontWeight.normal)),
         ],
       ),
     );

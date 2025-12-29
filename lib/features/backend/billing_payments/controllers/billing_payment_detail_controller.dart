@@ -9,6 +9,9 @@ import 'package:skulhub/models/student/student_parent_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
+// Import the Checkout Screen
+import '../views/billing_payment_checkout_screen.dart';
+
 class BillingPaymentDetailController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final userController = Get.find<UserController>();
@@ -90,7 +93,7 @@ class BillingPaymentDetailController extends GetxController {
     if (targetIdsToFetch.isEmpty) return;
 
     // B. Fetch Details for each identified Student
-    // (Batched fetch for Users)
+    // (Batched fetch for Users - taking first 10 for safety)
     final userSnap = await dbRefs.userRef.where(FieldPath.documentId, whereIn: targetIdsToFetch.take(10).toList()).get();
 
     final students = userSnap.docs.map((d) => UserModel.fromFirestore(d)).toList();
@@ -124,15 +127,44 @@ class BillingPaymentDetailController extends GetxController {
     studentPaymentDetails.assignAll(tempDetails);
   }
 
-  void initiatePayment(StudentPaymentDetail detail) {
+  // --- Payment Initiation Logic ---
+
+  void initiatePayment(BuildContext context, StudentPaymentDetail detail) {
     if (invoice.value == null) return;
-    // Pass specific student/payment context to gateway
-    // context.push('${AppUrl.paymentGateway}', extra: {'invoice': invoice.value, 'paymentId': detail.payment?.id, 'studentId': detail.student.id});
-    debugPrint("Pay for ${detail.student.name}");
+
+    // 1. Calculate remaining amount
+    final total = invoice.value!.amount;
+    final paid = detail.payment?.amountCollected ?? 0.0;
+    final remaining = total - paid;
+
+    if (remaining <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("This bill is already fully paid.")),
+      );
+      return;
+    }
+
+    // 2. Navigate to Checkout
+    // We use Navigator.push here because we need to pass complex objects (Invoice, Student)
+    // This works perfectly inside a GoRouter app as a sub-route/modal.
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (context) => BillingPaymentCheckoutScreen(
+              invoice: invoice.value!,
+              student: detail.student,
+              amountToPay: remaining,
+            ),
+          ),
+        )
+        .then((_) {
+          // 3. Refresh data when they return (in case payment succeeded)
+          _fetchInvoiceAndDetails();
+        });
   }
 
   // ---------------- ADMIN LOGIC ----------------
-  // (Remains mostly the same, fetching ALL students)
+
   Future<void> _fetchAdminData() async {
     final inv = invoice.value!;
     if (inv.targetStudentIds.isEmpty) return;
@@ -179,22 +211,20 @@ class BillingPaymentDetailController extends GetxController {
     adminStudentStatuses.assignAll(statusList);
   }
 
-  // How many children in the list haven't fully paid yet?
+  // --- Helpers ---
+
+  // 1. Alert Helpers
   int get unpaidChildCount {
     if (invoice.value == null) return 0;
     final totalAmount = invoice.value!.amount;
-
     return studentPaymentDetails.where((detail) {
       final paid = detail.payment?.amountCollected ?? 0.0;
-      // Consider unpaid if collected is less than total (minus small buffer)
       return paid < (totalAmount - 1);
     }).length;
   }
 
-  // Is every single child fully paid?
   bool get isAllChildrenPaid => studentPaymentDetails.isNotEmpty && unpaidChildCount == 0;
 
-  // Total remaining money across all children (useful for parents to see total debt)
   double get totalFamilyRemaining {
     if (invoice.value == null) return 0.0;
     double sum = 0.0;
@@ -206,6 +236,7 @@ class BillingPaymentDetailController extends GetxController {
     return sum;
   }
 
+  // 2. Chunking Helper
   List<List<T>> _chunkList<T>(List<T> list, int chunkSize) {
     List<List<T>> chunks = [];
     for (var i = 0; i < list.length; i += chunkSize) {

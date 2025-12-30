@@ -353,15 +353,36 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
     final isAdmin = controller.userController.userData.value?.role == 'admin';
     final status = controller.getStatus(invoice);
 
-    // Financials
-    final paidAmount = controller.paymentsMap[invoice.id] ?? 0.0;
-    final remaining = invoice.amount - paidAmount;
+    // --- 1. Calculate Multiplier (How many of my children are involved?) ---
+    int multiplier = 0;
 
-    // Admin Stats
+    if (controller.selectedChild.value != null) {
+      // Viewing Single Child: Charge applies once if they are targeted
+      if (invoice.targetStudentIds.contains(controller.selectedChild.value!.id)) {
+        multiplier = 1;
+      }
+    } else {
+      // Viewing All Children: Charge applies for EACH child targeted
+      for (var child in controller.myChildren) {
+        if (invoice.targetStudentIds.contains(child.id)) {
+          multiplier++;
+        }
+      }
+    }
+
+    // Fallback default
+    if (multiplier == 0) multiplier = 1;
+
+    // --- 2. Calculate Financials ---
+    final unitPrice = invoice.amount; // The actual invoice price per student
+    final totalDue = unitPrice * multiplier;
+    final paidAmount = controller.paymentsMap[invoice.id] ?? 0.0;
+    final remaining = totalDue - paidAmount;
+
+    // --- 3. Admin Stats ---
     final percentage = controller.adminInvoicePercentages[invoice.id] ?? 0.0;
     final countText = controller.adminInvoiceCounts[invoice.id] ?? "0/0";
 
-    // Navigation logic
     void navigateToDetails() {
       context.push('${AppUrl.billing}/${invoice.id}');
     }
@@ -414,7 +435,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
               const SizedBox(height: 16),
               Divider(color: Theme.of(context).dividerColor, height: 24),
 
-              // Financials
+              // --- Financials Section ---
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -422,9 +443,24 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text("Total", style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.grey)),
+                      // NEW: Show Unit Price if multiple children are selected
+                      if (multiplier > 1) ...[
+                        Text(
+                          "${AppHelper.formatCurrency(unitPrice, invoice.currency)} / student",
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).primaryColor.withOpacity(0.7),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                      ],
+
                       Text(
-                        AppHelper.formatCurrency(invoice.amount, invoice.currency),
+                        multiplier > 1 ? "Total ($multiplier students)" : "Total Amount",
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.grey),
+                      ),
+                      Text(
+                        AppHelper.formatCurrency(totalDue, invoice.currency),
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -433,14 +469,23 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
                       ),
                     ],
                   ),
+
+                  // Remaining Amount (If not fully paid)
                   if (!isAdmin && status != InvoiceStatus.paid)
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text("Remaining", style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.red[300])),
+                        Text(
+                          "Remaining",
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.red[300]),
+                        ),
                         Text(
                           AppHelper.formatCurrency(remaining, invoice.currency),
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.red),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.red,
+                          ),
                         ),
                       ],
                     ),
@@ -498,7 +543,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
                       SizedBox(
                         height: 32,
                         child: ElevatedButton(
-                          onPressed: navigateToDetails, // Link "Pay" button to navigation
+                          onPressed: navigateToDetails,
                           style: ElevatedButton.styleFrom(
                             elevation: 0,
                             backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),

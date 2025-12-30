@@ -229,7 +229,32 @@ class BillingPaymentController extends GetxController {
     if (userController.userData.value?.role == 'admin') return InvoiceStatus.partial;
 
     final paid = paymentsMap[invoice.id] ?? 0.0;
-    if (paid >= invoice.amount - 1) return InvoiceStatus.paid;
+
+    // CALCULATE MULTIPLIER:
+    // How many of the currently viewed children are assigned to this invoice?
+    int multiplier = 0;
+
+    if (selectedChild.value != null) {
+      // Viewing Single Child: Multiplier is 1 if they are in the target list
+      if (invoice.targetStudentIds.contains(selectedChild.value!.id)) {
+        multiplier = 1;
+      }
+    } else {
+      // Viewing All Children: Count how many of my children are in the target list
+      for (var child in myChildren) {
+        if (invoice.targetStudentIds.contains(child.id)) {
+          multiplier++;
+        }
+      }
+    }
+
+    // If no children are assigned (shouldn't happen in view), treat as 1 to avoid div/0 or 0 logic
+    if (multiplier == 0) multiplier = 1;
+
+    final totalDue = invoice.amount * multiplier;
+
+    // Use a small buffer (amount - 1) to handle potential floating point issues
+    if (paid >= totalDue - 1) return InvoiceStatus.paid;
     if (paid > 0) return InvoiceStatus.partial;
     return InvoiceStatus.unpaid;
   }

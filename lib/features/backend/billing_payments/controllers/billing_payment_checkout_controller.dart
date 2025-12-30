@@ -2,8 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
-import 'package:skulhub/features/backend/finance/views/stripe_payment_screen.dart';
-import 'package:skulhub/features/backend/finance/views/xendit_payment_screen.dart';
+import 'package:skulhub/features/backend/payment/midtrans/midtrans_payment_screen.dart';
+import 'package:skulhub/features/backend/payment/paypal/paypal_payment_screen.dart';
+import 'package:skulhub/features/backend/payment/stripe/stripe_payment_screen.dart';
+import 'package:skulhub/features/backend/payment/xendit/xendit_payment_screen.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/models/finance/invoice_payment_model.dart';
 import 'package:skulhub/models/finance/payment_gateway_setting_model.dart';
@@ -129,6 +131,15 @@ class BillingPaymentCheckoutController extends GetxController {
           invoicePaymentId: invoicePaymentId,
         );
         break;
+      case 'paypal':
+        nextScreen = PaypalPaymentScreen(
+          invoice: invoice,
+          student: student,
+          amount: amountToPay,
+          transactionRef: transactionRef,
+          invoicePaymentId: invoicePaymentId,
+        );
+        break;
 
       case 'bank_transfer':
         // nextScreen = ManualTransferScreen(
@@ -137,6 +148,16 @@ class BillingPaymentCheckoutController extends GetxController {
         //   transactionRef: transactionRef,
         //   bankAccounts: gatewaySettings.value!.bankAccounts,
         // );
+        break;
+
+      case 'midtrans':
+        nextScreen = MidtransPaymentScreen(
+          invoice: invoice,
+          student: student,
+          amount: amountToPay,
+          transactionRef: transactionRef,
+          invoicePaymentId: invoicePaymentId,
+        );
         break;
 
       /* case 'midtrans':

@@ -15,10 +15,21 @@ HttpsCallable deleteAllUthUser = FirebaseFunctions.instanceFor(region: region).h
 
 HttpsCallable setInstitutionInvoiceTargets = FirebaseFunctions.instanceFor(region: region).httpsCallable('setInstitutionInvoiceTargets');
 
+//STRIPE
 HttpsCallable stripePaymentIntentRequest = FirebaseFunctions.instanceFor(region: region).httpsCallable('stripePaymentIntentRequest');
 HttpsCallable verifyAndFinalizeStripePayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('verifyAndFinalizeStripePayment');
 
+//XENDIT
 HttpsCallable createXenditInvoice = FirebaseFunctions.instanceFor(region: region).httpsCallable('createXenditInvoice');
 
-HttpsCallable createPayPalPayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('createPayPalPayment');
-HttpsCallable paypalCaptureOrder = FirebaseFunctions.instanceFor(region: region).httpsCallable('paypalCaptureOrder');
+//MIDTRANS
+HttpsCallable midtransCreateTransactionRequest = FirebaseFunctions.instanceFor(region: region).httpsCallable('midtransCreateTransactionRequest');
+HttpsCallable verifyAndFinalizeMidtransPayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('verifyAndFinalizeMidtransPayment');
+
+//PAYPAL
+// 1. Create Order (Initiate Payment)
+HttpsCallable paypalCreateOrderRequest = FirebaseFunctions.instanceFor(region: region).httpsCallable('paypalCreateOrderRequest');
+// 2. Finalize/Capture Order (Verify Payment)
+HttpsCallable verifyAndFinalizePaypalPayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('verifyAndFinalizePaypalPayment');
+// 3. Check Status (Optional, for manual checks)
+HttpsCallable checkPaypalPaymentStatus = FirebaseFunctions.instanceFor(region: region).httpsCallable('checkPaypalPaymentStatus');

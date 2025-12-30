@@ -209,14 +209,14 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
       'currency': widget.invoice.currency,
       'description': widget.invoice.title,
     };
-    final uri = Uri(path: '/payment-success/stripe', queryParameters: params);
+    final uri = Uri(path: '/payment-status/stripe', queryParameters: params);
     context.go(uri.toString());
   }
 
   String _getSuccessPageUrlWithParams() {
     final origin = web.window.location.origin;
     final uri = Uri(
-      path: '/payment-success/stripe',
+      path: '/payment-status/stripe',
       queryParameters: {
         'clientSecret': _clientSecret.value,
         'amount': widget.amount.toString(),

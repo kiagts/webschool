@@ -10,9 +10,9 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/payment_controller.dart';
-import 'paypal_payment_screen.dart';
-import 'stripe_payment_screen.dart';
-import 'xendit_payment_screen.dart';
+import '../../payment/paypal/paypal_payment_screen.dart';
+import '../../payment/stripe/stripe_payment_screen.dart';
+import '../../payment/xendit/xendit_payment_screen.dart';
 
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen({super.key});
@@ -173,10 +173,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
                             // Full-screen dedicated page with shared controller
                             switch (gateway) {
                               case 'paypal':
-                                AppRoutes.pushGlobalScreen(
-                                  child: PaypalPaymentScreen(paymentCtrl: controller),
-                                  type: TransitionType.slideFromRight,
-                                );
+                                // AppRoutes.pushGlobalScreen(
+                                //   child: PaypalPaymentScreen(paymentCtrl: controller),
+                                //   type: TransitionType.slideFromRight,
+                                // );
                                 break;
                               case 'stripe':
                                 // AppRoutes.pushGlobalScreen(

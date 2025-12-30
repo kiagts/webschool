@@ -5,15 +5,15 @@ import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 
-class StripePaymentSuccessScreen extends StatefulWidget {
+class StripePaymentStatusScreen extends StatefulWidget {
   final Map<String, String> queryParam;
-  const StripePaymentSuccessScreen({super.key, required this.queryParam});
+  const StripePaymentStatusScreen({super.key, required this.queryParam});
 
   @override
-  State<StripePaymentSuccessScreen> createState() => _StripePaymentSuccessScreenState();
+  State<StripePaymentStatusScreen> createState() => _StripePaymentStatusScreenState();
 }
 
-class _StripePaymentSuccessScreenState extends State<StripePaymentSuccessScreen> with SingleTickerProviderStateMixin {
+class _StripePaymentStatusScreenState extends State<StripePaymentStatusScreen> with SingleTickerProviderStateMixin {
   late String _amountStr;
   late String _currency;
   late String _description;

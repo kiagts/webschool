@@ -11,8 +11,12 @@ import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/features/backend/event/views/event_screen.dart';
 import 'package:skulhub/features/backend/finance/views/finance_management_screen.dart';
 import 'package:skulhub/features/backend/finance/views/payment_screen.dart';
+import 'package:skulhub/features/backend/payment/midtrans/midtrans_cancel_screen.dart';
+import 'package:skulhub/features/backend/payment/midtrans/midtrans_payment_status_screen.dart';
 import 'package:skulhub/features/backend/payment/paypal/paypal_cancel_screen.dart';
 import 'package:skulhub/features/backend/payment/paypal/paypal_payment_status_screen.dart';
+import 'package:skulhub/features/backend/payment/paystack/paystack_cancel_screen.dart';
+import 'package:skulhub/features/backend/payment/paystack/paystack_payment_status_screen.dart';
 import 'package:skulhub/features/backend/payment/stripe/stripe_payment_status_screen.dart';
 import 'package:skulhub/features/backend/forum/views/forum_detail_screen.dart';
 import 'package:skulhub/features/backend/forum/views/forum_screen.dart';
@@ -415,7 +419,6 @@ class AppRoutes {
                 // PayPal adds 'token' (OrderId) and 'PayerID' automatically
                 token: params['token'],
                 payerId: params['PayerID'],
-                // We added these in Step 1
                 schoolId: params['schoolId'],
                 transactionRef: params['transactionRef'],
               ),
@@ -428,6 +431,39 @@ class AppRoutes {
       GoRoute(
         path: '/payment-cancel/paypal',
         builder: (context, state) => const PaypalCancelScreen(),
+      ),
+
+      // Midtrans Routes
+      GoRoute(
+        path: '/payment-status/midtrans',
+        builder: (context, state) {
+          // Midtrans sends these params: ?order_id=xxx&status_code=200&transaction_status=settlement
+          final params = state.uri.queryParameters;
+          return MidtransPaymentStatusScreen(
+            orderId: params['order_id'],
+            statusCode: params['status_code'],
+            transactionStatus: params['transaction_status'],
+          );
+        },
+      ),
+      GoRoute(
+        path: '/payment-cancel/midtrans',
+        builder: (context, state) => const MidtransCancelScreen(),
+      ),
+
+      GoRoute(
+        path: '/payment-status/paystack',
+        builder: (context, state) {
+          final params = state.uri.queryParameters;
+          return PaystackPaymentStatusScreen(
+            trxref: params['trxref'],
+            reference: params['reference'],
+          );
+        },
+      ),
+      GoRoute(
+        path: '/payment-cancel/paystack',
+        builder: (context, state) => const PaystackCancelScreen(), // Implement similar to others
       ),
     ],
   );

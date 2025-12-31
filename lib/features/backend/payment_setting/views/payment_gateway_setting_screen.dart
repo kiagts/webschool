@@ -44,7 +44,7 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
   Widget _buildBody() {
     return Obx(
       () => controller.isLoading.value
-          ? const LoadingAnimationWidget()
+          ? SizedBox(height: 200, child: const LoadingAnimationWidget())
           : SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
               child: Column(
@@ -83,7 +83,7 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
                   // Xendit Section
                   _GatewayCard(
                     title: 'Xendit',
-                    icon: Remix.exchange_dollar_fill, // Generic financial icon
+                    icon: Remix.exchange_dollar_fill,
                     iconColor: Colors.black87,
                     isEnabled: controller.xenditEnabled,
                     isTestMode: controller.xenditTestMode,
@@ -93,20 +93,20 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
                     ],
                   ),
 
-                  // Paystack Section (New)
+                  // Paystack Section (Updated)
                   _GatewayCard(
                     title: 'Paystack',
                     icon: Remix.secure_payment_fill,
                     iconColor: Colors.teal,
                     isEnabled: controller.paystackEnabled,
-                    isTestMode: null, // Paystack keys determine mode usually
+                    isTestMode: controller.paystackTestMode, // <--- Linked to controller
                     children: [
                       _buildTextField('Public Key', controller.paystackPublicKeyController),
                       _buildTextField('Secret Key', controller.paystackSecretKeyController, obscure: true),
                     ],
                   ),
 
-                  // Midtrans Section (New)
+                  // Midtrans Section
                   _GatewayCard(
                     title: 'Midtrans',
                     icon: Remix.shopping_bag_3_fill,
@@ -126,7 +126,7 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
                     icon: Remix.bank_fill,
                     iconColor: Colors.orange,
                     isEnabled: controller.bankTransferEnabled,
-                    isTestMode: null, // Not applicable
+                    isTestMode: null,
                     customContent: _buildBankTransferContent(),
                   ),
 
@@ -150,7 +150,8 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
 
                   const SizedBox(height: 40),
                   _buildSaveButton(),
-                  const SizedBox(height: 50),
+                  const SizedBox(height: 20),
+                  if (!ResponsiveBuilder.isDesktop(context)) SafeArea(child: SizedBox(), top: false),
                 ],
               ),
             ),
@@ -290,7 +291,7 @@ class _GatewayCard extends StatelessWidget {
   final IconData icon;
   final Color iconColor;
   final RxBool isEnabled;
-  final RxBool? isTestMode; // Optional, some gateways might not use this toggle
+  final RxBool? isTestMode;
   final List<Widget>? children;
   final Widget? customContent;
 

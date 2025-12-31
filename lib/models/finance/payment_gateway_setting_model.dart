@@ -23,6 +23,7 @@ class PaymentGatewaySettingsModel {
 
   // Paystack (New)
   final bool paystackEnabled;
+  final bool paystackTestMode;
   final String paystackPublicKey;
   final String paystackSecretKey;
 
@@ -55,6 +56,7 @@ class PaymentGatewaySettingsModel {
     this.xenditSecretKey = '',
     this.xenditWebhookToken,
     this.paystackEnabled = false,
+    this.paystackTestMode = true,
     this.paystackPublicKey = '',
     this.paystackSecretKey = '',
     this.midtransEnabled = false,
@@ -88,6 +90,7 @@ class PaymentGatewaySettingsModel {
       xenditWebhookToken: data['xendit_webhook_token'] as String?,
 
       paystackEnabled: data['paystack_enabled'] as bool? ?? false,
+      paystackTestMode: data['paystack_test_mode'] as bool? ?? true,
       paystackPublicKey: data['paystack_public_key'] as String? ?? '',
       paystackSecretKey: data['paystack_secret_key'] as String? ?? '',
 
@@ -123,6 +126,7 @@ class PaymentGatewaySettingsModel {
       if (xenditWebhookToken != null) 'xendit_webhook_token': xenditWebhookToken,
 
       'paystack_enabled': paystackEnabled,
+      'paystack_test_mode': paystackTestMode,
       'paystack_public_key': paystackPublicKey,
       'paystack_secret_key': paystackSecretKey,
 

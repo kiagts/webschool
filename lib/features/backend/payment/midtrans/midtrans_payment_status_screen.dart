@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
@@ -134,7 +135,7 @@ class _MidtransPaymentStatusScreenState extends State<MidtransPaymentStatusScree
                       SizedBox(
                         width: double.infinity,
                         child: DynamicButton(
-                          onTap: () => context.go('/billing-payment'),
+                          onTap: () => context.go(AppUrl.billing),
                           builder: (_) => const Text(
                             "Return to Invoices",
                             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),

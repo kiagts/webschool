@@ -8,6 +8,7 @@ import 'package:skulhub/models/finance/transaction_model.dart';
 import 'package:skulhub/models/student/student_parent_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 // Import the Checkout Screen
 import '../views/billing_payment_checkout_screen.dart';
@@ -38,6 +39,107 @@ class BillingPaymentDetailController extends GetxController {
   void onInit() {
     super.onInit();
     _fetchInvoiceAndDetails();
+  }
+
+  // ---------------- NEW PAYMENT LOGIC START ----------------
+
+  /// Checks for pending transactions before allowing a new payment.
+  void handlePaymentAction(BuildContext context, StudentPaymentDetail detail) {
+    // 1. Check if there is any transaction with status 'pending'
+    final pendingTransaction = detail.transactions.firstWhereOrNull(
+      (t) => t.status == TransactionStatus.pending,
+    );
+
+    if (pendingTransaction != null) {
+      // 2. Found pending -> Show Dialog
+      _showPendingTransactionDialog(context, detail, pendingTransaction);
+    } else {
+      // 3. No pending -> Proceed to Create New
+      initiatePayment(context, detail);
+    }
+  }
+
+  /// Dialog to ask user whether to Resume or Cancel & Create New
+  void _showPendingTransactionDialog(BuildContext context, StudentPaymentDetail detail, TransactionModel pendingTrans) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Pending Transaction Found"),
+        content: const Text(
+          "You have a transaction currently pending validation.\n\n"
+          "Would you like to resume completing it, or cancel it and create a new one?",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx); // Close dialog
+              _cancelAndCreateNew(context, detail, pendingTrans);
+            },
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text("Cancel & Create New"),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx); // Close dialog
+              resumePayment(context, detail, pendingTrans);
+            },
+            child: const Text("Resume Payment"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Cancels the old transaction and starts a new payment flow
+  Future<void> _cancelAndCreateNew(BuildContext context, StudentPaymentDetail detail, TransactionModel oldTrans) async {
+    // 1. Cancel the old one
+    await cancelTransaction(context, transactionId: oldTrans.id, schoolId: oldTrans.schoolId);
+
+    // 2. Start fresh (check if context is still valid)
+    if (context.mounted) {
+      initiatePayment(context, detail);
+    }
+  }
+
+  /// Resumes an existing transaction
+  void resumePayment(BuildContext context, StudentPaymentDetail detail, TransactionModel transaction) {
+    if (invoice.value == null) return;
+
+    // Navigate to Checkout using the amount from the PENDING transaction
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (context) => BillingPaymentCheckoutScreen(
+              invoice: invoice.value!,
+              student: detail.student,
+              amountToPay: transaction.amount,
+              existingTransaction: transaction,
+              // Note: If your CheckoutScreen supports passing an existing 'transactionId' or object,
+              // pass it here to link them strictly.
+            ),
+          ),
+        )
+        .then((_) {
+          _fetchInvoiceAndDetails();
+        });
+  }
+
+  // ---------------- NEW PAYMENT LOGIC END ----------------
+
+  Future<void> cancelTransaction(BuildContext context, {required String transactionId, required String schoolId}) async {
+    try {
+      // Show loading indicator or snackbar if preferred,
+      // but here we just await the operation so the UI updates after.
+
+      await dbRefs.transactionsRef.doc(transactionId).update({'status': 'cancelled'});
+
+      // Refresh data to update UI
+      await _fetchInvoiceAndDetails();
+
+      AppSnackbar.success(context, 'Transaction cancelled');
+    } catch (e) {
+      AppSnackbar.error(context, 'Failed to cancel transaction');
+    }
   }
 
   Future<void> _fetchInvoiceAndDetails() async {
@@ -145,8 +247,6 @@ class BillingPaymentDetailController extends GetxController {
     }
 
     // 2. Navigate to Checkout
-    // We use Navigator.push here because we need to pass complex objects (Invoice, Student)
-    // This works perfectly inside a GoRouter app as a sub-route/modal.
     Navigator.of(context)
         .push(
           MaterialPageRoute(

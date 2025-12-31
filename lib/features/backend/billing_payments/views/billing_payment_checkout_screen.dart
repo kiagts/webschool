@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';
+import 'package:skulhub/models/finance/transaction_model.dart'; // [Added] Import TransactionModel
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -14,11 +15,15 @@ class BillingPaymentCheckoutScreen extends StatefulWidget {
   final UserModel student;
   final double amountToPay;
 
+  // [Added] Optional existing transaction for resume flow
+  final TransactionModel? existingTransaction;
+
   const BillingPaymentCheckoutScreen({
     super.key,
     required this.invoice,
     required this.student,
     required this.amountToPay,
+    this.existingTransaction, // [Added]
   });
 
   @override
@@ -36,6 +41,8 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
         invoice: widget.invoice,
         student: widget.student,
         amountToPay: widget.amountToPay,
+        // [Added] Pass the existing transaction to the controller
+        resumedTransaction: widget.existingTransaction,
       ),
     );
   }
@@ -51,10 +58,14 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
     final theme = Theme.of(context);
     final isDesktop = ResponsiveBuilder.isDesktop(context);
 
+    // [Added] Check if we are in resume mode
+    final isResume = widget.existingTransaction != null;
+
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Checkout"),
+        // [Updated] Dynamic Title
+        title: Text(isResume ? "Resume Payment" : "Checkout"),
         centerTitle: true,
         backgroundColor: theme.scaffoldBackgroundColor,
         surfaceTintColor: Colors.transparent,
@@ -85,7 +96,7 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
               const SizedBox(height: 32),
 
               // 3. Confirm Button
-              _buildPayButton(context),
+              _buildPayButton(context, isResume), // [Updated] Pass isResume flag
               const SizedBox(height: 24),
 
               // 4. Secure Note
@@ -179,6 +190,11 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
   }
 
   Widget _buildPaymentOptions(BuildContext context) {
+    // Check if settings loaded successfully
+    if (controller.gatewaySettings.value == null) {
+      return const SizedBox(); // Or show loading/error
+    }
+
     final settings = controller.gatewaySettings.value!;
     final hasAnyMethod = settings.activeGateways.isNotEmpty;
 
@@ -252,6 +268,7 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
             id: 'paystack',
             name: "Paystack",
             icon: Icons.credit_score,
+            isTestMode: settings.paystackTestMode,
             color: const Color(0xFF0BA4DB),
           ),
 
@@ -361,13 +378,16 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
     });
   }
 
-  Widget _buildPayButton(BuildContext context) {
+  // [Updated] Accepted isResume parameter
+  Widget _buildPayButton(BuildContext context, bool isResume) {
     return SizedBox(
       width: double.infinity,
       height: 56,
       child: Obx(() {
         final isProcessing = controller.isProcessing.value;
         final isEnabled = controller.selectedGateway.value != null;
+        // [Updated] Dynamic Button Label
+        final label = isResume ? "Resume Payment" : "Confirm Payment";
 
         return ElevatedButton(
           onPressed: (isEnabled && !isProcessing) ? () => controller.processPayment(context) : null,
@@ -378,7 +398,7 @@ class _BillingPaymentCheckoutScreenState extends State<BillingPaymentCheckoutScr
             elevation: isEnabled ? 4 : 0,
             shadowColor: Theme.of(context).primaryColor.withOpacity(0.4),
           ),
-          child: isProcessing ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Text("Confirm Payment", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          child: isProcessing ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         );
       }),
     );

@@ -100,6 +100,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
                     child: _buildInvoiceGrid(context, controller),
                   ),
           ),
+          if (!ResponsiveBuilder.isDesktop(context)) SafeArea(top: false, child: SizedBox()),
         ],
       );
     });

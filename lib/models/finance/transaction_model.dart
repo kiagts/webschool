@@ -10,6 +10,7 @@ enum TransactionStatus {
   succeeded, // Money confirmed received
   failed, // Card declined, etc.
   refunded, // This specific transaction was reversed
+  cancelled,
 }
 
 class TransactionModel {

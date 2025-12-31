@@ -384,8 +384,8 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                 // PAY BUTTON
                 if (!isPaid)
                   ElevatedButton(
-                    // Pass CONTEXT here for Navigation
-                    onPressed: () => controller.initiatePayment(context, detail),
+                    // CHANGED: Use handlePaymentAction to check for pending transactions first
+                    onPressed: () => controller.handlePaymentAction(context, detail),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).primaryColor,
                       foregroundColor: Colors.white,
@@ -588,7 +588,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                       separatorBuilder: (_, __) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
                         final trans = detail.transactions[index];
-                        return _buildTransactionRow(context, trans);
+                        return _buildTransactionRow(context, trans, detail); // Pass detail here
                       },
                     ),
                   ),
@@ -601,19 +601,29 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
     );
   }
 
-  Widget _buildTransactionRow(BuildContext context, TransactionModel trans) {
+  // CHANGED: Added detail parameter to handle resume payment
+  Widget _buildTransactionRow(BuildContext context, TransactionModel trans, StudentPaymentDetail detail) {
     final bool isSuccess = trans.status == TransactionStatus.succeeded;
+    final bool isPending = trans.status == TransactionStatus.pending;
+
+    // 1. Calculate if the bill is already fully paid
+    final total = controller.invoice.value?.amount ?? 0.0;
+    final collected = detail.payment?.amountCollected ?? 0.0;
+    // Use a small tolerance or simply >= total
+    final bool isFullyPaid = collected >= (total - 1);
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         border: Border.all(color: Colors.grey.withOpacity(0.2)),
         borderRadius: BorderRadius.circular(12),
+        color: isPending ? Colors.orange.withOpacity(0.05) : null,
       ),
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: isSuccess ? Colors.green.withOpacity(0.1) : Colors.red.withOpacity(0.1),
-            child: Icon(isSuccess ? Icons.arrow_downward : Icons.close, color: isSuccess ? Colors.green : Colors.red, size: 18),
+            backgroundColor: isSuccess ? Colors.green.withOpacity(0.1) : (isPending ? Colors.orange.withOpacity(0.1) : Colors.red.withOpacity(0.1)),
+            child: Icon(isSuccess ? Icons.arrow_downward : (isPending ? Icons.access_time : Icons.close), color: isSuccess ? Colors.green : (isPending ? Colors.orange : Colors.red), size: 18),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -622,19 +632,47 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
               children: [
                 Text(trans.gateway.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.bold)),
                 Text(DateFormat('dd MMM yyyy, HH:mm').format(trans.createdAt.toDate()), style: TextStyle(color: Colors.grey[500], fontSize: 12)),
+                if (isPending)
+                  Text(
+                    // 2. Update status text: if paid, show it's ignored
+                    isFullyPaid ? "Closed (Bill Paid)" : "Waiting for payment",
+                    style: TextStyle(
+                      // Grey out if paid, Orange if actionable
+                      color: isFullyPaid ? Colors.grey : Colors.orange[700],
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
               ],
             ),
           ),
-          Text(
-            AppHelper.formatCurrency(trans.amount, trans.currency),
-            style: TextStyle(fontWeight: FontWeight.bold, color: isSuccess ? Colors.green : Colors.black),
-          ),
+
+          // 3. Update Button Logic
+          // Only show "Resume" if it is Pending AND the bill is NOT yet fully paid
+          if (isPending && !isFullyPaid)
+            ElevatedButton(
+              onPressed: () => controller.resumePayment(context, detail, trans),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.orange,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text("Resume", style: TextStyle(fontSize: 12)),
+            )
+          else
+            // Fallback to showing the amount for Success, Failed, or "Pending but Paid"
+            Text(
+              AppHelper.formatCurrency(trans.amount, trans.currency),
+              style: TextStyle(fontWeight: FontWeight.bold, color: isSuccess ? Colors.green : Colors.black),
+            ),
         ],
       ),
     );
   }
 
-  // --- Admin Views (Placeholder - kept for structure) ---
+  // --- Admin Views ---
   Widget _buildAdminStats(BuildContext context) {
     final invoice = controller.invoice.value!;
     final totalStudents = invoice.targetStudentIds.length;

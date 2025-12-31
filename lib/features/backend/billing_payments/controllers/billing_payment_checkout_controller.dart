@@ -2,8 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/features/backend/payment/bank_transfer/bank_transfer_payment_screen.dart';
 import 'package:skulhub/features/backend/payment/midtrans/midtrans_payment_screen.dart';
 import 'package:skulhub/features/backend/payment/paypal/paypal_payment_screen.dart';
+import 'package:skulhub/features/backend/payment/paystack/paystack_payment_screen.dart';
 import 'package:skulhub/features/backend/payment/stripe/stripe_payment_screen.dart';
 import 'package:skulhub/features/backend/payment/xendit/xendit_payment_screen.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';
@@ -23,10 +25,14 @@ class BillingPaymentCheckoutController extends GetxController {
   final UserModel student;
   final double amountToPay;
 
+  // NEW: Argument for resuming
+  final TransactionModel? resumedTransaction;
+
   BillingPaymentCheckoutController({
     required this.invoice,
     required this.student,
     required this.amountToPay,
+    this.resumedTransaction,
   });
 
   // --- State ---
@@ -43,6 +49,11 @@ class BillingPaymentCheckoutController extends GetxController {
   void onInit() {
     super.onInit();
     _fetchGatewaySettings();
+
+    // NEW: If we are resuming, pre-select the gateway
+    if (resumedTransaction != null) {
+      selectedGateway.value = resumedTransaction!.gateway;
+    }
   }
 
   /// Fetches the school's payment configuration
@@ -83,20 +94,26 @@ class BillingPaymentCheckoutController extends GetxController {
       // We need this ID to link the transaction to the correct balance sheet.
       final String invoicePaymentId = await _getOrCreateInvoicePaymentSummary();
 
-      // STEP 2: Smart Resume - Check if a pending transaction already exists
-      String? transactionRef = await _findExistingPendingTransaction(gateway, invoicePaymentId);
+      // STEP 2: Determine Transaction Reference
+      String? transactionRef;
+
+      // A. Check if explicit resume (NEW LOGIC)
+      if (resumedTransaction != null && resumedTransaction!.gateway == gateway) {
+        // If user is resuming and hasn't changed the gateway, use the existing ID
+        transactionRef = resumedTransaction!.id;
+        debugPrint("Explicitly resuming transaction: $transactionRef");
+      }
+      // B. Smart Resume (ORIGINAL LOGIC) - Check if a pending transaction already exists
+      else {
+        transactionRef = await _findExistingPendingTransaction(gateway, invoicePaymentId);
+      }
 
       // STEP 3: If not found (or expired), create a NEW Pending Transaction
-      if (transactionRef == null) {
-        transactionRef = await _createPendingTransaction(gateway, invoicePaymentId);
-      } else {
-        debugPrint("Resuming existing transaction: $transactionRef");
-      }
+      transactionRef ??= await _createPendingTransaction(gateway, invoicePaymentId);
 
       // STEP 4: TRAFFIC COP - Route to the specific screen
       if (!context.mounted) return;
 
-      // UPDATED: Now passing invoicePaymentId to the routing logic
       _routeToPaymentScreen(context, gateway, transactionRef, invoicePaymentId);
     } catch (e) {
       AppSnackbar.error(context, "Initialization Failed: $e");
@@ -112,7 +129,6 @@ class BillingPaymentCheckoutController extends GetxController {
 
     switch (gateway) {
       case 'xendit':
-        // UPDATED: Passing invoicePaymentId to XenditPaymentScreen
         nextScreen = XenditPaymentScreen(
           invoice: invoice,
           student: student,
@@ -141,15 +157,6 @@ class BillingPaymentCheckoutController extends GetxController {
         );
         break;
 
-      case 'bank_transfer':
-        // nextScreen = ManualTransferScreen(
-        //   invoice: invoice,
-        //   amount: amountToPay,
-        //   transactionRef: transactionRef,
-        //   bankAccounts: gatewaySettings.value!.bankAccounts,
-        // );
-        break;
-
       case 'midtrans':
         nextScreen = MidtransPaymentScreen(
           invoice: invoice,
@@ -160,13 +167,30 @@ class BillingPaymentCheckoutController extends GetxController {
         );
         break;
 
-      /* case 'midtrans':
-        nextScreen = MidtransPaymentScreen(...);
+      case 'paystack':
+        nextScreen = PaystackPaymentScreen(
+          invoice: invoice,
+          student: student,
+          amount: amountToPay,
+          transactionRef: transactionRef,
+          invoicePaymentId: invoicePaymentId,
+        );
         break;
-      case 'offline':
-        nextScreen = OfflinePaymentScreen(...);
+      case 'bank_transfer':
+        // Ensure we have bank accounts configured
+        if (gatewaySettings.value?.bankAccounts.isEmpty ?? true) {
+          AppSnackbar.error(context, "No bank accounts configured for this school.");
+          return;
+        }
+
+        nextScreen = BankTransferPaymentScreen(
+          invoice: invoice,
+          amount: amountToPay,
+          transactionRef: transactionRef,
+          invoicePaymentId: invoicePaymentId,
+          bankAccounts: gatewaySettings.value!.bankAccounts,
+        );
         break;
-      */
 
       default:
         AppSnackbar.error(context, "Payment method $gateway not implemented yet.");
@@ -177,7 +201,7 @@ class BillingPaymentCheckoutController extends GetxController {
     Navigator.of(context).push(MaterialPageRoute(builder: (context) => nextScreen)).then((result) {
       // Handle return (e.g., if payment succeeded immediately)
       if (result == true) {
-        Navigator.of(context).pop();
+        Navigator.of(context).pop(true);
         AppSnackbar.success(context, "Payment processing initiated");
       }
     });

@@ -33,3 +33,12 @@ HttpsCallable paypalCreateOrderRequest = FirebaseFunctions.instanceFor(region: r
 HttpsCallable verifyAndFinalizePaypalPayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('verifyAndFinalizePaypalPayment');
 // 3. Check Status (Optional, for manual checks)
 HttpsCallable checkPaypalPaymentStatus = FirebaseFunctions.instanceFor(region: region).httpsCallable('checkPaypalPaymentStatus');
+
+//PAYSTACK
+HttpsCallable paystackCreateTransactionRequest = FirebaseFunctions.instanceFor(region: region).httpsCallable('paystackCreateTransactionRequest');
+HttpsCallable verifyAndFinalizePaystackPayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('verifyAndFinalizePaystackPayment');
+
+// BANK TRANSFER (Manual)
+HttpsCallable bankTransferSubmitPayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('bankTransferSubmitPayment');
+HttpsCallable approveBankTransfer = FirebaseFunctions.instanceFor(region: region).httpsCallable('approveBankTransfer');
+HttpsCallable rejectBankTransfer = FirebaseFunctions.instanceFor(region: region).httpsCallable('rejectBankTransfer');

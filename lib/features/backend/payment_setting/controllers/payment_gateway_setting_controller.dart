@@ -35,6 +35,7 @@ class PaymentGatewaySettingController extends GetxController {
 
   // Paystack
   final paystackEnabled = false.obs;
+  final paystackTestMode = true.obs;
   final paystackPublicKeyController = TextEditingController();
   final paystackSecretKeyController = TextEditingController();
 
@@ -90,6 +91,7 @@ class PaymentGatewaySettingController extends GetxController {
 
       // Paystack
       paystackEnabled.value = model.paystackEnabled;
+      paystackTestMode.value = model.paystackTestMode;
       paystackPublicKeyController.text = model.paystackPublicKey;
       paystackSecretKeyController.text = model.paystackSecretKey;
 
@@ -210,6 +212,7 @@ class PaymentGatewaySettingController extends GetxController {
 
         // Paystack
         paystackEnabled: paystackEnabled.value,
+        paystackTestMode: paystackTestMode.value,
         paystackPublicKey: paystackEnabled.value ? paystackPublicKeyController.text.trim() : '',
         paystackSecretKey: paystackEnabled.value ? paystackSecretKeyController.text.trim() : '',
 

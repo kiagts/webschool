@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/finance/views/institution_invoice_management_screen.dart';
+import 'package:skulhub/features/backend/finance/views/payment_transaction_screen.dart';
 import 'package:skulhub/features/backend/question/views/question_list_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
@@ -24,7 +25,7 @@ class _FinanceManagementScreenState extends State<FinanceManagementScreen> with 
   ScrollController? _scrollController;
   final List<String> _tabKeys = [
     'institution_invoices',
-    'human_resources',
+    'transaction_payments',
   ];
   final RxInt _activeTabIndex = 0.obs; // GetX reactive variable for active tab
 
@@ -132,7 +133,7 @@ class _FinanceManagementScreenState extends State<FinanceManagementScreen> with 
                         Icon(
                           {
                             'institution_invoices': EvaIcons.fileTextOutline,
-                            'human_resources': EvaIcons.peopleOutline,
+                            'transaction_payments': EvaIcons.swapOutline,
                           }[key]!,
                           size: 18,
                         ),
@@ -152,12 +153,7 @@ class _FinanceManagementScreenState extends State<FinanceManagementScreen> with 
             controller: _tabController,
             children: [
               InstitutionInvoiceManagementScreen(),
-              SizedBox(
-                height: 400,
-                child: Center(
-                  child: Text('Coming Soon'),
-                ),
-              ),
+              PaymentTransactionScreen(),
             ],
           ),
         ),
@@ -193,7 +189,7 @@ class _FinanceManagementScreenState extends State<FinanceManagementScreen> with 
                           final label = AppHelper.translate(key).toTitleCase();
                           final icon = {
                             'institution_invoices': EvaIcons.fileTextOutline,
-                            'human_resources': EvaIcons.peopleOutline,
+                            'transaction_payments': EvaIcons.swapOutline,
                           }[key]!;
                           final isSelected = _activeTabIndex.value == index;
                           return InkWell(
@@ -246,9 +242,7 @@ class _FinanceManagementScreenState extends State<FinanceManagementScreen> with 
                       controller: _tabController,
                       children: [
                         InstitutionInvoiceManagementScreen(),
-                        Center(
-                          child: Text('Coming Soon'),
-                        ),
+                        PaymentTransactionScreen(),
                       ],
                     ),
                   ),

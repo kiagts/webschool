@@ -146,9 +146,9 @@ class _StripePaymentStatusScreenState extends State<StripePaymentStatusScreen> w
                       SizedBox(
                         width: double.infinity,
                         child: DynamicButton(
-                          onTap: () => context.go(AppUrl.dashboard),
+                          onTap: () => context.go(AppUrl.billing),
                           builder: (_) => Text(
-                            "Back to Dashboard",
+                            "Back to Billing",
                             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                           ),
                         ),

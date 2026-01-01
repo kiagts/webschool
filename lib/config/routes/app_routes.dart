@@ -26,6 +26,7 @@ import 'package:skulhub/features/backend/fronted_management/views/frontend_manag
 import 'package:skulhub/features/backend/learning_center/views/learning_center_detail_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_screen.dart';
 import 'package:skulhub/features/backend/learning_management/learning_management_screen.dart';
+import 'package:skulhub/features/backend/payment/xendit/xendit_payment_status_screen.dart';
 import 'package:skulhub/features/backend/setting/views/setting_management_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_detail_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
@@ -431,6 +432,16 @@ class AppRoutes {
       GoRoute(
         path: '/payment-cancel/paypal',
         builder: (context, state) => const PaypalCancelScreen(),
+      ),
+
+      GoRoute(
+        path: '/payment-status/xendit',
+        builder: (context, state) {
+          final params = state.uri.queryParameters;
+          return XenditPaymentStatusScreen(
+            orderId: params['order_id'],
+          );
+        },
       ),
 
       // Midtrans Routes

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
@@ -100,7 +101,7 @@ class _PaystackPaymentStatusScreenState extends State<PaystackPaymentStatusScree
                       SizedBox(
                         width: double.infinity,
                         child: DynamicButton(
-                          onTap: () => context.go('/billing-payment'),
+                          onTap: () => context.go(AppUrl.billing),
                           builder: (_) => const Text("Return to Invoices", style: TextStyle(color: Colors.white)),
                         ),
                       ),
@@ -119,7 +120,7 @@ class _PaystackPaymentStatusScreenState extends State<PaystackPaymentStatusScree
                         width: double.infinity,
                         child: DynamicButton(
                           backgroundColor: Colors.grey[800],
-                          onTap: () => context.go('/billing-payment'),
+                          onTap: () => context.go(AppUrl.billing),
                           builder: (_) => const Text("Back", style: TextStyle(color: Colors.white)),
                         ),
                       ),

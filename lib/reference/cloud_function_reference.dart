@@ -21,6 +21,7 @@ HttpsCallable verifyAndFinalizeStripePayment = FirebaseFunctions.instanceFor(reg
 
 //XENDIT
 HttpsCallable createXenditInvoice = FirebaseFunctions.instanceFor(region: region).httpsCallable('createXenditInvoice');
+HttpsCallable checkInvoiceStatus = FirebaseFunctions.instanceFor(region: region).httpsCallable('checkInvoiceStatus');
 
 //MIDTRANS
 HttpsCallable midtransCreateTransactionRequest = FirebaseFunctions.instanceFor(region: region).httpsCallable('midtransCreateTransactionRequest');

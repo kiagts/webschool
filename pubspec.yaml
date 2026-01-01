@@ -121,7 +121,6 @@ dependencies:
   flashy_tab_bar2: ^0.0.10
   syncfusion_flutter_pdfviewer: ^32.1.19
   
-  
 dependency_overrides:
   intl: ^0.20.2  # Forces intl to 0.20.2, overriding all other constraints
   flutter_lints: ^5.0.0

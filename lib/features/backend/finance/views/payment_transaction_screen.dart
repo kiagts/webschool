@@ -10,6 +10,8 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/features/backend/finance/controllers/payment_transaction_controller.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 import '../components/transaction_detail_modal.dart';
 
@@ -22,17 +24,19 @@ class PaymentTransactionScreen extends StatefulWidget {
 
 class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
   late final PaymentTransactionController controller;
+  // Define local controller here
+  late final TextEditingController _searchController;
 
   @override
   void initState() {
     super.initState();
-    // Initialize the controller when the screen is inserted into the tree
     controller = Get.put(PaymentTransactionController());
+    _searchController = TextEditingController();
   }
 
   @override
   void dispose() {
-    // Delete the controller from memory when the screen is removed
+    _searchController.dispose();
     Get.delete<PaymentTransactionController>();
     super.dispose();
   }
@@ -43,10 +47,12 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
       children: [
         _buildHeaderActions(context, controller),
         Obx(() {
+          // 1. Initial Loading
           if (controller.isLoading.value) {
-            return SizedBox(height: 220, child: const Center(child: LoadingAnimationWidget()));
+            return const SizedBox(height: 220, child: Center(child: LoadingAnimationWidget()));
           }
 
+          // 2. Empty State
           if (controller.transactions.isEmpty) {
             return SizedBox(
               height: 220,
@@ -63,39 +69,48 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
             );
           }
 
-          Widget child = NotificationListener<ScrollNotification>(
-            onNotification: (ScrollNotification scrollInfo) {
-              if (!controller.isFetchingMore.value && controller.hasMore.value && scrollInfo.metrics.pixels >= scrollInfo.metrics.maxScrollExtent - 200) {
-                controller.loadMore();
-              }
-              return false;
-            },
-            child: ListView.separated(
-              padding: const EdgeInsets.all(kSpacing),
-              shrinkWrap: true,
-              itemCount: controller.transactions.length + (controller.hasMore.value ? 1 : 0),
-              separatorBuilder: (c, i) => const SizedBox(height: 16),
-              itemBuilder: (context, index) {
-                // Bottom Loading Indicator
-                if (index == controller.transactions.length) {
-                  return const Center(
-                    child: Padding(padding: EdgeInsets.all(8), child: LoadingAnimationWidget()),
+          // 3. List with Load More Button
+          Widget child = ListView.separated(
+            padding: const EdgeInsets.all(kSpacing),
+            shrinkWrap: true,
+            physics: ResponsiveBuilder.isDesktop(context) ? const AlwaysScrollableScrollPhysics() : const NeverScrollableScrollPhysics(),
+            itemCount: controller.transactions.length + 1,
+            separatorBuilder: (c, i) => const SizedBox(height: 16),
+            itemBuilder: (context, index) {
+              if (index == controller.transactions.length) {
+                if (controller.hasMore.value) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Obx(
+                      () => Center(
+                        child: DynamicButton(
+                          onTap: controller.loadNextPage,
+                          isLoading: controller.isFetchingMore.value,
+                          builder: (isHovered) => const Text(
+                            "Load More",
+                            style: TextStyle(color: Colors.white, fontSize: 13),
+                          ),
+                        ),
+                      ),
+                    ),
                   );
+                } else {
+                  return const SizedBox(height: 20);
                 }
+              }
 
-                final tx = controller.transactions[index];
-                final user = controller.userMap[tx.userId];
-                final invoice = tx.invoiceId != null ? controller.invoiceMap[tx.invoiceId] : null;
+              final tx = controller.transactions[index];
+              final user = controller.userMap[tx.userId];
+              final invoice = tx.invoiceId != null ? controller.invoiceMap[tx.invoiceId] : null;
 
-                return _TransactionCard(
-                  transaction: tx,
-                  user: user,
-                  invoice: invoice,
-                  onApprove: () => controller.processTransaction(context, tx.id, tx.schoolId, true),
-                  onReject: () => controller.processTransaction(context, tx.id, tx.schoolId, false),
-                );
-              },
-            ),
+              return _TransactionCard(
+                transaction: tx,
+                user: user,
+                invoice: invoice,
+                onApprove: () => controller.processTransaction(context, tx.id, tx.schoolId, true),
+                onReject: () => controller.processTransaction(context, tx.id, tx.schoolId, false),
+              );
+            },
           );
 
           if (ResponsiveBuilder.isDesktop(context)) {
@@ -115,7 +130,7 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
     return Container(
       padding: const EdgeInsets.all(kSpacing),
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
+        color: Theme.of(context).cardColor,
         border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
       ),
       child: Row(
@@ -123,18 +138,21 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
           // Search Bar
           Expanded(
             child: TextField(
-              controller: controller.searchController,
+              controller: _searchController, // Using local controller
+              onSubmitted: (value) => controller.handleSearch(value), // Trigger search on Enter
               decoration: AppDecoration.customInputDecoration(
                 context,
-                suffixIcon: const Icon(
-                  EvaIcons.searchOutline,
+                // Changed from simple Icon to IconButton for triggering search
+                suffixIcon: IconButton(
+                  icon: const Icon(EvaIcons.searchOutline),
                   color: Colors.grey,
+                  onPressed: () => controller.handleSearch(_searchController.text),
                 ),
                 hintText: 'Search Order ID ...',
                 bgColor: Theme.of(context).cardColor,
                 borderRadius: 25,
               ),
-              onChanged: controller.onSearchChanged,
+              // Removed onChanged to stop debounce behavior
             ),
           ),
           const SizedBox(width: 12),
@@ -142,7 +160,7 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
           Obx(
             () => PopupMenuButton<String>(
               initialValue: controller.selectedStatus.value,
-              onSelected: controller.onFilterChanged,
+              onSelected: controller.onStatusChanged,
               child: Container(
                 height: 45,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -155,7 +173,7 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
                     Icon(EvaIcons.funnelOutline, size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Text(
-                      controller.selectedStatus.value == 'All' ? 'Status: All' : controller.selectedStatus.value.capitalize!,
+                      controller.selectedStatus.value == 'All' ? 'Status: All' : controller.selectedStatus.value.toUpperCase(),
                       style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
                     ),
                   ],
@@ -205,7 +223,6 @@ class _TransactionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currencyFormat = NumberFormat.simpleCurrency(name: transaction.currency);
     final isPendingManual = transaction.status == TransactionStatus.pending && (transaction.gateway == 'bank_transfer' || transaction.gateway == 'manual' || transaction.gateway == 'manual_bank_transfer');
 
     Color statusColor;
@@ -223,8 +240,7 @@ class _TransactionCard extends StatelessWidget {
         statusColor = Colors.grey;
     }
 
-    // Format Gateway name: "manual_bank_transfer" -> "Manual Bank Transfer"
-    final gatewayName = transaction.gateway.replaceAll('_', ' ').split(' ').map((str) => str.capitalize).join(' ');
+    final gatewayName = transaction.gateway.replaceAll('_', ' ').split(' ').map((str) => str.toUpperCase()).join(' ');
 
     return InkWell(
       onTap: () => _showDetails(context),
@@ -307,7 +323,6 @@ class _TransactionCard extends StatelessWidget {
                           user?.email ?? user?.phone ?? "No contact info",
                           style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
                         ),
-                        // Action Badge
                         if (isPendingManual)
                           Padding(
                             padding: const EdgeInsets.only(top: 6.0),
@@ -331,7 +346,7 @@ class _TransactionCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        currencyFormat.format(transaction.amount),
+                        AppHelper.formatCurrency(transaction.amount, transaction.currency),
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -339,7 +354,6 @@ class _TransactionCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      // RESTORED: Gateway Name
                       Text(
                         gatewayName,
                         style: TextStyle(
@@ -349,7 +363,6 @@ class _TransactionCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      // Status Badge
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
@@ -357,7 +370,7 @@ class _TransactionCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          transaction.status.name.capitalize!,
+                          transaction.status.name.toUpperCase(),
                           style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.w700),
                         ),
                       ),

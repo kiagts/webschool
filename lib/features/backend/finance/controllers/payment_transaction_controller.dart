@@ -5,8 +5,8 @@ import 'package:get/get.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/models/finance/transaction_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
-import 'package:skulhub/reference/reference.dart';
-import 'package:skulhub/utils/services/firebase_service.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class PaymentTransactionController extends GetxController {
@@ -27,8 +27,9 @@ class PaymentTransactionController extends GetxController {
 
   // --- Filters ---
   var selectedStatus = 'All'.obs;
-  TextEditingController searchController = TextEditingController();
-  Timer? _debounce;
+
+  // Replaced TextEditingController with a reactive string for the query logic
+  var searchQuery = ''.obs;
 
   @override
   void onInit() {
@@ -36,41 +37,21 @@ class PaymentTransactionController extends GetxController {
     initialLoad();
   }
 
-  @override
-  void onClose() {
-    searchController.dispose();
-    _debounce?.cancel();
-    super.onClose();
-  }
-
-  // --- Actions ---
-
-  void onSearchChanged(String val) {
-    if (_debounce?.isActive ?? false) _debounce!.cancel();
-    _debounce = Timer(const Duration(milliseconds: 600), () {
-      initialLoad();
-    });
-  }
-
-  void onFilterChanged(String val) {
-    selectedStatus.value = val;
-    initialLoad();
-  }
+  // --- Data Fetching ---
 
   Future<void> initialLoad() async {
     isLoading.value = true;
-    transactions.clear();
-    userMap.clear();
-    invoiceMap.clear();
-    _lastDocument = null;
     hasMore.value = true;
+    _lastDocument = null;
+    transactions.clear();
 
     await _fetchData();
     isLoading.value = false;
   }
 
-  Future<void> loadMore() async {
+  Future<void> loadNextPage() async {
     if (isFetchingMore.value || !hasMore.value) return;
+
     isFetchingMore.value = true;
     await _fetchData();
     isFetchingMore.value = false;
@@ -78,84 +59,126 @@ class PaymentTransactionController extends GetxController {
 
   Future<void> _fetchData() async {
     try {
-      Query query = dbRefs.transactionsRef;
-
-      // Filter Logic
-      if (searchController.text.isNotEmpty) {
-        // Direct Search (Bypassing pagination for specific ID)
-        query = query.where('reference_id', isEqualTo: searchController.text.trim());
-      } else {
-        if (selectedStatus.value != 'All') {
-          query = query.where('status', isEqualTo: selectedStatus.value);
-        }
-        query = query.orderBy('created_at', descending: true);
-        query = query.limit(_limit);
-
-        if (_lastDocument != null) {
-          query = query.startAfterDocument(_lastDocument!);
-        }
+      if (!dbRefs.isAuthenticated) {
+        await dbRefs.waitForInitialization();
       }
 
-      QuerySnapshot snapshot = await query.get();
+      Query query = dbRefs.transactionsRef.orderBy('created_at', descending: true).limit(_limit);
+
+      // Filter by Status
+      if (selectedStatus.value != 'All') {
+        query = query.where('status', isEqualTo: selectedStatus.value.toLowerCase());
+      }
+
+      // Pagination
+      if (_lastDocument != null) {
+        query = query.startAfterDocument(_lastDocument!);
+      }
+
+      final snapshot = await query.get();
 
       if (snapshot.docs.length < _limit) {
         hasMore.value = false;
       }
+
       if (snapshot.docs.isNotEmpty) {
         _lastDocument = snapshot.docs.last;
-      }
 
-      List<TransactionModel> newTx = snapshot.docs.map((doc) => TransactionModel.fromFirestore(doc)).toList();
+        List<TransactionModel> newTransactions = [];
+        Set<String> userIdsToFetch = {};
+        Set<String> invoiceIdsToFetch = {};
 
-      if (newTx.isNotEmpty) {
-        // Batch fetch related data to avoid N+1 queries
-        await _fetchRelatedData(newTx);
-        transactions.addAll(newTx);
+        for (var doc in snapshot.docs) {
+          final data = doc.data() as Map<String, dynamic>;
+
+          // Client-side Search Logic using the reactive string variable
+          if (searchQuery.value.isNotEmpty) {
+            final refId = data['reference_id']?.toString().toLowerCase() ?? '';
+            final id = doc.id.toLowerCase();
+            final term = searchQuery.value.toLowerCase();
+            if (!refId.contains(term) && !id.contains(term)) continue;
+          }
+
+          final transaction = TransactionModel.fromFirestore(doc);
+          newTransactions.add(transaction);
+
+          if (transaction.userId.isNotEmpty && !userMap.containsKey(transaction.userId)) {
+            userIdsToFetch.add(transaction.userId);
+          }
+          if (transaction.invoiceId != null && !invoiceMap.containsKey(transaction.invoiceId)) {
+            invoiceIdsToFetch.add(transaction.invoiceId!);
+          }
+        }
+
+        if (newTransactions.isNotEmpty) {
+          await Future.wait([
+            _fetchUsers(userIdsToFetch),
+            _fetchInvoices(invoiceIdsToFetch),
+          ]);
+          transactions.addAll(newTransactions);
+        }
+      } else {
+        // Handle empty result on initial load
+        if (_lastDocument == null) {
+          transactions.clear();
+        }
       }
     } catch (e) {
       debugPrint("Error fetching transactions: $e");
-      // Since this might run in onInit without context, we avoid showing a Snackbar here.
-      // You could set an error state variable if you want to show a UI error message.
     }
   }
 
-  /// Efficiently fetches Users and Invoices for the current batch of transactions
-  Future<void> _fetchRelatedData(List<TransactionModel> txs) async {
-    final userIds = <String>{};
-    final invoiceIds = <String>{};
-
-    for (var tx in txs) {
-      if (tx.userId.isNotEmpty && !userMap.containsKey(tx.userId)) {
-        userIds.add(tx.userId);
+  Future<void> _fetchUsers(Set<String> userIds) async {
+    if (userIds.isEmpty) return;
+    try {
+      final chunks = _chunkList(userIds.toList(), 10);
+      for (var chunk in chunks) {
+        final snap = await FirebaseFirestore.instance.collection('users').where(FieldPath.documentId, whereIn: chunk).get();
+        for (var doc in snap.docs) {
+          userMap[doc.id] = UserModel.fromFirestore(doc);
+        }
       }
-      if (tx.invoiceId != null && tx.invoiceId!.isNotEmpty && !invoiceMap.containsKey(tx.invoiceId)) {
-        invoiceIds.add(tx.invoiceId!);
-      }
+    } catch (e) {
+      debugPrint("Error fetching users: $e");
     }
+  }
 
-    // 1. Fetch Users
-    if (userIds.isNotEmpty) {
-      final users = await FirebaseService.getItemsByListId<UserModel>(
-        collectionRef: dbRefs.userRef,
-        listIds: userIds.toList(),
-        fromFirestore: UserModel.fromFirestore,
-      );
-      for (var u in users) {
-        if (u.id != null) userMap[u.id!] = u;
+  Future<void> _fetchInvoices(Set<String> invoiceIds) async {
+    if (invoiceIds.isEmpty) return;
+    try {
+      final chunks = _chunkList(invoiceIds.toList(), 10);
+      for (var chunk in chunks) {
+        final snap = await dbRefs.institutionInvoicesRef.where(FieldPath.documentId, whereIn: chunk).get();
+        for (var doc in snap.docs) {
+          invoiceMap[doc.id] = InstitutionInvoiceModel.fromFirestore(doc);
+        }
       }
+    } catch (e) {
+      debugPrint("Error fetching invoices: $e");
     }
+  }
 
-    // 2. Fetch Invoices
-    if (invoiceIds.isNotEmpty) {
-      final invoiceRef = dbRefs.institutionInvoicesRef;
-      final invoices = await FirebaseService.getItemsByListId<InstitutionInvoiceModel>(
-        collectionRef: invoiceRef,
-        listIds: invoiceIds.toList(),
-        fromFirestore: InstitutionInvoiceModel.fromFirestore,
-      );
-      for (var inv in invoices) {
-        invoiceMap[inv.id] = inv;
-      }
+  List<List<T>> _chunkList<T>(List<T> list, int chunkSize) {
+    List<List<T>> chunks = [];
+    for (int i = 0; i < list.length; i += chunkSize) {
+      int end = (i + chunkSize < list.length) ? i + chunkSize : list.length;
+      chunks.add(list.sublist(i, end));
+    }
+    return chunks;
+  }
+
+  // --- Event Handlers ---
+
+  // Replaced onSearchChanged/Debounce with this direct method
+  void handleSearch(String val) {
+    searchQuery.value = val.trim();
+    initialLoad();
+  }
+
+  void onStatusChanged(String? val) {
+    if (val != null) {
+      selectedStatus.value = val;
+      initialLoad();
     }
   }
 
@@ -163,7 +186,6 @@ class PaymentTransactionController extends GetxController {
 
   Future<void> processTransaction(BuildContext context, String txId, String schoolId, bool approve) async {
     try {
-      // Show standard loading dialog
       showDialog(
         context: context,
         barrierDismissible: false,
@@ -171,6 +193,7 @@ class PaymentTransactionController extends GetxController {
       );
 
       final functionName = approve ? approveBankTransfer : rejectBankTransfer;
+
       final payload = {
         'schoolId': schoolId,
         'transactionId': txId,
@@ -179,32 +202,23 @@ class PaymentTransactionController extends GetxController {
 
       final result = await functionName.call(payload);
 
-      // Close Dialog using Navigator
-      if (context.mounted) {
-        Navigator.of(context, rootNavigator: true).pop();
-      }
+      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
 
       final data = result.data as Map<String, dynamic>;
 
       if (data['success'] == true) {
         if (context.mounted) {
-          if (approve) {
-            AppSnackbar.success(context, "Transaction approved successfully");
-          } else {
-            AppSnackbar.info(context, "Transaction rejected");
-          }
+          approve ? AppSnackbar.success(context, "Transaction approved successfully") : AppSnackbar.info(context, "Transaction rejected");
         }
-        // Refresh List
+        // Refresh data to show new status
         initialLoad();
       } else {
         throw data['message'] ?? "Unknown error";
       }
     } catch (e) {
-      // Close Dialog if still open
       if (context.mounted && Navigator.canPop(context)) {
         Navigator.of(context, rootNavigator: true).pop();
       }
-
       if (context.mounted) {
         AppSnackbar.error(context, e.toString());
       }

@@ -86,14 +86,13 @@ class _PaypalPaymentScreenState extends State<PaypalPaymentScreen> {
   Future<void> _createPaypalOrder() async {
     final finalAmount = _getAmountInUsd();
 
-    // --- FIX: Add query parameters to the Return URL so the next screen has data ---
-    final String basicReturnUrl = kIsWeb ? "${web.window.location.origin}/payment-status/paypal" : "https://skulhub.com/payment-status/paypal";
+    // Base URL setup (handling Web vs Mobile)
+    final String basicReturnUrl = kIsWeb ? "${web.window.location.origin}/payment-status/paypal" : "$domainSchemaUrl/payment-status/paypal";
 
-    // We attach schoolId and transactionRef so the status screen can verify the payment
-    final String returnUrl = "$basicReturnUrl?schoolId=${widget.invoice.schoolId}&transactionRef=${widget.transactionRef}";
+    // UPDATED: Pass only order_id in the query parameters
+    final String returnUrl = "$basicReturnUrl?order_id=${widget.transactionRef}";
 
-    final String cancelUrl = kIsWeb ? "${web.window.location.origin}/payment-cancel/paypal" : "https://skulhub.com/payment-cancel/paypal";
-    // -----------------------------------------------------------------------------
+    final String cancelUrl = kIsWeb ? "${web.window.location.origin}/payment-cancel/paypal" : "$domainSchemaUrl/payment-cancel/paypal";
 
     try {
       final result = await paypalCreateOrderRequest.call({
@@ -136,7 +135,6 @@ class _PaypalPaymentScreenState extends State<PaypalPaymentScreen> {
       MaterialPageRoute(
         builder: (context) => PaypalWebView(
           approvalUrl: _approvalUrl.value,
-          // UPDATED HOST MATCHERS
           successUrlHost: "payment-status/paypal",
           cancelUrlHost: "payment-cancel/paypal",
         ),
@@ -156,7 +154,6 @@ class _PaypalPaymentScreenState extends State<PaypalPaymentScreen> {
   Future<void> _finalizeAndNavigate() async {
     try {
       final result = await verifyAndFinalizePaypalPayment.call({
-        'paypalOrderId': _paypalOrderId.value,
         'schoolId': widget.invoice.schoolId,
         'order_id': widget.transactionRef,
       });
@@ -175,13 +172,7 @@ class _PaypalPaymentScreenState extends State<PaypalPaymentScreen> {
   }
 
   void _goToSuccessScreen() {
-    final params = {
-      'transactionId': _paypalOrderId.value,
-      'amount': widget.amount.toString(),
-      'currency': widget.invoice.currency,
-      'description': widget.invoice.title,
-    };
-    final uri = Uri(path: '/payment-success/paypal', queryParameters: params);
+    final uri = Uri(path: '/payment-status/paypal', queryParameters: {'order_id': widget.transactionRef});
     context.go(uri.toString());
   }
 
@@ -189,11 +180,14 @@ class _PaypalPaymentScreenState extends State<PaypalPaymentScreen> {
     if (!kIsWeb) return;
     final uri = Uri.parse(web.window.location.href);
 
-    // Check if URL matches the specific PayPal return path
-    // Note: Standard PayPal return params are token & PayerID
-    if (uri.path.contains('/payment-status/paypal') && uri.queryParameters.containsKey('token')) {
-      setState(() => _isProcessing = true);
-      _finalizeAndNavigate();
+    // Check if URL matches the return path
+    if (uri.path.contains('/payment-status/paypal')) {
+      // PayPal appends 'token' and 'PayerID' automatically.
+      // We also appended 'order_id' manually in the returnUrl.
+      if (uri.queryParameters.containsKey('token') || uri.queryParameters.containsKey('order_id')) {
+        setState(() => _isProcessing = true);
+        _finalizeAndNavigate();
+      }
     }
   }
 

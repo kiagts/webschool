@@ -48,7 +48,7 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
   String? _errorMessage;
 
   // Rate for IDR to USD conversion (approximate)
-  static const double _idrToUsdRate = 1 / 16250;
+  static const double _idrToUsdRate = 1 / 15000;
 
   @override
   void initState() {
@@ -83,7 +83,7 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
       final gateway = PaymentGatewaySettingsModel.fromFirestore(doc);
       if ((gateway.stripePublishableKey ?? '').isEmpty) throw "Stripe is disabled";
 
-      Stripe.publishableKey = gateway.stripePublishableKey!;
+      Stripe.publishableKey = gateway.stripePublishableKey;
       await Stripe.instance.applySettings();
 
       await _createPaymentIntent();
@@ -134,12 +134,14 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
       await WebStripe.instance.confirmPaymentElement(
         ConfirmPaymentElementOptions(
           confirmParams: ConfirmPaymentParams(
+            // UPDATED: Include order_id in the return_url
             return_url: _getSuccessPageUrlWithParams(),
           ),
           redirect: PaymentConfirmationRedirect.ifRequired,
         ),
       );
 
+      // If no redirect happened immediately (e.g. no 3DS required), finalize here
       await _finalizeAndNavigate();
     } on StripeException catch (e) {
       _showError(e.error.localizedMessage ?? 'Payment Failed');
@@ -185,7 +187,6 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
   Future<void> _finalizeAndNavigate() async {
     try {
       final result = await verifyAndFinalizeStripePayment.call({
-        'paymentIntentId': _clientSecret.value.split('_secret')[0],
         'schoolId': widget.invoice.schoolId,
         'order_id': widget.transactionRef,
       });
@@ -203,25 +204,31 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
   }
 
   void _goToSuccessScreen() {
-    final params = {
-      'clientSecret': _clientSecret.value,
-      'amount': widget.amount.toString(),
-      'currency': widget.invoice.currency,
-      'description': widget.invoice.title,
-    };
-    final uri = Uri(path: '/payment-status/stripe', queryParameters: params);
+    // Navigate with order_id in query params so StatusScreen can pick it up
+    final uri = Uri(
+      path: '/payment-status/stripe',
+      queryParameters: {
+        'order_id': widget.transactionRef,
+      },
+    );
     context.go(uri.toString());
   }
 
   String _getSuccessPageUrlWithParams() {
-    final origin = web.window.location.origin;
+    String origin;
+    if (kIsWeb) {
+      origin = web.window.location.origin;
+    } else {
+      // Hardcoded origin for mobile consistency with other gateways
+      origin = domainSchemaUrl;
+    }
+
+    // Append order_id to the return URL
+    // Stripe will append its own params (payment_intent, redirect_status) after these
     final uri = Uri(
       path: '/payment-status/stripe',
       queryParameters: {
-        'clientSecret': _clientSecret.value,
-        'amount': widget.amount.toString(),
-        'currency': widget.invoice.currency,
-        'description': Uri.encodeComponent(widget.invoice.title),
+        'order_id': widget.transactionRef,
       },
     );
     return "$origin${uri.toString()}";
@@ -232,6 +239,7 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
     final uri = Uri.parse(web.window.location.href);
     final redirectStatus = uri.queryParameters['redirect_status'];
 
+    // On redirect return, we should see 'redirect_status' AND our 'order_id'
     if (redirectStatus == 'succeeded') {
       if (uri.queryParameters.containsKey('payment_intent_client_secret')) {
         _clientSecret.value = uri.queryParameters['payment_intent_client_secret']!;
@@ -276,7 +284,6 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // TRANSLATED
                     Text('Payment Details', style: Theme.of(context).textTheme.titleMedium),
                     Divider(height: 32, color: Theme.of(context).dividerColor),
 
@@ -292,7 +299,6 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
                       ),
 
                     const SizedBox(height: 8),
-                    // TRANSLATED
                     _buildRow('Description', widget.invoice.title),
                   ],
                 ),
@@ -320,7 +326,6 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
               child: DynamicButton(
                 onTap: _isProcessing ? null : (kIsWeb ? _payWeb : _payMobile),
                 builder: (_) => Text(
-                  // TRANSLATED
                   _isProcessing ? 'Processing...' : 'Pay Now',
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
                 ),

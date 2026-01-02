@@ -1,25 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_card_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 
 class PaypalPaymentStatusScreen extends StatefulWidget {
-  // Parameters passed via URL query params
-  final String? transactionRef;
-  final String? schoolId;
-  final String? token; // PayPal Order ID (sent by PayPal)
-  final String? payerId; // Payer ID (sent by PayPal)
+  // We only need the internal orderId to query the status from our backend
+  final String? orderId;
 
   const PaypalPaymentStatusScreen({
     super.key,
-    this.transactionRef,
-    this.schoolId,
-    this.token,
-    this.payerId,
+    this.orderId,
   });
 
   @override
@@ -27,50 +23,63 @@ class PaypalPaymentStatusScreen extends StatefulWidget {
 }
 
 class _PaypalPaymentStatusScreenState extends State<PaypalPaymentStatusScreen> {
+  final dbRefs = Get.find<FirestoreReferences>();
+
   bool _isLoading = true;
   bool _isSuccess = false;
-  String _message = "Verifying payment...";
+  String _message = "Verifying payment with PayPal...";
 
   @override
   void initState() {
     super.initState();
-    // Start verification as soon as the screen loads
-    if (widget.token != null && widget.schoolId != null) {
-      _verifyPayment();
-    } else {
-      setState(() {
-        _isLoading = false;
-        _isSuccess = false;
-        _message = "Missing payment information.";
-      });
-    }
+    _verifyPayment();
   }
 
   Future<void> _verifyPayment() async {
+    // 1. Validate Inputs
+    if (widget.orderId == null) {
+      setState(() {
+        _isLoading = false;
+        _isSuccess = false;
+        _message = "Invalid response. Missing Order ID.";
+      });
+      return;
+    }
+
+    final schoolId = dbRefs.schoolId.value;
+    if (schoolId == null) {
+      setState(() {
+        _isLoading = false;
+        _isSuccess = false;
+        _message = "User session invalid. Could not verify payment.";
+      });
+      return;
+    }
+
     try {
-      // Call the Cloud Function you identified
+      // 2. Call Cloud Function to confirm with PayPal API
+      // The backend should use the internal order_id to find the PayPal token and verify capture
       final result = await verifyAndFinalizePaypalPayment.call({
-        'paypalOrderId': widget.token, // PayPal sends the OrderID as 'token' in the URL
-        'schoolId': widget.schoolId,
-        'order_id': widget.transactionRef,
+        'order_id': widget.orderId,
+        'schoolId': schoolId,
       });
 
       final data = result.data as Map<String, dynamic>;
 
       if (data['success'] == true) {
         setState(() {
-          _isSuccess = true;
           _isLoading = false;
-          _message = "Payment Successful!";
+          _isSuccess = true;
+          _message = "Payment confirmed successfully!";
         });
       } else {
         throw data['error'] ?? "Payment verification failed.";
       }
     } catch (e) {
       setState(() {
-        _isSuccess = false;
         _isLoading = false;
-        _message = "Error: $e";
+        _isSuccess = false;
+        _message = "Verification Error: $e";
       });
     }
   }
@@ -93,7 +102,7 @@ class _PaypalPaymentStatusScreenState extends State<PaypalPaymentStatusScreen> {
                     if (_isLoading) ...[
                       const LoadingAnimationWidget(),
                       const SizedBox(height: 20),
-                      const Text("Verifying your payment with PayPal..."),
+                      const Text("Finalizing transaction with PayPal..."),
                     ]
                     // --- 2. SUCCESS STATE ---
                     else if (_isSuccess) ...[
@@ -113,10 +122,10 @@ class _PaypalPaymentStatusScreenState extends State<PaypalPaymentStatusScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      const Text(
-                        "Your transaction has been verified and recorded.",
+                      Text(
+                        "Order ID: ${widget.orderId}\nYour transaction has been verified.",
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.grey),
+                        style: const TextStyle(color: Colors.grey),
                       ),
                       const SizedBox(height: 30),
                       SizedBox(
@@ -124,7 +133,7 @@ class _PaypalPaymentStatusScreenState extends State<PaypalPaymentStatusScreen> {
                         child: DynamicButton(
                           onTap: () => context.go(AppUrl.billing),
                           builder: (_) => const Text(
-                            "Return to Billing",
+                            "Return to Invoices",
                             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -142,7 +151,7 @@ class _PaypalPaymentStatusScreenState extends State<PaypalPaymentStatusScreen> {
                       ),
                       const SizedBox(height: 20),
                       Text(
-                        "Verification Failed",
+                        "Payment Failed",
                         style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -158,7 +167,8 @@ class _PaypalPaymentStatusScreenState extends State<PaypalPaymentStatusScreen> {
                         width: double.infinity,
                         child: DynamicButton(
                           backgroundColor: Colors.grey[800],
-                          onTap: () => context.go('/billing-payment'),
+                          // Updated to use the constant AppUrl
+                          onTap: () => context.go(AppUrl.billing),
                           builder: (_) => const Text(
                             "Back to Billing",
                             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),

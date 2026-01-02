@@ -10,16 +10,12 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 
 class MidtransPaymentStatusScreen extends StatefulWidget {
-  // Midtrans appends these query params automatically on redirect
+  // We only need the orderId to query the status from our backend
   final String? orderId;
-  final String? statusCode;
-  final String? transactionStatus;
 
   const MidtransPaymentStatusScreen({
     super.key,
     this.orderId,
-    this.statusCode,
-    this.transactionStatus,
   });
 
   @override
@@ -171,7 +167,8 @@ class _MidtransPaymentStatusScreenState extends State<MidtransPaymentStatusScree
                         width: double.infinity,
                         child: DynamicButton(
                           backgroundColor: Colors.grey[800],
-                          onTap: () => context.go('/billing-payment'),
+                          // Ensure this route exists in your router config
+                          onTap: () => context.go(AppUrl.billing),
                           builder: (_) => const Text(
                             "Back to Billing",
                             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),

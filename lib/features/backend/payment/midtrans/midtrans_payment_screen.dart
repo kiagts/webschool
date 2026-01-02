@@ -1,16 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-import 'package:go_router/go_router.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
-import 'package:skulhub/shared_components/backend/widget/custom_card_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
-import 'package:skulhub/shared_components/responsive_builder.dart';
-import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -39,9 +34,9 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
   bool _isLoading = true;
   String? _errorMessage;
 
-  // These URLs must match what you configure in Midtrans Dashboard > Snap Preferences
+  // These paths match your router setup
   final String _successPath = '/payment-status/midtrans';
-  final String _cancelPath = '/payment-cancel/midtrans'; // You might need to create this generic cancel screen
+  final String _cancelPath = '/payment-cancel/midtrans';
 
   @override
   void initState() {
@@ -52,10 +47,16 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
   Future<void> _initiateMidtransTransaction() async {
     try {
       // 1. Construct the Return URL
-      // On Web: goes to http://domain.com/payment-status/midtrans
-      // On Mobile: goes to http://domain.com/payment-status/midtrans (intercepted by WebView)
+      String origin;
 
-      final String returnUrl = kIsWeb ? "${web.window.location.origin}/payment-status/midtrans" : "${web.window.location.origin}/payment-status/midtrans";
+      if (kIsWeb) {
+        // Dynamic origin for Web
+        origin = web.window.location.origin;
+      } else {
+        origin = domainSchemaUrl;
+      }
+
+      final String returnUrl = "$origin$_successPath?order_id=${widget.transactionRef}";
 
       // 2. Call Cloud Function
       final result = await midtransCreateTransactionRequest.call({
@@ -69,8 +70,7 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
         'invoiceId': widget.invoice.id,
         'amount': widget.amount,
         'description': "Bill: ${widget.invoice.title}",
-
-        'return_url': returnUrl, // <--- PASS THE URL HERE
+        'return_url': returnUrl,
       });
 
       final data = result.data as Map<String, dynamic>;
@@ -95,7 +95,6 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
   }
 
   void _loadWebView(String url) {
-    // Initialize WebViewController
     final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
@@ -103,10 +102,11 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
           onPageStarted: (url) => setState(() => _isLoading = true),
           onPageFinished: (url) => setState(() => _isLoading = false),
           onNavigationRequest: (NavigationRequest request) {
-            // DETECT REDIRECTS to your app's success/cancel pages
+            // DETECT REDIRECTS based on the path
+            // The domain doesn't strictly matter for interception here as long
+            // as the path matches what we sent in 'returnUrl'.
             if (request.url.contains(_successPath)) {
-              // Payment finished, close WebView and return 'true' to trigger verification
-              Navigator.pop(context, true);
+              Navigator.pop(context, true); // Return TRUE to trigger verification on previous screen
               return NavigationDecision.prevent;
             }
             if (request.url.contains(_cancelPath) || request.url.contains('cancel')) {
@@ -128,25 +128,23 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // If Web, we just show a loader until the redirect happens
     if (kIsWeb) {
       return const Scaffold(
         body: Center(child: LoadingAnimationWidget()),
       );
     }
 
-    // MOBILE LAYOUT
     return Scaffold(
       appBar: AppBar(
         title: const Text("Midtrans Checkout"),
         leading: IconButton(
           icon: const Icon(Icons.close),
-          onPressed: () => Navigator.pop(context, false), // User closed manually
+          onPressed: () => Navigator.pop(context, false),
         ),
       ),
       body: Stack(
         children: [
-          // 1. Error View
+          // Error State
           if (_errorMessage != null)
             Center(
               child: Padding(
@@ -172,10 +170,10 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
               ),
             ),
 
-          // 2. WebView
+          // WebView
           if (_errorMessage == null && _webViewController != null) WebViewWidget(controller: _webViewController!),
 
-          // 3. Loading Indicator
+          // Loader
           if (_isLoading && _errorMessage == null) const Center(child: LoadingAnimationWidget()),
         ],
       ),

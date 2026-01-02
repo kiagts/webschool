@@ -389,43 +389,27 @@ class AppRoutes {
           type: TransitionType.fade,
         ),
       ),
-      // GoRoute(
-      //   path: '/payment',
-      //   pageBuilder: (context, state) => buildPageWithTransition(
-      //     GlobalWrapper(
-      //       child: PaymentScreen(),
-      //     ),
-      //     state,
-      //     type: TransitionType.fade,
-      //   ),
-      // ),
       GoRoute(
         path: '/payment-status/stripe',
-        pageBuilder: (context, state) => buildPageWithTransition(
-          GlobalWrapper(
-            child: StripePaymentStatusScreen(queryParam: state.uri.queryParameters),
-          ),
-          state,
-          type: TransitionType.fade,
-        ),
+        pageBuilder: (context, state) {
+          final params = state.uri.queryParameters;
+          return buildPageWithTransition(
+            GlobalWrapper(child: StripePaymentStatusScreen(orderId: params['order_id'])),
+            state,
+            type: TransitionType.fade,
+          );
+        },
       ),
       GoRoute(
         path: '/payment-status/paypal',
-        pageBuilder: (context, state) {
+        builder: (context, state) {
           // Extract parameters from the URL
           final params = state.uri.queryParameters;
-          return buildPageWithTransition(
-            GlobalWrapper(
-              child: PaypalPaymentStatusScreen(
-                // PayPal adds 'token' (OrderId) and 'PayerID' automatically
-                token: params['token'],
-                payerId: params['PayerID'],
-                schoolId: params['schoolId'],
-                transactionRef: params['transactionRef'],
-              ),
+          return GlobalWrapper(
+            child: PaypalPaymentStatusScreen(
+              // PayPal adds 'token' (OrderId) and 'PayerID' automatically
+              orderId: params['order_id'],
             ),
-            state,
-            type: TransitionType.fade,
           );
         },
       ),
@@ -438,9 +422,7 @@ class AppRoutes {
         path: '/payment-status/xendit',
         builder: (context, state) {
           final params = state.uri.queryParameters;
-          return XenditPaymentStatusScreen(
-            orderId: params['order_id'],
-          );
+          return GlobalWrapper(child: XenditPaymentStatusScreen(orderId: params['order_id']));
         },
       ),
 
@@ -448,13 +430,8 @@ class AppRoutes {
       GoRoute(
         path: '/payment-status/midtrans',
         builder: (context, state) {
-          // Midtrans sends these params: ?order_id=xxx&status_code=200&transaction_status=settlement
           final params = state.uri.queryParameters;
-          return MidtransPaymentStatusScreen(
-            orderId: params['order_id'],
-            statusCode: params['status_code'],
-            transactionStatus: params['transaction_status'],
-          );
+          return GlobalWrapper(child: MidtransPaymentStatusScreen(orderId: params['order_id']));
         },
       ),
       GoRoute(
@@ -466,10 +443,7 @@ class AppRoutes {
         path: '/payment-status/paystack',
         builder: (context, state) {
           final params = state.uri.queryParameters;
-          return PaystackPaymentStatusScreen(
-            trxref: params['trxref'],
-            reference: params['reference'],
-          );
+          return PaystackPaymentStatusScreen(orderId: params['order_id']);
         },
       ),
       GoRoute(

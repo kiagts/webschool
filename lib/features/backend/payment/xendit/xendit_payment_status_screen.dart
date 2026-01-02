@@ -10,10 +10,7 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 
 class XenditPaymentStatusScreen extends StatefulWidget {
-  // Xendit might not strictly append query params on redirect in the same way Midtrans does
-  // (Midtrans adds ?order_id=...), but if you configured the redirect correctly,
-  // you might need to rely on the ID being passed in the state or grabbed from the URL.
-  // For this implementation, we assume the router extracts 'order_id' or 'external_id' from the URL.
+  // We assume the router extracts 'order_id' or 'external_id' from the URL.
   final String? orderId;
 
   const XenditPaymentStatusScreen({
@@ -49,11 +46,22 @@ class _XenditPaymentStatusScreenState extends State<XenditPaymentStatusScreen> {
       return;
     }
 
+    final schoolId = dbRefs.schoolId.value;
+    if (schoolId == null) {
+      setState(() {
+        _isLoading = false;
+        _isSuccess = false;
+        _message = "User session invalid. Could not verify payment.";
+      });
+      return;
+    }
+
     try {
       // 2. Call Cloud Function (checkInvoiceStatus)
       // This function manually calls Xendit API to check status and updates Firestore
-      final result = await checkInvoiceStatus.call({
+      final result = await verifyAndFinalizeXenditPayment.call({
         'order_id': widget.orderId,
+        'schoolId': schoolId,
       });
 
       final data = result.data as Map<String, dynamic>;
@@ -61,16 +69,16 @@ class _XenditPaymentStatusScreenState extends State<XenditPaymentStatusScreen> {
       if (data['success'] == true) {
         final status = data['status']; // 'pending', 'succeeded', 'failed'
 
-        if (status == 'succeeded') {
+        if (status == 'succeeded' || status == 'PAID' || status == 'SETTLED') {
           setState(() {
             _isLoading = false;
             _isSuccess = true;
             _message = "Payment confirmed successfully!";
           });
-        } else if (status == 'pending') {
+        } else if (status == 'pending' || status == 'PENDING') {
           setState(() {
             _isLoading = false;
-            _isSuccess = false;
+            _isSuccess = false; // Not strictly success yet, but not error
             _message = "Payment is still pending. Please wait a moment or check your banking app.";
           });
         } else {
@@ -155,11 +163,15 @@ class _XenditPaymentStatusScreenState extends State<XenditPaymentStatusScreen> {
                           color: Colors.orange.withOpacity(0.1),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(_message.contains("pending") ? Icons.hourglass_top : Icons.error_outline, color: Colors.orange, size: 60),
+                        child: Icon(
+                          _message.toLowerCase().contains("pending") ? Icons.hourglass_top : Icons.error_outline,
+                          color: Colors.orange,
+                          size: 60,
+                        ),
                       ),
                       const SizedBox(height: 20),
                       Text(
-                        _message.contains("pending") ? "Payment Pending" : "Verification Failed",
+                        _message.toLowerCase().contains("pending") ? "Payment Pending" : "Verification Failed",
                         style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),

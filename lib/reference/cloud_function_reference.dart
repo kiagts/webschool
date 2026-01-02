@@ -21,19 +21,15 @@ HttpsCallable verifyAndFinalizeStripePayment = FirebaseFunctions.instanceFor(reg
 
 //XENDIT
 HttpsCallable createXenditInvoice = FirebaseFunctions.instanceFor(region: region).httpsCallable('createXenditInvoice');
-HttpsCallable checkInvoiceStatus = FirebaseFunctions.instanceFor(region: region).httpsCallable('checkInvoiceStatus');
+HttpsCallable verifyAndFinalizeXenditPayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('verifyAndFinalizeXenditPayment');
 
 //MIDTRANS
 HttpsCallable midtransCreateTransactionRequest = FirebaseFunctions.instanceFor(region: region).httpsCallable('midtransCreateTransactionRequest');
 HttpsCallable verifyAndFinalizeMidtransPayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('verifyAndFinalizeMidtransPayment');
 
 //PAYPAL
-// 1. Create Order (Initiate Payment)
 HttpsCallable paypalCreateOrderRequest = FirebaseFunctions.instanceFor(region: region).httpsCallable('paypalCreateOrderRequest');
-// 2. Finalize/Capture Order (Verify Payment)
 HttpsCallable verifyAndFinalizePaypalPayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('verifyAndFinalizePaypalPayment');
-// 3. Check Status (Optional, for manual checks)
-HttpsCallable checkPaypalPaymentStatus = FirebaseFunctions.instanceFor(region: region).httpsCallable('checkPaypalPaymentStatus');
 
 //PAYSTACK
 HttpsCallable paystackCreateTransactionRequest = FirebaseFunctions.instanceFor(region: region).httpsCallable('paystackCreateTransactionRequest');

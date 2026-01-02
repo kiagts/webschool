@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';
@@ -183,7 +184,6 @@ class PaymentTransactionController extends GetxController {
   }
 
   // --- Approval / Rejection Logic ---
-
   Future<void> processTransaction(BuildContext context, String txId, String schoolId, bool approve) async {
     try {
       showDialog(
@@ -221,6 +221,72 @@ class PaymentTransactionController extends GetxController {
       }
       if (context.mounted) {
         AppSnackbar.error(context, e.toString());
+      }
+    }
+  }
+
+  Future<void> verifyTransaction(BuildContext context, TransactionModel transaction) async {
+    try {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      );
+
+      HttpsCallable? callable;
+
+      switch (transaction.gateway) {
+        case 'midtrans':
+          callable = verifyAndFinalizeMidtransPayment;
+          break;
+        case 'paypal':
+          callable = verifyAndFinalizePaypalPayment;
+          break;
+        case 'paystack':
+          callable = verifyAndFinalizePaystackPayment;
+          break;
+        case 'stripe':
+          callable = verifyAndFinalizeStripePayment;
+          break;
+        case 'xendit':
+          callable = verifyAndFinalizeXenditPayment;
+          break;
+        default:
+          throw "Verification not supported for ${transaction.gateway}";
+      }
+
+      // Most verification functions expect the transaction ID or Order ID
+      final payload = {
+        'schoolId': transaction.schoolId,
+        'order_id': transaction.referenceId, // Gateway Order ID
+      };
+
+      final result = await callable.call(payload);
+
+      if (context.mounted) Navigator.of(context, rootNavigator: true).pop(); // Close Loading
+
+      final data = result.data as Map<String, dynamic>;
+
+      if (data['success'] == true) {
+        if (context.mounted) {
+          // Check if status actually changed
+          final newStatus = data['status'] ?? 'pending';
+          if (newStatus == 'succeeded' || newStatus == 'paid') {
+            AppSnackbar.success(context, "Payment verified: Paid");
+          } else {
+            AppSnackbar.info(context, "Payment verified: ${newStatus.toString().toUpperCase()}");
+          }
+        }
+        initialLoad(); // Refresh list
+      } else {
+        throw data['message'] ?? data['error'] ?? "Verification failed";
+      }
+    } catch (e) {
+      if (context.mounted && Navigator.canPop(context)) {
+        Navigator.of(context, rootNavigator: true).pop(); // Close Loading if error
+      }
+      if (context.mounted) {
+        AppSnackbar.error(context, "Error: $e");
       }
     }
   }

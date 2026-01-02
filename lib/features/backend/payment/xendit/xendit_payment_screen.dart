@@ -76,8 +76,6 @@ class _XenditPaymentScreenState extends State<XenditPaymentScreen> {
       if (data['success'] != true) throw data['error'] ?? "Failed to init Xendit";
 
       final String invoiceUrl = data['invoiceUrl'];
-
-      // 3. Handle Navigation based on Platform
       if (kIsWeb) {
         // WEB: Full page redirect
         web.window.location.href = invoiceUrl;

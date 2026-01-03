@@ -3,18 +3,16 @@ import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/activity/whiteboard/image_content.dart';
 import 'package:skulhub/models/activity/whiteboard/triangle.dart';
 import 'package:skulhub/models/activity/whiteboard/whiteboard_model.dart';
-import 'package:skulhub/models/user/user_model.dart'; // Ensure UserAccess is imported if not in whiteboard_model
+// Ensure UserAccess is imported if not in whiteboard_model
 import 'package:skulhub/package/drawing_board/flutter_drawing_board.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../controllers/whiteboard_detail_controller.dart';
@@ -194,7 +192,7 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
             right: 0,
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -204,13 +202,16 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                       padding: const EdgeInsets.all(4),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
+                        spacing: 5,
                         children: [
                           IconButton(
+                            padding: EdgeInsets.all(5),
                             onPressed: () => AppRoutes.goBack(context: context),
-                            icon: Icon(Remix.arrow_left_line, color: theme.iconTheme.color),
+                            icon: Icon(Remix.arrow_left_line, color: theme.iconTheme.color, size: 18),
                             tooltip: 'Back',
+                            visualDensity: VisualDensity.compact,
                           ),
-                          Container(width: 1, height: 24, color: theme.dividerColor),
+
                           ValueListenableBuilder<DrawConfig>(
                             valueListenable: controller.drawingController.drawConfig,
                             builder: (context, config, child) {
@@ -218,6 +219,8 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                                 () => IconButton(
                                   onPressed: !controller.canDraw.value ? null : () => _showColorPickerDialog(context),
                                   icon: Icon(Remix.palette_line, color: config.color == Colors.white && !isDark ? Colors.black : config.color),
+                                  iconSize: 18,
+                                  visualDensity: VisualDensity.compact,
                                 ),
                               );
                             },
@@ -234,7 +237,7 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
 
                       return Container(
                         decoration: _softDecoration(context, radius: 30),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -242,9 +245,10 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                               onPressed: (controller.isAdmin && controller.currentSlideIndex.value > 0) ? () => controller.updateSlideIndex(controller.currentSlideIndex.value - 1) : null,
                               icon: const Icon(Remix.arrow_left_s_line),
                               visualDensity: VisualDensity.compact,
+                              iconSize: 18,
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
                               child: Text(
                                 '${controller.currentSlideIndex.value + 1} / ${controller.whiteboard.value?.slides.length ?? 1}',
                                 style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
@@ -254,6 +258,7 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                               onPressed: (controller.isAdmin && controller.currentSlideIndex.value < (controller.whiteboard.value?.slides.length ?? 1) - 1) ? () => controller.updateSlideIndex(controller.currentSlideIndex.value + 1) : null,
                               icon: const Icon(Remix.arrow_right_s_line),
                               visualDensity: VisualDensity.compact,
+                              iconSize: 18,
                             ),
                           ],
                         ),
@@ -273,9 +278,10 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                             if (!controller.isAdmin) return const SizedBox.shrink();
 
                             return PopupMenuButton<String>(
-                              icon: const Icon(Remix.more_2_fill),
+                              icon: const Icon(Remix.more_2_fill, size: 18),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                               color: theme.cardColor,
+
                               surfaceTintColor: theme.cardColor,
                               onSelected: (value) {
                                 switch (value) {
@@ -331,6 +337,8 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                             },
                             icon: const Icon(Remix.group_line),
                             tooltip: 'Participants',
+                            iconSize: 18,
+                            visualDensity: VisualDensity.compact,
                           ),
                         ],
                       ),

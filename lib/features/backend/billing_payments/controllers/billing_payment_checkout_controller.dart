@@ -269,6 +269,7 @@ class BillingPaymentCheckoutController extends GetxController {
       'invoice_payment_id': invoicePaymentId, // Linked to Ledger
       'invoice_id': invoice.id,
       'user_id': student.id,
+      'sender_id': userController.userData.value?.id,
       'amount': amountToPay,
       'currency': invoice.currency,
       'type': 'income',

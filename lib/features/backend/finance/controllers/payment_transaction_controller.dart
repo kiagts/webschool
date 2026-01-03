@@ -6,8 +6,9 @@ import 'package:get/get.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/models/finance/transaction_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
-import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class PaymentTransactionController extends GetxController {
@@ -29,7 +30,7 @@ class PaymentTransactionController extends GetxController {
   // --- Filters ---
   var selectedStatus = 'All'.obs;
 
-  // Replaced TextEditingController with a reactive string for the query logic
+  // Client-side search query
   var searchQuery = ''.obs;
 
   @override
@@ -86,13 +87,11 @@ class PaymentTransactionController extends GetxController {
         _lastDocument = snapshot.docs.last;
 
         List<TransactionModel> newTransactions = [];
-        Set<String> userIdsToFetch = {};
-        Set<String> invoiceIdsToFetch = {};
 
         for (var doc in snapshot.docs) {
           final data = doc.data() as Map<String, dynamic>;
 
-          // Client-side Search Logic using the reactive string variable
+          // Client-side Search Logic
           if (searchQuery.value.isNotEmpty) {
             final refId = data['reference_id']?.toString().toLowerCase() ?? '';
             final id = doc.id.toLowerCase();
@@ -100,26 +99,15 @@ class PaymentTransactionController extends GetxController {
             if (!refId.contains(term) && !id.contains(term)) continue;
           }
 
-          final transaction = TransactionModel.fromFirestore(doc);
-          newTransactions.add(transaction);
-
-          if (transaction.userId.isNotEmpty && !userMap.containsKey(transaction.userId)) {
-            userIdsToFetch.add(transaction.userId);
-          }
-          if (transaction.invoiceId != null && !invoiceMap.containsKey(transaction.invoiceId)) {
-            invoiceIdsToFetch.add(transaction.invoiceId!);
-          }
+          newTransactions.add(TransactionModel.fromFirestore(doc));
         }
 
         if (newTransactions.isNotEmpty) {
-          await Future.wait([
-            _fetchUsers(userIdsToFetch),
-            _fetchInvoices(invoiceIdsToFetch),
-          ]);
+          // Optimized fetch for related data
+          await _fetchRelatedData(newTransactions);
           transactions.addAll(newTransactions);
         }
       } else {
-        // Handle empty result on initial load
         if (_lastDocument == null) {
           transactions.clear();
         }
@@ -129,48 +117,50 @@ class PaymentTransactionController extends GetxController {
     }
   }
 
-  Future<void> _fetchUsers(Set<String> userIds) async {
-    if (userIds.isEmpty) return;
-    try {
-      final chunks = _chunkList(userIds.toList(), 10);
-      for (var chunk in chunks) {
-        final snap = await FirebaseFirestore.instance.collection('users').where(FieldPath.documentId, whereIn: chunk).get();
-        for (var doc in snap.docs) {
-          userMap[doc.id] = UserModel.fromFirestore(doc);
-        }
-      }
-    } catch (e) {
-      debugPrint("Error fetching users: $e");
-    }
-  }
+  /// Optimized method to fetch Users and Invoices using batched 'whereIn' queries
+  Future<void> _fetchRelatedData(List<TransactionModel> txs) async {
+    // 1. Identify IDs that are not yet in our local maps
+    final userIds = txs.map((e) => e.userId).where((id) => id.isNotEmpty && !userMap.containsKey(id)).toSet().toList();
 
-  Future<void> _fetchInvoices(Set<String> invoiceIds) async {
-    if (invoiceIds.isEmpty) return;
-    try {
-      final chunks = _chunkList(invoiceIds.toList(), 10);
-      for (var chunk in chunks) {
-        final snap = await dbRefs.institutionInvoicesRef.where(FieldPath.documentId, whereIn: chunk).get();
-        for (var doc in snap.docs) {
-          invoiceMap[doc.id] = InstitutionInvoiceModel.fromFirestore(doc);
-        }
-      }
-    } catch (e) {
-      debugPrint("Error fetching invoices: $e");
-    }
-  }
+    final invoiceIds = txs.map((e) => e.invoiceId).where((id) => id != null && id.isNotEmpty && !invoiceMap.containsKey(id)).toSet().toList();
 
-  List<List<T>> _chunkList<T>(List<T> list, int chunkSize) {
-    List<List<T>> chunks = [];
-    for (int i = 0; i < list.length; i += chunkSize) {
-      int end = (i + chunkSize < list.length) ? i + chunkSize : list.length;
-      chunks.add(list.sublist(i, end));
+    // 2. Batch Fetch Users
+    if (userIds.isNotEmpty) {
+      try {
+        final users = await FirebaseService.getItemsByListId<UserModel>(
+          collectionRef: FirebaseFirestore.instance.collection('users'), // Using raw collection to match previous logic
+          listIds: userIds,
+          fromFirestore: (doc) => UserModel.fromFirestore(doc),
+        );
+
+        for (var user in users) {
+          userMap[user.id ?? 'xxx'] = user;
+        }
+      } catch (e) {
+        debugPrint("Error fetching related users: $e");
+      }
     }
-    return chunks;
+
+    // 3. Batch Fetch Invoices
+    if (invoiceIds.isNotEmpty) {
+      try {
+        final invoices = await FirebaseService.getItemsByListId<InstitutionInvoiceModel>(
+          collectionRef: dbRefs.institutionInvoicesRef,
+          listIds: invoiceIds,
+          fromFirestore: (doc) => InstitutionInvoiceModel.fromFirestore(doc),
+        );
+
+        for (var invoice in invoices) {
+          invoiceMap[invoice.id] = invoice;
+        }
+      } catch (e) {
+        debugPrint("Error fetching related invoices: $e");
+      }
+    }
   }
 
   // --- Event Handlers ---
 
-  // Replaced onSearchChanged/Debounce with this direct method
   void handleSearch(String val) {
     searchQuery.value = val.trim();
     initialLoad();
@@ -183,7 +173,8 @@ class PaymentTransactionController extends GetxController {
     }
   }
 
-  // --- Approval / Rejection Logic ---
+  // --- Actions ---
+
   Future<void> processTransaction(BuildContext context, String txId, String schoolId, bool approve) async {
     try {
       showDialog(
@@ -210,8 +201,16 @@ class PaymentTransactionController extends GetxController {
         if (context.mounted) {
           approve ? AppSnackbar.success(context, "Transaction approved successfully") : AppSnackbar.info(context, "Transaction rejected");
         }
-        // Refresh data to show new status
-        initialLoad();
+
+        // Update local state to reflect change without full reload if possible,
+        // otherwise reload.
+        final index = transactions.indexWhere((t) => t.id == txId);
+        if (index != -1) {
+          transactions[index] = transactions[index].copyWith(
+            status: approve ? TransactionStatus.succeeded : TransactionStatus.failed,
+            completedAt: Timestamp.now(),
+          );
+        }
       } else {
         throw data['message'] ?? "Unknown error";
       }
@@ -225,16 +224,19 @@ class PaymentTransactionController extends GetxController {
     }
   }
 
-  Future<void> verifyTransaction(BuildContext context, TransactionModel transaction) async {
-    try {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => const Center(child: CircularProgressIndicator()),
-      );
+  // Returns the updated model on success, null on failure
+  Future<TransactionModel?> verifyTransaction(BuildContext context, TransactionModel transaction) async {
+    // 1. Show Loading Dialog
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
 
+    try {
       HttpsCallable? callable;
 
+      // 2. Determine Gateway Function
       switch (transaction.gateway) {
         case 'midtrans':
           callable = verifyAndFinalizeMidtransPayment;
@@ -252,42 +254,58 @@ class PaymentTransactionController extends GetxController {
           callable = verifyAndFinalizeXenditPayment;
           break;
         default:
-          throw "Verification not supported for ${transaction.gateway}";
+          // Use 'throw' to jump immediately to catch block
+          throw "Verification not supported for gateway: ${transaction.gateway}";
       }
 
-      // Most verification functions expect the transaction ID or Order ID
-      final payload = {
-        'schoolId': transaction.schoolId,
-        'order_id': transaction.referenceId, // Gateway Order ID
-      };
+      final payload = {'schoolId': transaction.schoolId, 'order_id': transaction.id};
 
       final result = await callable.call(payload);
-
-      if (context.mounted) Navigator.of(context, rootNavigator: true).pop(); // Close Loading
-
       final data = result.data as Map<String, dynamic>;
 
+      // 3. CLOSE DIALOG (Success Path)
+      // We do this BEFORE updating UI to ensure the loader is gone.
+      if (context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+
+      // 4. Handle Response
       if (data['success'] == true) {
         if (context.mounted) {
-          // Check if status actually changed
-          final newStatus = data['status'] ?? 'pending';
-          if (newStatus == 'succeeded' || newStatus == 'paid') {
-            AppSnackbar.success(context, "Payment verified: Paid");
-          } else {
-            AppSnackbar.info(context, "Payment verified: ${newStatus.toString().toUpperCase()}");
-          }
+          AppSnackbar.success(context, "Payment Verified Successfully");
         }
-        initialLoad(); // Refresh list
+
+        // Create updated model locally
+        final updatedTransaction = transaction.copyWith(
+          status: TransactionStatus.succeeded,
+          completedAt: Timestamp.now(),
+        );
+
+        // Update Controller List
+        final index = transactions.indexWhere((t) => t.id == transaction.id);
+        if (index != -1) {
+          transactions[index] = updatedTransaction;
+        }
+
+        return updatedTransaction;
       } else {
-        throw data['message'] ?? data['error'] ?? "Verification failed";
+        // Explicitly throw failure message to be caught below
+        throw data['message'] ?? data['error'] ?? "Verification returned false";
       }
     } catch (e) {
-      if (context.mounted && Navigator.canPop(context)) {
-        Navigator.of(context, rootNavigator: true).pop(); // Close Loading if error
-      }
+      print("Verification Error: $e"); // Debug log for console
+
+      // 5. CLOSE DIALOG (Error Path)
+      // strictly check rootNavigator to find the dialog
       if (context.mounted) {
-        AppSnackbar.error(context, "Error: $e");
+        if (Navigator.of(context, rootNavigator: true).canPop()) {
+          Navigator.of(context, rootNavigator: true).pop();
+        }
+
+        // Show error to user
+        AppSnackbar.error(context, "Verification Failed: $e");
       }
+      return null;
     }
   }
 }

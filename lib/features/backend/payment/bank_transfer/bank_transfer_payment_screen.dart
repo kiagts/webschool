@@ -7,6 +7,7 @@ import 'package:skulhub/models/finance/payment_gateway_setting_model.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
@@ -241,7 +242,7 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
           Text("Total Amount Due", style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey)),
           const SizedBox(height: 8),
           Text(
-            "${widget.invoice.currency} ${widget.amount.toStringAsFixed(2)}",
+            AppHelper.formatCurrency(widget.amount, widget.invoice.currency),
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
               fontWeight: FontWeight.w800,
               color: Theme.of(context).colorScheme.primary,

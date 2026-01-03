@@ -24,7 +24,6 @@ class PaymentTransactionScreen extends StatefulWidget {
 
 class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
   late final PaymentTransactionController controller;
-  // Define local controller here
   late final TextEditingController _searchController;
 
   @override
@@ -109,6 +108,8 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
                 invoice: invoice,
                 onApprove: () => controller.processTransaction(context, tx.id, tx.schoolId, true),
                 onReject: () => controller.processTransaction(context, tx.id, tx.schoolId, false),
+                // Directly pass the controller method which now matches the expected signature
+                onVerify: () => controller.verifyTransaction(context, tx),
               );
             },
           );
@@ -135,14 +136,12 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
       ),
       child: Row(
         children: [
-          // Search Bar
           Expanded(
             child: TextField(
-              controller: _searchController, // Using local controller
-              onSubmitted: (value) => controller.handleSearch(value), // Trigger search on Enter
+              controller: _searchController,
+              onSubmitted: (value) => controller.handleSearch(value),
               decoration: AppDecoration.customInputDecoration(
                 context,
-                // Changed from simple Icon to IconButton for triggering search
                 suffixIcon: IconButton(
                   icon: const Icon(EvaIcons.searchOutline),
                   color: Colors.grey,
@@ -152,11 +151,9 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
                 bgColor: Theme.of(context).cardColor,
                 borderRadius: 25,
               ),
-              // Removed onChanged to stop debounce behavior
             ),
           ),
           const SizedBox(width: 12),
-          // Filter Dropdown
           Obx(
             () => PopupMenuButton<String>(
               initialValue: controller.selectedStatus.value,
@@ -199,6 +196,7 @@ class _TransactionCard extends StatelessWidget {
   final InstitutionInvoiceModel? invoice;
   final VoidCallback onApprove;
   final VoidCallback onReject;
+  final Future<TransactionModel?> Function() onVerify;
 
   const _TransactionCard({
     required this.transaction,
@@ -206,17 +204,58 @@ class _TransactionCard extends StatelessWidget {
     this.invoice,
     required this.onApprove,
     required this.onReject,
+    required this.onVerify,
   });
 
   void _showDetails(BuildContext context) {
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (_) => TransactionDetailModal(
         transaction: transaction,
         user: user,
         invoice: invoice,
         onApprove: onApprove,
         onReject: onReject,
+        onVerify: onVerify,
+      ),
+    );
+  }
+
+  // NEW: Helper method to show confirmation dialog
+  void _showConfirmationDialog(BuildContext context, {required bool isApprove}) {
+    final action = isApprove ? "Approve" : "Reject";
+    final color = isApprove ? Colors.green : Colors.red;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text("Confirm $action"),
+        content: Text("Are you sure you want to ${action.toLowerCase()} this transaction?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              "Cancel",
+              style: TextStyle(color: Theme.of(context).hintColor),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: color,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              Navigator.pop(ctx); // Close dialog
+              if (isApprove) {
+                onApprove();
+              } else {
+                onReject();
+              }
+            },
+            child: Text(action),
+          ),
+        ],
       ),
     );
   }
@@ -398,13 +437,18 @@ class _TransactionCard extends StatelessWidget {
                     Container(width: 1, height: 20, color: Theme.of(context).dividerColor),
                     const SizedBox(width: 8),
 
+                    // REJECT BUTTON
                     TextButton(
-                      onPressed: onReject,
+                      // UPDATED: Now calls _showConfirmationDialog
+                      onPressed: () => _showConfirmationDialog(context, isApprove: false),
                       child: const Text("Reject", style: TextStyle(color: Colors.red, fontSize: 14)),
                     ),
                     const SizedBox(width: 8),
+
+                    // APPROVE BUTTON
                     ElevatedButton(
-                      onPressed: onApprove,
+                      // UPDATED: Now calls _showConfirmationDialog
+                      onPressed: () => _showConfirmationDialog(context, isApprove: true),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.green,
                         foregroundColor: Colors.white,

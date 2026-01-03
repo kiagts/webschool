@@ -81,8 +81,8 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               // 3. Animation Floating Above Card
               Container(
-                height: 180,
-                margin: const EdgeInsets.only(bottom: 20),
+                height: 130,
+                margin: const EdgeInsets.only(bottom: 10),
                 child: Lottie.asset(
                   'assets/lottie/welcome.json',
                   fit: BoxFit.contain,
@@ -103,7 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
               // 4. The Modern Floating Form Card
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(30),
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
                   borderRadius: BorderRadius.circular(24),

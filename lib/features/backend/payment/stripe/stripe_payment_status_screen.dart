@@ -1,14 +1,18 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/finance/transaction_model.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
-import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class StripePaymentStatusScreen extends StatefulWidget {
-  // We only need the orderId (or paymentIntentId) to query the status from our backend
   final String? orderId;
 
   const StripePaymentStatusScreen({
@@ -20,242 +24,434 @@ class StripePaymentStatusScreen extends StatefulWidget {
   State<StripePaymentStatusScreen> createState() => _StripePaymentStatusScreenState();
 }
 
-class _StripePaymentStatusScreenState extends State<StripePaymentStatusScreen> with SingleTickerProviderStateMixin {
+class _StripePaymentStatusScreenState extends State<StripePaymentStatusScreen> {
+  // Dependencies
   final dbRefs = Get.find<FirestoreReferences>();
+  final userController = Get.find<UserController>();
 
+  // State
   bool _isLoading = true;
-  bool _isSuccess = false;
-  String _message = "Verifying payment status...";
-
-  // Animation for the checkmark
-  late AnimationController _animController;
-  late Animation<double> _scaleAnimation;
+  TransactionModel? _transaction;
+  String _statusMessage = "Initializing...";
 
   @override
   void initState() {
     super.initState();
-
-    // Setup Animation
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 800),
-    );
-    _scaleAnimation = CurvedAnimation(parent: _animController, curve: Curves.elasticOut);
-
-    _verifyPayment();
+    _verifyAndFetchTransaction();
   }
 
-  @override
-  void dispose() {
-    _animController.dispose();
-    super.dispose();
-  }
+  /// 1. Verifies payment with Server (Cloud Function)
+  /// 2. Fetches the latest TransactionModel from Firestore
+  Future<void> _verifyAndFetchTransaction() async {
+    setState(() {
+      _isLoading = true;
+      _statusMessage = "Verifying payment with Stripe...";
+    });
 
-  Future<void> _verifyPayment() async {
-    // 1. Validate Inputs
     if (widget.orderId == null) {
-      setState(() {
-        _isLoading = false;
-        _isSuccess = false;
-        _message = "Invalid response. Missing Order ID.";
-      });
-      return;
-    }
-
-    final schoolId = dbRefs.schoolId.value;
-    if (schoolId == null) {
-      setState(() {
-        _isLoading = false;
-        _isSuccess = false;
-        _message = "User session invalid. Could not verify payment.";
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _statusMessage = "Invalid Order ID.";
+        });
+      }
       return;
     }
 
     try {
-      // 2. Call Cloud Function to confirm with Stripe API
-      // Ensure 'verifyAndFinalizeStripePayment' is defined in your cloud_function_reference.dart
-      final result = await verifyAndFinalizeStripePayment.call({
-        'order_id': widget.orderId,
-        'schoolId': schoolId,
-      });
+      final schoolId = dbRefs.schoolId.value;
 
-      final data = result.data as Map<String, dynamic>;
+      // Step A: Attempt server-side verification
+      if (schoolId != null) {
+        try {
+          await verifyAndFinalizeStripePayment.call({
+            'order_id': widget.orderId,
+            'schoolId': schoolId,
+          });
+          // We proceed to fetch the document regardless of the specific return
+          // value here, as the Cloud Function updates the Firestore doc.
+        } catch (e) {
+          debugPrint("Verification warning (non-fatal): $e");
+          // It's possible the payment was already verified via webhook
+        }
+      }
 
-      if (data['success'] == true) {
-        setState(() {
-          _isLoading = false;
-          _isSuccess = true;
-          _message = "Payment confirmed successfully!";
-        });
-        _animController.forward(); // Start success animation
+      // Step B: Fetch the actual Transaction Document
+      final doc = await dbRefs.transactionsRef.doc(widget.orderId).get();
+
+      if (doc.exists) {
+        if (mounted) {
+          setState(() {
+            _transaction = TransactionModel.fromFirestore(doc);
+          });
+        }
       } else {
-        throw data['error'] ?? "Payment verification failed.";
+        debugPrint("Transaction document not found for ID: ${widget.orderId}");
       }
     } catch (e) {
-      setState(() {
-        _isLoading = false;
-        _isSuccess = false;
-        _message = "Verification Error: $e";
-      });
+      debugPrint("Error in verifyAndFetch: $e");
+      if (mounted) AppSnackbar.error(context, "Failed to load transaction details.");
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _cancelTransaction() async {
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Cancel Transaction"),
+        content: const Text("Are you sure you want to cancel this transaction?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text("No, Keep it"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text("Yes, Cancel", style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    setState(() => _isLoading = true);
+    try {
+      // Update Firestore status to cancelled
+      await dbRefs.transactionsRef.doc(widget.orderId).update({'status': 'cancelled'});
+
+      if (mounted) {
+        AppSnackbar.success(context, "Transaction cancelled successfully");
+        await _verifyAndFetchTransaction(); // Refresh UI
+      }
+    } catch (e) {
+      debugPrint("Cancel error: $e");
+      if (mounted) AppSnackbar.error(context, "Failed to cancel transaction");
+      setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final backgroundColor = isDark ? const Color(0xFF121212) : const Color(0xFFF5F7FA);
+
     return Scaffold(
-      backgroundColor: Colors.grey[100],
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // --- STATUS CARD ---
-              Container(
-                constraints: const BoxConstraints(maxWidth: 400),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(32.0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // --- LOADING STATE ---
-                      if (_isLoading) ...[
-                        const LoadingAnimationWidget(),
+      backgroundColor: backgroundColor,
+      body: _isLoading
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const LoadingAnimationWidget(),
+                  const SizedBox(height: 20),
+                  Text(_statusMessage, style: TextStyle(color: Colors.grey[600])),
+                ],
+              ),
+            )
+          : _transaction == null
+          ? _buildNotFound(context)
+          : SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 500),
+                    child: Column(
+                      children: [
+                        _buildReceiptCard(context, isDark),
                         const SizedBox(height: 24),
-                        Text(
-                          "Verifying with Stripe...",
-                          style: TextStyle(color: Colors.grey[600], fontSize: 16),
-                        ),
-                      ]
-                      // --- SUCCESS STATE ---
-                      else if (_isSuccess) ...[
-                        ScaleTransition(
-                          scale: _scaleAnimation,
-                          child: Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: Colors.green.shade50,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.check_rounded, color: Colors.green, size: 48),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        const Text(
-                          "Payment Successful!",
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          "Your payment has been processed successfully.",
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 14, color: Colors.grey[600]),
-                        ),
-                        const SizedBox(height: 24),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.grey[50],
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.grey[200]!),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                "Order ID: ",
-                                style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                              ),
-                              Flexible(
-                                child: Text(
-                                  widget.orderId ?? "-",
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 32),
-                        SizedBox(
-                          width: double.infinity,
-                          child: DynamicButton(
-                            onTap: () => context.go(AppUrl.billing),
-                            builder: (_) => const Text(
-                              "Return to Invoices",
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ),
-                      ]
-                      // --- ERROR STATE ---
-                      else ...[
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.red.shade50,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.error_outline_rounded, color: Colors.red, size: 48),
-                        ),
-                        const SizedBox(height: 24),
-                        const Text(
-                          "Payment Failed",
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _message,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 14, color: Colors.redAccent),
-                        ),
-                        const SizedBox(height: 32),
-                        SizedBox(
-                          width: double.infinity,
-                          child: DynamicButton(
-                            backgroundColor: Colors.grey[800],
-                            onTap: () => context.go(AppUrl.billing),
-                            builder: (_) => const Text(
-                              "Back to Billing",
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ),
+                        _buildBottomActions(context),
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
+            ),
+    );
+  }
 
-              const SizedBox(height: 24),
-              // Brand / Footer
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.lock_outline, size: 14, color: Colors.grey[500]),
-                  const SizedBox(width: 4),
-                  Text(
-                    "Secured by Stripe",
-                    style: TextStyle(color: Colors.grey[500], fontSize: 12),
-                  ),
-                ],
+  Widget _buildNotFound(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.receipt_long_outlined, size: 64, color: Colors.grey[400]),
+          const SizedBox(height: 16),
+          Text("Transaction not found", style: TextStyle(color: Colors.grey[600], fontSize: 16)),
+          const SizedBox(height: 24),
+          TextButton(
+            onPressed: () => context.go(AppUrl.billing),
+            child: const Text("Back to Billing"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReceiptCard(BuildContext context, bool isDark) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 32),
+          // 1. Status Notification
+          _buildStatusHeader(context, isDark),
+
+          const SizedBox(height: 24),
+
+          // 2. Amount Display
+          Center(
+            child: Text(
+              AppHelper.formatCurrency(_transaction!.amount, _transaction!.currency),
+              style: TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.w800,
+                color: isDark ? Colors.white : Colors.black87,
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 32),
+          _buildDashedDivider(context, isDark),
+          const SizedBox(height: 32),
+
+          // 3. Details
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24.0),
+            child: _buildDetailsContent(context, isDark),
+          ),
+
+          const SizedBox(height: 24),
+
+          // 4. Action Buttons (Cancel)
+          _buildActionButtons(context),
+
+          const SizedBox(height: 30),
+
+          // 5. Brand Footer
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.lock_outline, size: 14, color: Colors.grey[500]),
+              const SizedBox(width: 4),
+              Text(
+                "Secured by Stripe",
+                style: TextStyle(color: Colors.grey[500], fontSize: 12),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 20),
+        ],
       ),
     );
+  }
+
+  Widget _buildStatusHeader(BuildContext context, bool isDark) {
+    Color color;
+    IconData icon;
+    String title;
+    String message;
+
+    // Map TransactionStatus to UI
+    switch (_transaction!.status) {
+      case TransactionStatus.succeeded:
+        color = Colors.green;
+        icon = Icons.check_circle_outline;
+        title = "Payment Successful";
+        message = "Your Stripe transaction is complete.";
+        break;
+      case TransactionStatus.failed:
+        color = Colors.red;
+        icon = Icons.error_outline;
+        title = "Payment Failed";
+        message = "The transaction was denied or failed.";
+        break;
+      case TransactionStatus.cancelled:
+        color = Colors.grey;
+        icon = Icons.cancel_outlined;
+        title = "Cancelled";
+        message = "You have cancelled this transaction.";
+        break;
+      case TransactionStatus.pending:
+      default:
+        color = Colors.blue;
+        icon = Icons.credit_card;
+        title = "Processing Payment";
+        message = "Please complete the payment via Stripe.";
+        break;
+    }
+
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 50, color: color),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+            color: isDark ? Colors.white : Colors.black87,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDetailsContent(BuildContext context, bool isDark) {
+    return Column(
+      children: [
+        _buildInfoRow(context, "Order ID", _transaction!.referenceId ?? _transaction!.id, isMono: true),
+        const SizedBox(height: 16),
+        _buildInfoRow(context, "Date", DateFormat('dd MMM yyyy, HH:mm').format(_transaction!.createdAt.toDate())),
+        const SizedBox(height: 16),
+        _buildInfoRow(context, "Payment Method", _formatPaymentMethod(_transaction!.gateway)),
+        const SizedBox(height: 16),
+        _buildInfoRow(context, "Status", _transaction!.status.name.toUpperCase()),
+      ],
+    );
+  }
+
+  Widget _buildActionButtons(BuildContext context) {
+    final currentUser = userController.userData.value;
+    final isSender = currentUser?.id != null && currentUser!.id == _transaction!.senderId;
+    final isPending = _transaction!.status == TransactionStatus.pending;
+
+    // Only show Cancel button if:
+    // 1. Transaction is Pending
+    // 2. Current User is the Sender
+    if (!isPending || !isSender) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24.0),
+      child: Column(
+        children: [
+          _buildDashedDivider(context, Theme.of(context).brightness == Brightness.dark),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            child: TextButton(
+              onPressed: _isLoading ? null : _cancelTransaction,
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.red[400],
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                backgroundColor: Colors.red.withOpacity(0.05),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              child: const Text("Cancel Transaction"),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBottomActions(BuildContext context) {
+    return TextButton.icon(
+      onPressed: () {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          // Fallback navigation logic
+          if (_transaction?.invoicePaymentId != null) {
+            context.go('${AppUrl.billing}/${_transaction?.invoiceId}');
+          } else {
+            context.go(AppUrl.billing);
+          }
+        }
+      },
+      icon: const Icon(Icons.arrow_back, size: 18),
+      label: const Text("Back to Billing"),
+      style: TextButton.styleFrom(
+        foregroundColor: Colors.grey[600],
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(BuildContext context, String label, String value, {bool isMono = false}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(color: Colors.grey[600], fontSize: 14),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+              fontFamily: isMono ? 'Monospace' : null,
+              color: Theme.of(context).textTheme.bodyMedium?.color,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDashedDivider(BuildContext context, bool isDark) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final boxWidth = constraints.constrainWidth();
+        const dashWidth = 8.0;
+        const dashHeight = 1.0;
+        final dashCount = (boxWidth / (2 * dashWidth)).floor();
+        return Flex(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          direction: Axis.horizontal,
+          children: List.generate(dashCount, (_) {
+            return SizedBox(
+              width: dashWidth,
+              height: dashHeight,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: isDark ? Colors.grey[700] : Colors.grey[300]),
+              ),
+            );
+          }),
+        );
+      },
+    );
+  }
+
+  String _formatPaymentMethod(String gateway) {
+    if (gateway.toLowerCase().contains('stripe')) return 'Online Payment (Stripe)';
+    return gateway;
   }
 }

@@ -20,7 +20,12 @@ class TransactionModel {
   // --- Links ---
   final String invoicePaymentId; // REQUIRED: The parent ledger this belongs to
   final String? invoiceId; // Optional: For direct querying/analytics
-  final String userId; // Who performed the action (Parent/Student/Admin)
+
+  /// The ID of the Student (Beneficiary).
+  final String userId;
+
+  /// The ID of the User who performed the action (Parent, Admin, etc.).
+  final String senderId;
 
   // --- Financial Details ---
   final double amount; // Always positive. Type determines + or -
@@ -44,6 +49,7 @@ class TransactionModel {
     required this.invoicePaymentId,
     this.invoiceId,
     required this.userId,
+    required this.senderId, // New required field
     required this.amount,
     required this.currency,
     required this.type,
@@ -65,6 +71,45 @@ class TransactionModel {
   // Is this money leaving the school?
   bool get isRefund => type == TransactionType.expense;
 
+  // --- copyWith Method ---
+  TransactionModel copyWith({
+    String? id,
+    String? schoolId,
+    String? invoicePaymentId,
+    String? invoiceId,
+    String? userId,
+    String? senderId, // Added to copyWith
+    double? amount,
+    String? currency,
+    TransactionType? type,
+    TransactionStatus? status,
+    String? gateway,
+    String? referenceId,
+    Map<String, dynamic>? gatewayMetadata,
+    String? description,
+    Timestamp? createdAt,
+    Timestamp? completedAt,
+  }) {
+    return TransactionModel(
+      id: id ?? this.id,
+      schoolId: schoolId ?? this.schoolId,
+      invoicePaymentId: invoicePaymentId ?? this.invoicePaymentId,
+      invoiceId: invoiceId ?? this.invoiceId,
+      userId: userId ?? this.userId,
+      senderId: senderId ?? this.senderId, // Added here
+      amount: amount ?? this.amount,
+      currency: currency ?? this.currency,
+      type: type ?? this.type,
+      status: status ?? this.status,
+      gateway: gateway ?? this.gateway,
+      referenceId: referenceId ?? this.referenceId,
+      gatewayMetadata: gatewayMetadata ?? this.gatewayMetadata,
+      description: description ?? this.description,
+      createdAt: createdAt ?? this.createdAt,
+      completedAt: completedAt ?? this.completedAt,
+    );
+  }
+
   // --- Factory ---
   factory TransactionModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
@@ -74,6 +119,7 @@ class TransactionModel {
       invoicePaymentId: data['invoice_payment_id'] ?? '',
       invoiceId: data['invoice_id'],
       userId: data['user_id'] ?? '',
+      senderId: data['sender_id'] ?? '', // Added mapping
       amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
       currency: data['currency'] ?? 'IDR',
       type: TransactionType.values.firstWhere((e) => e.name == data['type'], orElse: () => TransactionType.income),
@@ -95,6 +141,7 @@ class TransactionModel {
       'invoice_payment_id': invoicePaymentId,
       'invoice_id': invoiceId,
       'user_id': userId,
+      'sender_id': senderId, // Added to map
       'amount': amount,
       'currency': currency,
       'type': type.name,

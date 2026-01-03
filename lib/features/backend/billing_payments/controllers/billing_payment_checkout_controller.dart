@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/payment/bank_transfer/bank_transfer_payment_screen.dart';
 import 'package:skulhub/features/backend/payment/midtrans/midtrans_payment_screen.dart';
+import 'package:skulhub/features/backend/payment/offline/offline_payment_screen.dart';
 import 'package:skulhub/features/backend/payment/paypal/paypal_payment_screen.dart';
 import 'package:skulhub/features/backend/payment/paystack/paystack_payment_screen.dart';
 import 'package:skulhub/features/backend/payment/stripe/stripe_payment_screen.dart';
@@ -85,11 +86,18 @@ class BillingPaymentCheckoutController extends GetxController {
       return;
     }
 
+    final gateway = selectedGateway.value!;
+
+    // --- CHECK AVAILABILITY BEFORE CREATING TRANSACTION ---
+    if (!_isGatewayAvailable(gateway)) {
+      AppSnackbar.error(context, "The selected payment method is currently unavailable.");
+      return;
+    }
+    // -----------------------------------------------------
+
     isProcessing.value = true;
 
     try {
-      final gateway = selectedGateway.value!;
-
       // STEP 1: Ensure the "Ledger" (InvoicePaymentModel) exists
       // We need this ID to link the transaction to the correct balance sheet.
       final String invoicePaymentId = await _getOrCreateInvoicePaymentSummary();
@@ -177,7 +185,7 @@ class BillingPaymentCheckoutController extends GetxController {
         );
         break;
       case 'bank_transfer':
-        // Ensure we have bank accounts configured
+        // Double check config (though caught by _isGatewayAvailable now)
         if (gatewaySettings.value?.bankAccounts.isEmpty ?? true) {
           AppSnackbar.error(context, "No bank accounts configured for this school.");
           return;
@@ -189,6 +197,13 @@ class BillingPaymentCheckoutController extends GetxController {
           transactionRef: transactionRef,
           invoicePaymentId: invoicePaymentId,
           bankAccounts: gatewaySettings.value!.bankAccounts,
+        );
+        break;
+
+      case 'offline':
+        nextScreen = OfflinePaymentScreen(
+          invoice: invoice,
+          transactionId: transactionRef,
         );
         break;
 
@@ -205,6 +220,31 @@ class BillingPaymentCheckoutController extends GetxController {
         AppSnackbar.success(context, "Payment processing initiated");
       }
     });
+  }
+
+  // --- VALIDATION HELPER ---
+
+  /// Checks if the selected gateway is properly configured in settings.
+  bool _isGatewayAvailable(String gateway) {
+    final settings = gatewaySettings.value;
+    if (settings == null) return false;
+
+    switch (gateway) {
+      case 'bank_transfer':
+        return settings.bankAccounts.isNotEmpty;
+
+      // TODO: Map these to your specific booleans in PaymentGatewaySettingsModel
+      // Example:
+      // case 'stripe': return settings.isStripeEnabled;
+      // case 'xendit': return settings.isXenditEnabled;
+
+      case 'offline':
+        return true;
+
+      default:
+        // Default to true to avoid blocking unless explicitly disabled in model
+        return true;
+    }
   }
 
   // --- CORE DATA HELPERS ---

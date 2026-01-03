@@ -39,3 +39,5 @@ HttpsCallable verifyAndFinalizePaystackPayment = FirebaseFunctions.instanceFor(r
 HttpsCallable bankTransferSubmitPayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('bankTransferSubmitPayment');
 HttpsCallable approveBankTransfer = FirebaseFunctions.instanceFor(region: region).httpsCallable('approveBankTransfer');
 HttpsCallable rejectBankTransfer = FirebaseFunctions.instanceFor(region: region).httpsCallable('rejectBankTransfer');
+
+HttpsCallable verifyOfflinePayment = FirebaseFunctions.instanceFor(region: region).httpsCallable('verifyOfflinePayment');

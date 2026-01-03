@@ -226,6 +226,11 @@ class PaymentTransactionController extends GetxController {
 
   // Returns the updated model on success, null on failure
   Future<TransactionModel?> verifyTransaction(BuildContext context, TransactionModel transaction) async {
+    // 0. Handle Offline Gateway explicitly
+    if (transaction.gateway == 'offline') {
+      return verifyOfflinePaymentData(context, transaction);
+    }
+
     // 1. Show Loading Dialog
     showDialog(
       context: context,
@@ -254,7 +259,6 @@ class PaymentTransactionController extends GetxController {
           callable = verifyAndFinalizeXenditPayment;
           break;
         default:
-          // Use 'throw' to jump immediately to catch block
           throw "Verification not supported for gateway: ${transaction.gateway}";
       }
 
@@ -264,7 +268,6 @@ class PaymentTransactionController extends GetxController {
       final data = result.data as Map<String, dynamic>;
 
       // 3. CLOSE DIALOG (Success Path)
-      // We do this BEFORE updating UI to ensure the loader is gone.
       if (context.mounted) {
         Navigator.of(context, rootNavigator: true).pop();
       }
@@ -289,20 +292,81 @@ class PaymentTransactionController extends GetxController {
 
         return updatedTransaction;
       } else {
-        // Explicitly throw failure message to be caught below
         throw data['message'] ?? data['error'] ?? "Verification returned false";
       }
     } catch (e) {
-      print("Verification Error: $e"); // Debug log for console
-
-      // 5. CLOSE DIALOG (Error Path)
-      // strictly check rootNavigator to find the dialog
+      print("Verification Error: $e");
       if (context.mounted) {
         if (Navigator.of(context, rootNavigator: true).canPop()) {
           Navigator.of(context, rootNavigator: true).pop();
         }
+        AppSnackbar.error(context, "Verification Failed: $e");
+      }
+      return null;
+    }
+  }
 
-        // Show error to user
+  // UPDATED: Now returns Future<TransactionModel?> to match verifyTransaction signature
+  Future<TransactionModel?> verifyOfflinePaymentData(BuildContext context, TransactionModel transaction) async {
+    try {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      );
+
+      // 1. Call Cloud Function
+      final HttpsCallable callable = verifyOfflinePayment;
+
+      final result = await callable.call(<String, dynamic>{
+        'transactionId': transaction.id,
+        'schoolId': transaction.schoolId,
+      });
+
+      final data = result.data as Map<dynamic, dynamic>;
+
+      // Close Loading
+      if (context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+
+      if (data['success'] == true) {
+        // 2. Prepare Local Update for Instant UI Feedback
+        final Map<String, dynamic> updatedMetadata = Map.from(transaction.gatewayMetadata);
+
+        updatedMetadata['digital_signature'] = data['signature'];
+        updatedMetadata['verified_by'] = data['verifiedBy'];
+        updatedMetadata['verified_at'] = data['verifiedAt'];
+        updatedMetadata['verification_method'] = 'cloud_secure_sha256';
+
+        final updatedTransaction = transaction.copyWith(
+          status: TransactionStatus.succeeded,
+          gatewayMetadata: updatedMetadata,
+          completedAt: Timestamp.now(),
+        );
+
+        // 3. Update Local List
+        final index = transactions.indexWhere((t) => t.id == transaction.id);
+        if (index != -1) {
+          transactions[index] = updatedTransaction;
+          transactions.refresh();
+        }
+
+        if (context.mounted) {
+          AppSnackbar.success(context, "Payment Signed & Verified (Cloud Secured)");
+        }
+
+        return updatedTransaction;
+      } else {
+        throw data['message'] ?? "Verification failed";
+      }
+    } catch (e) {
+      debugPrint("Cloud Verification Error: $e");
+      if (context.mounted) {
+        // If loading is still open, close it
+        if (Navigator.of(context, rootNavigator: true).canPop()) {
+          Navigator.of(context, rootNavigator: true).pop();
+        }
         AppSnackbar.error(context, "Verification Failed: $e");
       }
       return null;

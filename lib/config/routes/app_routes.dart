@@ -14,6 +14,7 @@ import 'package:skulhub/features/backend/finance/views/payment_screen.dart';
 import 'package:skulhub/features/backend/payment/bank_transfer/bank_transfer_payment_status_screen.dart';
 import 'package:skulhub/features/backend/payment/midtrans/midtrans_cancel_screen.dart';
 import 'package:skulhub/features/backend/payment/midtrans/midtrans_payment_status_screen.dart';
+import 'package:skulhub/features/backend/payment/offline/offline_payment_status_screen.dart';
 import 'package:skulhub/features/backend/payment/paypal/paypal_cancel_screen.dart';
 import 'package:skulhub/features/backend/payment/paypal/paypal_payment_status_screen.dart';
 import 'package:skulhub/features/backend/payment/paystack/paystack_cancel_screen.dart';
@@ -445,6 +446,14 @@ class AppRoutes {
         builder: (context, state) {
           final params = state.uri.queryParameters;
           return BankTransferPaymentStatusScreen(orderId: params['order_id'] ?? 'xxx');
+        },
+      ),
+
+      GoRoute(
+        path: '/payment-status/offline',
+        builder: (context, state) {
+          final params = state.uri.queryParameters;
+          return OfflinePaymentStatusScreen(orderId: params['order_id'] ?? 'xxx');
         },
       ),
 

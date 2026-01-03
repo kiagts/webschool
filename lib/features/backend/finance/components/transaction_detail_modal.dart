@@ -1,12 +1,17 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart'; // Added for Get.find
 import 'package:intl/intl.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart'; // Added for School Settings
+import 'package:skulhub/features/backend/payment/offline/receipt_pdf_helper.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/models/finance/transaction_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/photo_viewer.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/services/user_service.dart'; // Ensure this is imported
+import 'package:skulhub/utils/ui/app_snackbar.dart'; // For error showing
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 
 class TransactionDetailModal extends StatefulWidget {
@@ -15,7 +20,6 @@ class TransactionDetailModal extends StatefulWidget {
   final InstitutionInvoiceModel? invoice;
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
-  // Changed to return Future<TransactionModel?> for local update
   final Future<TransactionModel?> Function()? onVerify;
 
   const TransactionDetailModal({
@@ -34,23 +38,91 @@ class TransactionDetailModal extends StatefulWidget {
 
 class _TransactionDetailModalState extends State<TransactionDetailModal> {
   late TransactionModel _transaction;
+  String? _verifierName;
+  bool _isGeneratingPdf = false; // State for PDF loading
 
   @override
   void initState() {
     super.initState();
     _transaction = widget.transaction;
+    _fetchVerifierName();
+  }
+
+  // --- 1. Fetch Verifier Name Logic ---
+  Future<void> _fetchVerifierName() async {
+    final metadata = _transaction.gatewayMetadata;
+    final verifiedById = metadata['verified_by'];
+
+    if (verifiedById != null && verifiedById is String && verifiedById.isNotEmpty) {
+      try {
+        final user = await UserService.getUserById(verifiedById);
+        if (mounted && user != null) {
+          setState(() {
+            _verifierName = user.name;
+          });
+        }
+      } catch (e) {
+        debugPrint("Error fetching verifier name: $e");
+      }
+    }
+  }
+
+  // --- 2. PDF Generation Logic ---
+  Future<void> _downloadReceipt() async {
+    setState(() => _isGeneratingPdf = true);
+    try {
+      // Access School Settings via GetX
+      final settingController = Get.find<InstitutionSettingController>();
+
+      // Determine names (Fallback to 'Unknown' if widget.user is null)
+      final studentName = widget.user?.name ?? "Student";
+
+      // Check if metadata contains a specific sender name, otherwise use student name
+      final metadata = _transaction.gatewayMetadata;
+      final senderName = metadata['sender_name'] ?? metadata['senderName'] ?? studentName;
+
+      await ReceiptPdfHelper.generateAndDownload(
+        transaction: _transaction,
+        schoolSettings: settingController.schoolSetting.value,
+        studentName: studentName,
+        payerName: senderName,
+        invoiceTitle: widget.invoice?.title ?? "Payment Transaction",
+        invoiceRef: _transaction.referenceId ?? _transaction.id,
+      );
+    } catch (e) {
+      debugPrint("PDF Error: $e");
+      if (mounted) AppSnackbar.error(context, "Failed to generate receipt.");
+    } finally {
+      if (mounted) setState(() => _isGeneratingPdf = false);
+    }
+  }
+
+  String _formatIsoDate(String? isoDate) {
+    if (isoDate == null) return '-';
+    try {
+      final date = DateTime.parse(isoDate).toLocal();
+      return DateFormat('dd MMM yyyy, HH:mm:ss').format(date);
+    } catch (e) {
+      return isoDate;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Use local _transaction state
     final isBankTransfer = ['bank_transfer', 'manual', 'manual_bank_transfer'].contains(_transaction.gateway);
-    final isVerifiable = ['midtrans', 'paypal', 'stripe', 'xendit', 'paystack'].contains(_transaction.gateway);
+    final isOffline = _transaction.gateway == 'offline';
+    final isVerifiable = ['midtrans', 'paypal', 'stripe', 'xendit', 'paystack', 'offline'].contains(_transaction.gateway);
 
     final metadata = _transaction.gatewayMetadata;
     final proofUrl = metadata['proof_of_payment_url'] ?? metadata['proof_url'] ?? metadata['proofUrl'];
     final senderName = metadata['sender_name'] ?? metadata['senderName'] ?? '-';
     final notes = metadata['user_notes'] ?? metadata['notes'] ?? _transaction.description ?? '-';
+
+    // --- Extract Verification Data ---
+    final String? digitalSignature = metadata['digital_signature'];
+    final String? verifiedBy = metadata['verified_by'];
+    final String? verifiedAt = metadata['verified_at'];
+    final String? verificationMethod = metadata['verification_method'];
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -163,9 +235,65 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
                             _SectionLabel("TRANSFER DETAILS"),
                             _InfoRow(label: "Sender", value: senderName, isBold: true),
                             _InfoRow(label: "Notes", value: notes),
+
+                            // --- Verification Proof Section ---
+                            if (digitalSignature != null) ...[
+                              const SizedBox(height: 16),
+                              _SectionLabel("VERIFICATION PROOF"),
+                              if (verificationMethod != null) _InfoRow(label: "Method", value: verificationMethod.replaceAll('_', ' ').toUpperCase()),
+
+                              // UPDATED: Show Actual Name if fetched, otherwise fall back to ID
+                              if (verifiedBy != null)
+                                _InfoRow(
+                                  label: "Verified By",
+                                  value: _verifierName ?? verifiedBy, // Uses name if fetched
+                                ),
+
+                              if (verifiedAt != null) _InfoRow(label: "Verified At", value: _formatIsoDate(verifiedAt)),
+
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4.0),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text("Digital Signature:", style: TextStyle(fontSize: 11, color: Colors.grey)),
+                                    SelectableText(
+                                      digitalSignature,
+                                      style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: Colors.blueGrey),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+
                             const SizedBox(height: 16),
                             _SectionLabel("ATTACHMENT"),
-                            if (proofUrl != null)
+
+                            // --- UPDATED: PDF for Offline, Image for others ---
+                            if (isOffline)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: _isGeneratingPdf
+                                    ? Row(
+                                        children: [
+                                          LoadingAnimationWidget.staggeredDotsWave(color: Colors.blue, size: 20),
+                                          const SizedBox(width: 8),
+                                          const Text("Generating PDF...", style: TextStyle(color: Colors.grey, fontSize: 13)),
+                                        ],
+                                      )
+                                    : DynamicButton(
+                                        onTap: _downloadReceipt,
+                                        builder: (_) => Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: const [
+                                            Icon(EvaIcons.downloadOutline, size: 16),
+                                            SizedBox(width: 8),
+                                            Text("Download Official Receipt", style: TextStyle(fontSize: 13)),
+                                          ],
+                                        ),
+                                      ),
+                              )
+                            else if (proofUrl != null)
                               Container(
                                 height: 250,
                                 width: double.infinity,
@@ -219,7 +347,6 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
             ),
 
             // --- Footer Actions ---
-            // Only show actions if status is pending
             if (_transaction.status == TransactionStatus.pending)
               Column(
                 children: [
@@ -229,7 +356,6 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        // Bank Transfer: Approve / Reject
                         if (isBankTransfer) ...[
                           if (widget.onReject != null)
                             TextButton.icon(
@@ -262,25 +388,24 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
                             ),
                         ],
 
-                        // Auto Gateways: Verify
                         if (isVerifiable && widget.onVerify != null)
                           DynamicButton(
                             backgroundColor: Colors.blueAccent,
                             onTap: () async {
-                              // Execute passed onVerify function
                               final updatedTx = await widget.onVerify!();
-                              // If success (returned not null), update local state
                               if (updatedTx != null) {
                                 setState(() {
                                   _transaction = updatedTx;
                                 });
+                                // Fetch verifier name again after verification success
+                                _fetchVerifierName();
                               }
                             },
                             builder: (hover) => Row(
                               children: [
-                                Icon(EvaIcons.shieldOutline, color: Colors.white, size: 16),
+                                const Icon(EvaIcons.shieldOutline, color: Colors.white, size: 16),
                                 const SizedBox(width: 8),
-                                const Text("Verify Payment", style: TextStyle(color: Colors.white, fontSize: 13)),
+                                Text(_transaction.gateway == 'offline' ? "Secure Verify" : "Verify Payment", style: const TextStyle(color: Colors.white, fontSize: 13)),
                               ],
                             ),
                           ),
@@ -294,6 +419,9 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
       ),
     );
   }
+
+  // ... (Keep _showConfirmation, _getStatusColor, _getStatusIcon, _SectionLabel, and _InfoRow)
+  // [Code Omitted for brevity: Assume _showConfirmation and helper classes exist as in previous file]
 
   void _showConfirmation(
     BuildContext context, {
@@ -316,8 +444,8 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: confirmColor),
             onPressed: () {
-              Navigator.pop(ctx); // Close dialog
-              Navigator.pop(context); // Close modal
+              Navigator.pop(ctx);
+              Navigator.pop(context);
               onConfirm();
             },
             child: Text(confirmText, style: const TextStyle(color: Colors.white)),
@@ -354,7 +482,6 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
   }
 }
 
-// ... Keep _SectionLabel and _InfoRow classes as they were ...
 class _SectionLabel extends StatelessWidget {
   final String label;
   const _SectionLabel(this.label);

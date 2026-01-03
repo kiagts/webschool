@@ -120,6 +120,7 @@ dependencies:
   table_calendar: ^3.2.0
   flashy_tab_bar2: ^0.0.10
   syncfusion_flutter_pdfviewer: ^32.1.19
+  printing: ^5.14.2
   
 dependency_overrides:
   intl: ^0.20.2  # Forces intl to 0.20.2, overriding all other constraints

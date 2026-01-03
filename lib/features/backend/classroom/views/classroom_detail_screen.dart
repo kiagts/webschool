@@ -141,7 +141,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
           ),
 
           Padding(
-            padding: const EdgeInsets.all(24.0),
+            padding: EdgeInsets.all(ResponsiveBuilder.isMobile(context) ? kSpacing : 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -183,10 +183,10 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                 ),
 
                 Padding(
-                  padding: const EdgeInsets.only(top: 50),
+                  padding: EdgeInsets.only(top: ResponsiveBuilder.isMobile(context) ? 30 : 50),
                   child: Wrap(
-                    spacing: kSpacing,
-                    runSpacing: kSpacing,
+                    spacing: ResponsiveBuilder.isMobile(context) ? kSpacing / 2 : kSpacing,
+                    runSpacing: ResponsiveBuilder.isMobile(context) ? kSpacing / 2 : kSpacing,
                     children: [
                       if (isMobile)
                         _buildGlassButton(

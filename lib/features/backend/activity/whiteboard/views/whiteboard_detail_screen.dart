@@ -281,6 +281,7 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                               icon: const Icon(Remix.more_2_fill, size: 18),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                               color: theme.cardColor,
+                              padding: EdgeInsets.all(5),
 
                               surfaceTintColor: theme.cardColor,
                               onSelected: (value) {

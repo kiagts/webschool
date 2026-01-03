@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -106,7 +107,8 @@ class _MidtransPaymentScreenState extends State<MidtransPaymentScreen> {
             // The domain doesn't strictly matter for interception here as long
             // as the path matches what we sent in 'returnUrl'.
             if (request.url.contains(_successPath)) {
-              Navigator.pop(context, true); // Return TRUE to trigger verification on previous screen
+              context.go('/payment-status/midtrans?order_id=${widget.transactionRef}');
+              //Navigator.pop(context, true); // Return TRUE to trigger verification on previous screen
               return NavigationDecision.prevent;
             }
             if (request.url.contains(_cancelPath) || request.url.contains('cancel')) {

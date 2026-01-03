@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -130,16 +131,24 @@ class _PaystackPaymentScreenState extends State<PaystackPaymentScreen> {
           onPageStarted: (url) => setState(() => _isLoading = true),
           onPageFinished: (url) => setState(() => _isLoading = false),
           onNavigationRequest: (NavigationRequest request) {
-            // Check for success redirect
+            // 1. Detect Success Redirect
             if (request.url.contains(_successPath)) {
-              Navigator.pop(context, true);
+              // Construct the path internally for GoRouter
+              // This bypasses the need for the mobile browser to handle the custom scheme/domain
+              context.go(
+                Uri(path: '/payment-status/paystack', queryParameters: {'order_id': widget.transactionRef}).toString(),
+              );
               return NavigationDecision.prevent;
             }
-            // Check for cancel
+
+            // 2. Detect Cancel Redirect
             if (request.url.contains(_cancelPath) || request.url.contains('close')) {
-              Navigator.pop(context, false);
+              context.go(
+                Uri(path: '/payment-status/paystack', queryParameters: {'order_id': widget.transactionRef}).toString(),
+              );
               return NavigationDecision.prevent;
             }
+
             return NavigationDecision.navigate;
           },
         ),

@@ -137,6 +137,7 @@ class _PaypalPaymentScreenState extends State<PaypalPaymentScreen> {
           approvalUrl: _approvalUrl.value,
           successUrlHost: "payment-status/paypal",
           cancelUrlHost: "payment-cancel/paypal",
+          transactionRef: widget.transactionRef,
         ),
       ),
     );
@@ -314,12 +315,14 @@ class PaypalWebView extends StatefulWidget {
   final String approvalUrl;
   final String successUrlHost;
   final String cancelUrlHost;
+  final String transactionRef; // Added to pass order_id
 
   const PaypalWebView({
     super.key,
     required this.approvalUrl,
     required this.successUrlHost,
     required this.cancelUrlHost,
+    required this.transactionRef,
   });
 
   @override
@@ -342,11 +345,11 @@ class _PaypalWebViewState extends State<PaypalWebView> {
           onNavigationRequest: (NavigationRequest request) {
             // Detect Success or Cancel
             if (request.url.contains(widget.successUrlHost)) {
-              Navigator.pop(context, true); // Return success
+              context.go('/payment-status/paypal?order_id=${widget.transactionRef}');
               return NavigationDecision.prevent;
             }
             if (request.url.contains(widget.cancelUrlHost)) {
-              Navigator.pop(context, false); // Return fail
+              context.go('/payment-status/paypal?order_id=${widget.transactionRef}');
               return NavigationDecision.prevent;
             }
             return NavigationDecision.navigate;

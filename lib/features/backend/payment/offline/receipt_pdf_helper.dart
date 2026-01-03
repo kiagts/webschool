@@ -7,7 +7,6 @@ import 'package:skulhub/models/finance/transaction_model.dart';
 import 'package:skulhub/models/setting/institution_setting_model.dart';
 
 class ReceiptPdfHelper {
-  /// Main method to generate and trigger the download/print of the PDF
   static Future<void> generateAndDownload({
     required TransactionModel transaction,
     required InstitutionSettingModel? schoolSettings,
@@ -16,53 +15,66 @@ class ReceiptPdfHelper {
     required String invoiceTitle,
     required String invoiceRef,
   }) async {
-    final doc = pw.Document();
+    debugPrint("--- PDF DEBUG START ---");
+    try {
+      // DEBUG: Check potential Logo crash
+      pw.ImageProvider? logoImage;
+      final logoUrl = schoolSettings?.logo;
+      debugPrint("   - Logo URL: $logoUrl");
 
-    // 1. Load Resources (Fonts & Logo)
-    final fontRegular = await PdfGoogleFonts.openSansRegular();
-    final fontBold = await PdfGoogleFonts.openSansBold();
-    final fontItalic = await PdfGoogleFonts.openSansItalic();
-
-    pw.ImageProvider? logoImage;
-    if (schoolSettings?.logo != null && schoolSettings!.logo!.isNotEmpty) {
-      try {
-        logoImage = await networkImage(schoolSettings.logo!);
-      } catch (e) {
-        debugPrint("Error loading logo for PDF: $e");
+      if (logoUrl != null && logoUrl.isNotEmpty) {
+        try {
+          debugPrint("2. Fetching Logo...");
+          logoImage = await networkImage(logoUrl);
+          debugPrint("   - Logo fetched successfully.");
+        } catch (e) {
+          debugPrint("   - Error fetching logo (non-fatal): $e");
+        }
       }
+
+      final doc = pw.Document();
+
+      debugPrint("3. Loading Fonts...");
+      final fontRegular = await PdfGoogleFonts.openSansRegular();
+      final fontBold = await PdfGoogleFonts.openSansBold();
+      final fontItalic = await PdfGoogleFonts.openSansItalic();
+
+      debugPrint("4. Adding Page...");
+      doc.addPage(
+        pw.Page(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(0),
+          build: (pw.Context context) {
+            debugPrint("5. Building Layout (inside build)...");
+            return _buildSecureLayout(
+              context: context,
+              transaction: transaction,
+              schoolSettings: schoolSettings,
+              studentName: studentName,
+              payerName: payerName,
+              invoiceTitle: invoiceTitle,
+              invoiceRef: invoiceRef,
+              fontRegular: fontRegular,
+              fontBold: fontBold,
+              fontItalic: fontItalic,
+              logoImage: logoImage,
+            );
+          },
+        ),
+      );
+
+      debugPrint("6. Triggering Print/Save...");
+      await Printing.layoutPdf(
+        onLayout: (PdfPageFormat format) async => doc.save(),
+        name: 'Receipt-${transaction.id}',
+      );
+      debugPrint("--- PDF SUCCESS ---");
+    } catch (e, stack) {
+      debugPrint("!!! PDF CRITICAL ERROR: $e");
+      debugPrint(stack.toString());
     }
-
-    // 2. Add Page
-    doc.addPage(
-      pw.Page(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(0), // Full bleed for design elements
-        build: (pw.Context context) {
-          return _buildSecureLayout(
-            context: context,
-            transaction: transaction,
-            schoolSettings: schoolSettings,
-            studentName: studentName,
-            payerName: payerName,
-            invoiceTitle: invoiceTitle,
-            invoiceRef: invoiceRef,
-            fontRegular: fontRegular,
-            fontBold: fontBold,
-            fontItalic: fontItalic,
-            logoImage: logoImage,
-          );
-        },
-      ),
-    );
-
-    // 3. Trigger Print/Save
-    await Printing.layoutPdf(
-      onLayout: (PdfPageFormat format) async => doc.save(),
-      name: 'Receipt-${transaction.id}',
-    );
   }
 
-  /// Internal method to build the UI layout
   static pw.Widget _buildSecureLayout({
     required pw.Context context,
     required TransactionModel transaction,
@@ -76,38 +88,52 @@ class ReceiptPdfHelper {
     required pw.Font fontItalic,
     required pw.ImageProvider? logoImage,
   }) {
+    debugPrint("   > Inside _buildSecureLayout");
+
+    // DEBUG: Check Amount
+    debugPrint("   > Transaction Amount: ${transaction.amount}");
     final currencyFormat = NumberFormat.currency(
       locale: 'id_ID',
-      symbol: transaction.currency == 'IDR' ? 'Rp ' : '${transaction.currency} ',
+      symbol: (transaction.currency ?? 'IDR') == 'IDR' ? 'Rp ' : '${transaction.currency} ',
       decimalDigits: 0,
     );
 
-    final dateStr = DateFormat('dd MMM yyyy, HH:mm').format(transaction.createdAt.toDate());
+    // DEBUG: Check Date (Likely suspect for "Null check operator")
+    debugPrint("   > Checking CreatedAt: ${transaction.createdAt}");
+    DateTime transactionDate;
+    try {
+      // Safely handle timestamp
+      transactionDate = (transaction.createdAt as dynamic)?.toDate() ?? DateTime.now();
+    } catch (e) {
+      debugPrint("   > ! Error converting date: $e");
+      transactionDate = DateTime.now();
+    }
+    final dateStr = DateFormat('dd MMM yyyy, HH:mm').format(transactionDate);
+
     final primaryColor = PdfColors.indigo900;
     final accentColor = PdfColors.blueGrey100;
     final schoolName = schoolSettings?.name ?? "School Administration";
 
-    // Extract Metadata for Verification
+    // DEBUG: Check Metadata
     final metadata = transaction.gatewayMetadata ?? {};
     final String? digitalSignature = metadata['digital_signature'];
     final String? verifiedAt = metadata['verified_at'];
-
     final bool isDigitallySigned = digitalSignature != null && digitalSignature.isNotEmpty;
+
+    debugPrint("   > Digital Sig: $digitalSignature");
+    debugPrint("   > Is Signed: $isDigitallySigned");
 
     return pw.Stack(
       children: [
-        // 1. Watermark
-        if (logoImage != null)
-          pw.Positioned.fill(
-            child: pw.Center(
-              child: pw.Opacity(
-                opacity: 0.05,
-                child: pw.Image(logoImage, width: 350),
-              ),
-            ),
-          ),
-
-        // 2. Colored Side Strip
+        // if (logoImage != null)
+        //   pw.Positioned.fill(
+        //     child: pw.Center(
+        //       child: pw.Opacity(
+        //         opacity: 0.05,
+        //         child: pw.Image(logoImage, width: 350),
+        //       ),
+        //     ),
+        //   ),
         pw.Positioned(
           left: 0,
           top: 0,
@@ -115,7 +141,6 @@ class ReceiptPdfHelper {
           child: pw.Container(width: 8, color: primaryColor),
         ),
 
-        // 3. Main Content
         pw.Padding(
           padding: const pw.EdgeInsets.fromLTRB(40, 40, 40, 40),
           child: pw.Column(
@@ -125,13 +150,13 @@ class ReceiptPdfHelper {
               pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  if (logoImage != null)
-                    pw.Container(
-                      width: 50,
-                      height: 50,
-                      margin: const pw.EdgeInsets.only(right: 15),
-                      child: pw.Image(logoImage),
-                    ),
+                  // if (logoImage != null)
+                  //   pw.Container(
+                  //     width: 50,
+                  //     height: 50,
+                  //     margin: const pw.EdgeInsets.only(right: 15),
+                  //     child: pw.Image(logoImage),
+                  //   ),
                   pw.Expanded(
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -166,7 +191,8 @@ class ReceiptPdfHelper {
                           style: pw.TextStyle(font: fontBold, fontSize: 10, color: primaryColor),
                         ),
                         pw.SizedBox(height: 2),
-                        pw.Text("#${transaction.id.substring(0, 8).toUpperCase()}", style: pw.TextStyle(font: fontBold, fontSize: 14)),
+                        // SAFE SUBSTRING
+                        pw.Text("#${(transaction.id.length > 8 ? transaction.id.substring(0, 8) : transaction.id).toUpperCase()}", style: pw.TextStyle(font: fontBold, fontSize: 14)),
                       ],
                     ),
                   ),
@@ -255,7 +281,7 @@ class ReceiptPdfHelper {
                               ],
                             ),
                           ),
-                          pw.Text(currencyFormat.format(transaction.amount), style: pw.TextStyle(font: fontRegular, fontSize: 10)),
+                          pw.Text(currencyFormat.format(transaction.amount ?? 0), style: pw.TextStyle(font: fontRegular, fontSize: 10)),
                         ],
                       ),
                     ),
@@ -273,7 +299,7 @@ class ReceiptPdfHelper {
                     pw.Text("TOTAL PAID:", style: pw.TextStyle(font: fontBold, fontSize: 12)),
                     pw.SizedBox(width: 15),
                     pw.Text(
-                      currencyFormat.format(transaction.amount),
+                      currencyFormat.format(transaction.amount ?? 0),
                       style: pw.TextStyle(font: fontBold, fontSize: 16, color: primaryColor),
                     ),
                   ],
@@ -286,7 +312,6 @@ class ReceiptPdfHelper {
               pw.Row(
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
-                  // LEFT SIDE: QR Code for Transaction ID (Admin Verification)
                   pw.Column(
                     children: [
                       pw.Container(
@@ -294,7 +319,7 @@ class ReceiptPdfHelper {
                         height: 60,
                         child: pw.BarcodeWidget(
                           barcode: pw.Barcode.qrCode(),
-                          data: transaction.id, // Just the ID for admin lookup
+                          data: transaction.id,
                           drawText: false,
                           color: PdfColors.black,
                         ),
@@ -309,7 +334,6 @@ class ReceiptPdfHelper {
 
                   pw.SizedBox(width: 15),
 
-                  // MIDDLE: Text Details
                   pw.Expanded(
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -339,19 +363,16 @@ class ReceiptPdfHelper {
 
                   pw.SizedBox(width: 20),
 
-                  // RIGHT SIDE: Authorized Signature (Dynamic)
                   pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.center,
                     children: [
-                      // IF SIGNED: Show Digital Signature QR
-                      // IF NOT SIGNED: Show Line
                       if (isDigitallySigned)
                         pw.Container(
                           width: 60,
                           height: 60,
                           child: pw.BarcodeWidget(
                             barcode: pw.Barcode.qrCode(),
-                            data: digitalSignature!, // The signature hash
+                            data: digitalSignature!,
                             drawText: false,
                             color: primaryColor,
                           ),
@@ -382,7 +403,6 @@ class ReceiptPdfHelper {
           ),
         ),
 
-        // 4. PAID STAMP (Top Right)
         pw.Positioned(
           right: 30,
           top: 110,

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -104,9 +105,9 @@ class _XenditPaymentScreenState extends State<XenditPaymentScreen> {
             // Check if we are being redirected to our return path
             // We only check the path part, ignoring query params for the match
             if (request.url.contains(_returnPath)) {
-              // Payment completed (or canceled) and redirected.
-              // Close WebView and return true to trigger refresh on previous screen.
-              Navigator.pop(context, true);
+              context.go(
+                Uri(path: '/payment-status/xendit', queryParameters: {'order_id': widget.transactionRef}).toString(),
+              );
               return NavigationDecision.prevent;
             }
             return NavigationDecision.navigate;

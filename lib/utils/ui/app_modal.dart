@@ -17,6 +17,7 @@ class AppModal {
       barrierColor: barrierColor,
       useRootNavigator: useRootNavigator,
       transitionDuration: transitionDuration,
+
       pageBuilder: (ctx, anim1, anim2) {
         return Align(
           alignment: alignment,

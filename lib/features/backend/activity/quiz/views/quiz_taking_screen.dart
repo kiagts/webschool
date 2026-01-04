@@ -90,11 +90,13 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
 
     await AppModal.show(
       context: context,
+
       builder: (context) {
         return WillPopScope(
           onWillPop: () async => false,
           child: Container(
             padding: const EdgeInsets.all(24),
+            margin: const EdgeInsets.all(kSpacing),
             constraints: const BoxConstraints(maxWidth: 500),
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,

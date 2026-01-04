@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
@@ -102,8 +103,6 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
       try {
         List<dynamic> decoded = jsonDecode(savedGridString!);
         puzzleGrid = decoded.map((row) => List<String>.from(row)).toList();
-
-        // IMPORTANT: Only restore answers if the grid logic determines the grid is the SAME
         shouldRestoreAnswers = true;
       } catch (e) {
         if (kDebugMode) debugPrint("Error decoding saved grid: $e");
@@ -111,9 +110,8 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
       }
     }
 
-    // 4. Fallback: Generate New Grid (If valid grid wasn't found or was invalid)
+    // 4. Fallback: Generate New Grid
     if (puzzleGrid == null) {
-      // Since we are generating a NEW grid, the old answers are definitely wrong/mismatched.
       shouldRestoreAnswers = false;
 
       // Try from Layouts
@@ -166,15 +164,10 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
       }
 
       if (shouldRestoreAnswers && existingAnswer?.crosswordAnswer != null) {
-        // Restore previous answers because the grid is the same
         List<String> savedAnswers = List<String>.from(existingAnswer!.crosswordAnswer!);
         userSelectedAnswers = savedAnswers.map((e) => e.toLowerCase()).toList();
       } else {
-        // Grid Changed (or invalid): Reset answers
         userSelectedAnswers = [];
-
-        // CRITICAL: Update the controller/database to clear the old mismatched answers
-        // so we don't have "New Grid" + "Old Answers" in the database.
         widget.controller.selectCrosswordAnswer(crosswordAnswer: [], question: widget.question);
       }
 
@@ -186,7 +179,6 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
     if (!mounted) return;
 
     List<SolvedWordData> newDisplayList = [];
-    // Solve for each word individually to assign consistent colors
     for (int i = 0; i < userSelectedAnswers.length; i++) {
       String word = userSelectedAnswers[i];
       final WSSolved solved = wordSearch.solvePuzzle(grid, [word]);
@@ -233,7 +225,7 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
 
       if (!removed) {
         if (userSelectedAnswers.length >= maxAllowedAnswers) {
-          undoStack.removeLast(); // Revert history
+          undoStack.removeLast();
           AppSnackbar.error(context, "You can only select $maxAllowedAnswers words.");
           return;
         }
@@ -301,9 +293,10 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
     );
   }
 
-  // --- Layout Sections ---
+  // --- Widget Components ---
 
-  Widget _buildGridAndAnswersSection() {
+  // 1. Grid + Controls (The interactive part)
+  Widget _buildGridSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -353,10 +346,10 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
           ),
         ),
 
-        // THE GRID (Constrained -> AspectRatio -> LayoutBuilder)
+        // The Grid
         Center(
           child: AspectRatio(
-            aspectRatio: 1, // Ensures 1:1 Square
+            aspectRatio: 1,
             child: Container(
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
@@ -372,14 +365,20 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
               padding: const EdgeInsets.all(16),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  // Calculate boxSize based on the actual inner width available
                   double availableSize = constraints.maxWidth;
                   double boxSize = availableSize / numBoxPerRow;
 
-                  return GestureDetector(
-                    onPanStart: (details) => onPanStart(details, boxSize),
-                    onPanUpdate: (details) => onPanUpdate(details, boxSize),
-                    onPanEnd: (details) => onPanEnd(details, boxSize),
+                  return RawGestureDetector(
+                    gestures: {
+                      EagerPanGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerPanGestureRecognizer>(
+                        () => EagerPanGestureRecognizer(),
+                        (EagerPanGestureRecognizer instance) {
+                          instance.onStart = (details) => onPanStart(details, boxSize);
+                          instance.onUpdate = (details) => onPanUpdate(details, boxSize);
+                          instance.onEnd = (details) => onPanEnd(details, boxSize);
+                        },
+                      ),
+                    },
                     child: CustomPaint(
                       size: Size(availableSize, availableSize),
                       painter: CrosswordQuizPainter(
@@ -397,84 +396,83 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
             ),
           ),
         ),
-
-        const SizedBox(height: 20),
-
-        // Selected Answers Section (Below Grid)
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.5)),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    "Your Answers:",
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    "${userSelectedAnswers.length} / $maxAllowedAnswers",
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-
-              // Scrollable area for chips if list gets too long
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 120),
-                child: SingleChildScrollView(
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: solvedWordsDisplay.isEmpty
-                          ? [Text("No words selected yet.", style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12))]
-                          : solvedWordsDisplay.map((data) {
-                              return Material(
-                                color: Colors.transparent,
-                                child: ActionChip(
-                                  elevation: 0,
-                                  padding: EdgeInsets.zero,
-                                  visualDensity: VisualDensity.compact,
-                                  label: Text(
-                                    data.word.toUpperCase(),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                  backgroundColor: data.color,
-                                  side: BorderSide.none,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                                  onPressed: () => showDeleteConfirmDialog(data.word),
-                                ),
-                              );
-                            }).toList(),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }
 
+  // 2. Answer List (The Chips)
+  Widget _buildAnswerListSection() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.5)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                "Your Answers:",
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              Text(
+                "${userSelectedAnswers.length} / $maxAllowedAnswers",
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 120),
+            child: SingleChildScrollView(
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: solvedWordsDisplay.isEmpty
+                      ? [Text("No words selected yet.", style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12))]
+                      : solvedWordsDisplay.map((data) {
+                          return Material(
+                            color: Colors.transparent,
+                            child: ActionChip(
+                              elevation: 0,
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                              label: Text(
+                                data.word.toUpperCase(),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              backgroundColor: data.color,
+                              side: BorderSide.none,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                              onPressed: () => showDeleteConfirmDialog(data.word),
+                            ),
+                          );
+                        }).toList(),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 3. Questions / Clues
   Widget _buildQuestionSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Header
         Padding(
           padding: const EdgeInsets.only(left: 4.0, bottom: 8.0),
           child: Row(
@@ -490,8 +488,6 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
             ],
           ),
         ),
-
-        // Question Content Card
         Card(
           elevation: 0,
           color: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -504,6 +500,19 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
             child: ViewQuestionContent(question: widget.question),
           ),
         ),
+      ],
+    );
+  }
+
+  // 4. Combined Wrapper for Desktop only
+  Widget _buildGridAndAnswersSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildGridSection(),
+        const SizedBox(height: 20),
+        _buildAnswerListSection(),
       ],
     );
   }
@@ -575,23 +584,21 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
         bool isDesktop = constraints.maxWidth > 900;
 
         if (isDesktop) {
-          // Desktop Layout: Side by Side with INDEPENDENT SCROLLING
+          // Desktop Layout (Side-by-side, independent scroll)
           return Padding(
             padding: const EdgeInsets.all(24.0),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Left: Grid + Selected Words (Scrollable)
                 Expanded(
-                  flex: 3,
+                  flex: 4,
                   child: SingleChildScrollView(
                     child: _buildGridAndAnswersSection(),
                   ),
                 ),
                 const SizedBox(width: 40),
-                // Right: Question Clues (Scrollable)
                 Expanded(
-                  flex: 2,
+                  flex: 5,
                   child: SingleChildScrollView(
                     child: _buildQuestionSection(),
                   ),
@@ -600,16 +607,32 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
             ),
           );
         } else {
-          // Mobile Layout
-          return ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+          // Mobile Layout (Fixed Grid Top, Scrollable List Bottom)
+          return Column(
             children: [
-              _buildGridAndAnswersSection(),
-              const SizedBox(height: 24),
-              Divider(color: Theme.of(context).dividerColor),
-              const SizedBox(height: 16),
-              _buildQuestionSection(),
-              const SizedBox(height: 40),
+              // 1. FIXED TOP: Grid & Controls
+              Padding(
+                padding: const EdgeInsets.all(kSpacing),
+                child: _buildGridSection(),
+              ),
+
+              // 2. SCROLLABLE BOTTOM: Answers + Questions
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  children: [
+                    _buildAnswerListSection(), // Answers are now here
+
+                    const SizedBox(height: 24),
+                    Divider(color: Theme.of(context).dividerColor),
+                    const SizedBox(height: 16),
+
+                    _buildQuestionSection(),
+
+                    const SizedBox(height: 40),
+                  ],
+                ),
+              ),
             ],
           );
         }
@@ -655,7 +678,6 @@ class CrosswordQuizPainter extends CustomPainter {
     // 2. Draw Highlights
     for (var data in solvedData) {
       final location = data.location;
-
       final Paint paintHighlight = Paint()
         ..color = data.color.withOpacity(0.4)
         ..strokeCap = StrokeCap.round
@@ -705,7 +727,7 @@ class CrosswordQuizPainter extends CustomPainter {
       canvas.drawLine(p1, p2, paintHighlight);
     }
 
-    // 3. Draw Current Drag Selection
+    // 3. Draw Current Drag
     if (dragStart != null && dragEnd != null) {
       final Paint paintDrag = Paint()
         ..color = theme.colorScheme.primary.withOpacity(0.2)
@@ -752,5 +774,12 @@ class CrosswordQuizPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CrosswordQuizPainter oldDelegate) {
     return oldDelegate.solvedData != solvedData || oldDelegate.dragEnd != dragEnd || oldDelegate.grid != grid;
+  }
+}
+
+class EagerPanGestureRecognizer extends PanGestureRecognizer {
+  @override
+  void rejectGesture(int pointer) {
+    acceptGesture(pointer);
   }
 }

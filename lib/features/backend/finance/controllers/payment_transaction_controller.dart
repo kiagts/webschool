@@ -318,7 +318,7 @@ class PaymentTransactionController extends GetxController {
       // 1. Call Cloud Function
       final HttpsCallable callable = verifyOfflinePayment;
 
-      final result = await callable.call(<String, dynamic>{
+      final result = await callable.call({
         'transactionId': transaction.id,
         'schoolId': transaction.schoolId,
       });

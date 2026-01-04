@@ -403,28 +403,29 @@ class ReceiptPdfHelper {
           ),
         ),
 
-        pw.Positioned(
-          right: 30,
-          top: 110,
-          child: pw.Transform.rotate(
-            angle: -0.3,
-            child: pw.Container(
-              padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(color: PdfColors.red, width: 3),
-                borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
-              ),
-              child: pw.Text(
-                "PAID",
-                style: pw.TextStyle(
-                  fontSize: 24,
-                  font: fontBold,
-                  color: PdfColors.red,
+        if (transaction.status == TransactionStatus.succeeded)
+          pw.Positioned(
+            right: 30,
+            top: 110,
+            child: pw.Transform.rotate(
+              angle: -0.3,
+              child: pw.Container(
+                padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: pw.BoxDecoration(
+                  border: pw.Border.all(color: PdfColors.red, width: 3),
+                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
+                ),
+                child: pw.Text(
+                  "PAID",
+                  style: pw.TextStyle(
+                    fontSize: 44,
+                    font: fontBold,
+                    color: PdfColors.red,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
       ],
     );
   }

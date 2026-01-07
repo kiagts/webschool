@@ -1,6 +1,8 @@
 class AppUrl {
   static const home = '/';
+  static const splash = '/splash';
   static const feature = '/feature';
+
   static const about = '/about';
   static const contact = '/contact';
   static const login = '/login';

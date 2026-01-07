@@ -63,7 +63,7 @@ class ClassRoutineController extends GetxController {
   String? runningYear;
   final List<String> days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-  // --- EXTENDED GRADIENT PALETTE (20+ Varieties) ---
+  // --- EXTENDED GRADIENT PALETTE ---
   final List<LinearGradient> _gradientPalette = [
     const LinearGradient(colors: [Color(0xFF6A82FB), Color(0xFFFC5C7D)]), // Primary
     const LinearGradient(colors: [Color(0xFF11998e), Color(0xFF38ef7d)]), // Green
@@ -160,7 +160,6 @@ class ClassRoutineController extends GetxController {
         final slotsPerDay = dayConfig.slots;
         final List<ScheduleSlot?> slots = List.filled(slotsPerDay, null);
 
-        // --- FIXED: Variable defined inside loop ---
         final List<ClassRoutineEntry> dayEntries = [];
 
         for (var doc in scheduleSnapshot.docs) {
@@ -195,7 +194,8 @@ class ClassRoutineController extends GetxController {
           );
 
           // Check for break
-          final breakConfig = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == slotNum);
+          // Note: using slotNum - 1 to match 0-based config
+          final breakConfig = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == slotNum - 1);
           if (breakConfig != null) {
             dayEntries.add(ClassRoutineEntry(day: day, breakConfig: breakConfig));
           }
@@ -241,9 +241,9 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
   final ScrollController headerHorizontalController = ScrollController();
   final ScrollController contentHorizontalController = ScrollController();
 
-  // Layout Constants for Uniformity
+  // Layout Constants
   final double _rowHeight = 110.0;
-  final double _breakHeight = 50.0;
+  // REMOVED _breakHeight: Breaks now use _rowHeight to match grid
 
   @override
   void initState() {
@@ -313,7 +313,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
             ),
           ),
 
-          // 2. DECORATIVE BLOBS (Atmosphere)
+          // 2. DECORATIVE BLOBS
           Positioned(
             top: -100,
             right: -100,
@@ -365,7 +365,6 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
               return Center(child: Text(AppHelper.translate('no_active_days')));
             }
 
-            // DYNAMIC TOP PADDING: StatusBar + AppBar + Extra Spacing
             final topPadding = MediaQuery.of(context).padding.top + kToolbarHeight + 16;
 
             return Padding(
@@ -509,7 +508,8 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
           );
         }
 
-        final breakConfig = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == slotNumber);
+        // Check for break
+        final breakConfig = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == slotNumber - 1);
         if (breakConfig != null) content.add(ClassRoutineEntry(day: day, breakConfig: breakConfig));
       }
       dayContents[day] = content;
@@ -541,6 +541,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                     height: _rowHeight,
                     margin: const EdgeInsets.only(right: 12),
                     child: DashedGlassCard(
+                      color: theme.disabledColor,
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -559,24 +560,31 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                   );
                 }
 
-                // --- 2. BREAK (PILL) ---
+                // --- 2. BREAK (DASHED BORDER + FULL SIZE) ---
                 if (entry.isBreak) {
+                  final breakColor = entry.breakConfig?.color ?? Colors.orange;
                   return Container(
                     width: columnWidth,
-                    height: _breakHeight,
+                    height: _rowHeight, // Full Height
                     margin: const EdgeInsets.only(right: 12),
-                    child: GlassContainer(
-                      color: entry.breakConfig!.color.withOpacity(0.2),
-                      border: Border.all(color: entry.breakConfig!.color.withOpacity(0.3)),
-                      borderRadius: BorderRadius.circular(25),
-                      child: Row(
+                    child: DashedGlassCard(
+                      color: breakColor,
+                      strokeWidth: 1.5,
+                      child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.coffee, size: 16, color: entry.breakConfig!.color),
-                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: breakColor.withOpacity(0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(Icons.coffee, size: 20, color: breakColor),
+                          ),
+                          const SizedBox(height: 8),
                           Text(
                             entry.breakConfig!.name,
-                            style: theme.textTheme.labelMedium?.copyWith(color: entry.breakConfig!.color, fontWeight: FontWeight.bold),
+                            style: theme.textTheme.titleSmall?.copyWith(color: breakColor, fontWeight: FontWeight.bold),
                           ),
                         ],
                       ),
@@ -622,11 +630,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                               children: [
                                 Text(
                                   entry.subjectName!,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -650,10 +654,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                                 Expanded(
                                   child: Text(
                                     entry.teacherName ?? "Unknown",
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 12,
-                                    ),
+                                    style: const TextStyle(color: Colors.white70, fontSize: 12),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -733,15 +734,30 @@ class GlassContainer extends StatelessWidget {
 
 class DashedGlassCard extends StatelessWidget {
   final Widget child;
+  final Color? color;
+  final double strokeWidth;
 
-  const DashedGlassCard({super.key, required this.child});
+  const DashedGlassCard({
+    super.key,
+    required this.child,
+    this.color,
+    this.strokeWidth = 1.0,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final paintColor = color ?? Theme.of(context).disabledColor;
+
     return CustomPaint(
-      painter: DashedBorderPainter(color: Theme.of(context).disabledColor.withOpacity(0.2)),
+      painter: DashedBorderPainter(
+        color: paintColor.withOpacity(0.3),
+        strokeWidth: strokeWidth,
+      ),
       child: Container(
-        decoration: BoxDecoration(color: Theme.of(context).cardColor.withOpacity(0.05), borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(
+          color: paintColor.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(16),
+        ),
         child: Center(child: child),
       ),
     );
@@ -750,13 +766,18 @@ class DashedGlassCard extends StatelessWidget {
 
 class DashedBorderPainter extends CustomPainter {
   final Color color;
-  DashedBorderPainter({required this.color});
+  final double strokeWidth;
+
+  DashedBorderPainter({
+    required this.color,
+    this.strokeWidth = 1.0,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
-      ..strokeWidth = 1.0
+      ..strokeWidth = strokeWidth
       ..style = PaintingStyle.stroke;
 
     const dashWidth = 5.0;
@@ -779,5 +800,7 @@ class DashedBorderPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant DashedBorderPainter oldDelegate) {
+    return oldDelegate.color != color || oldDelegate.strokeWidth != strokeWidth;
+  }
 }

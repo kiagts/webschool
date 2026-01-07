@@ -55,7 +55,7 @@ class _StudentReportViewScreenState extends State<StudentReportViewScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).canvasColor,
       appBar: AppBar(
-        title: Text(userController.userData.value?.role == 'student' ? "My Progress Report" : '${widget.student.name} Progress Report', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(userController.userData.value?.role == 'student' ? "My Progress Report" : '${widget.student.name} Progress Report', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         backgroundColor: Theme.of(context).cardColor,
         elevation: 0.5,
         iconTheme: IconThemeData(color: Theme.of(context).textTheme.bodyLarge?.color),

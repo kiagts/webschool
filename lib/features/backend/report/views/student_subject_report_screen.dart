@@ -200,10 +200,11 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
       context: context,
       builder: (dialogContext) => Obx(
         () => AlertDialog(
+          insetPadding: EdgeInsets.all(20),
           title: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(AppHelper.translate('select_programs').toTitleCase()),
+              Text(AppHelper.translate('select_programs').toTitleCase(), style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
               TextButton(
                 onPressed: () => controller.toggleAllPrograms(),
                 child: Text(controller.selectedPrograms.length == controller.availablePrograms.length ? "Clear All" : "Select All"),
@@ -255,7 +256,7 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
       return Scaffold(
         backgroundColor: Theme.of(context).canvasColor,
         appBar: AppBar(
-          title: const Text("Class Progress Report", style: TextStyle(fontWeight: FontWeight.bold)),
+          title: const Text("Class Progress Report", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
           backgroundColor: Theme.of(context).cardColor,
           elevation: 0.5,
           iconTheme: IconThemeData(color: Theme.of(context).textTheme.bodyLarge?.color),

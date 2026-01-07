@@ -205,13 +205,20 @@ class AppTheme {
   static ThemeData get basic => light;
 
   /// Helper for Navigation Bar Color
-  static void setNavigationBarTheme(BuildContext context, bool isDark) {
-    SystemChrome.setSystemUIOverlayStyle(
-      SystemUiOverlayStyle(
-        systemNavigationBarColor: isDark ? const Color(0xFF262837) : Colors.white,
-        systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
-        systemNavigationBarDividerColor: Colors.transparent,
-      ),
-    );
-  }
+  // static void setNavigationBarTheme(BuildContext context, bool isDark) {
+  //   SystemChrome.setSystemUIOverlayStyle(
+  //     SystemUiOverlayStyle(
+  //       // Use transparent to let the Scaffold color show through
+  //       systemNavigationBarColor: Colors.transparent,
+  //       systemNavigationBarDividerColor: Colors.transparent,
+  //
+  //       // THIS IS THE KEY: Swap icon brightness so they are visible
+  //       systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+  //
+  //       // Optional: Match the status bar at the top
+  //       statusBarColor: Colors.transparent,
+  //       statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+  //     ),
+  //   );
+  // }
 }

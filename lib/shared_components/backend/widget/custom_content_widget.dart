@@ -7,16 +7,26 @@ import 'package:skulhub/shared_components/backend/widget/youtube_video_player.da
 import 'html_text_widget.dart';
 
 class CustomContentWidget extends StatelessWidget {
-  final double? fontSize;
   final Map data;
+  final double? fontSize;
   final double? imageHeight;
   final double? videoHeight;
+
+  // --- New Parameters for Translation ---
+  final bool isTranslatable;
+  final String sourceLang;
+  final String targetLang;
+
   const CustomContentWidget({
     super.key,
     required this.data,
     this.fontSize = 14,
     this.imageHeight,
     this.videoHeight,
+    // Defaults matching HtmlTextWidget
+    this.isTranslatable = false,
+    this.sourceLang = 'en',
+    this.targetLang = 'id',
   });
 
   @override
@@ -28,9 +38,8 @@ class CustomContentWidget extends StatelessWidget {
           borderRadius: BorderRadius.circular(kBorderRadius),
           child: PhotoViewerImage(
             placeholder: (p0, p1) {
-              return LoadingAnimationWidget();
+              return const LoadingAnimationWidget();
             },
-
             imageUrl: data['content'] ?? '',
             fit: BoxFit.cover,
           ),
@@ -45,9 +54,16 @@ class CustomContentWidget extends StatelessWidget {
         ),
       );
     } else if (data['type'] == 'text') {
-      return HtmlTextWidget(text: '${data['content'] ?? ''}', fontSize: fontSize);
+      // Pass the translation parameters here
+      return HtmlTextWidget(
+        text: '${data['content'] ?? ''}',
+        fontSize: fontSize,
+        isTranslatable: isTranslatable,
+        sourceLang: sourceLang,
+        targetLang: targetLang,
+      );
     }
 
-    return SizedBox();
+    return const SizedBox();
   }
 }

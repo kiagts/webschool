@@ -351,6 +351,9 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
                               return CustomContentWidget(
                                 data: widget.activity.lessonTextContent![index],
                                 fontSize: _fontSize, // Pass dynamic font size
+                                isTranslatable: widget.activity.isTranslatable ?? false,
+                                sourceLang: widget.activity.sourceLang ?? 'en',
+                                targetLang: widget.activity.targetLang ?? 'id',
                               );
                             },
                           ),

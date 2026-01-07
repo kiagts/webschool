@@ -14,17 +14,17 @@ class ThemeController extends GetxController {
   Future<void> loadTheme(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
     isDark.value = prefs.getBool(_key) ?? false;
-    if (context.mounted) {
-      AppTheme.setNavigationBarTheme(context, isDark.value);
-    }
+    // if (context.mounted) {
+    //   AppTheme.setNavigationBarTheme(context, isDark.value);
+    // }
   }
 
   Future<void> swapTheme(BuildContext context) async {
     isDark.value = !isDark.value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_key, isDark.value);
-    if (context.mounted) {
-      AppTheme.setNavigationBarTheme(context, isDark.value);
-    }
+    // if (context.mounted) {
+    //   AppTheme.setNavigationBarTheme(context, isDark.value);
+    // }
   }
 }

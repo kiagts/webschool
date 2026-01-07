@@ -43,14 +43,15 @@ class Activity {
   final String? unitId;
   final ActivityType type;
   String title;
-  final String? briefDescription; // Added briefDescription field
+  final String? briefDescription;
   final int order;
   final Map<String, LockSettings> lockSettingsByClass;
   final List<String>? assignedClassIds;
   final Map<String, Map<String, Timestamp?>>? classSchedules;
   final Map<String, bool>? taskIsGroupTask;
   final String? attachment;
-  // Lesson-specific fields (for textLesson, readingMaterial, youtubeVideo)
+
+  // Lesson-specific fields
   final List<Map<String, dynamic>>? lessonTextContent;
   final String? lessonVideoUrl;
   final String? lessonVideoDuration;
@@ -58,6 +59,12 @@ class Activity {
   final String? lessonDocumentName;
   final int? lessonDocumentSize;
   final String? lessonNote;
+
+  // --- New Translation Fields ---
+  final bool? isTranslatable;
+  final String? sourceLang;
+  final String? targetLang;
+
   // Lesson Plan-specific fields
   final String? lessonPlanOverview;
   final String? lessonPlanObjectives;
@@ -65,6 +72,7 @@ class Activity {
   final List<ProcedureStep>? lessonPlanProcedure;
   final String? lessonPlanAssessment;
   final String? lessonPlanHomework;
+
   // Quiz-specific fields
   final String? quizInstruction;
   final int? quizNumberOfQuestion;
@@ -76,6 +84,7 @@ class Activity {
   final int? quizNumberOfAttempt;
   final int? quizPassingGrade;
   final int? quizSuspiciousTolerance;
+
   // Task-specific fields
   final List<Map<String, dynamic>>? taskContent;
   final List<Map<String, dynamic>>? taskRubric;
@@ -85,15 +94,18 @@ class Activity {
   final List<String>? taskAllowedFileTypes;
   final Map<String, List<GroupAssignment>>? taskGroups;
   final int? taskPassingGrade;
-  // AI-specific fields (for slideDeck, assignmentGrader)
+
+  // AI-specific fields
   List? aiSearchIndex;
   String? aiDescription;
   final String? aiLanguage;
+
   // Assignment grader fields
   final List<RubricItem>? aiRubricItems;
   final String? aiAssignmentGraderDetails;
   final String? aiAssignmentGraderInstructions;
   final bool? aiAllowAssignmentGraderSubmission;
+
   // Slide Deck-specific fields
   final List<SlideItem>? aiSlides;
   final String? slideDeckTopic;
@@ -109,7 +121,7 @@ class Activity {
     this.unitId,
     required this.type,
     required this.title,
-    this.briefDescription, // Added to constructor
+    this.briefDescription,
     required this.order,
     this.lockSettingsByClass = const {},
     this.assignedClassIds,
@@ -123,6 +135,10 @@ class Activity {
     this.lessonDocumentName,
     this.lessonDocumentSize,
     this.lessonNote,
+    // New fields
+    this.isTranslatable,
+    this.sourceLang,
+    this.targetLang,
     this.lessonPlanOverview,
     this.lessonPlanObjectives,
     this.lessonPlanMaterials,
@@ -183,6 +199,9 @@ class Activity {
     String? lessonDocumentName,
     int? lessonDocumentSize,
     String? lessonNote,
+    bool? isTranslatable,
+    String? sourceLang,
+    String? targetLang,
     String? lessonPlanOverview,
     String? lessonPlanObjectives,
     String? lessonPlanMaterials,
@@ -242,6 +261,9 @@ class Activity {
       lessonDocumentName: lessonDocumentName ?? this.lessonDocumentName,
       lessonDocumentSize: lessonDocumentSize ?? this.lessonDocumentSize,
       lessonNote: lessonNote ?? this.lessonNote,
+      isTranslatable: isTranslatable ?? this.isTranslatable, // Updated
+      sourceLang: sourceLang ?? this.sourceLang,
+      targetLang: targetLang ?? this.targetLang,
       lessonPlanOverview: lessonPlanOverview ?? this.lessonPlanOverview,
       lessonPlanObjectives: lessonPlanObjectives ?? this.lessonPlanObjectives,
       lessonPlanMaterials: lessonPlanMaterials ?? this.lessonPlanMaterials,
@@ -304,6 +326,10 @@ class Activity {
       'lessonDocumentName': lessonDocumentName,
       'lessonDocumentSize': lessonDocumentSize,
       'lessonNote': lessonNote,
+      // New fields
+      'isTranslatable': isTranslatable, // Updated
+      'sourceLang': sourceLang,
+      'targetLang': targetLang,
       'lessonPlanOverview': lessonPlanOverview,
       'lessonPlanObjectives': lessonPlanObjectives,
       'lessonPlanMaterials': lessonPlanMaterials,
@@ -367,6 +393,10 @@ class Activity {
       lessonDocumentName: data['lessonDocumentName'],
       lessonDocumentSize: data['lessonDocumentSize'],
       lessonNote: data['lessonNote'],
+      // New fields
+      isTranslatable: data['isTranslatable'], // Updated
+      sourceLang: data['sourceLang'],
+      targetLang: data['targetLang'],
       lessonPlanOverview: data['lessonPlanOverview'],
       lessonPlanObjectives: data['lessonPlanObjectives'],
       lessonPlanMaterials: data['lessonPlanMaterials'],
@@ -406,6 +436,7 @@ class Activity {
     );
   }
 
+  // ... rest of the class methods (get level, isFinalActivity, etc)
   String get level {
     if (moduleId == null && unitId == null) {
       return 'program-level';

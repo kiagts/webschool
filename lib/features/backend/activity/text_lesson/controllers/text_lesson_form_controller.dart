@@ -35,6 +35,23 @@ class TextLessonFormController extends GetxController {
   final firstLoading = RxBool(true);
   final studyProgram = Rxn<StudyProgram>();
 
+  // Translation Settings
+  final isTranslatable = RxBool(false);
+  final sourceLang = RxString('en');
+  final targetLang = RxString('id');
+
+  // Standard Language Options
+  final Map<String, String> languages = {
+    'en': 'English',
+    'id': 'Indonesian',
+    'de': 'German',
+    'fr': 'French',
+    'es': 'Spanish',
+    'ja': 'Japanese',
+    'ko': 'Korean',
+    'zh': 'Chinese',
+  };
+
   TextLessonFormController({
     required this.studyProgramId,
     this.activity,
@@ -72,6 +89,7 @@ class TextLessonFormController extends GetxController {
     }
   }
 
+  // ... [loadModules, loadLearningUnits, loadClasses, setClassSchedule methods remain unchanged] ...
   Future<void> loadModules() async {
     try {
       isLoading.value = true;
@@ -149,6 +167,7 @@ class TextLessonFormController extends GetxController {
     };
     classSchedules.refresh();
   }
+  // ... [End of unchanged methods] ...
 
   Future<void> loadActivity() async {
     if (activity != null) {
@@ -168,6 +187,11 @@ class TextLessonFormController extends GetxController {
         }
         titleController.text = activity!.title;
         lessonTextContent.addAll(activity!.lessonTextContent ?? []);
+
+        // Load Translation Settings
+        isTranslatable.value = activity!.isTranslatable ?? false;
+        sourceLang.value = activity!.sourceLang ?? 'en';
+        targetLang.value = activity!.targetLang ?? 'id';
 
         if (activity!.moduleId != null) {
           final moduleDoc = await dbRefs.learningModuleRef.doc(activity!.moduleId).get();
@@ -206,6 +230,7 @@ class TextLessonFormController extends GetxController {
     }
     final invalidClassIds = classSchedules.keys.where((classId) => !classes.any((c) => c.id == classId)).toList();
     if (invalidClassIds.isNotEmpty) {
+      // ... error handling for invalid classes ...
       final invalidClassNames = await Future.wait(
         invalidClassIds.map((id) async {
           final doc = await dbRefs.classroomRef.doc(id).get();
@@ -242,6 +267,11 @@ class TextLessonFormController extends GetxController {
               )
             : null,
         lessonTextContent: lessonTextContent,
+
+        // Save Translation Settings
+        isTranslatable: isTranslatable.value,
+        sourceLang: sourceLang.value,
+        targetLang: targetLang.value,
       );
       await dbRefs.activityRef.doc(activityData.id).set(activityData.toFirebase(), SetOptions(merge: true));
       AppSnackbar.success(context, AppHelper.translate('text_lesson_saved').toSentenceCase());

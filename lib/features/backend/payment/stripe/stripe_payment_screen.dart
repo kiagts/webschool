@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
-import 'package:flutter_stripe_web/flutter_stripe_web.dart';
+//import 'package:flutter_stripe_web/flutter_stripe_web.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/constans/app_constants.dart';
@@ -131,15 +131,15 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
 
     try {
       // Confirm Payment
-      await WebStripe.instance.confirmPaymentElement(
-        ConfirmPaymentElementOptions(
-          confirmParams: ConfirmPaymentParams(
-            // UPDATED: Include order_id in the return_url
-            return_url: _getSuccessPageUrlWithParams(),
-          ),
-          redirect: PaymentConfirmationRedirect.ifRequired,
-        ),
-      );
+      // await WebStripe.instance.confirmPaymentElement(
+      //   ConfirmPaymentElementOptions(
+      //     confirmParams: ConfirmPaymentParams(
+      //       // UPDATED: Include order_id in the return_url
+      //       return_url: _getSuccessPageUrlWithParams(),
+      //     ),
+      //     redirect: PaymentConfirmationRedirect.ifRequired,
+      //   ),
+      // );
 
       // If no redirect happened immediately (e.g. no 3DS required), finalize here
       await _finalizeAndNavigate();
@@ -306,12 +306,12 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
             ),
             const SizedBox(height: kSpacing),
 
-            if (kIsWeb)
-              PaymentElement(
-                autofocus: true,
-                clientSecret: _clientSecret.value,
-                onCardChanged: (details) {},
-              ),
+            // if (kIsWeb)
+            //   PaymentElement(
+            //     autofocus: true,
+            //     clientSecret: _clientSecret.value,
+            //     onCardChanged: (details) {},
+            //   ),
             if (!kIsWeb)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 20),

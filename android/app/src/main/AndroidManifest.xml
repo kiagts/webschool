@@ -57,7 +57,7 @@
     
     
     <application
-        android:label="Livekelas"
+        android:label="Media Sekolah"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity

@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_fullscreen/flutter_fullscreen.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:get/get.dart';
@@ -28,6 +29,8 @@ void main() async {
   setPathUrlStrategy();
   await EasyLocalization.ensureInitialized();
   await FullScreen.ensureInitialized();
+
+  // SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   // Initialize Firebase with retry logic
   await initializeFirebaseWithRetry();
@@ -67,17 +70,25 @@ void main() async {
   EasyLocalization.logger.enableBuildModes = [];
 
   runApp(
-    DevicePreview(
-      enabled: !kReleaseMode && kIsWeb,
-      builder: (context) => EasyLocalization(
-        supportedLocales: Language.supportedLocales(),
-        saveLocale: true,
-        path: 'assets/languages',
-        useFallbackTranslations: true,
-        fallbackLocale: const Locale('en'),
-        child: const MyApp(),
-      ),
+    EasyLocalization(
+      supportedLocales: Language.supportedLocales(),
+      saveLocale: true,
+      path: 'assets/languages',
+      useFallbackTranslations: true,
+      fallbackLocale: const Locale('en'),
+      child: const MyApp(),
     ),
+    // DevicePreview(
+    //   enabled: !kReleaseMode && kIsWeb,
+    //   builder: (context) => EasyLocalization(
+    //     supportedLocales: Language.supportedLocales(),
+    //     saveLocale: true,
+    //     path: 'assets/languages',
+    //     useFallbackTranslations: true,
+    //     fallbackLocale: const Locale('en'),
+    //     child: const MyApp(),
+    //   ),
+    // ),
   );
 }
 
@@ -108,14 +119,32 @@ class MyApp extends StatelessWidget {
     rebuildAllChildren(context);
     return Obx(() {
       final themeController = Get.find<ThemeController>();
-      return MaterialApp.router(
-        scrollBehavior: CustomScrollBehavior(),
-        debugShowCheckedModeBanner: false,
-        localizationsDelegates: [FlutterQuillLocalizations.delegate, ...context.localizationDelegates],
-        supportedLocales: context.supportedLocales,
-        locale: context.locale,
-        theme: themeController.theme,
-        routerConfig: AppRoutes.router,
+
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          systemNavigationBarColor: themeController.isDark.value ? Color(0xFF262837) : Colors.white,
+
+          systemNavigationBarDividerColor: themeController.isDark.value ? Color(0xFF1F212C) : Colors.grey.shade100,
+          //systemNavigationBarContrastEnforced: true,
+        ),
+        child: MaterialApp.router(
+          scrollBehavior: CustomScrollBehavior(),
+          debugShowCheckedModeBanner: false,
+          localizationsDelegates: [FlutterQuillLocalizations.delegate, ...context.localizationDelegates],
+          supportedLocales: context.supportedLocales,
+          locale: context.locale,
+          theme: themeController.theme,
+          routerConfig: AppRoutes.router,
+          builder: (context, child) {
+            // This Container sits BEHIND the router.
+            // If a transition has a gap, the user sees this color instead of Black.
+            return Container(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              child: child, // 'child' is the actual GoRouter Navigator
+            );
+          },
+        ),
       );
     });
   }

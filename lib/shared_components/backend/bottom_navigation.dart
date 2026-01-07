@@ -1,10 +1,10 @@
-import 'package:flashy_tab_bar2/flashy_tab_bar2.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_nav_bar/google_nav_bar.dart';
 import 'package:skulhub/config/routes/app_url.dart';
-import 'package:skulhub/controller/user_controller.dart'; // Added User Controller
+import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/learning_center/controllers/learning_center_controller.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -21,8 +21,11 @@ class BottomNavigation extends StatelessWidget {
 
     // Theme-based Colors
     final backgroundColor = isDark ? Theme.of(context).cardColor : Colors.white;
-    final shadowColor = isDark ? Colors.black.withOpacity(0.3) : const Color(0xFF6A82FB).withOpacity(0.08);
-    final inactiveColor = isDark ? Colors.grey.shade500 : Colors.grey.shade400;
+    final shadowColor = isDark ? Colors.black.withOpacity(0.3) : Colors.black.withOpacity(0.1);
+    final inactiveColor = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
+
+    // Define Icon Size Here for consistency
+    const double myIconSize = 20.0;
 
     // 1. Get User Role
     String? role;
@@ -70,66 +73,90 @@ class BottomNavigation extends StatelessWidget {
       return true;
     }).toList();
 
-    // 4. Calculate Selected Index based on filtered list
+    // 4. Calculate Selected Index
     int selectedIndex = displayItems.indexWhere((item) => currentLocation.startsWith(item['route']));
-    if (selectedIndex == -1) selectedIndex = 0; // Default to first item (Dashboard)
+    if (selectedIndex == -1) selectedIndex = 0;
 
     return Container(
       decoration: BoxDecoration(
         color: backgroundColor,
         boxShadow: [
           BoxShadow(
+            blurRadius: 20,
             color: shadowColor,
-            blurRadius: 30,
-            offset: const Offset(0, -5),
+            offset: const Offset(0, -1),
           ),
         ],
       ),
-      child: FlashyTabBar(
-        selectedIndex: selectedIndex,
-        showElevation: false,
-        onItemSelected: (index) => context.go(displayItems[index]['route']),
-        backgroundColor: backgroundColor,
-        iconSize: 20,
-        animationDuration: const Duration(milliseconds: 500),
-        animationCurve: Curves.easeOutQuint,
-        height: 55,
-        // 5. Generate Tab Items dynamically
-        items: displayItems.asMap().entries.map((entry) {
-          final int index = entry.key;
-          final Map<String, dynamic> item = entry.value;
-          final bool isSelected = index == selectedIndex;
+      child: SafeArea(
+        child: Padding(
+          // Compact outer padding
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          child: GNav(
+            rippleColor: Colors.grey[300]!,
+            hoverColor: Colors.grey[100]!,
+            gap: 6,
+            activeColor: Colors.white,
 
-          Widget iconWidget;
+            // REDUCED: Global icon size set to 20
+            iconSize: myIconSize,
 
-          // Special handling for Community Badge
-          if (item['label'] == 'community') {
-            iconWidget = _buildBadgeIcon(
-              context,
-              isSelected ? item['activeIcon'] : item['icon'],
-            );
-          } else {
-            iconWidget = Icon(isSelected ? item['activeIcon'] : item['icon']);
-          }
+            // Compact pill padding
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
 
-          return FlashyTabBarItem(
-            icon: iconWidget,
-            title: Text(
-              AppHelper.translate(item['label']).toTitleCase(),
-              style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Urbanist', fontSize: 12),
-            ),
-            activeColor: item['color'],
-            inactiveColor: inactiveColor,
-          );
-        }).toList(),
+            duration: const Duration(milliseconds: 400),
+            tabBackgroundColor: Colors.grey[100]!,
+            color: inactiveColor,
+
+            selectedIndex: selectedIndex,
+            onTabChange: (index) => context.go(displayItems[index]['route']),
+
+            tabs: displayItems.asMap().entries.map((entry) {
+              final int index = entry.key;
+              final Map<String, dynamic> item = entry.value;
+              final bool isSelected = index == selectedIndex;
+              final Color itemColor = item['color'];
+
+              // Logic to fix Black Icon:
+              final Color currentIconColor = isSelected ? itemColor : inactiveColor;
+
+              Widget? leadingWidget;
+
+              // Pass the size and color to the badge helper
+              if (item['label'] == 'community') {
+                leadingWidget = _buildBadgeIcon(
+                  context,
+                  isSelected ? item['activeIcon'] : item['icon'],
+                  currentIconColor,
+                  myIconSize, // Passing the smaller size
+                );
+              }
+
+              return GButton(
+                icon: isSelected ? item['activeIcon'] : item['icon'],
+                leading: leadingWidget,
+                text: AppHelper.translate(item['label']).toTitleCase(),
+                textStyle: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontFamily: 'Urbanist',
+                  fontSize: 12,
+                  color: itemColor,
+                ),
+                backgroundColor: itemColor.withOpacity(0.1),
+                iconActiveColor: itemColor,
+                textColor: itemColor,
+              );
+            }).toList(),
+          ),
+        ),
       ),
     );
   }
 
   /// Builds the icon with an optional notification badge
-  Widget _buildBadgeIcon(BuildContext context, IconData icon) {
-    // Basic Icon
-    final iconWidget = Icon(icon);
+  Widget _buildBadgeIcon(BuildContext context, IconData icon, Color color, double size) {
+    // Apply size and color here manually since GNav doesn't control the 'leading' widget
+    final iconWidget = Icon(icon, color: color, size: size);
 
     if (!Get.isRegistered<LearningCenterController>()) {
       return iconWidget;
@@ -152,13 +179,13 @@ class BottomNavigation extends StatelessWidget {
         ),
         badgeStyle: badges.BadgeStyle(
           badgeColor: const Color(0xFFFF5E62),
-          padding: const EdgeInsets.all(5),
+          padding: const EdgeInsets.all(4), // Slightly smaller padding for smaller icon
           elevation: 0,
           borderSide: BorderSide(color: Theme.of(context).cardColor, width: 2),
         ),
         badgeContent: Text(
           totalNotif > 99 ? '99+' : totalNotif.toString(),
-          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900),
+          style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900),
         ),
         child: iconWidget,
       );

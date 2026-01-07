@@ -825,14 +825,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.1"
-  flashy_tab_bar2:
-    dependency: "direct main"
-    description:
-      name: flashy_tab_bar2
-      sha256: "4c2a8cb2b3f96e84a6baf4fd6e20801fbdf7ebc027d8d8d9d13a0ab8907f7bec"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.0.10"
   flutter:
     dependency: "direct main"
     description: flutter
@@ -1107,14 +1099,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "12.1.1"
-  flutter_stripe_web:
-    dependency: "direct main"
-    description:
-      name: flutter_stripe_web
-      sha256: "95da58d7780f70e6c4b936c2408b07d5214969f48d76e1319ed33874626e05d4"
-      url: "https://pub.dev"
-    source: hosted
-    version: "7.1.1"
   flutter_svg:
     dependency: "direct main"
     description:
@@ -1253,6 +1237,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.3.3+1"
+  google_nav_bar:
+    dependency: "direct main"
+    description:
+      name: google_nav_bar
+      sha256: bb12dd21514ee1b041ab3127673e2fd85e693337df308f7f2b75cd1e8e92eaf4
+      url: "https://pub.dev"
+    source: hosted
+    version: "5.0.7"
   googleapis_auth:
     dependency: transitive
     description:
@@ -1310,13 +1302,13 @@ packages:
     source: hosted
     version: "4.1.2"
   image:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: image
-      sha256: "492bd52f6c4fbb6ee41f781ff27765ce5f627910e1e0cbecfa3d9add5562604c"
+      sha256: "4e973fcf4caae1a4be2fa0a13157aa38a8f9cb049db6529aa00b4d71abc4d928"
       url: "https://pub.dev"
     source: hosted
-    version: "4.7.2"
+    version: "4.5.4"
   image_cropper:
     dependency: "direct main"
     description:
@@ -2266,14 +2258,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "12.1.0"
-  stripe_js:
-    dependency: transitive
-    description:
-      name: stripe_js
-      sha256: "76e692d187ce2f63be2ef237fe3749dfdba24af28eee7b84b4eec34e8c864cbe"
-      url: "https://pub.dev"
-    source: hosted
-    version: "7.1.0"
   stripe_platform_interface:
     dependency: transitive
     description:
@@ -2450,6 +2434,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.3.0"
+  translator:
+    dependency: "direct main"
+    description:
+      name: translator
+      sha256: fb28ada8b29931f5142907bac62dda375b14a60a57ec72ed37b78e3e97a7047b
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.4+1"
   trina_grid:
     dependency: "direct main"
     description:

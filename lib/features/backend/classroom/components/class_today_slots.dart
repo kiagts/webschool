@@ -720,7 +720,10 @@ class ClassTodaySlotsController extends GetxController {
         }
 
         // --- CHECK FOR BREAK AFTER THIS SLOT ---
-        final breakConfig = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == i);
+        // FIX: The index `i` is 1-based (1, 2, 3...), but `afterSlot` is likely 0-based.
+        // If a break is scheduled "After Slot 4", `afterSlot` is likely 3 (index).
+        // If we want it after slot 4 (i=4), we should check against `i - 1`.
+        final breakConfig = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == i - 1);
         if (breakConfig != null) {
           todayEntries.add(
             TodayRoutineEntry(

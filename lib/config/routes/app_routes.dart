@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/features/backend/academy_management/academy_management_screen.dart';
@@ -37,6 +38,7 @@ import 'package:skulhub/features/frontend/screens/about/about.dart';
 import 'package:skulhub/features/frontend/screens/contact/contact.dart';
 import 'package:skulhub/features/frontend/screens/feature/feature.dart';
 import 'package:skulhub/features/frontend/screens/home/home.dart';
+import 'package:skulhub/features/futuristic_splash_screen.dart';
 import 'package:skulhub/wrapper/frontend/fronted_wrapper.dart';
 import 'package:skulhub/wrapper/global_wrapper.dart';
 import 'package:skulhub/features/login_screen.dart';
@@ -59,12 +61,21 @@ class AppRoutes {
 
   static final GoRouter router = GoRouter(
     routerNeglect: true,
-    initialLocation: AppUrl.home,
+    initialLocation: UniversalPlatform.isMobile ? AppUrl.splash : AppUrl.home,
     navigatorKey: rootNavigatorKey,
     errorPageBuilder: (context, state) {
       return MaterialPage(key: state.pageKey, child: ErrorScreen());
     },
     routes: <RouteBase>[
+      if (UniversalPlatform.isMobile)
+        GoRoute(
+          path: AppUrl.splash,
+          pageBuilder: (context, state) => buildPageWithTransition(
+            const FuturisticSplashScreen(),
+            state,
+            type: TransitionType.fade, // Smooth fade in
+          ),
+        ),
       //Back End
       ShellRoute(
         builder: (context, state, child) {
@@ -91,6 +102,8 @@ class AppRoutes {
             pageBuilder: (context, state) => buildPageWithTransition(
               const DashboardWrapper(),
               state,
+              type: TransitionType.fade, // <--- Key: Fade in to hide lag
+              duration: const Duration(milliseconds: 600), // Slower fade masks loading
             ),
           ),
           // Event

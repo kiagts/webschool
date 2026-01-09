@@ -200,11 +200,14 @@ class StudentSubjectReportController extends GetxController {
         targetStudents = await UserService.getStudentByClass(classroomId);
       }
 
-      if (targetStudents.isEmpty) return;
+      if (targetStudents.isEmpty) {
+        isLoading.value = false;
+        return;
+      }
 
-      // 2. Fetch ALL Data for Classroom/Subject/RunningYear (Broad Fetch)
+      // 2. Fetch ALL Data for Classroom/Subject/RunningYear
 
-      // A. Attendance (Filtered by Date & Subject)
+      // A. Attendance
       final Future<QuerySnapshot> attendanceFuture = firestoreRefs.subjectAttendanceRef
           .where('classroom_id', isEqualTo: classroomId)
           .where('subject_id', isEqualTo: subjectId)
@@ -212,19 +215,14 @@ class StudentSubjectReportController extends GetxController {
           .where('date_time', isLessThanOrEqualTo: Timestamp.fromDate(dateRange.end))
           .get();
 
-      // B. Activities (The "Master List" of what should be done)
-      // Note: We fetch activities assigned to this class.
-      final Future<QuerySnapshot> activitiesFuture = firestoreRefs.activityRef.where('assignedClassIds', arrayContains: classroomId).where('type', whereIn: ['quiz', 'task']).get();
+      // B. Activities (FIX: Removed 'type' filter to include Materials/Videos/etc.)
+      // We fetch ALL activities for this class so the Progress count is accurate (4 instead of 0).
+      final Future<QuerySnapshot> activitiesFuture = firestoreRefs.activityRef.where('assignedClassIds', arrayContains: classroomId).get();
 
-      // C. Submissions & Results (Raw Data)
-      // We fetch broadly for the class/subject context to avoid "in" query limits on program IDs
-      final Future<QuerySnapshot> tasksFuture = firestoreRefs.taskSubmissionsRef.where('classroomId', isEqualTo: classroomId).where('runningYear', isEqualTo: _runningYear).get(); // We will filter by valid activity IDs in memory
+      // C. Submissions & Results
+      final Future<QuerySnapshot> tasksFuture = firestoreRefs.taskSubmissionsRef.where('classroomId', isEqualTo: classroomId).where('runningYear', isEqualTo: _runningYear).get();
 
-      final Future<QuerySnapshot> quizzesFuture = firestoreRefs.quizResultRef
-          .where('classroomId', isEqualTo: classroomId)
-          .where('runningYear', isEqualTo: _runningYear)
-          .where('isValidated', isEqualTo: true) // Check status in memory to be safe
-          .get();
+      final Future<QuerySnapshot> quizzesFuture = firestoreRefs.quizResultRef.where('classroomId', isEqualTo: classroomId).where('runningYear', isEqualTo: _runningYear).where('isValidated', isEqualTo: true).get();
 
       final Future<QuerySnapshot> relationsFuture = firestoreRefs.studentStudyProgramRelationRef.where('classroomId', isEqualTo: classroomId).get();
 
@@ -237,31 +235,24 @@ class StudentSubjectReportController extends GetxController {
 
       // FILTER: Only keep activities belonging to the selected programs
       final validActivities = allClassActivities.where((a) => validProgramIds.contains(a.studyProgramId)).toList();
-      final validActivityIds = validActivities.map((a) => a.id).toSet();
 
+      // Separate specific types for Grade calculation
       final availableTaskActivities = validActivities.where((a) => a.type == ActivityType.task).toList();
       final availableQuizActivities = validActivities.where((a) => a.type == ActivityType.quiz).toList();
 
-      final availableTaskIds = availableTaskActivities.map((a) => a.id).toSet();
-      final availableQuizIds = availableQuizActivities.map((a) => a.id).toSet();
-
-      // Update Globals
-      totalAssignedTasks.value = availableTaskIds.length;
-      totalAssignedQuizzes.value = availableQuizIds.length;
-
-      // Map for Modal Details
-      final Map<String, String> activityIdToName = {for (var a in validActivities) a.id: a.title};
+      // --- FIX: Now validActivities includes ALL types (Materials + Tasks + Quizzes) ---
+      totalAvailableActivities.value = validActivities.length; // Should now be 4
+      totalAssignedTasks.value = availableTaskActivities.length;
+      totalAssignedQuizzes.value = availableQuizActivities.length;
 
       // B. Parse Raw Data
       final attendanceList = results[0].docs.map((d) => SubjectAttendanceModel.fromFirestore(d)).toList();
-
       final allTaskSubmissions = results[2].docs.map((d) => TaskSubmission.fromFirestore(d)).toList();
       final allQuizResults = results[3].docs.map((d) => QuizResultModel.fromFirestore(d)).toList();
       final allRelations = results[4].docs.map((d) => StudentStudyProgramRelation.fromFirestore(d)).toList();
 
       // 4. Calculate Scores per Student
       List<StudentSubjectReportModel> generatedReports = [];
-      int maxTotalModules = 0; // For activity progress denominator
 
       for (var student in targetStudents) {
         final uid = student.id ?? '';
@@ -274,6 +265,7 @@ class StudentSubjectReportController extends GetxController {
 
         // --- ATTENDANCE ---
         int present = 0, absent = 0, late = 0, sick = 0, permission = 0, totalSessions = 0;
+        double earnedPoints = 0.0;
 
         for (var att in attendanceList) {
           if (att.attendanceData != null && att.attendanceData!.containsKey(uid)) {
@@ -281,45 +273,31 @@ class StudentSubjectReportController extends GetxController {
             final raw = att.attendanceData![uid];
             String status = (raw is Map ? raw['status'] : (raw is String ? raw : 'present')).toString().toLowerCase();
 
-            if (status == 'present')
+            if (status == 'present') {
               present++;
-            else if (status == 'late')
-              late++;
-            else if (status == 'sick')
-              sick++;
-            else if (status == 'permission')
-              permission++;
-            else
-              absent++;
-          }
-        }
-
-        // Calculate Attendance Score
-        // Logic: Present/Late = 1 point, Sick/Permission = 0.5 (optional logic from other controller), Absent = 0
-        // Keeping simple percentage for now based on previous controller logic (Present + Late / Total)
-        // Or using reference logic:
-        double earnedPoints = 0.0;
-        for (var att in attendanceList) {
-          if (att.attendanceData != null && att.attendanceData!.containsKey(uid)) {
-            final raw = att.attendanceData![uid];
-            String status = (raw is Map ? raw['status'] : (raw is String ? raw : 'present')).toString().toLowerCase();
-            if (status == 'present' || status == 'late')
               earnedPoints += 1.0;
-            else if (status == 'sick' || status == 'permission')
+            } else if (status == 'late') {
+              late++;
+              earnedPoints += 1.0;
+            } else if (status == 'sick') {
+              sick++;
               earnedPoints += 0.5;
+            } else if (status == 'permission') {
+              permission++;
+              earnedPoints += 0.5;
+            } else {
+              absent++;
+            }
           }
         }
 
         double attScore = totalSessions > 0 ? (earnedPoints / totalSessions) * 100 : 100.0;
-        // If no sessions recorded in range, assume 100% or 0%? Reference says 100 if totalSessions == 0.
 
         // --- TASKS ---
         double totalTaskScore = 0.0;
         int submittedTaskCount = 0;
 
-        // We iterate through AVAILABLE tasks (the denominator)
         for (var taskActivity in availableTaskActivities) {
-          // Find submission for this specific task
           final submission = allTaskSubmissions.firstWhereOrNull((s) => s.activityId == taskActivity.id && (s.studentIds ?? []).contains(uid));
 
           double score = 0.0;
@@ -332,16 +310,13 @@ class StudentSubjectReportController extends GetxController {
           totalTaskScore += score;
         }
 
-        double avgTaskGrade = availableTaskActivities.isNotEmpty ? totalTaskScore / availableTaskActivities.length : 100.0; // Default to 100 if no tasks assigned? Or 0? Reference implies 100 if empty, but 0 if assigned and not done.
-        // Logic: If assignedTasks.isEmpty ? 100 : (sum / count).
-        if (availableTaskActivities.isEmpty) avgTaskGrade = 100.0;
+        double avgTaskGrade = availableTaskActivities.isNotEmpty ? totalTaskScore / availableTaskActivities.length : 100.0;
 
         // --- QUIZZES ---
         double totalQuizScore = 0.0;
         int attemptedQuizCount = 0;
 
         for (var quizActivity in availableQuizActivities) {
-          // Find all results for this quiz & student
           final attempts = allQuizResults.where((r) => r.activityId == quizActivity.id && r.userId == uid && r.status == QuizResultStatus.finish).toList();
 
           double bestScore = 0.0;
@@ -351,7 +326,6 @@ class StudentSubjectReportController extends GetxController {
             attemptedQuizCount++;
             for (var attempt in attempts) {
               double score = attempt.markPercentage ?? 0.0;
-              // Safety calc if percentage missing
               if (score == 0.0 && (attempt.maxMark ?? 0) > 0) {
                 score = (attempt.totalMark ?? 0) / attempt.maxMark! * 100;
               }
@@ -370,19 +344,16 @@ class StudentSubjectReportController extends GetxController {
         // Filter relations for selected programs
         final studentRelations = allRelations.where((r) => r.studentId == uid && validProgramIds.contains(r.studyProgramId)).toList();
 
-        int totalModules = 0;
+        // Calculate learned modules
         int learnedModules = 0;
-
         for (var rel in studentRelations) {
-          totalModules += rel.activityProgress.length;
+          // We count strictly learned modules
           learnedModules += rel.activityProgress.where((p) => p.isLearned).length;
         }
 
-        if (totalModules > maxTotalModules) maxTotalModules = totalModules;
-
-        // Note: Progress score usually calculated against *Student's* specific program assignment or *Class* total?
-        // Reference logic: calculates percentage based on relation data.
-        double progressScore = totalModules > 0 ? (learnedModules / totalModules) * 100 : 0.0;
+        // FIX: Progress % = (Learned / Total Valid Activities).
+        // This now compares what the student learned vs the 4 total items (including materials)
+        double progressScore = validActivities.isNotEmpty ? (learnedModules / validActivities.length) * 100 : 0.0;
 
         // --- FINAL GRADE ---
         double totalWeight = weightAttendance.value + weightTask.value + weightQuiz.value + weightActivity.value;
@@ -405,7 +376,7 @@ class StudentSubjectReportController extends GetxController {
             averageTaskGrade: avgTaskGrade,
             quizzesTaken: attemptedQuizCount,
             averageQuizScore: avgQuizScore,
-            totalActivities: totalModules,
+            totalActivities: validActivities.length, // Correct Total (4)
             activitiesCompleted: learnedModules,
             progressPercentage: progressScore,
             finalGrade: finalGrade,
@@ -415,9 +386,6 @@ class StudentSubjectReportController extends GetxController {
 
         detailedStudentData[uid] = studentDetails;
       }
-
-      // Update Total Available Activities (Max across students or logic based on relations)
-      totalAvailableActivities.value = maxTotalModules;
 
       // 5. Calculate Class Averages
       if (generatedReports.isNotEmpty) {

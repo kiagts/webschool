@@ -46,7 +46,6 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    // Brand Colors from AppTheme
     final primaryColor = theme.primaryColor;
     final scaffoldBg = theme.scaffoldBackgroundColor;
     final surfaceColor = isDark ? const Color(0xFF262837) : Colors.white;
@@ -78,58 +77,57 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
             body: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 900),
-                child: Form(
-                  key: userFormController.formKey,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      children: [
-                        // Profile Header Card
-                        Container(
-                          padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            color: surfaceColor,
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
-                                blurRadius: 20,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            children: [
-                              _buildAvatarSection(context),
-                              const SizedBox(width: 24),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // Use Obx or controller values to update header immediately on rebuild
-                                    Text(
-                                      userFormController.nameController.text.isEmpty ? "User Name" : userFormController.nameController.text,
-                                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: headerTextColor),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      userFormController.emailController.text,
-                                      style: TextStyle(
-                                        color: isDark ? Colors.grey[400] : Colors.grey[600],
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      // --- Profile Header Card ---
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: surfaceColor,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
+                              blurRadius: 20,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
+                        child: Row(
+                          children: [
+                            _buildAvatarSection(context),
+                            const SizedBox(width: 24),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    userFormController.nameController.text.isEmpty ? "User Name" : userFormController.nameController.text,
+                                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: headerTextColor),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    userFormController.emailController.text,
+                                    style: TextStyle(
+                                      color: isDark ? Colors.grey[400] : Colors.grey[600],
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
 
-                        const SizedBox(height: 24),
+                      const SizedBox(height: 24),
 
-                        // Form Fields Card
-                        Container(
+                      // --- Personal Info Form ---
+                      Form(
+                        key: userFormController.formKey,
+                        child: Container(
                           padding: const EdgeInsets.all(24),
                           decoration: BoxDecoration(
                             color: surfaceColor,
@@ -147,7 +145,6 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                             children: [
                               _buildSectionTitle(context, "Personal Information"),
                               const SizedBox(height: 24),
-
                               LayoutBuilder(
                                 builder: (context, constraints) {
                                   bool isWide = constraints.maxWidth > 600;
@@ -182,7 +179,6 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                                         ],
                                       ),
                                       const SizedBox(height: 20),
-
                                       Flex(
                                         direction: isWide ? Axis.horizontal : Axis.vertical,
                                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -198,9 +194,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                                           ),
                                         ],
                                       ),
-
                                       const SizedBox(height: 20),
-
                                       _buildModernTextField(
                                         context,
                                         controller: userFormController.emailController,
@@ -226,9 +220,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                                   );
                                 },
                               ),
-
                               const SizedBox(height: 30),
-
                               DynamicButton(
                                 isLoading: userFormController.isLoading.value,
                                 onTap: () => userFormController.save(context: context),
@@ -244,8 +236,63 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                             ],
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+
+                      const SizedBox(height: 24),
+
+                      // --- Security (Change Password) Card ---
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: surfaceColor,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
+                              blurRadius: 20,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildSectionTitle(context, "Security"),
+                            const SizedBox(height: 24),
+                            _buildModernTextField(
+                              context,
+                              controller: userFormController.newPasswordController,
+                              label: "New Password",
+                              hint: "Enter new password",
+                              isPassword: true,
+                              prefixIcon: Remix.lock_password_line,
+                            ),
+                            const SizedBox(height: 20),
+                            _buildModernTextField(
+                              context,
+                              controller: userFormController.confirmPasswordController,
+                              label: "Confirm Password",
+                              hint: "Re-enter new password",
+                              isPassword: true,
+                              prefixIcon: Remix.lock_password_line,
+                            ),
+                            const SizedBox(height: 30),
+                            DynamicButton(
+                              isLoading: userFormController.isUpdatingPassword.value,
+                              onTap: () => userFormController.updatePassword(context: context),
+                              builder: (isHovered) => const Text(
+                                "Update Password",
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.white),
+                              ),
+                              backgroundColor: Colors.redAccent, // Different color to signify sensitive action
+                              hoverColor: Colors.redAccent.withOpacity(0.9),
+                              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -259,10 +306,12 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     );
   }
 
+  // --- Helpers ---
+
   Widget _buildLoadingOverlay(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: Colors.black.withOpacity(0.5), // Dim background,
+      backgroundColor: Colors.black.withOpacity(0.5),
       body: Center(
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 32),
@@ -277,7 +326,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
               CircularProgressIndicator(color: Theme.of(context).primaryColor),
               const SizedBox(height: 16),
               Text(
-                "Saving...",
+                "Processing...",
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87),
               ),
             ],
@@ -286,8 +335,6 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
       ),
     );
   }
-
-  // --- Widgets (Same as before) ---
 
   Widget _buildSectionTitle(BuildContext context, String title) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -358,6 +405,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
     String? hint,
     IconData? prefixIcon,
     bool readOnly = false,
+    bool isPassword = false, // Added support for password fields
     int maxLines = 1,
     TextInputType? keyboardType,
     String? Function(String?)? validator,
@@ -383,43 +431,111 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        TextFormField(
-          controller: controller,
-          readOnly: readOnly,
-          maxLines: maxLines,
-          keyboardType: keyboardType,
-          validator: validator,
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-            color: readOnly ? (isDark ? Colors.grey : Colors.grey[600]) : textColor,
-          ),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: TextStyle(color: hintColor, fontSize: 14),
-            filled: true,
-            fillColor: fillColor,
-            prefixIcon: prefixIcon != null ? Icon(prefixIcon, color: readOnly ? Colors.grey : labelColor, size: 20) : null,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: borderColor),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: theme.primaryColor, width: 1.5),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Colors.redAccent, width: 1),
-            ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Colors.redAccent, width: 1),
-            ),
-          ),
-        ),
+        // Use Obx only if it is a password field to toggle visibility
+        isPassword
+            ? Obx(
+                () => _textFieldWidget(
+                  controller: controller,
+                  readOnly: readOnly,
+                  maxLines: 1, // Passwords must be single line
+                  keyboardType: keyboardType,
+                  validator: validator,
+                  textColor: textColor,
+                  hintColor: hintColor!,
+                  fillColor: fillColor,
+                  labelColor: labelColor!,
+                  borderColor: borderColor,
+                  theme: theme,
+                  isDark: isDark,
+                  hint: hint,
+                  prefixIcon: prefixIcon,
+                  obscureText: !userFormController.isPasswordVisible.value,
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      userFormController.isPasswordVisible.value ? Remix.eye_line : Remix.eye_off_line,
+                      color: labelColor,
+                    ),
+                    onPressed: () => userFormController.isPasswordVisible.toggle(),
+                  ),
+                ),
+              )
+            : _textFieldWidget(
+                controller: controller,
+                readOnly: readOnly,
+                maxLines: maxLines,
+                keyboardType: keyboardType,
+                validator: validator,
+                textColor: textColor,
+                hintColor: hintColor!,
+                fillColor: fillColor,
+                labelColor: labelColor!,
+                borderColor: borderColor,
+                theme: theme,
+                isDark: isDark,
+                hint: hint,
+                prefixIcon: prefixIcon,
+                obscureText: false,
+              ),
       ],
+    );
+  }
+
+  // Refactored actual Text Form Field for reusability
+  Widget _textFieldWidget({
+    required TextEditingController controller,
+    required bool readOnly,
+    required int maxLines,
+    TextInputType? keyboardType,
+    String? Function(String?)? validator,
+    required Color textColor,
+    required Color hintColor,
+    required Color fillColor,
+    required Color labelColor,
+    required Color borderColor,
+    required ThemeData theme,
+    required bool isDark,
+    String? hint,
+    IconData? prefixIcon,
+    bool obscureText = false,
+    Widget? suffixIcon,
+  }) {
+    return TextFormField(
+      controller: controller,
+      readOnly: readOnly,
+      maxLines: maxLines,
+      keyboardType: keyboardType,
+      validator: validator,
+      obscureText: obscureText,
+      style: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w500,
+        color: readOnly ? (isDark ? Colors.grey : Colors.grey[600]) : textColor,
+      ),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(color: hintColor, fontSize: 14),
+        filled: true,
+        fillColor: fillColor,
+        prefixIcon: prefixIcon != null ? Icon(prefixIcon, color: readOnly ? Colors.grey : labelColor, size: 20) : null,
+        suffixIcon: suffixIcon,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: borderColor),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: theme.primaryColor, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Colors.redAccent, width: 1),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Colors.redAccent, width: 1),
+        ),
+      ),
     );
   }
 

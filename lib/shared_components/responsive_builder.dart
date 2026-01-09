@@ -39,7 +39,7 @@ class ResponsiveBuilder extends StatelessWidget {
         if (MediaQuery.of(context).size.width >= 1250) {
           return desktopBuilder(context, constraints);
         } else if (MediaQuery.of(context).size.width >= 650) {
-          return tabletBuilder != null ? tabletBuilder!(context, constraints) : desktopBuilder(context, constraints);
+          return tabletBuilder != null ? tabletBuilder!(context, constraints) : mobileBuilder(context, constraints);
         } else {
           return mobileBuilder(context, constraints);
         }

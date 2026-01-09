@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/activity/quiz/views/quiz_taking_screen.dart';
 import 'package:skulhub/models/activity/activity.dart';
@@ -267,6 +268,22 @@ class QuizDetailController extends GetxController {
       await Future.delayed(const Duration(microseconds: 1));
     }
 
+    // --- FIX START: Get correct Running Year (e.g., "2025-2026") ---
+    String currentRunningYear = Get.find<InstitutionSettingController>().schoolSetting.value?.runningYear ?? '';
+
+    // If empty or invalid format (no hyphen), calculate it manually
+    if (currentRunningYear.isEmpty || !currentRunningYear.contains('-')) {
+      final now = DateTime.now();
+      final int currentYear = now.year;
+      // If currently Jan-Jun (months 1-6), it belongs to previous academic year start
+      if (now.month < 7) {
+        currentRunningYear = '${currentYear - 1}-$currentYear';
+      } else {
+        currentRunningYear = '$currentYear-${currentYear + 1}';
+      }
+    }
+    // --- FIX END ---
+
     QuizResultModel data = QuizResultModel(
       id: ref.id,
       activityId: activity.id,
@@ -280,7 +297,7 @@ class QuizDetailController extends GetxController {
       questions: questions,
       passingGrade: activity.quizPassingGrade,
       questionTimer: activity.quizQuestionTimer,
-      runningYear: DateTime.now().year.toString(),
+      runningYear: currentRunningYear,
     );
 
     await ref.set(data.toFirestore(), SetOptions(merge: true));

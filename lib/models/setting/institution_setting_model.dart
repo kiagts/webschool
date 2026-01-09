@@ -19,6 +19,7 @@ class InstitutionSettingModel {
   final String? facebookUrl; // New field for Facebook URL
   final String? instagramUrl; // New field for Instagram URL
   final String? youtubeUrl; // New field for YouTube URL
+  final String? institutionCode; // New field for Institution Code
 
   InstitutionSettingModel({
     this.id,
@@ -39,6 +40,7 @@ class InstitutionSettingModel {
     this.facebookUrl,
     this.instagramUrl,
     this.youtubeUrl,
+    this.institutionCode,
   }) : runningYear = runningYear ?? _getDefaultRunningYear();
 
   static String _getDefaultRunningYear() {
@@ -68,6 +70,7 @@ class InstitutionSettingModel {
       facebookUrl: data['facebook_url'] as String?,
       instagramUrl: data['instagram_url'] as String?,
       youtubeUrl: data['youtube_url'] as String?,
+      institutionCode: data['institution_code'] as String?,
     );
   }
 
@@ -91,6 +94,7 @@ class InstitutionSettingModel {
       'facebook_url': facebookUrl,
       'instagram_url': instagramUrl,
       'youtube_url': youtubeUrl,
+      'institution_code': institutionCode,
     };
     if (exceptNull) {
       jsonMap.removeWhere((key, value) => value == null);
@@ -117,6 +121,7 @@ class InstitutionSettingModel {
     String? facebookUrl,
     String? instagramUrl,
     String? youtubeUrl,
+    String? institutionCode,
   }) {
     return InstitutionSettingModel(
       id: id ?? this.id,
@@ -137,6 +142,7 @@ class InstitutionSettingModel {
       facebookUrl: facebookUrl ?? this.facebookUrl,
       instagramUrl: instagramUrl ?? this.instagramUrl,
       youtubeUrl: youtubeUrl ?? this.youtubeUrl,
+      institutionCode: institutionCode ?? this.institutionCode,
     );
   }
 }

@@ -138,7 +138,7 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
           },
         ),
         extendBody: true,
-        bottomNavigationBar: globalController.hideBottomNavbar.value || (ResponsiveBuilder.isDesktop(context)) ? null : BottomNavigation(currentLocation: widget.state.uri.toString()),
+        bottomNavigationBar: globalController.hideBottomNavbar.value || (!ResponsiveBuilder.isMobile(context)) ? null : BottomNavigation(currentLocation: widget.state.uri.toString()),
       ),
     );
   }

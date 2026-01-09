@@ -8,6 +8,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:universal_platform/universal_platform.dart';
 
 import 'firebase_service.dart';
 
@@ -18,13 +19,34 @@ class FcmService {
 
   /// Save or update FCM token in Firestore
   static Future<void> saveUserFcmToken({required UserModel user, bool updateData = false}) async {
+    // --- FIX START: Wait for APNS on iOS ---
+    if (UniversalPlatform.isIOS) {
+      // Check if APNS token is available
+      String? apnsToken = await _fcm.getAPNSToken();
+
+      // If null, wait briefly and retry (fixes the race condition)
+      if (apnsToken == null) {
+        await Future.delayed(const Duration(seconds: 3));
+        apnsToken = await _fcm.getAPNSToken();
+      }
+
+      // If still null, we cannot get an FCM token on iOS
+      if (apnsToken == null) {
+        print("Error: APNS token not available. Cannot retrieve FCM token.");
+        return;
+      }
+    }
+    // --- FIX END ---
+
+    // Now it is safe to call getToken()
     final token = await _fcm.getToken();
+
     if (token == null) return;
 
     // Get device information
     String? brand, model, os, osVersion;
     final info = await _deviceInfo.deviceInfo;
-    final data = info.data;
+    // final data = info.data; // Unused variable removed for cleanliness
 
     if (info is AndroidDeviceInfo) {
       brand = info.brand;
@@ -59,9 +81,29 @@ class FcmService {
 
   /// Delete token when user logs out
   static Future<void> deleteUserFcmToken() async {
-    final token = await _fcm.getToken();
-    if (token == null) return;
-    await dbRefs.userFcmTokenRef.doc(token).delete();
+    // --- FIX START: Check for APNS on iOS to prevent crash ---
+    if (UniversalPlatform.isIOS) {
+      String? apnsToken = await _fcm.getAPNSToken();
+
+      if (apnsToken == null) {
+        await Future.delayed(const Duration(seconds: 3));
+        apnsToken = await _fcm.getAPNSToken();
+      }
+
+      if (apnsToken == null) {
+        return;
+      }
+    }
+
+    try {
+      final token = await _fcm.getToken();
+      if (token == null) return;
+
+      await dbRefs.userFcmTokenRef.doc(token).delete();
+    } catch (e) {
+      // It's good practice to catch errors during deletion so it doesn't block logout flows
+      print("Error deleting FCM token: $e");
+    }
   }
 
   /// Listen for token refresh

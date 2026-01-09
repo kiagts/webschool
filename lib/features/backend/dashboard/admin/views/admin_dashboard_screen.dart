@@ -44,6 +44,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       backgroundColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).canvasColor : Theme.of(context).cardColor,
       body: ResponsiveBuilder(
         mobileBuilder: (context, constraints) => _mobileBuilder(),
+        tabletBuilder: (context, constraints) => _tabletBuilder(),
         desktopBuilder: (context, constraints) => _desktopBuilder(),
       ),
     );
@@ -80,6 +81,60 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   const SizedBox(height: kSpacing),
                   _buildCalendarSection(),
                   const SafeArea(top: false, child: SizedBox.shrink()),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabletBuilder() {
+    return StickyHeader(
+      child: CustomScrollView(
+        slivers: [
+          const MobileSliverAppbar(),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(kSpacing),
+              child: Column(
+                children: [
+                  _buildSummaryGrid(crossAxisCount: 4),
+                  const SizedBox(height: kSpacing),
+                  SizedBox(
+                    height: 350,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(flex: 1, child: _buildAdmissionPieChart()),
+                        const SizedBox(width: kSpacing),
+                        Expanded(flex: 2, child: _buildAttendanceRadarChart()),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: kSpacing),
+                  SizedBox(
+                    height: 350,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(flex: 2, child: _buildMonthlyGrowthChart()),
+                        const SizedBox(width: kSpacing),
+                        Expanded(flex: 1, child: _buildDailyAttendanceChart()),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: kSpacing),
+                  // Row 3: Calendar + Announcements
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 2, child: _buildCalendarSection()),
+                      const SizedBox(width: kSpacing),
+                      Expanded(flex: 1, child: AnnouncementTilePage()),
+                    ],
+                  ),
                 ],
               ),
             ),

@@ -14,7 +14,6 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
-import 'package:skulhub/constans/app_constants.dart';
 
 import '../controllers/general_setting_controller.dart';
 
@@ -154,50 +153,50 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
           isRequired: true,
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: FormBuilderDropdown<String>(
-                name: 'type',
-                style: AppDecoration.inputTextStyle(context),
-                decoration: AppDecoration.customInputDecoration(
-                  context,
-                  labelText: '${AppHelper.translate('institution_type').toTitleCase()}*',
-                  prefixIcon: const Icon(Remix.building_line, size: 20),
-                ).copyWith(filled: true, fillColor: Theme.of(context).cardColor),
-                items: ['school', 'university'].map((type) {
-                  return DropdownMenuItem<String>(
-                    value: type,
-                    child: Text(AppHelper.translate(type).toTitleCase()),
-                  );
-                }).toList(),
-                initialValue: controller.selectedType.value,
-                onChanged: (val) => controller.selectedType.value = val,
-                validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: FormBuilderDropdown<String>(
-                name: 'running_year',
-                style: AppDecoration.inputTextStyle(context),
-                decoration: AppDecoration.customInputDecoration(
-                  context,
-                  labelText: '${AppHelper.translate('running_year').toTitleCase()}*',
-                  prefixIcon: const Icon(Remix.calendar_line, size: 20),
-                ).copyWith(filled: true, fillColor: Theme.of(context).cardColor),
-                items: controller.runningYears.map((year) {
-                  return DropdownMenuItem<String>(
-                    value: year,
-                    child: Text(year),
-                  );
-                }).toList(),
-                initialValue: controller.selectedRunningYear.value,
-                onChanged: (val) => controller.selectedRunningYear.value = val,
-                validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-              ),
-            ),
-          ],
+        _buildTextField(
+          name: 'institution_code',
+          label: 'Institution Code', // Or use AppHelper.translate('institution_code')
+          controller: controller.institutionCodeController,
+          icon: Remix.qr_code_line,
+          enabled: false, // <--- Disables the field
+        ),
+        const SizedBox(height: 16),
+        FormBuilderDropdown<String>(
+          name: 'type',
+          style: AppDecoration.inputTextStyle(context),
+          decoration: AppDecoration.customInputDecoration(
+            context,
+            labelText: '${AppHelper.translate('institution_type').toTitleCase()}*',
+            prefixIcon: const Icon(Remix.building_line, size: 20),
+          ).copyWith(filled: true, fillColor: Theme.of(context).cardColor),
+          items: ['school', 'university'].map((type) {
+            return DropdownMenuItem<String>(
+              value: type,
+              child: Text(AppHelper.translate(type).toTitleCase()),
+            );
+          }).toList(),
+          initialValue: controller.selectedType.value,
+          onChanged: (val) => controller.selectedType.value = val,
+          validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+        ),
+        const SizedBox(height: 16),
+        FormBuilderDropdown<String>(
+          name: 'running_year',
+          style: AppDecoration.inputTextStyle(context),
+          decoration: AppDecoration.customInputDecoration(
+            context,
+            labelText: '${AppHelper.translate('running_year').toTitleCase()}*',
+            prefixIcon: const Icon(Remix.calendar_line, size: 20),
+          ).copyWith(filled: true, fillColor: Theme.of(context).cardColor),
+          items: controller.runningYears.map((year) {
+            return DropdownMenuItem<String>(
+              value: year,
+              child: Text(year),
+            );
+          }).toList(),
+          initialValue: controller.selectedRunningYear.value,
+          onChanged: (val) => controller.selectedRunningYear.value = val,
+          validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
         ),
         const SizedBox(height: 16),
         _buildTextField(
@@ -386,11 +385,13 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
     String? hint,
     int maxLines = 1,
     String? Function(String?)? validator,
+    bool enabled = true,
   }) {
     return FormBuilderTextField(
       name: name,
       controller: controller,
       maxLines: maxLines,
+      enabled: enabled,
       decoration:
           AppDecoration.customInputDecoration(
             context,
@@ -399,7 +400,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
             prefixIcon: Icon(icon, color: Theme.of(context).iconTheme.color?.withOpacity(0.6), size: 20),
           ).copyWith(
             filled: true,
-            fillColor: Theme.of(context).cardColor,
+            fillColor: enabled ? Theme.of(context).cardColor : Theme.of(context).disabledColor.withOpacity(0.05),
             contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           ),
       style: AppDecoration.inputTextStyle(context),

@@ -11,6 +11,7 @@ import 'package:skulhub/constans/app_constants.dart';
 // NOTE: Please verify the paths below are correct for your project structure
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
+import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -91,56 +92,54 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _tabletBuilder() {
-    return StickyHeader(
-      child: CustomScrollView(
-        slivers: [
-          const MobileSliverAppbar(),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(kSpacing),
-              child: Column(
-                children: [
-                  _buildSummaryGrid(crossAxisCount: 4),
-                  const SizedBox(height: kSpacing),
-                  SizedBox(
-                    height: 350,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(flex: 1, child: _buildAdmissionPieChart()),
-                        const SizedBox(width: kSpacing),
-                        Expanded(flex: 2, child: _buildAttendanceRadarChart()),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: kSpacing),
-                  SizedBox(
-                    height: 350,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(flex: 2, child: _buildMonthlyGrowthChart()),
-                        const SizedBox(width: kSpacing),
-                        Expanded(flex: 1, child: _buildDailyAttendanceChart()),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: kSpacing),
-                  // Row 3: Calendar + Announcements
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      children: [
+        const MobileAppbar(),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(kSpacing * 2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildSummaryGrid(crossAxisCount: 4),
+                const SizedBox(height: kSpacing * 2),
+
+                // Row 1: Pie + Overall Radar
+                SizedBox(
+                  height: 350,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(flex: 2, child: _buildCalendarSection()),
+                      Expanded(flex: 3, child: _buildAdmissionPieChart()),
                       const SizedBox(width: kSpacing),
-                      Expanded(flex: 1, child: AnnouncementTilePage()),
+                      Expanded(flex: 4, child: _buildAttendanceRadarChart()),
                     ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: kSpacing * 2),
+
+                // Row 2: Monthly Growth + Daily Stats
+                SizedBox(
+                  height: 350,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(flex: 4, child: _buildMonthlyGrowthChart()),
+                      const SizedBox(width: kSpacing),
+                      Expanded(flex: 3, child: _buildDailyAttendanceChart()),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: kSpacing * 2),
+                AnnouncementTilePage(),
+                const SizedBox(height: kSpacing * 2),
+                // Row 3: Calendar + Announcements
+                _buildCalendarSection(),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 

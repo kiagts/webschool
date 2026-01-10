@@ -48,6 +48,7 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF5F9FC),
       body: ResponsiveBuilder(
         mobileBuilder: (context, constraints) => _buildMobileLayout(context, isDark),
+        tabletBuilder: (context, constraints) => _buildTabletLayout(context, isDark),
         desktopBuilder: (context, constraints) => _buildDesktopLayout(context, isDark),
       ),
     );
@@ -128,6 +129,88 @@ class _LoginScreenState extends State<LoginScreen> {
                   color: Colors.white.withOpacity(0.8),
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- Tablet Layout: Centered Fixed-Width Card with Gradient ---
+  Widget _buildTabletLayout(BuildContext context, bool isDark) {
+    // Reusing the gradient from mobile for a consistent vibrant look
+    final List<Color> gradientColors = [
+      const Color(0xFF6A11CB), // Deep Purple
+      const Color(0xFF2575FC), // Vibrant Blue
+    ];
+
+    return Container(
+      width: double.infinity,
+      height: double.infinity,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: gradientColors,
+        ),
+      ),
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Animation (Larger than mobile)
+              Container(
+                height: 180, // Increased height for tablet
+                margin: const EdgeInsets.only(bottom: 24),
+                child: Lottie.asset(
+                  'assets/lottie/welcome.json',
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      padding: const EdgeInsets.all(30),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.school_rounded, size: 80, color: Colors.white),
+                    );
+                  },
+                ),
+              ),
+
+              // The Card
+              Container(
+                width: 480, // Constrained width for better ergonomics on tablets
+                padding: const EdgeInsets.all(40), // More padding than mobile
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                  borderRadius: BorderRadius.circular(32),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.2),
+                      blurRadius: 30,
+                      offset: const Offset(0, 15),
+                      spreadRadius: -2,
+                    ),
+                  ],
+                ),
+                child: _buildLoginForm(context, isDark, isMobile: false),
+              ),
+
+              const SizedBox(height: 30),
+
+              // Footer Text
+              Text(
+                institutionSettingController.schoolSetting.value?.name ?? '',
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.8),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 0.5,
                 ),
               ),
             ],

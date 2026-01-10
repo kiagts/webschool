@@ -321,7 +321,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
       () => Scaffold(
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
-          leading: ResponsiveBuilder.isDesktop(context)
+          leading: !ResponsiveBuilder.isMobile(context)
               ? null
               : IconButton(
                   onPressed: () => context.go(AppUrl.community),

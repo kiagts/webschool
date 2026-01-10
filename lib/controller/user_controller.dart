@@ -100,6 +100,7 @@ class UserController extends GetxController {
   }
 
   /// 🔹 Login
+  /// 🔹 Login
   Future<void> login({
     required BuildContext context,
     required String email,
@@ -108,18 +109,21 @@ class UserController extends GetxController {
     isLoading.value = true;
 
     try {
+      // 1. Check if user exists in your specific school (Your existing logic)
       final checkUser = await dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value).where('email', isEqualTo: email.trim().toLowerCase()).limit(1).get();
 
       if (checkUser.size < 1) {
-        _showErrorNotification(context, 'Email not exist');
+        _showErrorNotification(context, 'Email does not exist in this school');
         return;
       }
 
+      // 2. Attempt Firebase Sign In
       final userCredential = await auth.signInWithEmailAndPassword(
         email: email.trim().toLowerCase(),
         password: password,
       );
 
+      // 3. Fetch User Data
       final doc = await dbRefs.userRef.doc(userCredential.user!.uid).get();
       if (!doc.exists) throw "User not found in Firestore";
 
@@ -127,6 +131,7 @@ class UserController extends GetxController {
       userData.value = user;
       await _cacheUser(user);
 
+      // 4. Setup Listeners
       _subscribeToUserUpdates(user.id!);
       if (UniversalPlatform.isMobile) {
         await FcmService.saveUserFcmToken(user: userData.value!, updateData: true);
@@ -134,9 +139,42 @@ class UserController extends GetxController {
       }
 
       navigationService.replaceTo(AppUrl.dashboard);
+    } on FirebaseAuthException catch (e) {
+      // 🔹 CUSTOM NOTIFICATION LOGIC HERE
+      String errorMessage = "Login failed";
+
+      switch (e.code) {
+        case 'user-not-found':
+          errorMessage = "No user found for that email.";
+          break;
+        case 'wrong-password':
+          errorMessage = "Incorrect password.";
+          break;
+        case 'invalid-email':
+          errorMessage = "The email address is invalid.";
+          break;
+        case 'user-disabled':
+          errorMessage = "This user account has been disabled.";
+          break;
+        case 'too-many-requests':
+          errorMessage = "Too many login attempts. Please try again later.";
+          break;
+        case 'network-request-failed':
+          errorMessage = "Network error. Please check your connection.";
+          break;
+        case 'invalid-credential':
+          errorMessage = "Invalid credentials provided.";
+          break;
+        default:
+          errorMessage = e.message ?? "An authentication error occurred.";
+      }
+
+      debugPrint("❌ FirebaseAuth Error: ${e.code}");
+      _showErrorNotification(context, errorMessage);
     } catch (error, st) {
+      // 🔹 General Error Catch
       debugPrint("❌ Login error: $error\n$st");
-      _showErrorNotification(context, error.toString());
+      _showErrorNotification(context, "An unexpected error occurred. Please try again.");
     } finally {
       isLoading.value = false;
     }

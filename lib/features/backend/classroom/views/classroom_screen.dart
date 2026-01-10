@@ -9,6 +9,7 @@ import 'package:skulhub/features/backend/classroom/views/classroom_detail_screen
 // Ensure this import points to your actual file location
 import 'package:skulhub/features/backend/classroom/views/classroom_detail_parent_screen.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
+import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -50,6 +51,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
       backgroundColor: bgColor,
       body: ResponsiveBuilder(
         mobileBuilder: (context, constraints) => mobileBuilder(),
+        tabletBuilder: (context, constraints) => tabletBuilder(),
         desktopBuilder: (context, constraints) => desktopBuilder(),
       ),
     );
@@ -203,6 +205,92 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                       key: ValueKey(controller.selectedClassroom.value),
                     ),
             ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget tabletBuilder() {
+    return Column(
+      children: [
+        const MobileAppbar(),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (userController.userData.value?.role == 'teacher' || userController.userData.value?.role == 'admin') ...[
+                SizedBox(
+                  width: 70,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(vertical: kSpacing, horizontal: 0),
+                    child: Column(
+                      children: controller.classrooms.map((classroom) {
+                        Color primary = Theme.of(context).colorScheme.primary;
+                        return Tooltip(
+                          padding: const EdgeInsets.all(10),
+                          margin: const EdgeInsets.only(left: 50),
+                          decoration: BoxDecoration(color: primary, borderRadius: BorderRadius.circular(5)),
+                          preferBelow: false,
+                          textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
+                          message: classroom.name ?? '',
+                          child: Stack(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(vertical: 5),
+                                width: double.infinity,
+                                alignment: Alignment.center,
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () => controller.selectClassroom(classroom),
+                                  splashFactory: InkRipple.splashFactory,
+                                  customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+                                  child: ImageWidget(
+                                    width: 50,
+                                    height: 50,
+                                    imageUrl: classroom.image,
+                                    bgColor: AppHelper.getBgImageColor(classroom.id),
+                                    initial: AppHelper.getInitials(classroom.name),
+                                    initialFontSize: 16,
+                                    borderRadius: 25,
+                                  ),
+                                ),
+                              ),
+                              if (controller.selectedClassroom.value?.id == classroom.id)
+                                Positioned.fill(
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Container(
+                                      width: 4,
+                                      height: 30,
+                                      decoration: BoxDecoration(
+                                        color: primary,
+                                        borderRadius: const BorderRadius.horizontal(right: Radius.circular(15)),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+                VerticalDivider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
+              ],
+
+              Obx(
+                () => Expanded(
+                  child: controller.selectedClassroom.value == null
+                      ? placeHolderEmptyClass()
+                      : ClassroomDetailScreen(
+                          classroom: controller.selectedClassroom.value!,
+                          key: ValueKey(controller.selectedClassroom.value),
+                        ),
+                ),
+              ),
+            ],
           ),
         ),
       ],

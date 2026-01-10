@@ -14,6 +14,7 @@ import 'package:skulhub/features/backend/forum/controllers/forum_controller.dart
 import 'package:skulhub/features/backend/forum/views/my_post_screen.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
+import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_floating_menu_button.dart';
 import 'package:skulhub/shared_components/backend/widget/pagination_widget.dart';
@@ -80,6 +81,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
       backgroundColor: ResponsiveBuilder.isDesktop(context) ? null : Theme.of(context).cardColor,
       body: ResponsiveBuilder(
         mobileBuilder: mobileBuilder,
+        tabletBuilder: tabletBuilder,
         desktopBuilder: desktopBuilder,
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
@@ -152,6 +154,107 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
       ],
     ),
   );
+
+  Widget tabletBuilder(BuildContext context, BoxConstraints constrain) {
+    return Column(
+      children: [
+        MobileAppbar(),
+        SizedBox(height: kSpacing),
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+              color: Theme.of(context).cardColor,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+              child: ListView(
+                controller: _scrollController,
+                padding: EdgeInsets.zero,
+                children: [
+                  Container(
+                    margin: EdgeInsets.symmetric(horizontal: kSpacing * 2),
+                    padding: EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      children: [
+                        buildTabsAndFilter(),
+                        Spacer(),
+                        SizedBox(width: 400, child: buildHeader()),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: kSpacing * 2, vertical: 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            children: [
+                              _buildPostList(),
+                              SizedBox(height: 10),
+                              Obx(
+                                () => controller.totalPages > 1 && !controller.firstLoading.value
+                                    ? Padding(
+                                        padding: const EdgeInsets.only(top: 30),
+                                        child: PaginationWidget(
+                                          currentPage: controller.currentPage,
+                                          totalPages: controller.totalPages,
+                                          pageSize: controller.pageSize,
+                                          isMobile: false,
+                                          primary: Theme.of(context).colorScheme.primary,
+                                          selectedSort: controller.selectedSort.value,
+                                          onFetchPosts: ({required page, required sortBy}) {
+                                            controller.fetchPosts(page: page);
+                                          },
+                                        ),
+                                      )
+                                    : SizedBox(),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(width: kSpacing),
+                        SizedBox(
+                          width: 220,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: double.infinity,
+                                constraints: BoxConstraints(minHeight: 100),
+                                padding: EdgeInsets.all(kSpacing),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(5),
+                                  color: Theme.of(context).cardColor,
+                                ),
+                                child: _buildPopularPost(),
+                              ),
+                              SizedBox(height: kSpacing),
+                              Container(
+                                width: double.infinity,
+                                constraints: BoxConstraints(minHeight: 100),
+                                padding: EdgeInsets.all(kSpacing),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(5),
+                                  color: Theme.of(context).cardColor,
+                                ),
+                                child: _popularTags(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget desktopBuilder(BuildContext context, BoxConstraints constrain) {
     return Column(

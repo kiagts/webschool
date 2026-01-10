@@ -142,6 +142,7 @@ class AppTheme {
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.white,
+      scrolledUnderElevation: 0,
       elevation: 0,
       centerTitle: true,
       iconTheme: IconThemeData(color: Colors.black87),
@@ -181,6 +182,7 @@ class AppTheme {
     canvasColor: const Color(0xFF1A1C28),
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.transparent,
+      scrolledUnderElevation: 0,
       elevation: 0,
       centerTitle: true,
       iconTheme: IconThemeData(color: Colors.white),

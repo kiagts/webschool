@@ -9,6 +9,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
+import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -38,6 +39,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
       backgroundColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).canvasColor : Theme.of(context).cardColor,
       body: ResponsiveBuilder(
         mobileBuilder: (context, constraints) => _mobileBuilder(),
+        tabletBuilder: (context, constraints) => _tabletBuilder(),
         desktopBuilder: (context, constraints) => _desktopBuilder(),
       ),
     );
@@ -53,10 +55,10 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
               padding: const EdgeInsets.all(kSpacing),
               child: Obx(() {
                 if (controller.isLoadingChildren.value) {
-                  return const Center(child: LoadingAnimationWidget());
+                  return SizedBox(height: 350, child: const Center(child: LoadingAnimationWidget()));
                 }
                 if (controller.myChildren.isEmpty) {
-                  return const Center(child: Text("No Students Linked"));
+                  return SizedBox(height: 350, child: const Center(child: Text("No Students Linked")));
                 }
 
                 return Column(
@@ -97,6 +99,65 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
     );
   }
 
+  Widget _tabletBuilder() {
+    return Column(
+      children: [
+        const MobileAppbar(),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(kSpacing * 2),
+            child: Obx(() {
+              if (controller.isLoadingChildren.value) {
+                return SizedBox(height: 350, child: const Center(child: LoadingAnimationWidget()));
+              }
+              if (controller.myChildren.isEmpty) {
+                return SizedBox(height: 350, child: const Center(child: Text("No Students Linked")));
+              }
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildChildSelector(),
+                  const SizedBox(height: kSpacing * 2),
+                  _buildSummaryGrid(crossAxisCount: 4),
+                  const SizedBox(height: kSpacing * 2),
+                  SizedBox(height: 250, child: _buildActiveActivitiesSection()),
+                  const SizedBox(height: kSpacing),
+                  AnnouncementTilePage(),
+                  const SizedBox(height: kSpacing * 2),
+                  SizedBox(
+                    height: 400,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(flex: 2, child: _buildAttendanceSection()),
+                        const SizedBox(width: kSpacing * 2),
+                        // NEW: Scorecard instead of BarChart
+                        Expanded(flex: 1, child: _buildPerformanceSection()),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: kSpacing * 2),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 4,
+                        child: SizedBox(height: 530, child: SingleChildScrollView(child: _buildTimelineSection())),
+                      ),
+                      const SizedBox(width: kSpacing * 2),
+                      Expanded(flex: 3, child: _buildCalendarSection()),
+                    ],
+                  ),
+                ],
+              );
+            }),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _desktopBuilder() {
     return Column(
       children: [
@@ -106,10 +167,10 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
             padding: const EdgeInsets.all(kSpacing * 2),
             child: Obx(() {
               if (controller.isLoadingChildren.value) {
-                return const Center(child: LoadingAnimationWidget());
+                return SizedBox(height: 350, child: const Center(child: LoadingAnimationWidget()));
               }
               if (controller.myChildren.isEmpty) {
-                return const Center(child: Text("No Students Linked"));
+                return SizedBox(height: 350, child: const Center(child: Text("No Students Linked")));
               }
 
               return Column(

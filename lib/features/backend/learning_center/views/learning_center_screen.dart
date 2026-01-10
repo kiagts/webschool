@@ -13,6 +13,7 @@ import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
+import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -117,6 +118,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
         backgroundColor: ResponsiveBuilder.isDesktop(context) ? null : Theme.of(context).cardColor,
         body: ResponsiveBuilder(
           mobileBuilder: (context, constraints) => mobileBuilder(context, widget.child),
+          tabletBuilder: (context, constraints) => tabletBuilder(context, widget.child),
           desktopBuilder: (context, constraints) => desktopBuilder(context, widget.child),
         ),
       );
@@ -143,6 +145,74 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
           },
           sliver: SliverToBoxAdapter(
             child: listItem(context),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget tabletBuilder(BuildContext context, Widget child) {
+    return Column(
+      children: [
+        MobileAppbar(),
+        SizedBox(height: kSpacing),
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+              color: Theme.of(context).cardColor,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 250,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(padding: EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, 0), child: buildSearch()),
+                        Padding(padding: EdgeInsets.fromLTRB(kSpacing, kSpacing * 2, kSpacing, kSpacing), child: buildTabsAndFilter(context)),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            padding: EdgeInsets.zero,
+                            child: listItem(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  VerticalDivider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
+                  Expanded(
+                    child: Obx(
+                      () => controller.selectedId.value == null
+                          ? Center(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  SizedBox(height: 240, child: SvgPicture.asset(ImageVectorPath.lc, fit: BoxFit.contain)),
+                                  SizedBox(height: kSpacing),
+                                  Text(
+                                    AppHelper.translate('select_your_learning_community').toSentenceCase(),
+                                    style: Theme.of(context).textTheme.titleLarge,
+                                  ),
+                                  Text(
+                                    AppHelper.translate('discuss_with_your_friends_and_teachers').toSentenceCase(),
+                                    style: Theme.of(context).textTheme.bodyMedium,
+                                  ),
+                                ],
+                              ),
+                            )
+                          : LearningCenterDetailScreen(
+                              learningCenterId: controller.selectedId.value!,
+                              key: ValueKey(controller.selectedId.value),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ],

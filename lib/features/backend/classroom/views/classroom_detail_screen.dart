@@ -42,6 +42,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
   Widget build(BuildContext context) {
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) => mobileBuilder(),
+      tabletBuilder: (context, constraints) => tabletBuilder(),
       desktopBuilder: (context, constraints) => desktopBuilder(),
     );
   }
@@ -108,6 +109,44 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
         ],
       ),
     ),
+  );
+
+  Widget tabletBuilder() => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(
+        child: ListView(
+          cacheExtent: 100000,
+          padding: const EdgeInsets.all(kSpacing * 2),
+          children: [
+            buildHeader(false),
+            const SizedBox(height: kSpacing * 2),
+            ClassActiveTaskQuizComponent(
+              classroomId: widget.classroom.id ?? '',
+              user: user.value,
+            ),
+            const SizedBox(height: kSpacing * 2),
+            ClassTodaySlots(
+              classroomId: widget.classroom.id ?? '',
+              user: user.value ?? UserModel(),
+            ),
+            const SizedBox(height: kSpacing * 2),
+            ClassStudyProgram(classroomId: widget.classroom.id ?? ''),
+          ],
+        ),
+      ),
+      VerticalDivider(
+        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+        width: 8,
+      ),
+      SizedBox(
+        width: 270,
+        child: ClassMembers(
+          classroom: widget.classroom,
+          key: ValueKey(widget.classroom),
+        ),
+      ),
+    ],
   );
 
   Widget buildHeader(bool isMobile) {

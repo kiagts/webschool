@@ -8,6 +8,7 @@ import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
+import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -39,6 +40,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       backgroundColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).canvasColor : Theme.of(context).cardColor,
       body: ResponsiveBuilder(
         mobileBuilder: (context, constraints) => _mobileBuilder(),
+        tabletBuilder: (context, constraints) => _tabletBuilder(),
         desktopBuilder: (context, constraints) => _desktopBuilder(),
       ),
     );
@@ -73,6 +75,43 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _tabletBuilder() {
+    return Column(
+      children: [
+        const MobileAppbar(),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(kSpacing * 2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildSummaryGrid(crossAxisCount: 4),
+                const SizedBox(height: kSpacing * 2),
+
+                _buildActiveActivitiesSection(),
+                const SizedBox(height: kSpacing * 2),
+
+                // Row 2: Announcements
+                AnnouncementTilePage(),
+                const SizedBox(height: kSpacing * 2),
+
+                // Row 1: Schedule + Calendar
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 4, child: _buildTimelineSection()),
+                    const SizedBox(width: kSpacing * 2),
+                    Expanded(flex: 3, child: _buildCalendarSection()),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 

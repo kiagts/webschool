@@ -40,21 +40,21 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    // apiKey: 'AIzaSyCwrZ3YBsL1BaCJNVL_YP1SdyOyVxFOO5E',
-    // appId: '1:912384941457:web:004663431bc415730dce30',
-    // messagingSenderId: '912384941457',
-    // projectId: 'mediasekolah-1dfe4',
-    // authDomain: 'mediasekolah-1dfe4.firebaseapp.com',
-    // databaseURL: 'https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app',
-    // storageBucket: 'mediasekolah-1dfe4.appspot.com',
-    // measurementId: 'G-D3HJYEFX03',
-    apiKey: "AIzaSyBXscNjHkqsRQ5eJZdW9Zomz0mwFW-VcUc",
-    authDomain: "teraschool-id.firebaseapp.com",
-    databaseURL: "https://teraschool-id-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "teraschool-id",
-    storageBucket: "teraschool-id.appspot.com",
-    messagingSenderId: "310149667262",
-    appId: "1:310149667262:web:960c399d7ec4174f33c1ef",
+    apiKey: 'AIzaSyCwrZ3YBsL1BaCJNVL_YP1SdyOyVxFOO5E',
+    appId: '1:912384941457:web:004663431bc415730dce30',
+    messagingSenderId: '912384941457',
+    projectId: 'mediasekolah-1dfe4',
+    authDomain: 'mediasekolah-1dfe4.firebaseapp.com',
+    databaseURL: 'https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app',
+    storageBucket: 'mediasekolah-1dfe4.appspot.com',
+    measurementId: 'G-D3HJYEFX03',
+    // apiKey: "AIzaSyBXscNjHkqsRQ5eJZdW9Zomz0mwFW-VcUc",
+    // authDomain: "teraschool-id.firebaseapp.com",
+    // databaseURL: "https://teraschool-id-default-rtdb.asia-southeast1.firebasedatabase.app",
+    // projectId: "teraschool-id",
+    // storageBucket: "teraschool-id.appspot.com",
+    // messagingSenderId: "310149667262",
+    // appId: "1:310149667262:web:960c399d7ec4174f33c1ef",
   );
 
   static const FirebaseOptions android = FirebaseOptions(
@@ -77,7 +77,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyApYhzXdV9yCMmmtcsRF0Vp2okrZ7mvwcM',
-    appId: '1:912384941457:ios:2e633b09becffa2e0dce30',
+    appId: '1:912384941457:ios:39e6cc0cf61ace630dce30',
     messagingSenderId: '912384941457',
     projectId: 'mediasekolah-1dfe4',
     databaseURL: 'https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app',

@@ -15,11 +15,12 @@ class InstitutionSettingModel {
   final String? agencyId;
   final String? type; // "school" or "university"
   final bool? supportsDualPaths; // Enable dual tracks/majors
-  final String? whatsappUrl; // New field for WhatsApp URL
-  final String? facebookUrl; // New field for Facebook URL
-  final String? instagramUrl; // New field for Instagram URL
-  final String? youtubeUrl; // New field for YouTube URL
-  final String? institutionCode; // New field for Institution Code
+  final String? whatsappUrl;
+  final String? facebookUrl;
+  final String? instagramUrl;
+  final String? youtubeUrl;
+  final String? institutionCode;
+  final String? domain; // [ADDED]
 
   InstitutionSettingModel({
     this.id,
@@ -41,6 +42,7 @@ class InstitutionSettingModel {
     this.instagramUrl,
     this.youtubeUrl,
     this.institutionCode,
+    this.domain, // [ADDED]
   }) : runningYear = runningYear ?? _getDefaultRunningYear();
 
   static String _getDefaultRunningYear() {
@@ -71,6 +73,7 @@ class InstitutionSettingModel {
       instagramUrl: data['instagram_url'] as String?,
       youtubeUrl: data['youtube_url'] as String?,
       institutionCode: data['institution_code'] as String?,
+      domain: data['domain'] as String?, // [ADDED]
     );
   }
 
@@ -95,6 +98,7 @@ class InstitutionSettingModel {
       'instagram_url': instagramUrl,
       'youtube_url': youtubeUrl,
       'institution_code': institutionCode,
+      'domain': domain, // [ADDED]
     };
     if (exceptNull) {
       jsonMap.removeWhere((key, value) => value == null);
@@ -122,6 +126,7 @@ class InstitutionSettingModel {
     String? instagramUrl,
     String? youtubeUrl,
     String? institutionCode,
+    String? domain, // [ADDED]
   }) {
     return InstitutionSettingModel(
       id: id ?? this.id,
@@ -143,6 +148,7 @@ class InstitutionSettingModel {
       instagramUrl: instagramUrl ?? this.instagramUrl,
       youtubeUrl: youtubeUrl ?? this.youtubeUrl,
       institutionCode: institutionCode ?? this.institutionCode,
+      domain: domain ?? this.domain, // [ADDED]
     );
   }
 }

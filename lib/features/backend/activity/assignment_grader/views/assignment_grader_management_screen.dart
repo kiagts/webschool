@@ -765,7 +765,7 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
         ),
         title: Text(
           student.name ?? 'Unknown',
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 8.0),
@@ -818,7 +818,7 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  "${submission.grade}",
+                  "${submission.grade?.toStringAsFixed(1)}",
                   style: const TextStyle(color: _gradientStart, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -826,7 +826,8 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
             // Context Menu (Only if submitted)
             if (hasSubmission)
               PopupMenuButton<String>(
-                icon: Icon(EvaIcons.moreVertical, color: theme.hintColor),
+                splashRadius: 20,
+                icon: Icon(EvaIcons.moreVertical, color: theme.hintColor, size: 18),
                 onSelected: (value) {
                   if (value == 'view') {
                     SubmissionSheet.show(context, controller, submission);

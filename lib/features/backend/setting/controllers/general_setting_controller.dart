@@ -31,7 +31,7 @@ class GeneralSettingController extends GetxController {
   final facebookUrlController = TextEditingController(); // New controller
   final instagramUrlController = TextEditingController(); // New controller
   final youtubeUrlController = TextEditingController(); // New controller
-  final institutionCodeController = TextEditingController();
+  final institutionIdController = TextEditingController();
   final logoImage = Rxn<XFile>();
   final textLogoImage = Rxn<XFile>();
   final backgroundImage = Rxn<XFile>();
@@ -75,7 +75,7 @@ class GeneralSettingController extends GetxController {
           phoneController.text = settings.phone ?? '';
           addressController.text = settings.address ?? '';
           descriptionController.text = settings.description ?? '';
-          institutionCodeController.text = settings.institutionCode ?? '';
+          institutionIdController.text = settings.institutionCode ?? '';
           gptApiKeyController.text = settings.gptApiKey ?? '';
           whatsappUrlController.text = settings.whatsappUrl ?? ''; // Populate WhatsApp URL
           facebookUrlController.text = settings.facebookUrl ?? ''; // Populate Facebook URL

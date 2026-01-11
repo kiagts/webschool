@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lottie/lottie.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/theme_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/setting/institution_setting_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -30,7 +32,7 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
   Rxn<UserModel> user = Get.find<UserController>().userData;
   final FirestoreReferences _dbRefs = Get.find<FirestoreReferences>();
   final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
-  final TextEditingController urlText = TextEditingController();
+  final TextEditingController codeText = TextEditingController();
   final ThemeController themeController = Get.find<ThemeController>();
   bool _isConnecting = false;
 
@@ -103,7 +105,7 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  "Please enter your school's unique domain to get started.",
+                  "Please enter your school's unique ID (NPSN etc).",
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurface.withOpacity(0.6),
@@ -113,22 +115,9 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
 
                 // 3. Modernized Input Field
                 TextField(
-                  controller: urlText,
+                  controller: codeText,
                   style: AppDecoration.inputTextStyle(context),
-                  decoration: AppDecoration.customInputDecoration(
-                    context,
-                    prefixIcon: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
-                      child: Text(
-                        'https://',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.primary.withOpacity(0.7),
-                        ),
-                      ),
-                    ),
-                  ),
+                  decoration: AppDecoration.customInputDecoration(context, hintText: 'Enter your school unique ID'),
                 ),
                 const SizedBox(height: 24),
 
@@ -141,18 +130,19 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
                     onTap: _isConnecting
                         ? null
                         : () async {
-                            String url = urlText.text.trim();
-                            if (url.isNotEmpty) {
+                            String code = codeText.text.trim();
+                            if (code.isNotEmpty) {
                               setState(() => _isConnecting = true); // Start Loading
                               try {
-                                String domain = url.toLowerCase();
-                                QuerySnapshot querySnapshot = await _dbRefs.schoolsRef.where('domain', isEqualTo: domain).limit(1).get();
+                                QuerySnapshot querySnapshot = await _dbRefs.schoolsRef.where('institution_code', isEqualTo: code).limit(1).get();
 
                                 if (querySnapshot.size > 0) {
                                   String schoolId = querySnapshot.docs.first.id;
-                                  await _dbRefs.setSchoolId(schoolId, domain);
+                                  String schoolDomain = InstitutionSettingModel.fromFirestore(querySnapshot.docs.first).domain ?? defaultDomain;
+
+                                  await _dbRefs.setSchoolId(schoolId, schoolDomain);
                                 } else {
-                                  _showErrorSnackBar('No school found for: $domain');
+                                  _showErrorSnackBar('No school found for: $code');
                                 }
                               } catch (e) {
                                 _showErrorSnackBar('Connection failed: $e');

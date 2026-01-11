@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:translator/translator.dart';
 import 'package:skulhub/utils/helpers/quill_helper.dart';
@@ -183,6 +184,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
             child: Container(
               width: double.infinity,
               constraints: BoxConstraints(maxWidth: 500),
+              margin: const EdgeInsets.all(kSpacing),
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: bgColor,

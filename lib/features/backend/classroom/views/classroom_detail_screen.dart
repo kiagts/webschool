@@ -117,20 +117,20 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
       Expanded(
         child: ListView(
           cacheExtent: 100000,
-          padding: const EdgeInsets.all(kSpacing * 2),
+          padding: const EdgeInsets.all(kSpacing),
           children: [
             buildHeader(false),
-            const SizedBox(height: kSpacing * 2),
+            const SizedBox(height: kSpacing),
             ClassActiveTaskQuizComponent(
               classroomId: widget.classroom.id ?? '',
               user: user.value,
             ),
-            const SizedBox(height: kSpacing * 2),
+            const SizedBox(height: kSpacing),
             ClassTodaySlots(
               classroomId: widget.classroom.id ?? '',
               user: user.value ?? UserModel(),
             ),
-            const SizedBox(height: kSpacing * 2),
+            const SizedBox(height: kSpacing),
             ClassStudyProgram(classroomId: widget.classroom.id ?? ''),
           ],
         ),
@@ -140,7 +140,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
         width: 8,
       ),
       SizedBox(
-        width: 270,
+        width: 250,
         child: ClassMembers(
           classroom: widget.classroom,
           key: ValueKey(widget.classroom),

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Added for TextInputFormatter
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 
 import 'drawing_controller.dart';
 import 'helper/ex_value_builder.dart';
@@ -265,7 +266,7 @@ class _DrawingBoardState extends State<DrawingBoard> {
 
   @override
   Widget build(BuildContext context) {
-    final isDesktop = MediaQuery.of(context).size.width > 600;
+    final isDesktop = ResponsiveBuilder.isDesktop(context);
 
     Widget content = AnimatedBuilder(
       animation: _controller,

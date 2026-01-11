@@ -81,6 +81,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
   Widget build(BuildContext context) {
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) => mobileBuilder(),
+      tabletBuilder: (context, constraints) => desktopBuilder(),
       desktopBuilder: (context, constraints) => desktopBuilder(),
     );
   }
@@ -237,9 +238,9 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
       () => controller.firstLoading.value
           ? LoadingAnimationWidget()
           : SingleChildScrollView(
-              padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: desktopContentPadding),
+              padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isTablet(context) ? kSpacing : desktopContentPadding),
               child: Padding(
-                padding: const EdgeInsets.only(top: kToolbarHeight),
+                padding: const EdgeInsets.only(top: 70),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

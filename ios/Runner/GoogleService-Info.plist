@@ -9,7 +9,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.edukaryanusaprima.mediasekolah</string>
+	<string>id.mediasekolah.app</string>
 	<key>PROJECT_ID</key>
 	<string>mediasekolah-1dfe4</string>
 	<key>STORAGE_BUCKET</key>
@@ -25,7 +25,7 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:912384941457:ios:2e633b09becffa2e0dce30</string>
+	<string>1:912384941457:ios:39e6cc0cf61ace630dce30</string>
 	<key>DATABASE_URL</key>
 	<string>https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app</string>
 </dict>

@@ -101,7 +101,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
                     ],
                     const SizedBox(height: 40),
                     _buildFooterAction(),
-                    const SizedBox(height: 50),
+                    SafeArea(top: false, child: SizedBox()),
                   ],
                 ),
               ),
@@ -154,9 +154,9 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
         ),
         const SizedBox(height: 16),
         _buildTextField(
-          name: 'institution_code',
-          label: 'Institution Code', // Or use AppHelper.translate('institution_code')
-          controller: controller.institutionCodeController,
+          name: 'institution_id',
+          label: 'Institution id', // Or use AppHelper.translate('institution_code')
+          controller: controller.institutionIdController,
           icon: Remix.qr_code_line,
           enabled: false, // <--- Disables the field
         ),

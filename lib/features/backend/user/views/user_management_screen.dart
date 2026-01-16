@@ -335,7 +335,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                   children: [
                     Text(
                       user.name ?? AppHelper.translate('unknown'),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

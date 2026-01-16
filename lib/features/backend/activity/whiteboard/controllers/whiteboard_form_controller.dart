@@ -231,6 +231,7 @@ class WhiteboardFormController extends GetxController {
 
       final activityData = Activity(
         id: activityId,
+        code: (activity?.code ?? '') == '' ? AppHelper.generateRandomUppercaseString(4) : activity?.code,
         userId: studyProgram.value?.userId ?? userId,
         studyProgramId: studyProgramId,
         moduleId: selectedModule.value!.id,

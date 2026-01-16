@@ -37,6 +37,7 @@ class ProcedureStep {
 
 class Activity {
   final String id;
+  final String? code; // <--- Added code field
   final String userId;
   final String studyProgramId;
   final String? moduleId;
@@ -115,6 +116,7 @@ class Activity {
 
   Activity({
     required this.id,
+    this.code, // <--- Added code to constructor
     required this.userId,
     required this.studyProgramId,
     this.moduleId,
@@ -179,6 +181,7 @@ class Activity {
 
   Activity copyWith({
     String? id,
+    String? code, // <--- Added code to copyWith parameters
     String? userId,
     String? studyProgramId,
     String? moduleId,
@@ -241,6 +244,7 @@ class Activity {
   }) {
     return Activity(
       id: id ?? this.id,
+      code: code ?? this.code, // <--- Added code assignment
       userId: userId ?? this.userId,
       studyProgramId: studyProgramId ?? this.studyProgramId,
       moduleId: moduleId ?? this.moduleId,
@@ -261,7 +265,7 @@ class Activity {
       lessonDocumentName: lessonDocumentName ?? this.lessonDocumentName,
       lessonDocumentSize: lessonDocumentSize ?? this.lessonDocumentSize,
       lessonNote: lessonNote ?? this.lessonNote,
-      isTranslatable: isTranslatable ?? this.isTranslatable, // Updated
+      isTranslatable: isTranslatable ?? this.isTranslatable,
       sourceLang: sourceLang ?? this.sourceLang,
       targetLang: targetLang ?? this.targetLang,
       lessonPlanOverview: lessonPlanOverview ?? this.lessonPlanOverview,
@@ -306,6 +310,7 @@ class Activity {
   Map<String, dynamic> toFirebase() {
     return {
       'id': id,
+      'code': code, // <--- Added code to Map
       'userId': userId,
       'studyProgramId': studyProgramId,
       'moduleId': moduleId,
@@ -327,7 +332,7 @@ class Activity {
       'lessonDocumentSize': lessonDocumentSize,
       'lessonNote': lessonNote,
       // New fields
-      'isTranslatable': isTranslatable, // Updated
+      'isTranslatable': isTranslatable,
       'sourceLang': sourceLang,
       'targetLang': targetLang,
       'lessonPlanOverview': lessonPlanOverview,
@@ -373,6 +378,7 @@ class Activity {
     final data = doc.data() as Map<String, dynamic>;
     return Activity(
       id: doc.id,
+      code: data['code'], // <--- Added code to factory
       userId: data['userId'] ?? '',
       studyProgramId: data['studyProgramId'] ?? '',
       moduleId: data['moduleId'],
@@ -394,7 +400,7 @@ class Activity {
       lessonDocumentSize: data['lessonDocumentSize'],
       lessonNote: data['lessonNote'],
       // New fields
-      isTranslatable: data['isTranslatable'], // Updated
+      isTranslatable: data['isTranslatable'],
       sourceLang: data['sourceLang'],
       targetLang: data['targetLang'],
       lessonPlanOverview: data['lessonPlanOverview'],

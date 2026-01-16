@@ -379,6 +379,7 @@ class AssignmentGraderFormController extends GetxController {
       final activityData = Activity(
         id: activity?.id ?? dbRefs.activityRef.doc().id,
         userId: studyProgram.value?.userId ?? dbRefs.auth.currentUser!.uid,
+        code: (activity?.code ?? '') == '' ? AppHelper.generateRandomUppercaseString(4) : activity?.code,
         studyProgramId: studyProgramId,
         moduleId: selectedModule.value!.id,
         unitId: selectedLearningUnit.value!.id,

@@ -735,6 +735,7 @@ Return a JSON object with a "count" field (integer, the number of slides) and a 
 
       final activityData = localActivity.value!.copyWith(
         id: activity?.id ?? dbRefs.activityRef.doc().id,
+        code: (activity?.code ?? '') == '' ? AppHelper.generateRandomUppercaseString(4) : activity?.code,
         userId: studyProgram.value?.userId ?? dbRefs.auth.currentUser!.uid,
         studyProgramId: studyProgramId,
         moduleId: selectedModule.value!.id,

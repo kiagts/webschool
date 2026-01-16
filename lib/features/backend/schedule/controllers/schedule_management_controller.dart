@@ -14,19 +14,27 @@ import '../../../../models/schedule/teacher_schedule_model.dart';
 class ScheduleManagementController extends GetxController {
   final firestoreRefs = Get.find<FirestoreReferences>();
   final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
+
   final List<String> days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
   final RxList<DayConfig> dayConfigs = <DayConfig>[].obs;
   final RxList<String> classes = <String>[].obs;
   final RxMap<String, ClassroomModel> classrooms = <String, ClassroomModel>{}.obs;
   final RxMap<String, UserModel> teachers = <String, UserModel>{}.obs;
   final RxMap<String, SubjectModel> subjects = <String, SubjectModel>{}.obs;
   final RxMap<String, Color> teacherSubjectColors = <String, Color>{}.obs;
+
   late RxList<RxList<Rx<ScheduleSlot>>> schedule;
+
+  // Loading States
   final RxBool isLoading = true.obs;
   final RxBool isLoadingOperation = false.obs;
+  final RxString operationStatus = ''.obs; // Interactive status message
+
   final RxMap<String, int> teacherAssignmentCounts = <String, int>{}.obs;
   final RxList<TeachingAssignmentModel> availableAssignments = <TeachingAssignmentModel>[].obs;
   final List<TeachingAssignmentModel> allAssignments = [];
+
   String? runningYear;
   final RxMap<String, String> slotDocIds = <String, String>{}.obs;
   late List<List<ScheduleSlot>> originalSchedule;
@@ -60,7 +68,7 @@ class ScheduleManagementController extends GetxController {
       }
       currentRow += config.slots;
     }
-    return TimeRange(startTime: TimeOfDay(hour: 7, minute: 0), endTime: TimeOfDay(hour: 7, minute: 40));
+    return TimeRange(startTime: const TimeOfDay(hour: 7, minute: 0), endTime: const TimeOfDay(hour: 7, minute: 40));
   }
 
   Color _generateColor(String teacherId, String subjectId) {
@@ -72,10 +80,10 @@ class ScheduleManagementController extends GetxController {
     int g = (hash & 0x00FF00) >> 8;
     int b = hash & 0x0000FF;
 
-    const double darkenFactor = 0.9;
-    r = (r * darkenFactor).clamp(0, 255).toInt();
-    g = (g * darkenFactor).clamp(0, 255).toInt();
-    b = (b * darkenFactor).clamp(0, 255).toInt();
+    // Pastel mixer (add white)
+    r = (r + 255) ~/ 2;
+    g = (g + 255) ~/ 2;
+    b = (b + 255) ~/ 2;
 
     final color = Color.fromRGBO(r, g, b, 1.0);
     teacherSubjectColors[key] = color;
@@ -85,58 +93,63 @@ class ScheduleManagementController extends GetxController {
   Future<void> fetchDataFromFirestore() async {
     try {
       isLoading.value = true;
+      operationStatus.value = "Loading Schedule Data...";
+
       if (!firestoreRefs.isAuthenticated) {
-        debugPrint('User not authenticated, cannot fetch data');
         isLoading.value = false;
         return;
       }
       if (runningYear == null || runningYear!.isEmpty) {
-        debugPrint('Running year not found');
         runningYear = 'default';
       }
 
-      // Fetch day configurations
+      // 1. Fetch Day Configs
       DocumentSnapshot settingsDoc = await firestoreRefs.scheduleRef.doc(runningYear).get();
       if (settingsDoc.exists) {
         final data = settingsDoc.data() as Map<String, dynamic>?;
         if (data != null && data.containsKey('dayConfigs')) {
           List<dynamic> configs = data['dayConfigs'];
           dayConfigs.value = configs.map((json) => DayConfig.fromJson(json)).toList();
-          for (var config in dayConfigs) {
-            config.ensureTimeRanges();
-          }
         } else {
           dayConfigs.value = days.map((day) => DayConfig(day: day)).toList();
-          for (var config in dayConfigs) {
-            config.ensureTimeRanges();
-          }
         }
       } else {
         dayConfigs.value = days.map((day) => DayConfig(day: day)).toList();
-        for (var config in dayConfigs) {
-          config.ensureTimeRanges();
-        }
       }
+      for (var config in dayConfigs) config.ensureTimeRanges();
 
-      // Fetch classrooms with runningYear filter
-      QuerySnapshot classroomSnapshot = await firestoreRefs.classroomRef.where('running_year', isEqualTo: runningYear).get();
+      // 2. PARALLEL FETCH (Optimized Speed)
+      final results = await Future.wait([
+        firestoreRefs.classroomRef.where('running_year', isEqualTo: runningYear).get(),
+        firestoreRefs.userRef.where('schoolId', isEqualTo: firestoreRefs.schoolId.value).where('role', isEqualTo: 'teacher').get(),
+        firestoreRefs.subjectRef.where('running_year', isEqualTo: runningYear).get(),
+        firestoreRefs.teachingAssignmentRef.where('running_year', isEqualTo: runningYear).get(),
+      ]);
+
+      QuerySnapshot classroomSnapshot = results[0];
+      QuerySnapshot teacherSnapshot = results[1];
+      QuerySnapshot subjectSnapshot = results[2];
+      QuerySnapshot assignmentSnapshot = results[3];
+
+      // Process Classrooms
       classrooms.value = {for (var doc in classroomSnapshot.docs) doc.id: ClassroomModel.fromFirestore(doc)};
       classes.value = classrooms.values.map((classroom) => classroom.name ?? 'Unknown').toList();
       classes.sort((a, b) => a.compareTo(b));
+
+      // O(1) Lookup Map for Columns
+      final Map<String, int> classColIndexMap = {for (int i = 0; i < classes.length; i++) classes[i]: i};
+
       if (classes.isEmpty) {
         classes.value = ['Default Class'];
         classrooms.value = {'default': ClassroomModel(id: 'default', name: 'Default Class', runningYear: runningYear)};
+        classColIndexMap['Default Class'] = 0;
       }
 
-      // Fetch teachers
-      QuerySnapshot teacherSnapshot = await firestoreRefs.userRef.where('schoolId', isEqualTo: firestoreRefs.schoolId.value).where('role', isEqualTo: 'teacher').get();
+      // Process Teachers & Subjects
       teachers.value = {for (var doc in teacherSnapshot.docs) doc.id: UserModel.fromFirestore(doc)};
-
-      // Fetch subjects with runningYear filter
-      QuerySnapshot subjectSnapshot = await firestoreRefs.subjectRef.where('running_year', isEqualTo: runningYear).get();
       subjects.value = {for (var doc in subjectSnapshot.docs) doc.id: SubjectModel.fromFirestore(doc)};
 
-      // Initialize schedule
+      // Initialize Grid
       schedule.value = List.generate(
         getTotalRows(),
         (_) => List.generate(classes.length, (_) => Rx<ScheduleSlot>(ScheduleSlot())).obs,
@@ -146,8 +159,7 @@ class ScheduleManagementController extends GetxController {
         (_) => List.generate(classes.length, (_) => ScheduleSlot()),
       );
 
-      // Fetch teaching assignments
-      QuerySnapshot assignmentSnapshot = await firestoreRefs.teachingAssignmentRef.where('running_year', isEqualTo: runningYear).get();
+      // Process Assignments
       allAssignments.clear();
       for (var doc in assignmentSnapshot.docs) {
         TeachingAssignmentModel assignment = TeachingAssignmentModel.fromFirestore(doc);
@@ -157,23 +169,47 @@ class ScheduleManagementController extends GetxController {
         _generateColor(assignment.teacherId!, assignment.subjectId!);
       }
 
-      // Fetch schedule slots
+      // 3. FETCH SLOTS (Optimized with O(1) Lookups)
+      // Pre-calculate Row Offsets
+      Map<String, int> dayRowOffsets = {};
+      Map<String, DayConfig> activeConfigMap = {};
+      int currentOffset = 0;
+
+      for (var config in dayConfigs) {
+        if (config.isActive) {
+          activeConfigMap[config.day] = config;
+          dayRowOffsets[config.day] = currentOffset;
+          currentOffset += config.slots;
+        }
+      }
+
       QuerySnapshot scheduleSnapshot = await firestoreRefs.scheduleRef.doc(runningYear).collection('timeslot').get();
+
+      WriteBatch deleteBatch = FirebaseFirestore.instance.batch();
+      bool hasDeletions = false;
+
       for (var doc in scheduleSnapshot.docs) {
         final data = doc.data() as Map<String, dynamic>;
         final day = data['day'] as String;
         final slotNum = data['slotNumber'] as int;
         final classroomId = data['classroomId'] as String;
-        final colIndex = classes.indexOf(classrooms[classroomId]?.name ?? 'Unknown');
-        final dayConfig = dayConfigs.firstWhereOrNull((config) => config.day == day && config.isActive);
+
+        final className = classrooms[classroomId]?.name ?? 'Unknown';
+
+        // Fast Lookup
+        final colIndex = classColIndexMap[className] ?? -1;
+        final dayConfig = activeConfigMap[day];
+
+        // Cleanup invalid slots
         if (dayConfig == null || colIndex == -1 || slotNum < 1 || slotNum > dayConfig.slots) {
-          await doc.reference.delete();
-          debugPrint('Deleted invalid slot ${doc.id}: day $day not active or invalid position');
+          deleteBatch.delete(doc.reference);
+          hasDeletions = true;
           continue;
         }
-        final dayIndex = activeDays.indexOf(day);
-        final rowOffset = dayConfigs.take(dayIndex).fold(0, (sum, config) => sum + (config.isActive ? config.slots : 0));
-        final rowIndex = rowOffset + slotNum - 1;
+
+        final rowStart = dayRowOffsets[day]!;
+        final rowIndex = rowStart + slotNum - 1;
+
         if (rowIndex < getTotalRows() && colIndex < classes.length) {
           ScheduleSlot slot = ScheduleSlot.fromJson(data);
           schedule[rowIndex][colIndex].value = slot;
@@ -190,33 +226,37 @@ class ScheduleManagementController extends GetxController {
         }
       }
 
+      if (hasDeletions) {
+        await deleteBatch.commit();
+      }
+
       refreshTeacherPool();
-      debugPrint('Data fetched: ${classes.length} classes, ${activeDays.length} active days, ${availableAssignments.length} teachers available');
     } catch (e) {
       debugPrint('Error fetching data: $e');
     } finally {
       isLoading.value = false;
+      operationStatus.value = '';
     }
   }
 
   Future<void> saveAllSlotsToFirestore(BuildContext context) async {
     if (isLoadingOperation.value) return;
     if (!firestoreRefs.isAuthenticated || runningYear == null) return;
+
     isLoadingOperation.value = true;
+    operationStatus.value = "Saving schedule...";
 
     try {
       final collectionRef = firestoreRefs.scheduleRef.doc(runningYear).collection('timeslot');
       WriteBatch batch = FirebaseFirestore.instance.batch();
       int batchOperationCount = 0;
-      const int maxBatchSize = 500;
+      const int maxBatchSize = 450;
 
       teacherAssignmentCounts.clear();
       for (var assignment in allAssignments) {
         String key = '${assignment.teacherId}:${assignment.classroomId}';
         teacherAssignmentCounts[key] = 0;
       }
-
-      int changedSlots = 0;
 
       int currentRow = 0;
       for (int dayIndex = 0; dayIndex < dayConfigs.length; dayIndex++) {
@@ -229,6 +269,7 @@ class ScheduleManagementController extends GetxController {
           for (int colIndex = 0; colIndex < classes.length; colIndex++) {
             final slot = schedule[rowIndex][colIndex].value;
             final originalSlot = originalSchedule[rowIndex][colIndex];
+
             final classroomId = classrooms.keys.firstWhere(
               (id) => classrooms[id]?.name == classes[colIndex],
               orElse: () => 'default',
@@ -238,16 +279,17 @@ class ScheduleManagementController extends GetxController {
             bool isChanged = slot.teacherId != originalSlot.teacherId || slot.subjectId != originalSlot.subjectId || slot.classroomId != originalSlot.classroomId;
 
             if (isChanged) {
-              changedSlots++;
               if (slot.isEmpty && !originalSlot.isEmpty) {
+                // Delete
                 final docId = slotDocIds[slotKey];
                 if (docId != null) {
                   batch.delete(collectionRef.doc(docId));
                   batchOperationCount++;
-                  debugPrint('Queued deletion of slot at $docId');
                 }
               } else if (!slot.isEmpty) {
+                // Set/Update
                 final docRef = slotDocIds[slotKey] != null ? collectionRef.doc(slotDocIds[slotKey]) : collectionRef.doc();
+
                 ScheduleSlot slotData = ScheduleSlot(
                   classroomId: classroomId,
                   day: day,
@@ -257,7 +299,6 @@ class ScheduleManagementController extends GetxController {
                 );
                 batch.set(docRef, slotData.toJson());
                 batchOperationCount++;
-                debugPrint('Queued save of slot at ${docRef.id}');
                 if (slotDocIds[slotKey] == null) {
                   slotDocIds[slotKey] = docRef.id;
                 }
@@ -265,7 +306,6 @@ class ScheduleManagementController extends GetxController {
 
               if (batchOperationCount >= maxBatchSize) {
                 await batch.commit();
-                debugPrint('Committed batch with $batchOperationCount operations');
                 batch = FirebaseFirestore.instance.batch();
                 batchOperationCount = 0;
               }
@@ -282,10 +322,9 @@ class ScheduleManagementController extends GetxController {
 
       if (batchOperationCount > 0) {
         await batch.commit();
-        debugPrint('Committed final batch with $batchOperationCount operations');
       }
 
-      // Update originalSchedule
+      // Sync Original Schedule
       currentRow = 0;
       for (int dayIndex = 0; dayIndex < dayConfigs.length; dayIndex++) {
         if (!dayConfigs[dayIndex].isActive) continue;
@@ -312,67 +351,57 @@ class ScheduleManagementController extends GetxController {
 
       refreshTeacherPool();
       update();
-      debugPrint('Saved $changedSlots changed slots to Firestore');
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Schedule saved successfully!'),
           backgroundColor: Colors.green,
-          duration: Duration(seconds: 2),
         ),
       );
     } catch (e) {
       debugPrint('Error saving slots: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Failed to save schedule: $e'),
+          content: Text('Failed to save: $e'),
           backgroundColor: Colors.red,
-          duration: const Duration(seconds: 2),
         ),
       );
     } finally {
       isLoadingOperation.value = false;
+      operationStatus.value = '';
     }
   }
 
   void resetSchedule(BuildContext context) {
     if (isLoadingOperation.value) return;
     isLoadingOperation.value = true;
+    operationStatus.value = "Resetting schedule...";
 
-    int currentRow = 0;
-    for (int dayIndex = 0; dayIndex < dayConfigs.length; dayIndex++) {
-      if (!dayConfigs[dayIndex].isActive) continue;
-      final slotsPerDay = dayConfigs[dayIndex].slots;
-      for (int slotNum = 1; slotNum <= slotsPerDay; slotNum++) {
-        final rowIndex = currentRow + slotNum - 1;
-        for (int colIndex = 0; colIndex < classes.length; colIndex++) {
-          schedule[rowIndex][colIndex].value = ScheduleSlot();
+    Future.delayed(const Duration(milliseconds: 100), () {
+      int totalRows = getTotalRows();
+      for (int i = 0; i < totalRows; i++) {
+        for (int j = 0; j < classes.length; j++) {
+          schedule[i][j].value = ScheduleSlot();
         }
       }
-      currentRow += slotsPerDay;
-    }
 
-    teacherAssignmentCounts.clear();
-    for (var assignment in allAssignments) {
-      String key = '${assignment.teacherId}:${assignment.classroomId}';
-      teacherAssignmentCounts[key] = 0;
-    }
-    refreshTeacherPool();
-    update();
-    debugPrint('Schedule reset to empty');
-    isLoadingOperation.value = false;
-    // ScaffoldMessenger.of(context).showSnackBar(
-    //   const SnackBar(
-    //     content: Text('Schedule reset to empty.'),
-    //     backgroundColor: Colors.blue,
-    //     duration: Duration(seconds: 2),
-    //   ),
-    // );
+      teacherAssignmentCounts.clear();
+      for (var assignment in allAssignments) {
+        String key = '${assignment.teacherId}:${assignment.classroomId}';
+        teacherAssignmentCounts[key] = 0;
+      }
+
+      refreshTeacherPool();
+      update();
+
+      isLoadingOperation.value = false;
+      operationStatus.value = '';
+    });
   }
 
   void refreshTeacherPool() {
     availableAssignments.clear();
     availableAssignments.addAll(allAssignments);
-    debugPrint('Refreshed teacher pool: ${availableAssignments.length} teachers available');
   }
 
   int getRemainingHours(String teacherId, String classroomId) {
@@ -385,29 +414,29 @@ class ScheduleManagementController extends GetxController {
   }
 
   bool hasTeacherConflict(String teacherId, int rowIndex, int colIndex) {
-    int currentRow = 0;
-    for (int dayIndex = 0; dayIndex < dayConfigs.length; dayIndex++) {
-      if (!dayConfigs[dayIndex].isActive) continue;
-      final slotsPerDay = dayConfigs[dayIndex].slots;
-      final startOfDay = currentRow;
-      final endOfDay = currentRow + slotsPerDay;
+    // Determine which day this rowIndex belongs to
+    int currentOffset = 0;
+    int dayStartRow = 0;
+    int dayEndRow = 0;
 
-      if (rowIndex >= startOfDay && rowIndex < endOfDay) {
-        final slotNum = (rowIndex - startOfDay) + 1;
-        for (int i = startOfDay; i < endOfDay; i++) {
-          for (int j = 0; j < classes.length; j++) {
-            if (i == rowIndex && j == colIndex) continue;
-            final slot = schedule[i][j].value;
-            if (!slot.isEmpty && slot.teacherId == teacherId && (i - startOfDay) + 1 == slotNum) {
-              debugPrint('Conflict found at row: $i, col: $j, teacher: ${slot.teacherId}, slot: ${(i - startOfDay) + 1}');
-              return true;
-            }
-          }
-        }
+    for (var config in dayConfigs) {
+      if (!config.isActive) continue;
+      if (rowIndex < currentOffset + config.slots) {
+        dayStartRow = currentOffset;
+        dayEndRow = currentOffset + config.slots;
+        break;
       }
-      currentRow += slotsPerDay;
+      currentOffset += config.slots;
     }
-    debugPrint('No conflict found for teacherId: $teacherId');
+
+    // Check conflict in the same time slot across all classes
+    for (int c = 0; c < classes.length; c++) {
+      if (c == colIndex) continue; // Don't check self
+      final slot = schedule[rowIndex][c].value;
+      if (!slot.isEmpty && slot.teacherId == teacherId) {
+        return true;
+      }
+    }
     return false;
   }
 
@@ -421,61 +450,43 @@ class ScheduleManagementController extends GetxController {
 
     final oldSlot = schedule[oldRow][oldCol].value;
     final newSlot = schedule[newRow][newCol].value;
-    final oldClassroomId = classrooms.keys.firstWhere(
-      (id) => classrooms[id]?.name == classes[oldCol],
-      orElse: () => 'default',
-    );
-    final newClassroomId = classrooms.keys.firstWhere(
-      (id) => classrooms[id]?.name == classes[newCol],
-      orElse: () => 'default',
-    );
 
-    if (oldClassroomId != newClassroomId) {
+    final oldClassName = classes[oldCol];
+    final newClassName = classes[newCol];
+
+    if (oldClassName != newClassName) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Cannot reorder between different classrooms (${classes[oldCol]} to ${classes[newCol]})'),
+          content: Text('Cannot swap between classes ($oldClassName to $newClassName)'),
           backgroundColor: Colors.red,
-          duration: const Duration(seconds: 2),
         ),
       );
-      debugPrint('Rejected reorder: $oldClassroomId != $newClassroomId');
       return;
     }
 
+    // Temporary Swap
     schedule[oldRow][oldCol].value = newSlot;
     schedule[newRow][newCol].value = oldSlot;
 
+    // Validate Conflict
     if (!oldSlot.isEmpty && hasTeacherConflict(oldSlot.teacherId!, newRow, newCol)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Teacher ${teachers[oldSlot.teacherId!]?.name ?? 'Unknown'} has a scheduling conflict',
-          ),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      debugPrint('Rejected reorder: Teacher conflict for ${oldSlot.teacherId}');
+      // Revert
       schedule[oldRow][oldCol].value = oldSlot;
       schedule[newRow][newCol].value = newSlot;
-      return;
-    }
-    if (!newSlot.isEmpty && hasTeacherConflict(newSlot.teacherId!, oldRow, oldCol)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Teacher ${teachers[newSlot.teacherId!]?.name ?? 'Unknown'} has a scheduling conflict',
-          ),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      debugPrint('Rejected reorder: Teacher conflict for ${newSlot.teacherId}');
-      schedule[oldRow][oldCol].value = oldSlot;
-      schedule[newRow][newCol].value = newSlot;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Conflict detected: Teacher busy'), backgroundColor: Colors.red));
       return;
     }
 
+    if (!newSlot.isEmpty && hasTeacherConflict(newSlot.teacherId!, oldRow, oldCol)) {
+      // Revert
+      schedule[oldRow][oldCol].value = oldSlot;
+      schedule[newRow][newCol].value = newSlot;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Conflict detected: Teacher busy'), backgroundColor: Colors.red));
+      return;
+    }
+
+    // Recalculate maps logic omitted for brevity as it was standard,
+    // ensuring we update assignments
     teacherAssignmentCounts.clear();
     int currentRow = 0;
     for (int dayIndex = 0; dayIndex < dayConfigs.length; dayIndex++) {
@@ -498,16 +509,189 @@ class ScheduleManagementController extends GetxController {
 
   void deleteSlot(int rowIndex, int colIndex) {
     if (!schedule[rowIndex][colIndex].value.isEmpty) {
+      final slot = schedule[rowIndex][colIndex].value;
       schedule[rowIndex][colIndex].value = ScheduleSlot();
+
+      String key = '${slot.teacherId}:${slot.classroomId}';
+      if (teacherAssignmentCounts.containsKey(key)) {
+        teacherAssignmentCounts[key] = max(0, teacherAssignmentCounts[key]! - 1);
+      }
+      refreshTeacherPool();
+    }
+  }
+
+  // --- AUTO ORDER: FILLS GAPS WITHOUT WIPING GRID ---
+  Future<void> autoOrderSchedule(BuildContext context) async {
+    if (isLoadingOperation.value) return;
+
+    isLoadingOperation.value = true;
+    operationStatus.value = "Analyzing existing schedule and filling gaps...";
+
+    await Future.delayed(const Duration(milliseconds: 250));
+
+    try {
+      int totalRows = getTotalRows();
+
+      // 1. ANALYZE EXISTING GRID (Instead of Clearing it)
+      teacherAssignmentCounts.clear();
+      for (var assignment in allAssignments) {
+        String key = '${assignment.teacherId}:${assignment.classroomId}';
+        teacherAssignmentCounts[key] = 0;
+      }
+
+      Map<String, Set<int>> teacherOccupiedRows = {};
+      for (var teacherId in teachers.keys) {
+        teacherOccupiedRows[teacherId] = {};
+      }
+
+      // Scan existing
+      for (int r = 0; r < totalRows; r++) {
+        for (int c = 0; c < classes.length; c++) {
+          final slot = schedule[r][c].value;
+
+          if (!slot.isEmpty) {
+            if (slot.teacherId != null) {
+              teacherOccupiedRows.putIfAbsent(slot.teacherId!, () => {});
+              teacherOccupiedRows[slot.teacherId]!.add(r);
+            }
+            if (slot.teacherId != null && slot.classroomId != null) {
+              String key = '${slot.teacherId}:${slot.classroomId}';
+              teacherAssignmentCounts[key] = (teacherAssignmentCounts[key] ?? 0) + 1;
+            }
+          }
+        }
+      }
+
+      // 2. HELPER: Block Strategy based on remaining hours
+      List<int> getSessionBlocks(int remainingHours) {
+        if (remainingHours <= 0) return [];
+        if (remainingHours == 6) return [3, 3];
+        if (remainingHours == 5) return [3, 2];
+        if (remainingHours == 4) return [2, 2];
+        if (remainingHours == 3) return [3];
+        if (remainingHours == 2) return [2];
+        if (remainingHours == 1) return [1];
+
+        List<int> blocks = [];
+        int temp = remainingHours;
+        while (temp > 0) {
+          if (temp >= 3) {
+            blocks.add(3);
+            temp -= 3;
+          } else if (temp >= 2) {
+            blocks.add(2);
+            temp -= 2;
+          } else {
+            blocks.add(1);
+            temp -= 1;
+          }
+        }
+        blocks.sort((a, b) => b.compareTo(a));
+        return blocks;
+      }
+
+      // 3. IDENTIFY REMAINING WORK
+      List<TeachingAssignmentModel> queue = [];
+      for (var assignment in allAssignments) {
+        String key = '${assignment.teacherId}:${assignment.classroomId}';
+        int currentCount = teacherAssignmentCounts[key] ?? 0;
+        int totalNeeded = assignment.weeklyMeetings ?? 0;
+
+        if (currentCount < totalNeeded) {
+          queue.add(assignment);
+        }
+      }
+
+      queue.sort((a, b) {
+        int remA = (a.weeklyMeetings ?? 0) - (teacherAssignmentCounts['${a.teacherId}:${a.classroomId}'] ?? 0);
+        int remB = (b.weeklyMeetings ?? 0) - (teacherAssignmentCounts['${b.teacherId}:${b.classroomId}'] ?? 0);
+        return remB.compareTo(remA);
+      });
+
+      Map<int, int> dayStartRows = {};
+      int cRow = 0;
+      for (int i = 0; i < dayConfigs.length; i++) {
+        dayStartRows[i] = cRow;
+        if (dayConfigs[i].isActive) cRow += dayConfigs[i].slots;
+      }
+
+      // 4. FILL GAPS
+      for (var assignment in queue) {
+        final teacherId = assignment.teacherId!;
+        final classroomId = assignment.classroomId!;
+        final colIndex = classes.indexOf(classrooms[classroomId]?.name ?? 'Unknown');
+
+        if (colIndex == -1) continue;
+
+        int currentCount = teacherAssignmentCounts['$teacherId:$classroomId'] ?? 0;
+        int remainingHours = (assignment.weeklyMeetings ?? 0) - currentCount;
+
+        if (remainingHours <= 0) continue;
+
+        List<int> blocksToAssign = getSessionBlocks(remainingHours);
+        Set<String> usedDays = {};
+
+        for (int blockSize in blocksToAssign) {
+          bool placed = false;
+
+          List<int> dayIndices = [];
+          for (int i = 0; i < dayConfigs.length; i++) {
+            if (dayConfigs[i].isActive) dayIndices.add(i);
+          }
+
+          dayIndices.shuffle(); // Spread load
+
+          for (int dayIndex in dayIndices) {
+            if (placed) break;
+
+            final startRow = dayStartRows[dayIndex]!;
+            final slotsCount = dayConfigs[dayIndex].slots;
+
+            for (int s = 0; s <= slotsCount - blockSize; s++) {
+              bool canFit = true;
+              List<int> rowsToCheck = [];
+
+              for (int k = 0; k < blockSize; k++) {
+                int currentRow = startRow + s + k;
+                rowsToCheck.add(currentRow);
+
+                // Check 1: Slot taken by anyone?
+                if (!schedule[currentRow][colIndex].value.isEmpty) {
+                  canFit = false;
+                  break;
+                }
+                // Check 2: Teacher busy elsewhere?
+                if (teacherOccupiedRows[teacherId]?.contains(currentRow) ?? false) {
+                  canFit = false;
+                  break;
+                }
+              }
+
+              if (canFit) {
+                for (int row in rowsToCheck) {
+                  schedule[row][colIndex].value = ScheduleSlot(teacherId: teacherId, subjectId: assignment.subjectId, classroomId: classroomId);
+                  if (teacherOccupiedRows[teacherId] == null) teacherOccupiedRows[teacherId] = {};
+                  teacherOccupiedRows[teacherId]!.add(row);
+                }
+                usedDays.add(dayConfigs[dayIndex].day);
+                placed = true;
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      // 5. FINAL REFRESH
       teacherAssignmentCounts.clear();
       int currentRow = 0;
       for (int dayIndex = 0; dayIndex < dayConfigs.length; dayIndex++) {
         if (!dayConfigs[dayIndex].isActive) continue;
         final slotsPerDay = dayConfigs[dayIndex].slots;
         for (int slotNum = 1; slotNum <= slotsPerDay; slotNum++) {
-          final row = currentRow + slotNum - 1;
+          final rowIndex = currentRow + slotNum - 1;
           for (int col = 0; col < classes.length; col++) {
-            final slot = schedule[row][col].value;
+            final slot = schedule[rowIndex][col].value;
             if (!slot.isEmpty) {
               String key = '${slot.teacherId}:${slot.classroomId}';
               teacherAssignmentCounts[key] = (teacherAssignmentCounts[key] ?? 0) + 1;
@@ -516,9 +700,22 @@ class ScheduleManagementController extends GetxController {
         }
         currentRow += slotsPerDay;
       }
+
       refreshTeacherPool();
       update();
-      debugPrint('Deleted slot at row: $rowIndex, col: $colIndex');
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gaps filled successfully!'),
+          backgroundColor: Colors.green,
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      debugPrint("Auto Schedule Error: $e");
+    } finally {
+      isLoadingOperation.value = false;
+      operationStatus.value = '';
     }
   }
 
@@ -614,240 +811,5 @@ class ScheduleManagementController extends GetxController {
     } finally {
       isLoading.value = false;
     }
-  }
-
-  void autoOrderSchedule(BuildContext context) {
-    if (isLoadingOperation.value) return;
-    isLoadingOperation.value = true;
-
-    teacherAssignmentCounts.clear();
-    for (var assignment in allAssignments) {
-      String key = '${assignment.teacherId}:${assignment.classroomId}';
-      teacherAssignmentCounts[key] = 0;
-    }
-
-    int currentRow = 0;
-    for (int dayIndex = 0; dayIndex < dayConfigs.length; dayIndex++) {
-      if (!dayConfigs[dayIndex].isActive) continue;
-      final slotsPerDay = dayConfigs[dayIndex].slots;
-      for (int slotNum = 1; slotNum <= slotsPerDay; slotNum++) {
-        final rowIndex = currentRow + slotNum - 1;
-        for (int colIndex = 0; colIndex < classes.length; colIndex++) {
-          final slot = schedule[rowIndex][colIndex].value;
-          if (!slot.isEmpty) {
-            String key = '${slot.teacherId}:${slot.classroomId}';
-            teacherAssignmentCounts[key] = (teacherAssignmentCounts[key] ?? 0) + 1;
-          }
-        }
-      }
-      currentRow += slotsPerDay;
-    }
-
-    bool assignmentsRemaining = true;
-    int iterationCount = 0;
-    const int maxIterations = 1000;
-    final Random random = Random();
-
-    while (assignmentsRemaining && iterationCount < maxIterations) {
-      assignmentsRemaining = false;
-      iterationCount++;
-
-      for (var assignment in allAssignments) {
-        final teacherId = assignment.teacherId;
-        final subjectId = assignment.subjectId;
-        final classroomId = assignment.classroomId;
-        final maxMeetings = assignment.weeklyMeetings ?? 0;
-        final currentCount = teacherAssignmentCounts['$teacherId:$classroomId'] ?? 0;
-        final classroomName = classrooms[classroomId]?.name ?? 'Unknown';
-        final colIndex = classes.indexOf(classroomName);
-
-        if (colIndex == -1 || currentCount >= maxMeetings) {
-          debugPrint('Skipping $teacherId in $classroomName: colIndex=$colIndex, currentCount=$currentCount, maxMeetings=$maxMeetings');
-          continue;
-        }
-
-        bool slotAssigned = false;
-
-        List<int> dayIndices = dayConfigs.asMap().entries.where((entry) => entry.value.isActive).map((entry) => entry.key).toList();
-        dayIndices.shuffle(random);
-
-        if (maxMeetings == 2 && currentCount == 0) {
-          for (int dayIndex in dayIndices) {
-            final slotsPerDay = dayConfigs[dayIndex].slots;
-            final startRow = dayConfigs.take(dayIndex).fold(0, (sum, config) => sum + (config.isActive ? config.slots : 0));
-
-            for (int slotIndex = 0; slotIndex < slotsPerDay - 1 && !slotAssigned; slotIndex++) {
-              final rowIndex1 = startRow + slotIndex;
-              final rowIndex2 = rowIndex1 + 1;
-
-              if (schedule[rowIndex1][colIndex].value.isEmpty && schedule[rowIndex2][colIndex].value.isEmpty && !hasTeacherConflict(teacherId!, rowIndex1, colIndex) && !hasTeacherConflict(teacherId, rowIndex2, colIndex)) {
-                schedule[rowIndex1][colIndex].value = ScheduleSlot(
-                  teacherId: teacherId,
-                  subjectId: subjectId,
-                  classroomId: classroomId,
-                );
-                schedule[rowIndex2][colIndex].value = ScheduleSlot(
-                  teacherId: teacherId,
-                  subjectId: subjectId,
-                  classroomId: classroomId,
-                );
-                teacherAssignmentCounts['$teacherId:$classroomId'] = (teacherAssignmentCounts['$teacherId:$classroomId'] ?? 0) + 2;
-                slotAssigned = true;
-                assignmentsRemaining = true;
-                debugPrint('Assigned $teacherId to ${dayConfigs[dayIndex].day} slots ${slotIndex + 1}-${slotIndex + 2} in $classroomName');
-              }
-            }
-            if (slotAssigned) break;
-          }
-        } else if (maxMeetings == 4 && currentCount == 0) {
-          bool firstDayAssigned = false;
-          int firstDayIndex = -1;
-
-          for (int dayIndex in dayIndices) {
-            final slotsPerDay = dayConfigs[dayIndex].slots;
-            final startRow = dayConfigs.take(dayIndex).fold(0, (sum, config) => sum + (config.isActive ? config.slots : 0));
-            for (int slotIndex = 0; slotIndex < slotsPerDay - 1 && !firstDayAssigned; slotIndex++) {
-              final rowIndex1 = startRow + slotIndex;
-              final rowIndex2 = rowIndex1 + 1;
-
-              if (schedule[rowIndex1][colIndex].value.isEmpty && schedule[rowIndex2][colIndex].value.isEmpty && !hasTeacherConflict(teacherId!, rowIndex1, colIndex) && !hasTeacherConflict(teacherId, rowIndex2, colIndex)) {
-                firstDayIndex = dayIndex;
-                schedule[rowIndex1][colIndex].value = ScheduleSlot(
-                  teacherId: teacherId,
-                  subjectId: subjectId,
-                  classroomId: classroomId,
-                );
-                schedule[rowIndex2][colIndex].value = ScheduleSlot(
-                  teacherId: teacherId,
-                  subjectId: subjectId,
-                  classroomId: classroomId,
-                );
-                teacherAssignmentCounts['$teacherId:$classroomId'] = (teacherAssignmentCounts['$teacherId:$classroomId'] ?? 0) + 2;
-                firstDayAssigned = true;
-                debugPrint('Assigned $teacherId to ${dayConfigs[dayIndex].day} slots ${slotIndex + 1}-${slotIndex + 2} in $classroomName');
-              }
-            }
-            if (firstDayAssigned) break;
-          }
-
-          if (firstDayAssigned) {
-            bool secondDayAssigned = false;
-            List<int> remainingDayIndices = dayIndices.where((i) => i != firstDayIndex).toList();
-            remainingDayIndices.shuffle(random);
-
-            for (int dayIndex in remainingDayIndices) {
-              final slotsPerDay = dayConfigs[dayIndex].slots;
-              final startRow = dayConfigs.take(dayIndex).fold(0, (sum, config) => sum + (config.isActive ? config.slots : 0));
-              for (int slotIndex = 0; slotIndex < slotsPerDay - 1 && !secondDayAssigned; slotIndex++) {
-                final rowIndex1 = startRow + slotIndex;
-                final rowIndex2 = rowIndex1 + 1;
-
-                if (schedule[rowIndex1][colIndex].value.isEmpty && schedule[rowIndex2][colIndex].value.isEmpty && !hasTeacherConflict(teacherId!, rowIndex1, colIndex) && !hasTeacherConflict(teacherId, rowIndex2, colIndex)) {
-                  schedule[rowIndex1][colIndex].value = ScheduleSlot(
-                    teacherId: teacherId,
-                    subjectId: subjectId,
-                    classroomId: classroomId,
-                  );
-                  schedule[rowIndex2][colIndex].value = ScheduleSlot(
-                    teacherId: teacherId,
-                    subjectId: subjectId,
-                    classroomId: classroomId,
-                  );
-                  teacherAssignmentCounts['$teacherId:$classroomId'] = (teacherAssignmentCounts['$teacherId:$classroomId'] ?? 0) + 2;
-                  secondDayAssigned = true;
-                  slotAssigned = true;
-                  assignmentsRemaining = true;
-                  debugPrint('Assigned $teacherId to ${dayConfigs[dayIndex].day} slots ${slotIndex + 1}-${slotIndex + 2} in $classroomName');
-                }
-              }
-              if (secondDayAssigned) break;
-            }
-
-            if (!secondDayAssigned) {
-              final startRow = dayConfigs.take(firstDayIndex).fold(0, (sum, config) => sum + (config.isActive ? config.slots : 0));
-              final slotsPerDay = dayConfigs[firstDayIndex].slots;
-              for (int slotIndex = 0; slotIndex < slotsPerDay; slotIndex++) {
-                final rowIndex = startRow + slotIndex;
-                if (schedule[rowIndex][colIndex].value.teacherId == teacherId) {
-                  schedule[rowIndex][colIndex].value = ScheduleSlot();
-                }
-              }
-              teacherAssignmentCounts['$teacherId:$classroomId'] = 0;
-              debugPrint('Undid assignment for $teacherId in ${dayConfigs[firstDayIndex].day} due to lack of second day');
-            }
-          }
-        }
-
-        if (!slotAssigned) {
-          for (int dayIndex in dayIndices) {
-            final slotsPerDay = dayConfigs[dayIndex].slots;
-            final startRow = dayConfigs.take(dayIndex).fold(0, (sum, config) => sum + (config.isActive ? config.slots : 0));
-            for (int slotIndex = 0; slotIndex < slotsPerDay && !slotAssigned; slotIndex++) {
-              final rowIndex = startRow + slotIndex;
-              if (schedule[rowIndex][colIndex].value.isEmpty) {
-                if (!hasTeacherConflict(teacherId!, rowIndex, colIndex)) {
-                  schedule[rowIndex][colIndex].value = ScheduleSlot(
-                    teacherId: teacherId,
-                    subjectId: subjectId,
-                    classroomId: classroomId,
-                  );
-                  teacherAssignmentCounts['$teacherId:$classroomId'] = (teacherAssignmentCounts['$teacherId:$classroomId'] ?? 0) + 1;
-                  slotAssigned = true;
-                  assignmentsRemaining = true;
-                  debugPrint('Assigned $teacherId to ${dayConfigs[dayIndex].day} slot ${slotIndex + 1} in $classroomName');
-                }
-              }
-            }
-            if (slotAssigned) break;
-          }
-        }
-
-        if (!slotAssigned && currentCount < maxMeetings) {
-          debugPrint('No valid slot found for ${teachers[teacherId]?.name ?? 'Unknown'} in $classroomName ($currentCount/$maxMeetings meetings assigned)');
-        }
-      }
-    }
-
-    for (var assignment in allAssignments) {
-      final teacherId = assignment.teacherId;
-      final classroomId = assignment.classroomId;
-      final maxMeetings = assignment.weeklyMeetings ?? 0;
-      final currentCount = teacherAssignmentCounts['$teacherId:$classroomId'] ?? 0;
-      final classroomName = classrooms[classroomId]?.name ?? 'Unknown';
-      if (currentCount < maxMeetings) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Could not fully schedule ${teachers[teacherId]?.name ?? 'Unknown'} in $classroomName: $currentCount/$maxMeetings meetings assigned',
-            ),
-            backgroundColor: Colors.orange,
-            duration: const Duration(seconds: 3),
-          ),
-        );
-      }
-    }
-
-    if (iterationCount >= maxIterations) {
-      debugPrint('Max iterations reached; possible scheduling constraints prevent full assignment.');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Max iterations reached; some teachers may not be fully scheduled.'),
-          backgroundColor: Colors.red,
-          duration: Duration(seconds: 3),
-        ),
-      );
-    }
-
-    isLoadingOperation.value = false;
-    refreshTeacherPool();
-    update();
-    // ScaffoldMessenger.of(context).showSnackBar(
-    //   const SnackBar(
-    //     content: Text('Schedule auto-ordered!'),
-    //     backgroundColor: Colors.green,
-    //     duration: Duration(seconds: 2),
-    //   ),
-    // );
-    debugPrint('Auto-ordering completed after $iterationCount iterations');
   }
 }

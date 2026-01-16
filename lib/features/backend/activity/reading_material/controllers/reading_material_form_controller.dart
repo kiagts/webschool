@@ -292,6 +292,7 @@ class ReadingMaterialFormController extends GetxController {
           .toList();
       final activityData = Activity(
         id: activity?.id ?? dbRefs.activityRef.doc().id,
+        code: (activity?.code ?? '') == '' ? AppHelper.generateRandomUppercaseString(4) : activity?.code,
         userId: studyProgram.value?.userId ?? dbRefs.auth.currentUser!.uid,
         studyProgramId: studyProgramId,
         moduleId: selectedModule.value!.id,

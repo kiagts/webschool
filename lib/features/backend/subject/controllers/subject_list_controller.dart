@@ -78,13 +78,25 @@ class SubjectListController extends GetxController {
 
   void updateDisplayItems() {
     final searchQuery = searchText.text.toLowerCase().trim();
+    List<SubjectModel> tempItems;
+
+    // 1. Filter based on search text
     if (searchQuery.isEmpty) {
-      displayItems.assignAll(items);
+      tempItems = List.from(items);
     } else {
-      displayItems.assignAll(
-        items.where((subject) => (subject.name ?? '').toLowerCase().contains(searchQuery)).toList(),
-      );
+      tempItems = items.where((subject) => (subject.name ?? '').toLowerCase().contains(searchQuery)).toList();
     }
+
+    // 2. Sort by Subject Code (Client-side)
+    // We use toLowerCase() to ensure case-insensitive sorting (e.g., 'A' and 'a' stay together)
+    tempItems.sort((a, b) {
+      final codeA = (a.code ?? '').toLowerCase();
+      final codeB = (b.code ?? '').toLowerCase();
+      return codeA.compareTo(codeB);
+    });
+
+    // 3. Update the observable list
+    displayItems.assignAll(tempItems);
   }
 
   Future<void> refreshData() async {

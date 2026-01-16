@@ -146,17 +146,14 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
   Widget searchWidget() => Row(
     children: [
       Obx(
-        () => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: kSpacing),
-          child: Checkbox(
-            value: controller.selectedStudents.length == controller.displayItems.where((e) => e.admissionStatus == 'active').length && controller.displayItems.isNotEmpty,
-            side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-            onChanged: (bool? value) {
-              if (value != null) {
-                controller.toggleSelectAll(value);
-              }
-            },
-          ),
+        () => Checkbox(
+          value: controller.selectedStudents.length == controller.displayItems.where((e) => e.admissionStatus == 'active').length && controller.displayItems.isNotEmpty,
+          side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+          onChanged: (bool? value) {
+            if (value != null) {
+              controller.toggleSelectAll(value);
+            }
+          },
         ),
       ),
       Expanded(
@@ -173,11 +170,13 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
               borderRadius: 30,
               prefixIcon: Icon(EvaIcons.searchOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
               suffixIcon: IconButton(
+                visualDensity: VisualDensity.compact,
                 onPressed: () {
                   _searchTextController.clear();
                   controller.searchQuery.value = '';
                 },
                 icon: Icon(EvaIcons.refreshOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                iconSize: 16,
               ),
             ),
           ),

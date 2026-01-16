@@ -14,6 +14,7 @@ import 'package:skulhub/models/institutional/section_model.dart';
 import 'package:skulhub/models/institutional/study_year_model.dart';
 import 'package:skulhub/models/institutional/track_major_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -205,128 +206,42 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
           final classroom = entry.value;
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 45,
+            child: Theme(
+              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                visualDensity: VisualDensity(horizontal: -2),
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                leading: ImageWidget(
+                  imageUrl: classroom.image,
                   height: 45,
-                  decoration: BoxDecoration(
-                    color: AppHelper.getBgImageColor(classroom.id ?? ''),
-                    borderRadius: BorderRadius.circular(45),
-                  ),
-                  child: Center(
-                    child: Text(
-                      AppHelper.getInitials(classroom.name),
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 16,
-                      ),
+                  width: 45,
+                  borderRadius: 45,
+                  initial: AppHelper.getInitials(classroom.name),
+                  bgColor: AppHelper.getBgImageColor(classroom.id ?? ''),
+                ),
+                title: Text(
+                  classroom.name ?? '',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '${AppHelper.translate('code').toSentenceCase()} : ${classroom.code ?? ''}',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        classroom.name ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
-                      ),
-                      if (institutionController.schoolSetting.value?.type == 'university') ...[
-                        Obx(
-                          () {
-                            FacultyModel? faculty = controller.faculties.firstWhereOrNull((e) => e.id == classroom.facultyId);
-                            return Text(
-                              '${AppHelper.translate('faculty').toSentenceCase()} : ${faculty?.name ?? ''}',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w400,
-                                fontSize: 13,
-                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                              ),
-                            );
-                          },
-                        ),
-                        Obx(
-                          () {
-                            DepartmentModel? department = controller.departments.firstWhereOrNull((e) => e.id == classroom.departmentId);
-                            return Text(
-                              '${AppHelper.translate('department').toSentenceCase()} : ${department?.name ?? ''}',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w400,
-                                fontSize: 13,
-                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                      Obx(
-                        () {
-                          TrackMajorModel? trackMajor = controller.trackMajors.firstWhereOrNull((e) => e.id == classroom.trackMajorId);
-                          return Text(
-                            '${AppHelper.translate('track_major').toSentenceCase()} : ${trackMajor?.name ?? ''}',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w400,
-                              fontSize: 13,
-                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                            ),
-                          );
-                        },
-                      ),
-                      Obx(
-                        () {
-                          SectionModel? section = controller.sections.firstWhereOrNull((e) => e.id == classroom.sectionId);
-                          return Text(
-                            '${AppHelper.translate('section').toSentenceCase()} : ${section?.name ?? ''}',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w400,
-                              fontSize: 13,
-                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                            ),
-                          );
-                        },
-                      ),
-                      Obx(
-                        () {
-                          StudyYearModel? studyYear = controller.studyYears.firstWhereOrNull((e) => e.id == classroom.studyYearId);
-                          return Text(
-                            '${AppHelper.translate('study_year').toSentenceCase()} : ${studyYear?.name ?? ''}',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w400,
-                              fontSize: 13,
-                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                            ),
-                          );
-                        },
-                      ),
-                      Text(
-                        '${AppHelper.translate('running_year').toSentenceCase()} : ${classroom.runningYear ?? '-'}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w400,
-                          fontSize: 12,
-                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                        ),
-                      ),
-                      Text(
-                        '${AppHelper.translate('code').toSentenceCase()} : ${classroom.code ?? ''}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                PopupMenuButton<String>(
+                trailing: PopupMenuButton<String>(
+                  style: ButtonStyle(visualDensity: VisualDensity(horizontal: -2, vertical: -2)),
                   onSelected: (value) async {
                     if (value == 'edit') {
                       await AppRoutes.pushGlobalScreen(child: ClassroomFormScreen(classroom: classroom));
@@ -379,9 +294,109 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                     }
                     return items;
                   },
-                  icon: Icon(EvaIcons.moreVertical, size: 22, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                  icon: Icon(
+                    EvaIcons.moreVertical,
+                    size: 22,
+                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                  ),
                 ),
-              ],
+                children: [
+                  SizedBox(width: double.infinity), // Force full width
+                  if (institutionController.schoolSetting.value?.type == 'university') ...[
+                    Obx(
+                      () {
+                        FacultyModel? faculty = controller.faculties.firstWhereOrNull((e) => e.id == classroom.facultyId);
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            '${AppHelper.translate('faculty').toSentenceCase()} : ${faculty?.name ?? ''}',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w400,
+                              fontSize: 13,
+                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    Obx(
+                      () {
+                        DepartmentModel? department = controller.departments.firstWhereOrNull((e) => e.id == classroom.departmentId);
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            '${AppHelper.translate('department').toSentenceCase()} : ${department?.name ?? ''}',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w400,
+                              fontSize: 13,
+                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                  Obx(
+                    () {
+                      TrackMajorModel? trackMajor = controller.trackMajors.firstWhereOrNull((e) => e.id == classroom.trackMajorId);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          '${AppHelper.translate('track_major').toSentenceCase()} : ${trackMajor?.name ?? ''}',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w400,
+                            fontSize: 13,
+                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  Obx(
+                    () {
+                      SectionModel? section = controller.sections.firstWhereOrNull((e) => e.id == classroom.sectionId);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          '${AppHelper.translate('section').toSentenceCase()} : ${section?.name ?? ''}',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w400,
+                            fontSize: 13,
+                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  Obx(
+                    () {
+                      StudyYearModel? studyYear = controller.studyYears.firstWhereOrNull((e) => e.id == classroom.studyYearId);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          '${AppHelper.translate('study_year').toSentenceCase()} : ${studyYear?.name ?? ''}',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w400,
+                            fontSize: 13,
+                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      '${AppHelper.translate('running_year').toSentenceCase()} : ${classroom.runningYear ?? '-'}',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w400,
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           );
         }).toList(),

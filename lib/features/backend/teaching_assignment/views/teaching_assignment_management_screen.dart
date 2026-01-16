@@ -9,6 +9,7 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/teaching_assignment/views/teaching_assignment_form_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -84,7 +85,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
         Obx(
           () => controller.firstLoading.value
               ? SizedBox(height: 200, child: LoadingAnimationWidget())
-              : controller.displayItems.isEmpty
+              : controller.displayGroups.isEmpty
               ? SizedBox(
                   height: 200,
                   child: Center(
@@ -126,7 +127,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
           child: Obx(
             () => controller.firstLoading.value
                 ? LoadingAnimationWidget()
-                : controller.displayItems.isEmpty
+                : controller.displayGroups.isEmpty
                 ? Center(
                     child: Text(
                       AppHelper.translate('no_teaching_assignments_found').toSentenceCase(),
@@ -312,124 +313,154 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
   Widget _buildAssignmentList() {
     return Obx(
       () => Column(
-        children: controller.displayItems.asMap().entries.map((entry) {
-          final assignment = entry.value;
-          final teacher = controller.teachers.firstWhereOrNull((t) => t.id == assignment.teacherId);
-          final classroom = controller.classrooms.firstWhereOrNull((c) => c.id == assignment.classroomId);
-          final subject = controller.subjects.firstWhereOrNull((s) => s.id == assignment.subjectId);
+        children: controller.displayGroups.map((group) {
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  width: 45,
-                  height: 45,
-                  decoration: BoxDecoration(
-                    color: AppHelper.getBgImageColor(assignment.id ?? ''),
-                    borderRadius: BorderRadius.circular(45),
-                  ),
-                  child: Center(
-                    child: Text(
-                      AppHelper.getInitials(teacher?.name ?? ''),
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
+            child: Theme(
+              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                initiallyExpanded: true,
+                tilePadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                leading: ImageWidget(
+                  imageUrl: group.teacher?.image,
+                  initial: AppHelper.getInitials(group.teacherName),
+                  bgColor: AppHelper.getBgImageColor(group.teacher?.id ?? ''),
+                  width: 40,
+                  height: 40,
+                  borderRadius: 40,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+
+                title: Text(
+                  group.teacherName,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 2.0),
+                  child: Row(
                     children: [
                       Text(
-                        teacher?.name ?? AppHelper.translate('unknown_teacher'),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        '${classroom?.name ?? AppHelper.translate('unknown')} - ${subject?.name ?? AppHelper.translate('unknown')}',
+                        '${group.assignments.length} ${AppHelper.translate('classes').toSentenceCase()}',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                          fontSize: 11,
+                          fontWeight: FontWeight.w400,
+                          fontSize: 12,
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                         ),
                       ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6.0),
+                        child: Text(
+                          '•',
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3)),
+                        ),
+                      ),
                       Text(
-                        '${AppHelper.translate('weekly_meetings')}: ${assignment.weeklyMeetings ?? 0}',
+                        '${group.totalWeeklyHours} ${AppHelper.translate('weekly_hours').toSentenceCase()}',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                          fontSize: 11,
+                          fontWeight: FontWeight.w400,
+                          fontSize: 12,
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                         ),
                       ),
                     ],
                   ),
                 ),
-                PopupMenuButton<String>(
-                  onSelected: (value) async {
-                    if (value == 'edit') {
-                      final result = await AppRoutes.pushGlobalScreen(child: TeachingAssignmentFormScreen(ta: assignment));
-                      if (result != null) await controller.refreshData();
-                    } else if (value == 'delete') {
-                      AppDialog.show(
-                        context: context,
-                        title: AppHelper.translate('delete_confirmation').toSentenceCase(),
-                        content: AppHelper.translate('delete_item_confirmation').toSentenceCase(),
-                        confirmText: AppHelper.translate('yes').toSentenceCase(),
-                        cancelText: AppHelper.translate('cancel').toSentenceCase(),
-                        onConfirm: () async {
-                          bool success = await controller.deleteData(data: assignment, context: context);
-                          if (success) {
-                            AppSnackbar.success(context, AppHelper.translate('teaching_assignment_deleted').toSentenceCase());
-                            await controller.refreshData();
-                          } else {
-                            AppSnackbar.error(context, AppHelper.translate('error_deleting_teaching_assignment').toSentenceCase());
-                          }
-                        },
-                      );
-                    }
-                  },
-                  itemBuilder: (context) {
-                    final currentUser = Get.find<UserController>().userData.value;
-                    List<PopupMenuItem<String>> items = [];
-                    if (currentUser?.role == 'admin') {
-                      items.addAll([
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Row(
+                children: group.assignments.map((assignment) {
+                  final classroom = controller.classrooms.firstWhereOrNull((c) => c.id == assignment.classroomId);
+                  final subject = controller.subjects.firstWhereOrNull((s) => s.id == assignment.subjectId);
+
+                  return Container(
+                    decoration: BoxDecoration(
+                      border: Border(top: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1))),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    child: Row(
+                      children: [
+                        Icon(Remix.book_read_line, size: 20, color: Theme.of(context).colorScheme.primary.withOpacity(0.7)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Remix.pencil_line, size: 20, color: Colors.orange),
-                              const SizedBox(width: 8),
-                              Text(AppHelper.translate('edit').toSentenceCase()),
+                              Text(
+                                '${classroom?.name ?? AppHelper.translate('unknown')} - ${subject?.name ?? AppHelper.translate('unknown')}',
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500, fontSize: 14),
+                              ),
+                              Text(
+                                '${AppHelper.translate('weekly_meetings')}: ${assignment.weeklyMeetings ?? 0}',
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w400,
+                                  fontSize: 12,
+                                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Row(
-                            children: [
-                              const Icon(Remix.delete_bin_4_line, size: 20, color: Colors.red),
-                              const SizedBox(width: 8),
-                              Text(AppHelper.translate('delete').toSentenceCase()),
-                            ],
-                          ),
+                        PopupMenuButton<String>(
+                          onSelected: (value) async {
+                            if (value == 'edit') {
+                              final result = await AppRoutes.pushGlobalScreen(child: TeachingAssignmentFormScreen(ta: assignment));
+                              if (result != null) await controller.refreshData();
+                            } else if (value == 'delete') {
+                              AppDialog.show(
+                                context: context,
+                                title: AppHelper.translate('delete_confirmation').toSentenceCase(),
+                                content: AppHelper.translate('delete_item_confirmation').toSentenceCase(),
+                                confirmText: AppHelper.translate('yes').toSentenceCase(),
+                                cancelText: AppHelper.translate('cancel').toSentenceCase(),
+                                onConfirm: () async {
+                                  bool success = await controller.deleteData(data: assignment, context: context);
+                                  if (success) {
+                                    AppSnackbar.success(context, AppHelper.translate('teaching_assignment_deleted').toSentenceCase());
+                                    // No need to call refreshData here as deleteData updates local state
+                                  } else {
+                                    AppSnackbar.error(context, AppHelper.translate('error_deleting_teaching_assignment').toSentenceCase());
+                                  }
+                                },
+                              );
+                            }
+                          },
+                          itemBuilder: (context) {
+                            final currentUser = Get.find<UserController>().userData.value;
+                            List<PopupMenuItem<String>> items = [];
+                            if (currentUser?.role == 'admin') {
+                              items.addAll([
+                                PopupMenuItem(
+                                  value: 'edit',
+                                  child: Row(
+                                    children: [
+                                      const Icon(Remix.pencil_line, size: 20, color: Colors.orange),
+                                      const SizedBox(width: 8),
+                                      Text(AppHelper.translate('edit').toSentenceCase()),
+                                    ],
+                                  ),
+                                ),
+                                PopupMenuItem(
+                                  value: 'delete',
+                                  child: Row(
+                                    children: [
+                                      const Icon(Remix.delete_bin_4_line, size: 20, color: Colors.red),
+                                      const SizedBox(width: 8),
+                                      Text(AppHelper.translate('delete').toSentenceCase()),
+                                    ],
+                                  ),
+                                ),
+                              ]);
+                            }
+                            return items;
+                          },
+                          icon: Icon(EvaIcons.moreVertical, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                         ),
-                      ]);
-                    }
-                    return items;
-                  },
-                  icon: Icon(EvaIcons.moreVertical, size: 22, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
-                ),
-              ],
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
             ),
           );
         }).toList(),
@@ -445,14 +476,9 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              AppHelper.translate(
-                'showing_entries',
-                args: [
-                  ((controller.currentPage.value - 1) * controller.pageSize + 1).toString(),
-                  (controller.currentPage.value * controller.pageSize).toString(),
-                  controller.totalAssignments.value.toString(),
-                ],
-              ).toSentenceCase(),
+              // Updated to show "Teachers" count logic or "Entries" based on total assignments?
+              // Usually grouping hides standard "entry" count, but we can show "Showing X-Y of Z Teachers"
+              'Showing ${(controller.currentPage.value - 1) * controller.pageSize + 1} - ${((controller.currentPage.value - 1) * controller.pageSize) + controller.displayGroups.length} of ${controller.totalGroups.value} Teachers',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
             ),
             Row(

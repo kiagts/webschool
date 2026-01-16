@@ -38,7 +38,7 @@ class StudyProgramDetailScreen extends StatefulWidget {
   State<StudyProgramDetailScreen> createState() => _StudyProgramDetailScreenState();
 }
 
-class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> with TickerProviderStateMixin {
+class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
   StudyProgramDetailController get controller => Get.put(
     StudyProgramDetailController(studyProgramId: widget.studyProgramId, classroomId: widget.classroomId),
     tag: widget.studyProgramId,
@@ -46,18 +46,15 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
 
   final ScrollController _scrollController = ScrollController();
   final RxBool _showAppBarTitle = false.obs;
-  late TabController _tabController;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 1, vsync: this);
     _scrollController.addListener(_updateTitleVisibility);
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
     _scrollController.removeListener(_updateTitleVisibility);
     _scrollController.dispose();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -67,13 +64,10 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
   }
 
   void _updateTitleVisibility() {
-    // Account for SliverAppBar's expanded height, title height, and padding
-    const double expandedHeight = 250.0; // SliverAppBar expandedHeight
-    const double titleHeight = 20.0; // Approximate height of the title text
-    const double padding = kSpacing; // Top padding in SliverToBoxAdapter
+    const double expandedHeight = 250.0;
+    const double titleHeight = 20.0;
+    const double padding = kSpacing;
     final double titleOutOfViewportOffset = expandedHeight + titleHeight + padding;
-
-    // Show title in SliverAppBar when the body title is scrolled out of view
     _showAppBarTitle.value = _scrollController.offset > titleOutOfViewportOffset;
   }
 
@@ -126,7 +120,6 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                           imageUrl: (controller.studyProgram.value?.image ?? '').isNotEmpty ? controller.studyProgram.value!.image! : 'assets/images/raster/course_bg.webp',
                           fit: BoxFit.cover,
                         ),
-                        // ────── NEW: progress overlay at the bottom of the image ──────
                         Positioned(
                           right: 16,
                           bottom: 16,
@@ -195,7 +188,6 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                                         if (saveAs == null) return;
                                       }
                                     },
-
                                     label: Text(
                                       AppHelper.translate('download_syllabus').toTitleCase(),
                                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -221,6 +213,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                         objective(),
                         const SizedBox(height: kSpacing * 2),
                         curriculum(),
+                        const SizedBox(height: 50),
                       ],
                     ),
                   ),
@@ -249,7 +242,6 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        // Note: Using Column with SizedBox for spacing instead of 'spacing' property if not using CustomColumn
                         children: [
                           title(),
                           SizedBox(height: kSpacing),
@@ -302,7 +294,6 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
 
   Widget objective() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
-    // Note: Using Column with SizedBox for spacing instead of 'spacing' property if not using CustomColumn
     children: [
       Text(
         AppHelper.translate('what_you_will_learn').toTitleCase(),
@@ -319,7 +310,6 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
         children: (controller.studyProgram.value?.objectives ?? []).map((objective) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            // Note: Using Row with SizedBox for spacing instead of 'spacing' property if not using CustomRow
             children: [
               Icon(EvaIcons.checkmark, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8), size: 18),
               SizedBox(width: 8),
@@ -340,175 +330,474 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
     ],
   );
 
-  Widget curriculum() => Obx(
-    () {
-      final modules = controller.roots.where((node) => node.type == CurriculumEntityType.module).toList();
-      if (modules.isEmpty) {
-        return Text(
-          'No modules available',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-        );
-      }
+  // ---------------------------------------------------------------------------
+  // PROFESSIONAL TREE CURRICULUM
+  // ---------------------------------------------------------------------------
 
-      if (_tabController.length != modules.length) {
-        _tabController.dispose();
-        _tabController = TabController(
-          length: modules.length,
-          vsync: this,
-        );
-      }
-      return Padding(
-        padding: EdgeInsets.only(top: 30),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          // Note: Using Column with SizedBox for spacing instead of 'spacing' property if not using CustomColumn
-          children: [
-            Text(
-              AppHelper.translate('curriculums').toTitleCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 14),
-            ),
-            SizedBox(height: kSpacing),
+  Widget curriculum() => Obx(() {
+    final modules = controller.roots.where((node) => node.type == CurriculumEntityType.module).toList();
 
-            // 💡 ENHANCEMENT START: Pill-shaped TabBar container
-            Container(
-              height: 40, // Ensure fixed height for a clean look
-              padding: const EdgeInsets.all(4.0), // Padding inside the container acts as margin around tabs
-              decoration: BoxDecoration(
-                // Use a light, solid color for the background of the segmented control
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.06),
-                borderRadius: BorderRadius.circular(30), // Increased radius for pill shape
-              ),
-              child: TabBar(
-                overlayColor: MaterialStateProperty.all(Colors.transparent),
-                controller: _tabController,
-                isScrollable: true,
-                splashFactory: NoSplash.splashFactory,
-                // Removed physics: NeverScrollableScrollPhysics() - allow scrolling if too many tabs
-                tabAlignment: TabAlignment.start,
-                labelColor: Theme.of(context).colorScheme.onPrimary, // Text color for selected tab (usually white/light color)
-                splashBorderRadius: BorderRadius.circular(30),
-
-                // 💡 TabBar Indicator Changes for Pill Shape:
-                indicatorSize: TabBarIndicatorSize.tab, // Indicator covers the whole tab area
-                unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.8), // Better contrast for unselected
-                indicator: BoxDecoration(
-                  borderRadius: BorderRadius.circular(25), // Matches container radius for pill shape
-                  color: Theme.of(context).colorScheme.primary, // Primary color for the active tab indicator
-                  // Optional: Add a subtle shadow for elevation
-                  boxShadow: [
-                    BoxShadow(
-                      color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
-                      blurRadius: 2,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
+    if (modules.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            children: [
+              Icon(EvaIcons.inboxOutline, size: 40, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3)),
+              const SizedBox(height: 8),
+              Text(
+                'No modules available',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                 ),
-                indicatorPadding: EdgeInsets.zero,
-                dividerColor: Colors.transparent, // Important: removes default divider
-                labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600), // Bolder selected text
-                unselectedLabelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
-
-                tabs: modules
-                    .map(
-                      (module) => Tab(
-                        height: 32, // Adjusted height to fit inside the 40 height container with padding
-                        text: '${modules.indexOf(module) + 1}. ${module.title}',
-                      ),
-                    )
-                    .toList(),
               ),
-            ),
+            ],
+          ),
+        ),
+      );
+    }
 
-            // 💡 ENHANCEMENT END
-            ContentSizeTabBarView(
-              physics: NeverScrollableScrollPhysics(),
-              controller: _tabController,
-              children: modules.map((module) => _buildModuleContent(module)).toList(),
+    int totalItems = 0;
+    for (var m in modules) {
+      totalItems += m.children.length;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                AppHelper.translate('curriculum').toTitleCase(),
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
+                ),
+              ),
+              Text(
+                '${modules.length} Modules • $totalItems Units',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: kSpacing),
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            itemCount: modules.length,
+            separatorBuilder: (context, index) => const SizedBox(height: 16),
+            itemBuilder: (context, index) {
+              return _buildModernModuleCard(modules[index], index + 1);
+            },
+          ),
+        ],
+      ),
+    );
+  });
+
+  Widget _buildModernModuleCard(CurriculumEntity module, int index) {
+    return Obx(() {
+      final isStudent = controller.user.value?.role == 'student';
+      bool isModuleCompleted = false;
+      if (isStudent && module.children.isNotEmpty) {
+        isModuleCompleted = module.children.every((child) => controller.learnedActivityIds.contains(child.id));
+      }
+
+      return Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.5)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
-      );
-    },
-  );
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            initiallyExpanded: index == 1,
+            tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            childrenPadding: EdgeInsets.zero,
+            leading: Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: isModuleCompleted ? Colors.green.withOpacity(0.1) : Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: isModuleCompleted
+                  ? const Icon(Icons.check, color: Colors.green, size: 20)
+                  : Text(
+                      "$index",
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+            ),
+            title: Text(
+              module.title,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+            subtitle: Text(
+              "${module.children.length} Units",
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+              ),
+            ),
+            children: [
+              Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.2)),
 
-  Widget _buildModuleContent(CurriculumEntity module) {
+              Padding(
+                // NO TOP PADDING inside the module, so the timeline touches the top
+                padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 16.0),
+                child: Column(
+                  children: module.children.asMap().entries.map((entry) {
+                    final child = entry.value;
+                    final int idx = entry.key;
+                    final isFirst = idx == 0;
+                    final isLast = idx == module.children.length - 1;
+
+                    if (child.type == CurriculumEntityType.learningUnit) {
+                      return _buildLearningUnitSection(child, isFirst: isFirst, isLast: isLast);
+                    } else {
+                      return _buildTimelineActivityItem(child, isSubNode: false, isFirst: isFirst, isLast: isLast);
+                    }
+                  }).toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  Widget _buildLearningUnitSection(CurriculumEntity unit, {bool isFirst = false, bool isLast = false}) {
+    const double trackWidth = 40.0;
+    const double lineWidth = 1.0;
+    // UPDATED GAP HEIGHT to 20.0
+    const double gapHeight = 20.0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(height: 8),
-        // if (module.briefDescription != null && module.briefDescription!.isNotEmpty)
-        //   Padding(
-        //     padding: EdgeInsets.symmetric(vertical: kSpacing),
-        //     child: Text(
-        //       module.briefDescription!,
-        //       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        //         fontSize: 13,
-        //         color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-        //       ),
-        //     ),
-        //   ),
-        ...module.children.map((child) {
-          if (child.type == CurriculumEntityType.learningUnit) {
-            // 💡 ENHANCEMENT: Wrap in a Container/Card for better visual separation
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4.0), // Add vertical spacing between units
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(kBorderRadius),
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), // Subtle border
-                  ),
+        // 1. THE GAP ROW (Always Visible for Units)
+        // This provides the "Margin" from the top (if first)
+        // OR the "Space" from the previous unit (if not first).
+        Row(
+          children: [
+            SizedBox(
+              width: trackWidth,
+              height: gapHeight,
+              child: Center(
+                child: Container(
+                  width: lineWidth,
+                  // Always visible to ensure connection to module header or previous unit
+                  color: Theme.of(context).dividerColor.withOpacity(0.5),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(kBorderRadius),
-                  child: CustomAlignedExpansionTile(
-                    isExpanded: ValueNotifier(true), // Collapse by default - Keeping true as per original
-                    leadingBuilder: (expanded) => Icon(
-                      Icons.folder, // Using a slightly different icon for clarity
-                      size: 24,
-                      color: expanded ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6), // Less aggressive on non-expanded
-                    ),
-                    titleBuilder: (expanded) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          child.title,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: expanded ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6), // Less aggressive on non-expanded
-                          ),
-                        ),
-                      ],
-                    ),
-                    trailingBuilder: (expanded) => Icon(
-                      expanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, // Smoother arrows
-                      color: expanded ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6), // Less aggressive on non-expanded
+              ),
+            ),
+            const Expanded(child: SizedBox(height: gapHeight)),
+          ],
+        ),
 
-                      size: 24,
+        // 2. THE UNIT HEADER (Parent Node)
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // --- Left Column: Icon & Lines ---
+              SizedBox(
+                width: trackWidth,
+                child: Column(
+                  children: [
+                    // Top connection (connects to the gap row above)
+                    Expanded(
+                      child: Container(
+                        width: lineWidth,
+                        color: Theme.of(context).dividerColor.withOpacity(0.5),
+                      ),
                     ),
-                    children: child.children.map((activity) => _buildNodeTile(context, activity)).toList(),
-                    onExpansionChanged: (expanded) {
-                      debugPrint("Node '${child.title}' expanded: $expanded");
-                    },
+                    // FOLDER ICON NODE
+                    Container(
+                      margin: const EdgeInsets.symmetric(vertical: 2),
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.primary.withOpacity(0.7),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Icon(EvaIcons.folderOutline, size: 16, color: Theme.of(context).colorScheme.primary),
+                    ),
+                    // Bottom connection
+                    Expanded(
+                      child: Container(width: lineWidth, color: Theme.of(context).dividerColor.withOpacity(0.5)),
+                    ),
+                  ],
+                ),
+              ),
+
+              // --- Right Column: Title ---
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 8.0),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        unit.title.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            );
-          } else {
-            return _buildNodeTile(context, child);
-          }
-        }),
+            ],
+          ),
+        ),
+
+        // 3. THE ACTIVITIES
+        ...unit.children.asMap().entries.map((entry) {
+          final isLastChild = entry.key == unit.children.length - 1;
+          final bool isTrulyLast = isLast && isLastChild;
+
+          return _buildTimelineActivityItem(
+            entry.value,
+            isSubNode: true,
+            isFirst: false,
+            isLast: isTrulyLast,
+            // UPDATED: No bottom padding if it's the last child, to avoid double spacing with the next Unit's Gap
+            showBottomPadding: !isLastChild,
+          );
+        }).toList(),
       ],
     );
   }
+
+  Widget _buildTimelineActivityItem(CurriculumEntity node, {bool isSubNode = false, bool isFirst = false, bool isLast = false, bool showBottomPadding = true}) {
+    // TRACK WIDTH 40.0, Branch Start 20.0
+    const double trackWidth = 40.0;
+    const double lineWidth = 1.0;
+    const double branchStart = 20.0;
+
+    return Obx(() {
+      final isStudent = controller.user.value?.role == 'student';
+      final isLearned = isStudent && controller.learnedActivityIds.contains(node.id);
+
+      return InkWell(
+        onTap: () => context.push('${AppUrl.classroom}/${widget.classroomId}/study-program/${widget.studyProgramId}?activity=${node.id}'),
+        hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.02),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // --- TIMELINE TRACK ---
+              SizedBox(
+                width: trackWidth,
+                child: Stack(
+                  children: [
+                    // Main Vertical Line
+                    Align(
+                      alignment: Alignment.center,
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Container(width: lineWidth, color: isFirst ? Colors.transparent : Theme.of(context).dividerColor.withOpacity(0.5)),
+                          ),
+                          Expanded(
+                            child: Container(width: lineWidth, color: isLast ? Colors.transparent : Theme.of(context).dividerColor.withOpacity(0.5)),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Branch Connector (L-Shape)
+                    if (isSubNode)
+                      Positioned(
+                        top: 0,
+                        bottom: 0,
+                        left: branchStart,
+                        right: 0,
+                        child: Center(
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Container(height: lineWidth, color: Theme.of(context).dividerColor.withOpacity(0.5)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+
+              // --- ACTIVITY ICON ---
+              Container(
+                width: 36.0,
+                alignment: Alignment.center,
+                padding: isSubNode ? const EdgeInsets.only(right: 6) : EdgeInsets.zero,
+                child: Container(
+                  width: isSubNode ? 30.0 : 36.0,
+                  height: isSubNode ? 30.0 : 36.0,
+                  decoration: BoxDecoration(
+                    color: isLearned ? Colors.green : Theme.of(context).cardColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isLearned ? Colors.green : Theme.of(context).dividerColor,
+                      width: isSubNode ? 1.0 : 1.5,
+                    ),
+                  ),
+                  child: Center(
+                    child: isLearned
+                        ? Icon(Icons.check, size: isSubNode ? 16 : 20, color: Colors.white)
+                        // Icon size: 18 for subnodes, 24 for main nodes
+                        : _getNodeIconSimple(node, size: isSubNode ? 18 : 24),
+                  ),
+                ),
+              ),
+
+              // --- CONTENT TEXT ---
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(top: 12.0, bottom: showBottomPadding ? 12.0 : 0.0, left: 8.0, right: 8.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        node.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: isLearned ? FontWeight.w500 : FontWeight.w600,
+                          color: isLearned ? Theme.of(context).colorScheme.onSurface.withOpacity(0.6) : Theme.of(context).colorScheme.onSurface,
+                          decoration: isLearned ? TextDecoration.lineThrough : null,
+                          decorationColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(EvaIcons.clockOutline, size: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                          const SizedBox(width: 4),
+                          Text(
+                            AppHelper.translate(Activity.activityTypeString(node.data.type) ?? 'Activity').toTitleCase(),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                            ),
+                          ),
+                          if (isLearned) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              "Completed",
+                              style: TextStyle(fontSize: 10, color: Colors.green[700], fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // --- ACTION ARROW ---
+              Center(
+                child: Icon(
+                  isLearned ? Icons.refresh : Icons.play_arrow_rounded,
+                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3),
+                  size: 22,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  Widget _getNodeIconSimple(CurriculumEntity node, {double size = 14}) {
+    String iconPath;
+    final typeStr = Activity.activityTypeString(node.data.type) ?? 'task';
+
+    switch (typeStr) {
+      case 'lessonPlan':
+        iconPath = 'assets/images/vector/lesson_plan_icon.svg';
+        break;
+      case 'textLesson':
+        iconPath = 'assets/images/vector/summary_note_icon.svg';
+        break;
+      case 'readingMaterial':
+        iconPath = 'assets/images/vector/reading_activity_icon.svg';
+        break;
+      case 'youtubeVideo':
+        iconPath = 'assets/images/vector/youtube_icon.svg';
+        break;
+      case 'quiz':
+        iconPath = 'assets/images/vector/quiz_maker_icon.svg';
+        break;
+      case 'task':
+        iconPath = 'assets/images/vector/task.svg';
+        break;
+      case 'slideDeck':
+        iconPath = 'assets/images/vector/slide_deck_icon.svg';
+        break;
+      case 'assignmentGrader':
+        iconPath = 'assets/images/vector/grading_icon.svg';
+        break;
+      case 'whiteboard':
+        iconPath = 'assets/images/vector/whiteboard.svg';
+        break;
+      default:
+        iconPath = 'assets/images/vector/note_icon.svg';
+        break;
+    }
+
+    return SvgPicture.asset(
+      iconPath,
+      width: size,
+      height: size,
+      colorFilter: ColorFilter.mode(
+        Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+        BlendMode.srcIn,
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // OLDER WIDGETS (UNCHANGED)
+  // ---------------------------------------------------------------------------
 
   Widget _infoRow(IconData icon, String text) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: kSpacing / 2),
       child: Row(
-        // Note: Using Row with SizedBox for spacing instead of 'spacing' property if not using CustomRow
         children: [
           Icon(icon, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
           SizedBox(width: 8),
@@ -552,7 +841,6 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                       imageUrl: (studyProgram?.image ?? '').isNotEmpty ? studyProgram!.image! : 'assets/images/raster/course_bg.webp',
                       fit: BoxFit.cover,
                     ),
-                    // ────── CIRCULAR PROGRESS – bottom right ──────
                     Positioned(
                       right: 12,
                       bottom: 12,
@@ -603,7 +891,6 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
                 },
                 builder: (_) => Row(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  // Note: Using Row with SizedBox for spacing instead of 'spacing' property if not using CustomRow
                   children: [
                     const Icon(EvaIcons.fileTextOutline, size: 18, color: Colors.white),
                     SizedBox(width: 8),
@@ -625,138 +912,6 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
         ),
       );
     });
-  }
-
-  // 💡 ENHANCEMENT: Refactored _buildNodeTile for visual appeal and learned state clarity
-  Widget _buildNodeTile(BuildContext context, CurriculumEntity node) {
-    final isStudent = controller.user.value?.role == 'student';
-    // Use Obx to automatically rebuild when learnedActivityIds changes
-    final isLearned = isStudent && controller.learnedActivityIds.contains(node.id);
-
-    return InkWell(
-      onTap: () => context.push('${AppUrl.classroom}/${widget.classroomId}/study-program/${widget.studyProgramId}?activity=${node.id}'),
-      // 💡 NEW: Better hover and highlight for learned state
-      hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.05),
-      splashColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8), // Increased padding
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Icon (left)
-            SizedBox(width: 10),
-            _getNodeIcon(node),
-            const SizedBox(width: 12.0), // Increased spacing
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    node.title,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontSize: 14, // Slightly larger font
-                      fontWeight: FontWeight.w500,
-                      color: isLearned ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurface, // Color change for learned title
-                    ),
-                    maxLines: 2, // Allow two lines for title
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Row(
-                    children: [
-                      Text(
-                        AppHelper.translate(Activity.activityTypeString(node.data.type) ?? 'task').toTitleCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w400,
-                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            // Status and Action (right)
-            if (isLearned)
-              const Padding(
-                padding: EdgeInsets.only(right: 8.0),
-                child: Icon(
-                  Icons.check_circle_rounded, // More modern check icon
-                  size: 20,
-                  color: Colors.green,
-                ),
-              ),
-            IconButton(
-              onPressed: () => context.push('${AppUrl.classroom}/${widget.classroomId}/study-program/${widget.studyProgramId}?activity=${node.id}'),
-              icon: Icon(
-                Icons.play_circle_fill_rounded, // Filled/More prominent play icon
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              tooltip: 'Start Activity',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // 💡 ENHANCEMENT: Refactored _getNodeIcon to pass learned status/color
-  Widget _getNodeIcon(CurriculumEntity node) {
-    final isStudent = controller.user.value?.role == 'student';
-    final isLearned = isStudent && controller.learnedActivityIds.contains(node.id);
-
-    return _getActivityIcon(
-      Activity.activityTypeString(node.data.type) ?? 'task',
-      color: isLearned ? Colors.green.shade700 : Theme.of(context).colorScheme.onSurface.withOpacity(0.8), // Use a slight color change for learned
-    );
-  }
-
-  // 💡 ENHANCEMENT: Refactored _getActivityIcon to accept a color parameter and use ColorFilter
-  Widget _getActivityIcon(String category, {Color? color}) {
-    String icon;
-    switch (category) {
-      case 'lessonPlan':
-        icon = 'assets/images/vector/lesson_plan_icon.svg';
-        break;
-      case 'textLesson':
-        icon = 'assets/images/vector/summary_note_icon.svg';
-        break;
-      case 'readingMaterial':
-        icon = 'assets/images/vector/reading_activity_icon.svg';
-        break;
-      case 'youtubeVideo':
-        icon = 'assets/images/vector/youtube_icon.svg';
-        break;
-      case 'quiz':
-        icon = 'assets/images/vector/quiz_maker_icon.svg';
-        break;
-      case 'task':
-        icon = 'assets/images/vector/task.svg';
-        break;
-      case 'slideDeck':
-        icon = 'assets/images/vector/slide_deck_icon.svg';
-        break;
-      case 'assignmentGrader':
-        icon = 'assets/images/vector/grading_icon.svg';
-        break;
-      case 'whiteboard':
-        icon = 'assets/images/vector/whiteboard.svg';
-        break;
-      default:
-        icon = 'assets/images/vector/note_icon.svg';
-        break;
-    }
-    return SvgPicture.asset(
-      icon,
-      semanticsLabel: category,
-      height: 20,
-      colorFilter: ColorFilter.mode(color ?? Theme.of(context).colorScheme.onSurface, BlendMode.srcIn), // Use ColorFilter
-    );
   }
 
   Widget _buildAuthor() => Row(
@@ -811,10 +966,10 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> wit
       final role = controller.user.value?.role ?? '';
       final double progress = role == 'student' ? controller.ownProgress : controller.averageClassProgress.value;
 
-      final String label = role == 'student' ? '${(progress * 100).toStringAsFixed(0)}%' : '${(progress * 100).toStringAsFixed(0)}%';
+      final String label = '${(progress * 100).toStringAsFixed(0)}%';
 
       return CircularPercentIndicator(
-        radius: 30.0, // 60 / 2
+        radius: 30.0,
         lineWidth: 5.0,
         percent: progress,
         center: Text(

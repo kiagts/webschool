@@ -152,13 +152,18 @@ class ClassroomListController extends GetxController {
 
   void updateDisplayItems() {
     final searchQuery = searchText.text.toLowerCase().trim();
+    List<ClassroomModel> tempItems = [];
+
     if (searchQuery.isEmpty) {
-      displayItems.assignAll(items);
+      tempItems = List.from(items);
     } else {
-      displayItems.assignAll(
-        items.where((classroom) => (classroom.name ?? '').toLowerCase().contains(searchQuery)).toList(),
-      );
+      tempItems = items.where((classroom) => (classroom.name ?? '').toLowerCase().contains(searchQuery)).toList();
     }
+
+    // Sort ascending by classroom name
+    tempItems.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+
+    displayItems.assignAll(tempItems);
   }
 
   Future<void> refreshData() async {

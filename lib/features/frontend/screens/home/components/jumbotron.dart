@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:skulhub/features/frontend/text_style.dart';
-import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:go_router/go_router.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import '../../../constants.dart';
 
@@ -24,193 +23,221 @@ class Jumbotron extends StatefulWidget {
 }
 
 class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
-  final ValueNotifier<bool> showMedia = ValueNotifier(false);
-  final ValueNotifier<bool> showTitle1 = ValueNotifier(false);
-  final ValueNotifier<bool> showDescription = ValueNotifier(false);
-  final ValueNotifier<bool> showButtons = ValueNotifier(false);
-  final ValueNotifier<bool> showImage = ValueNotifier(false);
-
-  late AnimationController _imageController;
-  late AnimationController _imageSlideController;
-  late Animation<Offset> _imageSlide;
+  late AnimationController _controller;
+  late Animation<double> _fadeAnimation;
+  late Animation<Offset> _slideAnimation;
 
   @override
   void initState() {
     super.initState();
-    _startAnimations();
-
-    _imageSlideController = AnimationController(
+    _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 800),
+      duration: const Duration(milliseconds: 1200),
     );
 
-    _imageSlide =
-        Tween<Offset>(
-          begin: const Offset(0, 0.5),
-          end: const Offset(0, -0.1),
-        ).animate(
-          CurvedAnimation(
-            parent: _imageSlideController,
-            curve: Curves.easeOut,
-          ),
-        );
+    _fadeAnimation = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
 
-    _imageController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    );
-  }
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.1),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutQuart));
 
-  void _startAnimations() async {
-    await Future.delayed(const Duration(milliseconds: 200));
-    showMedia.value = true;
-
-    await Future.delayed(const Duration(milliseconds: 300));
-    showTitle1.value = true;
-
-    await Future.delayed(const Duration(milliseconds: 300));
-    showDescription.value = true;
-
-    await Future.delayed(const Duration(milliseconds: 300));
-    showButtons.value = true;
-
-    await Future.delayed(const Duration(milliseconds: 300));
-    showImage.value = true;
-
-    _imageSlideController.forward();
+    // Start animation after build
+    Future.delayed(const Duration(milliseconds: 100), () {
+      if (mounted) _controller.forward();
+    });
   }
 
   @override
   void dispose() {
-    _imageController.dispose();
-    _imageSlideController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    Size size = MediaQuery.of(context).size;
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    // Predefined heights to solve the "0 height" issue
+    final double height = isDesktop ? 600 : 550;
 
-    return Row(
-      children: <Widget>[
-        Expanded(
-          flex: 3,
-          child: Column(
-            mainAxisAlignment: ResponsiveBuilder.isDesktop(context) ? MainAxisAlignment.start : MainAxisAlignment.center,
-            crossAxisAlignment: ResponsiveBuilder.isDesktop(context) ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-            children: <Widget>[
-              if (!ResponsiveBuilder.isDesktop(context)) _buildAnimatedImage(),
-              // Row(
-              //   children: [
-              //     SvgPicture.asset(
-              //       "assets/images/vector/ministry.svg",
-              //       semanticsLabel: 'ministry',
-              //       height: 130,
-              //     ),
-              //     Container(
-              //       height: 55,
-              //       color: Colors.black87,
-              //       width: 1,
-              //     ),
-              //     SizedBox(width: 10),
-              //     Column(
-              //       crossAxisAlignment: CrossAxisAlignment.start,
-              //       children: [
-              //         Text('Ministry', style: body(fontSize: 15)),
-              //         Text('of Higher Education', style: body(fontSize: 15)),
-              //         Text('and Scientific Research', style: body(fontSize: 15)),
-              //       ],
-              //     ),
-              //   ],
-              // ),
-              _buildAnimatedTitle("${widget.bannerTitle} ", kPrimaryColor, showMedia),
-              _buildAnimatedSubtitleTitle(widget.bannerSubtitle, showTitle1),
-              const SizedBox(height: 10),
-              _buildAnimatedDescription(
-                widget.bannerSubtitle2,
-                showDescription,
+    return Container(
+      height: height,
+      width: double.infinity,
+      padding: EdgeInsets.all(10),
+      // Clean light background color
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F7FA),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Stack(
+        children: [
+          // 1. IMAGE LAYER
+          // Placed at the bottom of the stack (visually behind text if they overlap)
+          Positioned.fill(
+            child: _buildImage(isDesktop),
+          ),
+
+          // 2. TEXT CONTENT LAYER
+          // Removed Gradient Container as requested
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: isDesktop ? 100.0 : 20.0,
+                vertical: 40,
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: isDesktop ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+                children: [
+                  FadeTransition(
+                    opacity: _fadeAnimation,
+                    child: SlideTransition(
+                      position: _slideAnimation,
+                      child: _buildTextContent(isDesktop),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildImage(bool isDesktop) {
+    if (widget.bannerImageUrl.isEmpty) {
+      return Opacity(
+        opacity: 0.5, // Reduced opacity for placeholder so text pops
+        child: Image.asset(
+          'assets/images/main.png',
+          fit: BoxFit.cover,
+        ),
+      );
+    }
+
+    return Align(
+      // Desktop: Align Right. Mobile: Align Top Center (or Center)
+      alignment: isDesktop ? Alignment.centerRight : Alignment.topCenter,
+      child: Image.network(
+        widget.bannerImageUrl,
+        fit: BoxFit.fitHeight,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return Center(
+            child: CircularProgressIndicator(
+              value: loadingProgress.expectedTotalBytes != null ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes! : null,
+            ),
+          );
+        },
+        errorBuilder: (context, error, stackTrace) {
+          return const SizedBox.shrink(); // Hide if error, showing background color
+        },
+      ),
+    );
+  }
+
+  Widget _buildTextContent(bool isDesktop) {
+    // UPDATED: Used dark colors consistently since background is light (0xFFF5F7FA)
+    const textColor = kPrimaryColor;
+    const subTextColor = Colors.orange;
+    final descColor = kTextColor.withOpacity(0.8);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: isDesktop ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+      children: [
+        // Badge / Tag line
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(30),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
-        ),
-        if (ResponsiveBuilder.isDesktop(context)) Expanded(flex: 2, child: _buildAnimatedImage()),
-      ],
-    );
-  }
-
-  Widget _buildAnimatedTitle(String text, Color color, ValueNotifier<bool> isVisible) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: isVisible,
-      builder: (_, visible, __) => AnimatedOpacity(
-        opacity: visible ? 1 : 0,
-        duration: const Duration(milliseconds: 600),
-        child: AnimatedSlide(
-          offset: visible ? Offset.zero : const Offset(0, 0.5),
-          duration: const Duration(milliseconds: 600),
           child: Text(
-            text,
-            textAlign: !ResponsiveBuilder.isDesktop(context) ? TextAlign.center : TextAlign.left,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontSize: ResponsiveBuilder.isDesktop(context) ? 64 : 42,
-              color: color,
-              height: 1,
-              fontWeight: FontWeight.w700,
+            widget.bannerSubtitle,
+            style: TextStyle(
+              color: subTextColor,
+              fontWeight: FontWeight.bold,
+              fontSize: isDesktop ? 14 : 12,
+              letterSpacing: 1.0,
             ),
           ),
         ),
-      ),
-    );
-  }
+        const SizedBox(height: 24),
 
-  Widget _buildAnimatedSubtitleTitle(String text, ValueNotifier<bool> isVisible) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: isVisible,
-      builder: (_, visible, __) => AnimatedOpacity(
-        opacity: visible ? 1 : 0,
-        duration: const Duration(milliseconds: 700),
-        child: AnimatedSlide(
-          offset: visible ? Offset.zero : const Offset(0, 0.5),
-          duration: const Duration(milliseconds: 700),
-          child: Text(
-            text,
-            textAlign: !ResponsiveBuilder.isDesktop(context) ? TextAlign.center : TextAlign.left,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: ResponsiveBuilder.isDesktop(context) ? 42 : 22, height: 1, fontWeight: FontWeight.w600, color: Colors.orange),
+        // Main Title
+        Text(
+          widget.bannerTitle,
+          textAlign: isDesktop ? TextAlign.left : TextAlign.center,
+          style: TextStyle(
+            fontSize: isDesktop ? 54 : 42,
+            fontWeight: FontWeight.w900, // Extra bold for impact
+            color: textColor,
+            height: 1.1,
+            letterSpacing: -1.0,
           ),
         ),
-      ),
-    );
-  }
+        const SizedBox(height: 20),
 
-  Widget _buildAnimatedDescription(String text, ValueNotifier<bool> isVisible) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: isVisible,
-      builder: (_, visible, __) => AnimatedOpacity(
-        opacity: visible ? 1 : 0,
-        duration: const Duration(milliseconds: 800),
-        child: AnimatedSlide(
-          offset: visible ? Offset.zero : const Offset(0, 0.5),
-          duration: const Duration(milliseconds: 800),
+        // Description / Subtitle 2
+        SizedBox(
+          width: isDesktop ? 550 : double.infinity,
           child: Text(
-            text,
-            textAlign: !ResponsiveBuilder.isDesktop(context) ? TextAlign.center : TextAlign.start,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 13, color: kTextColor),
+            widget.bannerSubtitle2,
+            textAlign: isDesktop ? TextAlign.left : TextAlign.center,
+            style: TextStyle(
+              fontSize: isDesktop ? 18 : 16,
+              color: descColor,
+              height: 1.6,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
-      ),
-    );
-  }
 
-  Widget _buildAnimatedImage() {
-    return ValueListenableBuilder<bool>(
-      valueListenable: showImage,
-      builder: (_, isVisible, __) => AnimatedOpacity(
-        opacity: isVisible ? 1 : 0,
-        duration: const Duration(milliseconds: 1000),
-        child: SlideTransition(
-          position: _imageSlide,
-          child: widget.bannerImageUrl.isNotEmpty ? ImageWidget(imageUrl: widget.bannerImageUrl) : Image.asset('assets/images/main.png'),
+        const SizedBox(height: 40),
+
+        // Action Buttons
+        Wrap(
+          spacing: 16,
+          runSpacing: 16,
+          alignment: WrapAlignment.center,
+          children: [
+            ElevatedButton(
+              onPressed: () => context.go(AppUrl.dashboard),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: kPrimaryColor,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 22),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                elevation: 4,
+                shadowColor: kPrimaryColor.withOpacity(0.4),
+              ),
+              child: const Text("Get Started", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            ),
+            OutlinedButton(
+              onPressed: () => context.go(AppUrl.dashboard),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: kPrimaryColor,
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Colors.transparent),
+                padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 22),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                elevation: 2,
+                shadowColor: Colors.black.withOpacity(0.05),
+              ),
+              child: const Text("Learn More", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            ),
+          ],
         ),
-      ),
+      ],
     );
   }
 }

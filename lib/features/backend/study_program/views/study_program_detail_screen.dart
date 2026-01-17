@@ -707,7 +707,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
                           Icon(EvaIcons.clockOutline, size: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                           const SizedBox(width: 4),
                           Text(
-                            AppHelper.translate(Activity.activityTypeString(node.data.type) ?? 'Activity').toTitleCase(),
+                            '${node.data.code}',
                             style: TextStyle(
                               fontSize: 11,
                               color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),

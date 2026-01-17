@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:carousel_slider/carousel_slider.dart';
+import 'package:go_router/go_router.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/frontend/constants.dart';
-import 'package:skulhub/features/frontend/text_style.dart';
 import 'package:skulhub/models/fronted/feature_block_model.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -18,398 +18,394 @@ class FeatureComponent extends StatefulWidget {
 }
 
 class _FeatureComponentState extends State<FeatureComponent> with TickerProviderStateMixin {
-  final ValueNotifier<bool> showTitle1 = ValueNotifier(false);
-  final ValueNotifier<bool> showDescription = ValueNotifier(false);
-  final ValueNotifier<bool> showImage = ValueNotifier(false);
-
-  late AnimationController _imageSlideController;
-  late Animation<Offset> _imageSlide;
+  late AnimationController _fadeController;
+  late Animation<double> _fadeAnimation;
+  late AnimationController _slideController;
+  late Animation<Offset> _slideAnimation;
 
   @override
   void initState() {
     super.initState();
 
-    if (widget.isVisible) _startAnimations();
-
-    _imageSlideController = AnimationController(
+    _fadeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+    _slideController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 800),
     );
 
-    _imageSlide =
-        Tween<Offset>(
-          begin: const Offset(0, 0.5),
-          end: Offset.zero,
-        ).animate(
-          CurvedAnimation(
-            parent: _imageSlideController,
-            curve: Curves.easeOut,
-          ),
-        );
+    _fadeAnimation = CurvedAnimation(parent: _fadeController, curve: Curves.easeIn);
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.1),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _slideController, curve: Curves.easeOutCubic));
+
+    if (widget.isVisible) {
+      _startAnimations();
+    }
   }
 
-  void _startAnimations() async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    showTitle1.value = true;
+  @override
+  void didUpdateWidget(covariant FeatureComponent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isVisible && !oldWidget.isVisible) {
+      _startAnimations();
+    }
+  }
 
-    await Future.delayed(const Duration(milliseconds: 300));
-    showDescription.value = true;
-
-    await Future.delayed(const Duration(milliseconds: 300));
-    showImage.value = true;
-
-    _imageSlideController.forward();
+  void _startAnimations() {
+    _fadeController.forward();
+    _slideController.forward();
   }
 
   @override
   void dispose() {
-    _imageSlideController.dispose();
-    showTitle1.dispose();
-    showDescription.dispose();
-    showImage.dispose();
+    _fadeController.dispose();
+    _slideController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    Size size = MediaQuery.of(context).size;
+    if (widget.featureBlocks.isEmpty) return const SizedBox.shrink();
 
-    return Column(
-      children: widget.featureBlocks.asMap().entries.map<Widget>((sectionEntry) {
-        int sectionIndex = sectionEntry.key;
-        FeatureBlockModel section = sectionEntry.value;
-
-        return Column(
-          children: [
-            // Section title, subtitle, and description (for all section types)
-            if (section.sectionTitle != null && section.sectionTitle!.isNotEmpty)
-              _buildAnimatedTitle(
-                section.sectionTitle!,
-                showTitle1,
-                kPrimaryColor,
-                TextAlign.center,
-              ),
-            if (section.sectionSubtitle != null && section.sectionSubtitle!.isNotEmpty)
-              _buildAnimatedSubtitle(
-                section.sectionSubtitle!,
-                showDescription,
-                kSecondaryColor,
-                TextAlign.center,
-              ),
-            if (section.sectionDescription != null && section.sectionDescription!.isNotEmpty) SizedBox(height: 12),
-            if (section.sectionDescription != null && section.sectionDescription!.isNotEmpty)
-              _buildAnimatedDescription(
-                section.sectionDescription!,
-                showDescription,
-                kTextColor,
-                TextAlign.center,
-              ),
-            const SizedBox(height: 40),
-            // Conditional rendering based on section type
-            section.sectionType == 'carousel_card' ? _buildHorizontalCardSection(section, size) : _buildFlyerSection(section, size),
-            const SizedBox(height: 40), // Space between sections
-          ],
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildFlyerSection(FeatureBlockModel section, Size size) {
-    return Column(
-      spacing: 60,
-      children:
-          section.blocks?.asMap().entries.map<Widget>((blockEntry) {
-            int blockIndex = blockEntry.key;
-            BlockItem block = blockEntry.value;
-            if (ResponsiveBuilder.isDesktop(context)) {
-              return Row(
-                children: [
-                  if (blockIndex.isOdd) ...[
-                    Expanded(
-                      child: blockImage(block: block, size: size, isOdd: blockIndex.isOdd),
-                    ),
-                    SizedBox(width: 40),
-                  ],
-
-                  Expanded(
-                    child: blockDescription(block: block, isOdd: blockIndex.isOdd),
-                  ),
-                  if (blockIndex.isEven) ...[
-                    SizedBox(width: 40),
-                    Expanded(
-                      child: blockImage(block: block, size: size, isOdd: blockIndex.isOdd),
-                    ),
-                  ],
-                ],
-              );
-            }
-
-            return Column(
-              spacing: 20,
-              children: [
-                blockDescription(block: block, isOdd: blockIndex.isOdd),
-                blockImage(block: block, size: size, isOdd: blockIndex.isOdd),
-              ],
-            );
-          }).toList() ??
-          [],
-    );
-  }
-
-  Widget _buildHorizontalCardSection(FeatureBlockModel section, Size size) {
-    final blocks = section.blocks ?? [];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Total available width for the carousel
-        final double containerWidth = constraints.maxWidth;
-
-        // 👇 Define your card width and desired gap
-        const double cardWidth = 220;
-        const double gap = kSpacing * 2;
-
-        // Calculate how many cards roughly fit into the container
-        final double totalItemWidth = cardWidth + gap;
-
-        // Compute viewport fraction dynamically (card size relative to container)
-        final double viewportFraction = totalItemWidth / containerWidth;
-
-        return CarouselSlider.builder(
-          itemCount: blocks.length,
-          itemBuilder: (context, index, realIdx) {
-            final block = blocks[index];
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: gap / 2, vertical: 10),
-              child: SizedBox(
-                width: cardWidth,
-                child: _buildCard(block, size),
-              ),
-            );
-          },
-          options: CarouselOptions(
-            height: 280,
-            viewportFraction: viewportFraction.clamp(0.1, 1.0), // prevent overflow
-            enableInfiniteScroll: true,
-            padEnds: false,
-            autoPlay: true,
-            enlargeCenterPage: false,
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildCard(BlockItem block, Size size) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: showImage,
-      builder: (_, isVisible, __) => AnimatedOpacity(
-        opacity: isVisible ? 1 : 0,
-        duration: const Duration(milliseconds: 1000),
-        child: SlideTransition(
-          position: _imageSlide,
-          child: Container(
-            padding: EdgeInsets.all(kSpacing),
-            width: 220, // Fixed width for cards
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(kBorderRadius),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 8,
-                  offset: Offset(0, 2),
-                ),
-              ],
-              border: block.imageStrokeWidth != null && block.imageStrokeWidth! > 0 && block.imageStrokeColor != null && block.imageStrokeColor!.isNotEmpty
-                  ? Border.all(
-                      width: block.imageStrokeWidth!,
-                      color: Color(int.parse(block.imageStrokeColor!.replaceFirst('#', '0xFF'))),
-                    )
-                  : null,
-            ),
-            child: Column(
-              children: [
-                SizedBox(height: kSpacing * 1.2),
-                // Image at the top
-                ImageWidget(
-                  imageUrl: block.image,
-                  height: 100,
-                  width: 100,
-                  borderRadius: 80,
-                ),
-                SizedBox(height: kSpacing * 1.5),
-                _buildAnimatedTitle(
-                  block.title ?? '',
-                  showTitle1,
-                  kPrimaryColor,
-                  TextAlign.center,
-                  fontSize: 16,
-                ),
-                SizedBox(height: kSpacing * 0.5),
-                _buildAnimatedDescription(
-                  block.description ?? '',
-                  showDescription,
-                  kTextColor,
-                  TextAlign.center,
-                  fontSize: 13,
-                  maxLines: 4,
-                ),
-              ],
-            ),
-          ),
+    return FadeTransition(
+      opacity: _fadeAnimation,
+      child: SlideTransition(
+        position: _slideAnimation,
+        child: Column(
+          children: widget.featureBlocks.map((featureBlock) {
+            return _buildFeatureSection(context, featureBlock);
+          }).toList(),
         ),
       ),
     );
   }
 
-  Widget blockImage({required BlockItem block, required Size size, required bool isOdd}) => _buildAnimatedImage(
-    ResponsiveBuilder.isDesktop(context) ? size.height * 0.4 : size.width,
-    block.image,
-    block.imageShape,
-    block.imageStrokeWidth,
-    block.imageStrokeColor,
-    isOdd ? Alignment.topRight : Alignment.topLeft,
-  );
+  Widget _buildFeatureSection(BuildContext context, FeatureBlockModel featureBlock) {
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final blocks = featureBlock.blocks;
 
-  Widget blockDescription({required BlockItem block, required bool isOdd}) {
+    if (blocks == null || blocks.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        vertical: isDesktop ? 60 : 40,
+      ),
+      child: Column(
+        children: [
+          // --- 1. SECTION HEADER (Fixed Properties) ---
+          _buildSectionHeader(context, featureBlock),
+
+          const SizedBox(height: 60),
+
+          // --- 2. BLOCKS CONTENT ---
+          if (blocks.length > 2 && isDesktop)
+            _buildGridLayout(context, blocks)
+          else
+            Column(
+              spacing: 20,
+              children: blocks.asMap().entries.map((entry) {
+                final index = entry.key;
+                final block = entry.value;
+                return _buildZigZagItem(context, block, index % 2 == 0);
+              }).toList(),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Fixed: Uses correct property names (sectionTitle, sectionSubtitle, etc.)
+  Widget _buildSectionHeader(BuildContext context, FeatureBlockModel featureBlock) {
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+
+    // Check if we have data to show
+    if ((featureBlock.sectionTitle == null || featureBlock.sectionTitle!.isEmpty) && (featureBlock.sectionSubtitle == null || featureBlock.sectionSubtitle!.isEmpty) && (featureBlock.sectionDescription == null || featureBlock.sectionDescription!.isEmpty)) {
+      return const SizedBox.shrink();
+    }
+
     return Column(
-      crossAxisAlignment: ResponsiveBuilder.isDesktop(context) ? (isOdd ? CrossAxisAlignment.start : CrossAxisAlignment.end) : CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        _buildAnimatedTitle(
-          block.title ?? '',
-          showTitle1,
-          kPrimaryColor,
-          ResponsiveBuilder.isDesktop(context) ? (isOdd ? TextAlign.start : TextAlign.end) : TextAlign.center,
-        ),
-        const SizedBox(height: 10),
-        _buildAnimatedDescription(
-          block.description ?? '',
-          showDescription,
-          kTextColor,
-          ResponsiveBuilder.isDesktop(context) ? (isOdd ? TextAlign.start : TextAlign.end) : TextAlign.center,
+        // Subtitle (Tagline)
+        if (featureBlock.sectionSubtitle != null && featureBlock.sectionSubtitle!.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            margin: const EdgeInsets.only(bottom: 16),
+            decoration: BoxDecoration(
+              color: kPrimaryColor.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(30),
+            ),
+            child: Text(
+              featureBlock.sectionSubtitle!.toUpperCase(),
+              style: TextStyle(
+                color: kPrimaryColor,
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+                letterSpacing: 1.5,
+              ),
+            ),
+          ),
+
+        // Main Title
+        if (featureBlock.sectionTitle != null && featureBlock.sectionTitle!.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Text(
+              featureBlock.sectionTitle!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: isDesktop ? 42 : 32,
+                fontWeight: FontWeight.w800,
+                color: kTextColor,
+                height: 1.2,
+              ),
+            ),
+          ),
+
+        // Description
+        if (featureBlock.sectionDescription != null && featureBlock.sectionDescription!.isNotEmpty)
+          Container(
+            constraints: BoxConstraints(maxWidth: isDesktop ? 700 : double.infinity),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text(
+              featureBlock.sectionDescription!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 16,
+                color: Colors.grey.shade600,
+                height: 1.6,
+              ),
+            ),
+          ),
+
+        const SizedBox(height: 20),
+        Container(
+          width: 60,
+          height: 4,
+          decoration: BoxDecoration(
+            color: kSecondaryColor,
+            borderRadius: BorderRadius.circular(2),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildAnimatedTitle(String text, ValueNotifier<bool> isVisible, Color color, TextAlign textAlign, {double fontSize = 0}) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: isVisible,
-      builder: (_, visible, __) {
-        return AnimatedOpacity(
-          opacity: visible ? 1 : 0,
-          duration: const Duration(milliseconds: 700),
-          child: AnimatedSlide(
-            offset: visible ? Offset.zero : const Offset(0, 0.5),
-            duration: const Duration(milliseconds: 700),
-            child: Text(
-              text,
-              style: bodyBold(
-                fontSize: fontSize > 0 ? fontSize : (ResponsiveBuilder.isDesktop(context) ? 32 : 24),
-                color: color,
-                height: 0.8,
+  Widget _buildZigZagItem(BuildContext context, BlockItem block, bool isImageLeft) {
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+
+    if (!isDesktop) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 60),
+        child: Column(
+          children: [
+            _buildImageContainer(context, block),
+            const SizedBox(height: 30),
+            _buildTextContent(context, block, TextAlign.center),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 40),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            flex: 1,
+            child: isImageLeft
+                ? _buildImageContainer(context, block)
+                : Padding(
+                    padding: const EdgeInsets.only(right: 60),
+                    child: _buildTextContent(context, block, TextAlign.start),
+                  ),
+          ),
+
+          const SizedBox(width: 60),
+
+          Expanded(
+            flex: 1,
+            child: isImageLeft
+                ? Padding(
+                    padding: const EdgeInsets.only(left: 20),
+                    child: _buildTextContent(context, block, TextAlign.start),
+                  )
+                : _buildImageContainer(context, block),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGridLayout(BuildContext context, List<BlockItem> blocks) {
+    return Wrap(
+      spacing: 30,
+      runSpacing: 30,
+      alignment: WrapAlignment.center,
+      children: blocks.map((block) {
+        return Container(
+          width: 350,
+          padding: const EdgeInsets.all(30),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
               ),
-              textAlign: textAlign,
-            ),
+            ],
+            border: Border.all(color: Colors.grey.shade100),
+          ),
+          child: Column(
+            children: [
+              if (block.image != null && block.image!.isNotEmpty)
+                Container(
+                  height: 80,
+                  width: 80,
+                  decoration: BoxDecoration(
+                    color: kPrimaryColor.withOpacity(0.05),
+                    shape: BoxShape.circle,
+                  ),
+                  child: ClipOval(
+                    child: ImageWidget(
+                      imageUrl: block.image!,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 24),
+              Text(
+                block.title ?? '',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: kTextColor,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                block.description ?? '',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.6,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            ],
           ),
         );
-      },
+      }).toList(),
     );
   }
 
-  Widget _buildAnimatedSubtitle(String text, ValueNotifier<bool> isVisible, Color color, TextAlign textAlign) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: isVisible,
-      builder: (_, visible, __) => AnimatedOpacity(
-        opacity: visible ? 1 : 0,
-        duration: const Duration(milliseconds: 800),
-        child: AnimatedSlide(
-          offset: visible ? Offset.zero : const Offset(0, 0.5),
-          duration: const Duration(milliseconds: 800),
+  Widget _buildImageContainer(BuildContext context, BlockItem block) {
+    if (block.image == null || block.image!.isEmpty) {
+      return Container(
+        height: 300,
+        decoration: BoxDecoration(
+          color: Colors.grey.shade100,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: const Center(child: Icon(Icons.image, size: 50, color: Colors.grey)),
+      );
+    }
+
+    return Container(
+      constraints: const BoxConstraints(maxHeight: 400),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: ImageWidget(
+          imageUrl: block.image!,
+
+          width: double.infinity,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTextContent(BuildContext context, BlockItem block, TextAlign align) {
+    final bool isCenter = align == TextAlign.center;
+
+    return Column(
+      crossAxisAlignment: isCenter ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: kPrimaryColor.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(4),
+          ),
           child: Text(
-            text,
-            textAlign: textAlign,
-            style: bodyBold(
-              fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
-              color: color,
+            "FEATURE",
+            style: TextStyle(
+              color: kPrimaryColor,
+              fontWeight: FontWeight.bold,
+              fontSize: 11,
+              letterSpacing: 1.2,
             ),
           ),
         ),
-      ),
-    );
-  }
+        const SizedBox(height: 16),
 
-  Widget _buildAnimatedDescription(String text, ValueNotifier<bool> isVisible, Color color, TextAlign textAlign, {double fontSize = 0, int maxLines = 0}) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: isVisible,
-      builder: (_, visible, __) => AnimatedOpacity(
-        opacity: visible ? 1 : 0,
-        duration: const Duration(milliseconds: 800),
-        child: AnimatedSlide(
-          offset: visible ? Offset.zero : const Offset(0, 0.5),
-          duration: const Duration(milliseconds: 800),
-          child: Text(
-            text,
-            textAlign: textAlign,
-            maxLines: maxLines > 0 ? maxLines : null,
-            overflow: maxLines > 0 ? TextOverflow.ellipsis : null,
-            style: bodyLight(
-              fontSize: fontSize > 0 ? fontSize : (ResponsiveBuilder.isDesktop(context) ? 16 : 14),
-              color: color,
-            ),
+        Text(
+          block.title ?? 'Feature Title',
+          textAlign: align,
+          style: TextStyle(
+            fontSize: ResponsiveBuilder.isDesktop(context) ? 36 : 28,
+            fontWeight: FontWeight.w800,
+            color: kTextColor,
+            height: 1.2,
           ),
         ),
-      ),
-    );
-  }
 
-  Widget _buildAnimatedImage(
-    double size,
-    String? imageUrl,
-    String? imageShape,
-    double? imageStrokeWidth,
-    String? imageStrokeColor,
-    AlignmentGeometry? alignment,
-  ) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: showImage,
-      builder: (_, isVisible, __) => AnimatedOpacity(
-        opacity: isVisible ? 1 : 0,
-        duration: const Duration(milliseconds: 1000),
-        child: SlideTransition(
-          position: _imageSlide,
-          child: Align(
-            alignment: alignment ?? Alignment.topRight,
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(
-                  imageShape == BlockItem.imageShapeString(ImageShape.circular)
-                      ? size
-                      : imageShape == BlockItem.imageShapeString(ImageShape.rounded)
-                      ? kBorderRadius
-                      : 0,
-                ),
-                border: imageStrokeWidth != null && imageStrokeWidth > 0 && imageStrokeColor != null && imageStrokeColor.isNotEmpty
-                    ? Border.all(
-                        width: imageStrokeWidth,
-                        color: Color(int.parse(imageStrokeColor.replaceFirst('#', '0xFF'))),
-                      )
-                    : null,
-              ),
-              child: ImageWidget(
-                imageUrl: imageUrl,
-                height: ResponsiveBuilder.isDesktop(context) || imageShape == BlockItem.imageShapeString(ImageShape.circular) ? size : null,
-                width: !ResponsiveBuilder.isDesktop(context) || imageShape == BlockItem.imageShapeString(ImageShape.circular) ? size : null,
-                borderRadius: imageShape == BlockItem.imageShapeString(ImageShape.circular)
-                    ? size
-                    : imageShape == BlockItem.imageShapeString(ImageShape.rounded)
-                    ? kBorderRadius
-                    : 0,
-              ),
-            ),
+        const SizedBox(height: 16),
+
+        Container(
+          height: 4,
+          width: 60,
+          decoration: BoxDecoration(
+            color: kSecondaryColor,
+            borderRadius: BorderRadius.circular(2),
           ),
         ),
-      ),
+
+        const SizedBox(height: 24),
+
+        Text(
+          block.description ?? 'Description goes here...',
+          textAlign: align,
+          style: TextStyle(
+            fontSize: 16,
+            height: 1.6,
+            color: Colors.grey.shade600,
+          ),
+        ),
+
+        const SizedBox(height: 32),
+
+        OutlinedButton(
+          onPressed: () => context.go(AppUrl.dashboard),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: kPrimaryColor,
+            side: BorderSide(color: kPrimaryColor),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+          child: const Text("Learn More"),
+        ),
+      ],
     );
   }
 }

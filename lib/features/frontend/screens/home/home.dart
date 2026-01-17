@@ -1,11 +1,9 @@
 import 'package:animated_flip_counter/animated_flip_counter.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/features/frontend/text_style.dart';
-import 'package:skulhub/features/frontend/widget/parallax_card.dart';
 import 'package:skulhub/models/fronted/feature_block_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -32,6 +30,23 @@ class _HomeScreenState extends State<HomeScreen> {
   final totalClassrooms = RxInt(0);
   final dbRefs = Get.find<FirestoreReferences>();
   final institutionSettingController = Get.find<InstitutionSettingController>();
+
+  // Ensure we match the user's primary color exactly
+  final Color brandColor = const Color(0XFF063c6b);
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchData();
+  }
+
+  Future<void> _fetchData() async {
+    await Future.wait([
+      fetchTotalClassrooms(),
+      fetchTotalStudents(),
+      fetchTotalTeachers(),
+    ]);
+  }
 
   Future<void> fetchTotalStudents() async {
     final runningYear = institutionSettingController.schoolSetting.value?.runningYear ?? '2024-2025';
@@ -66,196 +81,234 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
-  void initState() {
-    // TODO: implement initState
-    super.initState();
-    fetchTotalClassrooms();
-    fetchTotalStudents();
-    fetchTotalTeachers();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final InstitutionSettingController schoolSettingController = Get.find<InstitutionSettingController>();
+    final isDesktop = ResponsiveBuilder.isDesktop(context);
 
     return Obx(
-      () => schoolSettingController.homePageSettings.value == null
-          ? SizedBox(
-              height: MediaQuery.of(context).size.height - 200,
-              child: const LoadingAnimationWidget(),
-            )
-          : Column(
-              children: [
-                SizedBox(height: ResponsiveBuilder.isDesktop(context) ? 70 : 40),
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                  ),
-                  child: Jumbotron(
-                    bannerTitle: schoolSettingController.homePageSettings.value?['banner_title'] ?? 'Media Sekolah',
-                    bannerSubtitle: schoolSettingController.homePageSettings.value?['banner_subtitle'] ?? 'Digitalize Your School',
-                    bannerSubtitle2: schoolSettingController.homePageSettings.value?['banner_subtitle2'] ?? 'for Modernization',
-                    bannerImageUrl: schoolSettingController.homePageSettings.value?['banner_image'] ?? '',
-                  ),
+      () {
+        if (schoolSettingController.homePageSettings.value == null) {
+          return SizedBox(
+            height: MediaQuery.of(context).size.height - 200,
+            child: const LoadingAnimationWidget(),
+          );
+        }
+
+        final settings = schoolSettingController.homePageSettings.value!;
+
+        return SingleChildScrollView(
+          child: Column(
+            children: [
+              const SizedBox(height: 20),
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isDesktop ? desktopContentPadding : kSpacing,
                 ),
-                const SizedBox(height: 60),
-                Container(
-                  color: kPrimaryColor,
-                  height: 120,
-                  child: Stack(
-                    clipBehavior: Clip.hardEdge,
-                    children: [
-                      ParallaxItem(
-                        height: 400,
-                        blurSigma: 5,
-                        imageUrl: 'assets/images/raster/bg-4.jpg',
-                        isAsset: true,
-                      ),
-                      Container(
-                        color: kPrimaryColor.withOpacity(0.8),
-                        height: 120,
-                        alignment: Alignment.center,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                          vertical: kSpacing,
+                child: Jumbotron(
+                  bannerTitle: settings['banner_title'] ?? 'Media Sekolah',
+                  bannerSubtitle: settings['banner_subtitle'] ?? 'Digitalize Your School',
+                  bannerSubtitle2: settings['banner_subtitle2'] ?? 'for Modernization',
+                  bannerImageUrl: settings['banner_image'] ?? '',
+                ),
+              ),
+
+              const SizedBox(height: 40),
+
+              // --- 2. STATISTICS SECTION (Dynamic Layout) ---
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isDesktop ? desktopContentPadding : kSpacing,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Calculate precise width to fill space without gaps
+                    // On Desktop: 3 cards with spacing. On Mobile: 1 card full width.
+
+                    final double totalWidth = constraints.maxWidth;
+                    final int columns = isDesktop ? 3 : 1;
+                    final double spacing = 24.0;
+
+                    // Logic: (Total Width - (Total Gap Space)) / Number of Cards
+                    final double cardWidth = (totalWidth - (spacing * (columns - 1))) / columns;
+
+                    return Wrap(
+                      spacing: spacing,
+                      runSpacing: spacing,
+                      children: [
+                        _buildColorfulStatCard(
+                          value: totalTeachers,
+                          labelKey: 'active_teachers',
+                          width: cardWidth,
+                          icon: Icons.supervisor_account_outlined,
+                          // HARMONY: Monochromatic Blue (Brand Color)
+                          gradientColors: [brandColor, brandColor.withOpacity(0.8)],
+                          shadowColor: brandColor.withOpacity(0.3),
                         ),
-                        child: StaggeredGrid.count(
-                          crossAxisCount: 3,
-                          mainAxisSpacing: kSpacing * 2,
-                          crossAxisSpacing: kSpacing * 2,
-                          children: [
-                            StaggeredGridTile.fit(
-                              crossAxisCellCount: 1,
-                              child: Column(
-                                children: [
-                                  Obx(
-                                    () => AnimatedFlipCounter(
-                                      duration: Duration(seconds: 3),
-                                      value: totalTeachers.value,
-                                      fractionDigits: 0, // decimal precision
-                                      prefix: "+",
-                                      textStyle: bodyBold(fontSize: ResponsiveBuilder.isDesktop(context) ? 38 : 22, color: kSecondaryColor),
-                                    ),
-                                  ),
-                                  Text(
-                                    AppHelper.translate('active_teachers').toTitleCase(),
-                                    style: body(fontSize: 14, color: kSecondaryColor),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            StaggeredGridTile.fit(
-                              crossAxisCellCount: 1,
-                              child: Column(
-                                children: [
-                                  Obx(
-                                    () => AnimatedFlipCounter(
-                                      duration: Duration(seconds: 3),
-                                      value: totalStudents.value,
-                                      fractionDigits: 0, // decimal precision
-                                      prefix: "+",
-                                      textStyle: bodyBold(fontSize: ResponsiveBuilder.isDesktop(context) ? 38 : 22, color: kSecondaryColor),
-                                    ),
-                                  ),
-                                  Text(
-                                    AppHelper.translate('enrolled_students').toTitleCase(),
-                                    style: body(fontSize: 14, color: kSecondaryColor),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            StaggeredGridTile.fit(
-                              crossAxisCellCount: 1,
-                              child: Column(
-                                children: [
-                                  Obx(
-                                    () => AnimatedFlipCounter(
-                                      duration: Duration(seconds: 3),
-                                      value: totalClassrooms.value,
-                                      fractionDigits: 0, // decimal precision
-                                      prefix: "+",
-                                      textStyle: bodyBold(fontSize: ResponsiveBuilder.isDesktop(context) ? 38 : 22, color: kSecondaryColor),
-                                    ),
-                                  ),
-                                  Text(
-                                    AppHelper.translate('active_classes').toTitleCase(),
-                                    style: body(fontSize: 14, color: kSecondaryColor),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            ),
+
+                        _buildColorfulStatCard(
+                          value: totalStudents,
+                          labelKey: 'enrolled_students',
+                          width: cardWidth,
+                          icon: Icons.school_outlined,
+                          // HARMONY: Teal/Cyan (Fresh, Professional, matches Navy well)
+                          gradientColors: [
+                            const Color(0xFF00695C), // Deep Teal
+                            const Color(0xFF26A69A), // Light Teal
                           ],
+                          shadowColor: const Color(0xFF00695C).withOpacity(0.3),
                         ),
-                      ),
-                    ],
-                  ),
+
+                        _buildColorfulStatCard(
+                          value: totalClassrooms,
+                          labelKey: 'active_classes',
+                          width: cardWidth,
+                          icon: Icons.meeting_room_outlined,
+                          // HARMONY: Amber/Gold (Complementary Accent to Navy)
+                          gradientColors: [
+                            const Color(0xFFF57F17), // Dark Amber
+                            const Color(0xFFFFB300), // Amber
+                          ],
+                          shadowColor: const Color(0xFFF57F17).withOpacity(0.3),
+                        ),
+                      ],
+                    );
+                  },
                 ),
+              ),
 
-                const SizedBox(height: 60),
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                  ),
-                  child: VisibilityDetector(
-                    key: const Key('feature_block'),
-                    onVisibilityChanged: (visibilityInfo) {
-                      if (visibilityInfo.visibleFraction > 0.2 && !_featureBlockVisible.value) {
-                        _featureBlockVisible.value = true;
-                      }
-                    },
-                    child: ValueListenableBuilder(
-                      valueListenable: _featureBlockVisible,
-                      builder: (context, visible, child) {
-                        final sections = schoolSettingController.homePageSettings.value?['sections'] as List<dynamic>?;
-                        final featureBlocks = sections != null
-                            ? sections.map((section) => FeatureBlockModel.fromMap(section as Map<String, dynamic>)).toList()
-                            : [
-                                FeatureBlockModel(
-                                  id: '1',
+              const SizedBox(height: 60),
 
-                                  blocks: [
-                                    BlockItem(id: '1', title: 'Hardware . Software . We Care', description: 'Default description 1', image: ''),
-                                    BlockItem(id: '2', title: 'Interactive', description: 'Default description 2', image: ''),
-                                    BlockItem(id: '3', title: 'AI Powered', description: 'Default description 3', image: ''),
-                                  ],
-                                ),
-                              ];
-
-                        return FeatureComponent(
-                          isVisible: visible,
-                          featureBlocks: featureBlocks,
-                          key: Key(visible.toString()),
-                        );
+              // --- 3. FEATURES SECTION ---
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isDesktop ? desktopContentPadding : kSpacing,
+                ),
+                child: Column(
+                  children: [
+                    VisibilityDetector(
+                      key: const Key('feature_block'),
+                      onVisibilityChanged: (visibilityInfo) {
+                        if (visibilityInfo.visibleFraction > 0.1 && !_featureBlockVisible.value) {
+                          _featureBlockVisible.value = true;
+                        }
                       },
+                      child: ValueListenableBuilder(
+                        valueListenable: _featureBlockVisible,
+                        builder: (context, visible, child) {
+                          final sections = settings['sections'] as List<dynamic>?;
+                          final featureBlocks = sections != null
+                              ? sections.map((section) => FeatureBlockModel.fromMap(section as Map<String, dynamic>)).toList()
+                              : [
+                                  FeatureBlockModel(
+                                    id: '1',
+                                    blocks: [
+                                      BlockItem(id: '1', title: 'Hardware . Software . We Care', description: 'Comprehensive solutions for modern education.', image: ''),
+                                      BlockItem(id: '2', title: 'Interactive Learning', description: 'Engage students with digital tools.', image: ''),
+                                      BlockItem(id: '3', title: 'AI Powered', description: 'Smart analytics for better growth.', image: ''),
+                                    ],
+                                  ),
+                                ];
+
+                          return FeatureComponent(
+                            isVisible: visible,
+                            featureBlocks: featureBlocks,
+                            key: Key(visible.toString()),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 100),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildColorfulStatCard({
+    required RxInt value,
+    required String labelKey,
+    required double width,
+    required IconData icon,
+    required List<Color> gradientColors,
+    required Color shadowColor,
+  }) {
+    return Container(
+      width: width, // Dynamically calculated width
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: gradientColors,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: shadowColor,
+            blurRadius: 12,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.start,
+        children: [
+          // Icon Box
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              icon,
+              color: Colors.white,
+              size: 28,
+            ),
+          ),
+          const SizedBox(width: 16),
+
+          // Text Content
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Obx(
+                  () => AnimatedFlipCounter(
+                    duration: const Duration(seconds: 2),
+                    value: value.value,
+                    fractionDigits: 0,
+                    prefix: "+",
+                    textStyle: const TextStyle(
+                      fontSize: 28, // Compact but legible
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      height: 1.0,
                     ),
                   ),
                 ),
-                // const SizedBox(height: 40),
-                // VisibilityDetector(
-                //   key: const Key('partners'),
-                //   onVisibilityChanged: (visibilityInfo) {
-                //     if (visibilityInfo.visibleFraction > 0.2 && !_partnersVisible.value) {
-                //       _partnersVisible.value = true;
-                //     }
-                //   },
-                //   child: Padding(
-                //     padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? 15 : 0),
-                //     child: ConstrainedBox(
-                //       constraints: BoxConstraints(maxWidth: maxContentSize),
-                //       child: ValueListenableBuilder(
-                //         valueListenable: _partnersVisible,
-                //         builder: (context, visible, child) {
-                //           return visible ? const Partners() : Container(height: 300);
-                //         },
-                //       ),
-                //     ),
-                //   ),
-                // ),
+                const SizedBox(height: 4),
+                Text(
+                  AppHelper.translate(labelKey).toTitleCase(),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Colors.white70,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ),
+          ),
+        ],
+      ),
     );
   }
 }

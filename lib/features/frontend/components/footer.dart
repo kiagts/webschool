@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/features/frontend/constants.dart';
 import 'package:skulhub/models/setting/institution_setting_model.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -19,164 +23,310 @@ class Footer extends StatelessWidget {
 class DesktopFooter extends StatelessWidget {
   const DesktopFooter({super.key});
 
-  Future<void> launchLink(String url) async {
-    final Uri uri = Uri.parse(url);
-
-    if (!await launchUrl(
-      uri,
-      mode: LaunchMode.platformDefault, // ✅ works for Web & Mobile
-    )) {
-      throw 'Could not launch $url';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final InstitutionSettingController schoolSettingController = Get.find<InstitutionSettingController>();
-    return Obx(
-      () {
-        InstitutionSettingModel? setting = schoolSettingController.schoolSetting.value;
 
-        return Container(
-          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
-          width: double.infinity,
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: kPrimaryColor)),
-            color: kPrimaryColor,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 6,
-            children: [
-              Image.asset("assets/images/raster/logo.png", height: 70),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '© 2025 ${setting?.name ?? ''}',
-                      style: TextStyle(fontSize: 13, color: Colors.white),
-                      textAlign: TextAlign.center,
+    return Obx(() {
+      final InstitutionSettingModel? setting = schoolSettingController.schoolSetting.value;
+
+      return Container(
+        color: kPrimaryColor,
+        width: double.infinity,
+        padding: const EdgeInsets.only(
+          top: 60,
+          bottom: 20,
+        ),
+        child: Column(
+          children: [
+            // --- Top Section: 4 Columns ---
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: desktopContentPadding),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 1. BRAND IDENTITY (Logo & Desc)
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (setting?.logo != null && setting!.logo!.isNotEmpty)
+                          ImageWidget(
+                            imageUrl: setting.logo!,
+                            height: 50,
+                          )
+                        else
+                          const Text(
+                            "SkulHub",
+                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
+                          ),
+                        const SizedBox(height: 16),
+                        Text(
+                          setting?.name ?? 'School Name',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Empowering education through digital sovereignty. Building the smart schools of tomorrow.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.white70,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
                     ),
-                    const Text(
-                      'All Rights Media Sekolah Platform',
-                      style: TextStyle(fontSize: 12, color: Colors.white),
-                      textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(width: 60),
+
+                  // 2. QUICK LINKS
+                  Expanded(
+                    flex: 1,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          "Quick Links",
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                        ),
+                        const SizedBox(height: 20),
+                        _FooterLink(title: "Home", onTap: () => context.go(AppUrl.home)),
+                        _FooterLink(title: "Features", onTap: () => context.go(AppUrl.feature)),
+                        _FooterLink(title: "About Us", onTap: () => context.go(AppUrl.about)),
+                        _FooterLink(title: "Contact", onTap: () => context.go(AppUrl.contact)),
+                      ],
                     ),
-                    const Text(
-                      'Smart School · Digital Sovereignty',
-                      style: TextStyle(fontSize: 12, color: Colors.white),
-                      textAlign: TextAlign.center,
+                  ),
+
+                  // 3. CONTACT INFO
+                  Expanded(
+                    flex: 1,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          "Contact Us",
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                        ),
+                        const SizedBox(height: 20),
+                        if (setting?.phone != null) _ContactRow(icon: Remix.phone_fill, text: setting!.phone!),
+                        const SizedBox(height: 12),
+                        if (setting?.email != null) _ContactRow(icon: Remix.mail_fill, text: setting!.email!),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+
+                  // 4. SOCIAL MEDIA
+                  Expanded(
+                    flex: 1,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          "Follow Us",
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                        ),
+                        const SizedBox(height: 20),
+                        Wrap(
+                          spacing: 12,
+                          children: [
+                            if ((setting?.facebookUrl ?? '') != '') _SocialIcon(url: setting!.facebookUrl!, icon: Remix.facebook_fill),
+                            if ((setting?.instagramUrl ?? '') != '') _SocialIcon(url: setting!.instagramUrl!, icon: Remix.instagram_fill),
+                            if ((setting?.whatsappUrl ?? '') != '') _SocialIcon(url: setting!.whatsappUrl!, icon: Remix.whatsapp_fill),
+                            if ((setting?.youtubeUrl ?? '') != '') _SocialIcon(url: setting!.youtubeUrl!, icon: Remix.youtube_fill),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
+            ),
 
-              /// ✅ Changed to IconButton
-              if ((setting?.facebookUrl ?? '') != '')
-                IconButton(
-                  onPressed: () => launchLink(setting!.facebookUrl!),
-                  icon: const Icon(Remix.facebook_fill, color: Colors.white, size: 24),
-                ),
-              if ((setting?.instagramUrl ?? '') != '')
-                IconButton(
-                  onPressed: () => launchLink(setting!.instagramUrl!),
-                  icon: const Icon(Remix.instagram_fill, color: Colors.white, size: 24),
-                ),
-              if ((setting?.whatsappUrl ?? '') != '')
-                IconButton(
-                  onPressed: () => launchLink(setting!.whatsappUrl!),
-                  icon: const Icon(Remix.whatsapp_fill, color: Colors.white, size: 24),
-                ),
-              if ((setting?.youtubeUrl ?? '') != '')
-                IconButton(
-                  onPressed: () => launchLink(setting!.youtubeUrl!),
-                  icon: const Icon(Remix.youtube_fill, color: Colors.white, size: 24),
-                ),
-            ],
-          ),
-        );
-      },
-    );
+            const SizedBox(height: 50),
+
+            // --- Divider ---
+            const Divider(color: Colors.white12, thickness: 1),
+            const SizedBox(height: 20),
+
+            // --- Bottom Section: Copyright ---
+            Text(
+              '© ${DateTime.now().year} ${setting?.name ?? 'SkulHub'}. All Rights Reserved.',
+              style: const TextStyle(fontSize: 13, color: Colors.white54),
+            ),
+          ],
+        ),
+      );
+    });
   }
 }
 
 class MobileFooter extends StatelessWidget {
   const MobileFooter({super.key});
 
-  Future<void> launchLink(String url) async {
-    final Uri uri = Uri.parse(url);
+  @override
+  Widget build(BuildContext context) {
+    final InstitutionSettingController schoolSettingController = Get.find<InstitutionSettingController>();
 
-    if (!await launchUrl(
-      uri,
-      mode: LaunchMode.platformDefault, // ✅ works for Web & Mobile
-    )) {
-      throw 'Could not launch $url';
+    return Obx(() {
+      final InstitutionSettingModel? setting = schoolSettingController.schoolSetting.value;
+
+      return Container(
+        color: kPrimaryColor,
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, // Left aligned for modern look
+          children: [
+            // Brand
+            if (setting?.logo != null && setting!.logo!.isNotEmpty)
+              ImageWidget(imageUrl: setting.logo!, height: 40)
+            else
+              const Text(
+                "SkulHub",
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
+              ),
+
+            const SizedBox(height: 12),
+            Text(
+              setting?.name ?? 'School Name',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Smart School · Digital Sovereignty',
+              style: TextStyle(fontSize: 14, color: Colors.white70),
+            ),
+
+            const SizedBox(height: 32),
+            const Divider(color: Colors.white12),
+            const SizedBox(height: 32),
+
+            // Contact
+            const Text(
+              "Contact",
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+            ),
+            const SizedBox(height: 16),
+            if (setting?.phone != null) _ContactRow(icon: Remix.phone_fill, text: setting!.phone!),
+            const SizedBox(height: 12),
+            if (setting?.email != null) _ContactRow(icon: Remix.mail_fill, text: setting!.email!),
+
+            const SizedBox(height: 32),
+
+            // Socials
+            const Text(
+              "Follow Us",
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 16,
+              children: [
+                if ((setting?.facebookUrl ?? '') != '') _SocialIcon(url: setting!.facebookUrl!, icon: Remix.facebook_fill),
+                if ((setting?.instagramUrl ?? '') != '') _SocialIcon(url: setting!.instagramUrl!, icon: Remix.instagram_fill),
+                if ((setting?.whatsappUrl ?? '') != '') _SocialIcon(url: setting!.whatsappUrl!, icon: Remix.whatsapp_fill),
+                if ((setting?.youtubeUrl ?? '') != '') _SocialIcon(url: setting!.youtubeUrl!, icon: Remix.youtube_fill),
+              ],
+            ),
+
+            const SizedBox(height: 40),
+            Center(
+              child: Text(
+                '© ${DateTime.now().year} ${setting?.name}. All Rights Reserved.',
+                style: const TextStyle(fontSize: 12, color: Colors.white38),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+// --- Helper Widgets for Clean Code ---
+
+class _FooterLink extends StatelessWidget {
+  final String title;
+  final VoidCallback onTap;
+
+  const _FooterLink({required this.title, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        onTap: onTap,
+        overlayColor: MaterialStateProperty.all(Colors.transparent),
+        child: Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white70,
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ContactRow extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _ContactRow({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, color: Colors.white70, size: 18),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(color: Colors.white70, fontSize: 14),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SocialIcon extends StatelessWidget {
+  final String url;
+  final IconData icon;
+
+  const _SocialIcon({required this.url, required this.icon});
+
+  Future<void> _launchURL() async {
+    final Uri uri = Uri.parse(url);
+    if (!await launchUrl(uri, mode: LaunchMode.platformDefault)) {
+      debugPrint('Could not launch $url');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final InstitutionSettingController schoolSettingController = Get.find<InstitutionSettingController>();
-    return Obx(
-      () {
-        InstitutionSettingModel? setting = schoolSettingController.schoolSetting.value;
-        return Container(
-          margin: const EdgeInsets.only(top: 30),
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: kPrimaryColor)),
-            color: kPrimaryColor,
-          ),
-          child: Column(
-            children: [
-              Text(
-                '© 2025 ${setting?.name ?? ''}',
-                style: TextStyle(fontSize: 12, color: Colors.white),
-                textAlign: TextAlign.center,
-              ),
-              const Text(
-                'All Rights Media Sekolah Platform',
-                style: TextStyle(fontSize: 12, color: Colors.white),
-                textAlign: TextAlign.center,
-              ),
-              const Text(
-                'Smart School · Digital Sovereignty',
-                style: TextStyle(fontSize: 12, color: Colors.white),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  /// ✅ Synced with Desktop (filled style)
-                  if ((setting?.facebookUrl ?? '') != '')
-                    IconButton(
-                      onPressed: () => launchLink(setting!.facebookUrl!),
-                      icon: const Icon(Remix.facebook_fill, color: Colors.white, size: 24),
-                    ),
-                  if ((setting?.instagramUrl ?? '') != '')
-                    IconButton(
-                      onPressed: () => launchLink(setting!.instagramUrl!),
-                      icon: const Icon(Remix.instagram_fill, color: Colors.white, size: 24),
-                    ),
-                  if ((setting?.whatsappUrl ?? '') != '')
-                    IconButton(
-                      onPressed: () => launchLink(setting!.whatsappUrl!),
-                      icon: const Icon(Remix.whatsapp_fill, color: Colors.white, size: 24),
-                    ),
-                  if ((setting?.youtubeUrl ?? '') != '')
-                    IconButton(
-                      onPressed: () => launchLink(setting!.youtubeUrl!),
-                      icon: const Icon(Remix.youtube_fill, color: Colors.white, size: 24),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
+    return InkWell(
+      onTap: _launchURL,
+      borderRadius: BorderRadius.circular(50),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.1),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: Colors.white, size: 20),
+      ),
     );
   }
 }

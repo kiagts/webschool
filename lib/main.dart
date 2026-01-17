@@ -70,25 +70,25 @@ void main() async {
   EasyLocalization.logger.enableBuildModes = [];
 
   runApp(
-    // EasyLocalization(
-    //   supportedLocales: Language.supportedLocales(),
-    //   saveLocale: true,
-    //   path: 'assets/languages',
-    //   useFallbackTranslations: true,
-    //   fallbackLocale: const Locale('en'),
-    //   child: const MyApp(),
-    // ),
-    DevicePreview(
-      enabled: !kReleaseMode && kIsWeb,
-      builder: (context) => EasyLocalization(
-        supportedLocales: Language.supportedLocales(),
-        saveLocale: true,
-        path: 'assets/languages',
-        useFallbackTranslations: true,
-        fallbackLocale: const Locale('en'),
-        child: const MyApp(),
-      ),
+    EasyLocalization(
+      supportedLocales: Language.supportedLocales(),
+      saveLocale: true,
+      path: 'assets/languages',
+      useFallbackTranslations: true,
+      fallbackLocale: const Locale('en'),
+      child: const MyApp(),
     ),
+    // DevicePreview(
+    //   enabled: !kReleaseMode && kIsWeb,
+    //   builder: (context) => EasyLocalization(
+    //     supportedLocales: Language.supportedLocales(),
+    //     saveLocale: true,
+    //     path: 'assets/languages',
+    //     useFallbackTranslations: true,
+    //     fallbackLocale: const Locale('en'),
+    //     child: const MyApp(),
+    //   ),
+    // ),
   );
 }
 

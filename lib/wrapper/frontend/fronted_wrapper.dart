@@ -8,9 +8,7 @@ import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/frontend/components/footer.dart';
 import 'package:skulhub/features/frontend/constants.dart';
-import 'package:skulhub/features/frontend/text_style.dart';
 import 'package:skulhub/models/user/user_model.dart';
-import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/language_button.dart';
@@ -30,376 +28,286 @@ class FrontedWrapper extends StatefulWidget {
 class _FrontedWrapperState extends State<FrontedWrapper> {
   final InstitutionSettingController schoolSettingController = Get.find<InstitutionSettingController>();
   Rxn<UserModel> user = Get.find<UserController>().userData;
-  final RxBool _isLoading = false.obs; // Reactive loading state
-  String? _previousPath; // Store previous URL path
+  final RxBool _isLoading = false.obs;
+  String? _previousPath;
 
   @override
   void initState() {
     super.initState();
-    _previousPath = widget.state.uri.path; // Initialize with current path
+    _previousPath = widget.state.uri.path;
   }
 
   @override
   void didUpdateWidget(covariant FrontedWrapper oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Detect URL change
     if (widget.state.uri.path != _previousPath) {
-      _isLoading.value = true; // Show loading animation
-      Future.delayed(const Duration(milliseconds: 500), () {
+      _isLoading.value = true;
+      Future.delayed(const Duration(milliseconds: 300), () {
         if (mounted) {
-          _isLoading.value = false; // Hide loading animation
-          _previousPath = widget.state.uri.path; // Update previous path
+          _isLoading.value = false;
+          _previousPath = widget.state.uri.path;
         }
       });
     }
   }
 
   int _getSelectedIndex() {
-    switch (widget.state.uri.path) {
-      case AppUrl.home:
-        return 0;
-      case AppUrl.academyManagement:
-      case AppUrl.forum:
-      case AppUrl.news:
-      case AppUrl.noticeboard:
-      case AppUrl.faq:
-        return 1; // All "Blog & Info" sub-routes map to index 1
-      case AppUrl.feature:
-        return 2;
-      case AppUrl.about:
-        return 3;
-      case AppUrl.contact:
-        return 4;
-      default:
-        return 0;
-    }
+    final path = widget.state.uri.path;
+    if (path == AppUrl.home) return 0;
+    if ([AppUrl.forum, AppUrl.news, AppUrl.noticeboard, AppUrl.faq].contains(path)) return 1;
+    if (path == AppUrl.feature) return 2;
+    if (path == AppUrl.about) return 3;
+    if (path == AppUrl.contact) return 4;
+    return 0;
   }
 
+  @override
+  Widget build(BuildContext context) {
+    return ResponsiveBuilder(
+      mobileBuilder: _buildMobile,
+      desktopBuilder: _buildDesktop,
+    );
+  }
+
+  // --- DESKTOP LAYOUT ---
   Widget _buildDesktop(BuildContext context, BoxConstraints constraints) {
     return Scaffold(
       backgroundColor: Colors.white,
       body: Obx(
         () => CustomScrollView(
           slivers: [
-            // Header 1 (Non-floating)
+            // 1. Ultra-Compact Top Bar
             SliverAppBar(
               automaticallyImplyLeading: false,
               elevation: 0,
-              toolbarHeight: 40,
+              toolbarHeight: 32, // Reduced height
+              pinned: false,
+              backgroundColor: kPrimaryColor,
               flexibleSpace: FlexibleSpaceBar(
                 background: Container(
                   padding: EdgeInsets.symmetric(
-                    vertical: kSpacing / 2,
                     horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
                   ),
-                  decoration: const BoxDecoration(
-                    color: kPrimaryColor,
-                  ),
-                  alignment: Alignment.centerLeft,
-                  child: Obx(
-                    () {
-                      if ((schoolSettingController.schoolSetting.value?.phone ?? '') != '') {
-                        return Row(
-                          spacing: 10,
-                          children: [
-                            Icon(EvaIcons.phoneCall, color: kSecondaryColor),
-                            Expanded(
-                              child: Text(
-                                schoolSettingController.schoolSetting.value!.phone!,
-                                style: body(fontSize: 12, color: kSecondaryColor),
-                              ),
-                            ),
-                            const LanguageButton(),
-                          ],
-                        );
-                      }
-
-                      return Row(
-                        spacing: 10,
+                  alignment: Alignment.center,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      // Contact Info (Left)
+                      Row(
                         children: [
-                          Icon(EvaIcons.email, color: kSecondaryColor),
-                          Expanded(
-                            child: Text(
-                              schoolSettingController.schoolSetting.value?.email ?? '',
-                              style: body(fontSize: 12, color: kSecondaryColor),
-                            ),
+                          const Icon(EvaIcons.phoneCall, color: Colors.white70, size: 14),
+                          const SizedBox(width: 6),
+                          Text(
+                            schoolSettingController.schoolSetting.value?.phone ?? '',
+                            style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w500),
                           ),
-                          const LanguageButton(),
+                          const SizedBox(width: 20),
+                          const Icon(EvaIcons.email, color: Colors.white70, size: 14),
+                          const SizedBox(width: 6),
+                          Text(
+                            schoolSettingController.schoolSetting.value?.email ?? '',
+                            style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w500),
+                          ),
                         ],
-                      );
-                    },
+                      ),
+                      // Language (Right)
+                      Transform.scale(
+                        scale: 0.85, // Compact Language Button
+                        child: const LanguageButton(),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-            // Header 2 (Floating)
+
+            // 2. Compact Professional Navbar
             SliverAppBar(
-              floating: true,
-              snap: true,
+              pinned: true,
+              floating: false,
               automaticallyImplyLeading: false,
-              backgroundColor: Colors.white.withOpacity(0.8),
+              backgroundColor: Colors.white,
               elevation: 0,
-              toolbarHeight: 70,
+              // Subtle border bottom instead of shadow for a clean look
+              shape: Border(bottom: BorderSide(color: Colors.grey.withOpacity(0.15), width: 1)),
+              toolbarHeight: 65, // Standard Professional Height
               flexibleSpace: FlexibleSpaceBar(
-                background: Obx(
-                  () => Container(
-                    padding: EdgeInsets.symmetric(
-                      vertical: kSpacing / 5,
-                      horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                    ),
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      children: [
-                        ImageWidget(imageUrl: schoolSettingController.schoolSetting.value?.logo ?? '', height: 60),
-                        const SizedBox(width: 20),
-                        TextButton(
-                          onPressed: () => context.go(AppUrl.home),
-                          style: ButtonStyle(
-                            overlayColor: WidgetStateProperty.resolveWith<Color?>((states) => Colors.transparent),
+                background: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+                  ),
+                  alignment: Alignment.center,
+                  child: Row(
+                    children: [
+                      // Logo
+                      InkWell(
+                        onTap: () => context.go(AppUrl.home),
+                        child: ImageWidget(
+                          imageUrl: schoolSettingController.schoolSetting.value?.logo ?? '',
+                          height: 40, // Compact Logo
+                        ),
+                      ),
+
+                      const Spacer(),
+
+                      // Navigation Links (Clean Text)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildDesktopNavItem(context, 'Home', AppUrl.home, 0),
+                          _buildDesktopNavItem(context, 'Feature', AppUrl.feature, 2),
+                          _buildDesktopNavItem(context, 'About', AppUrl.about, 3),
+                          _buildDesktopNavItem(context, 'Contact', AppUrl.contact, 4),
+                        ],
+                      ),
+
+                      const SizedBox(width: 32),
+
+                      // Action Button (Standard & Professional)
+                      SizedBox(
+                        height: 38, // Compact Button Height
+                        child: ElevatedButton(
+                          onPressed: () => context.go(AppUrl.dashboard),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: kPrimaryColor,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(6), // Professional slight round
+                            ),
                           ),
                           child: Text(
-                            AppHelper.translate('home').toTitleCase(),
-                            style: TextStyle(
-                              fontWeight: _getSelectedIndex() == 0 ? FontWeight.bold : FontWeight.w600,
-                              color: _getSelectedIndex() == 0 ? Colors.black : Colors.black87,
-                              fontSize: 15,
+                            AppHelper.translate(user.value == null ? 'login' : 'dashboard').toTitleCase(),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              letterSpacing: 0.5,
                             ),
                           ),
                         ),
-                        // Blog & Info with MenuAnchor
-                        // MenuAnchor(
-                        //   menuChildren: [
-                        //     Container(
-                        //       width: 500, // Fixed width for the grid
-                        //       padding: const EdgeInsets.all(kSpacing),
-                        //       child: MouseRegion(
-                        //         onExit: (event) {
-                        //           // Optional: Add a delay before closing the menu
-                        //           Future.delayed(const Duration(milliseconds: 200), () {
-                        //             if (!context.mounted) return;
-                        //             // Check if the mouse is still outside the menu
-                        //             // This prevents immediate closing when moving to submenu
-                        //           });
-                        //         },
-                        //         child: StaggeredGrid.count(
-                        //           crossAxisCount: 2,
-                        //           crossAxisSpacing: kSpacing,
-                        //           mainAxisSpacing: kSpacing,
-                        //           children: [
-                        //             StaggeredGridTile.extent(
-                        //               mainAxisExtent: 60,
-                        //               crossAxisCellCount: 1,
-                        //               child: _buildMenuItem(
-                        //                 context: context,
-                        //                 route: AppUrl.forum,
-                        //                 icon: EvaIcons.messageSquareOutline,
-                        //                 title: AppHelper.translate('forum').toTitleCase(),
-                        //                 description: 'Join discussions and share ideas',
-                        //                 isActive: widget.state.uri.path == AppUrl.forum,
-                        //               ),
-                        //             ),
-                        //             StaggeredGridTile.extent(
-                        //               mainAxisExtent: 60,
-                        //               crossAxisCellCount: 1,
-                        //               child: _buildMenuItem(
-                        //                 context: context,
-                        //                 route: AppUrl.news,
-                        //                 icon: EvaIcons.fileTextOutline,
-                        //                 title: AppHelper.translate('news').toTitleCase(),
-                        //                 description: 'Latest updates and articles',
-                        //                 isActive: widget.state.uri.path == AppUrl.news,
-                        //               ),
-                        //             ),
-                        //             StaggeredGridTile.extent(
-                        //               mainAxisExtent: 60,
-                        //               crossAxisCellCount: 1,
-                        //               child: _buildMenuItem(
-                        //                 context: context,
-                        //                 route: AppUrl.forum,
-                        //                 icon: EvaIcons.radioOutline,
-                        //                 title: AppHelper.translate('noticeboard').toTitleCase(),
-                        //                 description: 'Official announcements and notices',
-                        //                 isActive: widget.state.uri.path == AppUrl.noticeboard,
-                        //               ),
-                        //             ),
-                        //             StaggeredGridTile.extent(
-                        //               mainAxisExtent: 60,
-                        //               crossAxisCellCount: 1,
-                        //               child: _buildMenuItem(
-                        //                 context: context,
-                        //                 route: AppUrl.faq,
-                        //                 icon: EvaIcons.questionMarkCircleOutline,
-                        //                 title: AppHelper.translate('FAQ').toTitleCase(),
-                        //                 description: 'Answers to common questions',
-                        //                 isActive: widget.state.uri.path == AppUrl.faq,
-                        //               ),
-                        //             ),
-                        //           ],
-                        //         ),
-                        //       ),
-                        //     ),
-                        //   ],
-                        //   style: MenuStyle(
-                        //     backgroundColor: WidgetStateProperty.all(Colors.white),
-                        //     elevation: WidgetStateProperty.all(8),
-                        //     shadowColor: WidgetStateProperty.all(Colors.black.withOpacity(0.1)),
-                        //     surfaceTintColor: WidgetStateProperty.all(Colors.transparent),
-                        //     shape: WidgetStateProperty.all(
-                        //       RoundedRectangleBorder(
-                        //         borderRadius: BorderRadius.circular(8),
-                        //         side: BorderSide(color: Colors.grey.shade200),
-                        //       ),
-                        //     ),
-                        //   ),
-                        //   builder: (context, controller, child) {
-                        //     return MouseRegion(
-                        //       onEnter: (_) => controller.open(),
-                        //       // Remove onExit to prevent immediate closing
-                        //       cursor: SystemMouseCursors.click,
-                        //       child: GestureDetector(
-                        //         onTap: () {
-                        //           if (controller.isOpen) {
-                        //             controller.close();
-                        //           } else {
-                        //             controller.open();
-                        //           }
-                        //         },
-                        //         child: Container(
-                        //           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        //           child: Row(
-                        //             mainAxisSize: MainAxisSize.min,
-                        //             children: [
-                        //               Text(
-                        //                 AppHelper.translate('blog_&_info').toTitleCase(),
-                        //                 style: TextStyle(
-                        //                   fontWeight: _getSelectedIndex() == 1 ? FontWeight.bold : FontWeight.w600,
-                        //                   color: _getSelectedIndex() == 1 ? Colors.black : Colors.black87,
-                        //                   fontSize: 15,
-                        //                 ),
-                        //               ),
-                        //               const SizedBox(width: 4),
-                        //               Icon(
-                        //                 controller.isOpen ? Icons.arrow_drop_up_sharp : Icons.arrow_drop_down_sharp,
-                        //                 color: _getSelectedIndex() == 1 ? Colors.black : Colors.black87,
-                        //                 size: 18,
-                        //               ),
-                        //             ],
-                        //           ),
-                        //         ),
-                        //       ),
-                        //     );
-                        //   },
-                        // ),
-                        TextButton(
-                          onPressed: () => context.go(AppUrl.feature),
-                          style: ButtonStyle(
-                            overlayColor: WidgetStateProperty.resolveWith<Color?>((states) => Colors.transparent),
-                          ),
-                          child: Text(
-                            AppHelper.translate('feature').toTitleCase(),
-                            style: TextStyle(
-                              fontWeight: _getSelectedIndex() == 2 ? FontWeight.bold : FontWeight.w600,
-                              color: _getSelectedIndex() == 2 ? Colors.black : Colors.black87,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => context.go(AppUrl.about),
-                          style: ButtonStyle(
-                            overlayColor: WidgetStateProperty.resolveWith<Color?>((states) => Colors.transparent),
-                          ),
-                          child: Text(
-                            AppHelper.translate('about').toTitleCase(),
-                            style: TextStyle(
-                              fontWeight: _getSelectedIndex() == 3 ? FontWeight.bold : FontWeight.w600,
-                              color: _getSelectedIndex() == 3 ? Colors.black : Colors.black87,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => context.go(AppUrl.contact),
-                          style: ButtonStyle(
-                            overlayColor: WidgetStateProperty.resolveWith<Color?>((states) => Colors.transparent),
-                          ),
-                          child: Text(
-                            AppHelper.translate('contact').toTitleCase(),
-                            style: TextStyle(
-                              fontWeight: _getSelectedIndex() == 4 ? FontWeight.bold : FontWeight.w600,
-                              color: _getSelectedIndex() == 4 ? Colors.black : Colors.black87,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
-                        const Spacer(),
-                        DynamicButton(
-                          backgroundColor: kSecondaryColor,
-                          hoverColor: kSecondaryColor,
-                          minimumSize: const Size(100, 48),
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () => context.go(AppUrl.dashboard),
-                          builder: (isHovered) {
-                            return Text(
-                              AppHelper.translate(user.value == null ? 'login' : 'dashboard').toTitleCase(),
-                              style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 14),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-            // Main content
-            if (_isLoading.value)
-              SliverFillRemaining(
-                child: LoadingAnimationWidget(),
-              )
-            else
-              SliverToBoxAdapter(
-                child: Transform.translate(offset: Offset(0, -70), child: widget.child),
-              ),
-            SliverToBoxAdapter(
-              child: const Footer(),
-            ),
+
+            // 3. Content
+            if (_isLoading.value) SliverFillRemaining(child: LoadingAnimationWidget()) else SliverToBoxAdapter(child: widget.child),
+
+            // 4. Footer
+            SliverToBoxAdapter(child: const Footer()),
           ],
         ),
       ),
     );
   }
 
-  // Helper method to build each grid menu item
-  Widget _buildMenuItem({
-    required BuildContext context,
-    required String route,
-    required IconData icon,
-    required String title,
-    required String description,
-    required bool isActive,
-  }) {
-    return GestureDetector(
-      onTap: () => context.go(route),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildDesktopNavItem(BuildContext context, String titleKey, String route, int index) {
+    final bool isActive = _getSelectedIndex() == index;
+    final color = isActive ? kPrimaryColor : Colors.grey.shade700;
+
+    return Padding(
+      padding: const EdgeInsets.only(left: 32), // Clean spacing
+      child: InkWell(
+        onTap: () => context.go(route),
+        overlayColor: MaterialStateProperty.all(Colors.transparent),
+        child: AnimatedDefaultTextStyle(
+          duration: const Duration(milliseconds: 200),
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+            color: color,
+            fontFamily: 'Roboto', // Or your app font
+          ),
+          child: Text(
+            AppHelper.translate(titleKey.toLowerCase()).toTitleCase(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- MOBILE LAYOUT ---
+  Widget _buildMobile(BuildContext context, BoxConstraints constraints) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      drawer: _buildMobileDrawer(context),
+      body: Obx(
+        () => CustomScrollView(
+          slivers: [
+            SliverAppBar(
+              pinned: true,
+              backgroundColor: Colors.white,
+              elevation: 2,
+              shadowColor: Colors.black12,
+              toolbarHeight: 56,
+              leading: Builder(
+                builder: (context) => IconButton(
+                  icon: const Icon(EvaIcons.menu2Outline, color: kTextColor),
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                ),
+              ),
+              centerTitle: true,
+              title: ImageWidget(imageUrl: schoolSettingController.schoolSetting.value?.logo ?? '', height: 32),
+              actions: [
+                IconButton(
+                  icon: const Icon(EvaIcons.personOutline, color: kPrimaryColor),
+                  onPressed: () => context.go(AppUrl.dashboard),
+                ),
+              ],
+            ),
+
+            if (_isLoading.value) SliverFillRemaining(child: LoadingAnimationWidget()) else SliverToBoxAdapter(child: widget.child),
+
+            SliverToBoxAdapter(child: const Footer()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMobileDrawer(BuildContext context) {
+    return Drawer(
+      backgroundColor: Colors.white,
+
+      width: MediaQuery.of(context).size.width * 0.6,
+      child: Column(
         children: [
-          Icon(icon, size: 24, color: isActive ? kPrimaryColor : Colors.black87),
-          const SizedBox(width: 8),
-          Expanded(
+          Container(
+            padding: const EdgeInsets.fromLTRB(20, 60, 20, 20),
+            color: kPrimaryColor,
+            width: double.infinity,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(fontWeight: isActive ? FontWeight.w600 : FontWeight.w500, color: isActive ? kPrimaryColor : Colors.black87, fontSize: 14),
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  child: ImageWidget(
+                    imageUrl: schoolSettingController.schoolSetting.value?.logo ?? '',
+                    height: 40,
+                    width: 40,
+                    borderRadius: 40,
+                  ),
                 ),
+                const SizedBox(height: 12),
                 Text(
-                  description,
-                  style: TextStyle(fontWeight: FontWeight.normal, color: isActive ? kPrimaryColor.withOpacity(0.8) : Colors.black54, fontSize: 12),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  schoolSettingController.schoolSetting.value?.name?.toTitleCase() ?? 'School Name',
+                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                 ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(10),
+              children: [
+                _buildDrawerItem(context, 'Home', AppUrl.home, 0, EvaIcons.homeOutline),
+                _buildDrawerItem(context, 'Feature', AppUrl.feature, 2, EvaIcons.starOutline),
+                _buildDrawerItem(context, 'About', AppUrl.about, 3, EvaIcons.infoOutline),
+                _buildDrawerItem(context, 'Contact', AppUrl.contact, 4, EvaIcons.phoneOutline),
               ],
             ),
           ),
@@ -408,218 +316,25 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
     );
   }
 
-  Widget _buildMobile(BuildContext context, BoxConstraints constraints) {
-    // Define consistent TextStyle for menu items
-    final selectedTextStyle = TextStyle(
-      fontWeight: FontWeight.bold,
-      color: Colors.black,
-      fontSize: 14,
-    );
-    final unselectedTextStyle = TextStyle(
-      fontWeight: FontWeight.w500,
-      color: Colors.black87,
-      fontSize: 14,
-    );
-
-    return Scaffold(
-      backgroundColor: Colors.white,
-      drawer: Drawer(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            DrawerHeader(
-              decoration: const BoxDecoration(
-                color: kPrimaryColor,
-              ),
-              child: Obx(
-                () => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ImageWidget(imageUrl: schoolSettingController.schoolSetting.value?.logo ?? '', height: 60),
-                    const SizedBox(height: 10),
-                    Text(
-                      schoolSettingController.schoolSetting.value?.name?.toTitleCase() ?? 'School Name',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            ListTile(
-              title: Text(
-                AppHelper.translate('home').toTitleCase(),
-                style: _getSelectedIndex() == 0 ? selectedTextStyle : unselectedTextStyle,
-              ),
-              selected: _getSelectedIndex() == 0,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              onTap: () {
-                context.go(AppUrl.home);
-                Navigator.pop(context);
-              },
-            ),
-            // Theme(
-            //   data: Theme.of(context).copyWith(
-            //     dividerColor: Colors.transparent, // Remove border
-            //     expansionTileTheme: const ExpansionTileThemeData(
-            //       shape: Border(), // No border when collapsed
-            //       collapsedShape: Border(), // No border when expanded
-            //     ),
-            //   ),
-            //   child: ExpansionTile(
-            //     title: Text(
-            //       AppHelper.translate('blog_&_info').toTitleCase(),
-            //       style: _getSelectedIndex() == 1 ? selectedTextStyle : unselectedTextStyle,
-            //     ),
-            //     initiallyExpanded: _getSelectedIndex() == 1, // Expand if a submenu item is active
-            //     children: [
-            //       ListTile(
-            //         title: Text(
-            //           AppHelper.translate('forum').toTitleCase(),
-            //           style: widget.state.uri.path == AppUrl.forum ? selectedTextStyle : unselectedTextStyle,
-            //         ),
-            //         selected: widget.state.uri.path == AppUrl.forum,
-            //         contentPadding: const EdgeInsets.only(left: 32, right: 16, top: 4, bottom: 4), // Indentation for submenu
-            //         onTap: () {
-            //           context.go(AppUrl.forum);
-            //           Navigator.pop(context);
-            //         },
-            //       ),
-            //       ListTile(
-            //         title: Text(
-            //           AppHelper.translate('news').toTitleCase(),
-            //           style: widget.state.uri.path == AppUrl.news ? selectedTextStyle : unselectedTextStyle,
-            //         ),
-            //         selected: widget.state.uri.path == AppUrl.news,
-            //         contentPadding: const EdgeInsets.only(left: 32, right: 16, top: 4, bottom: 4), // Indentation for submenu
-            //         onTap: () {
-            //           context.go(AppUrl.news);
-            //           Navigator.pop(context);
-            //         },
-            //       ),
-            //       ListTile(
-            //         title: Text(
-            //           AppHelper.translate('noticeboard').toTitleCase(),
-            //           style: widget.state.uri.path == AppUrl.noticeboard ? selectedTextStyle : unselectedTextStyle,
-            //         ),
-            //         selected: widget.state.uri.path == AppUrl.noticeboard,
-            //         contentPadding: const EdgeInsets.only(left: 32, right: 16, top: 4, bottom: 4), // Indentation for submenu
-            //         onTap: () {
-            //           context.go(AppUrl.noticeboard);
-            //           Navigator.pop(context);
-            //         },
-            //       ),
-            //       ListTile(
-            //         title: Text(
-            //           AppHelper.translate('faq').toTitleCase(),
-            //           style: widget.state.uri.path == AppUrl.faq ? selectedTextStyle : unselectedTextStyle,
-            //         ),
-            //         selected: widget.state.uri.path == AppUrl.faq,
-            //         contentPadding: const EdgeInsets.only(left: 32, right: 16, top: 4, bottom: 4), // Indentation for submenu
-            //         onTap: () {
-            //           context.go(AppUrl.faq);
-            //           Navigator.pop(context);
-            //         },
-            //       ),
-            //     ],
-            //   ),
-            // ),
-            ListTile(
-              title: Text(
-                AppHelper.translate('feature').toTitleCase(),
-                style: _getSelectedIndex() == 2 ? selectedTextStyle : unselectedTextStyle,
-              ),
-              selected: _getSelectedIndex() == 2,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              onTap: () {
-                context.go(AppUrl.feature);
-                Navigator.pop(context);
-              },
-            ),
-            ListTile(
-              title: Text(
-                AppHelper.translate('about').toTitleCase(),
-                style: _getSelectedIndex() == 3 ? selectedTextStyle : unselectedTextStyle,
-              ),
-              selected: _getSelectedIndex() == 3,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              onTap: () {
-                context.go(AppUrl.about);
-                Navigator.pop(context);
-              },
-            ),
-            ListTile(
-              title: Text(
-                AppHelper.translate('contact').toTitleCase(),
-                style: _getSelectedIndex() == 4 ? selectedTextStyle : unselectedTextStyle,
-              ),
-              selected: _getSelectedIndex() == 4,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              onTap: () {
-                context.go(AppUrl.contact);
-                Navigator.pop(context);
-              },
-            ),
-          ],
+  Widget _buildDrawerItem(BuildContext context, String titleKey, String route, int index, IconData icon) {
+    final bool isActive = _getSelectedIndex() == index;
+    return ListTile(
+      leading: Icon(icon, color: isActive ? kPrimaryColor : Colors.grey[600], size: 20),
+      title: Text(
+        AppHelper.translate(titleKey.toLowerCase()).toTitleCase(),
+        style: TextStyle(
+          fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
+          color: isActive ? kPrimaryColor : Colors.black87,
+          fontSize: 14,
         ),
       ),
-      body: Obx(
-        () => CustomScrollView(
-          slivers: [
-            // Header 2 (Floating)
-            SliverAppBar(
-              floating: true,
-              snap: true,
-              backgroundColor: Colors.white.withOpacity(0.9),
-              elevation: 0,
-              toolbarHeight: 50,
-              centerTitle: false,
-              title: ImageWidget(imageUrl: schoolSettingController.schoolSetting.value?.logo ?? '', height: 40),
-              actions: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: kSpacing / 2, horizontal: kSpacing),
-                  child: DynamicButton(
-                    backgroundColor: kSecondaryColor,
-                    hoverColor: kSecondaryColor,
-                    minimumSize: const Size(80, 45),
-                    borderRadius: BorderRadius.circular(30),
-                    onTap: () => context.go(AppUrl.dashboard),
-                    builder: (isHovered) {
-                      return Text(
-                        AppHelper.translate(user.value == null ? 'login' : 'dashboard').toTitleCase(),
-                        style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 14),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-            // Main content
-            if (_isLoading.value)
-              SliverFillRemaining(
-                child: LoadingAnimationWidget(),
-              )
-            else
-              SliverToBoxAdapter(
-                child: widget.child,
-              ),
-            SliverToBoxAdapter(
-              child: const Footer(),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ResponsiveBuilder(
-      mobileBuilder: _buildMobile,
-      desktopBuilder: _buildDesktop,
+      dense: true,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      tileColor: isActive ? kPrimaryColor.withOpacity(0.05) : null,
+      onTap: () {
+        context.go(route);
+        Navigator.pop(context);
+      },
     );
   }
 }

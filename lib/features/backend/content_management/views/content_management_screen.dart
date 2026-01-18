@@ -3,6 +3,7 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/features/backend/article/views/article_management_screen.dart';
 import 'package:skulhub/features/backend/event/views/event_management_screen.dart';
 import 'package:skulhub/features/backend/noticeboard/views/noticeboard_management_screen.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
@@ -21,17 +22,21 @@ class ContentManagementScreen extends StatefulWidget {
 class _ContentManagementScreenState extends State<ContentManagementScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   ScrollController? _scrollController;
+
+  // Updated Tab Keys to include 'article'
   final List<String> _tabKeys = [
     'event',
     'noticeboard',
+    'article',
     //'gallery',
   ];
-  final RxInt _activeTabIndex = 0.obs; // GetX reactive variable for active tab
+  final RxInt _activeTabIndex = 0.obs;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    // Updated length to match the new number of tabs
+    _tabController = TabController(length: _tabKeys.length, vsync: this);
     _tabController.addListener(_handleTabChange);
   }
 
@@ -52,7 +57,7 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
 
   void _handleTabChange() {
     if (_tabController.indexIsChanging) {
-      _activeTabIndex.value = _tabController.index; // Update reactive variable
+      _activeTabIndex.value = _tabController.index;
       if (_scrollController != null) {
         _scrollToSelectedTab(_tabController.index);
       }
@@ -74,7 +79,7 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
     final scrollOffset = (index * itemWidth) - (screenWidth / 2) + (itemWidth / 2);
     _scrollController!.animateTo(
       scrollOffset.clamp(0.0, _scrollController!.position.maxScrollExtent),
-      duration: Duration(milliseconds: 250),
+      duration: const Duration(milliseconds: 250),
       curve: Curves.easeInOut,
     );
   }
@@ -93,14 +98,14 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
   Widget mobileBuilder() {
     return CustomScrollView(
       slivers: [
-        MobileSliverAppbar(),
+        const MobileSliverAppbar(),
         SliverToBoxAdapter(
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.zero,
             controller: _scrollController,
             child: Container(
-              margin: EdgeInsets.symmetric(horizontal: kSpacing / 2, vertical: kSpacing / 2),
+              margin: const EdgeInsets.symmetric(horizontal: kSpacing / 2, vertical: kSpacing / 2),
               decoration: BoxDecoration(
                 color: Theme.of(context).canvasColor,
                 borderRadius: BorderRadius.circular(kBorderRadius * 2),
@@ -108,7 +113,7 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
               child: TabBar(
                 controller: _tabController,
                 isScrollable: true,
-                physics: NeverScrollableScrollPhysics(),
+                physics: const NeverScrollableScrollPhysics(),
                 tabAlignment: TabAlignment.start,
                 labelColor: Colors.white,
                 splashBorderRadius: BorderRadius.circular(kBorderRadius * 2),
@@ -121,7 +126,7 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
                 dividerColor: Colors.transparent,
                 labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
                 unselectedLabelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
-                padding: EdgeInsets.all(5),
+                padding: const EdgeInsets.all(5),
                 tabs: _tabKeys.asMap().entries.map((entry) {
                   final key = entry.value;
                   return Tab(
@@ -133,11 +138,12 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
                           {
                             'event': EvaIcons.calendarOutline,
                             'noticeboard': EvaIcons.fileTextOutline,
+                            'article': EvaIcons.bookOpenOutline, // Added Icon for Article
                             'gallery': EvaIcons.imageOutline,
                           }[key]!,
                           size: 18,
                         ),
-                        SizedBox(width: 8),
+                        const SizedBox(width: 8),
                         Text(AppHelper.translate(key).toTitleCase()),
                       ],
                     ),
@@ -149,11 +155,12 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
         ),
         SliverToBoxAdapter(
           child: ContentSizeTabBarView(
-            physics: NeverScrollableScrollPhysics(),
+            physics: const NeverScrollableScrollPhysics(),
             controller: _tabController,
-            children: [
+            children: const [
               EventManagementScreen(),
               NoticeboardManagementScreen(),
+              ArticleManagementScreen(), // Added Screen here
               //GalleryScreen(),
             ],
           ),
@@ -165,23 +172,23 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
   Widget desktopBuilder() {
     return Column(
       children: [
-        DesktopAppBar(),
-        SizedBox(height: kSpacing),
+        const DesktopAppBar(),
+        const SizedBox(height: kSpacing),
         Expanded(
           child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
               color: Theme.of(context).cardColor,
               border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
                     width: 230,
-                    padding: EdgeInsets.all(kSpacing),
+                    padding: const EdgeInsets.all(kSpacing),
                     child: Obx(
                       () => Column(
                         children: _tabKeys.asMap().entries.map((entry) {
@@ -191,6 +198,7 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
                           final icon = {
                             'event': EvaIcons.calendarOutline,
                             'noticeboard': EvaIcons.fileTextOutline,
+                            'article': EvaIcons.bookOpenOutline, // Added Icon for Article
                             'gallery': EvaIcons.imageOutline,
                           }[key]!;
                           final isSelected = _activeTabIndex.value == index;
@@ -198,12 +206,12 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
                             splashColor: Colors.transparent,
                             hoverColor: Colors.transparent,
                             onTap: () {
-                              _tabController.animateTo(index); // Updates _activeTabIndex via listener
+                              _tabController.animateTo(index);
                             },
                             child: Container(
                               width: double.infinity,
-                              margin: EdgeInsets.symmetric(vertical: 5),
-                              padding: EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+                              margin: const EdgeInsets.symmetric(vertical: 5),
+                              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
                               decoration: BoxDecoration(
                                 color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).canvasColor,
                                 borderRadius: BorderRadius.circular(kBorderRadius),
@@ -218,7 +226,7 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
                                     size: 20,
                                     color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                                   ),
-                                  SizedBox(width: 8),
+                                  const SizedBox(width: 8),
                                   Flexible(
                                     child: Text(
                                       label,
@@ -240,11 +248,12 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
                   VerticalDivider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
                   Expanded(
                     child: TabBarView(
-                      physics: NeverScrollableScrollPhysics(),
+                      physics: const NeverScrollableScrollPhysics(),
                       controller: _tabController,
-                      children: [
+                      children: const [
                         EventManagementScreen(),
                         NoticeboardManagementScreen(),
+                        ArticleManagementScreen(), // Added Screen here
                         //GalleryScreen(),
                       ],
                     ),

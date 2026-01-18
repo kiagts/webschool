@@ -54,7 +54,8 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
   int _getSelectedIndex() {
     final path = widget.state.uri.path;
     if (path == AppUrl.home) return 0;
-    if ([AppUrl.forum, AppUrl.news, AppUrl.noticeboard, AppUrl.faq].contains(path)) return 1;
+    // Index 1 covers the 'Article'/'News' section
+    if (path.startsWith(AppUrl.article)) return 1;
     if (path == AppUrl.feature) return 2;
     if (path == AppUrl.about) return 3;
     if (path == AppUrl.contact) return 4;
@@ -156,6 +157,8 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                         children: [
                           _buildDesktopNavItem(context, 'Home', AppUrl.home, 0),
                           _buildDesktopNavItem(context, 'Feature', AppUrl.feature, 2),
+                          // Placed 'Article' strictly AFTER 'Feature'
+                          _buildDesktopNavItem(context, 'Article', AppUrl.article, 1),
                           _buildDesktopNavItem(context, 'About', AppUrl.about, 3),
                           _buildDesktopNavItem(context, 'Contact', AppUrl.contact, 4),
                         ],
@@ -271,7 +274,6 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
   Widget _buildMobileDrawer(BuildContext context) {
     return Drawer(
       backgroundColor: Colors.white,
-
       width: MediaQuery.of(context).size.width * 0.6,
       child: Column(
         children: [
@@ -306,6 +308,8 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
               children: [
                 _buildDrawerItem(context, 'Home', AppUrl.home, 0, EvaIcons.homeOutline),
                 _buildDrawerItem(context, 'Feature', AppUrl.feature, 2, EvaIcons.starOutline),
+                // Placed 'Article' strictly AFTER 'Feature'
+                _buildDrawerItem(context, 'Article', AppUrl.article, 1, EvaIcons.bookOpenOutline),
                 _buildDrawerItem(context, 'About', AppUrl.about, 3, EvaIcons.infoOutline),
                 _buildDrawerItem(context, 'Contact', AppUrl.contact, 4, EvaIcons.phoneOutline),
               ],

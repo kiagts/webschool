@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
+import 'package:skulhub/features/frontend/components/article_news_component.dart';
 import 'package:skulhub/features/frontend/text_style.dart';
 import 'package:skulhub/models/fronted/feature_block_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
@@ -220,6 +221,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
+
+              ArticleNewsComponent(),
 
               const SizedBox(height: 100),
             ],

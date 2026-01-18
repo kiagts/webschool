@@ -114,7 +114,7 @@ class AppTheme {
   // ================= LIGHT THEME =================
   static final ThemeData light = ThemeData(
     useMaterial3: true,
-    fontFamily: 'Urbanist', // Assuming you use a modern font like Urbanist or Poppins
+    fontFamily: 'Poppins', // Assuming you use a modern font like Urbanist or Poppins
     brightness: Brightness.light,
     primaryColor: _primary,
     primarySwatch: _primarySwatch,
@@ -165,7 +165,7 @@ class AppTheme {
   // ================= DARK THEME (Optional Update) =================
   static final ThemeData dark = ThemeData(
     useMaterial3: true,
-    fontFamily: 'Urbanist',
+    fontFamily: 'Poppins',
     brightness: Brightness.dark,
     primaryColor: _primary,
     primarySwatch: _primarySwatch,

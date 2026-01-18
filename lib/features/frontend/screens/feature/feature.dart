@@ -2,15 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
+import 'package:skulhub/features/frontend/constants.dart';
 import 'package:skulhub/models/fronted/feature_block_model.dart';
-import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
-import '../../constants.dart';
-import '../../text_style.dart';
-import '../../widget/animated_dotted_line.dart';
-import '../../widget/parallax_card.dart';
 import '../../components/feature_component.dart';
 
 class FeatureScreen extends StatefulWidget {
@@ -20,329 +16,215 @@ class FeatureScreen extends StatefulWidget {
   State<FeatureScreen> createState() => _FeatureScreenState();
 }
 
-class _FeatureScreenState extends State<FeatureScreen> {
+class _FeatureScreenState extends State<FeatureScreen> with SingleTickerProviderStateMixin {
   final ValueNotifier<bool> _featureBlockVisible = ValueNotifier<bool>(false);
-  final ValueNotifier<bool> visibility = ValueNotifier<bool>(false);
 
-  void setVisibility() {
-    Future.delayed(const Duration(milliseconds: 300)).then((_) {
-      visibility.value = true;
-    });
-  }
+  late AnimationController _fadeController;
+  late Animation<double> _fadeAnimation;
 
   @override
   void initState() {
     super.initState();
-    setVisibility();
+    _fadeController = AnimationController(vsync: this, duration: const Duration(milliseconds: 800));
+    _fadeAnimation = CurvedAnimation(parent: _fadeController, curve: Curves.easeOut);
+    _fadeController.forward();
+  }
+
+  @override
+  void dispose() {
+    _fadeController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final InstitutionSettingController schoolSettingController = Get.find<InstitutionSettingController>();
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final double headerHeight = isDesktop ? 380 : 320;
 
-    return Obx(
-      () => schoolSettingController.featurePageSettings.value == null
-          ? SizedBox(
-              height: MediaQuery.of(context).size.height - 200,
-              child: const LoadingAnimationWidget(),
-            )
-          : Column(
-              children: [
-                SizedBox(
-                  height: ResponsiveBuilder.isDesktop(context) ? 400 : 200,
-                  child: ParallaxItem(
-                    height: ResponsiveBuilder.isDesktop(context) ? 800 : 400,
-                    blurSigma: 0,
-                    imageUrl: schoolSettingController.featurePageSettings.value?['header_image'] ?? 'assets/images/raster/bg-3.jpg',
-                    isAsset: (schoolSettingController.featurePageSettings.value?['header_image'] ?? '').isEmpty,
+    return Obx(() {
+      final featureSettings = schoolSettingController.featurePageSettings.value;
+
+      // --- 1. DEFAULT PLACEHOLDER DATA (Used if settings are null) ---
+      String headerImage = 'assets/images/raster/bg-3.jpg';
+      String mainTitle = "Our Features";
+      String mainSubtitle = "Innovation · Excellence · Growth";
+
+      // Default Feature Blocks (Mock Data)
+      List<FeatureBlockModel> featureBlocks = [
+        FeatureBlockModel(
+          id: 'placeholder_1',
+          blocks: [
+            BlockItem(id: '1', title: 'Interactive Learning', description: 'Engaging digital content that adapts to student needs.', image: ''),
+            BlockItem(id: '2', title: 'Performance Tracking', description: 'Real-time analytics to help teachers and parents track progress.', image: ''),
+            BlockItem(id: '3', title: 'Secure Environment', description: 'A safe and monitored digital space for all students.', image: ''),
+            BlockItem(id: '4', title: 'Global Connectivity', description: 'Connecting students with peers and resources worldwide.', image: ''),
+          ],
+        ),
+      ];
+
+      // --- 2. OVERRIDE WITH REAL DATA (If Available) ---
+      if (featureSettings != null) {
+        if (featureSettings['header_image'] != null && featureSettings['header_image'].toString().isNotEmpty) {
+          headerImage = featureSettings['header_image'];
+        }
+
+        if (featureSettings['main_feature_title'] != null && featureSettings['main_feature_title'].toString().isNotEmpty) {
+          mainTitle = featureSettings['main_feature_title'];
+        }
+
+        if (featureSettings['main_feature_subtitle'] != null && featureSettings['main_feature_subtitle'].toString().isNotEmpty) {
+          mainSubtitle = featureSettings['main_feature_subtitle'];
+        }
+
+        if (featureSettings['sections'] != null) {
+          final sections = featureSettings['sections'] as List<dynamic>;
+          if (sections.isNotEmpty) {
+            featureBlocks = sections.map((section) => FeatureBlockModel.fromMap(section as Map<String, dynamic>)).toList();
+          }
+        }
+      }
+
+      final bool isAsset = headerImage.startsWith('assets/');
+
+      return FadeTransition(
+        opacity: _fadeAnimation,
+        child: Stack(
+          children: [
+            // --- HEADER SECTION (Image + Gradient) ---
+            Container(
+              height: headerHeight,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: kPrimaryColor,
+                image: DecorationImage(
+                  image: isAsset ? AssetImage(headerImage) as ImageProvider : NetworkImage(headerImage),
+                  fit: BoxFit.cover,
+                ),
+              ),
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      kPrimaryColor.withOpacity(0.9),
+                      kPrimaryColor.withOpacity(0.7),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: kSpacing / 2),
-                  child: RevealDottedLine(
-                    dashLength: ResponsiveBuilder.isMobile(context) ? 5 : 10,
-                    dashGapLength: ResponsiveBuilder.isMobile(context) ? 5 : 10,
-                    lineThickness: ResponsiveBuilder.isMobile(context) ? 2 : 3,
-                    dashColor: kPrimaryColor,
-                    duration: Duration(seconds: 3),
-                    direction: Axis.horizontal,
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // Badge / Label
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(color: Colors.white.withOpacity(0.2)),
+                        ),
+                        child: Text(
+                          "FEATURES",
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: kSecondaryColor,
+                            letterSpacing: 1.5,
+                          ),
+                        ),
+                      ),
+                      // Title
+                      Text(
+                        mainTitle,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: isDesktop ? 48 : 32,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: -0.5,
+                          height: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      // Subtitle
+                      Text(
+                        mainSubtitle,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 18,
+                          color: Colors.white.withOpacity(0.9),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 60),
+                    ],
                   ),
                 ),
-                // Padding(
-                //   padding: EdgeInsets.symmetric(
-                //     horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                //     vertical: kSpacing,
-                //   ),
-                //
-                //   child: Column(
-                //     crossAxisAlignment: CrossAxisAlignment.start,
-                //     mainAxisSize: MainAxisSize.min,
-                //     children: [
-                //       Text(
-                //         schoolSettingController.featurePageSettings.value?['main_feature_title'] ?? 'Feature',
-                //         style: bodyBlack(fontSize: ResponsiveBuilder.isDesktop(context) ? 54 : 32, color: kPrimaryColor, height: 1),
-                //       ),
-                //       Text(
-                //         schoolSettingController.featurePageSettings.value?['main_feature_subtitle'] ?? 'Hardware . Software . We Care',
-                //         style: bodySemiBold(fontSize: ResponsiveBuilder.isDesktop(context) ? 22 : 18, color: kSecondaryColor),
-                //       ),
-                //       Text(
-                //         schoolSettingController.featurePageSettings.value?['main_feature_description'] ?? '',
-                //         style: body(fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13),
-                //         textAlign: TextAlign.justify,
-                //       ),
-                //     ],
-                //   ),
-                // ),
-                const SizedBox(height: 60),
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                  ),
-                  child: VisibilityDetector(
-                    key: const Key('feature_block'),
-                    onVisibilityChanged: (visibilityInfo) {
-                      if (visibilityInfo.visibleFraction > 0 && !_featureBlockVisible.value) {
-                        _featureBlockVisible.value = true;
-                      }
-                    },
-                    child: ValueListenableBuilder(
-                      valueListenable: _featureBlockVisible,
-                      builder: (context, visible, child) {
-                        final sections = schoolSettingController.featurePageSettings.value?['sections'] as List<dynamic>?;
-                        final featureBlocks = sections != null
-                            ? sections.map((section) => FeatureBlockModel.fromMap(section as Map<String, dynamic>)).toList()
-                            : [
-                                FeatureBlockModel(
-                                  id: '1',
+              ),
+            ),
 
-                                  blocks: [
-                                    BlockItem(id: '1', title: 'Hardware . Software . We Care', description: 'Default description 1', image: ''),
-                                    BlockItem(id: '2', title: 'Interactive', description: 'Default description 2', image: ''),
-                                    BlockItem(id: '3', title: 'AI Powered', description: 'Default description 3', image: ''),
-                                  ],
-                                ),
-                              ];
+            // --- MAIN CONTENT (Floating Card) ---
+            SingleChildScrollView(
+              child: Column(
+                children: [
+                  SizedBox(height: headerHeight - 80),
 
-                        return FeatureComponent(
-                          isVisible: visible,
-                          featureBlocks: featureBlocks,
-                          key: Key(visible.toString()),
-                        );
-                      },
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isDesktop ? desktopContentPadding : kSpacing,
+                    ),
+                    child: Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.symmetric(
+                        vertical: isDesktop ? 30 : 20,
+                        horizontal: isDesktop ? 30 : 20,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.08),
+                            blurRadius: 40,
+                            offset: const Offset(0, 15),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          // 2. Feature Blocks (Real or Placeholder)
+                          VisibilityDetector(
+                            key: const Key('feature_block'),
+                            onVisibilityChanged: (visibilityInfo) {
+                              if (visibilityInfo.visibleFraction > 0.1 && !_featureBlockVisible.value) {
+                                _featureBlockVisible.value = true;
+                              }
+                            },
+                            child: ValueListenableBuilder(
+                              valueListenable: _featureBlockVisible,
+                              builder: (context, visible, child) {
+                                return FeatureComponent(
+                                  isVisible: visible,
+                                  featureBlocks: featureBlocks,
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+
+                  const SizedBox(height: 100),
+                ],
+              ),
             ),
-      // : CustomScrollView(
-      //     slivers: [
-      //       SliverAppBar(
-      //         toolbarHeight: 0,
-      //         expandedHeight: ResponsiveBuilder.isMobile(context) ? 200 : 500,
-      //         surfaceTintColor: Colors.white,
-      //         automaticallyImplyLeading: false,
-      //         flexibleSpace: FlexibleSpaceBar(
-      //           background: ImageWidget(
-      //             imageUrl: schoolSettingController.featurePageSettings.value?['header_image'] ?? '',
-      //           ),
-      //           collapseMode: CollapseMode.parallax,
-      //         ),
-      //       ),
-      //       SliverToBoxAdapter(
-      //         child: Padding(
-      //           padding: const EdgeInsets.only(top: 15),
-      //           child: RevealDottedLine(
-      //             dashLength: ResponsiveBuilder.isMobile(context) ? 5 : 10,
-      //             dashGapLength: ResponsiveBuilder.isMobile(context) ? 5 : 10,
-      //             lineThickness: ResponsiveBuilder.isMobile(context) ? 3 : 5,
-      //             dashColor: kPrimaryColor,
-      //             duration: Duration(seconds: 3),
-      //             direction: Axis.horizontal,
-      //           ),
-      //         ),
-      //       ),
-      //       SliverToBoxAdapter(
-      //         child: Center(
-      //           child: Padding(
-      //             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
-      //             child: ConstrainedBox(
-      //               constraints: BoxConstraints(maxWidth: ResponsiveBuilder.isDesktop(context) ? MediaQuery.of(context).size.width * 0.5 : MediaQuery.of(context).size.width),
-      //               child: SizedBox(
-      //                 width: double.infinity,
-      //                 child: Column(
-      //                   crossAxisAlignment: CrossAxisAlignment.start,
-      //                   children: [
-      //                     Text(
-      //                       schoolSettingController.featurePageSettings.value?['main_feature_title'] ?? 'Feature',
-      //                       style: bodyBlack(fontSize: 50, color: kPrimaryColor, height: 1),
-      //                     ),
-      //                     Text(
-      //                       schoolSettingController.featurePageSettings.value?['main_feature_subtitle'] ?? 'Hardware . Software . We Care',
-      //                       style: bodySemiBold(fontSize: 22, color: kSecondaryColor),
-      //                     ),
-      //                     SizedBox(height: 40),
-      //                     Text(
-      //                       schoolSettingController.featurePageSettings.value?['main_feature_description'] ?? '',
-      //                       style: body(fontSize: 16),
-      //                       textAlign: TextAlign.justify,
-      //                     ),
-      //                   ],
-      //                 ),
-      //               ),
-      //             ),
-      //           ),
-      //         ),
-      //       ),
-      //       SliverToBoxAdapter(
-      //         child: Padding(
-      //           padding: const EdgeInsets.only(top: 15, bottom: 15),
-      //           child: RevealDottedLine(
-      //             dashLength: ResponsiveBuilder.isMobile(context) ? 5 : 10,
-      //             dashGapLength: ResponsiveBuilder.isMobile(context) ? 5 : 10,
-      //             lineThickness: ResponsiveBuilder.isMobile(context) ? 3 : 5,
-      //             dashColor: kPrimaryColor,
-      //             duration: Duration(seconds: 3),
-      //             direction: Axis.horizontal,
-      //           ),
-      //         ),
-      //       ),
-      //       SliverToBoxAdapter(
-      //         child: StaggeredGrid.count(
-      //           crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
-      //           children: [
-      //             for (int i = 0; i < (schoolSettingController.featurePageSettings.value?['technology_beliefs'] ?? []).length; i++) ...[
-      //               // Odd index: Image first, Text second
-      //               if (i % 2 == 1) ...[
-      //                 StaggeredGridTile.fit(
-      //                   crossAxisCellCount: 1,
-      //                   child: SizedBox(
-      //                     height: !ResponsiveBuilder.isDesktop(context) ? 250 : 500,
-      //                     child: ImageWidget(imageUrl: schoolSettingController.featurePageSettings.value?['technology_beliefs'][i]['image'] ?? ''),
-      //                   ),
-      //                 ),
-      //                 StaggeredGridTile.fit(
-      //                   crossAxisCellCount: 1,
-      //                   child: Container(
-      //                     height: !ResponsiveBuilder.isDesktop(context) ? null : 500,
-      //                     padding: EdgeInsets.symmetric(vertical: !ResponsiveBuilder.isDesktop(context) ? 20 : 60, horizontal: !ResponsiveBuilder.isDesktop(context) ? 20 : 120),
-      //                     color: Color(schoolSettingController.featurePageSettings.value?['technology_beliefs'][i]['color'] ?? Colors.blue.value),
-      //                     child: Column(
-      //                       crossAxisAlignment: CrossAxisAlignment.start,
-      //                       children: [
-      //                         Text(
-      //                           schoolSettingController.featurePageSettings.value?['technology_beliefs'][i]['title'] ?? '',
-      //                           style: bodyBlack(fontSize: ResponsiveBuilder.isDesktop(context) ? 48 : 24, color: Colors.white, height: 0.8),
-      //                         ),
-      //                         Text(
-      //                           schoolSettingController.featurePageSettings.value?['technology_beliefs'][i]['subtitle'] ?? '',
-      //                           style: bodyBlack(fontSize: ResponsiveBuilder.isDesktop(context) ? 28 : 16, color: Colors.white),
-      //                         ),
-      //                         SizedBox(height: 20),
-      //                         Text(
-      //                           schoolSettingController.featurePageSettings.value?['technology_beliefs'][i]['description'] ?? '',
-      //                           style: body(fontSize: ResponsiveBuilder.isDesktop(context) ? 16 : 14, color: Colors.white),
-      //                         ),
-      //                       ],
-      //                     ),
-      //                   ),
-      //                 ),
-      //               ]
-      //               // Even index: Text first, Image second
-      //               else ...[
-      //                 StaggeredGridTile.fit(
-      //                   crossAxisCellCount: 1,
-      //                   child: Container(
-      //                     height: !ResponsiveBuilder.isDesktop(context) ? null : 500,
-      //                     padding: EdgeInsets.symmetric(vertical: !ResponsiveBuilder.isDesktop(context) ? 20 : 60, horizontal: !ResponsiveBuilder.isDesktop(context) ? 20 : 120),
-      //                     color: Color(schoolSettingController.featurePageSettings.value?['technology_beliefs'][i]['color'] ?? Colors.blue.value),
-      //                     child: Column(
-      //                       crossAxisAlignment: CrossAxisAlignment.end,
-      //                       children: [
-      //                         Text(
-      //                           schoolSettingController.featurePageSettings.value?['technology_beliefs'][i]['title'] ?? '',
-      //                           style: bodyBlack(fontSize: ResponsiveBuilder.isDesktop(context) ? 48 : 24, color: Colors.white, height: 0.8),
-      //                           textAlign: TextAlign.end,
-      //                         ),
-      //                         Text(
-      //                           schoolSettingController.featurePageSettings.value?['technology_beliefs'][i]['subtitle'] ?? '',
-      //                           style: bodyBlack(fontSize: ResponsiveBuilder.isDesktop(context) ? 28 : 16, color: Colors.white),
-      //                           textAlign: TextAlign.end,
-      //                         ),
-      //                         SizedBox(height: 20),
-      //                         Text(
-      //                           schoolSettingController.featurePageSettings.value?['technology_beliefs'][i]['description'] ?? '',
-      //                           style: body(fontSize: ResponsiveBuilder.isDesktop(context) ? 16 : 14, color: Colors.white),
-      //                           textAlign: TextAlign.end,
-      //                         ),
-      //                       ],
-      //                     ),
-      //                   ),
-      //                 ),
-      //                 StaggeredGridTile.fit(
-      //                   crossAxisCellCount: 1,
-      //                   child: SizedBox(
-      //                     height: !ResponsiveBuilder.isDesktop(context) ? 250 : 500,
-      //                     child: ImageWidget(imageUrl: schoolSettingController.featurePageSettings.value?['technology_beliefs'][i]['image'] ?? ''),
-      //                   ),
-      //                 ),
-      //               ],
-      //             ],
-      //             StaggeredGridTile.fit(
-      //               crossAxisCellCount: 2,
-      //               child: SizedBox(
-      //                 height: !ResponsiveBuilder.isDesktop(context) ? 150 : 350,
-      //                 child: Stack(
-      //                   clipBehavior: Clip.hardEdge,
-      //                   children: [
-      //                     ParallaxItem(
-      //                       height: 800,
-      //                       imageUrl: schoolSettingController.featurePageSettings.value?['team_experience_image'] ?? 'assets/images/bg3.jpg',
-      //                       isAsset: (schoolSettingController.featurePageSettings.value?['team_experience_image'] ?? '').isEmpty,
-      //                     ),
-      //                     Container(
-      //                       alignment: Alignment.center,
-      //                       height: double.infinity,
-      //                       width: double.infinity,
-      //                       color: Colors.blueGrey.withOpacity(0.8),
-      //                       padding: EdgeInsets.all(20),
-      //                       child: ConstrainedBox(
-      //                         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.5),
-      //                         child: Text(
-      //                           schoolSettingController.featurePageSettings.value?['team_experience_text'] ?? '',
-      //                           style: body(fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 14, color: Colors.white, height: 2),
-      //                           textAlign: TextAlign.center,
-      //                         ),
-      //                       ),
-      //                     ),
-      //                   ],
-      //                 ),
-      //               ),
-      //             ),
-      //           ],
-      //         ),
-      //       ),
-      //       SliverToBoxAdapter(
-      //         child: Padding(
-      //           padding: const EdgeInsets.only(top: 15, bottom: 15),
-      //           child: RevealDottedLine(
-      //             dashLength: ResponsiveBuilder.isMobile(context) ? 5 : 10,
-      //             dashGapLength: ResponsiveBuilder.isMobile(context) ? 5 : 10,
-      //             lineThickness: ResponsiveBuilder.isMobile(context) ? 3 : 5,
-      //             dashColor: kPrimaryColor,
-      //             duration: Duration(seconds: 3),
-      //             direction: Axis.horizontal,
-      //           ),
-      //         ),
-      //       ),
-      //       SliverToBoxAdapter(
-      //         child: Padding(
-      //           padding: const EdgeInsets.only(top: 50),
-      //           child: const Footer(),
-      //         ),
-      //       ),
-      //     ],
-      //   ),
-    );
+          ],
+        ),
+      );
+    });
   }
 }

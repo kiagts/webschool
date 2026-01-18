@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/features/backend/academy_management/academy_management_screen.dart';
@@ -11,7 +10,6 @@ import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/features/backend/event/views/event_screen.dart';
 import 'package:skulhub/features/backend/finance/views/finance_management_screen.dart';
-import 'package:skulhub/features/backend/finance/views/payment_screen.dart';
 import 'package:skulhub/features/backend/payment/bank_transfer/bank_transfer_payment_status_screen.dart';
 import 'package:skulhub/features/backend/payment/midtrans/midtrans_cancel_screen.dart';
 import 'package:skulhub/features/backend/payment/midtrans/midtrans_payment_status_screen.dart';
@@ -35,6 +33,8 @@ import 'package:skulhub/features/backend/study_program/views/study_program_detai
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/features/backend/support/views/support_ticket_list_screen.dart';
 import 'package:skulhub/features/frontend/screens/about/about.dart';
+import 'package:skulhub/features/frontend/screens/article/views/article_detail_page.dart';
+import 'package:skulhub/features/frontend/screens/article/views/article_page.dart';
 import 'package:skulhub/features/frontend/screens/contact/contact.dart';
 import 'package:skulhub/features/frontend/screens/feature/feature.dart';
 import 'package:skulhub/features/frontend/screens/home/home.dart';
@@ -390,6 +390,30 @@ class AppRoutes {
                   type: TransitionType.fade,
                 );
               },
+            ),
+            GoRoute(
+              path: AppUrl.article,
+              pageBuilder: (context, state) {
+                return buildPageWithTransition(
+                  ArticlePage(),
+                  state,
+                  type: TransitionType.fade,
+                );
+              },
+              routes: [
+                GoRoute(
+                  path: 'details',
+                  parentNavigatorKey: rootNavigatorKey,
+                  pageBuilder: (context, state) {
+                    final String? id = state.uri.queryParameters['id'];
+                    return buildPageWithTransition(
+                      ArticleDetailPage(id: id),
+                      state,
+                      type: TransitionType.fade,
+                    );
+                  },
+                ),
+              ],
             ),
           ],
         ),

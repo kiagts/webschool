@@ -1,17 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
-import 'package:skulhub/features/frontend/components/main_button.dart';
 import 'package:skulhub/features/frontend/constants.dart';
-import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-
-import '../../text_style.dart';
-import '../../widget/animated_dotted_line.dart';
-import '../../widget/parallax_card.dart';
 
 class ContactScreen extends StatefulWidget {
   const ContactScreen({super.key});
@@ -20,204 +14,331 @@ class ContactScreen extends StatefulWidget {
   State<ContactScreen> createState() => _ContactScreenState();
 }
 
-class _ContactScreenState extends State<ContactScreen> {
-  final ValueNotifier<bool> visibility = ValueNotifier<bool>(false);
+class _ContactScreenState extends State<ContactScreen> with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _messageController = TextEditingController();
 
-  void setVisibility() {
-    Future.delayed(const Duration(milliseconds: 300)).then((_) {
-      visibility.value = true;
-    });
-  }
+  final InstitutionSettingController schoolSettingController = Get.find<InstitutionSettingController>();
 
-  void _sendEmail() {
-    if (_formKey.currentState!.validate()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppHelper.translate('email_sent_successfully'))),
-      );
-    }
-  }
+  late AnimationController _fadeController;
+  late Animation<double> _fadeAnimation;
 
   @override
   void initState() {
     super.initState();
-    setVisibility();
+    _fadeController = AnimationController(vsync: this, duration: const Duration(milliseconds: 800));
+    _fadeAnimation = CurvedAnimation(parent: _fadeController, curve: Curves.easeOut);
+    _fadeController.forward();
   }
 
   @override
   void dispose() {
+    _fadeController.dispose();
     _nameController.dispose();
     _emailController.dispose();
     _messageController.dispose();
     super.dispose();
   }
 
+  void _sendMessage() {
+    if (_formKey.currentState!.validate()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppHelper.translate('email_sent_successfully')),
+          backgroundColor: Colors.green,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final InstitutionSettingController schoolSettingController = Get.find<InstitutionSettingController>();
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    double headerHeight = isDesktop ? 380 : 300; // Taller to accommodate the image & overlap
 
-    return Obx(
-      () => schoolSettingController.contactPageSettings.value == null
-          ? SizedBox(
-              height: MediaQuery.of(context).size.height - 200,
-              child: const LoadingAnimationWidget(),
-            )
-          : Column(
-              children: [
-                SizedBox(
-                  height: ResponsiveBuilder.isDesktop(context) ? 400 : 200,
-                  child: ParallaxItem(
-                    height: ResponsiveBuilder.isDesktop(context) ? 800 : 400,
-                    blurSigma: 0,
-                    imageUrl: schoolSettingController.contactPageSettings.value?['header_image'] ?? 'assets/images/raster/bg-3.jpg',
-                    isAsset: (schoolSettingController.contactPageSettings.value?['header_image'] ?? '').isEmpty,
+    return Obx(() {
+      // --- RESTORED LOGIC FROM ORIGINAL CODE ---
+      final contactSettings = schoolSettingController.contactPageSettings.value;
+
+      final String headerImage = contactSettings?['header_image'] ?? 'assets/images/raster/bg-3.jpg';
+      final bool isAsset = headerImage.startsWith('assets/');
+
+      return FadeTransition(
+        opacity: _fadeAnimation,
+        child: Stack(
+          children: [
+            // --- 1. DISTINCT HEADER WITH IMAGE BACKGROUND ---
+            Container(
+              height: headerHeight,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: kPrimaryColor, // Fallback color
+                image: DecorationImage(
+                  image: isAsset ? AssetImage(headerImage) as ImageProvider : NetworkImage(headerImage),
+                  fit: BoxFit.cover,
+                ),
+              ),
+              child: Container(
+                // Heavy overlay to ensure text readability and differentiation from Jumbotron
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      kPrimaryColor.withOpacity(0.9),
+                      kPrimaryColor.withOpacity(0.75),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: kSpacing / 2),
-                  child: RevealDottedLine(
-                    dashLength: ResponsiveBuilder.isMobile(context) ? 5 : 10,
-                    dashGapLength: ResponsiveBuilder.isMobile(context) ? 5 : 10,
-                    lineThickness: ResponsiveBuilder.isMobile(context) ? 2 : 3,
-                    dashColor: kPrimaryColor,
-                    duration: Duration(seconds: 3),
-                    direction: Axis.horizontal,
-                  ),
-                ),
-                const SizedBox(height: 60),
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                  ),
-                  child: ValueListenableBuilder(
-                    valueListenable: visibility,
-                    builder: (context, isVisible, child) {
-                      return AnimatedOpacity(
-                        duration: const Duration(milliseconds: 500),
-                        opacity: isVisible ? 1.0 : 0.0,
-                        child: AnimatedSlide(
-                          duration: const Duration(milliseconds: 500),
-                          offset: isVisible ? const Offset(0, 0) : const Offset(0, 0.2),
-                          child: _buildContactSection(schoolSettingController),
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        AppHelper.translate('contact_us').toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: kSecondaryColor,
+                          letterSpacing: 2.0,
                         ),
-                      );
-                    },
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        AppHelper.translate('get_in_touch'),
+                        style: TextStyle(
+                          fontSize: isDesktop ? 42 : 32,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        "We'd love to hear from you.",
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: Colors.white.withOpacity(0.9),
+                        ),
+                      ),
+                      const SizedBox(height: 50), // Space for overlap
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
+
+            // --- 2. OVERLAPPING FLOATING CARD ---
+            SingleChildScrollView(
+              child: Column(
+                children: [
+                  // Push content down to overlap the header
+                  SizedBox(height: headerHeight - 80),
+
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isDesktop ? desktopContentPadding : kSpacing,
+                    ),
+                    child: Container(
+                      padding: EdgeInsets.all(isDesktop ? 50 : 30),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            blurRadius: 40,
+                            offset: const Offset(0, 15),
+                          ),
+                        ],
+                      ),
+                      child: isDesktop ? _buildDesktopLayout() : _buildMobileLayout(),
+                    ),
+                  ),
+
+                  const SizedBox(height: 100),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildDesktopLayout() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(flex: 3, child: _buildFormSection()),
+        Container(
+          width: 1,
+          height: 400,
+          margin: const EdgeInsets.symmetric(horizontal: 50),
+          color: Colors.grey.shade200,
+        ),
+        Expanded(flex: 2, child: _buildInfoSection()),
+      ],
     );
   }
 
-  /// Builds the Contact Form and Info Section
-  Widget _buildContactSection(InstitutionSettingController schoolSettingController) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: StaggeredGrid.count(
-        crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
-        mainAxisSpacing: 100,
-        crossAxisSpacing: 100,
+  Widget _buildMobileLayout() {
+    return Column(
+      children: [
+        _buildInfoSection(),
+        const SizedBox(height: 40),
+        const Divider(),
+        const SizedBox(height: 40),
+        _buildFormSection(),
+      ],
+    );
+  }
+
+  Widget _buildFormSection() {
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppHelper.translate('send_us_message'),
-                  style: bodyBold(fontSize: 24, color: textColor),
-                ),
-                const SizedBox(height: 16),
-                _buildTextField(_nameController, AppHelper.translate('name'), AppHelper.translate('name_required')),
-                const SizedBox(height: 10),
-                _buildTextField(_emailController, AppHelper.translate('email'), AppHelper.translate('enter_valid_email'), email: true),
-                const SizedBox(height: 10),
-                _buildTextField(_messageController, AppHelper.translate('message'), AppHelper.translate('message_required'), maxLines: 4),
-                const SizedBox(height: 16),
-                MainButton(title: AppHelper.translate('send_message'), tapEvent: _sendEmail, color: textColor),
-              ],
-            ),
+          Text(
+            AppHelper.translate('send_us_message'),
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: kTextColor),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                AppHelper.translate('contact_info'),
-                style: bodyBold(fontSize: 24, color: textColor),
+          const SizedBox(height: 30),
+
+          _buildModernTextField(_nameController, AppHelper.translate('name'), AppHelper.translate('name_required'), Remix.user_line),
+          const SizedBox(height: 20),
+
+          _buildModernTextField(_emailController, AppHelper.translate('email'), AppHelper.translate('enter_valid_email'), Remix.mail_line, email: true),
+          const SizedBox(height: 20),
+
+          _buildModernTextField(_messageController, AppHelper.translate('message'), AppHelper.translate('message_required'), Remix.chat_1_line, maxLines: 5),
+          const SizedBox(height: 30),
+
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: ElevatedButton(
+              onPressed: _sendMessage,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: kPrimaryColor,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                elevation: 0,
               ),
-              const SizedBox(height: 30),
-              _buildInfoRow(
-                icon: Icons.phone,
-                text: schoolSettingController.schoolSetting.value?.phone ?? '',
+              child: Text(
+                AppHelper.translate('send_message').toUpperCase(),
+                style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1),
               ),
-              const SizedBox(height: 20),
-              _buildInfoRow(
-                icon: Icons.email,
-                text: schoolSettingController.schoolSetting.value?.email ?? '',
-              ),
-              const SizedBox(height: 20),
-              _buildInfoRow(
-                icon: Icons.location_on,
-                text: schoolSettingController.schoolSetting.value?.name ?? '',
-                text2: schoolSettingController.schoolSetting.value?.address ?? '',
-              ),
-            ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  /// Reusable TextField Widget
-  Widget _buildTextField(TextEditingController controller, String label, String errorMsg, {int maxLines = 1, bool email = false}) {
+  Widget _buildInfoSection() {
+    final setting = schoolSettingController.schoolSetting.value;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppHelper.translate('contact_info'),
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: kTextColor),
+        ),
+        const SizedBox(height: 30),
+
+        _buildInfoItem(Remix.phone_fill, "Phone", setting?.phone ?? ''),
+        const SizedBox(height: 30),
+        _buildInfoItem(Remix.mail_fill, "Email", setting?.email ?? ''),
+        const SizedBox(height: 30),
+        _buildInfoItem(Remix.map_pin_fill, "Address", setting?.name ?? '', subText: setting?.address),
+
+        const SizedBox(height: 50),
+        Row(
+          children: [
+            _buildSocialIcon(Remix.facebook_circle_fill),
+            const SizedBox(width: 16),
+            _buildSocialIcon(Remix.instagram_fill),
+            const SizedBox(width: 16),
+            _buildSocialIcon(Remix.ri_twitter_x_fill),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildModernTextField(TextEditingController controller, String label, String errorMsg, IconData icon, {bool email = false, int maxLines = 1}) {
     return TextFormField(
       controller: controller,
-      style: body(fontSize: 13),
-      decoration: InputDecoration(
-        labelStyle: body(fontSize: 14),
-        hintStyle: body(fontSize: 14),
-        focusColor: kPrimaryColor,
-        labelText: label,
-        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.grey.shade500)),
-        border: OutlineInputBorder(borderSide: BorderSide(color: Colors.grey.shade500)),
-        focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: kPrimaryColor)),
-      ),
-      keyboardType: email ? TextInputType.emailAddress : TextInputType.text,
       maxLines: maxLines,
+      style: const TextStyle(fontSize: 15, color: Colors.black87),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+        alignLabelWithHint: maxLines > 1,
+        filled: true,
+        fillColor: const Color(0xFFF9FAFB),
+        contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+        prefixIcon: Icon(icon, color: Colors.grey.shade400, size: 20),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: kPrimaryColor, width: 1),
+        ),
+      ),
       validator: (value) {
         if (value == null || value.isEmpty) return errorMsg;
-        if (email && !value.contains('@')) return AppHelper.translate('enter_valid_email');
+        if (email && !GetUtils.isEmail(value)) return AppHelper.translate('enter_valid_email');
         return null;
       },
     );
   }
 
-  /// Reusable Contact Info Row Widget
-  Widget _buildInfoRow({required IconData icon, required String text, String? text2}) {
+  Widget _buildInfoItem(IconData icon, String label, String text, {String? subText}) {
+    if (text.isEmpty) return const SizedBox.shrink();
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 45,
-          height: 45,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: kPrimaryColor, borderRadius: BorderRadius.circular(50)),
-          child: Icon(icon, color: Colors.white, size: 26),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: kPrimaryColor.withOpacity(0.08), borderRadius: BorderRadius.circular(12)),
+          child: Icon(icon, color: kPrimaryColor, size: 22),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 16),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(text, style: bodySemiBold(fontSize: 14)),
-              if (text2 != null) Text(text2, style: bodySemiBold(fontSize: 14)),
+              Text(
+                label,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.grey.shade500),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                text,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: kTextColor),
+              ),
+              if (subText != null && subText.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(subText, style: TextStyle(fontSize: 14, color: Colors.grey.shade600, height: 1.4)),
+                ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSocialIcon(IconData icon) {
+    return InkWell(
+      onTap: () {},
+      child: Icon(icon, color: Colors.grey.shade400, size: 28),
     );
   }
 }

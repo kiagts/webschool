@@ -1,6 +1,6 @@
+import 'dart:ui'; // Required for ImageFilter
+import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/frontend/constants.dart';
 import 'package:skulhub/models/fronted/feature_block_model.dart';
@@ -22,6 +22,9 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
   late Animation<double> _fadeAnimation;
   late AnimationController _slideController;
   late Animation<Offset> _slideAnimation;
+
+  final CarouselSliderController _carouselController = CarouselSliderController();
+  bool _isHoveringCarousel = false;
 
   @override
   void initState() {
@@ -88,49 +91,246 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
     final bool isDesktop = ResponsiveBuilder.isDesktop(context);
     final blocks = featureBlock.blocks;
 
-    if (blocks == null || blocks.isEmpty) return const SizedBox.shrink();
-
     return Padding(
       padding: EdgeInsets.symmetric(
         vertical: isDesktop ? 60 : 40,
       ),
       child: Column(
         children: [
-          // --- 1. SECTION HEADER (Fixed Properties) ---
           _buildSectionHeader(context, featureBlock),
 
-          const SizedBox(height: 60),
+          if (blocks != null && blocks.isNotEmpty) ...[
+            const SizedBox(height: 40),
 
-          // --- 2. BLOCKS CONTENT ---
-          if (blocks.length > 2 && isDesktop)
-            _buildGridLayout(context, blocks)
-          else
-            Column(
-              spacing: 20,
-              children: blocks.asMap().entries.map((entry) {
-                final index = entry.key;
-                final block = entry.value;
-                return _buildZigZagItem(context, block, index % 2 == 0);
-              }).toList(),
-            ),
+            if (featureBlock.sectionType == 'carousel_card')
+              _buildCarouselSection(context, blocks)
+            else if (blocks.length > 2 && isDesktop)
+              _buildGridLayout(context, blocks)
+            else
+              Column(
+                children: blocks.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final block = entry.value;
+                  return _buildZigZagItem(context, block, index % 2 == 0);
+                }).toList(),
+              ),
+          ],
         ],
       ),
     );
   }
 
-  /// Fixed: Uses correct property names (sectionTitle, sectionSubtitle, etc.)
+  Widget _buildCarouselSection(BuildContext context, List<BlockItem> blocks) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double containerWidth = constraints.maxWidth;
+        const double cardWidth = 300;
+        const double cardHeight = 440;
+
+        double viewportFraction = cardWidth / containerWidth;
+        if (viewportFraction > 0.9) viewportFraction = 0.85;
+        if (viewportFraction < 0.25) viewportFraction = 0.25;
+
+        return MouseRegion(
+          onEnter: (_) => setState(() => _isHoveringCarousel = true),
+          onExit: (_) => setState(() => _isHoveringCarousel = false),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              CarouselSlider.builder(
+                carouselController: _carouselController,
+                itemCount: blocks.length,
+                itemBuilder: (context, index, realIdx) {
+                  final block = blocks[index];
+                  return Center(
+                    child: SizedBox(
+                      width: cardWidth,
+                      height: cardHeight,
+                      child: _buildCarouselCard(block),
+                    ),
+                  );
+                },
+                options: CarouselOptions(
+                  height: cardHeight + 30,
+                  viewportFraction: viewportFraction,
+                  enableInfiniteScroll: blocks.length > 3,
+                  autoPlay: true,
+                  autoPlayInterval: const Duration(seconds: 5),
+                  pauseAutoPlayOnTouch: true,
+                  enlargeCenterPage: true,
+                  enlargeFactor: 0.15,
+                  scrollPhysics: const BouncingScrollPhysics(),
+                ),
+              ),
+
+              // Navigation Buttons
+              Positioned(
+                left: 20,
+                child: _buildNavButton(
+                  icon: Icons.arrow_back_ios_new_rounded,
+                  onTap: () => _carouselController.previousPage(),
+                ),
+              ),
+              Positioned(
+                right: 20,
+                child: _buildNavButton(
+                  icon: Icons.arrow_forward_ios_rounded,
+                  onTap: () => _carouselController.nextPage(),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildNavButton({required IconData icon, required VoidCallback onTap}) {
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 300),
+      opacity: _isHoveringCarousel ? 1.0 : 0.0,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(50),
+          child: Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withOpacity(0.8),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.1),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(50),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                child: Center(
+                  child: Icon(icon, color: kPrimaryColor, size: 20),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCarouselCard(BlockItem block) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 15),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.06),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+        border: Border.all(color: Colors.grey.shade100),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.max,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            aspectRatio: 1.0,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: (block.image != null && block.image!.isNotEmpty)
+                    ? ImageWidget(
+                        imageUrl: block.image!,
+                        width: double.infinity,
+                        height: double.infinity,
+                      )
+                    : Container(
+                        color: kPrimaryColor.withOpacity(0.05),
+                        child: Icon(Icons.image, size: 60, color: kPrimaryColor.withOpacity(0.3)),
+                      ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 20),
+
+          // --- BEAUTIFUL TYPOGRAPHY ---
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              block.title ?? '',
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 18, // Bigger
+                fontWeight: FontWeight.w900, // Extra Bold
+                color: kTextColor,
+                height: 1.1,
+                letterSpacing: -0.5, // Tight spacing for modern look
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                block.description ?? '',
+                textAlign: TextAlign.center,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15, // Readable size
+                  fontWeight: FontWeight.w500, // Medium weight
+                  color: Colors.grey.shade700, // Deeper grey for contrast
+                  height: 1.5, // Comfortable reading height
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- SECTION HEADER WITH FIXED SPACING ---
   Widget _buildSectionHeader(BuildContext context, FeatureBlockModel featureBlock) {
     bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    bool isCarousel = featureBlock.sectionType == 'carousel_card';
 
-    // Check if we have data to show
-    if ((featureBlock.sectionTitle == null || featureBlock.sectionTitle!.isEmpty) && (featureBlock.sectionSubtitle == null || featureBlock.sectionSubtitle!.isEmpty) && (featureBlock.sectionDescription == null || featureBlock.sectionDescription!.isEmpty)) {
+    // Logic: Only show description if it exists AND it is NOT a carousel (as requested)
+    bool showDescription = featureBlock.sectionDescription != null && featureBlock.sectionDescription!.isNotEmpty && !isCarousel;
+
+    if ((featureBlock.sectionTitle == null || featureBlock.sectionTitle!.isEmpty) && (featureBlock.sectionSubtitle == null || featureBlock.sectionSubtitle!.isEmpty) && !showDescription) {
       return const SizedBox.shrink();
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Subtitle (Tagline)
         if (featureBlock.sectionSubtitle != null && featureBlock.sectionSubtitle!.isNotEmpty)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -150,7 +350,6 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
             ),
           ),
 
-        // Main Title
         if (featureBlock.sectionTitle != null && featureBlock.sectionTitle!.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 20),
@@ -166,8 +365,8 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
             ),
           ),
 
-        // Description
-        if (featureBlock.sectionDescription != null && featureBlock.sectionDescription!.isNotEmpty)
+        // Show description only if valid and not carousel
+        if (showDescription)
           Container(
             constraints: BoxConstraints(maxWidth: isDesktop ? 700 : double.infinity),
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -182,7 +381,9 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
             ),
           ),
 
-        const SizedBox(height: 20),
+        // Dynamic Spacing: Small gap if description hidden, larger if visible
+        SizedBox(height: showDescription ? 20 : 10),
+
         Container(
           width: 60,
           height: 4,
@@ -327,7 +528,6 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
         borderRadius: BorderRadius.circular(20),
         child: ImageWidget(
           imageUrl: block.image!,
-
           width: double.infinity,
         ),
       ),
@@ -391,19 +591,6 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
             height: 1.6,
             color: Colors.grey.shade600,
           ),
-        ),
-
-        const SizedBox(height: 32),
-
-        OutlinedButton(
-          onPressed: () => context.go(AppUrl.dashboard),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: kPrimaryColor,
-            side: BorderSide(color: kPrimaryColor),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-          child: const Text("Learn More"),
         ),
       ],
     );

@@ -34,7 +34,7 @@ class _ArticleNewsComponentState extends State<ArticleNewsComponent> {
 
   void getArticles() async {
     try {
-      QuerySnapshot querySnapshot = await dbRefs.articlesRef.where('status', isEqualTo: 'published').orderBy('published_at', descending: true).limit(6).get();
+      QuerySnapshot querySnapshot = await dbRefs.articlesRef.orderBy('published_at', descending: true).limit(6).get();
 
       articles.value = querySnapshot.docs.map((e) => ArticleModel.fromFirestore(e)).toList();
     } catch (e) {
@@ -139,7 +139,7 @@ class _ArticleNewsComponentState extends State<ArticleNewsComponent> {
               children: articles.map((article) {
                 return ArticleCard(
                   article: article,
-                  onClick: () => context.go('${AppUrl.news}/${article.id}'),
+                  onClick: () => context.go('${AppUrl.article}/details?id=${article.id}'),
                 );
               }).toList(),
             ),
@@ -159,7 +159,7 @@ class _ArticleNewsComponentState extends State<ArticleNewsComponent> {
   /// Custom "Shadow Emerge" Semi-Transparent Button
   Widget _buildShadowButton(BuildContext context) {
     return InkWell(
-      onTap: () => context.go(AppUrl.news),
+      onTap: () => context.go(AppUrl.article),
       borderRadius: BorderRadius.circular(50),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),

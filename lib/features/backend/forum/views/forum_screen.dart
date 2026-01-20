@@ -42,17 +42,10 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
   final ValueNotifier<bool> isFabVisible = ValueNotifier(true);
   bool _isUpdatingFab = false;
 
-  TaskType? filter;
-
   @override
   void initState() {
     super.initState();
-
-    _fabController = AnimationController(
-      duration: const Duration(milliseconds: 500),
-      vsync: this,
-    );
-
+    _fabController = AnimationController(duration: const Duration(milliseconds: 500), vsync: this);
     _scrollController.addListener(() {
       if (_isUpdatingFab) return;
       _isUpdatingFab = true;
@@ -78,7 +71,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ResponsiveBuilder.isDesktop(context) ? null : Theme.of(context).cardColor,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: ResponsiveBuilder(
         mobileBuilder: mobileBuilder,
         tabletBuilder: tabletBuilder,
@@ -89,441 +82,300 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
     );
   }
 
+  // --- MOBILE BUILDER ---
   Widget mobileBuilder(BuildContext context, BoxConstraints constrain) => Obx(
     () => CustomScrollView(
       controller: _scrollController,
       slivers: [
         MobileSliverAppbar(),
         SliverToBoxAdapter(
-          child: Container(color: Theme.of(context).cardColor, padding: EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, 0), child: buildHeader()),
+          child: Padding(padding: const EdgeInsets.all(kSpacing), child: buildHeader()),
         ),
         SliverStickyHeader.builder(
           builder: (context, state) {
-            return Container(color: Theme.of(context).cardColor, padding: EdgeInsets.fromLTRB(kSpacing, kSpacing * 2, kSpacing, kSpacing), child: buildTabsAndFilter());
+            return Container(
+              color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.96),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              // FIX: Used the robust version that handles overflow
+              child: buildTabsAndFilter(),
+            );
           },
-          sliver: SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: _buildPostList(),
-            ),
+          sliver: SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+            sliver: SliverList(delegate: SliverChildListDelegate([_buildPostList()])),
           ),
         ),
         SliverToBoxAdapter(
-          child: Obx(
-            () => controller.totalPages > 1 && !controller.firstLoading.value
-                ? PaginationWidget(
+          child: Padding(
+            padding: const EdgeInsets.all(kSpacing),
+            child: Column(
+              children: [
+                if (controller.totalPages > 1 && !controller.firstLoading.value)
+                  PaginationWidget(
                     currentPage: controller.currentPage,
                     totalPages: controller.totalPages,
                     pageSize: controller.pageSize,
                     isMobile: true,
                     primary: Theme.of(context).colorScheme.primary,
                     selectedSort: controller.selectedSort.value,
-                    onFetchPosts: ({required page, required sortBy}) {
-                      controller.fetchPosts(page: page);
-                    },
-                  )
-                : SizedBox(),
+                    onFetchPosts: ({required page, required sortBy}) => controller.fetchPosts(page: page),
+                  ),
+                const SizedBox(height: 20),
+                if (!controller.firstLoading.value) ...[
+                  _buildSideCard(child: _buildPopularPost()),
+                  const SizedBox(height: 16),
+                  _buildSideCard(child: _popularTags()),
+                ],
+                SafeArea(
+                  top: false,
+                  child: SizedBox(),
+                ),
+              ],
+            ),
           ),
         ),
-        if (!controller.firstLoading.value) ...[
-          SliverToBoxAdapter(
-            child: Container(
-              width: double.infinity,
-              padding: EdgeInsets.all(kSpacing),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(kBorderRadius),
-                color: Theme.of(context).cardColor,
-              ),
-              child: _buildPopularPost(),
-            ),
-          ),
-          SliverToBoxAdapter(child: SizedBox(height: kSpacing)),
-          SliverToBoxAdapter(
-            child: Container(
-              width: double.infinity,
-              padding: EdgeInsets.all(kSpacing),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(kBorderRadius),
-                color: Theme.of(context).cardColor,
-              ),
-              child: _popularTags(),
-            ),
-          ),
-        ],
-        SliverToBoxAdapter(child: SafeArea(top: false, child: SizedBox())),
       ],
     ),
   );
 
-  Widget tabletBuilder(BuildContext context, BoxConstraints constrain) {
+  // --- DESKTOP BUILDER (2 Columns) ---
+  Widget desktopBuilder(BuildContext context, BoxConstraints constrain) {
     return Column(
       children: [
-        MobileAppbar(),
-        SizedBox(height: kSpacing),
+        DesktopAppBar(),
+        const SizedBox(height: 20),
         Expanded(
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
-              color: Theme.of(context).cardColor,
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
-              child: ListView(
-                controller: _scrollController,
-                padding: EdgeInsets.zero,
-                children: [
-                  Container(
-                    margin: EdgeInsets.symmetric(horizontal: kSpacing * 2),
-                    padding: EdgeInsets.symmetric(vertical: 10),
-                    child: Row(
-                      children: [
-                        buildTabsAndFilter(),
-                        Spacer(),
-                        SizedBox(width: 400, child: buildHeader()),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: kSpacing * 2, vertical: 10),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            children: [
-                              _buildPostList(),
-                              SizedBox(height: 10),
-                              Obx(
-                                () => controller.totalPages > 1 && !controller.firstLoading.value
-                                    ? Padding(
-                                        padding: const EdgeInsets.only(top: 30),
-                                        child: PaginationWidget(
-                                          currentPage: controller.currentPage,
-                                          totalPages: controller.totalPages,
-                                          pageSize: controller.pageSize,
-                                          isMobile: false,
-                                          primary: Theme.of(context).colorScheme.primary,
-                                          selectedSort: controller.selectedSort.value,
-                                          onFetchPosts: ({required page, required sortBy}) {
-                                            controller.fetchPosts(page: page);
-                                          },
-                                        ),
-                                      )
-                                    : SizedBox(),
-                              ),
-                            ],
-                          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Main Content
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: CustomScrollView(
+                    controller: _scrollController,
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: Padding(padding: const EdgeInsets.only(bottom: 20), child: buildHeader()),
+                      ),
+                      SliverStickyHeader(
+                        header: Container(color: Theme.of(context).scaffoldBackgroundColor, padding: const EdgeInsets.only(bottom: 20), child: buildTabsAndFilter()),
+                        sliver: SliverList(
+                          delegate: SliverChildListDelegate([
+                            _buildPostList(),
+                            const SizedBox(height: 30),
+                            Obx(
+                              () => controller.totalPages > 1 && !controller.firstLoading.value
+                                  ? PaginationWidget(
+                                      currentPage: controller.currentPage,
+                                      totalPages: controller.totalPages,
+                                      pageSize: controller.pageSize,
+                                      isMobile: false,
+                                      primary: Theme.of(context).colorScheme.primary,
+                                      selectedSort: controller.selectedSort.value,
+                                      onFetchPosts: ({required page, required sortBy}) => controller.fetchPosts(page: page),
+                                    )
+                                  : const SizedBox(),
+                            ),
+                            const SizedBox(height: 50),
+                          ]),
                         ),
-                        SizedBox(width: kSpacing),
-                        SizedBox(
-                          width: 220,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                width: double.infinity,
-                                constraints: BoxConstraints(minHeight: 100),
-                                padding: EdgeInsets.all(kSpacing),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(5),
-                                  color: Theme.of(context).cardColor,
-                                ),
-                                child: _buildPopularPost(),
-                              ),
-                              SizedBox(height: kSpacing),
-                              Container(
-                                width: double.infinity,
-                                constraints: BoxConstraints(minHeight: 100),
-                                padding: EdgeInsets.all(kSpacing),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(5),
-                                  color: Theme.of(context).cardColor,
-                                ),
-                                child: _popularTags(),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
+
+              // Sidebar
+              SizedBox(
+                width: 340,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(right: 20, bottom: 20),
+                  child: Column(
+                    children: [
+                      _buildSideCard(child: _buildPopularPost()),
+                      const SizedBox(height: 20),
+                      _buildSideCard(child: _popularTags()),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ],
     );
   }
 
-  Widget desktopBuilder(BuildContext context, BoxConstraints constrain) {
-    return Column(
-      children: [
-        DesktopAppBar(),
-        SizedBox(height: kSpacing),
-        Expanded(
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
-              color: Theme.of(context).cardColor,
-              border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
-              child: ListView(
-                controller: _scrollController,
-                padding: EdgeInsets.zero,
-                children: [
-                  Container(
-                    margin: EdgeInsets.symmetric(horizontal: kSpacing * 2),
-                    padding: EdgeInsets.symmetric(vertical: 10),
-                    child: Row(
-                      children: [
-                        buildTabsAndFilter(),
-                        Spacer(),
-                        SizedBox(width: 400, child: buildHeader()),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: kSpacing * 2, vertical: 10),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            children: [
-                              _buildPostList(),
-                              SizedBox(height: 10),
-                              Obx(
-                                () => controller.totalPages > 1 && !controller.firstLoading.value
-                                    ? Padding(
-                                        padding: const EdgeInsets.only(top: 30),
-                                        child: PaginationWidget(
-                                          currentPage: controller.currentPage,
-                                          totalPages: controller.totalPages,
-                                          pageSize: controller.pageSize,
-                                          isMobile: false,
-                                          primary: Theme.of(context).colorScheme.primary,
-                                          selectedSort: controller.selectedSort.value,
-                                          onFetchPosts: ({required page, required sortBy}) {
-                                            controller.fetchPosts(page: page);
-                                          },
-                                        ),
-                                      )
-                                    : SizedBox(),
-                              ),
-                            ],
-                          ),
-                        ),
-                        SizedBox(width: kSpacing),
-                        SizedBox(
-                          width: 280,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                width: double.infinity,
-                                constraints: BoxConstraints(minHeight: 100),
-                                padding: EdgeInsets.all(kSpacing),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(5),
-                                  color: Theme.of(context).cardColor,
-                                ),
-                                child: _buildPopularPost(),
-                              ),
-                              SizedBox(height: kSpacing),
-                              Container(
-                                width: double.infinity,
-                                constraints: BoxConstraints(minHeight: 100),
-                                padding: EdgeInsets.all(kSpacing),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(5),
-                                  color: Theme.of(context).cardColor,
-                                ),
-                                child: _popularTags(),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+  Widget tabletBuilder(BuildContext context, BoxConstraints constrain) => desktopBuilder(context, constrain);
+
+  // --- WIDGETS ---
+
+  Widget _buildSideCard({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Theme.of(context).colorScheme.outline.withOpacity(0.05)),
+        boxShadow: [
+          BoxShadow(
+            color: Theme.of(context).shadowColor.withOpacity(0.04),
+            blurRadius: 20,
+            offset: const Offset(0, 4),
           ),
-        ),
-      ],
+        ],
+      ),
+      child: child,
     );
   }
 
   Widget buildHeader() {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        SizedBox(
-          width: ResponsiveBuilder.isMobile(context) ? 200 : 250,
-          height: 35,
-          child: TextField(
-            controller: controller.searchController,
-            onChanged: (value) {
-              controller.fetchPosts(page: 1);
-            },
-            decoration: AppDecoration.customInputDecoration(
-              context,
-              hintText: AppHelper.translate('search').toTitleCase(),
-              prefixIcon: Icon(Icons.search, size: 20),
+        Expanded(
+          child: Container(
+            height: 50,
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: Theme.of(context).colorScheme.outline.withOpacity(0.05)),
+              boxShadow: [BoxShadow(color: Theme.of(context).shadowColor.withOpacity(0.04), blurRadius: 16, offset: const Offset(0, 4))],
             ),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: [
+                Icon(EvaIcons.searchOutline, color: Theme.of(context).colorScheme.primary.withOpacity(0.7)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: TextField(
+                    controller: controller.searchController,
+                    onChanged: (value) => controller.fetchPosts(page: 1),
+
+                    decoration: InputDecoration(
+                      hintText: AppHelper.translate('search_topics').toSentenceCase(),
+                      enabledBorder: InputBorder.none,
+                      border: InputBorder.none,
+                      hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 14),
+                    ),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        ElevatedButton(
+        const SizedBox(width: 16),
+        ElevatedButton.icon(
           onPressed: () => AppRoutes.pushGlobalScreen(child: PostFormScreen()),
           style: ElevatedButton.styleFrom(
-            backgroundColor: Theme.of(context).primaryColor,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            elevation: 8,
+            minimumSize: Size(100, 50),
+            shadowColor: Theme.of(context).colorScheme.primary.withOpacity(0.3),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
           ),
-          child: Text(
-            AppHelper.translate('ask_question').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
+          icon: const Icon(EvaIcons.editOutline, size: 18),
+          label: Text(
+            ResponsiveBuilder.isMobile(context) ? AppHelper.translate('ask').toTitleCase() : AppHelper.translate('ask_question').toTitleCase(),
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         ),
       ],
     );
   }
 
-  Widget floatingButton() {
-    final userController = Get.find<UserController>();
-    String userRole = userController.userData.value?.role ?? 'student';
-    final isAdmin = userRole == 'admin';
-    final theme = Theme.of(context);
-
-    return CustomFloatingMenuButton(
-      animationController: _fabController,
-      isVisible: isFabVisible,
-      padding: ResponsiveBuilder.isDesktop(context) ? EdgeInsets.zero : null,
-      items: [
-        if (isAdmin)
-          FloatingMenuItem(
-            icon: Icon(EvaIcons.folderOutline, color: theme.colorScheme.onSurface),
-            label: floatingText(AppHelper.translate('topics')),
-            onTap: () => AppRoutes.pushGlobalScreen(child: const TopicsScreen()),
-          ),
-        FloatingMenuItem(
-          icon: Icon(EvaIcons.paperPlaneOutline, color: theme.colorScheme.onSurface),
-          label: floatingText(AppHelper.translate('my_posts')),
-          onTap: () => AppRoutes.pushGlobalScreen(child: const MyPostScreen()),
-        ),
-        FloatingMenuItem(
-          icon: Icon(EvaIcons.bookmarkOutline, color: theme.colorScheme.onSurface),
-          label: floatingText(AppHelper.translate('bookmark')),
-          onTap: () => AppRoutes.pushGlobalScreen(child: const ForumBookmarkScreen()),
-        ),
-        FloatingMenuItem(
-          icon: Icon(EvaIcons.plus, color: theme.colorScheme.onSurface),
-          label: floatingText(AppHelper.translate('ask_question')),
-          onTap: () => AppRoutes.pushGlobalScreen(child: const PostFormScreen()),
-        ),
-      ],
-    );
-  }
-
-  Widget floatingText(String text) => Text(
-    text.toTitleCase(),
-    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-      fontWeight: FontWeight.w600,
-      fontSize: 13,
-      color: Theme.of(context).colorScheme.onSurface,
-    ),
-  );
-
+  // --- FIXED TAB ROW TO PREVENT OVERFLOW ---
   Widget buildTabsAndFilter() {
     return Obx(
-      () => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.zero,
-        child: Row(
-          children: [
-            _buildSortTab('newest', AppHelper.translate('newest').toSentenceCase()),
-            const SizedBox(width: 8),
-            _buildSortTab('active', AppHelper.translate('active').toSentenceCase()),
-            const SizedBox(width: 8),
-            _buildSortTab('unanswered', AppHelper.translate('unanswered').toSentenceCase()),
-            const SizedBox(width: 8),
-            PopupMenuButton<String>(
+      () => Row(
+        children: [
+          // 1. Wrap tabs in Expanded + SingleChildScrollView to allow scrolling
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _buildPillTab('newest', AppHelper.translate('newest').toSentenceCase()),
+                  const SizedBox(width: 12),
+                  _buildPillTab('active', AppHelper.translate('active').toSentenceCase()),
+                  const SizedBox(width: 12),
+                  _buildPillTab('unanswered', AppHelper.translate('unanswered').toSentenceCase()),
+                  const SizedBox(width: 12), // Extra padding at end
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(width: 8),
+
+          // 2. Filter Button remains pinned to the right
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+              boxShadow: [BoxShadow(color: Theme.of(context).shadowColor.withOpacity(0.03), blurRadius: 10)],
+            ),
+            child: PopupMenuButton<String>(
+              icon: Row(
+                mainAxisSize: MainAxisSize.min, // Ensure it takes min space
+                children: [
+                  Icon(Icons.filter_list_rounded, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                  if (ResponsiveBuilder.isDesktop(context)) ...[
+                    // Show text only on wider screens if desired, or keep it small
+                    const SizedBox(width: 8),
+                    Text(
+                      "Filter",
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                    ),
+                  ],
+                ],
+              ),
               onSelected: (value) {
                 controller.selectedSort.value = value;
                 controller.fetchPosts(page: 1);
               },
-              itemBuilder: (context) {
-                TextStyle? textStyle(itemValue) => Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontSize: 13,
-                  color: itemValue == controller.selectedSort.value ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                );
-                return [
-                  PopupMenuItem(
-                    value: 'highest_score',
-                    child: Text(AppHelper.translate('highest_score').toSentenceCase(), style: textStyle('highest_score')),
-                  ),
-                  PopupMenuItem(
-                    value: 'most_frequent',
-                    child: Text(AppHelper.translate('most_frequent').toSentenceCase(), style: textStyle('most_frequent')),
-                  ),
-                ];
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: ['highest_score', 'most_frequent'].contains(controller.selectedSort.value) ? Theme.of(context).primaryColor.withOpacity(0.1) : Colors.transparent,
-                  border: Border.all(color: ['highest_score', 'most_frequent'].contains(controller.selectedSort.value) ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.2)),
-                  borderRadius: BorderRadius.circular(kBorderRadius),
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      AppHelper.translate('more').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: 13,
-                        color: ['highest_score', 'most_frequent'].contains(controller.selectedSort.value) ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(Icons.arrow_drop_down, size: 16, color: ['highest_score', 'most_frequent'].contains(controller.selectedSort.value) ? Theme.of(context).primaryColor : null),
-                  ],
-                ),
-              ),
+              itemBuilder: (context) => [
+                PopupMenuItem(value: 'highest_score', child: Text(AppHelper.translate('highest_score'))),
+                PopupMenuItem(value: 'most_frequent', child: Text(AppHelper.translate('most_frequent'))),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildSortTab(String value, String label) {
-    return Obx(
-      () => InkWell(
-        splashColor: Colors.transparent,
-        hoverColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        onTap: () {
-          controller.selectedSort.value = value;
-          controller.fetchPosts(page: 1);
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: controller.selectedSort.value == value ? Theme.of(context).primaryColor.withOpacity(0.1) : Colors.transparent,
-            border: Border.all(color: controller.selectedSort.value == value ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.2)),
-            borderRadius: BorderRadius.circular(kBorderRadius),
-          ),
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontSize: 13,
-              color: controller.selectedSort.value == value ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-            ),
+  Widget _buildPillTab(String value, String label) {
+    final bool isActive = controller.selectedSort.value == value;
+    final primary = Theme.of(context).colorScheme.primary;
+
+    return InkWell(
+      onTap: () {
+        controller.selectedSort.value = value;
+        controller.fetchPosts(page: 1);
+      },
+      borderRadius: BorderRadius.circular(30),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        decoration: BoxDecoration(
+          color: isActive ? primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: isActive ? primary : Theme.of(context).dividerColor.withOpacity(0.1)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isActive ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+            fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+            fontSize: 13,
           ),
         ),
       ),
@@ -533,62 +385,59 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
   Widget _buildPostList() {
     return Obx(
       () => controller.firstLoading.value
-          ? StaggeredGrid.count(
-              crossAxisCount: ResponsiveBuilder.isMobile(context) ? 1 : 2,
-              mainAxisSpacing: kSpacing,
-              crossAxisSpacing: kSpacing,
-              children: List.generate(
-                6,
-                (index) => StaggeredGridTile.fit(
-                  crossAxisCellCount: 1,
-                  child: Shimmer.fromColors(
-                    baseColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.05),
-                    highlightColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-                      ),
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: [200.0, 180.0, 190.0, 260.0, 200.0, 220.0][index], // Varying heights
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            )
+          ? _buildShimmerGrid()
           : controller.posts.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Text(
-                AppHelper.translate('no_questions_found').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15),
-              ),
-            )
+          ? _buildEmptyState()
           : StaggeredGrid.count(
               crossAxisCount: ResponsiveBuilder.isMobile(context) ? 1 : 2,
-              mainAxisSpacing: kSpacing,
-              crossAxisSpacing: kSpacing,
+              mainAxisSpacing: ResponsiveBuilder.isMobile(context) ? kSpacing : 20,
+              crossAxisSpacing: ResponsiveBuilder.isMobile(context) ? kSpacing : 20,
               children: controller.posts.map((post) {
                 UserModel? author = controller.authors[post.authorId];
-                return StaggeredGridTile.fit(
-                  crossAxisCellCount: 1,
-                  child: ResponsiveBuilder.isMobile(context)
-                      ? Column(
-                          children: [
-                            PostCard(post: post, author: author),
-                            Divider(
-                              thickness: 5,
-                              color: Theme.of(context).canvasColor,
-                            ),
-                          ],
-                        )
-                      : PostCard(post: post, author: author),
-                );
+                return PostCard(post: post, author: author);
               }).toList(),
             ),
+    );
+  }
+
+  Widget _buildShimmerGrid() {
+    return StaggeredGrid.count(
+      crossAxisCount: ResponsiveBuilder.isMobile(context) ? 1 : 2,
+      mainAxisSpacing: ResponsiveBuilder.isMobile(context) ? kSpacing : 20,
+      crossAxisSpacing: ResponsiveBuilder.isMobile(context) ? kSpacing : 20,
+      children: List.generate(
+        4,
+        (index) => Shimmer.fromColors(
+          baseColor: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.5),
+          highlightColor: Theme.of(context).colorScheme.surface,
+          child: Container(
+            height: 220,
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(color: Theme.of(context).disabledColor.withOpacity(0.1), shape: BoxShape.circle),
+              child: Icon(EvaIcons.inboxOutline, size: 40, color: Theme.of(context).disabledColor),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              AppHelper.translate('no_questions_found').toTitleCase(),
+              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -596,33 +445,47 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          AppHelper.translate('popular_posts').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), shape: BoxShape.circle),
+              child: const Icon(EvaIcons.trendingUpOutline, color: Colors.orange, size: 16),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              AppHelper.translate('popular_posts').toTitleCase(),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 24),
         Obx(() {
           return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: controller.popularPosts.map((post) {
+            children: controller.popularPosts.asMap().entries.map((entry) {
+              final post = entry.value;
+              final index = entry.key;
               return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.only(bottom: 20),
                 child: InkWell(
-                  hoverColor: Colors.transparent,
                   onTap: () => context.go('${AppUrl.forum}/details?id=${post.id}'),
-                  child: Text(
-                    post.title,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontSize: 13,
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "${index + 1}",
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary.withOpacity(0.2)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          post.title,
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.4, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               );
@@ -633,115 +496,96 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
     );
   }
 
-  Widget _popularTags() => SizedBox(
-    width: double.infinity,
-    child: Column(
+  Widget _popularTags() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(color: Colors.purple.withOpacity(0.1), shape: BoxShape.circle),
+            child: const Icon(EvaIcons.hashOutline, color: Colors.purple, size: 16),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            AppHelper.translate('trending_tags').toSentenceCase(),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+          ),
+        ],
+      ),
+      const SizedBox(height: 20),
+      _buildTagSection('Today', controller.dailyTags),
+      Divider(height: 40, color: Theme.of(context).dividerColor.withOpacity(0.05)), // Subtle Divider
+      _buildTagSection('Weekly', controller.weeklyTags),
+    ],
+  );
+
+  Widget _buildTagSection(String title, List<dynamic> tags) {
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          AppHelper.translate('trending_tags').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+          title.toUpperCase(),
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: Theme.of(context).disabledColor),
         ),
         const SizedBox(height: 12),
-        Text(
-          AppHelper.translate('today').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 10),
         Obx(() {
-          if (controller.dailyTags.isEmpty) {
-            return Text(
-              AppHelper.translate('no_tags_available').toSentenceCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
-            );
-          }
+          if (tags.isEmpty) return Text("No tags yet", style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor));
           return Wrap(
             spacing: 10,
             runSpacing: 10,
-            children: controller.dailyTags.map((tagData) {
-              return InkWell(
-                splashColor: Colors.transparent,
-                hoverColor: Colors.transparent,
-                onTap: () => context.go('${AppUrl.forum}/tags?value=${tagData['tag']}'),
-                child: Text(
-                  '#${tagData['tag']} ${tagData['count']}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+            children: tags
+                .map(
+                  (t) => InkWell(
+                    onTap: () => context.go('${AppUrl.forum}/tags?value=${t['tag']}'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(color: Theme.of(context).colorScheme.secondary.withOpacity(0.08), borderRadius: BorderRadius.circular(20)),
+                      child: Text(
+                        '#${t['tag']}',
+                        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   ),
-                ),
-              );
-            }).toList(),
-          );
-        }),
-        const SizedBox(height: 12),
-        Text(
-          AppHelper.translate('weekly').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 10),
-        Obx(() {
-          if (controller.weeklyTags.isEmpty) {
-            return Text(
-              AppHelper.translate('no_tags_available').toSentenceCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
-            );
-          }
-          return Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: controller.weeklyTags.map((tagData) {
-              return InkWell(
-                splashColor: Colors.transparent,
-                hoverColor: Colors.transparent,
-                onTap: () => context.go('${AppUrl.forum}/tags?value=${tagData['tag']}'),
-                child: Text(
-                  '#${tagData['tag']} ${tagData['count']}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                  ),
-                ),
-              );
-            }).toList(),
-          );
-        }),
-        const SizedBox(height: 12),
-        Text(
-          AppHelper.translate('monthly').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 10),
-        Obx(() {
-          if (controller.monthlyTags.isEmpty) {
-            return Text(
-              AppHelper.translate('no_tags_available').toSentenceCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
-            );
-          }
-          return Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: controller.monthlyTags.map((tagData) {
-              return InkWell(
-                splashColor: Colors.transparent,
-                hoverColor: Colors.transparent,
-                onTap: () => context.go('${AppUrl.forum}/tags?value=${tagData['tag']}'),
-                child: Text(
-                  '#${tagData['tag']} ${tagData['count']}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                  ),
-                ),
-              );
-            }).toList(),
+                )
+                .toList(),
           );
         }),
       ],
-    ),
-  );
+    );
+  }
+
+  Widget floatingButton() {
+    final userController = Get.find<UserController>();
+    String userRole = userController.userData.value?.role ?? 'student';
+    final isAdmin = userRole == 'admin';
+
+    return CustomFloatingMenuButton(
+      animationController: _fabController,
+      isVisible: isFabVisible,
+      items: [
+        if (isAdmin)
+          FloatingMenuItem(
+            icon: const Icon(EvaIcons.folderOutline),
+            label: Text(AppHelper.translate('topics'), style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+            onTap: () => AppRoutes.pushGlobalScreen(child: const TopicsScreen()),
+          ),
+        FloatingMenuItem(
+          icon: const Icon(EvaIcons.paperPlaneOutline),
+          label: Text(AppHelper.translate('my_posts'), style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+          onTap: () => AppRoutes.pushGlobalScreen(child: const MyPostScreen()),
+        ),
+        FloatingMenuItem(
+          icon: const Icon(EvaIcons.bookmarkOutline),
+          label: Text(AppHelper.translate('bookmark'), style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+          onTap: () => AppRoutes.pushGlobalScreen(child: const ForumBookmarkScreen()),
+        ),
+        FloatingMenuItem(
+          icon: const Icon(EvaIcons.plus),
+          label: Text(AppHelper.translate('ask_question'), style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+          onTap: () => AppRoutes.pushGlobalScreen(child: const PostFormScreen()),
+        ),
+      ],
+    );
+  }
 }

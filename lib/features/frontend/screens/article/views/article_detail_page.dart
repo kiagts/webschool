@@ -61,13 +61,13 @@ class _ArticleDetailPageState extends State<ArticleDetailPage> {
         automaticallyImplyLeading: false,
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 16.0),
+            padding: const EdgeInsets.only(left: 16.0),
             child: IconButton(
               onPressed: () {
                 if (context.canPop()) {
                   context.pop();
                 } else {
-                  context.go(AppUrl.news);
+                  context.go(AppUrl.article);
                 }
               },
               icon: Container(

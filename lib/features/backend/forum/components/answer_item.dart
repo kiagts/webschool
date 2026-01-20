@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:easy_separator/easy_separator.dart';
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
@@ -47,6 +47,11 @@ class _AnswerItemState extends State<AnswerItem> {
   final GlobalKey<AnimatedListState> _listKey = GlobalKey<AnimatedListState>();
   final GlobalKey<FormBuilderState> _formKey = GlobalKey<FormBuilderState>();
 
+  // Visual getters for consistency
+  Color get primary => Theme.of(context).colorScheme.primary;
+  Color get onSurface => Theme.of(context).colorScheme.onSurface;
+  TextStyle get bodyStyle => Theme.of(context).textTheme.bodyMedium!;
+
   @override
   void initState() {
     super.initState();
@@ -56,12 +61,13 @@ class _AnswerItemState extends State<AnswerItem> {
 
   @override
   void dispose() {
-    super.dispose();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Get.delete<CommentController>(tag: widget.reply.id);
     });
+    super.dispose();
   }
 
+  // ... [Dialog logic remains the same, skipping for brevity but included in full file usage] ...
   void showDeleteConfirmationDialog(String commentId, int index) {
     AppDialog.show(
       context: context,
@@ -91,30 +97,35 @@ class _AnswerItemState extends State<AnswerItem> {
       context: context,
       builder: (modalContext) => Center(
         child: Container(
-          padding: EdgeInsets.all(15),
-          margin: EdgeInsets.all(10),
-          decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(10)),
-          constraints: BoxConstraints(
-            minWidth: 400,
-            maxWidth: 600,
+          padding: const EdgeInsets.all(24),
+          margin: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, offset: const Offset(0, 10))],
           ),
+          constraints: const BoxConstraints(minWidth: 350, maxWidth: 500),
           child: SingleChildScrollView(
-            padding: EdgeInsets.zero,
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    Text(
+                      existingComment == null ? 'Add Comment' : 'Edit Comment',
+                      style: bodyStyle.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
+                    ),
                     IconButton(
                       onPressed: () => Navigator.of(modalContext).pop(),
-                      icon: Icon(
-                        Icons.close,
-                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                      ),
+                      icon: Icon(EvaIcons.close, color: onSurface.withOpacity(0.5)),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
                     ),
                   ],
                 ),
+                const SizedBox(height: 20),
                 FormBuilder(
                   key: _formKey,
                   child: FormBuilderTextField(
@@ -122,57 +133,28 @@ class _AnswerItemState extends State<AnswerItem> {
                     initialValue: existingComment,
                     decoration: InputDecoration(
                       hintText: AppHelper.translate('enter_your_comment').toSentenceCase(),
-                      hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.6),
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.outline.withOpacity(0.1),
-                        ),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.outline.withOpacity(0.1),
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
+                      hintStyle: bodyStyle.copyWith(color: onSurface.withOpacity(0.4)),
                       filled: true,
-                      fillColor: Theme.of(context).canvasColor,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      fillColor: Theme.of(context).scaffoldBackgroundColor,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                      contentPadding: const EdgeInsets.all(16),
                     ),
-                    maxLines: 8,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-                    ),
+                    maxLines: 5,
+                    style: bodyStyle.copyWith(fontSize: 14),
                   ),
                 ),
-                SizedBox(height: 20),
+                const SizedBox(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    DynamicButton(
-                      onTap: () => Navigator.pop(context),
-                      backgroundColor: Theme.of(context).colorScheme.surface,
-                      hoverColor: Colors.transparent,
-                      strokeColor: Colors.transparent,
-                      hoverStrokeColor: Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
-                      builder: (isHovered) => Text(
-                        AppHelper.translate('cancel').toSentenceCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: isHovered ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: TextButton.styleFrom(foregroundColor: onSurface.withOpacity(0.6)),
+                      child: Text(AppHelper.translate('cancel').toSentenceCase()),
                     ),
-                    DynamicButton(
-                      onTap: () async {
+                    const SizedBox(width: 12),
+                    ElevatedButton(
+                      onPressed: () async {
                         final formState = _formKey.currentState;
                         if (formState != null && formState.saveAndValidate()) {
                           try {
@@ -187,19 +169,14 @@ class _AnswerItemState extends State<AnswerItem> {
                           }
                         }
                       },
-                      backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-                      hoverColor: Theme.of(context).colorScheme.primary,
-                      strokeColor: Colors.transparent,
-
-                      hoverStrokeColor: Colors.transparent,
-                      borderRadius: BorderRadius.circular(5),
-                      builder: (isHovered) => Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                        child: Text(
-                          AppHelper.translate('save').toSentenceCase(),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white),
-                        ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                       ),
+                      child: Text(AppHelper.translate('save').toSentenceCase()),
                     ),
                   ],
                 ),
@@ -212,83 +189,69 @@ class _AnswerItemState extends State<AnswerItem> {
   }
 
   Widget _buildCommentItem(ForumCommentModel comment, int index, Animation<double> animation) {
-    return Obx(
-      () {
-        final commentAuthor = commentController.getAuthorById(comment.authorId);
-        final commentAuthorName = commentAuthor?.name ?? (commentController.isLoadingComments.value ? 'Loading author...' : 'Unknown');
-        return SizeTransition(
-          sizeFactor: animation,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: RichText(
-                    text: TextSpan(
-                      children: [
-                        TextSpan(
-                          text: comment.body,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
-                        ),
-                        TextSpan(
-                          text: ' – ',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
-                        ),
-                        TextSpan(
-                          text: commentAuthorName,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                        ),
-                        TextSpan(
-                          text: ' ${formatDate(comment.createdAt)}',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        if (comment.authorId == user.value?.id) ...[
-                          WidgetSpan(
-                            child: InkWell(
-                              hoverColor: Colors.transparent,
-                              splashColor: Colors.transparent,
-                              onTap: () => showCommentDialog(existingComment: comment.body, commentId: comment.id),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                                child: Icon(
-                                  Icons.edit,
-                                  size: 16,
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ),
-                          WidgetSpan(
-                            child: InkWell(
-                              hoverColor: Colors.transparent,
-                              splashColor: Colors.transparent,
-                              onTap: () => showDeleteConfirmationDialog(comment.id!, index),
-                              child: Padding(
-                                padding: const EdgeInsets.only(left: 8.0),
-                                child: Icon(
-                                  Icons.delete,
-                                  size: 16,
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+    return Obx(() {
+      final commentAuthor = commentController.getAuthorById(comment.authorId);
+      final commentAuthorName = commentAuthor?.name ?? (commentController.isLoadingComments.value ? 'Loading...' : 'Unknown');
+
+      return SizeTransition(
+        sizeFactor: animation,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
           ),
-        );
-      },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(
+                    commentAuthorName,
+                    style: bodyStyle.copyWith(fontWeight: FontWeight.w700, fontSize: 12, color: primary),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    width: 3,
+                    height: 3,
+                    decoration: BoxDecoration(color: onSurface.withOpacity(0.3), shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    formatDate(comment.createdAt),
+                    style: bodyStyle.copyWith(fontSize: 11, color: onSurface.withOpacity(0.4)),
+                  ),
+                  const Spacer(),
+                  if (comment.authorId == user.value?.id) ...[
+                    _iconAction(EvaIcons.editOutline, () => showCommentDialog(existingComment: comment.body, commentId: comment.id)),
+                    const SizedBox(width: 8),
+                    _iconAction(EvaIcons.trash2Outline, () => showDeleteConfirmationDialog(comment.id!, index), color: Colors.red.withOpacity(0.6)),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                comment.body,
+                style: bodyStyle.copyWith(fontSize: 13, color: onSurface.withOpacity(0.8), height: 1.4),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  Widget _iconAction(IconData icon, VoidCallback onTap, {Color? color}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(4),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Icon(icon, size: 14, color: color ?? onSurface.withOpacity(0.4)),
+      ),
     );
   }
 
@@ -299,261 +262,293 @@ class _AnswerItemState extends State<AnswerItem> {
     final canAccept = widget.userRole == 'admin' || widget.replyController.isModerator.value || isPostAuthor;
     final isAdminOrModerator = widget.userRole == 'admin' || widget.replyController.isModerator.value;
     final author = widget.replyController.getAuthorById(widget.reply.authorId);
-    final authorName = author?.name ?? '';
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          // --- Left Column: Voting ---
+          Column(
             children: [
-              Obx(
-                () => EasySeparatedColumn(
-                  separatorBuilder: (context, index) => const SizedBox(height: 8),
-                  children: [
-                    voteButton(
-                      context: context,
-                      isVoting: false,
-                      userVote: 'upvote',
-                      isActive: widget.replyController.userVotes[widget.reply.id] == 'upvote',
-                      onPressed: () => widget.replyController.voteReply(widget.reply.id!, 'upvote', widget.reply.postId, context),
-                      tooltipMessage: AppHelper.translate('upvote_answer').toSentenceCase(),
-                      icon: Icons.arrow_drop_up_sharp,
-                      primary: Theme.of(context).colorScheme.primary,
-                    ),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
-                      child: Text(
-                        '${widget.reply.upvotes - widget.reply.downvotes}',
-                        key: ValueKey('${widget.reply.upvotes - widget.reply.downvotes}'),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-
-                    voteButton(
-                      context: context,
-                      isVoting: false,
-                      isActive: widget.replyController.userVotes[widget.reply.id] == 'downvote',
-                      userVote: 'downvote',
-                      onPressed: () => widget.replyController.voteReply(widget.reply.id!, 'downvote', widget.reply.postId, context),
-                      tooltipMessage: AppHelper.translate('downvote_answer').toSentenceCase(),
-                      icon: Icons.arrow_drop_down_sharp,
-                      primary: Theme.of(context).colorScheme.primary,
-                    ),
-
-                    IconButton(
-                      icon: Icon(isBookmarked ? Icons.bookmark : Icons.bookmark_border, size: 24, color: isBookmarked ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-                      onPressed: widget.replyController.isBookmarking.value ? null : () => widget.replyController.toggleAnswerBookmark(widget.reply.id!, isBookmarked, context),
-                      tooltip: isBookmarked ? AppHelper.translate('remove_bookmark').toSentenceCase() : AppHelper.translate('bookmark').toSentenceCase(),
-                    ),
-                    if (widget.reply.isAccepted)
-                      IconButton(
-                        icon: Icon(Icons.check, size: 24, color: Colors.green),
-                        onPressed: canAccept ? () => widget.replyController.toggleAcceptReply(widget.reply.id!, false, widget.reply.postId, context) : null,
-                        tooltip: AppHelper.translate('accept_answer').toSentenceCase(),
-                      ),
-                  ],
+              _voteButton(
+                context: context,
+                isActive: widget.replyController.userVotes[widget.reply.id] == 'upvote',
+                icon: EvaIcons.arrowUp,
+                onTap: () => widget.replyController.voteReply(widget.reply.id!, 'upvote', widget.reply.postId, context),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Text(
+                    '${widget.reply.upvotes - widget.reply.downvotes}',
+                    key: ValueKey('${widget.reply.upvotes - widget.reply.downvotes}'),
+                    style: bodyStyle.copyWith(fontSize: 16, fontWeight: FontWeight.bold, color: onSurface.withOpacity(0.7)),
+                  ),
                 ),
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              _voteButton(
+                context: context,
+                isActive: widget.replyController.userVotes[widget.reply.id] == 'downvote',
+                icon: EvaIcons.arrowDown,
+                onTap: () => widget.replyController.voteReply(widget.reply.id!, 'downvote', widget.reply.postId, context),
+              ),
+              const SizedBox(height: 16),
+              if (widget.reply.isAccepted)
+                Tooltip(
+                  message: 'Accepted Answer',
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), shape: BoxShape.circle),
+                    child: const Icon(EvaIcons.checkmark, size: 20, color: Colors.green),
+                  ),
+                ),
+            ],
+          ),
+
+          const SizedBox(width: 20),
+
+          // --- Right Column: Content & Details ---
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Content Body
+                ...widget.reply.body.map(
+                  (content) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: CustomContentWidget(data: content, fontSize: 14),
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // Footer Row: Actions & Author
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    ...widget.reply.body.map(
-                      (content) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: CustomContentWidget(data: content, fontSize: 13),
+                    // Actions
+                    Expanded(
+                      child: Wrap(
+                        spacing: 16,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _actionLink(
+                            icon: isBookmarked ? EvaIcons.bookmark : EvaIcons.bookmarkOutline,
+                            label: isBookmarked ? 'Saved' : 'Save',
+                            color: isBookmarked ? primary : null,
+                            onTap: widget.replyController.isBookmarking.value ? null : () => widget.replyController.toggleAnswerBookmark(widget.reply.id!, isBookmarked, context),
+                          ),
+                          if (author?.id == user.value?.id && !widget.isPostLocked)
+                            _actionLink(
+                              icon: EvaIcons.edit2Outline,
+                              label: 'Edit',
+                              onTap: widget.onEdit,
+                            ),
+                          if (canAccept && !widget.reply.isAccepted)
+                            _actionLink(
+                              icon: EvaIcons.checkmarkCircle2Outline,
+                              label: 'Accept',
+                              color: onSurface.withOpacity(0.5),
+                              hoverColor: Colors.green,
+                              onTap: () => widget.replyController.toggleAcceptReply(widget.reply.id!, !widget.reply.isAccepted, widget.reply.postId, context),
+                            ),
+                          if (isAdminOrModerator && widget.reply.isAccepted)
+                            _actionLink(
+                              icon: EvaIcons.closeCircleOutline,
+                              label: 'Unaccept',
+                              color: Colors.red.withOpacity(0.6),
+                              onTap: () => widget.replyController.toggleAcceptReply(widget.reply.id!, !widget.reply.isAccepted, widget.reply.postId, context),
+                            ),
+                        ],
                       ),
                     ),
-                    Wrap(
-                      runSpacing: 10,
-                      spacing: 10,
-                      children: [
-                        if (author?.id == user.value?.id)
-                          TextButton.icon(
-                            onPressed: widget.isPostLocked ? null : () => widget.onEdit(),
-                            style: textButtonStyle(),
-                            label: Text(AppHelper.translate('edit').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 13)),
-                            icon: Icon(
-                              Icons.edit,
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
-                          ),
 
-                        if (isAdminOrModerator) ...[
-                          TextButton.icon(
-                            onPressed: widget.isPostLocked ? null : () => widget.replyController.toggleAcceptReply(widget.reply.id!, !widget.reply.isAccepted, widget.reply.postId, context),
-                            style: textButtonStyle(),
-                            label: Text(
-                              AppHelper.translate(widget.reply.isAccepted ? 'unaccept_answer' : 'accept_answer').toSentenceCase(),
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
-                            ),
+                    // Author Card
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: primary.withOpacity(0.04),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ImageWidget(
+                            bgColor: AppHelper.getBgImageColor(author?.id),
+                            initial: AppHelper.getInitials(author?.name),
+                            imageUrl: author?.image ?? '',
+                            width: 32,
+                            height: 32,
+                            borderRadius: 8,
+                          ),
+                          const SizedBox(width: 10),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                author?.name ?? 'Unknown',
+                                style: bodyStyle.copyWith(fontSize: 12, fontWeight: FontWeight.bold, color: primary),
+                              ),
+                              Text(
+                                formatDate(widget.reply.createdAt),
+                                style: bodyStyle.copyWith(fontSize: 10, color: onSurface.withOpacity(0.5)),
+                              ),
+                            ],
                           ),
                         ],
-                      ],
-                    ),
-                    Align(
-                      alignment: Alignment.topRight,
-                      child: Container(
-                        margin: EdgeInsets.only(top: 10),
-                        constraints: BoxConstraints(maxWidth: 220, minWidth: 100),
-                        padding: EdgeInsets.all(10),
-                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withOpacity(0.1), borderRadius: BorderRadius.circular(5)),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Answered ${formatDate(widget.reply.createdAt)}', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12)),
-                            SizedBox(height: 4),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                ImageWidget(
-                                  bgColor: AppHelper.getBgImageColor(author?.id),
-                                  initial: AppHelper.getInitials(author?.name),
-                                  imageUrl: author?.image ?? '',
-                                  width: 36,
-                                  height: 36,
-                                  borderRadius: 5,
-                                ),
-                                SizedBox(width: 8),
-                                Flexible(
-                                  child: Text(
-                                    authorName ?? '',
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
                       ),
                     ),
-                    Obx(
-                      () => Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (commentController.isLoadingComments.value && commentController.comments.isEmpty)
-                            LoadingAnimationWidget(height: 20)
-                          else
-                            Padding(
-                              padding: const EdgeInsets.only(left: 8),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (commentController.comments.isNotEmpty)
-                                    Divider(
-                                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.2),
-                                      thickness: 0.5,
-                                      height: 20,
-                                    ),
-                                  AnimatedList(
-                                    key: _listKey,
-                                    initialItemCount: commentController.comments.length,
-                                    shrinkWrap: true,
-                                    physics: const NeverScrollableScrollPhysics(),
-                                    padding: EdgeInsets.zero,
-                                    itemBuilder: (context, index, animation) {
-                                      return _buildCommentItem(commentController.comments[index], index, animation);
-                                    },
-                                  ),
-                                  if (commentController.comments.length < commentController.totalComments.value) ...[
-                                    const SizedBox(height: 8),
-                                    TextButton(
-                                      onPressed: commentController.isLoadingMoreComments.value ? null : () => commentController.fetchComments(loadMore: true),
+                  ],
+                ),
+
+                // Divider before comments
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Divider(color: onSurface.withOpacity(0.05), height: 1),
+                ),
+
+                // Comments Section
+                Obx(
+                  () => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Comments List
+                      if (commentController.isLoadingComments.value && commentController.comments.isEmpty)
+                        const LoadingAnimationWidget(height: 20)
+                      else if (commentController.comments.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8), // Indent comments slightly
+                          child: Container(
+                            decoration: BoxDecoration(
+                              border: Border(left: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 2)),
+                            ),
+                            padding: const EdgeInsets.only(left: 16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AnimatedList(
+                                  key: _listKey,
+                                  initialItemCount: commentController.comments.length,
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  padding: EdgeInsets.zero,
+                                  itemBuilder: (context, index, animation) {
+                                    return _buildCommentItem(commentController.comments[index], index, animation);
+                                  },
+                                ),
+                                if (commentController.comments.length < commentController.totalComments.value)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: InkWell(
+                                      onTap: commentController.isLoadingMoreComments.value ? null : () => commentController.fetchComments(loadMore: true),
                                       child: Text(
-                                        AppHelper.translate('show_more_comments', args: [(commentController.totalComments.value - commentController.comments.length).toString()]).toSentenceCase(),
-                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                        ),
+                                        'Show ${commentController.totalComments.value - commentController.comments.length} more comments',
+                                        style: bodyStyle.copyWith(fontSize: 12, fontWeight: FontWeight.bold, color: primary),
                                       ),
                                     ),
-                                  ],
-                                  if (commentController.isLoadingMoreComments.value) const LoadingAnimationWidget(height: 20),
-                                ],
-                              ),
-                            ),
-                          const SizedBox(height: 10),
-                          InkWell(
-                            onTap: () => showCommentDialog(),
-                            hoverColor: Colors.transparent,
-                            child: Container(
-                              padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).canvasColor,
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: Text(
-                                '${AppHelper.translate('add_comment').toSentenceCase()}...',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                  fontSize: 13,
-                                ),
-                              ),
+                                  ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
+
+                      // Add Comment Input Button
+                      const SizedBox(height: 12),
+                      InkWell(
+                        onTap: () => showCommentDialog(),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).cardColor,
+                            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(EvaIcons.messageCircleOutline, size: 18, color: onSurface.withOpacity(0.4)),
+                              const SizedBox(width: 10),
+                              Text(
+                                'Add a comment...',
+                                style: bodyStyle.copyWith(color: onSurface.withOpacity(0.4), fontSize: 13),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget voteButton({
+  // --- Helper Widgets ---
+
+  Widget _voteButton({
     required BuildContext context,
-    required bool isVoting,
-    required String userVote, // 'upvote', 'downvote', or ''
-    required VoidCallback onPressed,
-    required String tooltipMessage,
+    required bool isActive,
     required IconData icon,
-    required Color primary,
-    bool isActive = false,
+    required VoidCallback onTap,
   }) {
-    return OutlinedButton(
-      onPressed: isVoting ? null : onPressed,
-      style: OutlinedButton.styleFrom(
-        shape: const CircleBorder(),
-        side: BorderSide(
-          color: isActive ? primary.withOpacity(0.5) : Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-          width: 1,
-        ),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(30),
+      child: Container(
         padding: const EdgeInsets.all(8),
-        backgroundColor: isActive ? primary.withOpacity(0.2) : Colors.transparent,
-      ),
-      child: Tooltip(
-        message: tooltipMessage,
+        decoration: BoxDecoration(
+          color: isActive ? primary.withOpacity(0.1) : Colors.transparent,
+          shape: BoxShape.circle,
+          border: isActive ? Border.all(color: primary.withOpacity(0.2)) : Border.all(color: Colors.transparent),
+        ),
         child: Icon(
           icon,
-          size: 30,
-          color: isActive ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+          size: 26,
+          color: isActive ? primary : onSurface.withOpacity(0.3),
         ),
       ),
     );
   }
 
-  ButtonStyle textButtonStyle() => TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size(50, 20), tapTargetSize: MaterialTapTargetSize.shrinkWrap, alignment: Alignment.center);
+  Widget _actionLink({
+    required IconData icon,
+    required String label,
+    required VoidCallback? onTap,
+    Color? color,
+    Color? hoverColor,
+  }) {
+    final finalColor = color ?? onSurface.withOpacity(0.5);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(4),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: finalColor),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: bodyStyle.copyWith(fontSize: 12, fontWeight: FontWeight.w600, color: finalColor),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   String formatDate(Timestamp timestamp) {
+    // You can also use timeago package here for "2 hours ago" format if preferred
     final dateTime = timestamp.toDate();
-    final formatter = DateFormat('MMM d, yyyy \'at\' HH:mm');
-    return formatter.format(dateTime);
+    return DateFormat('MMM d, yyyy').format(dateTime);
   }
 }

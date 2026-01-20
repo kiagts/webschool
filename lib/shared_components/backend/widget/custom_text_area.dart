@@ -63,16 +63,31 @@ class _CustomTextAreaState extends State<CustomTextArea> {
   final isVideoValid = RxnBool();
   final videoDuration = RxnString();
 
-  // Check if Quill editor content is not empty
   bool get _isQuillContentNotEmpty => quillController.document.toPlainText().trim().isNotEmpty;
 
-  // Internal clearEditState logic
   void clearEditState() {
     widget.isEditing.value = false;
     editingContentIndex.value = -1;
     widget.contents.clear();
     quillController.document = quill.Document();
     isQuillContentNotEmpty.value = false;
+  }
+
+  // --- MANUAL SORTING LOGIC ---
+  void moveContent(int index, bool up) {
+    if (up) {
+      if (index > 0) {
+        final item = widget.contents.removeAt(index);
+        widget.contents.insert(index - 1, item);
+        widget.contents.refresh();
+      }
+    } else {
+      if (index < widget.contents.length - 1) {
+        final item = widget.contents.removeAt(index);
+        widget.contents.insert(index + 1, item);
+        widget.contents.refresh();
+      }
+    }
   }
 
   Future<void> saveContent(String entryType) async {
@@ -126,7 +141,6 @@ class _CustomTextAreaState extends State<CustomTextArea> {
       editingContentIndex.value = index;
       final jsonContent = jsonDecode(content['content']);
       quillController.document = quill.Document.fromJson(jsonContent);
-      //quillFocusNode.requestFocus();
       isQuillContentNotEmpty.value = _isQuillContentNotEmpty;
     }
   }
@@ -149,18 +163,21 @@ class _CustomTextAreaState extends State<CustomTextArea> {
   void _showYouTubeModal(BuildContext context) {
     showModalBottomSheet(
       context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (BuildContext context) {
         return Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.all(20.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 AppHelper.translate('enter_youtube_url').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 15),
               TextField(
                 controller: videoUrlText,
                 style: AppDecoration.inputTextStyle(context),
@@ -173,13 +190,13 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                   await validateVideoUrl();
                   if (isVideoValid.value == true) {
                     await saveContent('youtube');
-                    Navigator.pop(context);
+                    if (context.mounted) Navigator.pop(context);
                   } else {
-                    AppSnackbar.error(context, AppHelper.translate('invalid_youtube_url'));
+                    if (context.mounted) AppSnackbar.error(context, AppHelper.translate('invalid_youtube_url'));
                   }
                 },
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -187,27 +204,30 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                     onPressed: () => Navigator.pop(context),
                     child: Text(AppHelper.translate('cancel').toSentenceCase()),
                   ),
+                  const SizedBox(width: 8),
                   ElevatedButton(
                     onPressed: () async {
                       videoUrlText.text = videoUrlText.text.trim();
                       await validateVideoUrl();
                       if (isVideoValid.value == true) {
                         await saveContent('youtube');
-                        Navigator.pop(context);
+                        if (context.mounted) Navigator.pop(context);
                       } else {
-                        AppSnackbar.error(context, AppHelper.translate('invalid_youtube_url'));
+                        if (context.mounted) AppSnackbar.error(context, AppHelper.translate('invalid_youtube_url'));
                       }
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     child: Obx(
                       () => validatingVideo.value
-                          ? SizedBox(
+                          ? const SizedBox(
                               height: 20,
                               width: 20,
-                              child: CircularProgressIndicator(),
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                             )
                           : Text(AppHelper.translate('validate').toSentenceCase()),
                     ),
@@ -224,13 +244,6 @@ class _CustomTextAreaState extends State<CustomTextArea> {
   @override
   void initState() {
     super.initState();
-    // Ensure Quill editor is focused on initialization
-    // Future.delayed(Duration(milliseconds: 50), () {
-    //   if (quillFocusNode.context?.mounted ?? false) {
-    //     if (!quillFocusNode.hasFocus) quillFocusNode.requestFocus();
-    //   }
-    // });
-    // Update ValueNotifier when document changes
     quillController.addListener(() {
       isQuillContentNotEmpty.value = _isQuillContentNotEmpty;
     });
@@ -245,307 +258,472 @@ class _CustomTextAreaState extends State<CustomTextArea> {
     super.dispose();
   }
 
+  // --- TOOLBAR HELPER METHODS ---
+
+  // FIXED: Now checks VALUE (ordered vs bullet) instead of just KEY (list)
+  bool _isAttributeActive(quill.Attribute attribute) {
+    final style = quillController.getSelectionStyle();
+    final attributeInSelection = style.attributes[attribute.key];
+    if (attributeInSelection == null) return false;
+    return attributeInSelection.value == attribute.value;
+  }
+
+  void _toggleAttribute(quill.Attribute attribute) {
+    final isToggled = _isAttributeActive(attribute);
+    if (isToggled) {
+      quillController.formatSelection(quill.Attribute.clone(attribute, null));
+    } else {
+      quillController.formatSelection(attribute);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final cardColor = Theme.of(context).cardColor;
+    final shadowColor = Theme.of(context).shadowColor.withOpacity(0.08);
+
     return Container(
       margin: EdgeInsets.zero,
-      //padding: const EdgeInsets.all(16),
       constraints: BoxConstraints(maxHeight: widget.maxHeight ?? double.infinity),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(widget.borderRadius ?? kBorderRadius),
+        color: cardColor,
+        borderRadius: BorderRadius.circular(widget.borderRadius ?? 20),
+        boxShadow: [
+          BoxShadow(
+            color: shadowColor,
+            blurRadius: 15,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Obx(
-            () => Flexible(
-              child: ReorderableListView(
-                shrinkWrap: true,
-                buildDefaultDragHandles: false,
-                children: widget.contents
-                    .asMap()
-                    .entries
-                    .map(
-                      (entry) => Stack(
-                        clipBehavior: Clip.none,
-                        key: ValueKey(entry.key),
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.fromLTRB(10, 10, 10, 20),
-                            decoration: BoxDecoration(
-                              border: Border(
-                                bottom: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
-                              ),
-                            ),
-                            child: LayoutBuilder(
-                              builder: (context, constraints) {
-                                if (entry.value['type'] == 'text' || entry.value['type'] == 'image') {
-                                  return CustomContentWidget(data: entry.value, fontSize: 13);
-                                } else if (entry.value['type'] == 'youtube') {
-                                  return YoutubeVideoPlayerWidget(youtubeUrl: entry.value['content'] ?? '', maxHeight: 200);
-                                }
+          // 1. Content List
+          _buildContentList(context),
 
-                                return const SizedBox();
-                              },
-                            ),
-                          ),
-                          Positioned(
-                            top: -10,
-                            right: 10,
-                            child: Container(
-                              padding: EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).cardColor.withOpacity(0.8),
-                                borderRadius: BorderRadius.circular(kBorderRadius),
-                              ),
-                              child: PopupMenuButton<String>(
-                                icon: Icon(Icons.more_vert, size: 20, color: Theme.of(context).colorScheme.onSurface),
-                                onSelected: (value) {
-                                  if (value == 'edit') {
-                                    handleEditText(entry.key, entry.value);
-                                  } else if (value == 'delete') {
-                                    widget.contents.removeAt(entry.key);
-                                    widget.contents.refresh();
-                                  }
-                                },
-                                itemBuilder: (context) => [
-                                  if (entry.value['type'] == 'text')
-                                    PopupMenuItem(
-                                      value: 'edit',
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.edit, size: 20, color: Theme.of(context).colorScheme.onSurface),
-                                          const SizedBox(width: 8),
-                                          Text('Edit', style: Theme.of(context).textTheme.bodyMedium),
-                                        ],
-                                      ),
-                                    ),
-                                  PopupMenuItem(
-                                    value: 'delete',
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.cancel, size: 20, color: Theme.of(context).colorScheme.error),
-                                        const SizedBox(width: 8),
-                                        Text('Delete', style: Theme.of(context).textTheme.bodyMedium),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            top: -10,
-                            right: -10,
-                            child: ReorderableDragStartListener(
-                              index: entry.key,
-                              child: Padding(
-                                padding: const EdgeInsets.all(15),
-                                child: Icon(EvaIcons.moveOutline, size: 20),
-                              ),
-                            ),
-                          ),
-                        ],
+          // 2. Editor + Unified Toolbar
+          _buildEditorArea(context),
+
+          const SizedBox(height: 10),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContentList(BuildContext context) {
+    return Obx(() {
+      // Listening to this ensures the list rebuilds when editing starts/stops
+      final editingIndex = editingContentIndex.value;
+
+      return Flexible(
+        child: ListView.builder(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(top: 10, left: 10, right: 10),
+          itemCount: widget.contents.length,
+          itemBuilder: (context, index) {
+            return _buildContentItem(context, index, widget.contents[index]);
+          },
+        ),
+      );
+    });
+  }
+
+  Widget _buildContentItem(BuildContext context, int index, Map<String, dynamic> content) {
+    if (index == editingContentIndex.value) {
+      return const SizedBox.shrink();
+    }
+
+    final bool canMoveUp = index > 0;
+    final bool canMoveDown = index < widget.contents.length - 1;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.outline.withOpacity(0.1),
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  if (content['type'] == 'text' || content['type'] == 'image') {
+                    return CustomContentWidget(data: content, fontSize: 13);
+                  } else if (content['type'] == 'youtube') {
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: YoutubeVideoPlayerWidget(youtubeUrl: content['content'] ?? '', maxHeight: 200),
+                    );
+                  }
+                  return const SizedBox();
+                },
+              ),
+            ),
+
+            // --- ACTION MENU ---
+            Positioned(
+              top: 4,
+              right: 4,
+              child: PopupMenuButton<String>(
+                icon: Icon(Icons.more_horiz, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                elevation: 3,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                onSelected: (value) {
+                  if (value == 'edit') {
+                    handleEditText(index, content);
+                  } else if (value == 'delete') {
+                    widget.contents.removeAt(index);
+                    widget.contents.refresh();
+                  } else if (value == 'up') {
+                    moveContent(index, true);
+                  } else if (value == 'down') {
+                    moveContent(index, false);
+                  }
+                },
+                itemBuilder: (context) => [
+                  if (content['type'] == 'text')
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: _buildPopupItem(context, Remix.edit_line, 'Edit', null),
+                    ),
+
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: _buildPopupItem(context, Remix.delete_bin_line, 'Delete', Colors.red),
+                  ),
+
+                  if (canMoveUp || canMoveDown)
+                    PopupMenuItem(
+                      enabled: false,
+                      height: 1,
+                      padding: EdgeInsets.zero,
+                      child: Divider(
+                        color: Theme.of(context).dividerColor.withOpacity(0.1),
+                        height: 1,
+                        thickness: 1,
                       ),
-                    )
-                    .toList(),
-                onReorder: (oldIndex, newIndex) {
-                  if (newIndex > oldIndex) newIndex--;
-                  final item = widget.contents.removeAt(oldIndex);
-                  widget.contents.insert(newIndex, item);
-                  widget.contents.refresh();
+                    ),
+
+                  if (canMoveUp)
+                    PopupMenuItem(
+                      value: 'up',
+                      child: _buildPopupItem(context, Remix.arrow_up_line, 'Move Up', null),
+                    ),
+                  if (canMoveDown)
+                    PopupMenuItem(
+                      value: 'down',
+                      child: _buildPopupItem(context, Remix.arrow_down_line, 'Move Down', null),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPopupItem(BuildContext context, IconData icon, String text, Color? color) {
+    final finalColor = color ?? Theme.of(context).colorScheme.onSurface;
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: finalColor),
+        const SizedBox(width: 12),
+        Text(text, style: TextStyle(color: finalColor, fontSize: 13)),
+      ],
+    );
+  }
+
+  // --- UNIFIED EDITOR & TOOLBAR AREA ---
+  Widget _buildEditorArea(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withOpacity(0.1), width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          quill.QuillEditor(
+            controller: quillController,
+            focusNode: quillFocusNode,
+            config: quill.QuillEditorConfig(
+              autoFocus: false,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              enableSelectionToolbar: true,
+              maxHeight: 180,
+              minHeight: 60,
+              placeholder: widget.hintText.toSentenceCase(),
+              customStyles: quill.DefaultStyles(
+                paragraph: quill.DefaultTextBlockStyle(
+                  Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, height: 1.5, letterSpacing: 0.1),
+                  const quill.HorizontalSpacing(0, 0),
+                  const quill.VerticalSpacing(8, 0),
+                  const quill.VerticalSpacing(0, 0),
+                  null,
+                ),
+                placeHolder: quill.DefaultTextBlockStyle(
+                  Theme.of(context).textTheme.bodyMedium!.copyWith(
+                    fontSize: 14,
+                    letterSpacing: 0.1,
+                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
+                  ),
+                  const quill.HorizontalSpacing(0, 0),
+                  const quill.VerticalSpacing(8, 0),
+                  const quill.VerticalSpacing(0, 0),
+                  null,
+                ),
+              ),
+            ),
+            scrollController: ScrollController(),
+          ),
+
+          Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.2)),
+          const SizedBox(height: 8),
+
+          _buildUnifiedToolbar(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUnifiedToolbar(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: ListenableBuilder(
+                listenable: quillController,
+                builder: (context, child) {
+                  return Row(
+                    children: [
+                      // GROUP 1: Text Styles
+                      _buildFormatButton(context, Remix.bold, quill.Attribute.bold),
+                      _buildFormatButton(context, Remix.italic, quill.Attribute.italic),
+                      _buildFormatButton(context, Remix.underline, quill.Attribute.underline),
+                      _buildFormatButton(context, Remix.strikethrough, quill.Attribute.strikeThrough),
+
+                      _buildDivider(context),
+
+                      // GROUP 2: Lists
+                      _buildFormatButton(context, Remix.list_unordered, quill.Attribute.ul),
+                      _buildFormatButton(context, Remix.list_ordered, quill.Attribute.ol),
+
+                      _buildDivider(context),
+
+                      // GROUP 3: Sub/Super
+                      _buildFormatButton(context, Icons.subscript, quill.Attribute.subscript),
+                      _buildFormatButton(context, Icons.superscript, quill.Attribute.superscript),
+
+                      _buildDivider(context),
+
+                      // GROUP 4: Media
+                      if (widget.enableImageButtons) ...[
+                        _buildMediaButton(
+                          context: context,
+                          icon: Remix.image_add_fill,
+                          color: Colors.blueAccent,
+                          onTap: () async {
+                            var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
+                            if (getImage == null) return;
+                            contentImage.value = getImage;
+                            await saveContent('image');
+                          },
+                        ),
+                        const SizedBox(width: 4),
+                        _buildMediaButton(
+                          context: context,
+                          icon: Remix.camera_fill,
+                          color: Colors.teal,
+                          onTap: () async {
+                            var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
+                            if (getImage == null) return;
+                            contentImage.value = getImage;
+                            await saveContent('image');
+                          },
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      if (widget.enableYoutube)
+                        _buildMediaButton(
+                          context: context,
+                          icon: Remix.youtube_fill,
+                          color: Colors.redAccent,
+                          onTap: () => _showYouTubeModal(context),
+                        ),
+                    ],
+                  );
                 },
               ),
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+
+          const SizedBox(width: 8),
+
+          _buildActionOrSubmitButton(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionOrSubmitButton(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: isQuillContentNotEmpty,
+      builder: (context, isNotEmpty, child) {
+        if (isNotEmpty) {
+          return Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              quill.QuillEditor(
-                controller: quillController,
-                focusNode: quillFocusNode,
-                config: quill.QuillEditorConfig(
-                  autoFocus: false,
-                  padding: const EdgeInsets.all(8),
-                  enableSelectionToolbar: true,
-                  maxHeight: 200,
-                  placeholder: widget.hintText.toSentenceCase(),
-                  customStyles: quill.DefaultStyles(
-                    paragraph: quill.DefaultTextBlockStyle(
-                      Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, letterSpacing: 0.1),
-                      const quill.HorizontalSpacing(0, 0),
-                      const quill.VerticalSpacing(8, 0),
-                      const quill.VerticalSpacing(0, 0),
-                      null,
-                    ),
-                    placeHolder: quill.DefaultTextBlockStyle(
-                      Theme.of(context).textTheme.bodyMedium!.copyWith(
-                        fontSize: 13,
-                        letterSpacing: 0.1,
-                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                      ),
-                      const quill.HorizontalSpacing(0, 0),
-                      const quill.VerticalSpacing(8, 0),
-                      const quill.VerticalSpacing(0, 0),
-                      null,
-                    ),
-                    italic: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                      fontSize: 13,
-                      letterSpacing: 0.1,
-                      fontStyle: FontStyle.italic,
-                    ),
-                    lists: quill.DefaultListBlockStyle(
-                      Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, letterSpacing: 0.1),
-                      const quill.HorizontalSpacing(0, 0),
-                      const quill.VerticalSpacing(8, 0),
-                      const quill.VerticalSpacing(0, 4),
-                      null,
-                      null,
-                      numberPointWidthBuilder: quill.TextBlockUtils.defaultNumberPointWidthBuilder,
-                    ),
-                  ),
-                ),
-                scrollController: ScrollController(),
+              _buildCircleAction(
+                context: context,
+                icon: Remix.close_line,
+                color: Theme.of(context).disabledColor,
+                onTap: () {
+                  editingContentIndex.value = -1;
+                  quillController.document = quill.Document();
+                },
               ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: quill.QuillSimpleToolbar(
-                  controller: quillController,
-                  config: const quill.QuillSimpleToolbarConfig(
-                    showFontFamily: false,
-                    showFontSize: false,
-                    showBackgroundColorButton: false,
-                    showSearchButton: false,
-                    showHeaderStyle: false,
-                    showDividers: false,
-                    showInlineCode: false,
-                    showColorButton: false,
-                    showIndent: false,
-                    showRedo: false,
-                    showUndo: false,
-                    showClipboardCopy: false,
-                    showClipboardCut: false,
-                    showClipboardPaste: false,
-                    showAlignmentButtons: false,
-                  ),
-                ),
+              const SizedBox(width: 8),
+              _buildCircleAction(
+                context: context,
+                icon: Remix.check_line,
+                color: Theme.of(context).colorScheme.primary,
+                isFilled: true,
+                onTap: () => saveContent('text'),
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            height: 45,
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05))),
-            ),
-            child: Row(
-              children: [
-                if (widget.enableImageButtons) ...[
-                  IconButton(
-                    onPressed: () async {
-                      var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
-                      if (getImage == null) return;
-                      contentImage.value = getImage;
-                      await saveContent('image');
-                    },
-                    icon: const Icon(Remix.ri_folder_image_fill, size: 22),
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                  IconButton(
-                    onPressed: () async {
-                      var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
-                      if (getImage == null) return;
-                      contentImage.value = getImage;
-                      await saveContent('image');
-                    },
-                    icon: const Icon(Remix.camera_3_fill, size: 22),
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ],
-                if (widget.enableAudio) ...[
-                  IconButton(
-                    onPressed: () async {},
-                    icon: const Icon(Icons.audio_file, size: 22),
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ],
-                if (widget.enableYoutube) ...[
-                  IconButton(
-                    onPressed: () => _showYouTubeModal(context),
-                    icon: const Icon(Remix.youtube_fill, size: 22),
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ],
+          );
+        }
 
-                const Spacer(),
-                ValueListenableBuilder<bool>(
-                  valueListenable: isQuillContentNotEmpty,
-                  builder: (context, isNotEmpty, child) {
-                    if (isNotEmpty) {
-                      return Row(
-                        children: [
-                          IconButton(
-                            onPressed: () {
-                              editingContentIndex.value = -1;
-                              quillController.document = quill.Document();
-                            },
-                            icon: Icon(Icons.cancel, color: Theme.of(context).colorScheme.onSurface, size: 20),
-                          ),
-                          IconButton(
-                            onPressed: () => saveContent('text'),
-                            icon: Icon(Icons.check, color: Theme.of(context).colorScheme.primary, size: 20),
-                          ),
-                        ],
-                      );
-                    }
+        if (widget.submit == null) return const SizedBox();
 
-                    if (widget.submit == null) return SizedBox();
+        return Obx(() {
+          final isEditing = widget.isEditing.value;
+          final isEmpty = widget.contents.isEmpty;
+          final color = isEmpty ? Theme.of(context).disabledColor.withOpacity(0.5) : Theme.of(context).colorScheme.primary;
 
-                    return Obx(() {
-                      if (widget.isEditing.value) {
-                        return Row(
-                          children: [
-                            IconButton(
-                              onPressed: clearEditState,
-                              icon: Icon(Icons.cancel, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                            ),
-                            Obx(
-                              () => ElevatedButton(
-                                onPressed: widget.contents.isEmpty ? null : widget.submit,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: widget.contents.isEmpty ? Theme.of(context).colorScheme.onSurface.withOpacity(0.4) : Theme.of(context).colorScheme.primary,
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                ),
-                                child: Text(AppHelper.translate('update').toSentenceCase(), style: const TextStyle(fontSize: 13)),
-                              ),
-                            ),
-                          ],
-                        );
-                      } else {
-                        return Obx(
-                          () => ElevatedButton(
-                            onPressed: widget.contents.isEmpty ? null : widget.submit,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: widget.contents.isEmpty ? Theme.of(context).colorScheme.onSurface.withOpacity(0.4) : Theme.of(context).colorScheme.primary,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            ),
-                            child: Text(AppHelper.translate('submit').toSentenceCase(), style: const TextStyle(fontSize: 13)),
-                          ),
-                        );
-                      }
-                    });
-                  },
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: isEmpty ? null : widget.submit,
+              borderRadius: BorderRadius.circular(20),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: isEmpty ? [] : [BoxShadow(color: color.withOpacity(0.4), blurRadius: 8, offset: const Offset(0, 2))],
                 ),
-              ],
+                child: Row(
+                  children: [
+                    if (isEditing)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Icon(Remix.save_line, size: 16, color: Colors.white),
+                      ),
+                    Text(
+                      isEditing ? AppHelper.translate('update').toSentenceCase() : AppHelper.translate('submit').toSentenceCase(),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                    if (!isEditing) ...[const SizedBox(width: 6), const Icon(Remix.send_plane_fill, size: 16, color: Colors.white)],
+                  ],
+                ),
+              ),
             ),
+          );
+        });
+      },
+    );
+  }
+
+  Widget _buildFormatButton(BuildContext context, IconData icon, quill.Attribute attribute) {
+    final bool isActive = _isAttributeActive(attribute);
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _toggleAttribute(attribute),
+        borderRadius: BorderRadius.circular(8),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: isActive ? colorScheme.primary.withOpacity(0.1) : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
           ),
-        ],
+          child: Icon(
+            icon,
+            size: 20,
+            color: isActive ? colorScheme.primary : colorScheme.onSurface.withOpacity(0.5),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDivider(BuildContext context) {
+    return Container(
+      height: 20,
+      width: 1,
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      color: Theme.of(context).dividerColor.withOpacity(0.5),
+    );
+  }
+
+  Widget _buildMediaButton({
+    required BuildContext context,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          child: Icon(icon, size: 20, color: color),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCircleAction({
+    required BuildContext context,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+    bool isFilled = false,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isFilled ? color : color.withOpacity(0.1),
+          ),
+          child: Icon(icon, size: 18, color: isFilled ? Colors.white : color),
+        ),
       ),
     );
   }

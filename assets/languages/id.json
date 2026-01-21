@@ -949,5 +949,17 @@
   "block_image_stroke_width": "Lebar Garis Gambar",
   "block_image_stroke_color": "Warna Garis Gambar",
   "invalid_number_format": "Format angka tidak valid",
-  "invalid_color_format": "Format warna tidak valid"
+  "invalid_color_format": "Format warna tidak valid",
+  "select_activity_type_desc": "Pilih jenis aktivitas yang ingin Anda tambahkan ke kurikulum.",
+  "delete_item_permanently_message": "Apakah Anda yakin ingin menghapus item ini? Tindakan ini tidak dapat dibatalkan.",
+  "empty": "Kosong",
+  "lessonPlan": "Rencana Pembelajaran",
+  "textLesson": "Pelajaran Teks",
+  "readingMaterial": "Bahan Bacaan",
+  "youtubeVideo": "Video Youtube",
+  "quiz": "Kuis",
+  "task": "Tugas",
+  "slideDeck": "Presentasi",
+  "whiteboard": "Papan Tulis",
+  "assignmentGrader": "Penilai Tugas"
 }

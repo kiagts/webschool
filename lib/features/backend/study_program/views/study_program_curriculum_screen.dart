@@ -3,9 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/shared_components/backend/widget/chip_button_widget.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/ui/app_dialog.dart';
+
+// --- Feature Imports ---
 import 'package:skulhub/features/backend/activity/assignment_grader/views/assignment_grader_form_screen.dart';
 import 'package:skulhub/features/backend/activity/lesson_plan/views/lesson_plan_form_screen.dart';
 import 'package:skulhub/features/backend/activity/quiz/views/quiz_form_screen.dart';
@@ -16,24 +24,13 @@ import 'package:skulhub/features/backend/activity/text_lesson/views/text_lesson_
 import 'package:skulhub/features/backend/activity/whiteboard/views/whiteboard_form_screen.dart';
 import 'package:skulhub/features/backend/activity/youtube_video/views/youtube_video_form_screen.dart';
 import 'package:skulhub/models/activity/activity.dart';
-import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
-import 'package:skulhub/shared_components/responsive_builder.dart';
-import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:skulhub/utils/ui/app_dialog.dart';
-import 'package:skulhub/utils/ui/app_snackbar.dart';
-import 'package:skulhub/package/flutter_fancy_tree_view/flutter_fancy_tree_view2.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:skulhub/shared_components/backend/widget/chip_button_widget.dart';
 import '../../../../models/curriculum/curriculum_entity.dart';
 import '../controllers/study_program_curriculum_controller.dart';
-
 import '../../learning_unit/views/learning_unit_form_screen.dart';
 import '../../module/views/module_form_screen.dart';
 
 class StudyProgramCurriculumScreen extends StatefulWidget {
   final String studyProgramId;
-
   const StudyProgramCurriculumScreen({super.key, required this.studyProgramId});
 
   @override
@@ -45,94 +42,69 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
 
   @override
   void dispose() {
-    super.dispose();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Get.delete<StudyProgramCurriculumController>(tag: widget.studyProgramId);
+      if (Get.isRegistered<StudyProgramCurriculumController>(tag: widget.studyProgramId)) {
+        Get.delete<StudyProgramCurriculumController>(tag: widget.studyProgramId);
+      }
     });
+    super.dispose();
   }
 
   void _showCreateActivityDialog() {
     showDialog(
       context: context,
-      builder: (BuildContext dialogContext) => AlertDialog(
-        contentPadding: const EdgeInsets.all(25),
-        insetPadding: const EdgeInsets.all(15),
+      builder: (context) => AlertDialog(
         backgroundColor: Theme.of(context).cardColor,
+        surfaceTintColor: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        titlePadding: const EdgeInsets.only(top: 24, left: 24, right: 24, bottom: 8),
+        contentPadding: const EdgeInsets.only(left: 24, right: 24, bottom: 24, top: 8),
         title: Center(
-          child: Text(
-            AppHelper.translate('create_activity').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.bold),
+          child: Column(
+            children: [
+              Text(
+                AppHelper.translate('create_activity').toTitleCase(),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              // TRANSLATED KEY: select_activity_type_desc
+              Text(
+                AppHelper.translate('select_activity_type_desc'),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).hintColor,
+                  fontWeight: FontWeight.normal,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
           ),
         ),
-        surfaceTintColor: Theme.of(context).cardColor,
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
-          child: SizedBox(
-            width: double.maxFinite,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        AppHelper.translate('activity_types').toUpperCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(width: 10),
-                      Flexible(child: Divider(color: Theme.of(context).colorScheme.outline.withOpacity(0.1))),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8.0,
-                    runSpacing: 8.0,
-                    children: [
-                      _buildCategoryButton(
-                        dialogContext,
-                        'assets/images/vector/lesson_plan_icon.svg',
-                        'lessonPlan',
-                        Colors.indigo,
-                      ),
-                      _buildCategoryButton(
-                        dialogContext,
-                        'assets/images/vector/summary_note_icon.svg',
-                        'textLesson',
-                        Colors.deepOrange,
-                      ),
-                      _buildCategoryButton(
-                        dialogContext,
-                        'assets/images/vector/reading_activity_icon.svg',
-                        'readingMaterial',
-                        Colors.indigoAccent,
-                      ),
-                      _buildCategoryButton(
-                        dialogContext,
-                        'assets/images/vector/youtube_icon.svg',
-                        'youtubeVideo',
-                        Colors.red,
-                      ),
-                      _buildCategoryButton(
-                        dialogContext,
-                        'assets/images/vector/quiz_maker_icon.svg',
-                        'quiz',
-                        Colors.pink,
-                      ),
-                      _buildCategoryButton(
-                        dialogContext,
-                        'assets/images/vector/task.svg',
-                        'task',
-                        Colors.purple,
-                      ),
-                      _buildCategoryButton(dialogContext, 'assets/images/vector/slide_deck_icon.svg', 'slideDeck', Colors.blue),
-                      _buildCategoryButton(dialogContext, 'assets/images/vector/whiteboard.svg', 'whiteboard', Colors.greenAccent),
-                      _buildCategoryButton(dialogContext, 'assets/images/vector/grading_icon.svg', 'assignmentGrader', Colors.orange),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                ],
-              ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Divider(color: Theme.of(context).dividerColor.withOpacity(0.2)),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 12.0,
+                  runSpacing: 12.0,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    _buildTypeOption('lessonPlan', 'lesson_plan_icon.svg', Colors.indigo),
+                    _buildTypeOption('textLesson', 'summary_note_icon.svg', Colors.deepOrange),
+                    _buildTypeOption('readingMaterial', 'reading_activity_icon.svg', Colors.indigoAccent),
+                    _buildTypeOption('youtubeVideo', 'youtube_icon.svg', Colors.red),
+                    _buildTypeOption('quiz', 'quiz_maker_icon.svg', Colors.pink),
+                    _buildTypeOption('task', 'task.svg', Colors.purple),
+                    _buildTypeOption('slideDeck', 'slide_deck_icon.svg', Colors.blue),
+                    _buildTypeOption('whiteboard', 'whiteboard.svg', Colors.teal),
+                    _buildTypeOption('assignmentGrader', 'grading_icon.svg', Colors.orange),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
@@ -140,106 +112,71 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
     );
   }
 
-  Widget _buildCategoryButton(BuildContext dialogContext, String icon, String category, Color color) {
+  Widget _buildTypeOption(String category, String iconName, Color color) {
     return ChipButtonWidget(
       onTap: () {
-        Navigator.pop(dialogContext);
+        Navigator.pop(context);
         _gotoCreateActivity(category: category);
       },
+
+      bgColor: Theme.of(context).cardColor,
+      strokeColor: Theme.of(context).dividerColor.withOpacity(0.5),
       hoverStrokeColor: color,
-      strokeColor: color,
-      bgColor: color.withOpacity(0.05),
       children: [
-        Container(
-          width: 30,
-          height: 30,
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: color),
-          ),
-          child: SvgPicture.asset(
-            icon,
-            semanticsLabel: category,
-            height: 18,
-            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-          ),
-        ),
+        SvgPicture.asset('assets/images/vector/$iconName', height: 20, color: color),
         const SizedBox(width: 8),
         Text(
           AppHelper.translate(category).replaceAll('_', ' ').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
         ),
       ],
     );
   }
 
   void _gotoCreateActivity({required String category, Activity? activity}) {
-    Widget? widgetData;
+    Widget widgetData = TaskFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
     switch (category) {
-      case ('task'):
-        widgetData = TaskFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
-        break;
-      case ('quiz'):
+      case 'quiz':
         widgetData = QuizFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
         break;
-      case ('textLesson'):
+      case 'textLesson':
         widgetData = TextLessonFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
         break;
-      case ('readingMaterial'):
+      case 'readingMaterial':
         widgetData = ReadingMaterialFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
         break;
-      case ('youtubeVideo'):
+      case 'youtubeVideo':
         widgetData = YoutubeVideoFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
         break;
-      case ('lessonPlan'):
+      case 'lessonPlan':
         widgetData = LessonPlanFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
         break;
-      case ('slideDeck'):
+      case 'slideDeck':
         widgetData = SlideDeckFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
         break;
-      case ('assignmentGrader'):
+      case 'assignmentGrader':
         widgetData = AssignmentGraderFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
         break;
-      case ('whiteboard'):
+      case 'whiteboard':
         widgetData = WhiteboardFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
         break;
-      default:
-        widgetData = TaskFormScreen(studyProgramId: widget.studyProgramId, activity: activity);
-        break;
     }
-    AppRoutes.pushGlobalScreen(
-      child: widgetData,
-      type: TransitionType.slideFromBottom,
-    ).then((_) => controller.loadEntities());
+    AppRoutes.pushGlobalScreen(child: widgetData, type: TransitionType.slideFromBottom).then((_) => controller.loadEntities());
   }
 
   void editEntity(CurriculumEntity entity) {
-    final data = entity.data;
-    final type = entity.type;
-
-    print(data);
-    switch (type) {
-      case CurriculumEntityType.module:
-        AppRoutes.pushGlobalScreen(
-          child: ModuleFormScreen(studyProgramId: widget.studyProgramId, moduleId: data.id),
-          type: TransitionType.slideFromBottom,
-        ).then((_) => controller.loadEntities());
-        break;
-      case CurriculumEntityType.learningUnit:
-        AppRoutes.pushGlobalScreen(
-          child: LearningUnitFormScreen(studyProgramId: widget.studyProgramId, learningUnitId: data.id),
-          type: TransitionType.slideFromBottom,
-        ).then((_) => controller.loadEntities());
-        break;
-      case CurriculumEntityType.activity:
-        String category = Activity.activityTypeString(data.type) ?? 'task';
-        _gotoCreateActivity(category: category, activity: data);
-        break;
-
-      default:
-        break;
+    if (entity.type == CurriculumEntityType.module) {
+      AppRoutes.pushGlobalScreen(
+        child: ModuleFormScreen(studyProgramId: widget.studyProgramId, moduleId: entity.data.id),
+        type: TransitionType.slideFromBottom,
+      ).then((_) => controller.loadEntities());
+    } else if (entity.type == CurriculumEntityType.learningUnit) {
+      AppRoutes.pushGlobalScreen(
+        child: LearningUnitFormScreen(studyProgramId: widget.studyProgramId, learningUnitId: entity.data.id),
+        type: TransitionType.slideFromBottom,
+      ).then((_) => controller.loadEntities());
+    } else if (entity.type == CurriculumEntityType.activity) {
+      _gotoCreateActivity(category: Activity.activityTypeString(entity.data.type) ?? 'task', activity: entity.data);
     }
   }
 
@@ -247,377 +184,399 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
   Widget build(BuildContext context) {
     return Obx(
       () => Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
-          title: Text(
-            AppHelper.translate('manage_curriculum').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-        ),
-        body: controller.firstLoading.value || !controller.firestoreRefs.isInitialized.value
-            ? SingleChildScrollView(
-                padding: EdgeInsets.symmetric(
-                  vertical: kSpacing,
-                  horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                ),
-                child: Container(
-                  padding: EdgeInsets.symmetric(vertical: kSpacing),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(kBorderRadius),
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.all(kSpacing),
-                    child: _buildShimmerPlaceholder(context),
-                  ),
-                ),
-              )
-            : SingleChildScrollView(
-                padding: EdgeInsets.symmetric(
-                  vertical: kSpacing,
-                  horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                ),
-                child: Container(
-                  padding: EdgeInsets.symmetric(vertical: kSpacing),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(kBorderRadius),
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.all(kSpacing),
-                    child: Obx(
-                      () => Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            spacing: 5,
-                            children: [
-                              DynamicButton(
-                                onTap: () {
-                                  AppRoutes.pushGlobalScreen(
-                                    child: ModuleFormScreen(studyProgramId: widget.studyProgramId),
-                                    type: TransitionType.slideFromBottom,
-                                  ).then((_) => controller.loadEntities());
-                                },
-                                builder: (isHovered) => Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(EvaIcons.cubeOutline, color: Colors.white),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      AppHelper.translate('add_module').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontSize: 12),
-                                    ),
-                                  ],
-                                ),
-                                backgroundColor: Colors.blue,
-                                hoverColor: Colors.blue.withOpacity(0.8),
-                              ),
-                              DynamicButton(
-                                onTap: () {
-                                  AppRoutes.pushGlobalScreen(
-                                    child: LearningUnitFormScreen(studyProgramId: widget.studyProgramId),
-                                    type: TransitionType.slideFromBottom,
-                                  ).then((_) => controller.loadEntities());
-                                },
-                                builder: (isHovered) => Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(EvaIcons.bookOutline, color: Colors.white),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      AppHelper.translate('add_unit').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontSize: 12),
-                                    ),
-                                  ],
-                                ),
-                                backgroundColor: Colors.green,
-                                hoverColor: Colors.green.withOpacity(0.8),
-                              ),
-                              DynamicButton(
-                                onTap: _showCreateActivityDialog,
-                                builder: (isHovered) => Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(EvaIcons.activityOutline, color: Colors.white),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      AppHelper.translate('add_activity').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontSize: 12),
-                                    ),
-                                  ],
-                                ),
-                                backgroundColor: Colors.orange,
-                                hoverColor: Colors.orange.withOpacity(0.8),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: kSpacing * 2),
-                          controller.roots.isEmpty
-                              ? Center(
-                                  child: Text(
-                                    AppHelper.translate('no_curriculum_items').toSentenceCase(),
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                    ),
-                                  ),
-                                )
-                              : DefaultIndentGuide(
-                                  guide: IndentGuide.connectingLines(
-                                    indent: 20,
-                                    color: Theme.of(context).colorScheme.outline.withOpacity(0.5),
-                                    thickness: 1,
-                                    origin: 0.6,
-                                    strokeCap: StrokeCap.round,
-                                  ),
-                                  child: AnimatedTreeView<CurriculumEntity>(
-                                    treeController: controller.treeController,
-                                    physics: NeverScrollableScrollPhysics(),
-                                    shrinkWrap: true,
-                                    nodeBuilder: (BuildContext context, TreeEntry<CurriculumEntity> entry) {
-                                      return _buildNodeTile(
-                                        context,
-                                        entry,
-                                        onFolderPressed: () => controller.treeController.toggleExpansion(entry.node),
-                                      );
-                                    },
-                                  ),
-                                ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-      ),
-    );
-  }
-
-  Widget _buildNodeTile(BuildContext context, TreeEntry<CurriculumEntity> entry, {VoidCallback? onFolderPressed}) {
-    return TreeIndentation(
-      entry: entry,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: InkWell(
-          splashColor: Colors.transparent,
-          hoverColor: Colors.transparent,
-          onTap: onFolderPressed,
-          child: Row(
+          title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(width: 6),
-              _getNodeIcon(entry),
-              const SizedBox(width: 8.0),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entry.node.title,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: ResponsiveBuilder.isDesktop(context) ? 15 : 13,
-                        fontWeight: entry.node.level == NodeLevel.level3 ? FontWeight.w500 : FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (entry.node.level == NodeLevel.level3) ...[
-                      Row(
-                        children: [
-                          _getActivityIcon(Activity.activityTypeString(entry.node.data.type) ?? 'task'),
-                          const SizedBox(width: 2),
-                          Text(
-                            AppHelper.translate(Activity.activityTypeString(entry.node.data.type) ?? 'task').toTitleCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11, fontWeight: FontWeight.w400, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (entry.node.level != NodeLevel.root) ...[
-                SizedBox(width: 6),
-                PopupMenuButton<String>(
-                  onSelected: (value) async {
-                    if (value == 'edit') {
-                      editEntity(entry.node);
-                    } else if (value == 'delete') {
-                      AppDialog.show(
-                        context: context,
-                        title: AppHelper.translate('delete_confirmation').toSentenceCase(),
-                        content: AppHelper.translate('delete_item_confirmation').toSentenceCase(),
-                        confirmText: AppHelper.translate('yes').toSentenceCase(),
-                        cancelText: AppHelper.translate('cancel').toSentenceCase(),
-                        onConfirm: () async {
-                          bool success = await controller.deleteEntity(entity: entry.node, context: context);
-                          if (success) {
-                            AppSnackbar.success(context, AppHelper.translate('${entry.node.type}_deleted').toSentenceCase());
-                          } else {
-                            AppSnackbar.error(context, AppHelper.translate('error_deleting_${entry.node.type}').toSentenceCase());
-                          }
-                        },
-                      );
-                    } else if (value == 'move_up') {
-                      await controller.moveUp(entry.node, context);
-                    } else if (value == 'move_down') {
-                      await controller.moveDown(entry.node, context);
-                    }
-                  },
-                  itemBuilder: (context) {
-                    final currentUser = Get.find<UserController>().userData.value;
-                    List<PopupMenuItem<String>> items = [];
-
-                    if (currentUser?.role == 'admin' || ((currentUser?.id ?? '') != '' && controller.studyProgram.value?.userId == currentUser?.id)) {
-                      items.addAll([
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Row(
-                            children: [
-                              const Icon(Remix.pencil_line, size: 20, color: Colors.orange),
-                              const SizedBox(width: 8),
-                              Text(AppHelper.translate('edit').toSentenceCase()),
-                            ],
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Row(
-                            children: [
-                              const Icon(Remix.delete_bin_4_line, size: 20, color: Colors.red),
-                              const SizedBox(width: 8),
-                              Text(AppHelper.translate('delete').toSentenceCase()),
-                            ],
-                          ),
-                        ),
-                      ]);
-                      if (entry.node.type != CurriculumEntityType.studyProgram) {
-                        items.addAll([
-                          PopupMenuItem(
-                            value: 'move_up',
-                            child: Row(
-                              children: [
-                                const Icon(Remix.arrow_up_s_line, size: 20, color: Colors.blue),
-                                const SizedBox(width: 8),
-                                Text(AppHelper.translate('move_up').toSentenceCase()),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'move_down',
-                            child: Row(
-                              children: [
-                                const Icon(Remix.arrow_down_s_line, size: 20, color: Colors.blue),
-                                const SizedBox(width: 8),
-                                Text(AppHelper.translate('move_down').toSentenceCase()),
-                              ],
-                            ),
-                          ),
-                        ]);
-                      }
-                    }
-                    return items;
-                  },
-                  icon: Icon(EvaIcons.moreVertical, size: 22, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
-                ),
-              ],
+              Text(AppHelper.translate('manage_curriculum').toTitleCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              if (controller.studyProgram.value != null) Text(controller.studyProgram.value!.name, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).hintColor)),
             ],
           ),
+          elevation: 0,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        ),
+        body: controller.firstLoading.value
+            ? _buildLoading()
+            : ResponsiveBuilder(
+                mobileBuilder: (context, constraints) => _buildContent(context, isMobile: true),
+                desktopBuilder: (context, constraints) => Center(
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 1000),
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: _buildContent(context, isMobile: false),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, {required bool isMobile}) {
+    return RefreshIndicator(
+      onRefresh: controller.loadEntities,
+      child: Column(
+        children: [
+          const SizedBox(height: 16),
+          _buildActionHeader(context, isMobile),
+          const SizedBox(height: 24),
+          Expanded(
+            child: Obx(() {
+              if (controller.roots.isEmpty) return _buildEmptyState();
+
+              return ListView.builder(
+                padding: const EdgeInsets.only(bottom: 100),
+                itemCount: controller.roots.length,
+                itemBuilder: (context, index) {
+                  return _CurriculumTreeItem(
+                    key: Key(controller.roots[index].id),
+                    node: controller.roots[index],
+                    controller: controller,
+                    onEdit: editEntity,
+                    depth: 0,
+                  );
+                },
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionHeader(BuildContext context, bool isMobile) {
+    final buttons = [
+      _buildHeaderBtn(
+        AppHelper.translate('add_module').toTitleCase(),
+        EvaIcons.cube,
+        Colors.blue,
+        () => AppRoutes.pushGlobalScreen(
+          child: ModuleFormScreen(studyProgramId: widget.studyProgramId),
+          type: TransitionType.slideFromBottom,
+        ).then((_) => controller.loadEntities()),
+      ),
+      _buildHeaderBtn(
+        AppHelper.translate('add_unit').toTitleCase(),
+        EvaIcons.bookOpen,
+        Colors.teal,
+        () => AppRoutes.pushGlobalScreen(
+          child: LearningUnitFormScreen(studyProgramId: widget.studyProgramId),
+          type: TransitionType.slideFromBottom,
+        ).then((_) => controller.loadEntities()),
+      ),
+      _buildHeaderBtn(AppHelper.translate('add_activity').toTitleCase(), EvaIcons.activity, Colors.orange, _showCreateActivityDialog),
+    ];
+
+    if (isMobile) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: buttons.map((b) => Padding(padding: const EdgeInsets.only(right: 12), child: b)).toList(),
+        ),
+      );
+    } else {
+      return Row(
+        children: buttons.map((b) => Padding(padding: const EdgeInsets.only(right: 12), child: b)).toList(),
+      );
+    }
+  }
+
+  Widget _buildHeaderBtn(String label, IconData icon, Color color, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      hoverColor: color.withOpacity(0.08),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withOpacity(0.2)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _getNodeIcon(TreeEntry<CurriculumEntity> entry) {
-    switch (entry.node.level) {
-      case NodeLevel.root:
-        return Icon(
-          entry.isExpanded ? EvaIcons.bookOpenOutline : EvaIcons.bookOpen,
-          color: Colors.purple,
-          size: 36,
-        );
-      case NodeLevel.level1:
-        return Icon(
-          size: 28,
-          entry.isExpanded ? EvaIcons.cubeOutline : EvaIcons.cube,
-          color: Colors.blue,
-        );
-      case NodeLevel.level2:
-        return Icon(
-          entry.isExpanded ? EvaIcons.bookOutline : EvaIcons.book,
-          color: Colors.green,
-          size: 24,
-        );
-      case NodeLevel.level3:
-        return Icon(
-          size: 20,
-          entry.isExpanded ? EvaIcons.activityOutline : EvaIcons.activity,
-          color: Colors.orange,
-        );
-    }
-  }
-
-  Widget _getActivityIcon(String category) {
-    String icon;
-    Color color;
-    switch (category) {
-      case 'lessonPlan':
-        icon = 'assets/images/vector/lesson_plan_icon.svg';
-        break;
-      case 'textLesson':
-        icon = 'assets/images/vector/summary_note_icon.svg';
-        break;
-      case 'readingMaterial':
-        icon = 'assets/images/vector/reading_activity_icon.svg';
-        break;
-      case 'youtubeVideo':
-        icon = 'assets/images/vector/youtube_icon.svg';
-        break;
-      case 'quiz':
-        icon = 'assets/images/vector/quiz_maker_icon.svg';
-        break;
-      case 'task':
-        icon = 'assets/images/vector/task.svg';
-        break;
-      case 'slideDeck':
-        icon = 'assets/images/vector/slide_deck_icon.svg';
-        break;
-      case 'assignmentGrader':
-        icon = 'assets/images/vector/grading_icon.svg';
-        break;
-      case 'whiteboard':
-        icon = 'assets/images/vector/whiteboard.svg';
-        break;
-      default:
-        icon = 'assets/images/vector/note_icon.svg';
-        break;
-    }
-    return SvgPicture.asset(
-      icon,
-      semanticsLabel: category,
-      height: 20,
-      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          children: [
+            Icon(EvaIcons.layersOutline, size: 60, color: Theme.of(context).dividerColor),
+            const SizedBox(height: 16),
+            Text(AppHelper.translate('no_curriculum_items_yet'), style: const TextStyle(color: Colors.grey)),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _buildShimmerPlaceholder(BuildContext context) {
-    return Shimmer.fromColors(
-      baseColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.05),
-      highlightColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-      child: Column(
-        children: List.generate(
-          3,
-          (index) => Container(
-            margin: EdgeInsets.only(bottom: 12, left: 8.0 * index, right: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(8),
+  Widget _buildLoading() {
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: 8,
+      itemBuilder: (_, index) {
+        double indent = 0;
+        if (index % 4 == 1) indent = 24;
+        if (index % 4 > 1) indent = 48;
+
+        return Shimmer.fromColors(
+          baseColor: Theme.of(context).disabledColor.withOpacity(0.05),
+          highlightColor: Theme.of(context).disabledColor.withOpacity(0.1),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: EdgeInsets.only(left: 16 + indent, right: 16),
+            height: 40,
+            child: Row(
+              children: [
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Container(
+                    height: 12,
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)),
+                  ),
+                ),
+              ],
             ),
-            height: 60,
           ),
-        ),
+        );
+      },
+    );
+  }
+}
+
+// --- Recursive Tree Widget ---
+
+class _CurriculumTreeItem extends StatelessWidget {
+  final CurriculumEntity node;
+  final StudyProgramCurriculumController controller;
+  final Function(CurriculumEntity) onEdit;
+  final int depth;
+
+  const _CurriculumTreeItem({
+    super.key,
+    required this.node,
+    required this.controller,
+    required this.onEdit,
+    this.depth = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isModule = node.type == CurriculumEntityType.module;
+    final isUnit = node.type == CurriculumEntityType.learningUnit;
+    final isContainer = isModule || isUnit;
+
+    final double indent = depth * 24.0;
+
+    return Obx(() {
+      controller.updateSignal.value;
+      final isExpanded = controller.isExpanded(node.id);
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Row
+          InkWell(
+            onTap: () {
+              if (isContainer) controller.toggleExpansion(node.id);
+            },
+            child: Container(
+              padding: EdgeInsets.only(left: 16 + indent, right: 16, top: 12, bottom: 12),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.2))),
+                color: isModule ? Theme.of(context).colorScheme.primary.withOpacity(0.04) : Colors.transparent,
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 20,
+                    child: isContainer
+                        ? AnimatedRotation(
+                            turns: isExpanded ? 0.25 : 0,
+                            duration: const Duration(milliseconds: 200),
+                            child: Icon(EvaIcons.arrowIosForward, size: 16, color: Theme.of(context).hintColor),
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: 8),
+
+                  _buildIcon(),
+                  const SizedBox(width: 12),
+
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          node.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            fontWeight: isModule ? FontWeight.bold : (isUnit ? FontWeight.w600 : FontWeight.normal),
+                            color: Theme.of(context).colorScheme.onSurface.withOpacity(isModule ? 1 : 0.8),
+                          ),
+                        ),
+                        if (!isContainer)
+                          Text(
+                            AppHelper.translate(Activity.activityTypeString(node.data.type) ?? 'task').toTitleCase(),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10, color: Theme.of(context).disabledColor),
+                          ),
+                      ],
+                    ),
+                  ),
+                  _buildMenu(context),
+                ],
+              ),
+            ),
+          ),
+          // Children
+          if (isExpanded && isContainer)
+            Stack(
+              children: [
+                Positioned(
+                  left: 16 + indent + 10 + 20,
+                  top: 0,
+                  bottom: 0,
+                  child: Container(width: 1, color: Theme.of(context).dividerColor.withOpacity(0.15)),
+                ),
+                Column(
+                  children: node.children.isEmpty
+                      ? [
+                          Padding(
+                            padding: EdgeInsets.only(left: 16 + indent + 60, top: 8, bottom: 8),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                AppHelper.translate('empty').toSentenceCase(),
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).disabledColor),
+                              ),
+                            ),
+                          ),
+                        ]
+                      : node.children
+                            .map(
+                              (child) => _CurriculumTreeItem(
+                                key: Key(child.id),
+                                node: child,
+                                controller: controller,
+                                onEdit: onEdit,
+                                depth: depth + 1,
+                              ),
+                            )
+                            .toList(),
+                ),
+              ],
+            ),
+        ],
+      );
+    });
+  }
+
+  Widget _buildIcon() {
+    if (node.type == CurriculumEntityType.module) {
+      return Icon(EvaIcons.cube, color: Colors.blue.shade400, size: 20);
+    } else if (node.type == CurriculumEntityType.learningUnit) {
+      return Icon(EvaIcons.bookOpenOutline, color: Colors.teal.shade400, size: 18);
+    } else {
+      final type = Activity.activityTypeString(node.data.type) ?? 'task';
+      Color c = Colors.grey;
+      String icon = 'note_icon.svg';
+      switch (type) {
+        case 'quiz':
+          c = Colors.pink.shade300;
+          icon = 'quiz_maker_icon.svg';
+          break;
+        case 'task':
+          c = Colors.purple.shade300;
+          icon = 'task.svg';
+          break;
+        case 'youtubeVideo':
+          c = Colors.red.shade300;
+          icon = 'youtube_icon.svg';
+          break;
+        case 'whiteboard':
+          c = Colors.teal.shade300;
+          icon = 'whiteboard.svg';
+          break;
+        case 'lessonPlan':
+          c = Colors.indigo.shade300;
+          icon = 'lesson_plan_icon.svg';
+          break;
+        default:
+          c = Colors.indigo.shade200;
+      }
+      return SvgPicture.asset('assets/images/vector/$icon', height: 18, color: c);
+    }
+  }
+
+  Widget _buildMenu(BuildContext context) {
+    final user = Get.find<UserController>().userData.value;
+    final isOwner = (user?.id != null && controller.studyProgram.value?.userId == user?.id) || user?.role == 'admin';
+
+    if (!isOwner) return const SizedBox.shrink();
+
+    return PopupMenuButton<String>(
+      icon: Icon(Remix.more_2_fill, size: 16, color: Theme.of(context).hintColor),
+      splashRadius: 18,
+      padding: EdgeInsets.zero,
+      color: Theme.of(context).cardColor,
+      surfaceTintColor: Theme.of(context).cardColor,
+      onSelected: (val) {
+        if (val == 'edit') onEdit(node);
+        if (val == 'up') controller.moveUp(node, context);
+        if (val == 'down') controller.moveDown(node, context);
+        if (val == 'delete') {
+          AppDialog.show(
+            context: context,
+            title: AppHelper.translate('delete').toSentenceCase(),
+            // TRANSLATED KEY: delete_item_permanently_message
+            content: AppHelper.translate('delete_item_permanently_message'),
+            confirmText: AppHelper.translate('delete').toTitleCase(),
+            cancelText: AppHelper.translate('cancel').toTitleCase(),
+            onConfirm: () => controller.deleteEntity(entity: node, context: context),
+          );
+        }
+      },
+      itemBuilder: (context) => [
+        _buildPopupItem('edit', Remix.pencil_line, AppHelper.translate('edit')),
+        PopupMenuDivider(height: 1, color: Theme.of(context).dividerColor),
+        _buildPopupItem('up', Remix.arrow_up_line, AppHelper.translate('move_up')),
+        _buildPopupItem('down', Remix.arrow_down_line, AppHelper.translate('move_down')),
+        PopupMenuDivider(height: 1, color: Theme.of(context).dividerColor),
+        _buildPopupItem('delete', Remix.delete_bin_line, AppHelper.translate('delete'), isDestructive: true),
+      ],
+    );
+  }
+
+  PopupMenuItem<String> _buildPopupItem(String value, IconData icon, String text, {bool isDestructive = false}) {
+    return PopupMenuItem(
+      value: value,
+      height: 36,
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: isDestructive ? Colors.red : Colors.grey[700]),
+          const SizedBox(width: 12),
+          Text(text, style: TextStyle(fontSize: 13, color: isDestructive ? Colors.red : null)),
+        ],
       ),
     );
   }

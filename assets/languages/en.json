@@ -948,5 +948,17 @@
   "block_image_stroke_width": "Stroke Width",
   "block_image_stroke_color": "Stroke Color",
   "invalid_number_format": "Invalid number format",
-  "invalid_color_format": "Invalid color format"
+  "invalid_color_format": "Invalid color format",
+  "select_activity_type_desc": "Select the type of activity you want to add to the curriculum.",
+  "delete_item_permanently_message": "Are you sure you want to delete this item? This action cannot be undone.",
+  "empty": "Empty",
+  "lessonPlan": "Lesson Plan",
+  "textLesson": "Text Lesson",
+  "readingMaterial": "Reading Material",
+  "youtubeVideo": "Youtube Video",
+  "quiz": "Quiz",
+  "task": "Task",
+  "slideDeck": "Slide Deck",
+  "whiteboard": "Whiteboard",
+  "assignmentGrader": "Assignment Grader"
 }

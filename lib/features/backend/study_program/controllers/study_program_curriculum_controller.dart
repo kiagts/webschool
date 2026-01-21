@@ -10,32 +10,28 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/controller/user_controller.dart';
-import 'package:skulhub/package/flutter_fancy_tree_view/flutter_fancy_tree_view2.dart';
 import '../../../../models/curriculum/curriculum_entity.dart';
 
 class StudyProgramCurriculumController extends GetxController {
   final String studyProgramId;
   final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
   final UserController userController = Get.find<UserController>();
+
   final RxBool isLoading = false.obs;
   final RxBool firstLoading = true.obs;
   final RxBool fetchingEntities = false.obs;
   final RxBool isRefreshing = false.obs;
 
+  // Root nodes
   final RxList<CurriculumEntity> roots = <CurriculumEntity>[].obs;
-  late final TreeController<CurriculumEntity> treeController;
+
+  // SIGNAL TO FORCE REBUILD DEEP IN THE TREE
+  final RxInt updateSignal = 0.obs;
+
   final studyProgram = Rxn<StudyProgram>();
+  final RxSet<String> expandedNodeIds = <String>{}.obs;
 
-  // Map to store expansion state of nodes
-  final Map<String, bool> _expansionState = {};
-
-  StudyProgramCurriculumController(this.studyProgramId) {
-    treeController = TreeController<CurriculumEntity>(
-      roots: roots,
-      childrenProvider: (CurriculumEntity node) => node.children,
-      parentProvider: (CurriculumEntity node) => node.parent,
-    );
-  }
+  StudyProgramCurriculumController(this.studyProgramId);
 
   @override
   void onInit() {
@@ -46,46 +42,31 @@ class StudyProgramCurriculumController extends GetxController {
     });
   }
 
-  @override
-  void onClose() {
-    treeController.dispose();
-    super.onClose();
-  }
-
-  // Save the current expansion state of all nodes
-  void _saveExpansionState() {
-    _expansionState.clear();
-    void traverse(CurriculumEntity node) {
-      _expansionState[node.id] = treeController.getExpansionState(node);
-      for (var child in node.children) {
-        traverse(child);
-      }
-    }
-
-    for (var root in roots) {
-      traverse(root);
+  // --- Expansion Logic ---
+  void toggleExpansion(String nodeId) {
+    if (expandedNodeIds.contains(nodeId)) {
+      expandedNodeIds.remove(nodeId);
+    } else {
+      expandedNodeIds.add(nodeId);
     }
   }
 
-  // Restore the expansion state of all nodes, defaulting to expanded if no prior state
-  void _restoreExpansionState() {
-    void traverse(CurriculumEntity node) {
-      // Default to expanded if no prior state exists
-      if (!_expansionState.containsKey(node.id) || _expansionState[node.id]!) {
-        treeController.expand(node);
-      } else {
-        treeController.collapse(node);
-      }
-      for (var child in node.children) {
-        traverse(child);
+  bool isExpanded(String nodeId) => expandedNodeIds.contains(nodeId);
+
+  void expandAll() {
+    void traverse(List<CurriculumEntity> nodes) {
+      for (var node in nodes) {
+        if (node.type == CurriculumEntityType.module || node.type == CurriculumEntityType.learningUnit) {
+          expandedNodeIds.add(node.id);
+          if (node.children.isNotEmpty) traverse(node.children);
+        }
       }
     }
 
-    for (var root in roots) {
-      traverse(root);
-    }
+    traverse(roots);
   }
 
+  // --- Data Loading ---
   Future<void> loadStudyProgram() async {
     try {
       final doc = await firestoreRefs.studyProgramRef.doc(studyProgramId).get();
@@ -93,76 +74,57 @@ class StudyProgramCurriculumController extends GetxController {
         studyProgram.value = StudyProgram.fromFirestore(doc);
       }
     } catch (e) {
-      debugPrint('Error loading study program name: $e');
+      debugPrint('Error loading study program: $e');
     }
   }
 
   Future<void> loadEntities() async {
     try {
-      // Save expansion state before rebuilding
-      _saveExpansionState();
-
       fetchingEntities.value = true;
+
       final moduleSnapshot = await firestoreRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).get();
       final unitSnapshot = await firestoreRefs.learningUnitRef.where('studyProgramId', isEqualTo: studyProgramId).get();
       final activitySnapshot = await firestoreRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).get();
 
-      final List<CurriculumEntity> modules = moduleSnapshot.docs.map((doc) {
-        final module = Module.fromFirestore(doc);
-        return ModuleEntity(
-          id: module.id ?? 'unknown_${doc.id}',
-          title: module.title.isNotEmpty ? module.title : 'Untitled Module',
-          order: module.order ?? 0,
-          data: module,
-        );
+      final modules = moduleSnapshot.docs.map((doc) {
+        final m = Module.fromFirestore(doc);
+        return ModuleEntity(id: doc.id, title: m.title.isNotEmpty ? m.title : 'Untitled Module', order: m.order ?? 0, data: m);
       }).toList();
 
-      final List<CurriculumEntity> units = unitSnapshot.docs.map((doc) {
-        final unit = LearningUnit.fromFirestore(doc);
-        return LearningUnitEntity(
-          id: unit.id ?? 'unknown_${doc.id}',
-          title: unit.title.isNotEmpty ? unit.title : 'Untitled Unit',
-          order: unit.order ?? 0,
-          moduleId: unit.moduleId ?? '',
-          data: unit,
-        );
+      final units = unitSnapshot.docs.map((doc) {
+        final u = LearningUnit.fromFirestore(doc);
+        return LearningUnitEntity(id: doc.id, title: u.title.isNotEmpty ? u.title : 'Untitled Unit', order: u.order ?? 0, moduleId: u.moduleId ?? '', data: u);
       }).toList();
 
-      final List<CurriculumEntity> activities = activitySnapshot.docs.map((doc) {
-        final activity = Activity.fromFirebase(doc);
-        return ActivityEntity(
-          id: activity.id ?? 'unknown_${doc.id}',
-          title: activity.title.isNotEmpty ? activity.title : 'Untitled Activity',
-          order: activity.order ?? 0,
-          moduleId: activity.moduleId ?? '',
-          unitId: activity.unitId ?? '',
-          data: activity,
-        );
+      final activities = activitySnapshot.docs.map((doc) {
+        final a = Activity.fromFirebase(doc);
+        return ActivityEntity(id: doc.id, title: a.title.isNotEmpty ? a.title : 'Untitled Activity', order: a.order ?? 0, moduleId: a.moduleId ?? '', unitId: a.unitId ?? '', data: a);
       }).toList();
-
-      debugPrint('Loaded ${modules.length} modules, ${units.length} units, ${activities.length} activities');
 
       buildHierarchy(modules, units, activities);
+
+      if (firstLoading.value) expandAll();
     } catch (e) {
       debugPrint('Error loading entities: $e');
     } finally {
       fetchingEntities.value = false;
       firstLoading.value = false;
       roots.refresh();
-      // Restore expansion state after rebuilding
-      _restoreExpansionState();
     }
   }
 
   void buildHierarchy(List<CurriculumEntity> modules, List<CurriculumEntity> units, List<CurriculumEntity> activities) {
-    final root = StudyProgramEntity(id: studyProgramId, title: studyProgram.value?.name ?? '', order: 0);
-    modules.sort((a, b) => (a.order).compareTo(b.order));
-    units.sort((a, b) => (a.order).compareTo(b.order));
-    activities.sort((a, b) => (a.order).compareTo(b.order));
+    modules.sort((a, b) => a.order.compareTo(b.order));
+    units.sort((a, b) => a.order.compareTo(b.order));
+    activities.sort((a, b) => a.order.compareTo(b.order));
+
+    for (var m in modules) m.children.clear();
+    for (var u in units) u.children.clear();
 
     final unassignedUnits = <CurriculumEntity>[];
     final unassignedActivities = <CurriculumEntity>[];
 
+    // Assign Units -> Modules
     for (var unit in units) {
       final moduleId = (unit as LearningUnitEntity).moduleId;
       if (moduleId.isNotEmpty) {
@@ -178,6 +140,7 @@ class StudyProgramCurriculumController extends GetxController {
       }
     }
 
+    // Assign Activities -> Units OR Modules
     for (var activity in activities) {
       final unitId = (activity as ActivityEntity).unitId;
       final moduleId = (activity as ActivityEntity).moduleId;
@@ -199,71 +162,49 @@ class StudyProgramCurriculumController extends GetxController {
           assigned = true;
         }
       }
-      if (!assigned) {
-        unassignedActivities.add(activity);
-      }
+      if (!assigned) unassignedActivities.add(activity);
     }
 
-    for (var module in modules) {
-      module.parent = root;
-      root.children.add(module);
-    }
+    final newRoots = [...modules, ...unassignedUnits, ...unassignedActivities];
+    newRoots.sort((a, b) => a.order.compareTo(b.order));
 
-    for (var unit in unassignedUnits) {
-      unit.parent = root;
-      root.children.add(unit);
-    }
-
-    for (var activity in unassignedActivities) {
-      activity.parent = root;
-      root.children.add(activity);
-    }
-
-    roots.clear();
-    roots.add(root);
-
-    // Expand all nodes by default after building hierarchy
-    treeController.expandAll();
-    treeController.rebuild();
-    debugPrint('Hierarchy built: ${root.children.length} top-level nodes');
+    roots.assignAll(newRoots);
   }
 
-  CurriculumEntity? findEntityById(String id, CurriculumEntity node) {
-    if (node.id == id) return node;
-    for (var child in node.children) {
-      final found = findEntityById(id, child);
-      if (found != null) return found;
-    }
-    return null;
+  int getNodeLevel(CurriculumEntity node) {
+    if (node.type == CurriculumEntityType.module) return 0;
+    if (node.type == CurriculumEntityType.learningUnit) return 1;
+    return 2;
   }
+
+  // --- Move & Delete Logic ---
 
   Future<void> moveUp(CurriculumEntity entity, BuildContext context) async {
-    if (entity.type == CurriculumEntityType.studyProgram) {
-      AppSnackbar.error(context, 'Cannot move the study program root');
-      return;
-    }
-    final parent = entity.parent;
-    if (parent == null) {
-      AppSnackbar.error(context, 'No parent found for this entity');
-      return;
-    }
+    if (entity.type == CurriculumEntityType.studyProgram) return;
 
-    final siblings = parent.children;
-    final currentIndex = siblings.indexWhere((node) => node.id == entity.id);
-    if (currentIndex <= 0) {
-      AppSnackbar.info(context, 'Already at the top');
-      return;
-    }
+    final parentChildren = entity.parent?.children ?? roots;
+    final currentIndex = parentChildren.indexWhere((node) => node.id == entity.id);
 
-    final prevNode = siblings[currentIndex - 1];
-    if (entity.level != prevNode.level) {
-      AppSnackbar.error(context, 'Cannot move: Items must be at the same level (${entity.level} vs ${prevNode.level})');
-      debugPrint('Move up failed: Entity ${entity.id} (level ${entity.level}) cannot swap with ${prevNode.id} (level ${prevNode.level})');
+    if (currentIndex <= 0) return;
+
+    final prevNode = parentChildren[currentIndex - 1];
+
+    if (getNodeLevel(entity) != getNodeLevel(prevNode)) {
+      AppSnackbar.error(context, 'Cannot move: Items must be at the same level');
       return;
     }
 
     try {
       isRefreshing.value = true;
+
+      // 1. Swap locally
+      parentChildren[currentIndex] = prevNode;
+      parentChildren[currentIndex - 1] = entity;
+
+      // 2. TRIGGER UPDATES
+      updateSignal.value++; // Updates deep tree items
+      roots.refresh(); // Updates root list
+
       final batch = FirebaseFirestore.instance.batch();
       final currentDocRef = getDocRef(entity);
       final prevDocRef = getDocRef(prevNode);
@@ -271,49 +212,41 @@ class StudyProgramCurriculumController extends GetxController {
       if (currentDocRef != null && prevDocRef != null) {
         batch.update(currentDocRef, {'order': currentIndex - 1});
         batch.update(prevDocRef, {'order': currentIndex});
+        await batch.commit();
       }
-
-      siblings.remove(entity);
-      siblings.insert(currentIndex - 1, entity);
-
-      await batch.commit();
-      treeController.rebuild();
-      debugPrint('Firestore updated for move up: ${entity.id}');
     } catch (e) {
-      debugPrint('Error moving up: $e');
-      AppSnackbar.error(context, 'Error moving up: $e');
+      AppSnackbar.error(context, 'Error moving up');
+      loadEntities();
     } finally {
       isRefreshing.value = false;
     }
   }
 
   Future<void> moveDown(CurriculumEntity entity, BuildContext context) async {
-    if (entity.type == CurriculumEntityType.studyProgram) {
-      AppSnackbar.error(context, 'Cannot move the study program root');
-      return;
-    }
-    final parent = entity.parent;
-    if (parent == null) {
-      AppSnackbar.error(context, 'No parent found for this entity');
-      return;
-    }
+    if (entity.type == CurriculumEntityType.studyProgram) return;
 
-    final siblings = parent.children;
-    final currentIndex = siblings.indexWhere((node) => node.id == entity.id);
-    if (currentIndex >= siblings.length - 1) {
-      AppSnackbar.info(context, 'Already at the bottom');
-      return;
-    }
+    final parentChildren = entity.parent?.children ?? roots;
+    final currentIndex = parentChildren.indexWhere((node) => node.id == entity.id);
 
-    final nextNode = siblings[currentIndex + 1];
-    if (entity.level != nextNode.level) {
-      AppSnackbar.error(context, 'Cannot move: Items must be at the same level (${entity.level} vs ${nextNode.level})');
-      debugPrint('Move down failed: Entity ${entity.id} (level ${entity.level}) cannot swap with ${nextNode.id} (level ${nextNode.level})');
+    if (currentIndex == -1 || currentIndex >= parentChildren.length - 1) return;
+
+    final nextNode = parentChildren[currentIndex + 1];
+
+    if (getNodeLevel(entity) != getNodeLevel(nextNode)) {
+      AppSnackbar.error(context, 'Cannot move: Items must be at the same level');
       return;
     }
 
     try {
       isRefreshing.value = true;
+
+      parentChildren[currentIndex] = nextNode;
+      parentChildren[currentIndex + 1] = entity;
+
+      // 2. TRIGGER UPDATES
+      updateSignal.value++;
+      roots.refresh();
+
       final batch = FirebaseFirestore.instance.batch();
       final currentDocRef = getDocRef(entity);
       final nextDocRef = getDocRef(nextNode);
@@ -321,17 +254,11 @@ class StudyProgramCurriculumController extends GetxController {
       if (currentDocRef != null && nextDocRef != null) {
         batch.update(currentDocRef, {'order': currentIndex + 1});
         batch.update(nextDocRef, {'order': currentIndex});
+        await batch.commit();
       }
-
-      siblings.remove(entity);
-      siblings.insert(currentIndex + 1, entity);
-
-      await batch.commit();
-      treeController.rebuild();
-      debugPrint('Firestore updated for move down: ${entity.id}');
     } catch (e) {
-      debugPrint('Error moving down: $e');
-      AppSnackbar.error(context, 'Error moving down: $e');
+      AppSnackbar.error(context, 'Error moving down');
+      loadEntities();
     } finally {
       isRefreshing.value = false;
     }
@@ -339,47 +266,46 @@ class StudyProgramCurriculumController extends GetxController {
 
   Future<bool> deleteEntity({required CurriculumEntity entity, required BuildContext context}) async {
     try {
-      if (entity.type == CurriculumEntityType.studyProgram) {
-        AppSnackbar.error(context, 'Cannot move the study program root');
-        return false;
-      }
+      if (entity.type == CurriculumEntityType.studyProgram) return false;
+
       final docRef = getDocRef(entity);
-      if (docRef == null) {
-        debugPrint('Error: No document reference found for entity ${entity.id}');
-        return false;
-      }
+      if (docRef == null) return false;
 
       if (entity.children.isNotEmpty) {
         AppSnackbar.error(context, AppHelper.translate('cannot_delete_entity_with_children').toSentenceCase());
         return false;
       }
 
-      entity.parent?.children.remove(entity);
+      if (entity.parent != null) {
+        entity.parent!.children.removeWhere((e) => e.id == entity.id);
+      } else {
+        roots.removeWhere((e) => e.id == entity.id);
+      }
+
+      updateSignal.value++;
+      roots.refresh();
+
       await docRef.delete();
 
       if (entity.type == CurriculumEntityType.activity && entity.data.type == 'whiteboard') {
         firestoreRefs.whiteboardRef.doc(entity.id).delete();
       }
 
-      await loadEntities();
-      debugPrint('Successfully deleted ${entity.type} with ID ${entity.id}');
       return true;
     } catch (e) {
-      debugPrint('Error deleting entity: $e');
+      loadEntities();
       return false;
     }
   }
 
   DocumentReference? getDocRef(CurriculumEntity node) {
-    final data = node.data;
-    final type = node.type;
-    switch (type) {
+    switch (node.type) {
       case CurriculumEntityType.module:
-        return firestoreRefs.learningModuleRef.doc(data.id);
+        return firestoreRefs.learningModuleRef.doc(node.id);
       case CurriculumEntityType.learningUnit:
-        return firestoreRefs.learningUnitRef.doc(data.id);
+        return firestoreRefs.learningUnitRef.doc(node.id);
       case CurriculumEntityType.activity:
-        return firestoreRefs.activityRef.doc(data.id);
+        return firestoreRefs.activityRef.doc(node.id);
       default:
         return null;
     }

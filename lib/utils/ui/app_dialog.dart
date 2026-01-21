@@ -13,6 +13,7 @@ class AppDialog {
     return showDialog<T>(
       barrierDismissible: false,
       context: context,
+
       builder: (ctx) {
         return Center(
           child: ConstrainedBox(

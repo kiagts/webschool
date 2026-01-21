@@ -1,5 +1,8 @@
+import 'dart:ui'; // Required for ImageFilter
+
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:flutter_sticky_header/flutter_sticky_header.dart';
 import 'package:get/get.dart';
@@ -21,7 +24,6 @@ import 'package:skulhub/shared_components/backend/widget/pagination_widget.dart'
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:skulhub/utils/helpers/task_helper.dart';
 
 import '../components/post_card.dart';
 import 'forum_bookmark_screen.dart';
@@ -38,6 +40,8 @@ class ForumScreen extends StatefulWidget {
 class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin {
   final ForumController controller = Get.find<ForumController>();
   final ScrollController _scrollController = ScrollController();
+
+  // -- Restored FAB Logic --
   late final AnimationController _fabController;
   final ValueNotifier<bool> isFabVisible = ValueNotifier(true);
   bool _isUpdatingFab = false;
@@ -46,6 +50,8 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
   void initState() {
     super.initState();
     _fabController = AnimationController(duration: const Duration(milliseconds: 500), vsync: this);
+
+    // Original scroll listener for FAB visibility
     _scrollController.addListener(() {
       if (_isUpdatingFab) return;
       _isUpdatingFab = true;
@@ -78,7 +84,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
         desktopBuilder: desktopBuilder,
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: floatingButton(),
+      floatingActionButton: floatingButton(), // Restored original FAB
     );
   }
 
@@ -88,26 +94,39 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
       controller: _scrollController,
       slivers: [
         MobileSliverAppbar(),
+
+        // Header: Search + Ask Button (Restored)
         SliverToBoxAdapter(
-          child: Padding(padding: const EdgeInsets.all(kSpacing), child: buildHeader()),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+            child: buildHeader(),
+          ),
         ),
+
+        // Sticky Tabs
         SliverStickyHeader.builder(
           builder: (context, state) {
-            return Container(
-              color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.96),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              // FIX: Used the robust version that handles overflow
-              child: buildTabsAndFilter(),
+            return ClipRRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                child: Container(
+                  color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.9),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: buildTabsAndFilter(),
+                ),
+              ),
             );
           },
           sliver: SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverList(delegate: SliverChildListDelegate([_buildPostList()])),
           ),
         ),
+
+        // Bottom Content
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.all(kSpacing),
+            padding: const EdgeInsets.all(20),
             child: Column(
               children: [
                 if (controller.totalPages > 1 && !controller.firstLoading.value)
@@ -120,16 +139,14 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                     selectedSort: controller.selectedSort.value,
                     onFetchPosts: ({required page, required sortBy}) => controller.fetchPosts(page: page),
                   ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 30),
                 if (!controller.firstLoading.value) ...[
                   _buildSideCard(child: _buildPopularPost()),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 20),
                   _buildSideCard(child: _popularTags()),
                 ],
-                SafeArea(
-                  top: false,
-                  child: SizedBox(),
-                ),
+                // Extra bottom space
+                const SizedBox(height: 80),
               ],
             ),
           ),
@@ -157,7 +174,10 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                     controller: _scrollController,
                     slivers: [
                       SliverToBoxAdapter(
-                        child: Padding(padding: const EdgeInsets.only(bottom: 20), child: buildHeader()),
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 20),
+                          child: buildHeader(),
+                        ),
                       ),
                       SliverStickyHeader(
                         header: Container(color: Theme.of(context).scaffoldBackgroundColor, padding: const EdgeInsets.only(bottom: 20), child: buildTabsAndFilter()),
@@ -232,6 +252,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
     );
   }
 
+  // Restored Header Layout (Search + Button)
   Widget buildHeader() {
     return Row(
       children: [
@@ -240,7 +261,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
             height: 50,
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(30),
+              borderRadius: BorderRadius.circular(30), // Restored 30 radius
               border: Border.all(color: Theme.of(context).colorScheme.outline.withOpacity(0.05)),
               boxShadow: [BoxShadow(color: Theme.of(context).shadowColor.withOpacity(0.04), blurRadius: 16, offset: const Offset(0, 4))],
             ),
@@ -253,7 +274,6 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                   child: TextField(
                     controller: controller.searchController,
                     onChanged: (value) => controller.fetchPosts(page: 1),
-
                     decoration: InputDecoration(
                       hintText: AppHelper.translate('search_topics').toSentenceCase(),
                       enabledBorder: InputBorder.none,
@@ -267,15 +287,16 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
             ),
           ),
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: 12),
+        // Restored Ask Button
         ElevatedButton.icon(
           onPressed: () => AppRoutes.pushGlobalScreen(child: PostFormScreen()),
           style: ElevatedButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            minimumSize: Size(50, 50),
+            padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isMobile(context) ? 16 : 24, vertical: 16),
             elevation: 8,
-            minimumSize: Size(100, 50),
             shadowColor: Theme.of(context).colorScheme.primary.withOpacity(0.3),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
           ),
@@ -289,54 +310,42 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
     );
   }
 
-  // --- FIXED TAB ROW TO PREVENT OVERFLOW ---
   Widget buildTabsAndFilter() {
     return Obx(
       () => Row(
         children: [
-          // 1. Wrap tabs in Expanded + SingleChildScrollView to allow scrolling
+          // Tabs
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
               child: Row(
                 children: [
                   _buildPillTab('newest', AppHelper.translate('newest').toSentenceCase()),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   _buildPillTab('active', AppHelper.translate('active').toSentenceCase()),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   _buildPillTab('unanswered', AppHelper.translate('unanswered').toSentenceCase()),
-                  const SizedBox(width: 12), // Extra padding at end
                 ],
               ),
             ),
           ),
 
-          const SizedBox(width: 8),
+          const SizedBox(width: 12),
 
-          // 2. Filter Button remains pinned to the right
+          // Filter Button
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            height: 40,
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
-              boxShadow: [BoxShadow(color: Theme.of(context).shadowColor.withOpacity(0.03), blurRadius: 10)],
+              shape: BoxShape.circle,
+              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+              boxShadow: [BoxShadow(color: Theme.of(context).shadowColor.withOpacity(0.05), blurRadius: 10)],
             ),
             child: PopupMenuButton<String>(
-              icon: Row(
-                mainAxisSize: MainAxisSize.min, // Ensure it takes min space
-                children: [
-                  Icon(Icons.filter_list_rounded, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                  if (ResponsiveBuilder.isDesktop(context)) ...[
-                    // Show text only on wider screens if desired, or keep it small
-                    const SizedBox(width: 8),
-                    Text(
-                      "Filter",
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                    ),
-                  ],
-                ],
-              ),
+              icon: Icon(Icons.filter_list_rounded, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+              padding: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               onSelected: (value) {
                 controller.selectedSort.value = value;
                 controller.fetchPosts(page: 1);
@@ -363,12 +372,14 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
       },
       borderRadius: BorderRadius.circular(30),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
         decoration: BoxDecoration(
-          color: isActive ? primary : Colors.transparent,
+          color: isActive ? primary : Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(30),
-          border: Border.all(color: isActive ? primary : Theme.of(context).dividerColor.withOpacity(0.1)),
+          border: Border.all(color: isActive ? primary : Theme.of(context).dividerColor.withOpacity(0.1), width: 1),
+          boxShadow: isActive ? [BoxShadow(color: primary.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 2))] : null,
         ),
         child: Text(
           label,
@@ -390,8 +401,8 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
           ? _buildEmptyState()
           : StaggeredGrid.count(
               crossAxisCount: ResponsiveBuilder.isMobile(context) ? 1 : 2,
-              mainAxisSpacing: ResponsiveBuilder.isMobile(context) ? kSpacing : 20,
-              crossAxisSpacing: ResponsiveBuilder.isMobile(context) ? kSpacing : 20,
+              mainAxisSpacing: 16,
+              crossAxisSpacing: 16,
               children: controller.posts.map((post) {
                 UserModel? author = controller.authors[post.authorId];
                 return PostCard(post: post, author: author);
@@ -403,8 +414,8 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
   Widget _buildShimmerGrid() {
     return StaggeredGrid.count(
       crossAxisCount: ResponsiveBuilder.isMobile(context) ? 1 : 2,
-      mainAxisSpacing: ResponsiveBuilder.isMobile(context) ? kSpacing : 20,
-      crossAxisSpacing: ResponsiveBuilder.isMobile(context) ? kSpacing : 20,
+      mainAxisSpacing: 16,
+      crossAxisSpacing: 16,
       children: List.generate(
         4,
         (index) => Shimmer.fromColors(
@@ -426,11 +437,11 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
         child: Column(
           children: [
             Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(color: Theme.of(context).disabledColor.withOpacity(0.1), shape: BoxShape.circle),
-              child: Icon(EvaIcons.inboxOutline, size: 40, color: Theme.of(context).disabledColor),
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(color: Theme.of(context).disabledColor.withOpacity(0.08), shape: BoxShape.circle),
+              child: Icon(EvaIcons.inboxOutline, size: 48, color: Theme.of(context).disabledColor),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             Text(
               AppHelper.translate('no_questions_found').toTitleCase(),
               style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 16, fontWeight: FontWeight.w600),
@@ -448,14 +459,14 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
         Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(6),
+              padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), shape: BoxShape.circle),
-              child: const Icon(EvaIcons.trendingUpOutline, color: Colors.orange, size: 16),
+              child: const Icon(EvaIcons.trendingUpOutline, color: Colors.orange, size: 18),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Text(
               AppHelper.translate('popular_posts').toTitleCase(),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
             ),
           ],
         ),
@@ -466,7 +477,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
               final post = entry.value;
               final index = entry.key;
               return Padding(
-                padding: const EdgeInsets.only(bottom: 20),
+                padding: const EdgeInsets.only(bottom: 24),
                 child: InkWell(
                   onTap: () => context.go('${AppUrl.forum}/details?id=${post.id}'),
                   child: Row(
@@ -474,13 +485,13 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                     children: [
                       Text(
                         "${index + 1}",
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary.withOpacity(0.2)),
+                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary.withOpacity(0.15)),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 16),
                       Expanded(
                         child: Text(
                           post.title,
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.4, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.5, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -502,20 +513,20 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
       Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(6),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(color: Colors.purple.withOpacity(0.1), shape: BoxShape.circle),
-            child: const Icon(EvaIcons.hashOutline, color: Colors.purple, size: 16),
+            child: const Icon(EvaIcons.hashOutline, color: Colors.purple, size: 18),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Text(
             AppHelper.translate('trending_tags').toSentenceCase(),
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
           ),
         ],
       ),
-      const SizedBox(height: 20),
+      const SizedBox(height: 24),
       _buildTagSection('Today', controller.dailyTags),
-      Divider(height: 40, color: Theme.of(context).dividerColor.withOpacity(0.05)), // Subtle Divider
+      Divider(height: 48, color: Theme.of(context).dividerColor.withOpacity(0.05)),
       _buildTagSection('Weekly', controller.weeklyTags),
     ],
   );
@@ -526,21 +537,25 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
       children: [
         Text(
           title.toUpperCase(),
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: Theme.of(context).disabledColor),
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: Theme.of(context).disabledColor),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         Obx(() {
           if (tags.isEmpty) return Text("No tags yet", style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor));
           return Wrap(
-            spacing: 10,
+            spacing: 8,
             runSpacing: 10,
             children: tags
                 .map(
                   (t) => InkWell(
                     onTap: () => context.go('${AppUrl.forum}/tags?value=${t['tag']}'),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(color: Theme.of(context).colorScheme.secondary.withOpacity(0.08), borderRadius: BorderRadius.circular(20)),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.secondary.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Theme.of(context).colorScheme.secondary.withOpacity(0.1)),
+                      ),
                       child: Text(
                         '#${t['tag']}',
                         style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w700),
@@ -555,6 +570,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
     );
   }
 
+  // --- Restored Original CustomFloatingMenuButton ---
   Widget floatingButton() {
     final userController = Get.find<UserController>();
     String userRole = userController.userData.value?.role ?? 'student';

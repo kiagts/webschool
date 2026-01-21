@@ -13,6 +13,8 @@ import 'package:skulhub/shared_components/backend/widget/custom_content_widget.d
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+// ADDED: Import ResponsiveBuilder
+import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
@@ -67,7 +69,7 @@ class _AnswerItemState extends State<AnswerItem> {
     super.dispose();
   }
 
-  // ... [Dialog logic remains the same, skipping for brevity but included in full file usage] ...
+  // ... [Dialog Methods: showDeleteConfirmationDialog, showCommentDialog remain unchanged] ...
   void showDeleteConfirmationDialog(String commentId, int index) {
     AppDialog.show(
       context: context,
@@ -263,6 +265,76 @@ class _AnswerItemState extends State<AnswerItem> {
     final isAdminOrModerator = widget.userRole == 'admin' || widget.replyController.isModerator.value;
     final author = widget.replyController.getAuthorById(widget.reply.authorId);
 
+    // UPDATED: Check for mobile
+    final bool isMobile = ResponsiveBuilder.isMobile(context);
+
+    // DEFINE ACTIONS (Reusable)
+    final List<Widget> actionButtons = [
+      _actionLink(
+        icon: isBookmarked ? EvaIcons.bookmark : EvaIcons.bookmarkOutline,
+        label: isBookmarked ? 'Saved' : 'Save',
+        color: isBookmarked ? primary : null,
+        onTap: widget.replyController.isBookmarking.value ? null : () => widget.replyController.toggleAnswerBookmark(widget.reply.id!, isBookmarked, context),
+      ),
+      if (author?.id == user.value?.id && !widget.isPostLocked)
+        _actionLink(
+          icon: EvaIcons.edit2Outline,
+          label: 'Edit',
+          onTap: widget.onEdit,
+        ),
+      if (canAccept && !widget.reply.isAccepted)
+        _actionLink(
+          icon: EvaIcons.checkmarkCircle2Outline,
+          label: 'Accept',
+          color: onSurface.withOpacity(0.5),
+          hoverColor: Colors.green,
+          onTap: () => widget.replyController.toggleAcceptReply(widget.reply.id!, !widget.reply.isAccepted, widget.reply.postId, context),
+        ),
+      if (isAdminOrModerator && widget.reply.isAccepted)
+        _actionLink(
+          icon: EvaIcons.closeCircleOutline,
+          label: 'Unaccept',
+          color: Colors.red.withOpacity(0.6),
+          onTap: () => widget.replyController.toggleAcceptReply(widget.reply.id!, !widget.reply.isAccepted, widget.reply.postId, context),
+        ),
+    ];
+
+    // DEFINE AUTHOR CARD (Reusable)
+    final Widget authorCard = Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: primary.withOpacity(0.04),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ImageWidget(
+            bgColor: AppHelper.getBgImageColor(author?.id),
+            initial: AppHelper.getInitials(author?.name),
+            imageUrl: author?.image ?? '',
+            width: 32,
+            height: 32,
+            borderRadius: 8,
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                author?.name ?? 'Unknown',
+                style: bodyStyle.copyWith(fontSize: 12, fontWeight: FontWeight.bold, color: primary),
+              ),
+              Text(
+                formatDate(widget.reply.createdAt),
+                style: bodyStyle.copyWith(fontSize: 10, color: onSurface.withOpacity(0.5)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -318,91 +390,47 @@ class _AnswerItemState extends State<AnswerItem> {
                 ...widget.reply.body.map(
                   (content) => Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: CustomContentWidget(data: content, fontSize: 14),
+                    child: CustomContentWidget(data: content, fontSize: 13),
                   ),
                 ),
 
                 const SizedBox(height: 20),
 
-                // Footer Row: Actions & Author
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    // Actions
-                    Expanded(
-                      child: Wrap(
-                        spacing: 16,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          _actionLink(
-                            icon: isBookmarked ? EvaIcons.bookmark : EvaIcons.bookmarkOutline,
-                            label: isBookmarked ? 'Saved' : 'Save',
-                            color: isBookmarked ? primary : null,
-                            onTap: widget.replyController.isBookmarking.value ? null : () => widget.replyController.toggleAnswerBookmark(widget.reply.id!, isBookmarked, context),
-                          ),
-                          if (author?.id == user.value?.id && !widget.isPostLocked)
-                            _actionLink(
-                              icon: EvaIcons.edit2Outline,
-                              label: 'Edit',
-                              onTap: widget.onEdit,
-                            ),
-                          if (canAccept && !widget.reply.isAccepted)
-                            _actionLink(
-                              icon: EvaIcons.checkmarkCircle2Outline,
-                              label: 'Accept',
-                              color: onSurface.withOpacity(0.5),
-                              hoverColor: Colors.green,
-                              onTap: () => widget.replyController.toggleAcceptReply(widget.reply.id!, !widget.reply.isAccepted, widget.reply.postId, context),
-                            ),
-                          if (isAdminOrModerator && widget.reply.isAccepted)
-                            _actionLink(
-                              icon: EvaIcons.closeCircleOutline,
-                              label: 'Unaccept',
-                              color: Colors.red.withOpacity(0.6),
-                              onTap: () => widget.replyController.toggleAcceptReply(widget.reply.id!, !widget.reply.isAccepted, widget.reply.postId, context),
-                            ),
-                        ],
+                // UPDATED: Footer Layout (Dynamic based on mobile/desktop)
+                if (isMobile)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Scrollable actions row for mobile to save space and prevent overlap
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        child: Row(children: actionButtons),
                       ),
-                    ),
-
-                    // Author Card
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: primary.withOpacity(0.04),
-                        borderRadius: BorderRadius.circular(10),
+                      const SizedBox(height: 12),
+                      // Align Author card to right
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: authorCard,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ImageWidget(
-                            bgColor: AppHelper.getBgImageColor(author?.id),
-                            initial: AppHelper.getInitials(author?.name),
-                            imageUrl: author?.image ?? '',
-                            width: 32,
-                            height: 32,
-                            borderRadius: 8,
-                          ),
-                          const SizedBox(width: 10),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                author?.name ?? 'Unknown',
-                                style: bodyStyle.copyWith(fontSize: 12, fontWeight: FontWeight.bold, color: primary),
-                              ),
-                              Text(
-                                formatDate(widget.reply.createdAt),
-                                style: bodyStyle.copyWith(fontSize: 10, color: onSurface.withOpacity(0.5)),
-                              ),
-                            ],
-                          ),
-                        ],
+                    ],
+                  )
+                else
+                  // Desktop Row Layout
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Wrap(
+                          spacing: 16,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: actionButtons,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                      authorCard,
+                    ],
+                  ),
 
                 // Divider before comments
                 Padding(
@@ -464,7 +492,8 @@ class _AnswerItemState extends State<AnswerItem> {
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).cardColor,
+                            // Clean background on mobile
+                            color: isMobile ? Colors.transparent : Theme.of(context).cardColor,
                             border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
                             borderRadius: BorderRadius.circular(8),
                           ),

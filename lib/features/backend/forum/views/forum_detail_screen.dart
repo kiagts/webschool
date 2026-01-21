@@ -13,6 +13,7 @@ import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/forum/forum_answer_model.dart';
+import 'package:skulhub/models/forum/forum_post_model.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_content_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_text_area.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
@@ -37,43 +38,50 @@ class ForumDetailScreen extends StatefulWidget {
 class _ForumDetailScreenState extends State<ForumDetailScreen> {
   late final DiscussionController discussionController;
   late final ReplyController replyController;
-  final ValueNotifier<bool> _isReplyEmpty = ValueNotifier(true);
   final ScrollController _scrollController = ScrollController();
 
-  final entryType = RxnString();
-  final contentImage = Rxn<XFile>();
   final contents = RxList<Map<String, dynamic>>([]);
-  final savingContent = RxBool(false);
   final hasEngaged = RxBool(false);
   final selectedSort = RxString('Highest score');
   final List<String> _sortOptions = ['Highest score', 'Oldest', 'Newest'];
   final int _answersPerPage = 10;
 
+  // UPDATED: Track if AppBar title should be shown
+  final showAppBarTitle = RxBool(false);
+
   final isEditing = RxBool(false);
   final editingAnswerId = RxnString();
-  final editingContentIndex = RxInt(-1);
   Timer? _engagementTimer;
 
-  // Visual Getters for Soft UI
+  // Visual Getters
   Color get primary => Theme.of(context).colorScheme.primary;
   Color get surface => Theme.of(context).colorScheme.surface;
   Color get cardColor => Theme.of(context).cardColor;
   Color get textMuted => Theme.of(context).textTheme.bodyMedium!.color!.withOpacity(0.6);
   TextStyle get body => Theme.of(context).textTheme.bodyMedium!;
 
-  // Consistent "Soft Card" Decoration matching ForumScreen
-  BoxDecoration get _softCardDecoration => BoxDecoration(
-    color: cardColor,
-    borderRadius: BorderRadius.circular(24),
-    border: Border.all(color: Theme.of(context).colorScheme.outline.withOpacity(0.05)),
-    boxShadow: [
-      BoxShadow(
-        color: Theme.of(context).shadowColor.withOpacity(0.04),
-        blurRadius: 20,
-        offset: const Offset(0, 4),
-      ),
-    ],
-  );
+  // Dynamic decoration based on device
+  BoxDecoration _getCardDecoration(bool isMobile) {
+    if (isMobile) {
+      // Clean, flat look for mobile
+      return const BoxDecoration(
+        color: Colors.transparent,
+      );
+    }
+    // Card look for desktop
+    return BoxDecoration(
+      color: cardColor,
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(color: Theme.of(context).colorScheme.outline.withOpacity(0.05)),
+      boxShadow: [
+        BoxShadow(
+          color: Theme.of(context).shadowColor.withOpacity(0.04),
+          blurRadius: 20,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    );
+  }
 
   @override
   void initState() {
@@ -83,6 +91,17 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
       ReplyController(postId: widget.postId, limit: _answersPerPage),
       tag: widget.postId,
     );
+
+    // UPDATED: Add listener to toggle app bar title on scroll
+    _scrollController.addListener(() {
+      if (_scrollController.hasClients) {
+        // Show title if scrolled past 100 pixels (approx height of header title area)
+        bool shouldShow = _scrollController.offset > 100;
+        if (showAppBarTitle.value != shouldShow) {
+          showAppBarTitle.value = shouldShow;
+        }
+      }
+    });
 
     _engagementTimer = Timer(const Duration(seconds: 30), () {
       hasEngaged.value = true;
@@ -112,8 +131,12 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
 
   String _timeAgo(Timestamp timestamp) {
     final difference = DateTime.now().difference(timestamp.toDate());
-    if (difference.inDays > 365) return '${(difference.inDays / 365).floor()}y ago';
-    if (difference.inDays > 30) return '${(difference.inDays / 30).floor()}mo ago';
+    if (difference.inDays > 365) {
+      return '${(difference.inDays / 365).floor()}y ago';
+    }
+    if (difference.inDays > 30) {
+      return '${(difference.inDays / 30).floor()}mo ago';
+    }
     if (difference.inDays > 0) return '${difference.inDays}d ago';
     if (difference.inHours > 0) return '${difference.inHours}h ago';
     if (difference.inMinutes > 0) return '${difference.inMinutes}m ago';
@@ -158,8 +181,6 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
     }
   }
 
-  // --- Widget Builders ---
-
   @override
   void dispose() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -167,7 +188,6 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
         discussionController.incrementPostViews(widget.postId, context, hasEngaged.value);
       }
       _engagementTimer?.cancel();
-      _isReplyEmpty.dispose();
       _scrollController.dispose();
       Get.delete<DiscussionController>(tag: widget.postId);
       Get.delete<ReplyController>(tag: widget.postId);
@@ -177,106 +197,116 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // A slightly off-white background helps the cards pop
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: Obx(
-        () {
-          if (discussionController.post.value != null && discussionController.post.value!.tags.isNotEmpty) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              discussionController.addWatchedTags(discussionController.post.value!.tags, context);
-            });
-          }
+    final bool isMobile = ResponsiveBuilder.isMobile(context);
+    final Color scaffoldBg = isMobile ? Theme.of(context).cardColor : Theme.of(context).scaffoldBackgroundColor;
 
-          return CustomScrollView(
-            controller: _scrollController,
-            slivers: [
-              SliverAppBar(
-                backgroundColor: Colors.transparent,
-                surfaceTintColor: Colors.transparent,
-                floating: true,
-                centerTitle: true,
-                elevation: 0,
-                automaticallyImplyLeading: false,
-                leading: IconButton(
-                  onPressed: () {
-                    if (context.canPop()) {
-                      context.pop();
-                    } else {
-                      context.go(AppUrl.forum);
-                    }
-                  },
-                  icon: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor.withOpacity(0.8),
-                      shape: BoxShape.circle,
+    return Scaffold(
+      backgroundColor: scaffoldBg,
+      body: Obx(() {
+        if (discussionController.post.value != null && discussionController.post.value!.tags.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            discussionController.addWatchedTags(discussionController.post.value!.tags, context);
+          });
+        }
+
+        return CustomScrollView(
+          controller: _scrollController,
+          slivers: [
+            SliverAppBar(
+              backgroundColor: scaffoldBg,
+              surfaceTintColor: Colors.transparent,
+              floating: true,
+              pinned: false, // User requested floating behavior
+              centerTitle: true,
+              elevation: 0,
+              automaticallyImplyLeading: false,
+              titleSpacing: 0,
+              leadingWidth: 48,
+              leading: IconButton(
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go(AppUrl.forum);
+                  }
+                },
+                icon: Icon(Remix.close_line, color: Theme.of(context).colorScheme.onSurface, size: 28),
+                tooltip: AppHelper.translate('close').toTitleCase(),
+              ),
+              // UPDATED: Title appears only when scrolled
+              title: Obx(
+                () => AnimatedOpacity(
+                  opacity: showAppBarTitle.value ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 200),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                    child: Text(
+                      discussionController.post.value?.title ?? '',
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.bold),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    child: Icon(Remix.close_line, color: Theme.of(context).colorScheme.onSurface, size: 24),
                   ),
-                  tooltip: AppHelper.translate('close').toTitleCase(),
                 ),
               ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                sliver: SliverToBoxAdapter(
-                  child: ResponsiveBuilder(
-                    mobileBuilder: (context, constraints) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            buildContent(),
-                            const SizedBox(height: 30),
-                            if (!discussionController.isLoadingPost.value) ...[
+            ),
+            SliverToBoxAdapter(
+              child: ResponsiveBuilder(
+                mobileBuilder: (context, constraints) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        buildContent(),
+                        const SizedBox(height: 10),
+                        if (!discussionController.isLoadingPost.value) ...[
+                          _buildSidebarCard(child: relatedPost()),
+                          const SizedBox(height: 10),
+                          _buildSidebarCard(child: popularTags()),
+                          const SizedBox(height: 40),
+                        ],
+                      ],
+                    ),
+                  );
+                },
+                desktopBuilder: (context, constraints) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: desktopContentPadding),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: buildContent()),
+                        const SizedBox(width: 24),
+                        SizedBox(
+                          width: 340,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               _buildSidebarCard(child: relatedPost()),
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 24),
                               _buildSidebarCard(child: popularTags()),
-                              const SizedBox(height: 40),
                             ],
-                          ],
+                          ),
                         ),
-                      );
-                    },
-                    desktopBuilder: (context, constraints) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: desktopContentPadding),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: buildContent()),
-                            const SizedBox(width: 24),
-                            SizedBox(
-                              width: 340, // Matching sidebar width from forum_screen
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _buildSidebarCard(child: relatedPost()),
-                                  const SizedBox(height: 24),
-                                  _buildSidebarCard(child: popularTags()),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
+                      ],
+                    ),
+                  );
+                },
               ),
-            ],
-          );
-        },
-      ),
+            ),
+          ],
+        );
+      }),
     );
   }
 
   Widget _buildSidebarCard({required Widget child}) {
+    final isMobile = ResponsiveBuilder.isMobile(context);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: _softCardDecoration,
+      padding: EdgeInsets.all(isMobile ? 12 : 24),
+      decoration: _getCardDecoration(isMobile),
       child: child,
     );
   }
@@ -284,9 +314,13 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
   Widget buildContent() {
     String userRole = Get.find<UserController>().userData.value?.role ?? 'student';
     final userId = discussionController.userId;
+    final bool isMobile = ResponsiveBuilder.isMobile(context);
+    final double contentFontSize = isMobile ? 13.0 : 14.0;
 
     return Obx(() {
-      if (discussionController.isLoadingPost.value) return const SizedBox(height: 300, child: LoadingAnimationWidget());
+      if (discussionController.isLoadingPost.value) {
+        return const SizedBox(height: 300, child: LoadingAnimationWidget());
+      }
       if (discussionController.post.value == null) {
         return SizedBox(
           height: 300,
@@ -295,91 +329,29 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
       }
 
       final post = discussionController.post.value!;
-      final userVote = discussionController.userVotes[post.id];
       final isAuthor = userId == post.authorId;
 
-      // --- Main Question Card ---
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: EdgeInsets.all(ResponsiveBuilder.isMobile(context) ? kSpacing : 20),
-            decoration: _softCardDecoration,
+            padding: EdgeInsets.all(isMobile ? 12 : 24),
+            decoration: _getCardDecoration(isMobile),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header: Title and Meta
-                Text(
-                  post.title,
-                  style: body.copyWith(fontSize: 24, fontWeight: FontWeight.w700, height: 1.3),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    _buildMetaChip(EvaIcons.clockOutline, 'Asked ${_timeAgo(post.createdAt ?? Timestamp.now())}'),
-                    _buildMetaChip(EvaIcons.refreshOutline, 'Modified ${_timeAgo((post.updatedAt ?? post.createdAt) ?? Timestamp.now())}'),
-                    _buildMetaChip(EvaIcons.eyeOutline, '${_formatViews(post.views ?? 0)} views'),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
-                const SizedBox(height: 24),
+                _buildPostHeader(post),
 
-                // Content: Voting + Body
+                SizedBox(height: isMobile ? 10 : 15),
+                Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor),
+                SizedBox(height: isMobile ? 10 : 15),
+
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Vertical Voting Column (Soft Style)
-                    Column(
-                      children: [
-                        voteButton(
-                          context: context,
-                          isVoting: discussionController.isVoting.value,
-                          userVote: 'upvote',
-                          primary: primary,
-                          isActive: userVote == 'upvote',
-                          tooltipMessage: AppHelper.translate('upvote_question').toSentenceCase(),
-                          icon: EvaIcons.arrowUp,
-                          onPressed: () => discussionController.votePost(post.id!, 'upvote', context),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Text(
-                            '${post.upvotes - post.downvotes}',
-                            style: body.copyWith(fontSize: 18, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
-                          ),
-                        ),
-                        voteButton(
-                          context: context,
-                          isVoting: discussionController.isVoting.value,
-                          userVote: 'downvote',
-                          primary: primary,
-                          isActive: userVote == 'downvote',
-                          tooltipMessage: AppHelper.translate('downvote_question').toSentenceCase(),
-                          icon: EvaIcons.arrowDown,
-                          onPressed: () => discussionController.votePost(post.id!, 'downvote', context),
-                        ),
-                        const SizedBox(height: 16),
-                        Obx(
-                          () => IconButton(
-                            icon: Icon(
-                              discussionController.userBookmarks.contains(post.id) ? EvaIcons.bookmark : EvaIcons.bookmarkOutline,
-                              size: 24,
-                              color: discussionController.userBookmarks.contains(post.id) ? primary : textMuted,
-                            ),
-                            onPressed: discussionController.isBookmarking.value ? null : () => discussionController.togglePostBookmark(post.id!, discussionController.userBookmarks.contains(post.id), context),
-                            tooltip: discussionController.userBookmarks.contains(post.id) ? AppHelper.translate('remove_bookmark').toSentenceCase() : AppHelper.translate('bookmark').toSentenceCase(),
-                            style: IconButton.styleFrom(padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(width: 20),
+                    _buildVoteColumn(post),
+                    SizedBox(width: isMobile ? 12 : 20),
 
-                    // Body Content
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -387,175 +359,286 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                           ...post.body.map(
                             (content) => Padding(
                               padding: const EdgeInsets.only(bottom: 12),
-                              child: CustomContentWidget(data: content, fontSize: 15),
+                              child: CustomContentWidget(
+                                data: content,
+                                fontSize: contentFontSize,
+                              ),
                             ),
                           ),
-
                           const SizedBox(height: 16),
-
-                          // Tags
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
                             children: post.tags.map((tag) => _buildTagChip(tag)).toList(),
-                          ),
-
-                          const SizedBox(height: 30),
-
-                          // Footer: Actions & Author
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Expanded(
-                                child: Wrap(
-                                  spacing: 4,
-                                  runSpacing: 4,
-                                  children: [
-                                    _buildActionButton(EvaIcons.shareOutline, 'Share', _sharePost),
-                                    if (isAuthor)
-                                      _buildActionButton(
-                                        EvaIcons.editOutline,
-                                        'Edit',
-                                        () => AppRoutes.pushScreen(
-                                          context: context,
-                                          child: PostFormScreen(postId: widget.postId),
-                                        ),
-                                      ),
-                                    _buildActionButton(EvaIcons.bellOutline, 'Follow', _followPost),
-                                    if (userRole == 'admin' || discussionController.isModerator.value)
-                                      IconButton(
-                                        icon: Icon(post.isLocked ? EvaIcons.lock : EvaIcons.unlockOutline, size: 20, color: post.isLocked ? Colors.red : Colors.grey[400]),
-                                        onPressed: () => discussionController.toggleLockPost(post.id!, !post.isLocked, context),
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              _buildAuthorCard(post.createdAt ?? Timestamp.now()),
-                            ],
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
+
+                const SizedBox(height: 30),
+                _buildFooterActions(post, isAuthor, userRole),
               ],
             ),
           ),
-
-          const SizedBox(height: 24),
-
-          // --- Answers Header ---
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Obx(() => Text('${replyController.totalAnswers.value} Answers', style: body.copyWith(fontSize: 18, fontWeight: FontWeight.bold))),
-
-              // Sort Dropdown
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-                  boxShadow: [BoxShadow(color: Theme.of(context).shadowColor.withOpacity(0.03), blurRadius: 10)],
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: selectedSort.value,
-                    icon: Icon(EvaIcons.chevronDown, size: 20, color: primary),
-                    style: body.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
-                    dropdownColor: cardColor,
-                    isDense: true,
-                    onChanged: (String? newValue) {
-                      if (newValue != null) {
-                        selectedSort.value = newValue;
-                        replyController.setSortOption(newValue);
-                        replyController.fetchReplies(widget.postId, page: 1, limit: _answersPerPage);
-                      }
-                    },
-                    items: _sortOptions.map((String value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 16),
-
-          // --- Answers List ---
-          Obx(() {
-            if (replyController.isLoadingReplies.value && replyController.replies.isEmpty) {
-              return const LoadingAnimationWidget();
-            }
-            if (replyController.replies.isEmpty) {
-              return Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(40),
-                decoration: _softCardDecoration.copyWith(
-                  color: Colors.transparent,
-                  border: Border.all(style: BorderStyle.none),
-                  boxShadow: [],
-                ),
-                child: Center(
-                  child: Column(
-                    children: [
-                      Container(
-                        padding: EdgeInsets.all(16),
-                        decoration: BoxDecoration(color: Theme.of(context).disabledColor.withOpacity(0.1), shape: BoxShape.circle),
-                        child: Icon(EvaIcons.messageCircleOutline, size: 32, color: Theme.of(context).disabledColor),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(AppHelper.translate('no_replies').toSentenceCase(), style: body.copyWith(color: textMuted)),
-                    ],
-                  ),
-                ),
-              );
-            }
-            final sortedReplies = replyController.getSortedReplies(post.acceptedAnswerId ?? '');
-
-            return Column(
-              children: [
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: EdgeInsets.zero,
-                  itemCount: sortedReplies.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 16),
-                  itemBuilder: (context, index) {
-                    final reply = sortedReplies[index];
-                    return Container(
-                      padding: EdgeInsets.all(ResponsiveBuilder.isMobile(context) ? kSpacing : 20),
-                      decoration: _softCardDecoration, // Wrap each answer in a card
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
-                        child: AnswerItem(
-                          key: ValueKey('${reply.id}-${reply.isAccepted}-${reply.isPinned}-${selectedSort.value}'),
-                          reply: reply,
-                          replyController: replyController,
-                          userRole: userRole,
-                          postAuthorId: post.authorId,
-                          isPostLocked: post.isLocked,
-                          onEdit: () => handleEditAnswer(reply),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 20),
-                if (replyController.totalPages > 1) Center(child: _buildPagination(isMobile: ResponsiveBuilder.isMobile(context))),
-              ],
-            );
-          }),
-
+          SizedBox(height: isMobile ? 12 : 24),
+          _buildAnswersSection(post, userRole),
           if (!post.isLocked) textArea(),
         ],
       );
     });
   }
 
-  // --- Helper Widgets for Cleaner Code ---
+  Widget _buildPostHeader(ForumPostModel post) {
+    final bool isMobile = ResponsiveBuilder.isMobile(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          post.title,
+          style: body.copyWith(fontSize: isMobile ? 18 : 22, fontWeight: FontWeight.w700, height: 1.3),
+        ),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
+            children: [
+              _buildMetaChip(EvaIcons.clockOutline, 'Asked ${_timeAgo(post.createdAt ?? Timestamp.now())}'),
+              const SizedBox(width: 16),
+              _buildMetaChip(EvaIcons.refreshOutline, 'Modified ${_timeAgo((post.updatedAt ?? post.createdAt) ?? Timestamp.now())}'),
+              const SizedBox(width: 16),
+              _buildMetaChip(EvaIcons.eyeOutline, '${_formatViews(post.views ?? 0)} views'),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildVoteColumn(ForumPostModel post) {
+    final userVote = discussionController.userVotes[post.id];
+    return Column(
+      children: [
+        voteButton(
+          context: context,
+          isVoting: discussionController.isVoting.value,
+          userVote: 'upvote',
+          primary: primary,
+          isActive: userVote == 'upvote',
+          tooltipMessage: AppHelper.translate('upvote_question').toSentenceCase(),
+          icon: EvaIcons.arrowUp,
+          onPressed: () => discussionController.votePost(post.id!, 'upvote', context),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            '${post.upvotes - post.downvotes}',
+            style: body.copyWith(fontSize: 18, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+          ),
+        ),
+        voteButton(
+          context: context,
+          isVoting: discussionController.isVoting.value,
+          userVote: 'downvote',
+          primary: primary,
+          isActive: userVote == 'downvote',
+          tooltipMessage: AppHelper.translate('downvote_question').toSentenceCase(),
+          icon: EvaIcons.arrowDown,
+          onPressed: () => discussionController.votePost(post.id!, 'downvote', context),
+        ),
+        const SizedBox(height: 16),
+        Obx(
+          () => IconButton(
+            icon: Icon(
+              discussionController.userBookmarks.contains(post.id) ? EvaIcons.bookmark : EvaIcons.bookmarkOutline,
+              size: 24,
+              color: discussionController.userBookmarks.contains(post.id) ? primary : textMuted,
+            ),
+            onPressed: discussionController.isBookmarking.value ? null : () => discussionController.togglePostBookmark(post.id!, discussionController.userBookmarks.contains(post.id), context),
+            tooltip: discussionController.userBookmarks.contains(post.id) ? AppHelper.translate('remove_bookmark').toSentenceCase() : AppHelper.translate('bookmark').toSentenceCase(),
+            style: IconButton.styleFrom(padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFooterActions(ForumPostModel post, bool isAuthor, String userRole) {
+    return Builder(
+      builder: (context) {
+        final actionButtons = [
+          _buildMinimalActionButton(
+            icon: EvaIcons.undoOutline,
+            label: 'Share',
+            color: Colors.blueAccent,
+            onPressed: _sharePost,
+          ),
+          if (isAuthor)
+            _buildMinimalActionButton(
+              icon: EvaIcons.editOutline,
+              label: 'Edit',
+              color: Colors.orange,
+              onPressed: () => AppRoutes.pushScreen(
+                context: context,
+                child: PostFormScreen(postId: widget.postId),
+              ),
+            ),
+          _buildMinimalActionButton(
+            icon: EvaIcons.bellOutline,
+            label: 'Follow',
+            color: Colors.teal,
+            onPressed: _followPost,
+          ),
+          if (userRole == 'admin' || discussionController.isModerator.value)
+            _buildMinimalActionButton(
+              icon: post.isLocked ? EvaIcons.lock : EvaIcons.unlockOutline,
+              label: post.isLocked ? 'Locked' : 'Lock',
+              color: Colors.redAccent,
+              onPressed: () => discussionController.toggleLockPost(post.id!, !post.isLocked, context),
+            ),
+        ];
+
+        if (ResponsiveBuilder.isMobile(context)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(children: actionButtons),
+              ),
+              const SizedBox(height: 20),
+              Align(alignment: Alignment.centerRight, child: _buildAuthorCard(post.createdAt ?? Timestamp.now())),
+            ],
+          );
+        } else {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(child: Wrap(spacing: 8, runSpacing: 8, children: actionButtons)),
+              _buildAuthorCard(post.createdAt ?? Timestamp.now()),
+            ],
+          );
+        }
+      },
+    );
+  }
+
+  Widget _buildAnswersSection(ForumPostModel post, String userRole) {
+    final bool isMobile = ResponsiveBuilder.isMobile(context);
+
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Padding(
+              padding: EdgeInsets.only(left: isMobile ? 12.0 : 0),
+              child: Obx(() => Text('${replyController.totalAnswers.value} Answers', style: body.copyWith(fontSize: 18, fontWeight: FontWeight.bold))),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: isMobile ? Colors.transparent : cardColor,
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                boxShadow: isMobile ? [] : [BoxShadow(color: Theme.of(context).shadowColor.withOpacity(0.03), blurRadius: 10)],
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: selectedSort.value,
+                  icon: Icon(EvaIcons.chevronDown, size: 20, color: primary),
+                  style: body.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                  dropdownColor: cardColor,
+                  isDense: true,
+                  onChanged: (String? newValue) {
+                    if (newValue != null) {
+                      selectedSort.value = newValue;
+                      replyController.setSortOption(newValue);
+                      replyController.fetchReplies(widget.postId, page: 1, limit: _answersPerPage);
+                    }
+                  },
+                  items: _sortOptions.map((String value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Obx(() {
+          if (replyController.isLoadingReplies.value && replyController.replies.isEmpty) return const LoadingAnimationWidget();
+          if (replyController.replies.isEmpty) {
+            return Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(40),
+              decoration: _getCardDecoration(isMobile).copyWith(
+                color: Colors.transparent,
+                border: Border.all(style: BorderStyle.none),
+                boxShadow: [],
+              ),
+              child: Center(
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(color: Theme.of(context).disabledColor.withOpacity(0.1), shape: BoxShape.circle),
+                      child: Icon(EvaIcons.messageCircleOutline, size: 32, color: Theme.of(context).disabledColor),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(AppHelper.translate('no_replies').toSentenceCase(), style: body.copyWith(color: textMuted)),
+                  ],
+                ),
+              ),
+            );
+          }
+          final sortedReplies = replyController.getSortedReplies(post.acceptedAnswerId ?? '');
+          return Column(
+            children: [
+              ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                itemCount: sortedReplies.length,
+                separatorBuilder: (context, index) {
+                  if (isMobile) {
+                    return Divider(height: 16, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.05));
+                  }
+                  return const SizedBox(height: 16);
+                },
+                itemBuilder: (context, index) {
+                  final reply = sortedReplies[index];
+                  return Container(
+                    padding: EdgeInsets.all(isMobile ? 12 : 20),
+                    decoration: _getCardDecoration(isMobile),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: AnswerItem(
+                        key: ValueKey('${reply.id}-${reply.isAccepted}-${reply.isPinned}-${selectedSort.value}'),
+                        reply: reply,
+                        replyController: replyController,
+                        userRole: userRole,
+                        postAuthorId: post.authorId,
+                        isPostLocked: post.isLocked,
+                        onEdit: () => handleEditAnswer(reply),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 20),
+              if (replyController.totalPages > 1) Center(child: _buildPagination(isMobile: isMobile)),
+            ],
+          );
+        }),
+      ],
+    );
+  }
+
+  // --- Helpers ---
 
   Widget _buildMetaChip(IconData icon, String label) {
     return Row(
@@ -565,7 +648,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
         const SizedBox(width: 6),
         Text(
           label,
-          style: TextStyle(color: textMuted, fontSize: 13, fontWeight: FontWeight.w500),
+          style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500),
         ),
       ],
     );
@@ -592,56 +675,53 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
     );
   }
 
-  Widget _buildActionButton(IconData icon, String label, VoidCallback onPressed) {
-    return TextButton.icon(
-      onPressed: onPressed,
-      style: TextButton.styleFrom(
-        foregroundColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+  Widget _buildMinimalActionButton({required IconData icon, required String label, required Color color, required VoidCallback onPressed}) {
+    return InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 20, color: color),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.8)),
+            ),
+          ],
+        ),
       ),
-      icon: Icon(icon, size: 18),
-      label: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
     );
   }
 
   Widget _buildAuthorCard(Timestamp createdAt) {
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 220, minWidth: 160),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: primary.withOpacity(0.04),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: primary.withOpacity(0.1)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Asked ${formatDate(createdAt)}', style: body.copyWith(fontSize: 11, color: textMuted)),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              ImageWidget(
-                bgColor: AppHelper.getBgImageColor(discussionController.author.value?.id),
-                initial: AppHelper.getInitials(discussionController.author.value?.name),
-                imageUrl: discussionController.author.value?.image ?? '',
-                width: 36,
-                height: 36,
-                borderRadius: 10,
-              ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  discussionController.author.value?.name ?? 'Unknown',
-                  style: body.copyWith(fontSize: 13, fontWeight: FontWeight.bold, color: primary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              discussionController.author.value?.name ?? 'Unknown',
+              style: body.copyWith(fontSize: 14, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.bodyLarge?.color),
+            ),
+            const SizedBox(height: 2),
+            Text('Asked ${formatDate(createdAt)}', style: body.copyWith(fontSize: 11, color: textMuted)),
+          ],
+        ),
+        const SizedBox(width: 12),
+        ImageWidget(
+          bgColor: AppHelper.getBgImageColor(discussionController.author.value?.id),
+          initial: AppHelper.getInitials(discussionController.author.value?.name),
+          imageUrl: discussionController.author.value?.image ?? '',
+          width: 40,
+          height: 40,
+          borderRadius: 20,
+        ),
+      ],
     );
   }
 
@@ -659,21 +739,18 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
         ),
         child: Tooltip(
           message: tooltipMessage,
-          child: Icon(
-            icon,
-            size: 28,
-            color: isActive ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
-          ),
+          child: Icon(icon, size: 28, color: isActive ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
         ),
       ),
     );
   }
 
   Widget textArea() {
+    final bool isMobile = ResponsiveBuilder.isMobile(context);
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 24),
-      padding: const EdgeInsets.all(24),
-      decoration: _softCardDecoration,
+      margin: EdgeInsets.symmetric(vertical: isMobile ? 12 : 24),
+      padding: EdgeInsets.all(isMobile ? 12 : 24),
+      decoration: _getCardDecoration(isMobile),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -685,12 +762,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                 child: Icon(EvaIcons.edit2Outline, color: primary, size: 20),
               ),
               const SizedBox(width: 12),
-              Obx(
-                () => Text(
-                  isEditing.value ? AppHelper.translate('edit_your_answer').toSentenceCase() : AppHelper.translate('your_answer').toSentenceCase(),
-                  style: body.copyWith(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-              ),
+              Obx(() => Text(isEditing.value ? AppHelper.translate('edit_your_answer').toSentenceCase() : AppHelper.translate('your_answer').toSentenceCase(), style: body.copyWith(fontSize: 16, fontWeight: FontWeight.w700))),
             ],
           ),
           const SizedBox(height: 20),
@@ -702,19 +774,10 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
               if (contents.isEmpty) return;
               try {
                 if (isEditing.value && editingAnswerId.value != null) {
-                  await replyController.editReply(
-                    answerId: editingAnswerId.value!,
-                    postId: widget.postId,
-                    replyBody: contents.toList(),
-                    context: context,
-                  );
+                  await replyController.editReply(answerId: editingAnswerId.value!, postId: widget.postId, replyBody: contents.toList(), context: context);
                   clearEditState();
                 } else {
-                  await replyController.submitReply(
-                    postId: widget.postId,
-                    replyBody: contents.toList(),
-                    context: context,
-                  );
+                  await replyController.submitReply(postId: widget.postId, replyBody: contents.toList(), context: context);
                 }
                 contents.clear();
                 replyController.fetchReplies(widget.postId, page: 1, limit: _answersPerPage);
@@ -729,8 +792,6 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
     );
   }
 
-  // --- Sidebar Widgets (Matching ForumScreen Style) ---
-
   Widget relatedPost() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -743,17 +804,12 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
               child: const Icon(EvaIcons.link2Outline, color: Colors.blueAccent, size: 16),
             ),
             const SizedBox(width: 10),
-            Text(
-              AppHelper.translate('related_posts').toTitleCase(),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-            ),
+            Text(AppHelper.translate('related_posts').toTitleCase(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           ],
         ),
         const SizedBox(height: 24),
         Obx(() {
-          if (discussionController.relatedPosts.isEmpty) {
-            return Text(AppHelper.translate('no_related_posts').toSentenceCase(), style: body.copyWith(color: textMuted));
-          }
+          if (discussionController.relatedPosts.isEmpty) return Text(AppHelper.translate('no_related_posts').toSentenceCase(), style: body.copyWith(color: textMuted));
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: discussionController.relatedPosts.asMap().entries.map((entry) {
@@ -797,17 +853,12 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
             child: const Icon(EvaIcons.hashOutline, color: Colors.purple, size: 16),
           ),
           const SizedBox(width: 10),
-          Text(
-            AppHelper.translate('popular_tags').toTitleCase(),
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-          ),
+          Text(AppHelper.translate('popular_tags').toTitleCase(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         ],
       ),
       const SizedBox(height: 20),
       Obx(() {
-        if (discussionController.popularTags.isEmpty) {
-          return Text(AppHelper.translate('no_tags_available').toSentenceCase(), style: body.copyWith(color: textMuted));
-        }
+        if (discussionController.popularTags.isEmpty) return Text(AppHelper.translate('no_tags_available').toSentenceCase(), style: body.copyWith(color: textMuted));
         return Wrap(
           spacing: 10,
           runSpacing: 10,
@@ -829,8 +880,6 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
       }),
     ],
   );
-
-  // --- Pagination Logic (Preserved) ---
 
   Widget _buildPagination({required bool isMobile}) {
     return Obx(
@@ -908,11 +957,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
   void _scrollToAnswerForm() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       double bottomPosition = _scrollController.position.maxScrollExtent;
-      _scrollController.animateTo(
-        bottomPosition < 0 ? 0 : bottomPosition,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeInOut,
-      );
+      _scrollController.animateTo(bottomPosition < 0 ? 0 : bottomPosition, duration: const Duration(milliseconds: 500), curve: Curves.easeInOut);
     });
   }
 

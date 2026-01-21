@@ -222,19 +222,20 @@ class _JumbotronState extends State<Jumbotron> with TickerProviderStateMixin {
               ),
               child: const Text("Get Started", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             ),
-            OutlinedButton(
-              onPressed: () => context.go(AppUrl.dashboard),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: kPrimaryColor,
-                backgroundColor: Colors.white,
-                side: const BorderSide(color: Colors.transparent),
-                padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 22),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                elevation: 2,
-                shadowColor: Colors.black.withOpacity(0.05),
+            if (ResponsiveBuilder.isDesktop(context))
+              OutlinedButton(
+                onPressed: () => context.go(AppUrl.dashboard),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: kPrimaryColor,
+                  backgroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.transparent),
+                  padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 22),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  elevation: 2,
+                  shadowColor: Colors.black.withOpacity(0.05),
+                ),
+                child: const Text("Learn More", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               ),
-              child: const Text("Learn More", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            ),
           ],
         ),
       ],

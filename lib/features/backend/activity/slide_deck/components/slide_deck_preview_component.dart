@@ -449,6 +449,7 @@ class SlideDeckPreviewComponent extends StatelessWidget {
                                             if (value == 'background') {
                                               _showSlideBackgroundDialog(context, index);
                                             } else if (value == 'regenerate') {
+                                              controller.showRegenerateDialog(context, index);
                                               controller.regenerateSlide(index, context);
                                             } else if (value == 'delete') {
                                               controller.deleteSlide(index);

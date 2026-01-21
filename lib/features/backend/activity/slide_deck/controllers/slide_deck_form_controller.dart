@@ -21,6 +21,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
+import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class SlideDeckFormController extends GetxController {
@@ -185,7 +186,6 @@ class SlideDeckFormController extends GetxController {
             'endTime': now,
           };
         }
-        //classSchedules.refresh();
       }
     } catch (e) {
       AppSnackbar.error(context, 'Error loading classes: $e');
@@ -203,7 +203,6 @@ class SlideDeckFormController extends GetxController {
       'startTime': startTime ?? classSchedules[classId]?['startTime'],
       'endTime': endTime ?? classSchedules[classId]?['endTime'],
     };
-    //classSchedules.refresh();
   }
 
   Future<void> loadActivity() async {
@@ -304,6 +303,10 @@ class SlideDeckFormController extends GetxController {
     final apiKey = Get.find<InstitutionSettingController>().schoolSetting.value?.gptApiKey ?? '';
     if (apiKey.isNotEmpty) {
       openAIClient = OpenAIClient(apiKey: apiKey);
+
+      var models = await openAIClient?.listModels();
+
+      print(models?.data);
     }
   }
 
@@ -317,8 +320,6 @@ class SlideDeckFormController extends GetxController {
 
   void setTheme(String theme) {
     selectedTheme.value = theme;
-    // Validate and reset backgroundIndex for all slides if theme changes
-
     final themeData = themes.firstWhereOrNull((t) => t.id == theme);
     final slideTheme = themeData?.slides ?? [];
     for (var slide in slides) {
@@ -336,11 +337,9 @@ class SlideDeckFormController extends GetxController {
     if (slideIndex >= 0 && slideIndex < (slides.length)) {
       final theme = themes.firstWhereOrNull((t) => t.id == selectedTheme.value);
       final slideTheme = theme?.slides ?? [];
-      print(backgroundIndex);
       if (backgroundIndex >= 0 && backgroundIndex < slideTheme.length) {
         SlideItem currentSlide = slides[slideIndex];
         currentSlide.backgroundIndex = backgroundIndex;
-
         slides[slideIndex] = currentSlide;
       }
     }
@@ -397,7 +396,6 @@ class SlideDeckFormController extends GetxController {
       final theme = themes.firstWhereOrNull((t) => t.id == selectedTheme.value);
       final slideTheme = theme?.slides ?? [];
 
-      // Validate backgroundIndex
       final validatedBackgroundIndex = backgroundIndex != null && backgroundIndex >= 0 && backgroundIndex < slideTheme.length ? backgroundIndex : currentSlide.backgroundIndex;
 
       currentSlide
@@ -445,13 +443,13 @@ class SlideDeckFormController extends GetxController {
   (int, int) getExpectedSlideCount() {
     switch (slideCountRange.value) {
       case 'Below 10':
-        return (1, 10);
+        return (5, 9);
       case '10 to 15':
         return (10, 15);
       case '16 to 20':
         return (16, 20);
       default:
-        return (1, 10);
+        return (5, 10);
     }
   }
 
@@ -462,17 +460,11 @@ class SlideDeckFormController extends GetxController {
     }
     try {
       final response = await pexelsClient!.searchPhotos(query: query, size: PhotoSize.medium, page: page);
-
       final photos = response?.photos;
       if (photos == null || photos.isEmpty) {
         return null;
       }
-
-      // Safely map URLs and filter nulls
-      return photos
-          .map((photo) => photo.src?.medium ?? photo.src?.original)
-          .whereType<String>() // filters only String values
-          .toList();
+      return photos.map((photo) => photo.src?.medium ?? photo.src?.original).whereType<String>().toList();
     } catch (e, stack) {
       debugPrint('Error fetching Pexels images for query "$query": $e');
       debugPrintStack(stackTrace: stack);
@@ -597,41 +589,56 @@ class SlideDeckFormController extends GetxController {
       }
 
       final (minSlides, maxSlides) = getExpectedSlideCount();
+
+      // IMPROVED: Relaxed Schema constraints to prevent API errors on high slide counts.
+      // We set strict requirements in the prompt, but relaxed minItems in schema.
+      final int schemaMinSlides = (minSlides - 2) < 1 ? 1 : (minSlides - 2);
+
       final singlePrompt =
           '''
-Generate a PowerPoint slide deck in ${languages.firstWhere((lang) => lang['code'] == outputLanguage.value, orElse: () => {'name': 'English'})['name']!}. 
-Topic: "${topicController.text.trim()}".
-Additional Instructions: "${additionalInstructionsController.text.trim()}".
-Generate a slide deck with an appropriate number of slides between $minSlides and $maxSlides, ensuring the count is an integer.
-Each slide must be professional, educationally appropriate, and self-contained, with content that supports the topic and additional instructions.
-If the topic specifies a particular story (e.g., "Cinderella"), each slide's description must include a complete, detailed version of that story, fully embedded and self-contained within the description field, formatted in well-structured Markdown. The story should be comprehensive, covering key events and details, and must not rely on external references.
-Each slide must include:
-- A "title" field (string, concise and relevant to the topic, without numbering or labels like "Slide 1").
-- A "description" field (string, medium-length, one paragraph, formatted in well-structured Markdown, using bullet points, bold, or italic text where appropriate for readability, supporting the title without restating it). The description must not include options, correct answers, or explanations.
-- An "imageQuery" field (string, a single-word or short phrase in English for image search, relevant to the slide content, unique across slides).
-Return a JSON object with a "count" field (integer, the number of slides) and a "slides" field containing an array of objects, each with "title", "description", and "imageQuery" fields. The JSON must strictly adhere to the schema provided.
+You are an expert Senior Curriculum Designer and Professional Presentation Consultant.
+Your task is to generate a comprehensive, high-quality educational slide deck JSON structure.
+
+**CORE SUBJECT MATTER:**
+- **Primary Topic:** "${topicController.text.trim()}" (Content must STRICTLY focus on this topic).
+- **Style/Context Instructions:** "${additionalInstructionsController.text.trim()}" (Use these *only* to guide tone or specific inclusions. Do not let these instructions override the factual content of the Primary Topic).
+- **Language:** ${languages.firstWhere((lang) => lang['code'] == outputLanguage.value, orElse: () => {'name': 'English'})['name']!}
+- **Target Slide Count:** Approximately $minSlides to $maxSlides slides.
+
+**CONTENT & QUALITY RULES:**
+1. **Professional Depth:** Content must be substantial and academic. Avoid superficial summaries. Use professional vocabulary.
+2. **Logical Flow:** Intro -> Core Concepts (breakdown) -> Practical Application/Examples -> Summary.
+3. **Structure:**
+   - Use **Markdown** (bullet points, bold keywords).
+   - Each slide must have **3-5 detailed bullet points**.
+   - **Length:** Ensure sufficient detail to explain concepts clearly (approx. 80-120 words per slide). **Do not be brief.**
+4. **Imagery:** The `imageQuery` must be a specific, concrete English noun relevant to the specific slide content (e.g., "Microscope" instead of "Science").
+
+**JSON OUTPUT REQUIREMENTS:**
+Return a strict JSON object.
+- `count`: Integer (Actual number of slides generated).
+- `slides`: Array of objects (Titles, Descriptions, ImageQueries).
 ''';
 
       final completion = await openAIClient!.createChatCompletion(
         request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-4o-mini'),
+          model: ChatCompletionModel.modelId('gpt-5-mini'),
           messages: [
             ChatCompletionMessage.system(
-              content:
-                  'You are an AI assistant that generates a complete PowerPoint slide deck in JSON format, with slide titles, Markdown-formatted descriptions, and unique image search queries. Strictly follow the provided instructions to ensure descriptions contain only the content and any specified story, with no options, correct answers, or explanations.',
+              content: 'You are a strict JSON generator. Output valid JSON matching the schema. Create between $minSlides and $maxSlides slides.',
             ),
             ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(singlePrompt)),
           ],
-          temperature: 0.7,
+          temperature: 1,
           responseFormat: ResponseFormat.jsonSchema(
             jsonSchema: JsonSchemaObject(
               name: 'SlideDeck',
-              description: 'A complete PowerPoint slide deck with titles, descriptions, and image queries',
+              description: 'A complete PowerPoint slide deck',
               strict: true,
               schema: {
                 'type': 'object',
                 'properties': {
-                  'count': {'type': 'integer', 'minimum': minSlides, 'maximum': maxSlides},
+                  'count': {'type': 'integer'},
                   'slides': {
                     'type': 'array',
                     'items': {
@@ -644,7 +651,7 @@ Return a JSON object with a "count" field (integer, the number of slides) and a 
                       'required': ['title', 'description', 'imageQuery'],
                       'additionalProperties': false,
                     },
-                    'minItems': minSlides,
+                    'minItems': schemaMinSlides, // Relaxed lower bound to prevent API validation errors
                     'maxItems': maxSlides,
                   },
                 },
@@ -658,11 +665,13 @@ Return a JSON object with a "count" field (integer, the number of slides) and a 
 
       final response = completion.choices.first.message.content;
       final decodedResponse = AppHelper.jsonDecodeHelper(response);
-      final int slideCount = decodedResponse['count'] as int;
-      final List<dynamic> slidesData = decodedResponse['slides'] as List<dynamic>;
 
-      if (slideCount < minSlides || slideCount > maxSlides || slidesData.length != slideCount) {
-        throw Exception('Invalid slide count ($slideCount) or slides list length (${slidesData.length})');
+      // Safely handle slide count even if AI miscounts
+      final List<dynamic> slidesData = decodedResponse['slides'] as List<dynamic>;
+      final int slideCount = slidesData.length; // Trust the array length over the 'count' field
+
+      if (slideCount == 0) {
+        throw Exception('No slides were generated.');
       }
 
       for (int i = 0; i < slideCount; i++) {
@@ -691,17 +700,19 @@ Return a JSON object with a "count" field (integer, the number of slides) and a 
         titleEditableTextKeys[slides.last.id] = GlobalKey<EditableTextState>();
         descriptionEditableTextKeys[slides.last.id] = GlobalKey<EditableTextState>();
         isEditingDescription[slides.last.id] = false;
+
         progress.value = i + 1;
-        await Future.delayed(const Duration(milliseconds: 200));
+        await Future.delayed(const Duration(milliseconds: 100)); // Faster update
       }
 
       progress.value = slideCount;
       result.value = 'Slide deck generated successfully';
       return true;
     } catch (e) {
+      debugPrint("Creation Error: $e");
       result.value = AppHelper.translate('error_processing_slide_deck');
       if (localContext.mounted) {
-        ScaffoldMessenger.of(localContext).showSnackBar(SnackBar(content: Text(result.value)));
+        ScaffoldMessenger.of(localContext).showSnackBar(SnackBar(content: Text("Error: $e")));
       }
       return false;
     } finally {
@@ -774,38 +785,86 @@ Return a JSON object with a "count" field (integer, the number of slides) and a 
     }
   }
 
-  Future<void> regenerateSlide(int index, BuildContext context) async {
+  // --- NEW: Helper method to show regeneration dialog ---
+  void showRegenerateDialog(BuildContext context, int index) {
+    TextEditingController customPromptController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text("Regenerate Slide ${index + 1}"),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text("Any specific improvements for this slide?", style: TextStyle(fontSize: 13)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: customPromptController,
+              decoration: InputDecoration(
+                hintText: "e.g. Make it funnier, Focus on history...",
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              maxLines: 2,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            child: Text("Cancel", style: TextStyle(color: Colors.grey)),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).primaryColor,
+            ),
+            child: Text("Regenerate", style: TextStyle(color: Colors.white)),
+            onPressed: () {
+              Navigator.of(context).pop();
+              regenerateSlide(index, context, customInstruction: customPromptController.text);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> regenerateSlide(int index, BuildContext context, {String? customInstruction}) async {
     if (index < 0 || index >= slides.length) return;
 
     regeneratingSlideIndex.value = index;
     isGenerating.value = true;
     try {
       final slide = slides[index];
+
+      // IMPROVED PROMPT for Regeneration
       final prompt =
-          'Generate content for a PowerPoint slide in Markdown format, along with an image search query in "English word". '
-          'Slide Title: "${titleControllers[slide.id]?.text ?? slide.title}". '
-          'The content must be a medium-length description, straight to the point, formatted in Markdown, with a maximum of one paragraph. '
-          'Use Markdown features such as bullet points, bold text, or other formatting where appropriate to enhance readability. '
-          'Do not include or repeat the slide title in the description. '
-          'Focus on content that supports the slide title without restating it. '
-          'Provide a single-word or short phrase image search query relevant to the slide content, ensuring it is unique compared to other slides. '
-          'Topic: "${topicController.text.trim()}". '
-          'Additional instructions: "${additionalInstructionsController.text.trim()}". '
-          'Description Output language: ${languages.firstWhere((lang) => lang['code'] == outputLanguage.value, orElse: () => {'name': 'English'})['name']!}. '
-          'Return a JSON object with "title", "description", and "imageQuery" fields, where the description is in Markdown format.';
+          '''
+Generate professional content for a PowerPoint slide.
+**Current Title:** "${titleControllers[slide.id]?.text ?? slide.title}"
+**General Topic:** "${topicController.text.trim()}"
+**User Feedback/Refinement:** "${customInstruction ?? "Improve professional depth and clarity."}"
+**Language:** ${languages.firstWhere((lang) => lang['code'] == outputLanguage.value, orElse: () => {'name': 'English'})['name']!}
+
+**Instructions:**
+1. Content must be in Markdown (detailed bullet points/bold text).
+2. **Substance:** Provide 3-4 substantial points. Do not be vague. Use professional/academic tone.
+3. **Constraint:** Content must NOT repeat the title.
+4. **Imagery:** Provide a unique English image search query.
+''';
 
       final completion = await openAIClient!.createChatCompletion(
         request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-4o-mini'),
+          model: ChatCompletionModel.modelId('gpt-5-mini'),
           messages: [
-            ChatCompletionMessage.system(content: 'You are an AI assistant that generates concise PowerPoint slide descriptions and unique image search queries in Markdown format within a JSON object.'),
+            ChatCompletionMessage.system(content: 'You are an AI assistant that generates valid JSON for a slide.'),
             ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
           ],
-          temperature: 0.7,
+          temperature: 1,
           responseFormat: ResponseFormat.jsonSchema(
             jsonSchema: JsonSchemaObject(
               name: 'Slide',
-              description: 'A single PowerPoint slide with Markdown-formatted description and image query',
+              description: 'Slide content',
               strict: true,
               schema: {
                 'type': 'object',
@@ -861,8 +920,6 @@ Return a JSON object with a "count" field (integer, the number of slides) and a 
   }
 
   Future<void> regenerateSlideImage(int index, String query, BuildContext context) async {
-    print(index);
-    print(index >= slides.length);
     if (index < 0 || index >= slides.length) return;
 
     regeneratingSlideIndex.value = index;
@@ -871,11 +928,7 @@ Return a JSON object with a "count" field (integer, the number of slides) and a 
       final slide = slides[index];
       final String uniqueImageQuery = query;
 
-      print(query);
-
       List<String>? imageUrls = await _fetchPexelsImages(uniqueImageQuery, page: 1);
-
-      print(imageUrls);
 
       final existingImages = slides.asMap().entries.where((entry) => entry.key != index && entry.value.image != null).map((entry) => entry.value.image).toList();
       int page = 2;

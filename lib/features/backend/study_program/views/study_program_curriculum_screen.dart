@@ -6,6 +6,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/shared_components/backend/widget/chip_button_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -57,6 +58,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
         backgroundColor: Theme.of(context).cardColor,
         surfaceTintColor: Theme.of(context).cardColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        insetPadding: EdgeInsets.all(kSpacing),
         titlePadding: const EdgeInsets.only(top: 24, left: 24, right: 24, bottom: 8),
         contentPadding: const EdgeInsets.only(left: 24, right: 24, bottom: 24, top: 8),
         title: Center(
@@ -325,40 +327,46 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
   }
 
   Widget _buildLoading() {
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: 8,
-      itemBuilder: (_, index) {
-        double indent = 0;
-        if (index % 4 == 1) indent = 24;
-        if (index % 4 > 1) indent = 48;
+    return Center(
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 1000),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: ListView.builder(
+          padding: EdgeInsets.zero,
+          itemCount: 8,
+          itemBuilder: (_, index) {
+            double indent = 0;
+            if (index % 4 == 1) indent = 24;
+            if (index % 4 > 1) indent = 48;
 
-        return Shimmer.fromColors(
-          baseColor: Theme.of(context).disabledColor.withOpacity(0.05),
-          highlightColor: Theme.of(context).disabledColor.withOpacity(0.1),
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: EdgeInsets.only(left: 16 + indent, right: 16),
-            height: 40,
-            child: Row(
-              children: [
-                Container(
-                  width: 20,
-                  height: 20,
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)),
+            return Shimmer.fromColors(
+              baseColor: Theme.of(context).disabledColor.withOpacity(0.05),
+              highlightColor: Theme.of(context).disabledColor.withOpacity(0.1),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: EdgeInsets.only(left: 16 + indent, right: 16),
+                height: 40,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Container(
+                        height: 12,
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Container(
-                    height: 12,
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

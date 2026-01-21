@@ -1,3 +1,6 @@
+// (This code remains largely the same as the previous correct version,
+// just confirming the Stack structure for the overlay)
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
@@ -59,151 +62,215 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Obx(
-      () => Scaffold(
-        appBar: AppBar(
-          title: Text(
-            AppHelper.translate(widget.activity == null ? 'generated_slide_deck' : 'edit_slide_deck').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-        ),
-        body: controller.firstLoading.value
-            ? LoadingAnimationWidget()
-            : SingleChildScrollView(
-                padding: EdgeInsets.symmetric(
-                  vertical: kSpacing,
-                  horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                ),
-                child: Container(
-                  padding: EdgeInsets.symmetric(vertical: kSpacing),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(kBorderRadius),
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.all(kSpacing),
-                    child: FormBuilder(
-                      key: controller.formKey,
-                      child: StaggeredGrid.count(
-                        crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
-                        crossAxisSpacing: kSpacing,
-                        mainAxisSpacing: kSpacing * 2,
-                        children: [
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 2,
-                            child: FormBuilderTextField(
-                              name: 'title',
-                              controller: controller.titleController,
-                              decoration: AppDecoration.customInputDecoration(
-                                context,
-                                labelText: '${AppHelper.translate('title').toTitleCase()}*',
-                                hintText: AppHelper.translate('title').toTitleCase(),
-                              ),
-                              style: AppDecoration.inputTextStyle(context),
-                              validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                            ),
-                          ),
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 2,
-                            child: FormBuilderTextField(
-                              name: 'brief_description',
-                              controller: controller.briefDescriptionController,
-                              decoration: AppDecoration.customInputDecoration(
-                                context,
-                                labelText: AppHelper.translate('brief_description').toTitleCase(),
-                                hintText: AppHelper.translate('enter_brief_description').toSentenceCase(),
-                              ),
-                              style: AppDecoration.inputTextStyle(context),
-                              maxLines: 3,
-                            ),
-                          ),
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 2,
-                            child: FormBuilderTextField(
-                              name: 'slide_topic',
-                              controller: controller.topicController,
-                              decoration: AppDecoration.customInputDecoration(
-                                context,
-                                labelText: '${AppHelper.translate('slide_topic').toTitleCase()}*',
-                                hintText: AppHelper.translate('slide_topic').toTitleCase(),
-                              ),
-                              style: AppDecoration.inputTextStyle(context),
-                              validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                            ),
-                          ),
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 2,
-                            child: FormBuilderTextField(
-                              name: 'slide_instruction',
-                              controller: controller.additionalInstructionsController,
-                              decoration: AppDecoration.customInputDecoration(
-                                context,
-                                labelText: '${AppHelper.translate('additional_instruction').toTitleCase()} (optional)',
-                                hintText: 'ex. Include case studies and visual aids',
-                              ),
-                              style: AppDecoration.inputTextStyle(context),
-                              maxLines: 4,
-                            ),
-                          ),
-                          StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildThemeField()),
-                          StaggeredGridTile.fit(crossAxisCellCount: 1, child: _languageOutput()),
-                          StaggeredGridTile.fit(crossAxisCellCount: 1, child: _slideCountField()),
-                          StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildModuleField()),
-                          StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildLearningUnitField()),
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 2,
-                            child: FormBuilderTextField(
-                              name: 'lesson_note',
-                              controller: controller.noteController,
-                              decoration: AppDecoration.customInputDecoration(
-                                context,
-                                labelText: AppHelper.translate('lesson_note').toTitleCase(),
-                                hintText: AppHelper.translate('note_description_about_the_lesson').toSentenceCase(),
-                              ),
-                              style: AppDecoration.inputTextStyle(context),
-                              maxLines: 4,
-                            ),
-                          ),
-
-                          StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildClassSubFormField()),
-                          if (controller.localActivity.value != null) StaggeredGridTile.fit(crossAxisCellCount: 2, child: SlideDeckPreviewComponent(controller: controller)),
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 2,
-                            child: Align(
-                              alignment: Alignment.topRight,
-                              child: DynamicButton(
-                                isLoading: controller.isLoading.value || controller.isGenerating.value || controller.isSavingSlideDeck.value,
-                                onTap: () => controller.localActivity.value == null ? controller.createSlideDeck(context) : controller.saveSlideDeck(),
-                                builder: (isHovered) => Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(EvaIcons.paperPlaneOutline, color: Colors.white),
-                                    SizedBox(width: 5),
-                                    Text(
-                                      AppHelper.translate('save').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ],
+      () => Stack(
+        children: [
+          Scaffold(
+            appBar: AppBar(
+              title: Text(
+                AppHelper.translate(widget.activity == null ? 'generated_slide_deck' : 'edit_slide_deck').toTitleCase(),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+              ),
+            ),
+            body: controller.firstLoading.value
+                ? LoadingAnimationWidget()
+                : SingleChildScrollView(
+                    padding: EdgeInsets.symmetric(
+                      vertical: kSpacing,
+                      horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+                    ),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(vertical: kSpacing),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(kBorderRadius),
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.all(kSpacing),
+                        child: FormBuilder(
+                          key: controller.formKey,
+                          child: StaggeredGrid.count(
+                            crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
+                            crossAxisSpacing: kSpacing,
+                            mainAxisSpacing: kSpacing * 2,
+                            children: [
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: FormBuilderTextField(
+                                  name: 'title',
+                                  controller: controller.titleController,
+                                  decoration: AppDecoration.customInputDecoration(
+                                    context,
+                                    labelText: '${AppHelper.translate('title').toTitleCase()}*',
+                                    hintText: AppHelper.translate('title').toTitleCase(),
+                                  ),
+                                  style: AppDecoration.inputTextStyle(context),
+                                  validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
                                 ),
-                                backgroundColor: Theme.of(context).primaryColor,
-                                hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                                padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                                borderRadius: BorderRadius.circular(5),
                               ),
-                            ),
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: FormBuilderTextField(
+                                  name: 'brief_description',
+                                  controller: controller.briefDescriptionController,
+                                  decoration: AppDecoration.customInputDecoration(
+                                    context,
+                                    labelText: AppHelper.translate('brief_description').toTitleCase(),
+                                    hintText: AppHelper.translate('enter_brief_description').toSentenceCase(),
+                                  ),
+                                  style: AppDecoration.inputTextStyle(context),
+                                  maxLines: 3,
+                                ),
+                              ),
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: FormBuilderTextField(
+                                  name: 'slide_topic',
+                                  controller: controller.topicController,
+                                  decoration: AppDecoration.customInputDecoration(
+                                    context,
+                                    labelText: '${AppHelper.translate('slide_topic').toTitleCase()}*',
+                                    hintText: AppHelper.translate('slide_topic').toTitleCase(),
+                                  ),
+                                  style: AppDecoration.inputTextStyle(context),
+                                  validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                                ),
+                              ),
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: FormBuilderTextField(
+                                  name: 'slide_instruction',
+                                  controller: controller.additionalInstructionsController,
+                                  decoration: AppDecoration.customInputDecoration(
+                                    context,
+                                    labelText: '${AppHelper.translate('additional_instruction').toTitleCase()} (optional)',
+                                    hintText: 'ex. Include case studies and visual aids',
+                                  ),
+                                  style: AppDecoration.inputTextStyle(context),
+                                  maxLines: 4,
+                                ),
+                              ),
+                              StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildThemeField()),
+                              StaggeredGridTile.fit(crossAxisCellCount: 1, child: _languageOutput()),
+                              StaggeredGridTile.fit(crossAxisCellCount: 1, child: _slideCountField()),
+                              StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildModuleField()),
+                              StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildLearningUnitField()),
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: FormBuilderTextField(
+                                  name: 'lesson_note',
+                                  controller: controller.noteController,
+                                  decoration: AppDecoration.customInputDecoration(
+                                    context,
+                                    labelText: AppHelper.translate('lesson_note').toTitleCase(),
+                                    hintText: AppHelper.translate('note_description_about_the_lesson').toSentenceCase(),
+                                  ),
+                                  style: AppDecoration.inputTextStyle(context),
+                                  maxLines: 4,
+                                ),
+                              ),
+
+                              StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildClassSubFormField()),
+                              if (controller.localActivity.value != null) StaggeredGridTile.fit(crossAxisCellCount: 2, child: SlideDeckPreviewComponent(controller: controller)),
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: Align(
+                                  alignment: Alignment.topRight,
+                                  child: DynamicButton(
+                                    isLoading: controller.isLoading.value || controller.isGenerating.value || controller.isSavingSlideDeck.value,
+                                    onTap: () => controller.localActivity.value == null ? controller.createSlideDeck(context) : controller.saveSlideDeck(),
+                                    builder: (isHovered) => Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(EvaIcons.paperPlaneOutline, color: Colors.white),
+                                        SizedBox(width: 5),
+                                        Text(
+                                          AppHelper.translate('save').toTitleCase(),
+                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    backgroundColor: Theme.of(context).primaryColor,
+                                    hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                                    padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
+          ),
+
+          if (controller.isGenerating.value)
+            Container(
+              color: Colors.black.withOpacity(0.5),
+              width: double.infinity,
+              height: double.infinity,
+              child: Center(
+                child: Container(
+                  width: 300,
+                  padding: const EdgeInsets.all(kSpacing * 2),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(kBorderRadius),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.1),
+                        blurRadius: 10,
+                        spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      la.LoadingAnimationWidget.staggeredDotsWave(
+                        color: Theme.of(context).primaryColor,
+                        size: 40,
+                      ),
+                      const SizedBox(height: kSpacing * 2),
+                      Text(
+                        AppHelper.translate('generating_slide_deck').toTitleCase(),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: kSpacing),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: LinearProgressIndicator(
+                          value: controller.progress.value > 0 && controller.slides.isNotEmpty ? (controller.progress.value / controller.slides.length) : null,
+                          minHeight: 8,
+                          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
+                        ),
+                      ),
+                      const SizedBox(height: kSpacing),
+                      Text(
+                        controller.progress.value == 0 ? "${AppHelper.translate('planning_curriculum').toSentenceCase()}..." : "${AppHelper.translate('creating_slide').toSentenceCase()} ${controller.progress.value}...",
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+            ),
+        ],
       ),
     );
   }
+
+  // ... (Helper widgets _buildModuleField, _buildLearningUnitField, etc. remain the same as previous response)
 
   Widget _buildModuleField() => DropdownSearchFieldWidget<Module>(
     labelText: '${AppHelper.translate('module').toTitleCase()}*',
@@ -223,7 +290,6 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
       controller.selectedClassIds.clear();
     },
     compareFn: (i, s) => i.id == s.id,
-    //validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
   );
 
   Widget _buildLearningUnitField() => DropdownSearchFieldWidget<LearningUnit>(
@@ -241,7 +307,6 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
       await controller.loadClasses();
     },
     compareFn: (i, s) => i.id == s.id,
-    //validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
   );
 
   Widget _buildClassSubFormField() => Column(

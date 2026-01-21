@@ -501,6 +501,22 @@ class _CurriculumTreeItem extends StatelessWidget {
       Color c = Colors.grey;
       String icon = 'note_icon.svg';
       switch (type) {
+        case 'lessonPlan':
+          c = Colors.indigo.shade300;
+          icon = 'lesson_plan_icon.svg';
+          break;
+        case 'textLesson':
+          c = Colors.deepOrange.shade300;
+          icon = 'summary_note_icon.svg';
+          break;
+        case 'readingMaterial':
+          c = Colors.indigoAccent.shade200;
+          icon = 'reading_activity_icon.svg';
+          break;
+        case 'youtubeVideo':
+          c = Colors.red.shade300;
+          icon = 'youtube_icon.svg';
+          break;
         case 'quiz':
           c = Colors.pink.shade300;
           icon = 'quiz_maker_icon.svg';
@@ -509,20 +525,21 @@ class _CurriculumTreeItem extends StatelessWidget {
           c = Colors.purple.shade300;
           icon = 'task.svg';
           break;
-        case 'youtubeVideo':
-          c = Colors.red.shade300;
-          icon = 'youtube_icon.svg';
+        case 'slideDeck':
+          c = Colors.blue.shade300;
+          icon = 'slide_deck_icon.svg';
           break;
         case 'whiteboard':
           c = Colors.teal.shade300;
           icon = 'whiteboard.svg';
           break;
-        case 'lessonPlan':
-          c = Colors.indigo.shade300;
-          icon = 'lesson_plan_icon.svg';
+        case 'assignmentGrader':
+          c = Colors.orange.shade300;
+          icon = 'grading_icon.svg';
           break;
         default:
-          c = Colors.indigo.shade200;
+          c = Colors.grey.shade400;
+          icon = 'note_icon.svg';
       }
       return SvgPicture.asset('assets/images/vector/$icon', height: 18, color: c);
     }

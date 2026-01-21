@@ -317,6 +317,7 @@ class _MobileSliverAppbarState extends State<MobileSliverAppbar> {
                       text: Language.languageList().firstWhere((element) => Locale(element.languageCode) == context.locale).name,
                       onTap: () => showModalBottomSheet(
                         context: context,
+                        useRootNavigator: true,
                         builder: (context) => const LanguageBottomSheet(),
                       ),
                     ),

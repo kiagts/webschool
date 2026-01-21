@@ -215,7 +215,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
     children: [
       StaggeredGrid.count(
         crossAxisCount: ResponsiveBuilder.isMobile(context)
-            ? 2
+            ? 1
             : ResponsiveBuilder.isTablet(context)
             ? 2
             : 3,

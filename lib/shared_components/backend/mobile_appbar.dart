@@ -316,6 +316,7 @@ class _MobileAppbarState extends State<MobileAppbar> {
                       ),
                       text: Language.languageList().firstWhere((element) => Locale(element.languageCode) == context.locale).name,
                       onTap: () => showModalBottomSheet(
+                        useRootNavigator: true,
                         context: context,
                         builder: (context) => const LanguageBottomSheet(),
                       ),

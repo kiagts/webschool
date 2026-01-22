@@ -302,12 +302,12 @@ class AssignmentGraderFormController extends GetxController {
 
       final completion = await openAIClient!.createChatCompletion(
         request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-4o-mini'),
+          model: ChatCompletionModel.modelId('gpt-5-mini'),
           messages: [
             ChatCompletionMessage.system(content: 'You are an AI assistant that generates structured assignment grader content. Respond with a valid JSON object containing a "description" field.'),
             ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
           ],
-          temperature: 0.7,
+          temperature: 1,
           responseFormat: ResponseFormat.jsonSchema(
             jsonSchema: JsonSchemaObject(
               name: 'AssignmentGrader',

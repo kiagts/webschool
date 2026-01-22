@@ -303,10 +303,6 @@ class SlideDeckFormController extends GetxController {
     final apiKey = Get.find<InstitutionSettingController>().schoolSetting.value?.gptApiKey ?? '';
     if (apiKey.isNotEmpty) {
       openAIClient = OpenAIClient(apiKey: apiKey);
-
-      var models = await openAIClient?.listModels();
-
-      print(models?.data);
     }
   }
 
@@ -792,22 +788,25 @@ Return a strict JSON object.
       context: context,
       builder: (context) => AlertDialog(
         title: Text("Regenerate Slide ${index + 1}"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text("Any specific improvements for this slide?", style: TextStyle(fontSize: 13)),
-            const SizedBox(height: 8),
-            TextField(
-              controller: customPromptController,
-              decoration: InputDecoration(
-                hintText: "e.g. Make it funnier, Focus on history...",
-                border: OutlineInputBorder(),
-                isDense: true,
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text("Any specific improvements for this slide?", style: TextStyle(fontSize: 13)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: customPromptController,
+                decoration: InputDecoration(
+                  hintText: "e.g. Make it funnier, Focus on history...",
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                maxLines: 2,
               ),
-              maxLines: 2,
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(

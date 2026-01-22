@@ -111,12 +111,12 @@ Ensure feedback is comprehensive, engaging, and aligns primarily with the gradin
 
       final stream = openAIClient!.createChatCompletionStream(
         request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-4o-mini'),
+          model: ChatCompletionModel.modelId('gpt-5-mini'),
           messages: [
             ChatCompletionMessage.system(content: 'You are an AI assistant that generates structured feedback in Markdown format for student assignments.'),
             ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
           ],
-          temperature: 0.7,
+          temperature: 1,
         ),
       );
 

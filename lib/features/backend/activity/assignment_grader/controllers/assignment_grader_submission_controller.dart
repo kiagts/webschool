@@ -267,12 +267,12 @@ FORMATTING RULES:
 
       final stream = openAIClient!.createChatCompletionStream(
         request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-4o-mini'), // or 'gpt-4o' for even better reasoning
+          model: ChatCompletionModel.modelId('gpt-5-mini'), // or 'gpt-4o' for even better reasoning
           messages: [
             ChatCompletionMessage.system(content: 'You are a dedicated teacher who provides extensive, educational feedback.'),
             ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
           ],
-          temperature: 0.4, // Slightly higher to allow for more expressive language, but still controlled
+          temperature: 1, // Slightly higher to allow for more expressive language, but still controlled
         ),
       );
 

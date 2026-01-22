@@ -229,7 +229,7 @@ Return a JSON object with a "count" field (an integer equal to ${numQuestions.va
 
       final completion = await openAIClient!.createChatCompletion(
         request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-4o-mini'),
+          model: ChatCompletionModel.modelId('gpt-5-mini'),
           messages: [
             ChatCompletionMessage.system(
               content:
@@ -237,7 +237,7 @@ Return a JSON object with a "count" field (an integer equal to ${numQuestions.va
             ),
             ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(singlePrompt)),
           ],
-          temperature: 0.7,
+          temperature: 1,
           responseFormat: ResponseFormat.jsonSchema(
             jsonSchema: JsonSchemaObject(
               name: 'QuestionList',

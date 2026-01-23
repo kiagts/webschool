@@ -106,7 +106,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                               maxLines: 3,
                               validator: FormBuilderValidators.compose([
                                 FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                                FormBuilderValidators.minWordsCount(50, errorText: AppHelper.translate('minimum_50_words')),
+                                FormBuilderValidators.minWordsCount(20, errorText: AppHelper.translate('minimum_20_words')),
                                 FormBuilderValidators.maxWordsCount(150, errorText: AppHelper.translate('maximum_150_words')),
                               ]),
                             ),

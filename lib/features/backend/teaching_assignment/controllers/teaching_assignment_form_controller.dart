@@ -18,7 +18,12 @@ class TeachingAssignmentFormController extends GetxController {
   InstitutionSettingController setting = Get.find();
 
   final dbRefs = Get.find<FirestoreReferences>();
+
+  // Single selection for Edit mode
   final selectedClassroom = Rxn<ClassroomModel>();
+  // Multiple selection for Add mode
+  final selectedClassrooms = <ClassroomModel>[].obs;
+
   final selectedTeacher = Rxn<UserModel>();
   final selectedSubject = Rxn<SubjectModel>();
   final weeklyMeetingTX = TextEditingController();
@@ -49,71 +54,115 @@ class TeachingAssignmentFormController extends GetxController {
     selectedTeacher.value = null;
     selectedSubject.value = null;
     selectedClassroom.value = null;
+    selectedClassrooms.clear();
     weeklyMeetingTX.text = '0';
   }
 
   void save({required BuildContext context}) async {
     if (isLoading.value) return;
-    if (selectedClassroom.value == null || selectedTeacher.value == null || selectedSubject.value == null) {
-      if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate('fill_required_field'));
-      }
+
+    // Common Validation
+    if (selectedTeacher.value == null || selectedSubject.value == null) {
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate('fill_required_field'));
       return;
     }
 
     if (weeklyMeetingTX.text == '' || (int.tryParse(weeklyMeetingTX.text) ?? 0) <= 0) {
-      if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate('weekly_meeting_must_number and more than 0'));
-      }
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate('weekly_meeting_must_number and more than 0'));
       return;
     }
 
+    // MODE SPECIFIC VALIDATION & SAVING
     isLoading.value = true;
-    DocumentReference ref = dbRefs.teachingAssignmentRef.doc(ta?.id);
 
-    TeachingAssignmentModel data = TeachingAssignmentModel(
-      id: ref.id,
-      teacherId: selectedTeacher.value?.id,
-      subjectId: selectedSubject.value?.id,
-      classroomId: selectedClassroom.value?.id,
-      runningYear: setting.schoolSetting.value?.runningYear,
-      weeklyMeetings: int.tryParse(weeklyMeetingTX.text) ?? 0,
-      name: selectedTeacher.value?.name,
-      searchIndex: AppHelper.searchIndexGenerator(selectedTeacher.value?.name ?? ''),
-    );
-
+    // --- ADD MODE (Multiple Classrooms) ---
     if (ta == null) {
-      if (!(await duplicateValidation())) {
-        if (context.mounted) {
-          AppSnackbar.error(context, AppHelper.translate('subject_already_assigned_into_class'));
-        }
+      if (selectedClassrooms.isEmpty) {
         isLoading.value = false;
+        if (context.mounted) AppSnackbar.error(context, AppHelper.translate('select_at_least_one_classroom'));
         return;
       }
 
-      await ref.set(data.toFirestore());
+      // 1. Check for duplicates in ALL selected classrooms first
+      for (var classroom in selectedClassrooms) {
+        bool isUnique = await duplicateValidation(classroomId: classroom.id, subjectId: selectedSubject.value?.id);
+
+        if (!isUnique) {
+          isLoading.value = false;
+          if (context.mounted) {
+            AppSnackbar.error(context, '${AppHelper.translate('subject_already_assigned_into_class')}: ${classroom.name}');
+          }
+          return;
+        }
+      }
+
+      // 2. Save Loop
+      for (var classroom in selectedClassrooms) {
+        DocumentReference ref = dbRefs.teachingAssignmentRef.doc(); // Generate new ID
+
+        TeachingAssignmentModel data = TeachingAssignmentModel(
+          id: ref.id,
+          teacherId: selectedTeacher.value?.id,
+          subjectId: selectedSubject.value?.id,
+          classroomId: classroom.id,
+          runningYear: setting.schoolSetting.value?.runningYear,
+          weeklyMeetings: int.tryParse(weeklyMeetingTX.text) ?? 0,
+          name: selectedTeacher.value?.name,
+          searchIndex: AppHelper.searchIndexGenerator(selectedTeacher.value?.name ?? ''),
+        );
+
+        await ref.set(data.toFirestore());
+      }
+
       if (context.mounted) {
         AppSnackbar.success(context, AppHelper.translate('data_saved_successfully'));
       }
       clearData();
-    } else {
+    }
+    // --- EDIT MODE (Single Classroom) ---
+    else {
+      if (selectedClassroom.value == null) {
+        isLoading.value = false;
+        if (context.mounted) AppSnackbar.error(context, AppHelper.translate('fill_required_field'));
+        return;
+      }
+
+      DocumentReference ref = dbRefs.teachingAssignmentRef.doc(ta?.id);
+
+      TeachingAssignmentModel data = TeachingAssignmentModel(
+        id: ref.id,
+        teacherId: selectedTeacher.value?.id,
+        subjectId: selectedSubject.value?.id,
+        classroomId: selectedClassroom.value?.id,
+        runningYear: setting.schoolSetting.value?.runningYear,
+        weeklyMeetings: int.tryParse(weeklyMeetingTX.text) ?? 0,
+        name: selectedTeacher.value?.name,
+        searchIndex: AppHelper.searchIndexGenerator(selectedTeacher.value?.name ?? ''),
+      );
+
+      // Validate duplicate only if critical fields changed
       if (selectedSubject.value?.id != ta?.subjectId || selectedClassroom.value?.id != ta?.classroomId) {
-        if (!(await duplicateValidation())) {
+        bool isUnique = await duplicateValidation(classroomId: selectedClassroom.value?.id, subjectId: selectedSubject.value?.id);
+
+        if (!isUnique) {
+          isLoading.value = false;
           if (context.mounted) {
             AppSnackbar.error(context, AppHelper.translate('subject_already_assigned_into_class'));
           }
-          isLoading.value = false;
           return;
         }
       }
+
       await ref.set(data.toFirestore(exceptNull: true), SetOptions(merge: true));
       if (context.mounted) AppRoutes.goBack(context: context);
     }
+
     isLoading.value = false;
   }
 
-  Future<bool> duplicateValidation() async {
-    QuerySnapshot checkDuplicate = await dbRefs.teachingAssignmentRef.where('classroom_id', isEqualTo: selectedClassroom.value?.id ?? fiEqualSafety).where('subject_id', isEqualTo: selectedSubject.value?.id ?? fiEqualSafety).get();
+  Future<bool> duplicateValidation({String? classroomId, String? subjectId}) async {
+    QuerySnapshot checkDuplicate = await dbRefs.teachingAssignmentRef.where('classroom_id', isEqualTo: classroomId ?? fiEqualSafety).where('subject_id', isEqualTo: subjectId ?? fiEqualSafety).get();
+
     if (checkDuplicate.size > 0) return false;
     return true;
   }

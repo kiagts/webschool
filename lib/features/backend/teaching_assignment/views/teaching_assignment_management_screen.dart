@@ -324,7 +324,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
             child: Theme(
               data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
               child: ExpansionTile(
-                initiallyExpanded: true,
+                initiallyExpanded: false,
                 tilePadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 leading: ImageWidget(
                   imageUrl: group.teacher?.image,

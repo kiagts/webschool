@@ -1,3 +1,4 @@
+import 'package:dropdown_search/dropdown_search.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
@@ -127,28 +128,107 @@ class _TeachingAssignmentFormScreenState extends State<TeachingAssignmentFormScr
     );
   }
 
-  Widget _classroomField() => Obx(
-    () => DropdownSearchFieldWidget<ClassroomModel>(
-      labelText: '${AppHelper.translate('classroom').toTitleCase()}*',
-      hintText: AppHelper.translate('select_classroom').toSentenceCase(),
-      selectedValue: controller.selectedClassroom.value,
-      asyncItems: (filter) async => AcademyService.getClassroom(),
-      itemAsString: (ClassroomModel item) => item.name ?? '',
-      dropdownBuilder: (context, selectedItem) => Text(
-        controller.selectedClassroom.value?.name ?? AppHelper.translate('select_classroom').toSentenceCase(),
-        style: AppDecoration.inputTextStyle(context),
-      ),
-      onChanged: (item) => controller.selectedClassroom.value = item,
-      compareFn: (i, s) => i.id == s.id,
-    ),
-  );
+  Widget _classroomField() {
+    // If Editing (ta != null), use the existing Single Select Widget
+    if (widget.ta != null) {
+      return Obx(
+        () => DropdownSearchFieldWidget<ClassroomModel>(
+          labelText: '${AppHelper.translate('classroom').toTitleCase()}*',
+          hintText: AppHelper.translate('select_classroom').toSentenceCase(),
+          selectedValue: controller.selectedClassroom.value,
+          // SORTED HERE
+          asyncItems: (filter) async {
+            var items = await AcademyService.getClassroom();
+            items.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+            return items;
+          },
+          itemAsString: (ClassroomModel item) => item.name ?? '',
+          dropdownBuilder: (context, selectedItem) => Text(
+            controller.selectedClassroom.value?.name ?? AppHelper.translate('select_classroom').toSentenceCase(),
+            style: AppDecoration.inputTextStyle(context),
+          ),
+          onChanged: (item) => controller.selectedClassroom.value = item,
+          compareFn: (i, s) => i.id == s.id,
+        ),
+      );
+    }
+
+    // If Adding (ta == null), use Multi Select
+    return Obx(
+      () {
+        return DropdownSearch<ClassroomModel>.multiSelection(
+          // SORTED HERE
+          items: (filter, loadProps) async {
+            var items = await AcademyService.getClassroom();
+            items.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+            return items;
+          },
+          itemAsString: (ClassroomModel item) => item.name ?? '',
+          compareFn: (i, s) => i.id == s.id,
+          selectedItems: controller.selectedClassrooms.toList(),
+
+          dropdownBuilder: (context, selectedItems) {
+            if (selectedItems.isEmpty) {
+              return Text(
+                AppHelper.translate('select_classroom_multiple').toSentenceCase(),
+                style: AppDecoration.inputTextStyle(context),
+              );
+            }
+            return Text(
+              selectedItems.map((e) => e.name).join(', '),
+              style: AppDecoration.inputTextStyle(context),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            );
+          },
+
+          decoratorProps: DropDownDecoratorProps(
+            decoration: AppDecoration.customInputDecoration(
+              context,
+              labelText: '${AppHelper.translate('classroom').toTitleCase()}*',
+              hintText: AppHelper.translate('select_classroom_multiple').toSentenceCase(),
+            ),
+          ),
+          popupProps: PopupPropsMultiSelection.menu(
+            showSearchBox: true,
+
+            searchFieldProps: TextFieldProps(
+              decoration: AppDecoration.customInputDecoration(context).copyWith(
+                hintText: AppHelper.translate('search'),
+                prefixIcon: Icon(Remix.search_line),
+              ),
+            ),
+            onItemAdded: (selectedItems, addedItem) {
+              controller.selectedClassrooms.assignAll(selectedItems);
+            },
+            validationBuilder: (ctx, selectedItems) {
+              return Container(
+                color: Theme.of(context).primaryColor.withOpacity(0.1),
+                height: 50,
+                alignment: Alignment.center,
+                child: Text(
+                  "${selectedItems.length} ${AppHelper.translate('selected')}",
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
 
   Widget _subjectTeacher() => Obx(
     () => DropdownSearchFieldWidget<UserModel>(
       labelText: '${AppHelper.translate('teacher').toTitleCase()}*',
       hintText: AppHelper.translate('select_teacher').toSentenceCase(),
       selectedValue: controller.selectedTeacher.value,
-      asyncItems: (filter) async => UserService.getUserByType('teacher'),
+      // SORTED HERE
+      asyncItems: (filter) async {
+        var items = await UserService.getUserByType('teacher');
+        items.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+        return items;
+      },
       itemAsString: (UserModel item) => item.name ?? '',
       dropdownBuilder: (context, selectedItem) => Text(
         controller.selectedTeacher.value?.name ?? AppHelper.translate('select_teacher').toSentenceCase(),
@@ -164,7 +244,12 @@ class _TeachingAssignmentFormScreenState extends State<TeachingAssignmentFormScr
       labelText: '${AppHelper.translate('subject').toTitleCase()}*',
       hintText: AppHelper.translate('select_subject').toSentenceCase(),
       selectedValue: controller.selectedSubject.value,
-      asyncItems: (filter) async => AcademyService.getSubject(''),
+      // SORTED HERE
+      asyncItems: (filter) async {
+        var items = await AcademyService.getSubject('');
+        items.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+        return items;
+      },
       itemAsString: (SubjectModel item) => item.name ?? '',
       dropdownBuilder: (context, selectedItem) => Text(
         controller.selectedSubject.value?.name ?? AppHelper.translate('select_subject').toSentenceCase(),

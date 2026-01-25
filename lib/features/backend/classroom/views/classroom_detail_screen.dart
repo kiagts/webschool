@@ -207,7 +207,8 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            widget.classroom.name ?? "Classroom",
+                            // REFACTOR: Added translation for fallback title
+                            widget.classroom.name ?? AppHelper.translate('classroom_detail.title_fallback'),
                             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
                           ),
                           const SizedBox(height: 4),
@@ -231,7 +232,8 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                         _buildGlassButton(
                           context,
                           icon: Symbols.account_child_rounded,
-                          label: AppHelper.translate('users').toTitleCase(),
+                          // REFACTOR: Namespace key
+                          label: AppHelper.translate('classroom_detail.users').toTitleCase(),
                           onTap: () {
                             SideSheet.right(
                               context: context,
@@ -251,13 +253,15 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                       _buildGlassButton(
                         context,
                         icon: Symbols.book_2_rounded,
-                        label: AppHelper.translate('subject').toTitleCase(),
+                        // REFACTOR: Namespace key
+                        label: AppHelper.translate('classroom_detail.subject').toTitleCase(),
                         onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: widget.classroom)),
                       ),
                       _buildGlassButton(
                         context,
                         icon: Symbols.event_available_rounded,
-                        label: AppHelper.translate('attendance').toTitleCase(),
+                        // REFACTOR: Namespace key
+                        label: AppHelper.translate('classroom_detail.attendance').toTitleCase(),
                         onTap: () {
                           if (user.value == null) return;
 
@@ -273,13 +277,15 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                       _buildGlassButton(
                         context,
                         icon: Symbols.calendar_clock_rounded,
-                        label: AppHelper.translate('timetable').toTitleCase(),
+                        // REFACTOR: Namespace key
+                        label: AppHelper.translate('classroom_detail.timetable').toTitleCase(),
                         onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx')),
                       ),
                       _buildGlassButton(
                         context,
                         icon: Symbols.finance_mode_rounded,
-                        label: AppHelper.translate('report').toTitleCase(),
+                        // REFACTOR: Namespace key
+                        label: AppHelper.translate('classroom_detail.report').toTitleCase(),
                         onTap: () {
                           if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
                             AppRoutes.pushGlobalScreen(child: StudentSubjectReportScreen(classroom: widget.classroom));

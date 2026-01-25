@@ -12,6 +12,7 @@ import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../../announcement_tile_component.dart';
 import 'package:intl/intl.dart';
 
@@ -160,10 +161,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       final dayName = DateFormat('EEE').format(selectedDate);
 
       final stats = [
-        _StatData("Classes ($dayName)", controller.totalClassesSelectedDay.value.toString(), EvaIcons.bellOutline, [const Color(0xFF6A82FB), const Color(0xFFFC5C7D)]),
-        _StatData("Remaining", controller.pendingClassesSelectedDay.value.toString(), EvaIcons.clockOutline, [const Color(0xFF11998e), const Color(0xFF38ef7d)]),
-        _StatData("My Subjects", controller.totalSubjects.value.toString(), EvaIcons.bookOpenOutline, [const Color(0xFFFF9966), const Color(0xFFFF5E62)]),
-        _StatData("Classrooms", controller.totalClassrooms.value.toString(), EvaIcons.gridOutline, [const Color(0xFF8360c3), const Color(0xFF2ebf91)]),
+        _StatData(AppHelper.translate('teacher_dashboard.sessions_title', args: [dayName]), controller.totalClassesSelectedDay.value.toString(), EvaIcons.bellOutline, [const Color(0xFF6A82FB), const Color(0xFFFC5C7D)]),
+        _StatData(AppHelper.translate('teacher_dashboard.remaining'), controller.pendingClassesSelectedDay.value.toString(), EvaIcons.clockOutline, [const Color(0xFF11998e), const Color(0xFF38ef7d)]),
+        _StatData(AppHelper.translate('teacher_dashboard.my_subjects'), controller.totalSubjects.value.toString(), EvaIcons.bookOpenOutline, [const Color(0xFFFF9966), const Color(0xFFFF5E62)]),
+        _StatData(AppHelper.translate('teacher_dashboard.classrooms'), controller.totalClassrooms.value.toString(), EvaIcons.gridOutline, [const Color(0xFF8360c3), const Color(0xFF2ebf91)]),
       ];
 
       return LayoutBuilder(
@@ -223,7 +224,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             return Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text("My Schedule", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                Text(AppHelper.translate('teacher_dashboard.my_schedule'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                 TextButton.icon(
                   icon: const Icon(EvaIcons.calendarOutline, size: 16),
                   label: Text(
@@ -256,7 +257,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                     children: [
                       Icon(Symbols.coffee_rounded, size: 48, color: Colors.grey.shade300),
                       const SizedBox(height: 10),
-                      Text("No classes scheduled for this day.", style: TextStyle(color: Colors.grey.shade500)),
+                      Text(AppHelper.translate('teacher_dashboard.no_classes'), style: TextStyle(color: Colors.grey.shade500)),
                     ],
                   ),
                 );
@@ -302,26 +303,26 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       accentColor = const Color(0xFF00B4DB); // Bright Blue
       badgeBgColor = const Color(0xFFE1F5FE);
       badgeTextColor = const Color(0xFF0288D1);
-      statusText = "HAPPENING NOW";
+      statusText = AppHelper.translate('teacher_dashboard.happening_now');
       statusIcon = EvaIcons.radioButtonOn;
     } else if (slot.isAttendanceTaken) {
       accentColor = const Color(0xFF00C853); // Green
       badgeBgColor = const Color(0xFFE8F5E9);
       badgeTextColor = const Color(0xFF2E7D32);
-      statusText = "Attendance Submitted";
+      statusText = AppHelper.translate('teacher_dashboard.attendance_submitted');
       statusIcon = EvaIcons.checkmarkCircle2;
     } else if (slot.status == ScheduleStatus.passed && !slot.isAttendanceTaken) {
       accentColor = const Color(0xFFFF9800); // Orange/Warning
       badgeBgColor = const Color(0xFFFFF3E0);
       badgeTextColor = const Color(0xFFEF6C00);
-      statusText = "Attendance Missing";
+      statusText = AppHelper.translate('teacher_dashboard.attendance_missing');
       statusIcon = EvaIcons.alertTriangleOutline;
     } else {
       // Upcoming
       accentColor = const Color(0xFF9E9E9E); // Grey/Neutral
       badgeBgColor = const Color(0xFFF5F5F5);
       badgeTextColor = const Color(0xFF616161);
-      statusText = "Upcoming";
+      statusText = AppHelper.translate('teacher_dashboard.upcoming');
       statusIcon = EvaIcons.clockOutline;
     }
 
@@ -496,7 +497,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                "Active Quizzes & Tasks",
+                AppHelper.translate('teacher_dashboard.active_quizzes_tasks'),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               Icon(EvaIcons.listOutline, color: Theme.of(context).primaryColor),
@@ -518,7 +519,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(20.0),
                   child: Text(
-                    "No Quizzes or Tasks due in the next 7 days.",
+                    AppHelper.translate('teacher_dashboard.no_active_activities'),
                     style: TextStyle(color: Colors.grey.shade500),
                   ),
                 ),
@@ -547,11 +548,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     final IconData typeIcon = isQuiz ? EvaIcons.questionMarkCircleOutline : EvaIcons.clipboardOutline;
 
     Color statusColor = Colors.grey.shade600;
-    String statusText = 'Due ${DateFormat('MMM dd').format(activity.dueDate)}';
+    String statusText = AppHelper.translate('teacher_dashboard.due_date', args: [DateFormat('MMM dd').format(activity.dueDate)]);
 
     if (activity.status == ActivityDueStatus.dueToday) {
       statusColor = const Color(0xFFFC5C7D);
-      statusText = 'Due Today, ${DateFormat.Hm().format(activity.dueDate)}';
+      statusText = AppHelper.translate('teacher_dashboard.due_today', args: [DateFormat.Hm().format(activity.dueDate)]);
     } else if (activity.status == ActivityDueStatus.nearDue) {
       statusColor = const Color(0xFFFF9966);
     }
@@ -562,7 +563,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       splashColor: Colors.transparent,
       hoverColor: Colors.transparent,
       onTap: () => context.push('${AppUrl.classroom}/${activity.classroomId}/study-program/${activity.studyProgramId}?activity=${activity.activityId}'),
-
       child: Container(
         width: cardWidth,
         constraints: BoxConstraints(minWidth: 150, maxWidth: cardWidth),
@@ -603,7 +603,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            Activity.activityTypeString(activity.type)?.toUpperCase() ?? 'ACTIVITY',
+                            Activity.activityTypeString(activity.type)?.toUpperCase() ?? AppHelper.translate('teacher_dashboard.activity_fallback'),
                             style: TextStyle(color: typeColor, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.5),
                           ),
                           const SizedBox(height: 4),
@@ -669,7 +669,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            "Submission Progress",
+                            AppHelper.translate('teacher_dashboard.submission_progress'),
                             style: TextStyle(fontSize: 11, color: Colors.grey.shade500, fontWeight: FontWeight.w600),
                           ),
 
@@ -754,7 +754,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("Academic Calendar", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate('teacher_dashboard.academic_calendar'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
               Icon(EvaIcons.calendarOutline, color: Theme.of(context).primaryColor),
             ],
           ),

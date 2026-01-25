@@ -218,7 +218,8 @@ class SubjectAttendanceFormController extends GetxController {
 
           if (weekStartDate != attendanceWeekStartDate) {
             canEditAttendance.value = false;
-            AppSnackbar.error(context, AppHelper.translate('cannot_edit_attendance_from_different_week'));
+            // Removed Snackbar to allow viewing
+            // AppSnackbar.error(context, AppHelper.translate('cannot_edit_attendance_from_different_week'));
             return;
           }
 
@@ -249,6 +250,8 @@ class SubjectAttendanceFormController extends GetxController {
             }
           }
           canEditAttendance.value = slotActive || availableSlots.isNotEmpty;
+          // Removed Snackbar to allow viewing without popup errors
+          /*
           if (!canEditAttendance.value && !hasInvalidSlots.value) {
             AppSnackbar.error(
               context,
@@ -259,6 +262,7 @@ class SubjectAttendanceFormController extends GetxController {
                   : AppHelper.translate('no_active_time_slot_for_subject_and_classroom'),
             );
           }
+          */
           return;
         }
         await fetchAvailableSlots(attendanceDay, attendanceDate);
@@ -269,10 +273,13 @@ class SubjectAttendanceFormController extends GetxController {
       await fetchAvailableSlots(currentDay, now);
       if (availableSlots.isEmpty && !isAdmin.value) {
         canEditAttendance.value = false;
+        // Removed Snackbar to allow viewing without popup errors
+        /*
         AppSnackbar.error(
           context,
           noSlotsScheduled.value ? AppHelper.translate('no_slots_scheduled') : AppHelper.translate('slots_exhausted'),
         );
+        */
       } else {
         dateTime.value = Timestamp.fromDate(serverTime);
         canEditAttendance.value = true;
@@ -346,7 +353,7 @@ class SubjectAttendanceFormController extends GetxController {
   }
 
   void changeStatusAll(String status) {
-    if (!canEditAttendance.value) return;
+    // Check removed: Allow local state change for UI feedback
     for (var student in listStudent) {
       studentAttendanceStatus[student.id ?? ''] = {
         'status': status,
@@ -357,7 +364,8 @@ class SubjectAttendanceFormController extends GetxController {
   }
 
   void changeAttendanceStatus(String? studentId, String status) {
-    if (!canEditAttendance.value || studentId == null) return;
+    // Check removed: Allow local state change for UI feedback
+    if (studentId == null) return;
     studentAttendanceStatus[studentId] = {
       'status': status,
       'note': studentAttendanceStatus[studentId]?['note'] ?? '',
@@ -366,7 +374,8 @@ class SubjectAttendanceFormController extends GetxController {
   }
 
   void changeAttendanceNotes(BuildContext parentContext, String? studentId, String note) {
-    if (!canEditAttendance.value || studentId == null) return;
+    // Check removed: Allow local state change for UI feedback
+    if (studentId == null) return;
     if (studentAttendanceStatus[studentId]?['note'] == null || studentAttendanceStatus[studentId]?['status'] == null) {
       AppSnackbar.error(parentContext, AppHelper.translate('attendance_for_this_student_not_set'));
     } else {
@@ -376,7 +385,9 @@ class SubjectAttendanceFormController extends GetxController {
   }
 
   Future<void> saveAttendance(BuildContext context) async {
+    // Keep check here: Prevent saving to backend if slots are invalid
     if (!canEditAttendance.value || saving.value) return;
+
     if (titleTX.text == '') {
       AppSnackbar.error(context, AppHelper.translate('title_is_required'));
       return;

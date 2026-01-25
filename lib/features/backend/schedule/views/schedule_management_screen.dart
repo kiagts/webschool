@@ -129,21 +129,18 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
                     InteractiveViewer(
                       transformationController: _transformationController,
                       constrained: false,
-                      boundaryMargin: const EdgeInsets.all(300),
+                      boundaryMargin: const EdgeInsets.all(0),
                       minScale: 0.1,
                       maxScale: 3.0,
-                      child: Padding(
-                        padding: const EdgeInsets.all(40.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildHeaderRow(controller),
-                            ...List.generate(
-                              controller.dayConfigs.length,
-                              (dayIndex) => controller.dayConfigs[dayIndex].isActive ? _buildDayRows(controller, dayIndex, context) : const SizedBox.shrink(),
-                            ),
-                          ],
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildHeaderRow(controller),
+                          ...List.generate(
+                            controller.dayConfigs.length,
+                            (dayIndex) => controller.dayConfigs[dayIndex].isActive ? _buildDayRows(controller, dayIndex, context) : const SizedBox.shrink(),
+                          ),
+                        ],
                       ),
                     ),
 
@@ -618,14 +615,35 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
               }
 
               final sortedTeacherIds = groupedAssignments.keys.toList();
+
+              // -------------------------------------------------------
+              // SORTING LOGIC: Order by Teacher Code (Ascending)
+              // -------------------------------------------------------
               sortedTeacherIds.sort((a, b) {
                 final teacherA = controller.teachers[a];
                 final teacherB = controller.teachers[b];
+
                 final codeA = teacherA?.teacherCode ?? '';
                 final codeB = teacherB?.teacherCode ?? '';
-                int res = codeA.toLowerCase().compareTo(codeB.toLowerCase());
-                return res == 0 ? (teacherA?.name ?? '').compareTo(teacherB?.name ?? '') : res;
+
+                // 1. Try to convert both to integers for comparison
+                final int? numA = int.tryParse(codeA);
+                final int? numB = int.tryParse(codeB);
+
+                if (numA != null && numB != null) {
+                  // If both are numbers, compare numerically (2 comes before 11)
+                  return numA.compareTo(numB);
+                } else {
+                  // 2. If one or both are not numbers (e.g., "T1"), fall back to String sort
+                  int res = codeA.toLowerCase().compareTo(codeB.toLowerCase());
+
+                  if (res == 0) {
+                    return (teacherA?.name ?? '').toLowerCase().compareTo((teacherB?.name ?? '').toLowerCase());
+                  }
+                  return res;
+                }
               });
+              // -------------------------------------------------------
 
               return ListView.builder(
                 padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
@@ -633,6 +651,8 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
                 itemBuilder: (context, index) {
                   final teacherId = sortedTeacherIds[index];
                   final assignments = groupedAssignments[teacherId]!;
+
+                  // Optional: Sort assignments within the teacher card by Classroom Name
                   assignments.sort((a, b) {
                     final classA = controller.classrooms[a.classroomId]?.name ?? '';
                     final classB = controller.classrooms[b.classroomId]?.name ?? '';

@@ -35,74 +35,79 @@ class _PostCardState extends State<PostCard> {
     return MouseRegion(
       onEnter: (_) => setState(() => isHovered = true),
       onExit: (_) => setState(() => isHovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        //margin: const EdgeInsets.only(bottom: 16), // More vertical separation between cards
-        padding: const EdgeInsets.all(24), // Increased padding for a spacious look
-        decoration: BoxDecoration(
-          color: theme.cardColor,
-          borderRadius: BorderRadius.circular(24), // Softer, larger radius
-          boxShadow: [
-            BoxShadow(
-              color: theme.shadowColor.withOpacity(isHovered ? (isDark ? 0.2 : 0.08) : (isDark ? 0.05 : 0.04)),
-              blurRadius: isHovered ? 24 : 12,
-              offset: const Offset(0, 6),
+      child: InkWell(
+        hoverColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        onTap: () => context.push('${AppUrl.forum}/details?id=${widget.post.id}'),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          //margin: const EdgeInsets.only(bottom: 16), // More vertical separation between cards
+          padding: const EdgeInsets.all(24), // Increased padding for a spacious look
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: BorderRadius.circular(24), // Softer, larger radius
+            boxShadow: [
+              BoxShadow(
+                color: theme.shadowColor.withOpacity(isHovered ? (isDark ? 0.2 : 0.08) : (isDark ? 0.05 : 0.04)),
+                blurRadius: isHovered ? 24 : 12,
+                offset: const Offset(0, 6),
+              ),
+            ],
+            border: Border.all(
+              color: isHovered ? theme.colorScheme.primary.withOpacity(0.3) : theme.dividerColor.withOpacity(0.05),
+              width: 1.5,
             ),
-          ],
-          border: Border.all(
-            color: isHovered ? theme.colorScheme.primary.withOpacity(0.3) : theme.dividerColor.withOpacity(0.05),
-            width: 1.5,
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1. Header (Author, Time, Badges)
-            _buildHeader(theme),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 1. Header (Author, Time, Badges)
+              _buildHeader(theme),
 
-            const SizedBox(height: 16), // Relaxed spacing
-            // 2. Title (Hero)
-            InkWell(
-              onTap: () => context.push('${AppUrl.forum}/details?id=${widget.post.id}'),
-              splashColor: Colors.transparent,
-              hoverColor: Colors.transparent,
-              child: Text(
-                widget.post.title,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 16,
-                  color: theme.colorScheme.onSurface,
-                  height: 1.3,
-                  letterSpacing: -0.5,
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            // 3. Content Body
-            _buildContentBody(theme),
-
-            // 4. Tags (More spacious pills)
-            if ((widget.post.tags).where((e) => e != '' && e != ' ').isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 18),
-                child: Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: widget.post.tags.map((tag) => _buildDynamicTag(tag, theme)).toList(),
+              const SizedBox(height: 16), // Relaxed spacing
+              // 2. Title (Hero)
+              InkWell(
+                onTap: () => context.push('${AppUrl.forum}/details?id=${widget.post.id}'),
+                splashColor: Colors.transparent,
+                hoverColor: Colors.transparent,
+                child: Text(
+                  widget.post.title,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 16,
+                    color: theme.colorScheme.onSurface,
+                    height: 1.3,
+                    letterSpacing: -0.5,
+                  ),
                 ),
               ),
 
-            const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
-            Divider(height: 1, color: theme.dividerColor.withOpacity(0.05)),
+              // 3. Content Body
+              _buildContentBody(theme),
 
-            const SizedBox(height: 16),
+              // 4. Tags (More spacious pills)
+              if ((widget.post.tags).where((e) => e != '' && e != ' ').isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 18),
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: widget.post.tags.map((tag) => _buildDynamicTag(tag, theme)).toList(),
+                  ),
+                ),
 
-            // 5. Footer Stats (Beautiful Icons)
-            _buildFooter(theme),
-          ],
+              const SizedBox(height: 16),
+
+              Divider(height: 1, color: theme.dividerColor.withOpacity(0.05)),
+
+              const SizedBox(height: 16),
+
+              // 5. Footer Stats (Beautiful Icons)
+              _buildFooter(theme),
+            ],
+          ),
         ),
       ),
     );

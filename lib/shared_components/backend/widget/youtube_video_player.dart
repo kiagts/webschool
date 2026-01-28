@@ -43,6 +43,7 @@ class _YoutubeVideoPlayerWidgetState extends State<YoutubeVideoPlayerWidget> {
         enableCaption: false,
         showFullscreenButton: false, // We use our own button
         loop: false,
+        origin: 'https://www.youtube-nocookie.com',
       ),
     );
 

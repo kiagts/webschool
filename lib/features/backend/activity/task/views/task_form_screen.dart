@@ -14,6 +14,7 @@ import 'package:skulhub/models/curriculum/learning_unit.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_text_area.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -132,6 +133,104 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
         ],
       ),
       alignment: Alignment.center,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // AI UI COMPONENT
+  // ---------------------------------------------------------------------------
+  Widget _buildAiGenerationSection() {
+    return Container(
+      padding: const EdgeInsets.all(kSpacing),
+      margin: const EdgeInsets.only(bottom: kSpacing * 2),
+      decoration: BoxDecoration(
+        color: Theme.of(context).primaryColor.withOpacity(0.05),
+        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.2)),
+        borderRadius: BorderRadius.circular(kBorderRadius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Remix.magic_line, color: Theme.of(context).primaryColor),
+              const SizedBox(width: 8),
+              Text(
+                AppHelper.translate('generate_with_ai').toTitleCase(),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: Theme.of(context).primaryColor,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: kSpacing),
+          Text(
+            AppHelper.translate('enter_topic_prompt').toSentenceCase(),
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: controller.aiPromptController,
+            decoration: AppDecoration.customInputDecoration(
+              context,
+              hintText: 'e.g., Physics Lab Report: Projectile Motion',
+            ),
+            style: AppDecoration.inputTextStyle(context),
+            maxLines: 2,
+          ),
+          const SizedBox(height: kSpacing),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(kBorderRadius),
+                  border: Border.all(color: Theme.of(context).dividerColor),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Obx(
+                  () => DropdownButton<String>(
+                    value: controller.selectedAiLanguage.value,
+                    underline: const SizedBox(),
+                    items: ['English', 'Indonesian'].map((lang) {
+                      return DropdownMenuItem(
+                        value: lang,
+                        child: Text(
+                          lang,
+                          style: AppDecoration.inputTextStyle(context),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) controller.setAiLanguage(val);
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: kSpacing),
+              DynamicButton(
+                onTap: () => controller.generateAiContent(),
+                builder: (isHovered) => Row(
+                  children: [
+                    Icon(Remix.sparkling_line, color: Colors.white, size: 18),
+                    const SizedBox(width: 8),
+                    Text(
+                      AppHelper.translate('generate').toTitleCase(),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+                backgroundColor: Theme.of(context).primaryColor,
+                hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                borderRadius: BorderRadius.circular(kBorderRadius),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -447,91 +546,103 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Obx(
-      () => Scaffold(
-        appBar: AppBar(
-          title: Text(
-            AppHelper.translate(widget.activity == null ? 'add_task' : 'edit_task').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-        ),
-        body: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            vertical: kSpacing,
-            horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-          ),
-          child: Container(
-            padding: EdgeInsets.symmetric(vertical: kSpacing),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(kBorderRadius),
+      () => Stack(
+        children: [
+          Scaffold(
+            appBar: AppBar(
+              title: Text(
+                AppHelper.translate(widget.activity == null ? 'add_task' : 'edit_task').toTitleCase(),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+              ),
             ),
-            child: Padding(
-              padding: EdgeInsets.all(kSpacing),
-              child: FormBuilder(
-                key: controller.formKey,
-                child: StaggeredGrid.count(
-                  crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
-                  crossAxisSpacing: kSpacing,
-                  mainAxisSpacing: kSpacing * 2,
-                  children: [
-                    StaggeredGridTile.fit(
-                      crossAxisCellCount: 2,
-                      child: FormBuilderTextField(
-                        name: 'title',
-                        controller: controller.titleController,
-                        decoration: AppDecoration.customInputDecoration(
-                          context,
-                          labelText: '${AppHelper.translate('title').toTitleCase()}*',
-                          hintText: AppHelper.translate('title').toTitleCase(),
+            body: SingleChildScrollView(
+              padding: EdgeInsets.symmetric(
+                vertical: kSpacing,
+                horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+              ),
+              child: Container(
+                padding: EdgeInsets.symmetric(vertical: kSpacing),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(kBorderRadius),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.all(kSpacing),
+                  child: FormBuilder(
+                    key: controller.formKey,
+                    child: StaggeredGrid.count(
+                      crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
+                      crossAxisSpacing: kSpacing,
+                      mainAxisSpacing: kSpacing * 2,
+                      children: [
+                        // --- AI Section ---
+                        StaggeredGridTile.fit(
+                          crossAxisCellCount: 2,
+                          child: _buildAiGenerationSection(),
                         ),
-                        style: AppDecoration.inputTextStyle(context),
-                        validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                      ),
-                    ),
-                    StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildModuleField()),
-                    StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildLearningUnitField()),
 
-                    StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildPriorityField()),
-                    StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildPassingGradeField()),
-                    StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildAttachmentField()),
-                    StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildContentField()),
-                    StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildClassSubFormField()),
-                    StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildRubricField()),
-                    StaggeredGridTile.fit(
-                      crossAxisCellCount: 2,
-                      child: Align(
-                        alignment: Alignment.topRight,
-                        child: DynamicButton(
-                          isLoading: controller.isLoading.value,
-                          onTap: () => controller.saveData(context),
-                          builder: (isHovered) => Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Remix.save_line, color: Colors.white),
-                              SizedBox(width: 5),
-                              Text(
-                                AppHelper.translate('save').toTitleCase(),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
+                        // ------------------
+                        StaggeredGridTile.fit(
+                          crossAxisCellCount: 2,
+                          child: FormBuilderTextField(
+                            name: 'title',
+                            controller: controller.titleController,
+                            decoration: AppDecoration.customInputDecoration(
+                              context,
+                              labelText: '${AppHelper.translate('title').toTitleCase()}*',
+                              hintText: AppHelper.translate('title').toTitleCase(),
+                            ),
+                            style: AppDecoration.inputTextStyle(context),
+                            validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
                           ),
-                          backgroundColor: Theme.of(context).primaryColor,
-                          hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                          padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                          borderRadius: BorderRadius.circular(5),
                         ),
-                      ),
+                        StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildModuleField()),
+                        StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildLearningUnitField()),
+
+                        StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildPriorityField()),
+                        StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildPassingGradeField()),
+                        StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildAttachmentField()),
+                        StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildContentField()),
+                        StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildClassSubFormField()),
+                        StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildRubricField()),
+                        StaggeredGridTile.fit(
+                          crossAxisCellCount: 2,
+                          child: Align(
+                            alignment: Alignment.topRight,
+                            child: DynamicButton(
+                              isLoading: controller.isLoading.value,
+                              onTap: () => controller.saveData(context),
+                              builder: (isHovered) => Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Remix.save_line, color: Colors.white),
+                                  SizedBox(width: 5),
+                                  Text(
+                                    AppHelper.translate('save').toTitleCase(),
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              backgroundColor: Theme.of(context).primaryColor,
+                              hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                              padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
+          if (controller.isGeneratingAi.value) LoadingAnimationWidget(),
+        ],
       ),
     );
   }

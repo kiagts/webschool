@@ -2,7 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
+import 'package:openai_dart/openai_dart.dart';
 import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/curriculum/module.dart';
@@ -49,6 +52,12 @@ class TaskFormController extends GetxController {
   final subjects = RxList<SubjectModel>();
   final studyProgram = Rxn<StudyProgram>();
 
+  // --- AI Generation State ---
+  final aiPromptController = TextEditingController();
+  final RxBool isGeneratingAi = false.obs;
+  final RxString selectedAiLanguage = 'English'.obs;
+  OpenAIClient? openAIClient;
+
   TaskFormController({
     required this.studyProgramId,
     this.activity,
@@ -60,6 +69,7 @@ class TaskFormController extends GetxController {
     super.onInit();
     // Debug: Log controller initialization
     // Debounce selectedLearningUnit changes to prevent multiple loadClasses calls
+    _initializeOpenAI();
     loadInitialData();
   }
 
@@ -443,6 +453,151 @@ class TaskFormController extends GetxController {
       AppSnackbar.error(context, 'Error: $e');
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  Future<void> _initializeOpenAI() async {
+    try {
+      final settingsController = Get.find<InstitutionSettingController>();
+      final apiKey = settingsController.schoolSetting.value?.gptApiKey ?? '';
+
+      if (apiKey.isNotEmpty) {
+        openAIClient = OpenAIClient(apiKey: apiKey);
+      }
+    } catch (e) {
+      debugPrint('Error initializing OpenAI: $e');
+    }
+  }
+
+  void setAiLanguage(String language) {
+    selectedAiLanguage.value = language;
+  }
+
+  Future<void> generateAiContent() async {
+    if (openAIClient == null) {
+      AppSnackbar.error(context, AppHelper.translate('openai_api_key_not_configured'));
+      return;
+    }
+
+    if (aiPromptController.text.trim().isEmpty) {
+      AppSnackbar.error(context, AppHelper.translate('please_enter_prompt'));
+      return;
+    }
+
+    isGeneratingAi.value = true;
+    try {
+      final language = selectedAiLanguage.value;
+      final topic = aiPromptController.text.trim();
+
+      String linguisticInstruction = "";
+      if (language == 'Indonesian') {
+        linguisticInstruction = '''
+        IMPORTANT LINGUISTIC STYLE FOR INDONESIAN:
+        - Do NOT use imperative/command sentences (Kalimat Perintah).
+        - You MUST use Active/Descriptive sentences (Kalimat Aktif) starting with the prefix "Me-".
+        ''';
+      }
+
+      final prompt =
+          '''
+      Generate a detailed task assignment in $language for the topic: "$topic".
+      
+      Required fields:
+      1. Title: The title of the task.
+      2. Instructions: A detailed description of what the student needs to do (this will be the main content).
+      3. Rubric Items: A list of assessment criteria. 
+         - For each item provide: 'criterion' (the name/description) and 'points' (integer max score).
+      ''';
+
+      final completion = await openAIClient!.createChatCompletion(
+        request: CreateChatCompletionRequest(
+          model: ChatCompletionModel.modelId(gptModel), // Ensure gptModel is defined in your constants
+          messages: [
+            ChatCompletionMessage.system(
+              content: 'You are an expert academic educator. $linguisticInstruction',
+            ),
+            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
+          ],
+          responseFormat: ResponseFormat.jsonSchema(
+            jsonSchema: JsonSchemaObject(
+              name: 'TaskAssignment',
+              strict: true,
+              schema: {
+                'type': 'object',
+                'properties': {
+                  'title': {'type': 'string'},
+                  'instructions': {'type': 'string'},
+                  'rubricItems': {
+                    'type': 'array',
+                    'items': {
+                      'type': 'object',
+                      'properties': {
+                        'criterion': {'type': 'string'},
+                        'points': {'type': 'integer'},
+                      },
+                      'required': ['criterion', 'points'],
+                      'additionalProperties': false,
+                    },
+                  },
+                },
+                'required': ['title', 'instructions', 'rubricItems'],
+                'additionalProperties': false,
+              },
+            ),
+          ),
+        ),
+      );
+
+      final responseContent = completion.choices.first.message.content;
+      if (responseContent != null) {
+        final data = AppHelper.jsonDecodeHelper(responseContent);
+        _populateFormFromAi(data);
+        AppSnackbar.success(context, AppHelper.translate('content_generated_successfully').toSentenceCase());
+      }
+    } catch (e) {
+      debugPrint('Error generating content: $e');
+      AppSnackbar.error(context, '${AppHelper.translate('error_generating_content')}: $e');
+    } finally {
+      isGeneratingAi.value = false;
+    }
+  }
+
+  void _populateFormFromAi(Map<String, dynamic> data) {
+    // 1. Set Title
+    if (titleController.text.isEmpty) {
+      titleController.text = (data['title'] ?? aiPromptController.text.trim()).toString().toTitleCase();
+    }
+
+    // 2. Set Task Content (Instructions)
+    // We create a text block for the instructions
+    final instructions = data['instructions'] ?? '';
+    if (instructions.isNotEmpty) {
+      // Assuming taskContent stores maps with 'type' and 'data'/'content'
+      // Adjust keys based on your specific Task renderer implementation
+      taskContent.add({
+        'type': 'text',
+        'content': instructions,
+      });
+      taskContent.refresh();
+    }
+
+    // 3. Set Rubric Items
+    final List<dynamic> newRubrics = data['rubricItems'] ?? [];
+
+    if (newRubrics.isNotEmpty) {
+      // Clear existing rubrics
+      rubricItems.clear();
+
+      // Add new rubrics
+      for (var item in newRubrics) {
+        rubricItems.add({
+          'criterion': TextEditingController(text: item['criterion'] ?? ''),
+          'points': TextEditingController(text: (item['points'] ?? 10).toString()),
+        });
+      }
+
+      rubricItems.refresh();
+      updateFormState(); // Ensure form builder state is updated
     }
   }
 }

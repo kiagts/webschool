@@ -138,6 +138,7 @@ class _FullscreenPlayerPageState extends State<_FullscreenPlayerPage> {
         showControls: false,
         strictRelatedVideos: true,
         showFullscreenButton: false,
+        origin: 'https://www.youtube-nocookie.com',
       ),
     );
 

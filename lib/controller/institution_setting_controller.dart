@@ -82,6 +82,7 @@ class InstitutionSettingController extends GetxController {
     final prefs = await SharedPreferences.getInstance();
     final jsonMap = setting.toFirestore();
     jsonMap.remove('gpt_api_key');
+    jsonMap.remove('pexel_api_key');
     jsonMap.remove('agency_id');
     await prefs.setString(_schoolCacheKey, jsonEncode(jsonMap));
   }

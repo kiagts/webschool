@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
+import 'package:openai_dart/openai_dart.dart';
+import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/curriculum/module.dart';
@@ -19,18 +21,31 @@ class LessonPlanFormController extends GetxController {
   final Activity? activity;
   final BuildContext context;
   final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
-  final formKey = GlobalKey<FormBuilderState>();
 
+  // Changed to standard FormState
+  final formKey = GlobalKey<FormState>();
+
+  // --- AI Generation State ---
+  final aiPromptController = TextEditingController();
+  final RxBool isGeneratingAi = false.obs;
+  final RxString selectedAiLanguage = 'English'.obs;
+  OpenAIClient? openAIClient;
+
+  // --- Form Controllers ---
   final titleController = TextEditingController();
   final overviewController = TextEditingController();
   final objectivesController = TextEditingController();
   final materialsController = TextEditingController();
   final assessmentController = TextEditingController();
   final homeworkController = TextEditingController();
+
+  // Procedures
   final procedureSteps = RxList<ProcedureStep>();
   final procedureTitleControllers = RxList<TextEditingController>();
   final procedureDescriptionControllers = RxList<TextEditingController>();
   final procedureDurationControllers = RxList<TextEditingController>();
+
+  // --- Data State ---
   final selectedModule = Rxn<Module>();
   final selectedLearningUnit = Rxn<LearningUnit>();
   final selectedClassIds = RxList<String>();
@@ -38,6 +53,7 @@ class LessonPlanFormController extends GetxController {
   final classes = RxList<ClassroomModel>();
   final modules = RxList<Module>();
   final learningUnits = RxList<LearningUnit>();
+
   final isLoading = RxBool(false);
   final classLoading = RxBool(false);
   final firstLoading = RxBool(true);
@@ -52,12 +68,189 @@ class LessonPlanFormController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    // Initialize with at least one procedure step
+    _initializeOpenAI();
+
     if (activity == null) {
       addProcedureStep();
     }
     loadInitialData();
   }
+
+  // ---------------------------------------------------------------------------
+  // AI GENERATION LOGIC
+  // ---------------------------------------------------------------------------
+
+  Future<void> _initializeOpenAI() async {
+    try {
+      final settingsController = Get.find<InstitutionSettingController>();
+      final apiKey = settingsController.schoolSetting.value?.gptApiKey ?? '';
+
+      if (apiKey.isNotEmpty) {
+        openAIClient = OpenAIClient(apiKey: apiKey);
+      }
+    } catch (e) {
+      debugPrint('Error initializing OpenAI: $e');
+    }
+  }
+
+  void setAiLanguage(String language) {
+    selectedAiLanguage.value = language;
+  }
+
+  Future<void> generateAiContent() async {
+    if (openAIClient == null) {
+      AppSnackbar.error(context, AppHelper.translate('openai_api_key_not_configured'));
+      return;
+    }
+
+    if (aiPromptController.text.trim().isEmpty) {
+      AppSnackbar.error(context, AppHelper.translate('please_enter_prompt'));
+      return;
+    }
+
+    isGeneratingAi.value = true;
+    try {
+      final language = selectedAiLanguage.value;
+      final topic = aiPromptController.text.trim();
+
+      String linguisticInstruction = "";
+      if (language == 'Indonesian') {
+        linguisticInstruction = '''
+        IMPORTANT LINGUISTIC STYLE FOR INDONESIAN:
+        - Do NOT use imperative/command sentences (Kalimat Perintah).
+        - You MUST use Active/Descriptive sentences (Kalimat Aktif) starting with the prefix "Me-".
+        - Example: Use "Menjelaskan konsep" instead of "Jelaskan konsep".
+        - Example: Use "Memberikan kuis" instead of "Beri kuis".
+        ''';
+      }
+
+      final prompt =
+          '''
+      Generate a detailed lesson plan in $language for the topic: "$topic".
+      
+      Required fields:
+      1. Overview: Summary.
+      2. Objectives: List of objectives.
+      3. Materials: List of materials.
+      4. Assessment: Evaluation methods.
+      5. Procedure: A step-by-step guide. 
+         - For each step provide: 'title', 'description', and 'duration'.
+         - IMPORTANT: Do NOT mention the duration inside the 'description' text. The duration has its own field.
+      
+      Ensure the tone is professional.
+      ''';
+
+      final completion = await openAIClient!.createChatCompletion(
+        request: CreateChatCompletionRequest(
+          model: ChatCompletionModel.modelId(gptModel),
+          messages: [
+            ChatCompletionMessage.system(
+              content: 'You are an expert curriculum developer. $linguisticInstruction',
+            ),
+            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
+          ],
+          responseFormat: ResponseFormat.jsonSchema(
+            jsonSchema: JsonSchemaObject(
+              name: 'LessonPlan',
+              strict: true,
+              schema: {
+                'type': 'object',
+                'properties': {
+                  'overview': {'type': 'string'},
+                  'objectives': {'type': 'string'},
+                  'materials': {'type': 'string'},
+                  'assessment': {'type': 'string'},
+                  'procedures': {
+                    'type': 'array',
+                    'items': {
+                      'type': 'object',
+                      'properties': {
+                        'title': {'type': 'string'},
+                        'description': {'type': 'string'},
+                        'duration': {'type': 'string'},
+                      },
+                      'required': ['title', 'description', 'duration'],
+                      'additionalProperties': false,
+                    },
+                  },
+                },
+                'required': ['overview', 'objectives', 'materials', 'assessment', 'procedures'],
+                'additionalProperties': false,
+              },
+            ),
+          ),
+        ),
+      );
+
+      final responseContent = completion.choices.first.message.content;
+      if (responseContent != null) {
+        final data = AppHelper.jsonDecodeHelper(responseContent);
+        _populateFormFromAi(data);
+        AppSnackbar.success(context, AppHelper.translate('lesson_plan_generated_successfully'));
+      }
+    } catch (e) {
+      debugPrint('Error generating lesson plan: $e');
+      AppSnackbar.error(context, '${AppHelper.translate('error_generating_content')}: $e');
+    } finally {
+      isGeneratingAi.value = false;
+    }
+  }
+
+  void _populateFormFromAi(Map<String, dynamic> data) {
+    if (titleController.text.isEmpty) {
+      titleController.text = aiPromptController.text.trim().toTitleCase();
+    }
+
+    // Directly update text controllers
+    overviewController.text = data['overview'] ?? '';
+    objectivesController.text = data['objectives'] ?? '';
+    materialsController.text = data['materials'] ?? '';
+    assessmentController.text = data['assessment'] ?? '';
+
+    // Handle Procedures
+    final List<dynamic> newProcedures = data['procedures'] ?? [];
+
+    if (newProcedures.isNotEmpty) {
+      // Clear existing
+      procedureSteps.clear();
+      for (var c in procedureTitleControllers) {
+        c.dispose();
+      }
+      for (var c in procedureDescriptionControllers) {
+        c.dispose();
+      }
+      for (var c in procedureDurationControllers) {
+        c.dispose();
+      }
+      procedureTitleControllers.clear();
+      procedureDescriptionControllers.clear();
+      procedureDurationControllers.clear();
+
+      // Add new
+      for (var item in newProcedures) {
+        final step = ProcedureStep(
+          title: item['title'] ?? '',
+          description: item['description'] ?? '',
+          duration: item['duration'] ?? '',
+        );
+        procedureSteps.add(step);
+
+        procedureTitleControllers.add(TextEditingController(text: step.title));
+        procedureDescriptionControllers.add(TextEditingController(text: step.description));
+        procedureDurationControllers.add(TextEditingController(text: step.duration));
+      }
+
+      // Refresh Lists
+      procedureSteps.refresh();
+      procedureTitleControllers.refresh();
+      procedureDescriptionControllers.refresh();
+      procedureDurationControllers.refresh();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // PROCEDURE MANAGEMENT
+  // ---------------------------------------------------------------------------
 
   void addProcedureStep() {
     procedureSteps.add(ProcedureStep(title: '', description: ''));
@@ -65,9 +258,6 @@ class LessonPlanFormController extends GetxController {
     procedureDescriptionControllers.add(TextEditingController());
     procedureDurationControllers.add(TextEditingController());
     procedureSteps.refresh();
-    procedureTitleControllers.refresh();
-    procedureDescriptionControllers.refresh();
-    procedureDurationControllers.refresh();
   }
 
   void removeProcedureStep(int index) {
@@ -80,9 +270,6 @@ class LessonPlanFormController extends GetxController {
       procedureDescriptionControllers.removeAt(index);
       procedureDurationControllers.removeAt(index);
       procedureSteps.refresh();
-      procedureTitleControllers.refresh();
-      procedureDescriptionControllers.refresh();
-      procedureDurationControllers.refresh();
     } else {
       AppSnackbar.warning(context, 'At least one procedure step is required.');
     }
@@ -96,6 +283,10 @@ class LessonPlanFormController extends GetxController {
     );
     procedureSteps.refresh();
   }
+
+  // ---------------------------------------------------------------------------
+  // DATA LOADING (Standard)
+  // ---------------------------------------------------------------------------
 
   Future<void> loadInitialData() async {
     firstLoading.value = true;
@@ -168,16 +359,10 @@ class LessonPlanFormController extends GetxController {
         final loadedClasses = await AcademyService.getClassroomByListId(classIds);
         classes.assignAll(loadedClasses);
 
-        // Auto-select all classes by default
         selectedClassIds.addAll(classIds);
-
-        // Initialize class schedules with default timestamps
         final now = Timestamp.now();
         for (var classId in classIds) {
-          classSchedules[classId] = {
-            'startTime': now,
-            'endTime': now,
-          };
+          classSchedules[classId] = {'startTime': now, 'endTime': now};
         }
         classSchedules.refresh();
       }
@@ -188,11 +373,7 @@ class LessonPlanFormController extends GetxController {
     }
   }
 
-  void setClassSchedule(
-    String classId, {
-    Timestamp? startTime,
-    Timestamp? endTime,
-  }) {
+  void setClassSchedule(String classId, {Timestamp? startTime, Timestamp? endTime}) {
     classSchedules[classId] = {
       'startTime': startTime ?? classSchedules[classId]?['startTime'] ?? Timestamp.now(),
       'endTime': endTime ?? classSchedules[classId]?['endTime'] ?? Timestamp.now(),
@@ -206,13 +387,7 @@ class LessonPlanFormController extends GetxController {
       try {
         if (activity!.classSchedules != null) {
           classSchedules.value = activity!.classSchedules!.map(
-            (key, value) => MapEntry(
-              key,
-              {
-                'startTime': value['startTime'],
-                'endTime': value['endTime'],
-              },
-            ),
+            (key, value) => MapEntry(key, {'startTime': value['startTime'], 'endTime': value['endTime']}),
           );
           selectedClassIds.addAll(activity!.assignedClassIds ?? []);
         }
@@ -222,7 +397,7 @@ class LessonPlanFormController extends GetxController {
         materialsController.text = activity!.lessonPlanMaterials ?? '';
         assessmentController.text = activity!.lessonPlanAssessment ?? '';
         homeworkController.text = activity!.lessonPlanHomework ?? '';
-        // Load procedure steps
+
         if (activity!.lessonPlanProcedure != null && activity!.lessonPlanProcedure!.isNotEmpty) {
           procedureSteps.assignAll(activity!.lessonPlanProcedure!);
           procedureTitleControllers.assignAll(
@@ -243,8 +418,6 @@ class LessonPlanFormController extends GetxController {
           if (moduleDoc.exists) {
             selectedModule.value = Module.fromFirestore(moduleDoc);
             await loadLearningUnits(isUserTriggered: false);
-          } else {
-            AppSnackbar.warning(context, 'Module not found for this lesson plan. Please select a new module.');
           }
         }
         if (activity!.unitId != null) {
@@ -252,8 +425,6 @@ class LessonPlanFormController extends GetxController {
           if (unitDoc.exists) {
             selectedLearningUnit.value = LearningUnit.fromFirestore(unitDoc);
             await loadClasses();
-          } else {
-            AppSnackbar.warning(context, 'Learning unit not found for this lesson plan. Please select a new learning unit.');
           }
         }
       } catch (e) {
@@ -264,11 +435,18 @@ class LessonPlanFormController extends GetxController {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // SAVE LOGIC
+  // ---------------------------------------------------------------------------
+
   Future<void> saveData(BuildContext context) async {
-    if (!formKey.currentState!.saveAndValidate()) {
+    // 1. Validate Form using Standard FormState
+    if (!formKey.currentState!.validate()) {
       AppSnackbar.error(context, AppHelper.translate('form_validation_failed'));
       return;
     }
+
+    // 2. Custom Validations
     if (selectedModule.value == null || selectedLearningUnit.value == null) {
       AppSnackbar.error(context, AppHelper.translate('required_fields_missing'));
       return;
@@ -277,24 +455,13 @@ class LessonPlanFormController extends GetxController {
       AppSnackbar.error(context, 'At least one procedure step with a title and description is required.');
       return;
     }
-    if (overviewController.text.isEmpty) {
-      AppSnackbar.error(context, 'Overview is required.');
-      return;
-    }
+
     final invalidClassIds = classSchedules.keys.where((classId) => !classes.any((c) => c.id == classId)).toList();
     if (invalidClassIds.isNotEmpty) {
-      final invalidClassNames = await Future.wait(
-        invalidClassIds.map((id) async {
-          final doc = await dbRefs.classroomRef.doc(id).get();
-          return doc.exists ? ClassroomModel.fromFirestore(doc).name ?? 'Unknown Class' : 'Unknown Class ($id)';
-        }),
-      );
-      AppSnackbar.error(
-        context,
-        'The following classes are not available in the current module or learning unit: ${invalidClassNames.join(', ')}. Please remove them before saving.',
-      );
+      AppSnackbar.error(context, 'Some classes are invalid. Please remove them before saving.');
       return;
     }
+
     isLoading.value = true;
     try {
       final validClassIds = selectedClassIds
@@ -302,6 +469,7 @@ class LessonPlanFormController extends GetxController {
             (e) => (selectedModule.value?.assignedClassIds ?? []).contains(e) && (studyProgram.value?.assignedClassIds ?? []).contains(e) && (selectedLearningUnit.value?.assignedClassIds ?? []).contains(e),
           )
           .toList();
+
       final activityData = Activity(
         id: activity?.id ?? dbRefs.activityRef.doc().id,
         code: (activity?.code ?? '') == '' ? AppHelper.generateRandomUppercaseString(4) : activity?.code,
@@ -326,6 +494,7 @@ class LessonPlanFormController extends GetxController {
         lessonPlanAssessment: assessmentController.text.isNotEmpty ? assessmentController.text : null,
         lessonPlanHomework: homeworkController.text.isNotEmpty ? homeworkController.text : null,
       );
+
       await dbRefs.activityRef.doc(activityData.id).set(activityData.toFirebase(), SetOptions(merge: true));
       AppSnackbar.success(context, AppHelper.translate('lesson_plan_saved').toSentenceCase());
       Navigator.pop(context, activityData);
@@ -338,6 +507,7 @@ class LessonPlanFormController extends GetxController {
 
   @override
   void onClose() {
+    aiPromptController.dispose();
     titleController.dispose();
     overviewController.dispose();
     objectivesController.dispose();

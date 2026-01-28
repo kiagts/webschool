@@ -3,7 +3,7 @@ description: "A Modern Education Platform SAAS"
 
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 1.0.2+9
+version: 1.0.3+11
 
 environment:
   sdk: ^3.8.1
@@ -123,6 +123,7 @@ dependencies:
   printing: ^5.14.2
   google_nav_bar: ^5.0.7
   translator: ^1.0.4+1
+  in_app_update: ^4.2.5
   
 dependency_overrides:
   intl: ^0.20.2  # Forces intl to 0.20.2, overriding all other constraints

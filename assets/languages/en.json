@@ -24,6 +24,7 @@
   "add_link": "Add link",
   "add_material": "Add material",
   "add_module": "Add module",
+  "update_module": "Update module",
   "add_new": "Add new",
   "add_new_slide": "Add new slide",
   "add_objective": "Add objective",
@@ -411,6 +412,7 @@
   "learning_center_form": "Learning center form",
   "learning_center_not_found": "Learning center not found",
   "learning_unit": "Learning unit",
+  "learning_activity": "Learning activity",
   "learning_your_academic_lesson": "Learning your academic lesson",
   "lesson_note": "Lesson note",
   "lesson_plan_content": "Lesson plan content",
@@ -1031,5 +1033,17 @@
     "a": "A",
     "s": "S",
     "i": "I"
-  }
+  },
+  "question_bank": "question_bank",
+  "add_more": "Add more",
+  "add_learning_unit": "Add Learning Unit",
+  "edit_learning_unit": "Edit Learning Unit",
+  "generate_with_ai": "Generate with AI",
+  "enter_topic_prompt": "Enter a topic or description to generate content...",
+  "generate": "Generate",
+  "generating": "Generating",
+  "please_wait": "Please wait...",
+  "lesson_plan_generated_successfully": "Lesson plan generated successfully!",
+  "error_generating_content": "Error generating content"
+  
 }

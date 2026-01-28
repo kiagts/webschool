@@ -115,56 +115,56 @@ class _ModuleFormScreenState extends State<ModuleFormScreen> {
                               maxLines: 3,
                               validator: FormBuilderValidators.compose([
                                 FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                                FormBuilderValidators.minWordsCount(20, errorText: AppHelper.translate('minimum_20_words')),
+                                FormBuilderValidators.minWordsCount(5, errorText: AppHelper.translate('minimum_5_words')),
                                 FormBuilderValidators.maxWordsCount(100, errorText: AppHelper.translate('maximum_100_words')),
                               ]),
                             ),
                           ),
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 2,
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: FormBuilderTextField(
-                                    name: 'lesson_plan_url',
-                                    controller: controller.lessonPlanUrlController,
-                                    decoration: AppDecoration.customInputDecoration(
-                                      context,
-                                      labelText: AppHelper.translate('lesson_plan_url').toTitleCase(),
-                                      hintText: AppHelper.translate('enter_lesson_plan_url').toTitleCase(),
-                                      prefixIcon: Icon(Remix.file_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-                                    ),
-                                    style: AppDecoration.inputTextStyle(context),
-                                  ),
-                                ),
-                                SizedBox(width: 8),
-                                IconButton(
-                                  icon: const Icon(Remix.upload_cloud_2_line),
-                                  onPressed: () async {
-                                    final file = await StorageService.pickFile(allowedType: ['pdf', 'doc', 'docx']);
-                                    if (file != null) {
-                                      controller.lessonPlanFile.value = file;
-                                      controller.lessonPlanUrlController.text = file.name;
-                                    }
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 2,
-                            child: FormBuilderTextField(
-                              name: 'lesson_plan_content',
-                              controller: controller.lessonPlanContentController,
-                              decoration: AppDecoration.customInputDecoration(
-                                context,
-                                labelText: AppHelper.translate('lesson_plan_content').toTitleCase(),
-                                hintText: AppHelper.translate('enter_lesson_plan_content').toTitleCase(),
-                              ),
-                              style: AppDecoration.inputTextStyle(context),
-                              maxLines: 5,
-                            ),
-                          ),
+                          // StaggeredGridTile.fit(
+                          //   crossAxisCellCount: 2,
+                          //   child: Row(
+                          //     children: [
+                          //       Expanded(
+                          //         child: FormBuilderTextField(
+                          //           name: 'lesson_plan_url',
+                          //           controller: controller.lessonPlanUrlController,
+                          //           decoration: AppDecoration.customInputDecoration(
+                          //             context,
+                          //             labelText: AppHelper.translate('lesson_plan_url').toTitleCase(),
+                          //             hintText: AppHelper.translate('enter_lesson_plan_url').toTitleCase(),
+                          //             prefixIcon: Icon(Remix.file_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                          //           ),
+                          //           style: AppDecoration.inputTextStyle(context),
+                          //         ),
+                          //       ),
+                          //       SizedBox(width: 8),
+                          //       IconButton(
+                          //         icon: const Icon(Remix.upload_cloud_2_line),
+                          //         onPressed: () async {
+                          //           final file = await StorageService.pickFile(allowedType: ['pdf', 'doc', 'docx']);
+                          //           if (file != null) {
+                          //             controller.lessonPlanFile.value = file;
+                          //             controller.lessonPlanUrlController.text = file.name;
+                          //           }
+                          //         },
+                          //       ),
+                          //     ],
+                          //   ),
+                          // ),
+                          // StaggeredGridTile.fit(
+                          //   crossAxisCellCount: 2,
+                          //   child: FormBuilderTextField(
+                          //     name: 'lesson_plan_content',
+                          //     controller: controller.lessonPlanContentController,
+                          //     decoration: AppDecoration.customInputDecoration(
+                          //       context,
+                          //       labelText: AppHelper.translate('lesson_plan_content').toTitleCase(),
+                          //       hintText: AppHelper.translate('enter_lesson_plan_content').toTitleCase(),
+                          //     ),
+                          //     style: AppDecoration.inputTextStyle(context),
+                          //     maxLines: 5,
+                          //   ),
+                          // ),
                           StaggeredGridTile.fit(
                             crossAxisCellCount: 1,
                             child: FormBuilderTextField(

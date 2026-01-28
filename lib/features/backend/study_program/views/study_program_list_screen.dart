@@ -437,6 +437,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
             hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
           ),
         ),
+      SafeArea(top: false, child: SizedBox()),
     ],
   );
 }

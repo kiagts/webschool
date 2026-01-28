@@ -351,6 +351,7 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
         borderRadius: BorderRadius.circular(kBorderRadius),
       ),
       padding: const EdgeInsets.all(15),
+      margin: const EdgeInsets.all(20),
       child: EasySeparatedColumn(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

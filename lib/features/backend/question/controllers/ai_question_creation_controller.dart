@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:openai_dart/openai_dart.dart';
 import 'package:markdown_quill/markdown_quill.dart';
 import 'package:markdown/markdown.dart' as md;
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/question/question_group_model.dart';
@@ -229,7 +230,7 @@ Return a JSON object with a "count" field (an integer equal to ${numQuestions.va
 
       final completion = await openAIClient!.createChatCompletion(
         request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-5-mini'),
+          model: ChatCompletionModel.modelId(gptModel),
           messages: [
             ChatCompletionMessage.system(
               content:
@@ -237,7 +238,6 @@ Return a JSON object with a "count" field (an integer equal to ${numQuestions.va
             ),
             ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(singlePrompt)),
           ],
-          temperature: 1,
           responseFormat: ResponseFormat.jsonSchema(
             jsonSchema: JsonSchemaObject(
               name: 'QuestionList',

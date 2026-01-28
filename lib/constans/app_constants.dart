@@ -4,6 +4,9 @@ const kBorderRadius = 15.0;
 const kSpacing = 12.0;
 const desktopContentPadding = 200.0;
 
+const gptModel = "gpt-5.2-chat-latest";
+const gptModelAlt = "gpt-5-mini";
+
 const maxReadingMaterialSize = 5 * 1024 * 1024;
 
 const kFontColorPallets = [

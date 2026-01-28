@@ -88,10 +88,10 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
           // Links look like normal text
           a: TextStyle(
             color: textColor,
-            decoration: TextDecoration.none,
-            fontWeight: FontWeight.normal,
+            //decoration: TextDecoration.none,
           ),
           h1: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: textColor),
+          h2: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: textColor),
           blockquote: TextStyle(
             color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
             fontStyle: FontStyle.italic,
@@ -102,6 +102,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
             color: isDark ? Colors.white : Colors.black,
           ),
         ),
+
         onTapLink: (text, href, title) {
           if (href != null && href.startsWith('translate:')) {
             final wordToTranslate = href.substring(10);

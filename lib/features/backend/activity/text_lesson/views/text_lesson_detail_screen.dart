@@ -22,7 +22,7 @@ class _TextLessonDetailScreenState extends State<TextLessonDetailScreen> with Wi
   final ValueNotifier<double> _readingProgress = ValueNotifier<double>(0.0);
 
   // --- Reading Logic State ---
-  double _fontSize = 16.0;
+  double _fontSize = 14.0;
   Timer? _timer;
   int _secondsElapsed = 0;
   int _requiredSeconds = 10; // Default minimum

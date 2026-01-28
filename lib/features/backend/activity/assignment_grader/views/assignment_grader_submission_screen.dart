@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:file_picker/file_picker.dart';
@@ -18,7 +17,7 @@ import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
-import 'package:skulhub/models/activity/assignment_grader_submission_model.dart'; // Ensure this is imported
+import 'package:skulhub/models/activity/assignment_grader_submission_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -46,19 +45,17 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
   final Rxn user = Get.find<UserController>().userData;
   late final AssignmentGraderSubmissionController controller;
 
-  final ScrollController _scrollController = ScrollController();
+  // Local state for AppBar styling only, derived from controller.scrollController
   final ValueNotifier<bool> _isScrolled = ValueNotifier<bool>(false);
-
-  String displayedFeedback = ''; // For typewriter animation
+  String displayedFeedback = '';
   final GlobalKey<FormBuilderState> _formKey = GlobalKey<FormBuilderState>();
 
-  // --- Theme Colors (Matching Management Screen) ---
   static const Color _gradientStart = Color(0xFF6A82FB);
   static const Color _gradientEnd = Color(0xFFFC5C7D);
   static const Color _accentGreen = Color(0xFF00C853);
   static const Color _accentOrange = Color(0xFFFFAB00);
   static const Color _accentBlue = Color(0xFF6A82FB);
-  static const Color _accentRed = Color(0xFFFF3D00); // Added for low grades
+  static const Color _accentRed = Color(0xFFFF3D00);
 
   @override
   void initState() {
@@ -68,7 +65,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
       tag: widget.activity.id,
     );
 
-    // Typewriter effect listener
+    // Stream listener for typewriter effect
     controller.feedbackStream.listen((feedback) {
       if (controller.isStreaming.value) {
         _updateDisplayedFeedback(feedback);
@@ -79,47 +76,29 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
       }
     });
 
-    _scrollController.addListener(_onScroll);
+    // Attach scroll listener to the CONTROLLER'S scroll controller
+    controller.scrollController.addListener(_onScroll);
   }
 
   void _onScroll() {
-    final isScrolled = _scrollController.offset > 50;
-    if (_isScrolled.value != isScrolled) {
-      _isScrolled.value = isScrolled;
+    // Check offset safely
+    if (controller.scrollController.hasClients) {
+      final isScrolled = controller.scrollController.offset > 50;
+      if (_isScrolled.value != isScrolled) {
+        _isScrolled.value = isScrolled;
+      }
     }
   }
 
   void _updateDisplayedFeedback(String feedback) async {
-    for (int i = displayedFeedback.length; i <= feedback.length; i++) {
-      if (!mounted) return;
-      setState(() {
-        displayedFeedback = feedback.substring(0, i);
-      });
-      await Future.delayed(const Duration(milliseconds: 10));
-    }
+    if (!mounted) return;
+    setState(() {
+      displayedFeedback = feedback;
+    });
   }
-
-  // --- LOCAL HELPERS ---
-
-  Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(type: FileType.any, allowMultiple: false);
-    if (result != null && result.files.isNotEmpty) {
-      controller.setUploadedFile(result.files.first);
-    }
-  }
-
-  String _formatBytes(int bytes, [int decimals = 2]) {
-    if (bytes <= 0) return "0 B";
-    const suffixes = ["B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"];
-    var i = (log(bytes) / log(1024)).floor();
-    return '${(bytes / pow(1024, i)).toStringAsFixed(decimals)} ${suffixes[i]}';
-  }
-
-  // --- EXPORT PDF LOGIC ---
 
   void _copyFeedback() {
     final feedback = controller.feedbackStream.value.isNotEmpty ? controller.feedbackStream.value : controller.submission.value?.feedback ?? '';
-
     if (feedback.isNotEmpty) {
       Clipboard.setData(ClipboardData(text: feedback));
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Feedback copied to clipboard')));
@@ -217,7 +196,6 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
         }
       }
 
-      // Add Table if exists
       if (tableRows.isNotEmpty && headerRow != null) {
         contentWidgets.add(pw.SizedBox(height: 10));
         int maxColumns = headerRow.length;
@@ -280,9 +258,11 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
 
   @override
   void dispose() {
+    if (controller.scrollController.hasClients) {
+      controller.scrollController.removeListener(_onScroll);
+    }
+
     Get.delete<AssignmentGraderSubmissionController>(tag: widget.activity.id);
-    _scrollController.removeListener(_onScroll);
-    _scrollController.dispose();
     _isScrolled.dispose();
     super.dispose();
   }
@@ -309,9 +289,9 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
         final hasFeedback = controller.feedbackStream.value.isNotEmpty || (submission?.feedback?.isNotEmpty ?? false);
 
         return CustomScrollView(
-          controller: _scrollController,
+          controller: controller.scrollController,
           slivers: [
-            // --- 1. Transparent AppBar (Same as Management Screen) ---
+            // --- 1. Transparent AppBar ---
             ValueListenableBuilder<bool>(
               valueListenable: _isScrolled,
               builder: (context, scrolled, _) {
@@ -352,40 +332,40 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Title Header
                     Text(
                       widget.activity.title,
-                      style: theme.textTheme.headlineMedium?.copyWith(
+                      style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                         height: 1.2,
                       ),
                     ),
                     const SizedBox(height: 24),
 
-                    // 1. Status Card (Updated to show Grade)
+                    // 1. Status Card
                     _buildStatusCard(context, submission),
                     const SizedBox(height: 24),
 
-                    // 2. Info Accordion (With Description Inside)
+                    // 2. Info Accordion
                     _buildInfoCard(context),
                     const SizedBox(height: 24),
 
-                    // 3. Submission Area
+                    // 3. Submission Area OR Submitted View
+                    // Logic: If submission != null (even optimistic), show Submitted View.
                     if (!isSubmitted) _buildSubmissionForm(context) else _buildSubmittedView(context, submission),
 
                     const SizedBox(height: 24),
 
-                    // 4. Feedback Section
+                    // 4. Feedback / Loading Section
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 400),
-                      child: hasFeedback
+                      child: hasFeedback && !controller.isLoading.value
                           ? _buildFeedbackSection(context)
-                          : (isSubmitted && controller.isStreaming.value)
+                          : controller.isLoading.value
                           ? _buildStreamingPlaceholder(context)
                           : const SizedBox.shrink(),
                     ),
 
-                    const SizedBox(height: 40),
+                    const SizedBox(height: 100),
                   ],
                 ),
               ),
@@ -402,7 +382,6 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
     final isSubmitted = submission != null;
     final grade = submission?.grade;
 
-    // Determine grade color
     Color gradeColor = _accentRed;
     if (grade != null) {
       if (grade >= 75) {
@@ -434,10 +413,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
         children: [
           Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), shape: BoxShape.circle),
             child: Icon(isSubmitted ? EvaIcons.checkmarkCircle2 : EvaIcons.clockOutline, color: Colors.white, size: 24),
           ),
           const SizedBox(width: 16),
@@ -450,15 +426,18 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                   style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
+                // Change status text based on whether grade exists or just submitted
                 Text(
-                  isSubmitted ? "Submitted & Graded" : "Pending Submission",
+                  isSubmitted && grade != null
+                      ? "Submitted & Graded"
+                      : isSubmitted
+                      ? "Processing..."
+                      : "Pending Submission",
                   style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                 ),
               ],
             ),
           ),
-
-          // --- NEW: Grade Display on the Right ---
           if (grade != null)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -475,7 +454,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                     style: TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 0.5),
                   ),
                   Text(
-                    grade.toInt().toString(), // No decimal
+                    grade.toInt().toString(),
                     style: TextStyle(color: gradeColor, fontSize: 22, fontWeight: FontWeight.w900),
                   ),
                 ],
@@ -498,40 +477,25 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
       child: Theme(
         data: theme.copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          initiallyExpanded: false,
+          initiallyExpanded: true,
           tilePadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
           childrenPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           leading: Container(
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.amber.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
+            decoration: BoxDecoration(color: Colors.amber.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
             child: const Icon(EvaIcons.bookOpenOutline, color: Colors.amber, size: 20),
           ),
           title: const Text("Assignment Details & Rubric", style: TextStyle(fontWeight: FontWeight.bold)),
           children: [
             Divider(color: theme.dividerColor.withOpacity(0.1)),
             const SizedBox(height: 16),
-
-            // Overview (Description moved here per request)
             _buildLabel(context, "Overview"),
-            Text(
-              widget.activity.briefDescription ?? "No overview provided.",
-              style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
-            ),
+            Text(widget.activity.briefDescription ?? "No overview provided.", style: theme.textTheme.bodyMedium?.copyWith(height: 1.5)),
             const SizedBox(height: 20),
-
-            // Details
             _buildLabel(context, "Details"),
-            Text(
-              widget.activity.aiAssignmentGraderDetails ?? "No details provided.",
-              style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
-            ),
+            Text(widget.activity.aiAssignmentGraderDetails ?? "No details provided.", style: theme.textTheme.bodyMedium?.copyWith(height: 1.5)),
             const SizedBox(height: 24),
-
-            // Rubric Table
             if ((widget.activity.aiRubricItems ?? []).isNotEmpty) ...[
               _buildLabel(context, "Rubric"),
               const SizedBox(height: 8),
@@ -561,10 +525,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: theme.scaffoldBackgroundColor,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
+                            decoration: BoxDecoration(color: theme.scaffoldBackgroundColor, borderRadius: BorderRadius.circular(4)),
                             child: Text("${item.score} pts", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                           ),
                         ],
@@ -603,38 +564,18 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
               maxLines: 8,
               minLines: 4,
               validator: FormBuilderValidators.required(),
-              decoration:
-                  AppDecoration.customInputDecoration(
-                    context,
-                    hintText: "Type your answer here...",
-                  ).copyWith(
-                    fillColor: theme.scaffoldBackgroundColor,
-                    filled: true,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                  ),
+              style: AppDecoration.inputTextStyle(context),
+              decoration: AppDecoration.customInputDecoration(context, hintText: "Type your answer here..."),
             ),
             const SizedBox(height: 20),
-
-            // Submit Button
             SizedBox(
               width: double.infinity,
               child: DynamicButton(
                 isLoading: controller.isLoading.value,
                 onTap: () async {
                   if (_formKey.currentState?.saveAndValidate() ?? false) {
+                    FocusScope.of(context).unfocus();
                     await controller.submitAssignment(context);
-
-                    // --- SCROLL TO BOTTOM AFTER SUBMISSION ---
-                    // This ensures the user sees the "Generating Feedback" UI
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (_scrollController.hasClients) {
-                        _scrollController.animateTo(
-                          _scrollController.position.maxScrollExtent,
-                          duration: const Duration(milliseconds: 800),
-                          curve: Curves.easeOutQuart,
-                        );
-                      }
-                    });
                   }
                 },
                 builder: (isHovered) => Row(
@@ -676,17 +617,6 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
               const Icon(EvaIcons.fileTextOutline, color: _accentGreen),
               const SizedBox(width: 12),
               Text("Your Submission", style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-              // const Spacer(),
-              // // kept as secondary indicator, user requested change in StatusCard mainly
-              // if (submission.grade != null)
-              //   Container(
-              //     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              //     decoration: BoxDecoration(color: _accentOrange.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-              //     child: Text(
-              //       "Grade: ${submission.grade}",
-              //       style: const TextStyle(color: _accentOrange, fontWeight: FontWeight.bold),
-              //     ),
-              //   ),
             ],
           ),
           Divider(height: 32, color: theme.dividerColor.withOpacity(0.1)),
@@ -739,7 +669,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
                         const Icon(Remix.file_pdf_line, color: Colors.white, size: 16),
                         if (ResponsiveBuilder.isDesktop(context)) ...[
                           const SizedBox(width: 8),
-                          Text(
+                          const Text(
                             "Export PDF",
                             style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                           ),
@@ -757,48 +687,46 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
           Divider(height: 32, color: theme.dividerColor.withOpacity(0.1)),
           Markdown(
             data: feedbackText,
-            styleSheet: MarkdownHelper.markdownStyleSheet(context).copyWith(
-              p: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
-            ),
+            styleSheet: MarkdownHelper.markdownStyleSheet(context).copyWith(p: theme.textTheme.bodyMedium?.copyWith(height: 1.6)),
             padding: EdgeInsets.zero,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
           ),
-          if (controller.isStreaming.value)
-            Padding(
-              padding: const EdgeInsets.only(top: 20),
-              child: Row(
-                children: [
-                  const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                  const SizedBox(width: 12),
-                  Text(
-                    "Generating feedback...",
-                    style: TextStyle(color: theme.hintColor, fontStyle: FontStyle.italic),
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
     );
   }
 
   Widget _buildStreamingPlaceholder(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(30),
+      width: double.infinity,
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: theme.cardColor,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _accentBlue.withOpacity(0.1)),
+        border: Border.all(color: _accentBlue.withOpacity(0.2)),
+        boxShadow: [BoxShadow(color: _accentBlue.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 4))],
       ),
-      child: Center(
-        child: Column(
-          children: [
-            const LoadingAnimationWidget(),
-            const SizedBox(height: 16),
-            Text("AI is analyzing your submission...", style: TextStyle(color: Theme.of(context).hintColor)),
-          ],
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const LoadingAnimationWidget(),
+          const SizedBox(height: 24),
+          Text("Processing Submission", style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+
+          Obx(
+            () => Text(
+              controller.loadingStatusText.value.isNotEmpty ? controller.loadingStatusText.value : "Please wait...",
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor, fontStyle: FontStyle.italic),
+            ),
+          ),
+
+          const SizedBox(height: 20),
+          LinearProgressIndicator(backgroundColor: theme.dividerColor.withOpacity(0.2), color: _accentBlue, borderRadius: BorderRadius.circular(4)),
+        ],
       ),
     );
   }

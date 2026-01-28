@@ -1,8 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
-import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:shimmer/shimmer.dart';
@@ -41,14 +39,138 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
         activity: widget.activity,
         context: context,
       ),
-      tag: 'form_${widget.activity?.id ?? widget.studyProgramId}',
     );
   }
 
   @override
   void dispose() {
-    Get.delete<LessonPlanFormController>(tag: 'form_${widget.activity?.id ?? widget.studyProgramId}');
+    Get.delete<LessonPlanFormController>();
     super.dispose();
+  }
+
+  // --- Helper for Standard TextFormField ---
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String labelText,
+    String? hintText,
+    int maxLines = 1,
+    bool isRequired = false,
+    Function(String)? onChanged,
+  }) {
+    return TextFormField(
+      controller: controller,
+      maxLines: maxLines,
+      decoration: AppDecoration.customInputDecoration(
+        context,
+        labelText: isRequired ? '$labelText*' : labelText,
+        hintText: hintText,
+      ),
+      style: AppDecoration.inputTextStyle(context),
+      onChanged: onChanged,
+      validator: isRequired
+          ? (value) {
+              if (value == null || value.trim().isEmpty) {
+                return AppHelper.translate('required');
+              }
+              return null;
+            }
+          : null,
+    );
+  }
+
+  Widget _buildAiGenerationSection() {
+    return Container(
+      padding: const EdgeInsets.all(kSpacing),
+      margin: const EdgeInsets.only(bottom: kSpacing * 2),
+      decoration: BoxDecoration(
+        color: Theme.of(context).primaryColor.withOpacity(0.05),
+        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.2)),
+        borderRadius: BorderRadius.circular(kBorderRadius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Remix.magic_line, color: Theme.of(context).primaryColor),
+              const SizedBox(width: 8),
+              Text(
+                AppHelper.translate('generate_with_ai').toTitleCase(),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: Theme.of(context).primaryColor,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: kSpacing),
+          Text(
+            AppHelper.translate('enter_topic_prompt').toSentenceCase(),
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: controller.aiPromptController,
+            decoration: AppDecoration.customInputDecoration(
+              context,
+              hintText: 'e.g., Photosynthesis for Grade 5 biology',
+            ),
+            style: AppDecoration.inputTextStyle(context),
+            maxLines: 2,
+          ),
+          const SizedBox(height: kSpacing),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(kBorderRadius),
+                  border: Border.all(color: Theme.of(context).dividerColor),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Obx(
+                  () => DropdownButton<String>(
+                    value: controller.selectedAiLanguage.value,
+                    underline: const SizedBox(),
+                    items: ['English', 'Indonesian'].map((lang) {
+                      return DropdownMenuItem(
+                        value: lang,
+                        child: Text(
+                          lang,
+                          style: AppDecoration.inputTextStyle(context),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) controller.setAiLanguage(val);
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: kSpacing),
+              DynamicButton(
+                onTap: () => controller.generateAiContent(),
+                builder: (isHovered) => Row(
+                  children: [
+                    Icon(Remix.sparkling_line, color: Colors.white, size: 18),
+                    const SizedBox(width: 8),
+                    Text(
+                      AppHelper.translate('generate').toTitleCase(),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+                backgroundColor: Theme.of(context).primaryColor,
+                hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                borderRadius: BorderRadius.circular(kBorderRadius),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildModuleField() => DropdownSearchFieldWidget<Module>(
@@ -174,45 +296,6 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
     ),
   );
 
-  Widget _buildOverviewField() => FormBuilderTextField(
-    name: 'overview',
-    controller: controller.overviewController,
-    decoration: AppDecoration.customInputDecoration(
-      context,
-      labelText: '${AppHelper.translate('overview').toTitleCase()}*',
-      hintText: AppHelper.translate('enter_lesson_overview').toSentenceCase(),
-    ),
-    style: AppDecoration.inputTextStyle(context),
-    maxLines: 3,
-    validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-  );
-
-  Widget _buildObjectivesField() => FormBuilderTextField(
-    name: 'objectives',
-    controller: controller.objectivesController,
-    decoration: AppDecoration.customInputDecoration(
-      context,
-      labelText: '${AppHelper.translate('objectives').toTitleCase()}*',
-      hintText: AppHelper.translate('enter_lesson_objectives').toSentenceCase(),
-    ),
-    style: AppDecoration.inputTextStyle(context),
-    maxLines: 3,
-    validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-  );
-
-  Widget _buildMaterialsField() => FormBuilderTextField(
-    name: 'materials',
-    controller: controller.materialsController,
-    decoration: AppDecoration.customInputDecoration(
-      context,
-      labelText: '${AppHelper.translate('materials').toTitleCase()}*',
-      hintText: AppHelper.translate('enter_required_materials').toSentenceCase(),
-    ),
-    style: AppDecoration.inputTextStyle(context),
-    maxLines: 3,
-    validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-  );
-
   Widget _buildProcedureField() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -286,48 +369,33 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: FormBuilderTextField(
-                          name: 'procedure_title_$index',
+                        child: _buildTextField(
                           controller: controller.procedureTitleControllers[index],
-                          decoration: AppDecoration.customInputDecoration(
-                            context,
-                            labelText: '${AppHelper.translate('step_title').toTitleCase()}*',
-                            hintText: AppHelper.translate('enter_step_title').toSentenceCase(),
-                          ),
-                          style: AppDecoration.inputTextStyle(context),
-                          validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                          labelText: AppHelper.translate('step_title').toTitleCase(),
+                          hintText: AppHelper.translate('enter_step_title').toSentenceCase(),
+                          isRequired: true,
                           onChanged: (value) => controller.updateProcedureStep(index, title: value),
                         ),
                       ),
                       SizedBox(width: kSpacing),
                       SizedBox(
                         width: 120,
-                        child: FormBuilderTextField(
-                          name: 'procedure_duration_$index',
+                        child: _buildTextField(
                           controller: controller.procedureDurationControllers[index],
-                          decoration: AppDecoration.customInputDecoration(
-                            context,
-                            labelText: AppHelper.translate('duration').toTitleCase(),
-                            hintText: AppHelper.translate('ex. 30 min').toSentenceCase(),
-                          ),
-                          style: AppDecoration.inputTextStyle(context),
+                          labelText: AppHelper.translate('duration').toTitleCase(),
+                          hintText: AppHelper.translate('ex. 30 min').toSentenceCase(),
                           onChanged: (value) => controller.updateProcedureStep(index, duration: value),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  FormBuilderTextField(
-                    name: 'procedure_description_$index',
+                  _buildTextField(
                     controller: controller.procedureDescriptionControllers[index],
-                    decoration: AppDecoration.customInputDecoration(
-                      context,
-                      labelText: '${AppHelper.translate('description').toTitleCase()}*',
-                      hintText: AppHelper.translate('enter_step_description').toSentenceCase(),
-                    ),
-                    style: AppDecoration.inputTextStyle(context),
+                    labelText: AppHelper.translate('description').toTitleCase(),
+                    hintText: AppHelper.translate('enter_step_description').toSentenceCase(),
                     maxLines: 4,
-                    validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                    isRequired: true,
                     onChanged: (value) => controller.updateProcedureStep(index, description: value),
                   ),
                 ],
@@ -337,31 +405,6 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
         ),
       ),
     ],
-  );
-
-  Widget _buildAssessmentField() => FormBuilderTextField(
-    name: 'assessment',
-    controller: controller.assessmentController,
-    decoration: AppDecoration.customInputDecoration(
-      context,
-      labelText: '${AppHelper.translate('assessment').toTitleCase()}*',
-      hintText: AppHelper.translate('enter_assessment_methods').toSentenceCase(),
-    ),
-    style: AppDecoration.inputTextStyle(context),
-    maxLines: 3,
-    validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-  );
-
-  Widget _buildHomeworkField() => FormBuilderTextField(
-    name: 'homework',
-    controller: controller.homeworkController,
-    decoration: AppDecoration.customInputDecoration(
-      context,
-      labelText: AppHelper.translate('homework').toTitleCase(),
-      hintText: AppHelper.translate('enter_homework_assignment').toSentenceCase(),
-    ),
-    style: AppDecoration.inputTextStyle(context),
-    maxLines: 3,
   );
 
   @override
@@ -374,86 +417,264 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
-        body: controller.firstLoading.value
-            ? LoadingAnimationWidget()
-            : SingleChildScrollView(
-                padding: EdgeInsets.symmetric(
-                  vertical: kSpacing,
-                  horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                ),
-                child: Container(
-                  padding: EdgeInsets.symmetric(vertical: kSpacing),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(kBorderRadius),
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.all(kSpacing),
-                    child: FormBuilder(
-                      key: controller.formKey,
-                      child: StaggeredGrid.count(
-                        crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
-                        crossAxisSpacing: kSpacing,
-                        mainAxisSpacing: kSpacing * 2,
-                        children: [
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 2,
-                            child: FormBuilderTextField(
-                              name: 'title',
-                              controller: controller.titleController,
-                              decoration: AppDecoration.customInputDecoration(
-                                context,
-                                labelText: '${AppHelper.translate('title').toTitleCase()}*',
-                                hintText: AppHelper.translate('title').toTitleCase(),
+        body: Stack(
+          children: [
+            // 1. MAIN CONTENT
+            controller.firstLoading.value
+                ? LoadingAnimationWidget()
+                : SingleChildScrollView(
+                    padding: EdgeInsets.symmetric(
+                      vertical: kSpacing,
+                      horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+                    ),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(vertical: kSpacing),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(kBorderRadius),
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.all(kSpacing),
+                        child: Form(
+                          key: controller.formKey,
+                          child: StaggeredGrid.count(
+                            crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
+                            crossAxisSpacing: kSpacing,
+                            mainAxisSpacing: kSpacing * 2,
+                            children: [
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: _buildAiGenerationSection(),
                               ),
-                              style: AppDecoration.inputTextStyle(context),
-                              validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                            ),
-                          ),
-                          StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildOverviewField()),
-                          StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildModuleField()),
-                          StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildLearningUnitField()),
-                          StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildObjectivesField()),
-                          StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildMaterialsField()),
-                          StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildProcedureField()),
-                          StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildAssessmentField()),
-                          StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildHomeworkField()),
-                          StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildClassSubFormField()),
-                          StaggeredGridTile.fit(
-                            crossAxisCellCount: 2,
-                            child: Align(
-                              alignment: Alignment.topRight,
-                              child: DynamicButton(
-                                isLoading: controller.isLoading.value,
-                                onTap: () => controller.saveData(context),
-                                builder: (isHovered) => Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Remix.save_line, color: Colors.white),
-                                    SizedBox(width: 5),
-                                    Text(
-                                      AppHelper.translate('save').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ],
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: _buildTextField(
+                                  controller: controller.titleController,
+                                  labelText: AppHelper.translate('title').toTitleCase(),
+                                  hintText: AppHelper.translate('title').toTitleCase(),
+                                  isRequired: true,
                                 ),
-                                backgroundColor: Theme.of(context).primaryColor,
-                                hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                                padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                                borderRadius: BorderRadius.circular(5),
                               ),
-                            ),
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: _buildTextField(
+                                  controller: controller.overviewController,
+                                  labelText: AppHelper.translate('overview').toTitleCase(),
+                                  hintText: AppHelper.translate('enter_lesson_overview').toSentenceCase(),
+                                  maxLines: 3,
+                                  isRequired: true,
+                                ),
+                              ),
+                              StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildModuleField()),
+                              StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildLearningUnitField()),
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: _buildTextField(
+                                  controller: controller.objectivesController,
+                                  labelText: AppHelper.translate('objectives').toTitleCase(),
+                                  hintText: AppHelper.translate('enter_lesson_objectives').toSentenceCase(),
+                                  maxLines: 3,
+                                  isRequired: true,
+                                ),
+                              ),
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: _buildTextField(
+                                  controller: controller.materialsController,
+                                  labelText: AppHelper.translate('materials').toTitleCase(),
+                                  hintText: AppHelper.translate('enter_required_materials').toSentenceCase(),
+                                  maxLines: 3,
+                                  isRequired: true,
+                                ),
+                              ),
+                              StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildProcedureField()),
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: _buildTextField(
+                                  controller: controller.assessmentController,
+                                  labelText: AppHelper.translate('assessment').toTitleCase(),
+                                  hintText: AppHelper.translate('enter_assessment_methods').toSentenceCase(),
+                                  maxLines: 3,
+                                  isRequired: true,
+                                ),
+                              ),
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: _buildTextField(
+                                  controller: controller.homeworkController,
+                                  labelText: AppHelper.translate('homework').toTitleCase(),
+                                  hintText: AppHelper.translate('enter_homework_assignment').toSentenceCase(),
+                                  maxLines: 3,
+                                ),
+                              ),
+                              StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildClassSubFormField()),
+                              StaggeredGridTile.fit(
+                                crossAxisCellCount: 2,
+                                child: Align(
+                                  alignment: Alignment.topRight,
+                                  child: DynamicButton(
+                                    isLoading: controller.isLoading.value,
+                                    onTap: () => controller.saveData(context),
+                                    builder: (isHovered) => Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Remix.save_line, color: Colors.white),
+                                        SizedBox(width: 5),
+                                        Text(
+                                          AppHelper.translate('save').toTitleCase(),
+                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    backgroundColor: Theme.of(context).primaryColor,
+                                    hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                                    padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
+
+            // 2. AI THINKING OVERLAY
+            if (controller.isGeneratingAi.value) const _AiThinkingOverlay(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AiThinkingOverlay extends StatefulWidget {
+  const _AiThinkingOverlay();
+
+  @override
+  State<_AiThinkingOverlay> createState() => _AiThinkingOverlayState();
+}
+
+class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTickerProviderStateMixin {
+  late AnimationController _animController;
+  late Animation<double> _scaleAnimation;
+  int _textIndex = 0;
+
+  final List<String> _thinkingMessages = ["Analyzing topic...", "Structuring lesson plan...", "Drafting objectives...", "Designing procedures...", "Finalizing content..."];
+
+  @override
+  void initState() {
+    super.initState();
+    _animController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 1),
+    )..repeat(reverse: true);
+
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.2).animate(
+      CurvedAnimation(parent: _animController, curve: Curves.easeInOut),
+    );
+
+    _startTextRotation();
+  }
+
+  void _startTextRotation() async {
+    while (mounted) {
+      await Future.delayed(const Duration(seconds: 2));
+      if (mounted) {
+        setState(() {
+          _textIndex = (_textIndex + 1) % _thinkingMessages.length;
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _animController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String currentMsg = _thinkingMessages[_textIndex];
+    if (Get.find<LessonPlanFormController>().selectedAiLanguage.value == 'Indonesian') {
+      final indoMessages = ["Menganalisis topik...", "Menyusun rencana pelajaran...", "Merancang tujuan pembelajaran...", "Membuat prosedur langkah demi langkah...", "Menyelesaikan konten..."];
+      currentMsg = indoMessages[_textIndex];
+    }
+
+    return Container(
+      width: double.infinity,
+      height: double.infinity,
+      color: Colors.black.withOpacity(0.4),
+      child: Center(
+        child: Container(
+          height: 250,
+          width: 250,
+          padding: const EdgeInsets.all(32),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.2),
+                blurRadius: 20,
+                spreadRadius: 5,
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ScaleTransition(
+                scale: _scaleAnimation,
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).primaryColor.withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Remix.openai_fill,
+                    size: 48,
+                    color: Theme.of(context).primaryColor,
+                  ),
                 ),
               ),
+              const SizedBox(height: 24),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 500),
+                transitionBuilder: (Widget child, Animation<double> animation) {
+                  return FadeTransition(opacity: animation, child: child);
+                },
+                child: Text(
+                  currentMsg,
+                  key: ValueKey<String>(currentMsg),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).textTheme.titleMedium?.color,
+                    fontSize: 13,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: 150,
+                child: LinearProgressIndicator(
+                  backgroundColor: Theme.of(context).dividerColor,
+                  valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

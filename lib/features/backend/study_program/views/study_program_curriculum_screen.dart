@@ -188,10 +188,11 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
       () => Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
+          centerTitle: false,
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(AppHelper.translate('manage_curriculum').toTitleCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              Text(AppHelper.translate('manage_curriculum').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.bold)),
               if (controller.studyProgram.value != null) Text(controller.studyProgram.value!.name, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).hintColor)),
             ],
           ),
@@ -249,7 +250,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
   Widget _buildActionHeader(BuildContext context, bool isMobile) {
     final buttons = [
       _buildHeaderBtn(
-        AppHelper.translate('add_module').toTitleCase(),
+        AppHelper.translate('module').toTitleCase(),
         EvaIcons.cube,
         Colors.blue,
         () => AppRoutes.pushGlobalScreen(
@@ -258,7 +259,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
         ).then((_) => controller.loadEntities()),
       ),
       _buildHeaderBtn(
-        AppHelper.translate('add_unit').toTitleCase(),
+        AppHelper.translate('learning_unit').toTitleCase(),
         EvaIcons.bookOpen,
         Colors.teal,
         () => AppRoutes.pushGlobalScreen(
@@ -266,7 +267,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
           type: TransitionType.slideFromBottom,
         ).then((_) => controller.loadEntities()),
       ),
-      _buildHeaderBtn(AppHelper.translate('add_activity').toTitleCase(), EvaIcons.activity, Colors.orange, _showCreateActivityDialog),
+      _buildHeaderBtn(AppHelper.translate('learning_activity').toTitleCase(), EvaIcons.activity, Colors.orange, _showCreateActivityDialog),
     ];
 
     if (isMobile) {

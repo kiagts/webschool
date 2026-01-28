@@ -55,6 +55,14 @@ class DefaultFirebaseOptions {
     // storageBucket: "teraschool-id.appspot.com",
     // messagingSenderId: "310149667262",
     // appId: "1:310149667262:web:960c399d7ec4174f33c1ef",
+    // apiKey: "AIzaSyARTnyu9MiqyyODNZXynSpbEWJbUXZnNb8",
+    // authDomain: "sekolahub-c2999.firebaseapp.com",
+    // databaseURL: "https://sekolahub-c2999-default-rtdb.asia-southeast1.firebasedatabase.app",
+    // projectId: "sekolahub-c2999",
+    // storageBucket: "sekolahub-c2999.firebasestorage.app",
+    // messagingSenderId: "1033349595483",
+    // appId: "1:1033349595483:web:ce94a36287294c127c5a7e",
+    // measurementId: "G-8XHKTTF9H3",
   );
 
   static const FirebaseOptions android = FirebaseOptions(
@@ -73,6 +81,14 @@ class DefaultFirebaseOptions {
     databaseURL: 'https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'mediasekolah-1dfe4.appspot.com',
     measurementId: 'G-D3HJYEFX03',
+    // apiKey: "AIzaSyDgga5OAWfvf7Ana_ITpnr94OSgXKlu3t4",
+    // authDomain: "school-f7011.firebaseapp.com",
+    // databaseURL: "https://school-f7011-default-rtdb.firebaseio.com",
+    // projectId: "school-f7011",
+    // storageBucket: "school-f7011.firebasestorage.app",
+    // messagingSenderId: "888027317000",
+    // appId: "1:888027317000:web:7b76b1cdf45bb4396a62bd",
+    // measurementId: "G-F2HV09H2RX",
   );
 
   static const FirebaseOptions ios = FirebaseOptions(

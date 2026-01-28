@@ -6,6 +6,7 @@ import 'package:openai_dart/openai_dart.dart';
 import 'package:get/get.dart';
 import 'package:pexels_client/pexels_client.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
@@ -269,7 +270,12 @@ class SlideDeckFormController extends GetxController {
   }
 
   Future<void> _initializePexels() async {
-    const apiKey = '0CPci2JGTOV1dHmLlaCcyf1w8jAJTq38bGVc9a1uU6hkjRJf6tvtZGcF';
+    InstitutionSettingController settingController = Get.find<InstitutionSettingController>();
+    String pexelApiKey = settingController.schoolSetting.value?.pexelApiKey ?? '';
+
+    print(pexelApiKey);
+
+    String apiKey = pexelApiKey;
     if (apiKey.isNotEmpty) {
       pexelsClient = PexelsClient(apiKey: apiKey);
     } else {
@@ -455,7 +461,7 @@ class SlideDeckFormController extends GetxController {
       return null;
     }
     try {
-      final response = await pexelsClient!.searchPhotos(query: query, size: PhotoSize.medium, page: page);
+      final response = await pexelsClient!.searchPhotos(query: query, page: page);
       final photos = response?.photos;
       if (photos == null || photos.isEmpty) {
         return null;
@@ -618,14 +624,13 @@ Return a strict JSON object.
 
       final completion = await openAIClient!.createChatCompletion(
         request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-5-mini'),
+          model: ChatCompletionModel.modelId(gptModel),
           messages: [
             ChatCompletionMessage.system(
               content: 'You are a strict JSON generator. Output valid JSON matching the schema. Create between $minSlides and $maxSlides slides.',
             ),
             ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(singlePrompt)),
           ],
-          temperature: 1,
           responseFormat: ResponseFormat.jsonSchema(
             jsonSchema: JsonSchemaObject(
               name: 'SlideDeck',
@@ -854,12 +859,11 @@ Generate professional content for a PowerPoint slide.
 
       final completion = await openAIClient!.createChatCompletion(
         request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-5-mini'),
+          model: ChatCompletionModel.modelId(gptModel),
           messages: [
             ChatCompletionMessage.system(content: 'You are an AI assistant that generates valid JSON for a slide.'),
             ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
           ],
-          temperature: 1,
           responseFormat: ResponseFormat.jsonSchema(
             jsonSchema: JsonSchemaObject(
               name: 'Slide',

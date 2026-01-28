@@ -1,7 +1,12 @@
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
+import 'package:markdown/markdown.dart' as md;
+import 'package:markdown_quill/markdown_quill.dart';
+import 'package:openai_dart/openai_dart.dart';
+import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/curriculum/module.dart';
@@ -19,10 +24,18 @@ class TextLessonFormController extends GetxController {
   final Activity? activity;
   final BuildContext context;
   final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
-  final formKey = GlobalKey<FormBuilderState>();
+  final formKey = GlobalKey<FormState>();
 
+  // --- AI Generation State ---
+  final aiPromptController = TextEditingController();
+  final RxBool isGeneratingAi = false.obs;
+  final RxString selectedAiLanguage = 'English'.obs;
+  OpenAIClient? openAIClient;
+
+  // --- Form Controllers ---
   final titleController = TextEditingController();
   final lessonTextContent = RxList<Map<String, dynamic>>();
+
   final selectedModule = Rxn<Module>();
   final selectedLearningUnit = Rxn<LearningUnit>();
   final selectedClassIds = RxList<String>();
@@ -30,6 +43,7 @@ class TextLessonFormController extends GetxController {
   final classes = RxList<ClassroomModel>();
   final modules = RxList<Module>();
   final learningUnits = RxList<LearningUnit>();
+
   final isLoading = RxBool(false);
   final classLoading = RxBool(false);
   final firstLoading = RxBool(true);
@@ -40,7 +54,6 @@ class TextLessonFormController extends GetxController {
   final sourceLang = RxString('en');
   final targetLang = RxString('id');
 
-  // Standard Language Options
   final Map<String, String> languages = {
     'en': 'English',
     'id': 'Indonesian',
@@ -61,8 +74,164 @@ class TextLessonFormController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _initializeOpenAI();
     loadInitialData();
   }
+
+  // ---------------------------------------------------------------------------
+  // AI GENERATION LOGIC
+  // ---------------------------------------------------------------------------
+
+  Future<void> _initializeOpenAI() async {
+    try {
+      final settingsController = Get.find<InstitutionSettingController>();
+      final apiKey = settingsController.schoolSetting.value?.gptApiKey ?? '';
+
+      if (apiKey.isNotEmpty) {
+        openAIClient = OpenAIClient(apiKey: apiKey);
+      }
+    } catch (e) {
+      debugPrint('Error initializing OpenAI: $e');
+    }
+  }
+
+  void setAiLanguage(String language) {
+    selectedAiLanguage.value = language;
+  }
+
+  Future<void> generateAiContent() async {
+    if (openAIClient == null) {
+      AppSnackbar.error(context, AppHelper.translate('openai_api_key_not_configured'));
+      return;
+    }
+
+    if (aiPromptController.text.trim().isEmpty) {
+      AppSnackbar.error(context, AppHelper.translate('please_enter_prompt'));
+      return;
+    }
+
+    isGeneratingAi.value = true;
+    try {
+      final language = selectedAiLanguage.value;
+      final topic = aiPromptController.text.trim();
+
+      // STRICT PROMPT
+      final prompt =
+          '''
+      Create a comprehensive educational text lesson based on this request: "$topic".
+      
+      Configuration:
+      - Primary Language: $language (IMPORTANT: If the request "$topic" explicitly asks for mixed languages e.g., "Campur Indo-Inggris", IGNORE the Primary Language setting and follow the user's request).
+      - Format: Markdown.
+
+      STRICT OUTPUT RULES:
+      1. Do NOT repeat the user's prompt/request.
+      2. START DIRECTLY with the Main Title using Markdown Header 1 (# The Actual Title).
+      3. Structure the content using **##** for Section Headers. This is CRITICAL for splitting the content.
+      4. Use **bold** for key terms.
+      5. Use bullet points (-) for lists.
+      ''';
+
+      final completion = await openAIClient!.createChatCompletion(
+        request: CreateChatCompletionRequest(
+          model: ChatCompletionModel.modelId(gptModel),
+          messages: [
+            ChatCompletionMessage.system(
+              content: 'You are an expert educational content creator. You output clean Markdown content only.',
+            ),
+            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
+          ],
+          temperature: 1,
+        ),
+      );
+
+      final responseContent = completion.choices.first.message.content;
+      if (responseContent != null) {
+        _populateContentFromAi(responseContent);
+        AppSnackbar.success(context, AppHelper.translate('lesson_plan_generated_successfully'));
+      }
+    } catch (e) {
+      debugPrint('Error generating content: $e');
+      AppSnackbar.error(context, '${AppHelper.translate('error_generating_content')}: $e');
+    } finally {
+      isGeneratingAi.value = false;
+    }
+  }
+
+  void _populateContentFromAi(String markdownContent) {
+    String contentToProcess = markdownContent;
+
+    // 1. Extract and Remove Title (# )
+    final lines = markdownContent.split('\n');
+    if (lines.isNotEmpty && lines.first.trim().startsWith('# ')) {
+      // Set Title Form Field
+      if (titleController.text.isEmpty || titleController.text == aiPromptController.text.trim().toTitleCase()) {
+        String extractedTitle = lines.first.trim().substring(2).replaceAll('**', '').trim();
+        titleController.text = extractedTitle;
+      }
+      // Remove the title line from content processing so it doesn't appear in the first text block
+      lines.removeAt(0);
+      contentToProcess = lines.join('\n').trim();
+    } else if (titleController.text.isEmpty) {
+      titleController.text = aiPromptController.text.trim().toTitleCase();
+    }
+
+    // 2. SMART SPLITTING: Divide content by "## " (Section Headers)
+    // This creates a list where each item is a full markdown section (Header + Body)
+    List<String> sectionBlocks = [];
+    List<String> currentBuffer = [];
+
+    for (var line in contentToProcess.split('\n')) {
+      // Check if line is a Header 2 (Section Start)
+      if (line.trim().startsWith('## ')) {
+        // If buffer has content, save it as a previous block
+        if (currentBuffer.isNotEmpty) {
+          sectionBlocks.add(currentBuffer.join('\n').trim());
+          currentBuffer = [];
+        }
+        // Start new block with this header
+        currentBuffer.add(line);
+      } else {
+        // Continue adding lines to current block
+        currentBuffer.add(line);
+      }
+    }
+    // Add the final block
+    if (currentBuffer.isNotEmpty) {
+      sectionBlocks.add(currentBuffer.join('\n').trim());
+    }
+
+    // 3. Process each block into Quill Delta
+    try {
+      final mdDocument = md.Document(
+        encodeHtml: false,
+        extensionSet: md.ExtensionSet.gitHubFlavored,
+      );
+      final mdToDelta = MarkdownToDelta(markdownDocument: mdDocument);
+
+      // Add each section as a separate "text" item in the list
+      for (var sectionMarkdown in sectionBlocks) {
+        if (sectionMarkdown.isEmpty) continue;
+
+        final delta = mdToDelta.convert(sectionMarkdown);
+        final jsonEncodedContent = jsonEncode(delta.toJson());
+
+        lessonTextContent.add({
+          'type': 'text',
+          'content': jsonEncodedContent,
+        });
+      }
+
+      lessonTextContent.refresh();
+    } catch (e) {
+      debugPrint('Error converting Markdown to Delta: $e');
+      AppSnackbar.error(context, 'Error formatting AI content.');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // DATA LOADING
+  // ---------------------------------------------------------------------------
 
   Future<void> loadInitialData() async {
     firstLoading.value = true;
@@ -89,7 +258,6 @@ class TextLessonFormController extends GetxController {
     }
   }
 
-  // ... [loadModules, loadLearningUnits, loadClasses, setClassSchedule methods remain unchanged] ...
   Future<void> loadModules() async {
     try {
       isLoading.value = true;
@@ -136,10 +304,8 @@ class TextLessonFormController extends GetxController {
         final loadedClasses = await AcademyService.getClassroomByListId(classIds);
         classes.assignAll(loadedClasses);
 
-        // Auto-select all classes by default
         selectedClassIds.addAll(classIds);
 
-        // Initialize class schedules with default timestamps
         final now = Timestamp.now();
         for (var classId in classIds) {
           classSchedules[classId] = {
@@ -167,7 +333,6 @@ class TextLessonFormController extends GetxController {
     };
     classSchedules.refresh();
   }
-  // ... [End of unchanged methods] ...
 
   Future<void> loadActivity() async {
     if (activity != null) {
@@ -188,7 +353,6 @@ class TextLessonFormController extends GetxController {
         titleController.text = activity!.title;
         lessonTextContent.addAll(activity!.lessonTextContent ?? []);
 
-        // Load Translation Settings
         isTranslatable.value = activity!.isTranslatable ?? false;
         sourceLang.value = activity!.sourceLang ?? 'en';
         targetLang.value = activity!.targetLang ?? 'id';
@@ -198,8 +362,6 @@ class TextLessonFormController extends GetxController {
           if (moduleDoc.exists) {
             selectedModule.value = Module.fromFirestore(moduleDoc);
             await loadLearningUnits(isUserTriggered: false);
-          } else {
-            AppSnackbar.warning(context, 'Module not found for this lesson. Please select a new module.');
           }
         }
         if (activity!.unitId != null) {
@@ -207,8 +369,6 @@ class TextLessonFormController extends GetxController {
           if (unitDoc.exists) {
             selectedLearningUnit.value = LearningUnit.fromFirestore(unitDoc);
             await loadClasses();
-          } else {
-            AppSnackbar.warning(context, 'Learning unit not found for this lesson. Please select a new learning unit.');
           }
         }
       } catch (e) {
@@ -220,29 +380,27 @@ class TextLessonFormController extends GetxController {
   }
 
   Future<void> saveData(BuildContext context) async {
-    if (!formKey.currentState!.saveAndValidate()) {
+    if (!formKey.currentState!.validate()) {
       AppSnackbar.error(context, AppHelper.translate('form_validation_failed'));
       return;
     }
+
     if (selectedModule.value == null || selectedLearningUnit.value == null) {
       AppSnackbar.error(context, AppHelper.translate('required_fields_missing'));
       return;
     }
-    final invalidClassIds = classSchedules.keys.where((classId) => !classes.any((c) => c.id == classId)).toList();
-    if (invalidClassIds.isNotEmpty) {
-      // ... error handling for invalid classes ...
-      final invalidClassNames = await Future.wait(
-        invalidClassIds.map((id) async {
-          final doc = await dbRefs.classroomRef.doc(id).get();
-          return doc.exists ? ClassroomModel.fromFirestore(doc).name ?? 'Unknown Class' : 'Unknown Class ($id)';
-        }),
-      );
-      AppSnackbar.error(
-        context,
-        'The following classes are not available in the current module or learning unit: ${invalidClassNames.join(', ')}. Please remove them before saving.',
-      );
+
+    if (lessonTextContent.isEmpty) {
+      AppSnackbar.error(context, 'Content cannot be empty. Please add text or media.');
       return;
     }
+
+    final invalidClassIds = classSchedules.keys.where((classId) => !classes.any((c) => c.id == classId)).toList();
+    if (invalidClassIds.isNotEmpty) {
+      AppSnackbar.error(context, 'Some classes are invalid.');
+      return;
+    }
+
     isLoading.value = true;
     try {
       final validClassIds = selectedClassIds
@@ -250,6 +408,7 @@ class TextLessonFormController extends GetxController {
             (e) => (selectedModule.value?.assignedClassIds ?? []).contains(e) && (studyProgram.value?.assignedClassIds ?? []).contains(e) && (selectedLearningUnit.value?.assignedClassIds ?? []).contains(e),
           )
           .toList();
+
       final activityData = Activity(
         id: activity?.id ?? dbRefs.activityRef.doc().id,
         code: (activity?.code ?? '') == '' ? AppHelper.generateRandomUppercaseString(4) : activity?.code,
@@ -268,8 +427,6 @@ class TextLessonFormController extends GetxController {
               )
             : null,
         lessonTextContent: lessonTextContent,
-
-        // Save Translation Settings
         isTranslatable: isTranslatable.value,
         sourceLang: sourceLang.value,
         targetLang: targetLang.value,
@@ -286,6 +443,7 @@ class TextLessonFormController extends GetxController {
 
   @override
   void onClose() {
+    aiPromptController.dispose();
     titleController.dispose();
     super.onClose();
   }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:openai_dart/openai_dart.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
@@ -302,12 +303,11 @@ class AssignmentGraderFormController extends GetxController {
 
       final completion = await openAIClient!.createChatCompletion(
         request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId('gpt-5-mini'),
+          model: ChatCompletionModel.modelId(gptModel),
           messages: [
             ChatCompletionMessage.system(content: 'You are an AI assistant that generates structured assignment grader content. Respond with a valid JSON object containing a "description" field.'),
             ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(prompt)),
           ],
-          temperature: 1,
           responseFormat: ResponseFormat.jsonSchema(
             jsonSchema: JsonSchemaObject(
               name: 'AssignmentGrader',

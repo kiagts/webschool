@@ -12,6 +12,7 @@ class InstitutionSettingModel {
   final String? description;
   final String? runningYear;
   final String? gptApiKey;
+  final String? pexelApiKey;
   final String? agencyId;
   final String? type; // "school" or "university"
   final bool? supportsDualPaths; // Enable dual tracks/majors
@@ -34,6 +35,7 @@ class InstitutionSettingModel {
     this.description,
     String? runningYear,
     this.gptApiKey,
+    this.pexelApiKey,
     this.agencyId,
     this.type = 'school',
     this.supportsDualPaths = false,
@@ -65,6 +67,7 @@ class InstitutionSettingModel {
       description: data['description'] as String?,
       runningYear: data['running_year'] as String? ?? _getDefaultRunningYear(),
       gptApiKey: data['gpt_api_key'] as String?,
+      pexelApiKey: data['pexel_api_key'] as String?,
       agencyId: data['agency_id'] as String?,
       type: data['type'] as String? ?? 'school',
       supportsDualPaths: data['supports_dual_paths'] as bool? ?? false,
@@ -90,6 +93,7 @@ class InstitutionSettingModel {
       'description': description,
       'running_year': runningYear,
       'gpt_api_key': gptApiKey,
+      'pexel_api_key': gptApiKey,
       'agency_id': agencyId,
       'type': type,
       'supports_dual_paths': supportsDualPaths,
@@ -118,6 +122,7 @@ class InstitutionSettingModel {
     String? description,
     String? runningYear,
     String? gptApiKey,
+    String? pexelApiKey,
     String? agencyId,
     String? type,
     bool? supportsDualPaths,
@@ -140,6 +145,7 @@ class InstitutionSettingModel {
       description: description ?? this.description,
       runningYear: runningYear ?? this.runningYear,
       gptApiKey: gptApiKey ?? this.gptApiKey,
+      pexelApiKey: pexelApiKey ?? this.pexelApiKey,
       agencyId: agencyId ?? this.agencyId,
       type: type ?? this.type,
       supportsDualPaths: supportsDualPaths ?? this.supportsDualPaths,

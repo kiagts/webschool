@@ -9,7 +9,6 @@ class AssignmentGraderSubmissionModel {
   final String? content;
   final String? fileUrl;
   String? feedback;
-  // NEW: Grade field added for statistics
   final double? grade;
   final Timestamp? timestamp;
 
@@ -37,7 +36,6 @@ class AssignmentGraderSubmissionModel {
       content: data['content'] as String?,
       fileUrl: data['file_url'] as String?,
       feedback: data['feedback'] as String?,
-      // Parse grade safely as double
       grade: (data['grade'] as num?)?.toDouble(),
       timestamp: data['timestamp'] is Timestamp ? data['timestamp'] as Timestamp : Timestamp.now(),
     );
@@ -54,9 +52,35 @@ class AssignmentGraderSubmissionModel {
       'file_url': fileUrl,
       'feedback': feedback,
       'grade': grade,
-      'timestamp': timestamp ?? FieldValue.serverTimestamp(),
+      'timestamp': timestamp,
     };
-    jsonMap.removeWhere((key, value) => value == null);
     return jsonMap;
+  }
+
+  // --- ADD THIS METHOD ---
+  AssignmentGraderSubmissionModel copyWith({
+    String? id,
+    String? classroomId,
+    String? assignmentId,
+    String? userId,
+    String? userName,
+    String? content,
+    String? fileUrl,
+    String? feedback,
+    double? grade,
+    Timestamp? timestamp,
+  }) {
+    return AssignmentGraderSubmissionModel(
+      id: id ?? this.id,
+      classroomId: classroomId ?? this.classroomId,
+      assignmentId: assignmentId ?? this.assignmentId,
+      userId: userId ?? this.userId,
+      userName: userName ?? this.userName,
+      content: content ?? this.content,
+      fileUrl: fileUrl ?? this.fileUrl,
+      feedback: feedback ?? this.feedback,
+      grade: grade ?? this.grade,
+      timestamp: timestamp ?? this.timestamp,
+    );
   }
 }

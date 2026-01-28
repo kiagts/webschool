@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:openai_dart/openai_dart.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
@@ -51,12 +52,18 @@ class StudyProgramFormController extends GetxController {
   final RxList<ClassroomModel> classes = <ClassroomModel>[].obs;
   final RxList<SubjectModel> subjects = <SubjectModel>[].obs;
 
+  final TextEditingController aiPromptController = TextEditingController();
+  final RxBool isGeneratingAi = false.obs;
+  final RxString selectedAiLanguage = 'English'.obs;
+  OpenAIClient? openAIClient;
+
   StudyProgramFormController({this.spId});
 
   @override
   void onInit() {
     super.onInit();
     initData();
+    _initializeOpenAI();
   }
 
   initData() async {
@@ -273,6 +280,110 @@ class StudyProgramFormController extends GetxController {
     fetchingSubjects.value = false;
     fetchingClasses.value = false;
     existingCreatedAt = null;
+  }
+
+  Future<void> _initializeOpenAI() async {
+    try {
+      // Ensure you have access to InstitutionSettingController as in your existing code
+      final apiKey = settingController.schoolSetting.value?.gptApiKey ?? '';
+      if (apiKey.isNotEmpty) {
+        openAIClient = OpenAIClient(apiKey: apiKey);
+      }
+    } catch (e) {
+      debugPrint('Error initializing OpenAI: $e');
+    }
+  }
+
+  void setAiLanguage(String language) {
+    selectedAiLanguage.value = language;
+  }
+
+  Future<void> generateAiContent(BuildContext context) async {
+    if (openAIClient == null) {
+      AppSnackbar.error(context, AppHelper.translate('openai_api_key_not_configured'));
+      return;
+    }
+
+    if (aiPromptController.text.trim().isEmpty) {
+      AppSnackbar.error(context, AppHelper.translate('please_enter_prompt'));
+      return;
+    }
+
+    isGeneratingAi.value = true;
+    try {
+      final language = selectedAiLanguage.value;
+      final topic = aiPromptController.text.trim();
+
+      String linguisticInstruction = "";
+      if (language == 'Indonesian') {
+        linguisticInstruction = "Use formal academic Indonesian. Use Active sentences (Kalimat Aktif).";
+      }
+
+      // Prompt specifically for Study Program fields
+      final prompt =
+          '''
+    Generate a study program curriculum outline in $language for: "$topic".
+    Return JSON with:
+    - title: catchy academic title
+    - brief_description: overview (50-100 words)
+    - objectives: list of 3-5 learning objectives
+    ''';
+
+      final completion = await openAIClient!.createChatCompletion(
+        request: CreateChatCompletionRequest(
+          model: ChatCompletionModel.modelId('gpt-4o-mini'),
+          messages: [
+            ChatCompletionMessage.system(
+              content: 'You are a curriculum expert. $linguisticInstruction',
+            ),
+            ChatCompletionMessage.user(
+              content: ChatCompletionUserMessageContent.string(prompt),
+            ),
+          ],
+          temperature: 0.7,
+          responseFormat: ResponseFormat.jsonSchema(
+            jsonSchema: JsonSchemaObject(
+              name: 'StudyProgram',
+              strict: true,
+              schema: {
+                'type': 'object',
+                'properties': {
+                  'title': {'type': 'string'},
+                  'brief_description': {'type': 'string'},
+                  'objectives': {
+                    'type': 'array',
+                    'items': {'type': 'string'},
+                  },
+                },
+                'required': ['title', 'brief_description', 'objectives'],
+                'additionalProperties': false,
+              },
+            ),
+          ),
+        ),
+      );
+
+      final responseContent = completion.choices.first.message.content;
+      if (responseContent != null) {
+        final data = AppHelper.jsonDecodeHelper(responseContent);
+
+        // Map response to your existing controllers
+        titleController.text = data['title'] ?? '';
+        briefDescriptionController.text = data['brief_description'] ?? '';
+
+        final List<dynamic> newObjectives = data['objectives'] ?? [];
+        if (newObjectives.isNotEmpty) {
+          objectives.assignAll(newObjectives.map((e) => e.toString()).toList());
+        }
+
+        AppSnackbar.success(context, AppHelper.translate('content_generated_successfully'));
+      }
+    } catch (e) {
+      debugPrint('Error generating content: $e');
+      AppSnackbar.error(context, '${AppHelper.translate('error_generating_content')}: $e');
+    } finally {
+      isGeneratingAi.value = false;
+    }
   }
 
   @override

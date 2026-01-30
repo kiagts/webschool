@@ -1,0 +1,93 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:skulhub/models/online_exam/online_exam_model.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
+
+class OnlineExamListController extends GetxController {
+  final BuildContext context;
+  final String eventId;
+
+  OnlineExamListController({required this.context, required this.eventId});
+
+  final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
+
+  // State
+  final isLoading = RxBool(false);
+  final allExams = RxList<OnlineExamModel>([]); // Original list
+  final displayExams = RxList<OnlineExamModel>([]); // Filtered list
+  final searchQuery = RxString('');
+
+  @override
+  void onInit() {
+    super.onInit();
+    fetchExams();
+  }
+
+  Future<void> fetchExams() async {
+    isLoading.value = true;
+    try {
+      // Query exams specifically for this Event ID
+      final snapshot = await dbRefs.onlineExamRef.where('examEventId', isEqualTo: eventId).get();
+
+      final exams = snapshot.docs.map((doc) {
+        return OnlineExamModel.fromMap(doc.data() as Map<String, dynamic>, doc.id);
+      }).toList();
+
+      // Sort by creation or title (optional)
+      exams.sort((a, b) => a.title.compareTo(b.title));
+
+      allExams.assignAll(exams);
+      updateDisplayItems();
+    } catch (e) {
+      debugPrint('Error fetching exams: $e');
+      AppSnackbar.error(context, 'Failed to load exams');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  void updateDisplayItems() {
+    if (searchQuery.value.isEmpty) {
+      displayExams.assignAll(allExams);
+    } else {
+      final query = searchQuery.value.toLowerCase();
+      displayExams.assignAll(
+        allExams.where((exam) {
+          return exam.title.toLowerCase().contains(query) || (exam.code?.toLowerCase().contains(query) ?? false) || exam.category.toLowerCase().contains(query);
+        }).toList(),
+      );
+    }
+  }
+
+  Future<void> deleteExam(String examId) async {
+    // Confirm Dialog
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Exam'),
+        content: const Text('Are you sure you want to delete this exam? This action cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      try {
+        await dbRefs.onlineExamRef.doc(examId).delete();
+        allExams.removeWhere((e) => e.id == examId);
+        updateDisplayItems();
+        AppSnackbar.success(context, 'Exam deleted successfully');
+      } catch (e) {
+        AppSnackbar.error(context, 'Failed to delete exam');
+      }
+    }
+  }
+}

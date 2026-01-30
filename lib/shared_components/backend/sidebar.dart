@@ -316,6 +316,7 @@ class Sidebar extends StatelessWidget {
     // Using Routes available in your AppUrl
     final adminRoutes = [
       AppUrl.learningManagement,
+      AppUrl.onlineExamManagement,
       AppUrl.academyManagement,
       AppUrl.contentManagement,
       AppUrl.financeManagement,
@@ -399,6 +400,7 @@ class Sidebar extends StatelessWidget {
 
                         // Items for Admin Only
                         if (isAdmin) ...[
+                          _buildSubMenuItem(context, "online_exam_management", EvaIcons.monitorOutline, AppUrl.onlineExamManagement),
                           _buildSubMenuItem(context, "academy_management", EvaIcons.briefcaseOutline, AppUrl.academyManagement),
                           _buildSubMenuItem(context, "content_management", EvaIcons.layersOutline, AppUrl.contentManagement),
                           _buildSubMenuItem(context, "finance_management", EvaIcons.creditCardOutline, AppUrl.financeManagement),
@@ -486,10 +488,13 @@ class SidebarController extends GetxController {
       selectedIndex.value = 5;
     } else if (location.startsWith(AppUrl.support)) {
       selectedIndex.value = 6;
+    } else if (location.startsWith(AppUrl.onlineExamManagement)) {
+      // <--- TAMBAHKAN LOGIC INI
+      selectedIndex.value = 7; // Gunakan index group yang sama atau index baru jika perlu logic spesifik
     } else if (location.startsWith(AppUrl.academyManagement)) {
-      selectedIndex.value = 7;
+      selectedIndex.value = 8; // Sesuaikan index jika perlu
     } else if (location.startsWith(AppUrl.setting)) {
-      selectedIndex.value = 8;
+      selectedIndex.value = 9;
     }
   }
 }

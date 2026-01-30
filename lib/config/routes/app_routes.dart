@@ -10,6 +10,7 @@ import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/features/backend/event/views/event_screen.dart';
 import 'package:skulhub/features/backend/finance/views/finance_management_screen.dart';
+import 'package:skulhub/features/backend/online_exam/views/online_exam_event_list_screen.dart';
 import 'package:skulhub/features/backend/payment/bank_transfer/bank_transfer_payment_status_screen.dart';
 import 'package:skulhub/features/backend/payment/midtrans/midtrans_cancel_screen.dart';
 import 'package:skulhub/features/backend/payment/midtrans/midtrans_payment_status_screen.dart';
@@ -238,6 +239,14 @@ class AppRoutes {
             path: AppUrl.learningManagement,
             pageBuilder: (context, state) => buildPageWithTransition(
               const LearningManagementScreen(),
+              state,
+            ),
+          ),
+
+          GoRoute(
+            path: AppUrl.onlineExamManagement,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const OnlineExamEventListScreen(),
               state,
             ),
           ),

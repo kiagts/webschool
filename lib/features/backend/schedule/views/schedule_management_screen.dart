@@ -14,6 +14,7 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 
 import '../../../../models/schedule/teacher_schedule_model.dart';
 import '../controllers/schedule_management_controller.dart';
+import 'schedule_management_screen_full.dart';
 
 class ScheduleManagementScreen extends StatefulWidget {
   const ScheduleManagementScreen({super.key});
@@ -67,8 +68,6 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
   Widget build(BuildContext context) {
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) {
-        // FIX 1: Give the screen a fixed height on mobile so it doesn't crash
-        // inside the parent CustomScrollView (which has infinite height).
         return SizedBox(
           height: MediaQuery.of(context).size.height * 0.7,
           child: _buildScaffold(context, isMobile: true),
@@ -85,7 +84,6 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
       return LoadingOverlay(
         isLoading: controller.isLoadingOperation.value,
         color: Theme.of(context).cardColor.withOpacity(0.5),
-        // UPDATED: Progress Indicator to include the text status
         progressIndicator: Material(
           color: Colors.transparent,
           child: Column(
@@ -98,11 +96,11 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
                 decoration: BoxDecoration(
                   color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
+                  boxShadow: const [
                     BoxShadow(
                       color: Colors.black12,
                       blurRadius: 10,
-                      offset: const Offset(0, 5),
+                      offset: Offset(0, 5),
                     ),
                   ],
                 ),
@@ -120,7 +118,6 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // --- Main Schedule Area with InteractiveViewer ---
             Expanded(
               child: Container(
                 color: Theme.of(context).scaffoldBackgroundColor,
@@ -144,7 +141,6 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
                       ),
                     ),
 
-                    // Floating controls
                     Positioned(
                       bottom: 30,
                       right: 30,
@@ -153,10 +149,10 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
                         children: [
                           FloatingActionButton.small(
                             heroTag: "resetZoom",
-                            tooltip: "Reset View",
+                            tooltip: "Full View",
                             backgroundColor: Theme.of(context).cardColor,
                             elevation: 4,
-                            onPressed: _resetZoom,
+                            onPressed: () => AppRoutes.pushGlobalScreen(child: ScheduleManagementScreenFull()),
                             child: Icon(EvaIcons.expandOutline, color: Theme.of(context).iconTheme.color),
                           ),
                           const SizedBox(height: 12),
@@ -181,12 +177,11 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
               ),
             ),
 
-            // --- Sidebar Teacher Pool ---
             if (!isMobile)
               AnimatedContainer(
                 duration: const Duration(milliseconds: 300),
                 curve: Curves.easeInOutCubic,
-                width: _isSidebarOpen ? 240 : 0,
+                width: _isSidebarOpen ? 260 : 0,
                 child: _isSidebarOpen
                     ? Container(
                         decoration: BoxDecoration(
@@ -208,8 +203,6 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
       );
     });
   }
-
-  // --- Grid Components ---
 
   Widget _buildHeaderRow(ScheduleManagementController controller) {
     return Row(
@@ -246,13 +239,13 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
     final startRow = controller.dayConfigs.take(dayIndex).fold(0, (sum, config) => sum + (config.isActive ? config.slots : 0));
     final slotsPerDay = controller.dayConfigs[dayIndex].slots;
     final breaks = controller.dayConfigs[dayIndex].breaks;
+    final dayName = controller.dayConfigs[dayIndex].day;
 
     final totalWidth = _timeColWidth + (controller.classes.length * (_cellSize + 4));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Day Name Header
         Container(
           width: totalWidth,
           margin: const EdgeInsets.only(top: 16, bottom: 6),
@@ -263,7 +256,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
             boxShadow: [BoxShadow(color: Theme.of(context).colorScheme.primary.withOpacity(0.3), blurRadius: 4, offset: const Offset(0, 2))],
           ),
           child: Text(
-            controller.dayConfigs[dayIndex].day.toUpperCase(),
+            dayName.toUpperCase(),
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: Colors.white,
               fontWeight: FontWeight.bold,
@@ -272,7 +265,6 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
           ),
         ),
 
-        // Slots
         ...List.generate(slotsPerDay, (slotIndex) {
           final rowIndex = startRow + slotIndex;
           final timeRange = controller.getTimeRangeForSlot(rowIndex);
@@ -281,7 +273,6 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
             children: [
               Row(
                 children: [
-                  // Time Column
                   Container(
                     width: _timeColWidth,
                     height: _cellSize,
@@ -315,15 +306,13 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
                     ),
                   ),
 
-                  // Grid Cells
                   ...List.generate(
                     controller.classes.length,
-                    (colIndex) => _buildSlot(controller, rowIndex, colIndex, context),
+                    (colIndex) => _buildSlot(controller, rowIndex, colIndex, context, dayName, slotIndex + 1),
                   ),
                 ],
               ),
 
-              // Breaks
               ...breaks
                   .where((b) => b.afterSlot == slotIndex)
                   .map(
@@ -354,9 +343,12 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
     );
   }
 
-  Widget _buildSlot(ScheduleManagementController controller, int rowIndex, int colIndex, BuildContext context) {
+  Widget _buildSlot(ScheduleManagementController controller, int rowIndex, int colIndex, BuildContext context, String dayFull, int slotNum) {
     final index = rowIndex * controller.classes.length + colIndex;
     final slot = controller.schedule[rowIndex][colIndex];
+
+    final shortDay = dayFull.length >= 3 ? dayFull.substring(0, 3).toUpperCase() : dayFull.toUpperCase();
+    final className = controller.classes[colIndex];
 
     return Obx(() {
       final isEmpty = slot.value.isEmpty;
@@ -389,12 +381,32 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
               onLongPress: () => controller.deleteSlot(rowIndex, colIndex),
               child: Center(
                 child: isEmpty
-                    ? Text(
-                        'Empty',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontSize: 8,
-                          color: Theme.of(context).disabledColor.withOpacity(0.4),
-                        ),
+                    ? Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '$shortDay-$slotNum',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).disabledColor.withOpacity(0.3),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2.0),
+                            child: Text(
+                              className,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                fontSize: 7,
+                                color: Theme.of(context).disabledColor.withOpacity(0.3),
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ],
                       )
                     : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -477,23 +489,19 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
   }
 
   void _handleDrop(ScheduleManagementController controller, ScheduleSlot data, int rowIndex, int colIndex) {
-    // 1. Resolve Target Classroom
     String targetClassroomId = controller.classrooms.entries.firstWhere((entry) => entry.value.name == controller.classes[colIndex]).key;
 
-    // 2. Find Assignment Data
     TeachingAssignmentModel? assignment = controller.availableAssignments.firstWhereOrNull(
       (a) => a.teacherId == data.teacherId && a.classroomId == data.classroomId,
     );
 
     if (assignment == null) return;
 
-    // 3. Check for Classroom Mismatch
     if (assignment.classroomId != targetClassroomId) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Classroom Mismatch'), backgroundColor: Colors.red));
       return;
     }
 
-    // --- FIX START: CHECK FOR TEACHER CONFLICT ---
     if (controller.hasTeacherConflict(data.teacherId!, rowIndex, colIndex)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -504,11 +512,9 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
           duration: const Duration(seconds: 2),
         ),
       );
-      return; // Stop the drop
+      return;
     }
-    // --- FIX END ---
 
-    // 4. CHECK LIMITS
     String key = '${assignment.teacherId}:${assignment.classroomId}';
     int currentCount = controller.teacherAssignmentCounts[key] ?? 0;
     int maxMeetings = assignment.weeklyMeetings ?? 0;
@@ -521,17 +527,15 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
           duration: const Duration(seconds: 2),
         ),
       );
-      return; // Stop the drop
+      return;
     }
 
-    // 5. Update the Schedule Slot
     controller.schedule[rowIndex][colIndex].value = ScheduleSlot(
       teacherId: data.teacherId,
       subjectId: data.subjectId,
       classroomId: targetClassroomId,
     );
 
-    // 6. RECALCULATE COUNTS
     controller.teacherAssignmentCounts.clear();
 
     int currentRow = 0;
@@ -555,50 +559,56 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
     controller.refreshTeacherPool();
   }
 
-  // --- Teacher Pool Sidebar ---
-
   Widget _buildTeacherPool(ScheduleManagementController controller, BuildContext context) {
     return Column(
       children: [
-        // Sidebar Header
+        // Sidebar Header - Info, Total, Remaining, Occupied
         Container(
-          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
             border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.5))),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(EvaIcons.peopleOutline, size: 20, color: Theme.of(context).colorScheme.primary),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
                 children: [
                   Text(
-                    "Teachers",
+                    "Info & Stats",
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                   ),
-                  Text(
-                    "Drag to assign",
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).disabledColor),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(EvaIcons.close),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    iconSize: 20,
+                    onPressed: () => setState(() => _isSidebarOpen = false),
                   ),
                 ],
               ),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(EvaIcons.close),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                iconSize: 20,
-                onPressed: () => setState(() => _isSidebarOpen = false),
-              ),
+              const SizedBox(height: 12),
+              // Calculation Logic for Header
+              Obx(() {
+                int total = controller.getTotalRows() * controller.classes.length;
+                int occupied = 0;
+                for (var row in controller.schedule) {
+                  for (var slot in row) {
+                    if (!slot.value.isEmpty) occupied++;
+                  }
+                }
+                int remaining = total - occupied;
+
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _buildStatItem("Total", "$total", Colors.blue),
+                    _buildStatItem("Occupied", "$occupied", Colors.orange),
+                    _buildStatItem("Remaining", "$remaining", Colors.green),
+                  ],
+                );
+              }),
             ],
           ),
         ),
@@ -616,34 +626,24 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
 
               final sortedTeacherIds = groupedAssignments.keys.toList();
 
-              // -------------------------------------------------------
-              // SORTING LOGIC: Order by Teacher Code (Ascending)
-              // -------------------------------------------------------
               sortedTeacherIds.sort((a, b) {
                 final teacherA = controller.teachers[a];
                 final teacherB = controller.teachers[b];
-
                 final codeA = teacherA?.teacherCode ?? '';
                 final codeB = teacherB?.teacherCode ?? '';
-
-                // 1. Try to convert both to integers for comparison
                 final int? numA = int.tryParse(codeA);
                 final int? numB = int.tryParse(codeB);
 
                 if (numA != null && numB != null) {
-                  // If both are numbers, compare numerically (2 comes before 11)
                   return numA.compareTo(numB);
                 } else {
-                  // 2. If one or both are not numbers (e.g., "T1"), fall back to String sort
                   int res = codeA.toLowerCase().compareTo(codeB.toLowerCase());
-
                   if (res == 0) {
                     return (teacherA?.name ?? '').toLowerCase().compareTo((teacherB?.name ?? '').toLowerCase());
                   }
                   return res;
                 }
               });
-              // -------------------------------------------------------
 
               return ListView.builder(
                 padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
@@ -651,49 +651,62 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
                 itemBuilder: (context, index) {
                   final teacherId = sortedTeacherIds[index];
                   final assignments = groupedAssignments[teacherId]!;
-
-                  // Optional: Sort assignments within the teacher card by Classroom Name
-                  assignments.sort((a, b) {
-                    final classA = controller.classrooms[a.classroomId]?.name ?? '';
-                    final classB = controller.classrooms[b.classroomId]?.name ?? '';
-                    return classA.compareTo(classB);
-                  });
-
                   final teacher = controller.teachers[teacherId];
                   final teacherName = teacher?.name ?? 'Unknown';
                   final teacherCode = teacher?.teacherCode ?? 'N/A';
+
+                  // Calculate Overall Teacher Progress
+                  int teacherTotal = 0;
+                  int teacherRemaining = 0;
+                  for (var a in assignments) {
+                    teacherTotal += a.weeklyMeetings ?? 0;
+                    teacherRemaining += controller.getRemainingHours(teacherId, a.classroomId!);
+                  }
+                  final bool isFullyAssigned = teacherRemaining <= 0;
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 8.0),
                     child: Card(
                       elevation: 0,
-                      color: Theme.of(context).cardColor,
+                      color: isFullyAssigned ? Theme.of(context).disabledColor.withOpacity(0.05) : Theme.of(context).cardColor,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.3)),
+                        side: BorderSide(color: isFullyAssigned ? Theme.of(context).dividerColor.withOpacity(0.2) : Theme.of(context).dividerColor.withOpacity(0.5)),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: Theme(
                         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                         child: ExpansionTile(
                           initiallyExpanded: false,
-                          backgroundColor: Theme.of(context).cardColor,
-                          collapsedBackgroundColor: Theme.of(context).cardColor,
-                          tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                           leading: CircleAvatar(
-                            radius: 14,
-                            backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                            radius: 16,
+                            backgroundColor: isFullyAssigned ? Colors.grey.shade300 : Theme.of(context).colorScheme.primary.withOpacity(0.1),
                             child: Text(
                               teacherCode.isNotEmpty ? teacherCode.substring(0, min(2, teacherCode.length)) : 'T',
-                              style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
+                              style: TextStyle(fontSize: 10, color: isFullyAssigned ? Colors.grey : Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
                             ),
                           ),
                           title: Text(
-                            '$teacherName',
+                            teacherName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.labelMedium?.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: Theme.of(context).colorScheme.onSurface,
+                              color: isFullyAssigned ? Colors.grey : Theme.of(context).colorScheme.onSurface,
+                              decoration: isFullyAssigned ? TextDecoration.lineThrough : null,
+                            ),
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              'Assigned: ${teacherTotal - teacherRemaining} / $teacherTotal hrs',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: isFullyAssigned ? Colors.grey : Colors.green.shade700,
+                              ),
                             ),
                           ),
                           children: assignments.map((assignment) {
@@ -730,6 +743,21 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
     );
   }
 
+  Widget _buildStatItem(String label, String value, Color color) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color),
+        ),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 9, color: Colors.grey, fontWeight: FontWeight.w500),
+        ),
+      ],
+    );
+  }
+
   Widget _buildActionButton(BuildContext context, IconData icon, VoidCallback onTap, String tooltip) {
     return Tooltip(
       message: tooltip,
@@ -755,17 +783,17 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
     BuildContext context,
     TeachingAssignmentModel assignment,
   ) {
-    final teacherName = '${controller.teachers[assignment.teacherId!]?.name}';
+    final teacherCode = controller.teachers[assignment.teacherId!]?.teacherCode ?? 'TC';
+    final subjectCode = controller.subjects[assignment.subjectId!]?.code ?? 'SC';
     final subjectName = '${controller.subjects[assignment.subjectId!]?.name} (${controller.subjects[assignment.subjectId!]?.code})';
     final classroomName = controller.classrooms[assignment.classroomId!]?.name ?? 'Unknown';
-    final weeklyMeetings = assignment.weeklyMeetings ?? 0;
+
     final remainingHours = controller.getRemainingHours(assignment.teacherId!, assignment.classroomId!);
+    final totalHours = assignment.weeklyMeetings ?? 0;
     final isExhausted = remainingHours <= 0;
 
-    // Use pastel colors from controller logic
     final baseColor = controller.teacherSubjectColors['${assignment.teacherId}:${assignment.subjectId}']!;
     final tileColor = isExhausted ? Theme.of(context).disabledColor.withOpacity(0.05) : baseColor;
-
     final textColor = isExhausted ? Theme.of(context).disabledColor : Colors.black87;
 
     final slot = ScheduleSlot(
@@ -781,7 +809,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
       decoration: BoxDecoration(
         color: tileColor,
         borderRadius: BorderRadius.circular(8),
-        border: isExhausted ? Border.all(color: Theme.of(context).dividerColor) : null,
+        border: isExhausted ? Border.all(color: Theme.of(context).dividerColor.withOpacity(0.5)) : null,
         boxShadow: isExhausted
             ? null
             : [
@@ -804,6 +832,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: textColor,
+                    decoration: isExhausted ? TextDecoration.lineThrough : null,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -812,21 +841,26 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
                     Icon(EvaIcons.homeOutline, size: 12, color: textColor.withOpacity(0.6)),
                     const SizedBox(width: 4),
                     Text(
-                      '$classroomName',
+                      classroomName,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 11,
                         color: textColor.withOpacity(0.8),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Icon(EvaIcons.clockOutline, size: 12, color: textColor.withOpacity(0.6)),
-                    const SizedBox(width: 4),
-                    Text(
-                      '$remainingHours left',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: textColor.withOpacity(0.8),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: isExhausted ? Colors.transparent : Colors.white.withOpacity(0.4),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${totalHours - remainingHours} / $totalHours hrs',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: isExhausted ? textColor : Theme.of(context).colorScheme.primary,
+                        ),
                       ),
                     ),
                   ],
@@ -834,47 +868,68 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
               ],
             ),
           ),
-          if (!isExhausted) Icon(EvaIcons.gridOutline, color: textColor.withOpacity(0.3), size: 16),
         ],
       ),
     );
 
-    if (isExhausted) return tileContent;
+    if (isExhausted) return Opacity(opacity: 0.7, child: tileContent);
 
     return Draggable<ScheduleSlot>(
       data: slot,
       feedback: Material(
         elevation: 8.0,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(8),
         color: Colors.transparent,
         child: Container(
-          width: 200,
-          padding: const EdgeInsets.all(12),
+          width: _cellSize,
+          height: _cellSize,
           decoration: BoxDecoration(
             color: tileColor,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 4))],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                teacherName,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.black87),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                subjectName,
-                style: const TextStyle(fontSize: 11, color: Colors.black87),
-                textAlign: TextAlign.center,
-              ),
-              Text(
-                classroomName,
-                style: const TextStyle(fontSize: 11, color: Colors.black87),
-                textAlign: TextAlign.center,
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.2),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
               ),
             ],
+          ),
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  teacherCode,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.black87,
+                  ),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 1),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 0.5),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.4),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                  child: Text(
+                    subjectCode,
+                    style: const TextStyle(
+                      fontSize: 8,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black87,
+                    ),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

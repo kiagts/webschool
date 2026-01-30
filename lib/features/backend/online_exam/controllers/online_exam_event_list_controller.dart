@@ -1,0 +1,158 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/online_exam/exam_event_model.dart'; // Make sure this path exists
+import 'package:skulhub/models/user/user_model.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/services/user_service.dart';
+import 'package:skulhub/utils/ui/app_dialog.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
+
+class OnlineExamEventListController extends GetxController {
+  final BuildContext context;
+  OnlineExamEventListController({required this.context});
+
+  Rxn<UserModel> user = Get.find<UserController>().userData;
+  final dbRefs = Get.find<FirestoreReferences>();
+
+  final items = RxList<ExamEventModel>([]);
+  final displayItems = RxList<ExamEventModel>([]);
+  final isLoading = RxBool(false);
+  final totalItems = RxInt(0);
+  final currentPage = 1.obs;
+  final hasMorePages = RxBool(false);
+  int pageSize = 20;
+  final searchQuery = ''.obs;
+
+  @override
+  void onInit() {
+    super.onInit();
+    getData();
+  }
+
+  // Fetch all exam events
+  Future<void> getData() async {
+    if (isLoading.value) return;
+    isLoading.value = true;
+
+    try {
+      Query query = dbRefs.onlineExamEventRef;
+
+      // Filter by academic year or other logic if needed in the future
+      // For now, fetch all sorted by startDate descending (newest first)
+      query = query.orderBy('startDate', descending: true);
+
+      QuerySnapshot querySnapshot = await query.get();
+
+      items.assignAll(querySnapshot.docs.map<ExamEventModel>((doc) => ExamEventModel.fromSnapshot(doc)).toList());
+
+      totalItems.value = items.length;
+
+      await updateDisplayItems();
+    } catch (e) {
+      debugPrint('Error fetching exam events: $e');
+      AppSnackbar.error(context, 'Failed to fetch exam events');
+    } finally {
+      isLoading.value = false;
+      update();
+    }
+  }
+
+  // Update displayed items based on search and pagination
+  Future<void> updateDisplayItems() async {
+    List<ExamEventModel> filteredItems = items;
+    if (searchQuery.value.trim().isNotEmpty) {
+      final query = searchQuery.value.trim().toLowerCase();
+      filteredItems = items.where((item) {
+        final title = item.title.toLowerCase();
+        final type = item.type.toLowerCase();
+        final academicYear = item.academicYear.toLowerCase();
+        return title.contains(query) || type.contains(query) || academicYear.contains(query);
+      }).toList();
+    }
+
+    // Apply client-side pagination
+    final startIndex = (currentPage.value - 1) * pageSize;
+    final endIndex = startIndex + pageSize;
+
+    // Safety check for empty lists
+    if (startIndex >= filteredItems.length) {
+      displayItems.clear();
+      hasMorePages.value = false;
+    } else {
+      displayItems.assignAll(filteredItems.take(endIndex).skip(startIndex).toList());
+      hasMorePages.value = endIndex < filteredItems.length;
+    }
+
+    update();
+  }
+
+  // Check for associated exams before deletion
+  Future<int> checkAssociatedExams(String eventId) async {
+    try {
+      // Assuming 'onlineExamRef' contains the individual exams and they have 'examEventId'
+      final snapshot = await dbRefs.onlineExamRef
+          .where('examEventId', isEqualTo: eventId)
+          .limit(1) // We only need to know if ANY exist
+          .get();
+
+      return snapshot.size;
+    } catch (e) {
+      debugPrint('Error checking associated exams: $e');
+      return 0;
+    }
+  }
+
+  // Delete event with validation
+  Future<void> deleteEvent(String eventId, BuildContext context) async {
+    AppDialog.show(
+      context: context,
+      title: 'Confirm Deletion',
+      content: 'Do you really want to delete this Exam Event?',
+      confirmText: 'Yes, Delete',
+      cancelText: 'Cancel',
+      onConfirm: () async {
+        try {
+          isLoading.value = true;
+
+          // 1. Check if there are exams inside this event
+          final associatedCount = await checkAssociatedExams(eventId);
+
+          if (associatedCount > 0) {
+            isLoading.value = false;
+            AppSnackbar.error(context, 'Cannot delete Event. It contains active exams/questions. Please delete the exams inside it first.');
+            return;
+          }
+
+          // 2. Delete the event
+          await dbRefs.onlineExamEventRef.doc(eventId).delete();
+
+          // 3. Refresh
+          isLoading.value = false;
+          await refreshData();
+
+          AppSnackbar.success(context, 'Exam Event deleted successfully.');
+        } catch (e) {
+          isLoading.value = false;
+          debugPrint('Error deleting event: $e');
+          AppSnackbar.error(context, 'Failed to delete event: $e');
+        }
+      },
+    );
+  }
+
+  Future<void> refreshData() async {
+    currentPage.value = 1;
+    items.clear();
+    displayItems.clear();
+    await getData();
+  }
+
+  void loadMore() {
+    if (hasMorePages.value) {
+      currentPage.value++;
+      updateDisplayItems();
+    }
+  }
+}

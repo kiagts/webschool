@@ -220,6 +220,11 @@ class FirestoreReferences extends GetxController {
 
   CollectionReference get articlesRef => _getSubcollectionRef('article');
 
+  // --- NEW REFERENCES FOR ONLINE EXAM ---
+  CollectionReference get onlineExamEventRef => _getSubcollectionRef('online_exam_event');
+  CollectionReference get onlineExamRef => _getSubcollectionRef('online_exam');
+  // ---------------------------------------
+
   CollectionReference chatMessagesRef({required String roomId}) {
     _checkInitialization();
     return _firestore.collection('schools/${schoolId.value}/chat_room/$roomId/messages');

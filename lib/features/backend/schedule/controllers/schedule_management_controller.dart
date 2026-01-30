@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:openai_dart/openai_dart.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
@@ -39,13 +40,29 @@ class ScheduleManagementController extends GetxController {
   final RxMap<String, String> slotDocIds = <String, String>{}.obs;
   late List<List<ScheduleSlot>> originalSchedule;
 
+  OpenAIClient? openAIClient;
+  final RxBool isGeneratingAi = false.obs;
+
   @override
   void onReady() {
     super.onReady();
+    _initializeOpenAI();
     dayConfigs.value = days.map((day) => DayConfig(day: day)).toList();
     runningYear = institutionSettingController.schoolSetting.value?.runningYear ?? '';
     schedule = RxList<RxList<Rx<ScheduleSlot>>>([]);
     fetchDataFromFirestore();
+  }
+
+  Future<void> _initializeOpenAI() async {
+    try {
+      // settingsController is already injected in your code
+      final apiKey = institutionSettingController.schoolSetting.value?.gptApiKey ?? '';
+      if (apiKey.isNotEmpty) {
+        openAIClient = OpenAIClient(apiKey: apiKey);
+      }
+    } catch (e) {
+      debugPrint('Error initializing OpenAI: $e');
+    }
   }
 
   int getSlotsForDay(String day) {
@@ -811,5 +828,112 @@ class ScheduleManagementController extends GetxController {
     } finally {
       isLoading.value = false;
     }
+  }
+
+  Map<String, dynamic> _buildScheduleContext() {
+    // 1. Identify Remaining Work (Assignments not yet filled)
+    List<Map<String, dynamic>> remainingTasks = [];
+
+    // Recalculate current counts just to be safe
+    Map<String, int> currentCounts = {};
+    int totalRows = getTotalRows();
+
+    // Map existing teacher busy times: teacherId -> Set of Row Indices
+    Map<String, Set<int>> teacherBusyRows = {};
+
+    for (int r = 0; r < totalRows; r++) {
+      for (int c = 0; c < classes.length; c++) {
+        final slot = schedule[r][c].value;
+        if (!slot.isEmpty) {
+          // Track counts
+          String key = '${slot.teacherId}:${slot.classroomId}';
+          currentCounts[key] = (currentCounts[key] ?? 0) + 1;
+
+          // Track busy rows for conflict checks
+          if (slot.teacherId != null) {
+            teacherBusyRows.putIfAbsent(slot.teacherId!, () => {});
+            teacherBusyRows[slot.teacherId]!.add(r);
+          }
+        }
+      }
+    }
+
+    // Filter assignments that still need slots
+    for (var assignment in allAssignments) {
+      String key = '${assignment.teacherId}:${assignment.classroomId}';
+      int current = currentCounts[key] ?? 0;
+      int needed = assignment.weeklyMeetings ?? 0;
+      int remaining = needed - current;
+
+      if (remaining > 0) {
+        remainingTasks.add({
+          'teacherId': assignment.teacherId,
+          'subjectId': assignment.subjectId,
+          'classroomId': assignment.classroomId,
+          'className': classrooms[assignment.classroomId]?.name,
+          'teacherName': teachers[assignment.teacherId]?.name,
+          'sessionsNeeded': remaining,
+        });
+      }
+    }
+
+    // 2. Map Available Slots per Class
+    // Format: { "Class A": [0, 1, 4, 5], "Class B": [2, 3] } (List of empty Row Indices)
+    Map<String, List<int>> emptySlotsPerClass = {};
+    for (int c = 0; c < classes.length; c++) {
+      String className = classes[c];
+      emptySlotsPerClass[className] = [];
+      for (int r = 0; r < totalRows; r++) {
+        if (schedule[r][c].value.isEmpty) {
+          emptySlotsPerClass[className]!.add(r);
+        }
+      }
+    }
+
+    // 3. Serialize Busy Rows for AI Constraint Checking
+    Map<String, List<int>> serializedBusyRows = {};
+    teacherBusyRows.forEach((key, value) {
+      serializedBusyRows[key] = value.toList();
+    });
+
+    return {
+      'remainingTasks': remainingTasks,
+      'emptySlotsPerClass': emptySlotsPerClass,
+      'teacherBusyRows': serializedBusyRows,
+      'totalRows': totalRows,
+    };
+  }
+
+  int getTotalHours(String teacherId, String classroomId) {
+    final assignment = allAssignments.firstWhereOrNull(
+      (a) => a.teacherId == teacherId && a.classroomId == classroomId,
+    );
+    return assignment?.weeklyMeetings ?? 0;
+  }
+
+  int get totalSlotsCount => getTotalRows() * classes.length;
+
+  int get occupiedSlotsCount {
+    int count = 0;
+    for (var row in schedule) {
+      for (var slot in row) {
+        if (!slot.value.isEmpty) count++;
+      }
+    }
+    return count;
+  }
+
+  int get remainingSlotsCount => totalSlotsCount - occupiedSlotsCount;
+
+  // Helper to get total/remaining for a specific teacher across ALL their assignments
+  Map<String, int> getTeacherTotalProgress(String teacherId) {
+    int total = 0;
+    int remaining = 0;
+    final teacherAssignments = allAssignments.where((a) => a.teacherId == teacherId);
+    for (var a in teacherAssignments) {
+      total += a.weeklyMeetings ?? 0;
+      remaining += getRemainingHours(teacherId, a.classroomId!);
+    }
+    return {'total': total, 'remaining': remaining};
   }
 }

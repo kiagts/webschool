@@ -1,0 +1,227 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class OnlineExamModel {
+  final String id;
+  final String? examEventId;
+
+  final String? code;
+  final String title;
+  final String? description;
+
+  final String academicYear;
+  final String semester;
+  final String category;
+
+  final String subjectId;
+  final String teacherId;
+
+  // Pengawas
+  final List<String> proctorIds; // Pengawas Umum (Opsional)
+  final Map<String, List<String>> classProctors; // BARU: Pengawas per Kelas (Map<ClassId, List<UserId>>)
+
+  final Map<String, ExamTimeWindow> classSchedules;
+  final List<String> assignedClassIds;
+
+  final int durationMinutes;
+  final int passingGrade;
+  final int maxAttempts;
+
+  final bool isRandomQuestion;
+
+  // Security Features
+  final bool enableSuspiciousProtection;
+  final int suspiciousTolerance;
+  final bool disableScreenCapture;
+  final List<String> supportedPlatforms;
+
+  // Token & Submission Rules
+  final String? startToken;
+  final String? endToken;
+  final int? submissionAllowedInLastMinutes;
+
+  final List<dynamic>? questions;
+
+  OnlineExamModel({
+    required this.id,
+    this.examEventId,
+    this.code,
+    required this.title,
+    this.description,
+    required this.academicYear,
+    required this.semester,
+    required this.category,
+    required this.subjectId,
+    required this.teacherId,
+    this.proctorIds = const [],
+    this.classProctors = const {}, // Default kosong
+    required this.classSchedules,
+    required this.durationMinutes,
+    this.passingGrade = 75,
+    this.maxAttempts = 1,
+    this.isRandomQuestion = true,
+    this.enableSuspiciousProtection = true,
+    this.suspiciousTolerance = 3,
+    this.disableScreenCapture = false,
+    this.supportedPlatforms = const ['Web', 'Android', 'iOS', 'Windows'],
+    this.startToken,
+    this.endToken,
+    this.submissionAllowedInLastMinutes,
+    this.questions,
+  }) : assignedClassIds = classSchedules.keys.toList();
+
+  OnlineExamModel copyWith({
+    String? id,
+    String? examEventId,
+    String? code,
+    String? title,
+    String? description,
+    String? academicYear,
+    String? semester,
+    String? category,
+    List<String>? proctorIds,
+    Map<String, List<String>>? classProctors,
+    Map<String, ExamTimeWindow>? classSchedules,
+    int? durationMinutes,
+    int? passingGrade,
+    int? maxAttempts,
+    bool? isRandomQuestion,
+    bool? enableSuspiciousProtection,
+    int? suspiciousTolerance,
+    bool? disableScreenCapture,
+    List<String>? supportedPlatforms,
+    String? startToken,
+    String? endToken,
+    int? submissionAllowedInLastMinutes,
+    List<dynamic>? questions,
+  }) {
+    return OnlineExamModel(
+      id: id ?? this.id,
+      examEventId: examEventId ?? this.examEventId,
+      code: code ?? this.code,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      academicYear: academicYear ?? this.academicYear,
+      semester: semester ?? this.semester,
+      category: category ?? this.category,
+      subjectId: this.subjectId,
+      teacherId: this.teacherId,
+      proctorIds: proctorIds ?? this.proctorIds,
+      classProctors: classProctors ?? this.classProctors,
+      classSchedules: classSchedules ?? this.classSchedules,
+      durationMinutes: durationMinutes ?? this.durationMinutes,
+      passingGrade: passingGrade ?? this.passingGrade,
+      maxAttempts: maxAttempts ?? this.maxAttempts,
+      isRandomQuestion: isRandomQuestion ?? this.isRandomQuestion,
+      enableSuspiciousProtection: enableSuspiciousProtection ?? this.enableSuspiciousProtection,
+      suspiciousTolerance: suspiciousTolerance ?? this.suspiciousTolerance,
+      disableScreenCapture: disableScreenCapture ?? this.disableScreenCapture,
+      supportedPlatforms: supportedPlatforms ?? this.supportedPlatforms,
+      startToken: startToken ?? this.startToken,
+      endToken: endToken ?? this.endToken,
+      submissionAllowedInLastMinutes: submissionAllowedInLastMinutes ?? this.submissionAllowedInLastMinutes,
+      questions: questions ?? this.questions,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'examEventId': examEventId,
+      'code': code,
+      'title': title,
+      'description': description,
+      'academicYear': academicYear,
+      'semester': semester,
+      'category': category,
+      'subjectId': subjectId,
+      'teacherId': teacherId,
+      'proctorIds': proctorIds,
+      'classProctors': classProctors, // Simpan Map<String, List<String>>
+      'classSchedules': classSchedules.map((key, value) => MapEntry(key, value.toMap())),
+      'assignedClassIds': classSchedules.keys.toList(),
+      'durationMinutes': durationMinutes,
+      'passingGrade': passingGrade,
+      'maxAttempts': maxAttempts,
+      'isRandomQuestion': isRandomQuestion,
+      'enableSuspiciousProtection': enableSuspiciousProtection,
+      'suspiciousTolerance': suspiciousTolerance,
+      'disableScreenCapture': disableScreenCapture,
+      'supportedPlatforms': supportedPlatforms,
+      'startToken': startToken,
+      'endToken': endToken,
+      'submissionAllowedInLastMinutes': submissionAllowedInLastMinutes,
+      'questions': questions,
+    };
+  }
+
+  factory OnlineExamModel.fromMap(Map<String, dynamic> map, String docId) {
+    // Helper untuk jadwal
+    Map<String, ExamTimeWindow> schedules = {};
+    if (map['classSchedules'] != null) {
+      (map['classSchedules'] as Map<String, dynamic>).forEach((key, value) {
+        if (value != null) {
+          schedules[key] = ExamTimeWindow.fromMap(value as Map<String, dynamic>);
+        }
+      });
+    }
+
+    // Helper untuk Proctors per Kelas
+    Map<String, List<String>> cProctors = {};
+    if (map['classProctors'] != null) {
+      (map['classProctors'] as Map<String, dynamic>).forEach((key, value) {
+        if (value != null) {
+          cProctors[key] = List<String>.from(value);
+        }
+      });
+    }
+
+    return OnlineExamModel(
+      id: docId,
+      examEventId: map['examEventId'],
+      code: map['code'],
+      title: map['title'] ?? '',
+      description: map['description'],
+      academicYear: map['academicYear'] ?? '',
+      semester: map['semester'] ?? '',
+      category: map['category'] ?? 'UAS',
+      subjectId: map['subjectId'] ?? '',
+      teacherId: map['teacherId'] ?? '',
+      proctorIds: List<String>.from(map['proctorIds'] ?? []),
+      classProctors: cProctors,
+      classSchedules: schedules,
+      durationMinutes: map['durationMinutes'] ?? 90,
+      passingGrade: map['passingGrade'] ?? 75,
+      maxAttempts: map['maxAttempts'] ?? 1,
+      isRandomQuestion: map['isRandomQuestion'] ?? false,
+      enableSuspiciousProtection: map['enableSuspiciousProtection'] ?? false,
+      suspiciousTolerance: map['suspiciousTolerance'] ?? 3,
+      disableScreenCapture: map['disableScreenCapture'] ?? false,
+      supportedPlatforms: List<String>.from(map['supportedPlatforms'] ?? ['Web', 'Android', 'iOS', 'Windows']),
+      startToken: map['startToken'],
+      endToken: map['endToken'],
+      submissionAllowedInLastMinutes: map['submissionAllowedInLastMinutes'],
+      questions: map['questions'] as List<dynamic>?,
+    );
+  }
+}
+
+class ExamTimeWindow {
+  final DateTime start;
+  final DateTime end;
+
+  ExamTimeWindow({required this.start, required this.end});
+
+  Map<String, dynamic> toMap() {
+    return {
+      'start': Timestamp.fromDate(start),
+      'end': Timestamp.fromDate(end),
+    };
+  }
+
+  factory ExamTimeWindow.fromMap(Map<String, dynamic> map) {
+    return ExamTimeWindow(
+      start: (map['start'] as Timestamp).toDate(),
+      end: (map['end'] as Timestamp).toDate(),
+    );
+  }
+}

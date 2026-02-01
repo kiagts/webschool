@@ -377,7 +377,7 @@ class StudentAdmissionListController extends GetxController {
         await FileSaver.instance.saveFile(
           name: 'student_admission',
           bytes: uint8list,
-          fileExtension: 'xlsx',
+          fileExtension: 'csv',
           mimeType: MimeType.microsoftExcel,
         );
       } else {

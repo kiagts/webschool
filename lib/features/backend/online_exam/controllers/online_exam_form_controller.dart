@@ -8,7 +8,6 @@ import 'package:skulhub/models/online_exam/exam_event_model.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -32,7 +31,6 @@ class OnlineExamFormController extends GetxController {
 
   // Data Sources
   final parentEvent = Rxn<ExamEventModel>();
-
   final subjects = RxList<Map<String, dynamic>>([]);
   final availableClasses = RxList<Map<String, dynamic>>([]);
   final teachers = RxList<Map<String, dynamic>>([]);
@@ -52,10 +50,28 @@ class OnlineExamFormController extends GetxController {
   final customClassSchedules = RxMap<String, ExamTimeWindow>({});
   final customClassProctors = RxMap<String, List<String>>({});
 
+  // --- NEW: Questions Configuration ---
+  final numberOfQuestionsController = TextEditingController();
+  final examQuestions = RxList<dynamic>([]);
+
+  // Helper: Get Sorted Class IDs for UI Display (A-Z)
+  List<String> get sortedSelectedClassIds {
+    final selectedObjects = availableClasses.where((c) => selectedClassIds.contains(c['id'])).toList();
+    // Assuming availableClasses is already sorted A-Z during fetch, but we sort again to be safe
+    selectedObjects.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
+    return selectedObjects.map((c) => c['id'] as String).toList();
+  }
+
   @override
   void onInit() {
     super.onInit();
     _initializeData();
+  }
+
+  @override
+  void onClose() {
+    numberOfQuestionsController.dispose();
+    super.onClose();
   }
 
   Future<void> _initializeData() async {
@@ -83,18 +99,15 @@ class OnlineExamFormController extends GetxController {
 
   void _setDefaults() {
     isSuspicionProtectionEnabled.value = true;
-
     initialValues = {
       'durationMinutes': '90',
       'passingGrade': '75',
       'maxAttempts': '1',
       'isRandomQuestion': true,
-
       'enableSuspiciousProtection': true,
       'suspiciousTolerance': '3',
       'disableScreenCapture': false,
       'supportedPlatforms': ['Web', 'Android', 'iOS', 'Windows'],
-
       'startDate': parentEvent.value?.startDate,
       'endDate': parentEvent.value?.endDate,
       'category': parentEvent.value?.type ?? 'UAS',
@@ -117,16 +130,7 @@ class OnlineExamFormController extends GetxController {
   Future<void> _fetchSubjects() async {
     try {
       final result = await AcademyService.getSubject('');
-      subjects.assignAll(
-        result
-            .map(
-              (s) => {
-                'id': s.id,
-                'name': s.name,
-              },
-            )
-            .toList(),
-      );
+      subjects.assignAll(result.map((s) => {'id': s.id, 'name': s.name}).toList());
     } catch (e) {
       debugPrint("Err subjects: $e");
     }
@@ -135,9 +139,7 @@ class OnlineExamFormController extends GetxController {
   Future<void> _fetchTeachers() async {
     try {
       final result = await UserService.getUserByType('teacher');
-      teachers.assignAll(
-        result.map((u) => {'id': u.id, 'name': u.name}).toList(),
-      );
+      teachers.assignAll(result.map((u) => {'id': u.id, 'name': u.name}).toList());
     } catch (e) {
       debugPrint("Err teachers: $e");
     }
@@ -150,15 +152,12 @@ class OnlineExamFormController extends GetxController {
       if (targetIds.isEmpty) return;
 
       final snapshot = await dbRefs.classroomRef.where(FieldPath.documentId, whereIn: targetIds.take(10).toList()).get();
-
       final classes = snapshot.docs.map((doc) {
         final data = doc.data() as Map<String, dynamic>;
-        return {
-          'id': doc.id,
-          'name': data['name'] ?? 'Unknown Class',
-        };
+        return {'id': doc.id, 'name': data['name'] ?? 'Unknown Class'};
       }).toList();
 
+      // Sort Alphabetically
       classes.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
       availableClasses.assignAll(classes);
     } catch (e) {
@@ -175,17 +174,15 @@ class OnlineExamFormController extends GetxController {
       selectedSubject.value = exam.subjectId;
       selectedCategory.value = exam.category;
       isSuspicionProtectionEnabled.value = exam.enableSuspiciousProtection;
-
       selectedClassIds.assignAll(exam.assignedClassIds);
       customClassSchedules.assignAll(exam.classSchedules);
       customClassProctors.assignAll(exam.classProctors);
 
-      DateTime? globalStart;
-      DateTime? globalEnd;
-      if (exam.classSchedules.isNotEmpty) {
-        final first = exam.classSchedules.values.first;
-        globalStart = first.start;
-        globalEnd = first.end;
+      // --- NEW: Load Questions Data ---
+      // Ensure your OnlineExamModel has the 'numberOfQuestions' field
+      numberOfQuestionsController.text = exam.numberOfQuestions?.toString() ?? '';
+      if (exam.questions != null) {
+        examQuestions.assignAll(exam.questions!);
       }
 
       initialValues = {
@@ -197,14 +194,12 @@ class OnlineExamFormController extends GetxController {
         'maxAttempts': exam.maxAttempts.toString(),
         'isRandomQuestion': exam.isRandomQuestion,
         'assignedClassIds': exam.assignedClassIds,
-        'startDate': globalStart,
-        'endDate': globalEnd,
-
+        'startDate': exam.classSchedules.isNotEmpty ? exam.classSchedules.values.first.start : null,
+        'endDate': exam.classSchedules.isNotEmpty ? exam.classSchedules.values.first.end : null,
         'enableSuspiciousProtection': exam.enableSuspiciousProtection,
         'suspiciousTolerance': exam.suspiciousTolerance.toString(),
         'disableScreenCapture': exam.disableScreenCapture,
         'supportedPlatforms': exam.supportedPlatforms,
-
         'startToken': exam.startToken,
         'endToken': exam.endToken,
         'submissionAllowedInLastMinutes': exam.submissionAllowedInLastMinutes?.toString(),
@@ -212,136 +207,51 @@ class OnlineExamFormController extends GetxController {
     }
   }
 
-  // --- Logic Helper ---
+  // --- Logic Helpers ---
 
   void generateToken(String fieldName) {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final rnd = Random();
     String token = String.fromCharCodes(Iterable.generate(6, (_) => chars.codeUnitAt(rnd.nextInt(chars.length))));
-
     formKey.currentState?.fields[fieldName]?.didChange(token);
   }
 
-  // Fungsi untuk konfigurasi Kelas (Jadwal + Pengawas)
-  void editClassConfiguration(String classId, String className) {
-    final globalStart = formKey.currentState?.fields['startDate']?.value as DateTime?;
-    final globalEnd = formKey.currentState?.fields['endDate']?.value as DateTime?;
-
-    ExamTimeWindow schedule = customClassSchedules[classId] ?? ExamTimeWindow(start: globalStart ?? DateTime.now(), end: globalEnd ?? DateTime.now());
-
-    DateTime tempStart = schedule.start;
-    DateTime tempEnd = schedule.end;
-
-    List<String> currentProctors = List.from(customClassProctors[classId] ?? []);
-
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          return AlertDialog(
-            title: Text("Konfigurasi Kelas: $className"),
-            content: SizedBox(
-              width: double.maxFinite,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // --- Bagian Jadwal ---
-                    const Text("Jadwal Ujian", style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text("Mulai"),
-                      // FIXED: Corrected method name & added time format
-                      subtitle: Text(AppHelper.formatDate(tempStart, format: 'dd MMM yyyy HH:mm')),
-                      trailing: const Icon(Icons.calendar_today, size: 20),
-                      onTap: () async {
-                        final picked = await _pickDateTime(context, tempStart);
-                        if (picked != null) setState(() => tempStart = picked);
-                      },
-                    ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text("Selesai"),
-                      // FIXED: Corrected method name & added time format
-                      subtitle: Text(AppHelper.formatDate(tempEnd, format: 'dd MMM yyyy HH:mm')),
-                      trailing: const Icon(Icons.calendar_today, size: 20),
-                      onTap: () async {
-                        final picked = await _pickDateTime(context, tempEnd);
-                        if (picked != null) setState(() => tempEnd = picked);
-                      },
-                    ),
-                    const Divider(height: 24),
-
-                    // --- Bagian Pengawas ---
-                    const Text("Pengawas (Proctors)", style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    teachers.isEmpty
-                        ? const Text("Tidak ada data guru.")
-                        : Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: teachers.map((teacher) {
-                              final isSelected = currentProctors.contains(teacher['id']);
-                              return FilterChip(
-                                label: Text(teacher['name']),
-                                selected: isSelected,
-                                onSelected: (selected) {
-                                  setState(() {
-                                    if (selected) {
-                                      currentProctors.add(teacher['id']);
-                                    } else {
-                                      currentProctors.remove(teacher['id']);
-                                    }
-                                  });
-                                },
-                              );
-                            }).toList(),
-                          ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  customClassSchedules.remove(classId);
-                  customClassProctors.remove(classId);
-                  Navigator.pop(context);
-                },
-                child: const Text("Reset Default", style: TextStyle(color: Colors.red)),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  customClassSchedules[classId] = ExamTimeWindow(start: tempStart, end: tempEnd);
-                  if (currentProctors.isNotEmpty) {
-                    customClassProctors[classId] = currentProctors;
-                  } else {
-                    customClassProctors.remove(classId);
-                  }
-                  Navigator.pop(context);
-                },
-                child: const Text("Simpan"),
-              ),
-            ],
-          );
-        },
-      ),
-    );
+  String getTeacherName(String id) {
+    final t = teachers.firstWhereOrNull((e) => e['id'] == id);
+    return t != null ? t['name'] : 'Unknown';
   }
 
-  Future<DateTime?> _pickDateTime(BuildContext context, DateTime initial) async {
-    final date = await showDatePicker(context: context, initialDate: initial, firstDate: DateTime(2020), lastDate: DateTime(2030));
-    if (date == null) return null;
-    if (!context.mounted) return null;
-    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(initial));
-    if (time == null) return null;
-    return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+  // --- STATE MODIFICATION METHODS (called by UI) ---
+
+  void updateClassConfig(String classId, ExamTimeWindow schedule, List<String>? proctors) {
+    customClassSchedules[classId] = schedule;
+    if (proctors != null && proctors.isNotEmpty) {
+      customClassProctors[classId] = proctors;
+    } else {
+      customClassProctors.remove(classId);
+    }
+  }
+
+  void removeClassConfig(String classId) {
+    customClassSchedules.remove(classId);
+    customClassProctors.remove(classId);
+  }
+
+  ExamTimeWindow getClassScheduleOrGlobal(String classId) {
+    if (customClassSchedules.containsKey(classId)) {
+      return customClassSchedules[classId]!;
+    }
+    // Fallback to global form values
+    final globalStart = formKey.currentState?.fields['startDate']?.value as DateTime?;
+    final globalEnd = formKey.currentState?.fields['endDate']?.value as DateTime?;
+    return ExamTimeWindow(start: globalStart ?? DateTime.now(), end: globalEnd ?? DateTime.now());
+  }
+
+  List<String> getClassProctors(String classId) {
+    return customClassProctors[classId] ?? [];
   }
 
   // --- SAVE ---
-
   Future<void> saveData() async {
     if (formKey.currentState?.saveAndValidate() != true) {
       AppSnackbar.error(context, 'Please correct the errors in the form.');
@@ -371,13 +281,11 @@ class OnlineExamFormController extends GetxController {
       Map<String, List<String>> finalProctors = {};
 
       for (var cid in finalClassIds) {
-        // Schedule
         if (customClassSchedules.containsKey(cid)) {
           finalSchedules[cid] = customClassSchedules[cid]!;
         } else {
           finalSchedules[cid] = ExamTimeWindow(start: globalStart, end: globalEnd);
         }
-        // Proctors
         if (customClassProctors.containsKey(cid)) {
           finalProctors[cid] = customClassProctors[cid]!;
         }
@@ -393,15 +301,12 @@ class OnlineExamFormController extends GetxController {
         semester: parentEvent.value!.semester,
         category: selectedCategory.value ?? 'UAS',
         subjectId: selectedSubject.value!,
-        teacherId: 'CURRENT_USER_ID',
-
+        teacherId: 'CURRENT_USER_ID', // Replace with Actual ID
         classProctors: finalProctors,
         proctorIds: [],
-
         startToken: formData['startToken'],
         endToken: formData['endToken'],
         submissionAllowedInLastMinutes: int.tryParse(formData['submissionAllowedInLastMinutes'].toString()),
-
         classSchedules: finalSchedules,
         durationMinutes: int.tryParse(formData['durationMinutes'].toString()) ?? 90,
         passingGrade: int.tryParse(formData['passingGrade'].toString()) ?? 75,
@@ -411,16 +316,19 @@ class OnlineExamFormController extends GetxController {
         suspiciousTolerance: int.tryParse(formData['suspiciousTolerance'].toString()) ?? 3,
         disableScreenCapture: formData['disableScreenCapture'] ?? false,
         supportedPlatforms: List<String>.from(formData['supportedPlatforms'] ?? []),
-        questions: null,
+        // --- NEW: Save Questions Configuration ---
+        // Ensure OnlineExamModel constructor accepts numberOfQuestions
+        numberOfQuestions: int.tryParse(numberOfQuestionsController.text),
+        questions: examQuestions.toList(),
       );
 
       if (examId == null) {
         final docRef = dbRefs.onlineExamRef.doc();
         await docRef.set(model.toMap()..['id'] = docRef.id);
-        AppSnackbar.success(context, AppHelper.translate('Exam created successfully').toSentenceCase());
+        AppSnackbar.success(context, AppHelper.translate('Exam created successfully'));
       } else {
         await dbRefs.onlineExamRef.doc(examId).update(model.toMap());
-        AppSnackbar.success(context, AppHelper.translate('Exam updated successfully').toSentenceCase());
+        AppSnackbar.success(context, AppHelper.translate('Exam updated successfully'));
       }
 
       if (context.mounted) Navigator.pop(context, true);

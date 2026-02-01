@@ -38,7 +38,7 @@ class OnlineExamModel {
   final String? startToken;
   final String? endToken;
   final int? submissionAllowedInLastMinutes;
-
+  final int? numberOfQuestions;
   final List<dynamic>? questions;
 
   OnlineExamModel({
@@ -66,6 +66,7 @@ class OnlineExamModel {
     this.startToken,
     this.endToken,
     this.submissionAllowedInLastMinutes,
+    this.numberOfQuestions,
     this.questions,
   }) : assignedClassIds = classSchedules.keys.toList();
 
@@ -92,6 +93,7 @@ class OnlineExamModel {
     String? startToken,
     String? endToken,
     int? submissionAllowedInLastMinutes,
+    int? numberOfQuestions,
     List<dynamic>? questions,
   }) {
     return OnlineExamModel(
@@ -119,6 +121,7 @@ class OnlineExamModel {
       startToken: startToken ?? this.startToken,
       endToken: endToken ?? this.endToken,
       submissionAllowedInLastMinutes: submissionAllowedInLastMinutes ?? this.submissionAllowedInLastMinutes,
+      numberOfQuestions: numberOfQuestions ?? this.numberOfQuestions,
       questions: questions ?? this.questions,
     );
   }
@@ -150,6 +153,7 @@ class OnlineExamModel {
       'startToken': startToken,
       'endToken': endToken,
       'submissionAllowedInLastMinutes': submissionAllowedInLastMinutes,
+      'numberOfQuestions': numberOfQuestions,
       'questions': questions,
     };
   }
@@ -200,6 +204,7 @@ class OnlineExamModel {
       startToken: map['startToken'],
       endToken: map['endToken'],
       submissionAllowedInLastMinutes: map['submissionAllowedInLastMinutes'],
+      numberOfQuestions: map['numberOfQuestions'],
       questions: map['questions'] as List<dynamic>?,
     );
   }

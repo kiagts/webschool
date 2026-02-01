@@ -240,7 +240,9 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
                   onSelected: (val) async {
                     if (val == 'delete') controller.deleteExam(exam.id);
                     if (val == 'edit') {
-                      final result = await AppRoutes.pushGlobalScreen(child: OnlineExamFormScreen(eventId: widget.eventId));
+                      final result = await AppRoutes.pushGlobalScreen(
+                        child: OnlineExamFormScreen(eventId: widget.eventId, examId: exam.id),
+                      );
                       if (result == true) controller.fetchExams();
                     }
                   },

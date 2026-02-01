@@ -82,7 +82,7 @@ dependencies:
   crypto: ^3.0.6
   csv: ^6.0.0
   excel: ^4.0.6
-  archive:
+  archive: ^4.0.2
   loading_overlay: ^0.4.3
   flutter_colorpicker: ^1.1.0
   pdfrx: ^2.1.3
@@ -128,7 +128,10 @@ dependencies:
 dependency_overrides:
   intl: ^0.20.2  # Forces intl to 0.20.2, overriding all other constraints
   flutter_lints: ^5.0.0
-  archive: ^3.6.1      # Force a version compatible with 'excel'
+  excel:
+    git:
+      url: https://github.com/justkawal/excel.git
+      ref: 751dfc597c893a0b34eccfe6921f126e03a5c683
   pdfrx: ^2.1.3        # Force this version for 'turnable_page'
 
 dev_dependencies:

@@ -72,14 +72,20 @@ class Sidebar extends StatelessWidget {
       label: "forum",
       route: AppUrl.forum,
     ),
-    // --- ADDED BILLING MENU HERE ---
+    // --- NEW ITEM ADDED HERE ---
+    _NavItemData(
+      activeIcon: EvaIcons.fileText,
+      icon: EvaIcons.fileTextOutline,
+      label: "online_exam",
+      route: AppUrl.onlineExamEvent,
+    ),
+    // ---------------------------
     _NavItemData(
       activeIcon: EvaIcons.creditCard,
       icon: EvaIcons.creditCardOutline,
       label: "billing_payment",
       route: AppUrl.billing,
     ),
-    // -------------------------------
     _NavItemData(
       activeIcon: EvaIcons.questionMarkCircle,
       icon: EvaIcons.questionMarkCircleOutline,
@@ -138,7 +144,7 @@ class Sidebar extends StatelessWidget {
                   final role = user.value?.role;
                   final isAdmin = role == 'admin';
                   final isTeacher = role == 'teacher';
-                  // final isStudent = role == 'student'; // Optional helper if needed later
+                  // final isStudent = role == 'student';
 
                   // --- COUNT LOGIC (Learning Center) ---
                   int notifCount = 0;
@@ -313,7 +319,6 @@ class Sidebar extends StatelessWidget {
   // --- Admin Dropdown ---
   Widget _buildAdminDropdown(BuildContext context, bool isAdmin, bool isTeacher) {
     // Check if any admin route is active to expand automatically
-    // Using Routes available in your AppUrl
     final adminRoutes = [
       AppUrl.learningManagement,
       AppUrl.onlineExamManagement,
@@ -484,17 +489,22 @@ class SidebarController extends GetxController {
       selectedIndex.value = 3;
     } else if (location.startsWith(AppUrl.forum)) {
       selectedIndex.value = 4;
-    } else if (location.startsWith(AppUrl.billing)) {
+    } else if (location.startsWith(AppUrl.onlineExamEvent)) {
+      // --- UPDATE INDEX LOGIC HERE ---
+      // This index should correspond to the visual order in the sidebar
       selectedIndex.value = 5;
-    } else if (location.startsWith(AppUrl.support)) {
+    } else if (location.startsWith(AppUrl.billing)) {
       selectedIndex.value = 6;
+    } else if (location.startsWith(AppUrl.support)) {
+      selectedIndex.value = 7;
     } else if (location.startsWith(AppUrl.onlineExamManagement)) {
-      // <--- TAMBAHKAN LOGIC INI
-      selectedIndex.value = 7; // Gunakan index group yang sama atau index baru jika perlu logic spesifik
+      // Management items usually don't rely on selectedIndex for main menu highlighting,
+      // but if you have a specific index for them, set it here.
+      selectedIndex.value = 8;
     } else if (location.startsWith(AppUrl.academyManagement)) {
-      selectedIndex.value = 8; // Sesuaikan index jika perlu
-    } else if (location.startsWith(AppUrl.setting)) {
       selectedIndex.value = 9;
+    } else if (location.startsWith(AppUrl.setting)) {
+      selectedIndex.value = 10;
     }
   }
 }

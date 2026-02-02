@@ -193,7 +193,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   Widget _buildSummaryGrid({required int crossAxisCount}) {
     return Obx(() {
       final selectedDate = controller.selectedDate.value;
-      final dayName = DateFormat('EEE').format(selectedDate);
+      final dayName = DateFormat('EEE', 'en_US').format(selectedDate);
 
       // Student Specific Stats
       final stats = [

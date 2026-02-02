@@ -205,38 +205,28 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
     );
   }
 
-  Widget searchWidget() => Container(
-    height: 40,
-    decoration: BoxDecoration(
-      color: Theme.of(context).cardColor,
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.5)),
-    ),
-    child: TextField(
-      controller: _searchTextController,
-      onChanged: _onSearchTextChanged,
-      style: AppDecoration.inputTextStyle(context),
-      decoration: InputDecoration(
-        hintText: AppHelper.translate('search_here').toSentenceCase(),
-        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 13),
-        filled: false,
-        border: InputBorder.none,
-        contentPadding: const EdgeInsets.only(top: 4), // Vertically centers text in compact height
-        prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-        suffixIcon: _searchTextController.text.isNotEmpty
-            ? IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () {
-                  _searchTextController.clear();
-                  controller.searchQuery.value = '';
-                  _debounceTimer?.cancel();
-                  controller.refreshData();
-                },
-                icon: Icon(EvaIcons.closeCircle, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-              )
-            : null,
-      ),
+  Widget searchWidget() => TextField(
+    controller: _searchTextController,
+    onChanged: _onSearchTextChanged,
+    style: AppDecoration.inputTextStyle(context),
+    decoration: AppDecoration.customInputDecoration(
+      context,
+      hintText: AppHelper.translate('search_here').toSentenceCase(),
+
+      prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+      suffixIcon: _searchTextController.text.isNotEmpty
+          ? IconButton(
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              onPressed: () {
+                _searchTextController.clear();
+                controller.searchQuery.value = '';
+                _debounceTimer?.cancel();
+                controller.refreshData();
+              },
+              icon: Icon(EvaIcons.closeCircle, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+            )
+          : null,
     ),
   );
 
@@ -248,35 +238,20 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
         if (result != null) await controller.refreshData();
       },
       builder: (isHovered) {
-        return Container(
-          padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: primary,
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: [
-              BoxShadow(
-                color: primary.withOpacity(0.2),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(EvaIcons.plus, color: Colors.white, size: 18),
+            if (!isMobile) ...[
+              const SizedBox(width: 6),
+              Text(
+                AppHelper.translate('add_new').toTitleCase(),
+                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
               ),
             ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(EvaIcons.plus, color: Colors.white, size: 18),
-              if (!isMobile) ...[
-                const SizedBox(width: 6),
-                Text(
-                  AppHelper.translate('add_new').toTitleCase(),
-                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-              ],
-            ],
-          ),
+          ],
         );
       },
-      backgroundColor: Colors.transparent,
     );
   }
 

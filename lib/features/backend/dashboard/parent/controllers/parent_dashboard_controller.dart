@@ -167,7 +167,7 @@ class ParentDashboardController extends GetxController {
     return date.subtract(Duration(days: date.weekday - 1));
   }
 
-  String get _selectedDayName => DateFormat('EEEE').format(selectedDate.value);
+  String get _selectedDayName => DateFormat('EEEE', 'en_US').format(selectedDate.value);
   String get _currentClassroomId => _currentAdmission?.classroomId ?? '';
 
   @override
@@ -850,7 +850,7 @@ class ParentDashboardController extends GetxController {
 
         if (data.dateTime != null && data.attendanceData != null && data.attendanceData!.containsKey(studentId)) {
           final dateKey = DateTime(data.dateTime!.toDate().year, data.dateTime!.toDate().month, data.dateTime!.toDate().day);
-          final dayName = DateFormat('EEEE').format(dateKey);
+          final dayName = DateFormat('EEEE', 'en_US').format(dateKey);
 
           final raw = data.attendanceData![studentId];
           String status = 'present';

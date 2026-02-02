@@ -181,11 +181,11 @@ class SubjectAttendanceFormController extends GetxController {
       isLoading.value = true;
       final serverTime = await AppService.getInternetTime() ?? DateTime.now();
       final now = serverTime;
-      final currentDay = DateFormat('EEEE').format(now);
+      final currentDay = DateFormat('EEEE', 'en_US').format(now);
 
       if (attendance != null) {
         final attendanceDate = attendance!.dateTime!.toDate();
-        final attendanceDay = DateFormat('EEEE').format(attendanceDate);
+        final attendanceDay = DateFormat('EEEE', 'en_US').format(attendanceDate);
         final attendanceDateOnly = DateTime(attendanceDate.year, attendanceDate.month, attendanceDate.day);
         final currentDateOnly = DateTime(now.year, now.month, now.day);
 
@@ -348,7 +348,7 @@ class SubjectAttendanceFormController extends GetxController {
     print('new date time $newDateTime');
     dateTime.value = Timestamp.fromDate(newDateTime);
 
-    final currentDay = DateFormat('EEEE').format(newDateTime);
+    final currentDay = DateFormat('EEEE', 'en_US').format(newDateTime);
     await fetchAvailableSlots(currentDay, newDateTime);
   }
 

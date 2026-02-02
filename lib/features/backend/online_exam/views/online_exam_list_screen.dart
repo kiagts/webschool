@@ -181,7 +181,7 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
             const SizedBox(width: 8),
             const Text(
               'Add Exam',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              style: TextStyle(color: Colors.white, fontSize: 13),
             ),
           ],
         ],

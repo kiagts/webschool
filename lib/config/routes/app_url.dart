@@ -25,4 +25,5 @@ class AppUrl {
   static const contentManagement = '/content-management';
   static const financeManagement = '/finance-management';
   static const onlineExamManagement = '/online-exam-management';
+  static const onlineExamEvent = '/online-exam-event';
 }

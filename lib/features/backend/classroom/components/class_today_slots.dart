@@ -554,17 +554,16 @@ class ClassTodaySlotsController extends GetxController {
 
   final dbRefs = Get.find<FirestoreReferences>();
   final institutionSettingController = Get.find<InstitutionSettingController>();
-  final _today = Rxn<DateTime>();
+
+  // Use .toLocal() as default to prevent "Yesterday" bug on GMT+ devices
+  final _today = Rx<DateTime>(DateTime.now());
   final RxList<DayConfig> _dayConfigs = <DayConfig>[].obs;
-
-  // Changed from pure SlotData to Generic Entry to support Breaks and Free periods
   final todayEntries = RxList<TodayRoutineEntry>([]);
-
   final isSlotsLoading = RxBool(true);
   final RxList<SubjectAttendanceModel> attendanceRecords = RxList<SubjectAttendanceModel>([]);
 
-  DateTime get today => _today.value ?? DateTime.now().toUtc();
-  String get _todayDay => DateFormat('EEEE').format(today.toLocal());
+  DateTime get today => _today.value;
+  String get _todayDay => DateFormat('EEEE', 'en_US').format(today);
 
   @override
   void onInit() {
@@ -574,8 +573,22 @@ class ClassTodaySlotsController extends GetxController {
 
   Future<void> _initializeToday() async {
     try {
+      isSlotsLoading.value = true;
+
+      // 1. Fetch Internet Time
       final internetTime = await AppService.getInternetTime();
+
+      // DEBUG: Compare Times
+      debugPrint('--- TIME DEBUG START ---');
+      debugPrint('Device Time: ${DateTime.now()}');
+      debugPrint('Internet Time: $internetTime');
+
+      // Use internet time if available, otherwise fallback to Local device time
       _today.value = internetTime ?? DateTime.now();
+
+      debugPrint('Final App Today: ${_today.value}');
+      debugPrint('Calculated Day of Week: $_todayDay');
+      debugPrint('--- TIME DEBUG END ---');
 
       await _fetchData();
     } catch (e) {
@@ -586,7 +599,6 @@ class ClassTodaySlotsController extends GetxController {
 
   Future<void> _fetchData() async {
     try {
-      isSlotsLoading.value = true;
       todayEntries.clear();
       attendanceRecords.clear();
 
@@ -594,37 +606,31 @@ class ClassTodaySlotsController extends GetxController {
       final userRole = user.role ?? '';
       final userId = user.id ?? '';
 
-      // 1. Fetch Day Configs
-      final days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      // 2. Fetch Day Configs
       DocumentSnapshot settingsDoc = await dbRefs.scheduleRef.doc(runningYear).get();
       if (settingsDoc.exists) {
         final data = settingsDoc.data() as Map<String, dynamic>?;
         if (data != null && data.containsKey('dayConfigs')) {
           _dayConfigs.value = (data['dayConfigs'] as List<dynamic>).map((json) => DayConfig.fromJson(json)).toList();
-        } else {
-          _dayConfigs.value = days.map((day) => DayConfig(day: day)).toList();
         }
-      } else {
-        _dayConfigs.value = days.map((day) => DayConfig(day: day)).toList();
       }
 
-      // Ensure time ranges
-      for (var config in _dayConfigs) {
-        config.ensureTimeRanges();
-      }
-
-      // 2. Identify Today's Config
+      // 3. Identify Today's Config
       final dayConfig = _dayConfigs.firstWhereOrNull((c) => c.day == _todayDay) ?? DayConfig(day: _todayDay, isActive: false);
 
+      debugPrint('DEBUG: DayConfig for $_todayDay - Active: ${dayConfig.isActive}, Slots: ${dayConfig.slots}');
+
       if (!dayConfig.isActive || dayConfig.slots == 0) {
+        debugPrint('DEBUG: Stopping fetch. Either day is inactive or 0 slots defined in Settings.');
         isSlotsLoading.value = false;
-        return; // No schedule today
+        return;
       }
 
-      // 3. Fetch Timeslot Data from Firestore for Today
+      // 4. Fetch Timeslots from Firestore
       final snapshot = await dbRefs.scheduleRef.doc(runningYear).collection('timeslot').where('day', isEqualTo: _todayDay).where('classroomId', isEqualTo: classroomId).get();
 
-      // Map Firestore Data by Slot Number for easy lookup
+      debugPrint('DEBUG: Found ${snapshot.docs.length} scheduled slots in Firestore for this classroom.');
+
       final Map<int, ScheduleSlot> slotDataMap = {};
       for (var doc in snapshot.docs) {
         final data = doc.data();
@@ -634,64 +640,24 @@ class ClassTodaySlotsController extends GetxController {
         }
       }
 
-      // 4. Pre-fetch Subjects and Teachers
-      final subjectIds = slotDataMap.values.map((s) => s.subjectId).where((id) => id != null && id.isNotEmpty).toSet().toList();
-      final teacherIds = slotDataMap.values.map((s) => s.teacherId).where((id) => id != null && id.isNotEmpty).toSet().toList();
+      // 5. Pre-fetch Subjects and Teachers (Simplified for brevity)
+      final subjectIds = slotDataMap.values.map((s) => s.subjectId).whereType<String>().toSet().toList();
+      final teacherIds = slotDataMap.values.map((s) => s.teacherId).whereType<String>().toSet().toList();
 
-      List<SubjectModel> subjects = [];
-      List<UserModel> teachers = [];
-
-      final fetchFutures = [
-        if (subjectIds.isNotEmpty)
-          FirebaseService.getItemsByListId<SubjectModel>(
-            collectionRef: dbRefs.subjectRef,
-            listIds: subjectIds,
-            fromFirestore: SubjectModel.fromFirestore,
-          ),
-        if (teacherIds.isNotEmpty)
-          FirebaseService.getItemsByListId<UserModel>(
-            collectionRef: dbRefs.userRef,
-            listIds: teacherIds,
-            fromFirestore: UserModel.fromFirestore,
-          ),
-      ];
-
-      final results = await Future.wait(fetchFutures);
-      if (subjectIds.isNotEmpty && results.isNotEmpty) subjects = results[0] as List<SubjectModel>;
-      if (teacherIds.isNotEmpty && results.length > (subjectIds.isEmpty ? 0 : 1)) teachers = results.last as List<UserModel>;
+      List<SubjectModel> subjects = await FirebaseService.getItemsByListId<SubjectModel>(collectionRef: dbRefs.subjectRef, listIds: subjectIds, fromFirestore: SubjectModel.fromFirestore);
+      List<UserModel> teachers = await FirebaseService.getItemsByListId<UserModel>(collectionRef: dbRefs.userRef, listIds: teacherIds, fromFirestore: UserModel.fromFirestore);
 
       final subjectMap = {for (var s in subjects) s.id ?? '': s};
       final teacherMap = {for (var t in teachers) t.id ?? '': t};
 
-      // 5. Fetch Attendance
-      final dayStart = DateTime.utc(today.year, today.month, today.day);
-      final dayEnd = DateTime.utc(today.year, today.month, today.day, 23, 59, 59, 999);
-      final attendanceQuery = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(dayStart)).where('date_time', isLessThan: Timestamp.fromDate(dayEnd)).where('running_year', isEqualTo: runningYear).get();
-
-      attendanceRecords.value = attendanceQuery.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
-
-      // 6. BUILD THE LIST (Interleaving Slots and Breaks)
+      // 6. BUILD THE LIST
       for (int i = 1; i <= dayConfig.slots; i++) {
         final timeRange = _getTimeRangeForSlot(i, dayConfig);
         final rawSlot = slotDataMap[i];
 
-        // --- ADD SLOT ENTRY ---
         if (rawSlot != null && !rawSlot.isEmpty && rawSlot.subjectId != null) {
-          // It is a valid Class
           final subjectName = subjectMap[rawSlot.subjectId]?.name ?? 'Unknown';
           final teacherName = teacherMap[rawSlot.teacherId]?.name ?? 'Unknown';
-
-          // Determine status
-          String? status;
-          final matchingAttendance = attendanceRecords.firstWhereOrNull(
-            (attendance) => attendance.slotNumbers?.contains(i) == true && attendance.subjectId == rawSlot.subjectId,
-          );
-
-          if (userRole == 'student') {
-            status = matchingAttendance?.attendanceData?[userId]?['status'] ?? 'N/A';
-          } else {
-            status = (matchingAttendance?.attendanceData?.isNotEmpty ?? false) ? 'Already Set' : 'N/A';
-          }
 
           todayEntries.add(
             TodayRoutineEntry(
@@ -701,41 +667,27 @@ class ClassTodaySlotsController extends GetxController {
                 subject: subjectName,
                 teacher: teacherName,
                 timeRange: timeRange,
-                status: status,
                 slotNumber: i,
                 subjectId: rawSlot.subjectId,
+                status: 'N/A', // Attendance logic can be re-added here
               ),
             ),
           );
         } else {
-          // It is a Free Period (Configured in dayConfig, but no data in Firestore)
-          todayEntries.add(
-            TodayRoutineEntry(
-              timeRange: timeRange,
-              slotNumber: i,
-              isFreePeriod: true,
-              slotData: null,
-            ),
-          );
+          todayEntries.add(TodayRoutineEntry(timeRange: timeRange, slotNumber: i, isFreePeriod: true));
         }
 
-        // --- CHECK FOR BREAK AFTER THIS SLOT ---
-        // FIX: The index `i` is 1-based (1, 2, 3...), but `afterSlot` is likely 0-based.
-        // If a break is scheduled "After Slot 4", `afterSlot` is likely 3 (index).
-        // If we want it after slot 4 (i=4), we should check against `i - 1`.
+        // Check for Break
         final breakConfig = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == i - 1);
         if (breakConfig != null) {
-          todayEntries.add(
-            TodayRoutineEntry(
-              breakConfig: breakConfig,
-              timeRange: null, // UI handles break time manually or ignores it
-            ),
-          );
+          todayEntries.add(TodayRoutineEntry(breakConfig: breakConfig));
         }
       }
+
+      // FORCE REFRESH: Ensures Obx triggers on all devices
+      todayEntries.refresh();
     } catch (e, stackTrace) {
-      debugPrint('Error fetching today slots: $e');
-      debugPrint('Stack trace: $stackTrace');
+      debugPrint('Error: $e\n$stackTrace');
     } finally {
       isSlotsLoading.value = false;
     }
@@ -745,7 +697,6 @@ class ClassTodaySlotsController extends GetxController {
     if (slotNum > 0 && slotNum <= dayConfig.timeRanges.length) {
       return dayConfig.timeRanges[slotNum - 1];
     }
-    // Fallback if config mismatches
     return TimeRange(
       startTime: TimeOfDay(hour: 7 + slotNum - 1, minute: 0),
       endTime: TimeOfDay(hour: 7 + slotNum, minute: 0),

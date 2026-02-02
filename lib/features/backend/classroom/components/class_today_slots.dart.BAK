@@ -308,7 +308,7 @@ class ClassTodaySlotsController extends GetxController {
   final RxList<SubjectAttendanceModel> attendanceRecords = RxList<SubjectAttendanceModel>([]);
 
   DateTime get today => _today.value ?? DateTime.now().toUtc();
-  String get _todayDay => DateFormat('EEEE').format(today.toLocal()); // Match Firestore's "Monday"
+  String get _todayDay => DateFormat('EEEE', 'en_US').format(today.toLocal()); // Match Firestore's "Monday"
 
   @override
   void onInit() {

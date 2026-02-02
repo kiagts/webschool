@@ -418,7 +418,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
   }
 
   Widget _buildHeader(List<String> days, double columnWidth, double totalWidth) {
-    final today = DateFormat('EEEE').format(DateTime.now());
+    final today = DateFormat('EEEE', 'en_US').format(DateTime.now());
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 

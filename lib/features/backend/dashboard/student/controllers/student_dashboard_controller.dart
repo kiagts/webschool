@@ -120,7 +120,7 @@ class StudentDashboardController extends GetxController {
 
   final filteredAttendanceStats = <DateTime, Map<String, int>>{}.obs;
 
-  String get _selectedDayName => DateFormat('EEEE').format(selectedDate.value);
+  String get _selectedDayName => DateFormat('EEEE', 'en_US').format(selectedDate.value);
   String get _currentClassroomId => _currentAdmission?.classroomId ?? '';
 
   @override

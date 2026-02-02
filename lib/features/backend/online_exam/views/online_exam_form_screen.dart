@@ -429,7 +429,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                       name: 'numberOfQuestions',
                       controller: controller.numberOfQuestionsController, // Link to controller
                       keyboardType: TextInputType.number,
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                      style: AppDecoration.inputTextStyle(context),
                       decoration: _cleanInputDecoration(hint: 'e.g. 10'),
                       validator: FormBuilderValidators.compose([
                         FormBuilderValidators.required(),
@@ -770,7 +770,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
         FormBuilderTextField(
           name: name,
           keyboardType: isNumeric ? TextInputType.number : TextInputType.text,
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+          style: AppDecoration.inputTextStyle(context),
           decoration: _cleanInputDecoration(hint: hint, suffixText: suffixText),
           validator: FormBuilderValidators.compose(validators ?? []),
         ),
@@ -787,8 +787,10 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
         FormBuilderDateTimePicker(
           name: name,
           inputType: InputType.both,
-          format: DateFormat("dd MMM yyyy HH:mm"),
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+          format: DateFormat(
+            "dd MMM yyyy HH:mm",
+          ),
+          style: AppDecoration.inputTextStyle(context),
           decoration: _cleanInputDecoration(
             hint: 'Pick Date',
             suffixIcon: Icon(EvaIcons.calendarOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
@@ -814,31 +816,10 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final fillColor = isDark ? Theme.of(context).colorScheme.surface : const Color(0xFFF9F9F9);
 
-    return InputDecoration(
+    return AppDecoration.customInputDecoration(
+      context,
       hintText: hint,
-      hintStyle: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-      filled: true,
-      fillColor: fillColor,
       suffixIcon: suffixIcon,
-      suffixText: suffixText,
-      suffixStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 12),
-      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: isCompact ? 12 : 16),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: Theme.of(context).dividerColor),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: Theme.of(context).dividerColor),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.6)),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: Theme.of(context).colorScheme.error),
-      ),
     );
   }
 

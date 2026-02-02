@@ -307,7 +307,7 @@ class SubjectAttendanceAdminViewController extends GetxController {
     for (var attendance in listData) {
       if (attendance.slotNumbers != null && attendance.slotNumbers!.isNotEmpty) {
         final attendanceDate = attendance.dateTime!.toDate();
-        final currentDay = DateFormat('EEEE').format(attendanceDate);
+        final currentDay = DateFormat('EEEE', 'en_US').format(attendanceDate);
         final currentSlotNumbers = attendance.slotNumbers!;
         final validSlots = teacherSlots.where((slot) => slot.day == currentDay && slot.classroomId == attendance.classroomId && slot.subjectId == attendance.subjectId && slot.slotNumber != null && currentSlotNumbers.contains(slot.slotNumber)).map((slot) => slot.slotNumber!).toSet();
         invalidSlotsDetected[attendance.id!] = currentSlotNumbers.any((slotNumber) => !validSlots.contains(slotNumber));

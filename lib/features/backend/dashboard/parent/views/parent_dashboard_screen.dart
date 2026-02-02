@@ -500,7 +500,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
                             children: [
                               Text(DateFormat('d').format(date), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                               Text(
-                                DateFormat('EEE').format(date).toUpperCase(),
+                                DateFormat('EEE', 'en_US').format(date).toUpperCase(),
                                 style: TextStyle(color: Colors.grey.shade500, fontSize: 10, fontWeight: FontWeight.bold),
                               ),
                             ],

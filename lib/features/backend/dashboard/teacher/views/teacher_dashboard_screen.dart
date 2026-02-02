@@ -158,7 +158,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   Widget _buildSummaryGrid({required int crossAxisCount}) {
     return Obx(() {
       final selectedDate = controller.selectedDate.value;
-      final dayName = DateFormat('EEE').format(selectedDate);
+      final dayName = DateFormat('EEE', 'en_US').format(selectedDate);
 
       final stats = [
         _StatData(AppHelper.translate('teacher_dashboard.sessions_title', args: [dayName]), controller.totalClassesSelectedDay.value.toString(), EvaIcons.bellOutline, [const Color(0xFF6A82FB), const Color(0xFFFC5C7D)]),

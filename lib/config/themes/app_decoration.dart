@@ -23,15 +23,15 @@ class AppDecoration {
       fillColor: bgColor ?? Theme.of(context).canvasColor,
       contentPadding: const EdgeInsets.all(kSpacing),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(borderRadius ?? 5),
+        borderRadius: BorderRadius.circular(borderRadius ?? 10),
         borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(borderRadius ?? 5),
+        borderRadius: BorderRadius.circular(borderRadius ?? 10),
         borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(borderRadius ?? 5),
+        borderRadius: BorderRadius.circular(borderRadius ?? 10),
         borderSide: BorderSide(color: Theme.of(context).primaryColor, width: 1),
       ),
     );

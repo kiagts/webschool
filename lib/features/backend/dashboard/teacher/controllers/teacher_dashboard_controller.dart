@@ -110,7 +110,7 @@ class TeacherDashboardController extends GetxController {
   final totalSubjects = 0.obs;
   final totalClassrooms = 0.obs;
 
-  String get _selectedDayName => DateFormat('EEEE').format(selectedDate.value);
+  String get _selectedDayName => DateFormat('EEEE', 'en_US').format(selectedDate.value);
 
   @override
   void onInit() {

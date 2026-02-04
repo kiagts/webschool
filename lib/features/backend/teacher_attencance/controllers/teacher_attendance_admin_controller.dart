@@ -544,8 +544,6 @@ class TeacherAttendanceAdminController extends GetxController {
 
       scheduleGrid.refresh();
       calculateStatistics();
-
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('local_change_saved_click_save_to_commit').toSentenceCase())));
     } catch (e) {
       debugPrint('Error updating local state: $e');
     }
@@ -591,7 +589,6 @@ class TeacherAttendanceAdminController extends GetxController {
       if (updatedCount > 0) {
         scheduleGrid.refresh();
         calculateStatistics();
-        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("${AppHelper.translate('auto_marked').toSentenceCase()} ($updatedCount). ${AppHelper.translate('click_save_to_commit').toSentenceCase()}")));
       } else {
         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('no_changes_needed').toSentenceCase())));
       }
@@ -696,8 +693,6 @@ class TeacherAttendanceAdminController extends GetxController {
       }
       scheduleGrid.refresh();
       calculateStatistics();
-
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppHelper.translate('local_delete_click_save').toSentenceCase())));
     } catch (e) {
       debugPrint('Error: $e');
     }

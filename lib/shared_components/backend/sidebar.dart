@@ -423,18 +423,18 @@ class Sidebar extends StatelessWidget {
                             AppUrl.teacherAttendance,
                           ),
 
-                        // 3. Teacher Attendance Report (Admin OR Teacher with Permission)
-                        if (isAdmin || (isTeacher && canReport))
-                          _buildSubMenuItem(
-                            context,
-                            "teacher_attendance_report",
-                            EvaIcons.pieChartOutline,
-                            // Ensure this is defined in AppUrl, or replace with correct route
-                            AppUrl.teacherAttendanceReport,
-                          ),
-
-                        // 4. Subject Attendance (Existing)
-                        _buildSubMenuItem(context, "subject_attendance", EvaIcons.bookOutline, AppUrl.subjectAttendance),
+                        // // 3. Teacher Attendance Report (Admin OR Teacher with Permission)
+                        // if (isAdmin || (isTeacher && canReport))
+                        //   _buildSubMenuItem(
+                        //     context,
+                        //     "teacher_attendance_report",
+                        //     EvaIcons.pieChartOutline,
+                        //     // Ensure this is defined in AppUrl, or replace with correct route
+                        //     AppUrl.teacherAttendanceReport,
+                        //   ),
+                        //
+                        // // 4. Subject Attendance (Existing)
+                        // _buildSubMenuItem(context, "subject_attendance", EvaIcons.bookOutline, AppUrl.subjectAttendance),
                       ],
                     ),
                   )

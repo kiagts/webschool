@@ -262,7 +262,7 @@ class AppRoutes {
           ),
 
           GoRoute(
-            path: AppUrl.teacherAttendance,
+            path: AppUrl.manageTeacherAttendance,
             pageBuilder: (context, state) => buildPageWithTransition(
               const TeacherAttendanceAdminScreen(),
               state,

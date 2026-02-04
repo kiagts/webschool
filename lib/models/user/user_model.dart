@@ -29,6 +29,10 @@ class UserModel {
   final Map<String, dynamic>? motherDetail;
   final Map<String, dynamic>? guardianDetail;
 
+  // New Permission Fields
+  final bool canManageTeacherAttendance;
+  final bool canShowTeacherAttendaceReport;
+
   UserModel({
     this.id,
     this.image,
@@ -51,6 +55,8 @@ class UserModel {
     this.fatherDetail,
     this.motherDetail,
     this.guardianDetail,
+    this.canManageTeacherAttendance = false,
+    this.canShowTeacherAttendaceReport = false,
   });
 
   /// 🔹 Firestore → Model
@@ -79,6 +85,9 @@ class UserModel {
       fatherDetail: data['father_detail'] is Map ? Map<String, dynamic>.from(data['father_detail']) : null,
       motherDetail: data['mother_detail'] is Map ? Map<String, dynamic>.from(data['mother_detail']) : null,
       guardianDetail: data['guardian_detail'] is Map ? Map<String, dynamic>.from(data['guardian_detail']) : null,
+      // Map new fields
+      canManageTeacherAttendance: data['can_manage_teacher_attendance'] ?? false,
+      canShowTeacherAttendaceReport: data['can_show_teacher_attendance_report'] ?? false,
     );
   }
 
@@ -106,6 +115,8 @@ class UserModel {
       'father_detail': fatherDetail,
       'mother_detail': motherDetail,
       'guardian_detail': guardianDetail,
+      'can_manage_teacher_attendance': canManageTeacherAttendance,
+      'can_show_teacher_attendance_report': canShowTeacherAttendaceReport,
     }..removeWhere((_, v) => v == null);
   }
 
@@ -133,6 +144,8 @@ class UserModel {
       'father_detail': fatherDetail,
       'mother_detail': motherDetail,
       'guardian_detail': guardianDetail,
+      'can_manage_teacher_attendance': canManageTeacherAttendance,
+      'can_show_teacher_attendance_report': canShowTeacherAttendaceReport,
     }..removeWhere((_, v) => v == null);
   }
 
@@ -160,6 +173,8 @@ class UserModel {
       fatherDetail: data['father_detail'],
       motherDetail: data['mother_detail'],
       guardianDetail: data['guardian_detail'],
+      canManageTeacherAttendance: data['can_manage_teacher_attendance'] ?? false,
+      canShowTeacherAttendaceReport: data['can_show_teacher_attendance_report'] ?? false,
     );
   }
 
@@ -187,6 +202,8 @@ class UserModel {
     Map<String, dynamic>? motherDetail,
     Map<String, dynamic>? guardianDetail,
     String? password,
+    bool? canManageTeacherAttendance,
+    bool? canShowTeacherAttendaceReport,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -210,6 +227,8 @@ class UserModel {
       fatherDetail: fatherDetail ?? this.fatherDetail,
       motherDetail: motherDetail ?? this.motherDetail,
       guardianDetail: guardianDetail ?? this.guardianDetail,
+      canManageTeacherAttendance: canManageTeacherAttendance ?? this.canManageTeacherAttendance,
+      canShowTeacherAttendaceReport: canShowTeacherAttendaceReport ?? this.canShowTeacherAttendaceReport,
     );
   }
 

@@ -47,13 +47,6 @@ class Sidebar extends StatelessWidget {
       label: "dashboard",
       route: AppUrl.dashboard,
     ),
-    // Re-added 'events' as in your original file if needed, or 'schedule'
-    // _NavItemData(
-    //   activeIcon: EvaIcons.calendar,
-    //   icon: EvaIcons.calendarOutline,
-    //   label: "events",
-    //   route: AppUrl.event,
-    // ),
     _NavItemData(
       activeIcon: EvaIcons.inbox,
       icon: EvaIcons.inboxOutline,
@@ -72,14 +65,12 @@ class Sidebar extends StatelessWidget {
       label: "forum",
       route: AppUrl.forum,
     ),
-    // --- NEW ITEM ADDED HERE ---
     _NavItemData(
       activeIcon: EvaIcons.fileText,
       icon: EvaIcons.fileTextOutline,
       label: "online_exam",
       route: AppUrl.onlineExamEvent,
     ),
-    // ---------------------------
     _NavItemData(
       activeIcon: EvaIcons.creditCard,
       icon: EvaIcons.creditCardOutline,
@@ -199,11 +190,17 @@ class Sidebar extends StatelessWidget {
                         );
                       }).toList(),
 
-                      // Admin / Management Section
+                      // --- ATTENDANCE SECTION (Inserted Above Management) ---
+                      if (isAdmin || isTeacher) ...[
+                        const SizedBox(height: 24),
+                        _buildSectionLabel("ATTENDANCE"),
+                        _buildAttendanceDropdown(context),
+                      ],
+
+                      // --- MANAGEMENT SECTION ---
                       if (isAdmin || isTeacher) ...[
                         const SizedBox(height: 24),
                         _buildSectionLabel("MANAGEMENT"),
-
                         _buildAdminDropdown(context, isAdmin, isTeacher),
                       ],
 
@@ -313,6 +310,138 @@ class Sidebar extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  // --- Attendance Dropdown ---
+  Widget _buildAttendanceDropdown(BuildContext context) {
+    // Permission checks
+    final userData = user.value;
+    final role = userData?.role;
+    final isAdmin = role == 'admin';
+    final isTeacher = role == 'teacher';
+    final canManage = userData?.canManageTeacherAttendance ?? false;
+    final canReport = userData?.canShowTeacherAttendaceReport ?? false;
+
+    // Expand automatically if current route is an attendance route
+    // Note: Ensure AppUrl.manageTeacherAttendance and AppUrl.teacherAttendanceReport are defined
+    final attendanceRoutes = [
+      AppUrl.teacherAttendance,
+      AppUrl.subjectAttendance,
+      // Add these to your AppUrl file:
+      // AppUrl.manageTeacherAttendance,
+      // AppUrl.teacherAttendanceReport
+    ];
+
+    if (attendanceRoutes.any((r) => currentLocation.startsWith(r))) {
+      c.isAttendanceExpanded.value = true;
+    }
+
+    return Column(
+      children: [
+        // Header
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: c.toggleAttendance,
+            borderRadius: BorderRadius.circular(12),
+            child: Obx(
+              () => Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: c.isAttendanceExpanded.value ? const Color(0xFF6A82FB).withOpacity(0.3) : Colors.transparent),
+                  color: c.isAttendanceExpanded.value ? const Color(0xFF6A82FB).withOpacity(0.05) : Colors.transparent,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: c.isAttendanceExpanded.value ? const Color(0xFF6A82FB) : Colors.grey.shade200,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        EvaIcons.calendarOutline,
+                        size: 14,
+                        color: c.isAttendanceExpanded.value ? Colors.white : Colors.grey.shade600,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        AppHelper.translate("attendance").toTitleCase(),
+                        style: TextStyle(
+                          color: c.isAttendanceExpanded.value ? const Color(0xFF6A82FB) : Colors.grey.shade700,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      c.isAttendanceExpanded.value ? EvaIcons.chevronUp : EvaIcons.chevronDown,
+                      color: Colors.grey.shade500,
+                      size: 20,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+
+        // Children (Animated Size)
+        Obx(
+          () => AnimatedSize(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOut,
+            child: c.isAttendanceExpanded.value
+                ? Container(
+                    margin: const EdgeInsets.only(top: 8, left: 12),
+                    padding: const EdgeInsets.only(left: 12),
+                    decoration: BoxDecoration(
+                      border: Border(left: BorderSide(color: Colors.grey.shade200, width: 2)),
+                    ),
+                    child: Column(
+                      children: [
+                        // 1. Manage Teacher Attendance (Admin OR Teacher with Permission)
+                        if (isAdmin || (isTeacher && canManage))
+                          _buildSubMenuItem(
+                            context,
+                            "manage_teacher_attendance",
+                            EvaIcons.peopleOutline,
+                            // Ensure this is defined in AppUrl, or replace with correct route
+                            AppUrl.manageTeacherAttendance,
+                          ),
+
+                        // 2. My Attendance (Teacher ONLY) - Label changed from "Teacher Attendance"
+                        if (isTeacher)
+                          _buildSubMenuItem(
+                            context,
+                            "my_attendance", // Changed from "teacher_attendance"
+                            EvaIcons.personOutline,
+                            AppUrl.teacherAttendance,
+                          ),
+
+                        // 3. Teacher Attendance Report (Admin OR Teacher with Permission)
+                        if (isAdmin || (isTeacher && canReport))
+                          _buildSubMenuItem(
+                            context,
+                            "teacher_attendance_report",
+                            EvaIcons.pieChartOutline,
+                            // Ensure this is defined in AppUrl, or replace with correct route
+                            AppUrl.teacherAttendanceReport,
+                          ),
+
+                        // 4. Subject Attendance (Existing)
+                        _buildSubMenuItem(context, "subject_attendance", EvaIcons.bookOutline, AppUrl.subjectAttendance),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ),
+      ],
     );
   }
 
@@ -442,12 +571,14 @@ class Sidebar extends StatelessWidget {
               children: [
                 Icon(icon, size: 18, color: isSelected ? const Color(0xFF6A82FB) : Colors.grey.shade500),
                 const SizedBox(width: 12),
-                Text(
-                  AppHelper.translate(label).toTitleCase(),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: isSelected ? const Color(0xFF6A82FB) : Colors.grey.shade600,
+                Expanded(
+                  child: Text(
+                    AppHelper.translate(label).toTitleCase(),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                      color: isSelected ? const Color(0xFF6A82FB) : Colors.grey.shade600,
+                    ),
                   ),
                 ),
               ],
@@ -463,6 +594,7 @@ class Sidebar extends StatelessWidget {
 class SidebarController extends GetxController {
   var selectedIndex = 0.obs;
   var isAdminExpanded = false.obs;
+  var isAttendanceExpanded = false.obs; // NEW
 
   @override
   void onInit() {
@@ -478,7 +610,17 @@ class SidebarController extends GetxController {
     isAdminExpanded.value = !isAdminExpanded.value;
   }
 
+  void toggleAttendance() {
+    isAttendanceExpanded.value = !isAttendanceExpanded.value;
+  }
+
   void syncWithRoute(String location) {
+    // Force expansion of submenus if on their routes
+    if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendance)) {
+      isAttendanceExpanded.value = true;
+    }
+
+    // Existing sync logic
     if (location.startsWith(AppUrl.dashboard)) {
       selectedIndex.value = 0;
     } else if (location.startsWith(AppUrl.event)) {
@@ -490,21 +632,21 @@ class SidebarController extends GetxController {
     } else if (location.startsWith(AppUrl.forum)) {
       selectedIndex.value = 4;
     } else if (location.startsWith(AppUrl.onlineExamEvent)) {
-      // --- UPDATE INDEX LOGIC HERE ---
-      // This index should correspond to the visual order in the sidebar
       selectedIndex.value = 5;
     } else if (location.startsWith(AppUrl.billing)) {
       selectedIndex.value = 6;
     } else if (location.startsWith(AppUrl.support)) {
       selectedIndex.value = 7;
-    } else if (location.startsWith(AppUrl.onlineExamManagement)) {
-      // Management items usually don't rely on selectedIndex for main menu highlighting,
-      // but if you have a specific index for them, set it here.
-      selectedIndex.value = 8;
-    } else if (location.startsWith(AppUrl.academyManagement)) {
-      selectedIndex.value = 9;
-    } else if (location.startsWith(AppUrl.setting)) {
-      selectedIndex.value = 10;
+    }
+    // Management Section usually doesn't select a "Main Menu" item,
+    // but you might want to clear selection or have a specific index.
+    else if (location.startsWith(AppUrl.onlineExamManagement) ||
+        location.startsWith(AppUrl.academyManagement) ||
+        location.startsWith(AppUrl.setting) ||
+        location.startsWith(AppUrl.teacherAttendance) || // Ensure these don't break logic
+        location.startsWith(AppUrl.subjectAttendance)) {
+      // Optional: Set to -1 or a specific index for "Admin" if you have one
+      // selectedIndex.value = -1;
     }
   }
 }

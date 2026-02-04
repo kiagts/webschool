@@ -95,7 +95,7 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
 
   Widget mobileBuilder() {
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: Theme.of(context).cardColor,
       body: Column(
         children: [
           MobileAppbar(),
@@ -126,17 +126,10 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
           const SizedBox(height: kSpacing),
           Expanded(
             child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: kSpacing),
               decoration: BoxDecoration(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
                 color: Theme.of(context).cardColor,
-                boxShadow: [
-                  BoxShadow(
-                    color: Theme.of(context).shadowColor.withOpacity(0.05),
-                    blurRadius: 20,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
+                border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
               ),
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),

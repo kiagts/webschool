@@ -34,6 +34,8 @@ import 'package:skulhub/features/backend/setting/views/setting_management_screen
 import 'package:skulhub/features/backend/study_program/views/study_program_detail_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/features/backend/support/views/support_ticket_list_screen.dart';
+import 'package:skulhub/features/backend/teacher_attencance/views/teacher_attendance_admin_screen.dart';
+import 'package:skulhub/features/backend/teacher_attencance/views/teacher_attendance_view_screen.dart';
 import 'package:skulhub/features/frontend/screens/about/about.dart';
 import 'package:skulhub/features/frontend/screens/article/views/article_detail_page.dart';
 import 'package:skulhub/features/frontend/screens/article/views/article_page.dart';
@@ -255,6 +257,22 @@ class AppRoutes {
             path: AppUrl.onlineExamEvent,
             pageBuilder: (context, state) => buildPageWithTransition(
               const OnlineExamEventViewScreen(),
+              state,
+            ),
+          ),
+
+          GoRoute(
+            path: AppUrl.teacherAttendance,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const TeacherAttendanceAdminScreen(),
+              state,
+            ),
+          ),
+
+          GoRoute(
+            path: AppUrl.teacherAttendance,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const TeacherAttendanceViewScreen(),
               state,
             ),
           ),

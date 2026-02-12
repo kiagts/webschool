@@ -81,13 +81,13 @@ class DefaultFirebaseOptions {
     databaseURL: 'https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'mediasekolah-1dfe4.appspot.com',
     measurementId: 'G-D3HJYEFX03',
-    // apiKey: "AIzaSyDgga5OAWfvf7Ana_ITpnr94OSgXKlu3t4",
+    // apiKey: "AIzaSyBRGYM5I2tUN0o7mBXPLRghrRRnRpbWBzM",
     // authDomain: "school-f7011.firebaseapp.com",
     // databaseURL: "https://school-f7011-default-rtdb.firebaseio.com",
     // projectId: "school-f7011",
     // storageBucket: "school-f7011.firebasestorage.app",
     // messagingSenderId: "888027317000",
-    // appId: "1:888027317000:web:7b76b1cdf45bb4396a62bd",
+    // appId: "1:888027317000:android:d9fe8d31ad8d4e906a62bd",
     // measurementId: "G-F2HV09H2RX",
   );
 

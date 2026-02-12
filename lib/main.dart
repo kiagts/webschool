@@ -57,7 +57,7 @@ void main() async {
   }
 
   // Initialize Firestore settings
-  FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: false);
+  // FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: false);
 
   // Initialize GetX controllers
   FirestoreReferences dbRef = Get.put(FirestoreReferences(), permanent: true);

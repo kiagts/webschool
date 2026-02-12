@@ -8,6 +8,7 @@ enum UserStatus { active, inactive }
 
 class UserModel {
   final String? id;
+  final String? schoolId; // 🔹 Added schoolId
   final String? image;
   final Timestamp? joinedAt;
   final String? name;
@@ -35,6 +36,7 @@ class UserModel {
 
   UserModel({
     this.id,
+    this.schoolId, // 🔹 Added to constructor
     this.image,
     this.joinedAt,
     this.name,
@@ -65,6 +67,7 @@ class UserModel {
 
     return UserModel(
       id: data['id'] as String? ?? document.id,
+      schoolId: data['schoolId'] as String?, // 🔹 Read from Firestore
       image: data['image'] as String?,
       joinedAt: data['joined_at'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['joined_at']) : data['joined_at'] as Timestamp?,
       name: data['name'] as String?,
@@ -85,7 +88,6 @@ class UserModel {
       fatherDetail: data['father_detail'] is Map ? Map<String, dynamic>.from(data['father_detail']) : null,
       motherDetail: data['mother_detail'] is Map ? Map<String, dynamic>.from(data['mother_detail']) : null,
       guardianDetail: data['guardian_detail'] is Map ? Map<String, dynamic>.from(data['guardian_detail']) : null,
-      // Map new fields
       canManageTeacherAttendance: data['can_manage_teacher_attendance'] ?? false,
       canShowTeacherAttendaceReport: data['can_show_teacher_attendance_report'] ?? false,
     );
@@ -95,6 +97,7 @@ class UserModel {
   Map<String, dynamic> toMap() {
     return {
       'id': id,
+      'schoolId': schoolId, // 🔹 Added to Map
       'image': image,
       'joined_at': joinedAt?.millisecondsSinceEpoch,
       'name': name,
@@ -124,6 +127,7 @@ class UserModel {
   Map<String, dynamic> toFirestore() {
     return {
       'id': id,
+      'schoolId': schoolId, // 🔹 Added to Firestore Map
       'image': image,
       'joined_at': joinedAt,
       'name': name,
@@ -153,6 +157,7 @@ class UserModel {
   factory UserModel.fromMap(Map<String, dynamic> data) {
     return UserModel(
       id: data['id'],
+      schoolId: data['schoolId'], // 🔹 Added here
       image: data['image'],
       joinedAt: data['joined_at'] != null ? Timestamp.fromMillisecondsSinceEpoch(data['joined_at']) : null,
       name: data['name'],
@@ -181,6 +186,7 @@ class UserModel {
   /// 🔹 Copy with updated values
   UserModel copyWith({
     String? id,
+    String? schoolId, // 🔹 Added parameter
     String? image,
     Timestamp? joinedAt,
     String? name,
@@ -207,6 +213,7 @@ class UserModel {
   }) {
     return UserModel(
       id: id ?? this.id,
+      schoolId: schoolId ?? this.schoolId, // 🔹 Added assignment
       image: image ?? this.image,
       joinedAt: joinedAt ?? this.joinedAt,
       name: name ?? this.name,

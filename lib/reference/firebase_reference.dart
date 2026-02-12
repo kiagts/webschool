@@ -120,17 +120,19 @@ class FirestoreReferences extends GetxController {
 
   Future<void> _handleUser(User user) async {
     try {
-      IdTokenResult tokenResult = await user.getIdTokenResult(true);
+      // 'true' forces a network call which fails on slow internet.
+      IdTokenResult tokenResult = await user.getIdTokenResult(false);
+
       schoolId.value = tokenResult.claims?['schoolId'] as String?;
       isInitialized.value = true;
+
       if (schoolId.value == null) {
         debugPrint('No school ID available. User might not be authenticated or school_id claim is missing');
       }
       debugPrint('User logged in with schoolId: ${schoolId.value}');
     } catch (e) {
-      schoolId.value = null;
       isInitialized.value = true;
-      debugPrint('Error getting school ID: $e');
+      debugPrint('Error getting school ID (keeping existing state): $e');
     }
   }
 

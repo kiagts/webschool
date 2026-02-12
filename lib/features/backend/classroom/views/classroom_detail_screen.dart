@@ -14,7 +14,6 @@ import 'package:skulhub/features/backend/report/views/student_report_view_screen
 import 'package:skulhub/features/backend/report/views/student_subject_report_screen.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
-import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -41,295 +40,419 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return ResponsiveBuilder(
-      mobileBuilder: (context, constraints) => mobileBuilder(),
-      tabletBuilder: (context, constraints) => tabletBuilder(),
-      desktopBuilder: (context, constraints) => desktopBuilder(),
+      mobileBuilder: (context, constraints) => _buildMobileLayout(),
+      tabletBuilder: (context, constraints) => _buildDesktopLayout(isTablet: true),
+      desktopBuilder: (context, constraints) => _buildDesktopLayout(isTablet: false),
     );
   }
 
-  Widget desktopBuilder() => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Expanded(
-        child: ListView(
-          cacheExtent: 100000,
-          padding: const EdgeInsets.all(kSpacing * 2),
-          children: [
-            buildHeader(false),
-            const SizedBox(height: kSpacing * 2),
-            ClassActiveTaskQuizComponent(
-              classroomId: widget.classroom.id ?? '',
-              user: user.value,
-            ),
-            const SizedBox(height: kSpacing * 2),
-            ClassTodaySlots(
-              classroomId: widget.classroom.id ?? '',
-              user: user.value ?? UserModel(),
-            ),
-            const SizedBox(height: kSpacing * 2),
-            ClassStudyProgram(classroomId: widget.classroom.id ?? ''),
-          ],
-        ),
-      ),
-      VerticalDivider(
-        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-        width: 8,
-      ),
-      SizedBox(
-        width: 300,
-        child: ClassMembers(
-          classroom: widget.classroom,
-          key: ValueKey(widget.classroom),
-        ),
-      ),
-    ],
-  );
-
-  Widget mobileBuilder() => SingleChildScrollView(
-    child: Padding(
-      padding: const EdgeInsets.all(kSpacing),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          buildHeader(true),
-          const SizedBox(height: kSpacing * 2),
-          ClassActiveTaskQuizComponent(
-            classroomId: widget.classroom.id ?? '',
-            user: user.value,
-          ),
-          const SizedBox(height: kSpacing * 2),
-          // Today's Slots
-          ClassTodaySlots(
-            classroomId: widget.classroom.id ?? '',
-            user: user.value ?? UserModel(),
-            key: ValueKey(widget.classroom.id),
-          ),
-          const SizedBox(height: kSpacing * 2),
-          ClassStudyProgram(classroomId: widget.classroom.id ?? ''),
-        ],
-      ),
-    ),
-  );
-
-  Widget tabletBuilder() => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Expanded(
-        child: ListView(
-          cacheExtent: 100000,
+  // ===========================================================================
+  // MOBILE LAYOUT
+  // ===========================================================================
+  Widget _buildMobileLayout() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 1. Header (Dengan butang Laporan di dalamnya)
+        Padding(
           padding: const EdgeInsets.all(kSpacing),
-          children: [
-            buildHeader(false),
-            const SizedBox(height: kSpacing),
-            ClassActiveTaskQuizComponent(
-              classroomId: widget.classroom.id ?? '',
-              user: user.value,
-            ),
-            const SizedBox(height: kSpacing),
-            ClassTodaySlots(
-              classroomId: widget.classroom.id ?? '',
-              user: user.value ?? UserModel(),
-            ),
-            const SizedBox(height: kSpacing),
-            ClassStudyProgram(classroomId: widget.classroom.id ?? ''),
-          ],
+          child: _buildModernHeader(true),
         ),
-      ),
-      VerticalDivider(
-        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-        width: 8,
-      ),
-      SizedBox(
-        width: 250,
-        child: ClassMembers(
-          classroom: widget.classroom,
-          key: ValueKey(widget.classroom),
-        ),
-      ),
-    ],
-  );
 
-  Widget buildHeader(bool isMobile) {
+        // 2. Menu Grid (Clean 2x2 Layout)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Calculate width for 2 columns with spacing
+              double itemWidth = (constraints.maxWidth - kSpacing) / 2;
+              return Wrap(
+                spacing: kSpacing,
+                runSpacing: kSpacing,
+                children: [
+                  _buildMenuCard(
+                    title: AppHelper.translate('classroom_detail.subject').toTitleCase(),
+                    icon: Symbols.book_2_rounded,
+                    color: const Color(0xFF5B8DEF), // Blue
+                    width: itemWidth,
+                    onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: widget.classroom)),
+                  ),
+                  _buildMenuCard(
+                    title: AppHelper.translate('classroom_detail.attendance').toTitleCase(),
+                    icon: Symbols.event_available_rounded,
+                    color: const Color(0xFF32C596), // Green
+                    width: itemWidth,
+                    onTap: () => _handleAttendanceNavigation(),
+                  ),
+                  _buildMenuCard(
+                    title: AppHelper.translate('classroom_detail.timetable').toTitleCase(),
+                    icon: Symbols.calendar_clock_rounded,
+                    color: const Color(0xFF8B5CF6), // Purple
+                    width: itemWidth,
+                    onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx')),
+                  ),
+                  _buildMenuCard(
+                    title: AppHelper.translate('classroom_detail.users').toTitleCase(),
+                    icon: Symbols.group_rounded,
+                    color: const Color(0xFFFF6B6B), // Red/Pink
+                    width: itemWidth,
+                    onTap: () => _openMembersSheet(),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+
+        const SizedBox(height: kSpacing * 3),
+
+        // 3. Content Sections
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClassActiveTaskQuizComponent(
+                classroomId: widget.classroom.id ?? '',
+                user: user.value,
+              ),
+              const SizedBox(height: kSpacing * 2),
+              ClassTodaySlots(
+                classroomId: widget.classroom.id ?? '',
+                user: user.value ?? UserModel(),
+                key: ValueKey(widget.classroom.id),
+              ),
+              const SizedBox(height: kSpacing * 2),
+
+              _buildSectionTitle("Study Program"),
+              ClassStudyProgram(classroomId: widget.classroom.id ?? ''),
+              const SizedBox(height: kSpacing * 4),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ===========================================================================
+  // DESKTOP & TABLET LAYOUT
+  // ===========================================================================
+  Widget _buildDesktopLayout({required bool isTablet}) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: ListView(
+            cacheExtent: 100000,
+            padding: const EdgeInsets.all(kSpacing * 2),
+            children: [
+              _buildModernHeader(false),
+              const SizedBox(height: kSpacing * 2),
+
+              // Desktop Menu Row (4 Items in a row)
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildMenuCard(
+                      title: AppHelper.translate('classroom_detail.subject').toTitleCase(),
+                      icon: Symbols.book_2_rounded,
+                      color: const Color(0xFF5B8DEF),
+                      onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: widget.classroom)),
+                    ),
+                  ),
+                  const SizedBox(width: kSpacing),
+                  Expanded(
+                    child: _buildMenuCard(
+                      title: AppHelper.translate('classroom_detail.attendance').toTitleCase(),
+                      icon: Symbols.event_available_rounded,
+                      color: const Color(0xFF32C596),
+                      onTap: () => _handleAttendanceNavigation(),
+                    ),
+                  ),
+                  const SizedBox(width: kSpacing),
+                  Expanded(
+                    child: _buildMenuCard(
+                      title: AppHelper.translate('classroom_detail.timetable').toTitleCase(),
+                      icon: Symbols.calendar_clock_rounded,
+                      color: const Color(0xFF8B5CF6),
+                      onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx')),
+                    ),
+                  ),
+                  const SizedBox(width: kSpacing),
+                  Expanded(
+                    child: _buildMenuCard(
+                      title: AppHelper.translate('classroom_detail.users').toTitleCase(),
+                      icon: Symbols.group_rounded,
+                      color: const Color(0xFFFF6B6B),
+                      onTap: () => _openMembersSheet(),
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: kSpacing * 3),
+              ClassActiveTaskQuizComponent(
+                classroomId: widget.classroom.id ?? '',
+                user: user.value,
+              ),
+              const SizedBox(height: kSpacing * 2),
+              ClassTodaySlots(
+                classroomId: widget.classroom.id ?? '',
+                user: user.value ?? UserModel(),
+              ),
+              const SizedBox(height: kSpacing * 2),
+              ClassStudyProgram(classroomId: widget.classroom.id ?? ''),
+            ],
+          ),
+        ),
+        VerticalDivider(
+          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
+          width: 8,
+        ),
+        SizedBox(
+          width: isTablet ? 250 : 300,
+          child: ClassMembers(
+            classroom: widget.classroom,
+            key: ValueKey(widget.classroom),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ===========================================================================
+  // WIDGETS
+  // ===========================================================================
+
+  Widget _buildModernHeader(bool isMobile) {
     return Container(
-      width: double.infinity, // Ensures full width
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 20, 16, 20),
       decoration: BoxDecoration(
-        gradient: AppTheme.primaryGradient,
-        borderRadius: BorderRadius.circular(20),
+        gradient: AppTheme.primaryGradient, // Menggunakan gradien tema anda
+        borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFFC5C7D).withOpacity(0.3),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
+            color: Theme.of(context).primaryColor.withOpacity(0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
       child: Stack(
         children: [
-          // Decorative Background
+          // Background Decoration
           Positioned(
             right: -20,
-            top: -20,
+            top: -30,
             child: Opacity(
-              opacity: 0.15,
+              opacity: 0.1,
               child: SvgPicture.asset(
                 ImageVectorPath.happy2,
-                height: isMobile ? 150 : 200,
+                height: 140,
                 colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
               ),
             ),
           ),
 
-          Padding(
-            padding: EdgeInsets.all(ResponsiveBuilder.isMobile(context) ? kSpacing : 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              mainAxisSize: MainAxisSize.max,
-              children: [
-                // Top Row: Teacher Info & Classroom Name
-                Row(
+          Row(
+            children: [
+              // Avatar Image
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white.withOpacity(0.3), width: 1),
+                ),
+                child: ImageWidget(
+                  width: isMobile ? 56 : 72,
+                  height: isMobile ? 56 : 72,
+                  borderRadius: 100,
+                  imageUrl: widget.classroom.image,
+                  initial: AppHelper.getInitials(widget.classroom.name),
+                  bgColor: AppHelper.getBgImageColor(widget.classroom.id),
+                ),
+              ),
+              const SizedBox(width: 16),
+
+              // Text Details
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(color: Colors.white.withOpacity(0.25), shape: BoxShape.circle),
-                      child: ImageWidget(
-                        width: 60,
-                        height: 60,
-                        borderRadius: 30,
-                        imageUrl: widget.classroom.image,
-                        initial: AppHelper.getInitials(widget.classroom.name),
-                        bgColor: AppHelper.getBgImageColor(widget.classroom.id),
+                    Text(
+                      widget.classroom.name ?? "Classroom",
+                      style: TextStyle(
+                        fontSize: isMobile ? 20 : 24,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                        letterSpacing: 0.5,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.2),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
+                          const Icon(Icons.school_outlined, color: Colors.white70, size: 14),
+                          const SizedBox(width: 6),
                           Text(
-                            // REFACTOR: Added translation for fallback title
-                            widget.classroom.name ?? AppHelper.translate('classroom_detail.title_fallback'),
-                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            widget.classroom.runningYear ?? '-',
-                            style: TextStyle(fontSize: 14, color: Colors.white.withOpacity(0.9)),
+                            widget.classroom.runningYear ?? 'Academic Year',
+                            style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w500),
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
+              ),
 
-                Padding(
-                  padding: EdgeInsets.only(top: ResponsiveBuilder.isMobile(context) ? 30 : 50),
-                  child: Wrap(
-                    spacing: ResponsiveBuilder.isMobile(context) ? kSpacing / 2 : kSpacing,
-                    runSpacing: ResponsiveBuilder.isMobile(context) ? kSpacing / 2 : kSpacing,
-                    children: [
-                      if (isMobile)
-                        _buildGlassButton(
-                          context,
-                          icon: Symbols.account_child_rounded,
-                          // REFACTOR: Namespace key
-                          label: AppHelper.translate('classroom_detail.users').toTitleCase(),
-                          onTap: () {
-                            SideSheet.right(
-                              context: context,
-                              useRootNavigator: true,
-                              sheetColor: Theme.of(context).cardColor,
-                              width: 300,
-                              body: (BuildContext modalContext) => SafeArea(
-                                bottom: false,
-                                child: ClassMembers(
-                                  classroom: widget.classroom,
-                                  key: ValueKey(widget.classroom),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      _buildGlassButton(
-                        context,
-                        icon: Symbols.book_2_rounded,
-                        // REFACTOR: Namespace key
-                        label: AppHelper.translate('classroom_detail.subject').toTitleCase(),
-                        onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: widget.classroom)),
-                      ),
-                      _buildGlassButton(
-                        context,
-                        icon: Symbols.event_available_rounded,
-                        // REFACTOR: Namespace key
-                        label: AppHelper.translate('classroom_detail.attendance').toTitleCase(),
-                        onTap: () {
-                          if (user.value == null) return;
-
-                          if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
-                            AppRoutes.pushGlobalScreen(child: SubjectAttendanceAdminViewScreen(classroom: widget.classroom));
-                          } else {
-                            AppRoutes.pushGlobalScreen(
-                              child: SubjectAttendanceStudentViewScreen(classroom: widget.classroom, user: user.value!),
-                            );
-                          }
-                        },
-                      ),
-                      _buildGlassButton(
-                        context,
-                        icon: Symbols.calendar_clock_rounded,
-                        // REFACTOR: Namespace key
-                        label: AppHelper.translate('classroom_detail.timetable').toTitleCase(),
-                        onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx')),
-                      ),
-                      _buildGlassButton(
-                        context,
-                        icon: Symbols.finance_mode_rounded,
-                        // REFACTOR: Namespace key
-                        label: AppHelper.translate('classroom_detail.report').toTitleCase(),
-                        onTap: () {
-                          if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
-                            AppRoutes.pushGlobalScreen(child: StudentSubjectReportScreen(classroom: widget.classroom));
-                          } else if (user.value?.role == 'student') {
-                            if (user.value == null) return;
-                            AppRoutes.pushGlobalScreen(
-                              child: StudentReportViewScreen(classroom: widget.classroom, student: user.value!),
-                            );
-                          }
-                        },
-                      ),
-                    ],
+              // BUTANG LAPORAN (Report) - Di sini kedudukan barunya
+              Column(
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: IconButton(
+                      icon: const Icon(Symbols.finance_mode_rounded, color: Colors.white),
+                      tooltip: AppHelper.translate('classroom_detail.report').toTitleCase(),
+                      onPressed: () => _handleReportNavigation(),
+                    ),
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(height: 4),
+                  Text("Report", style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 10)),
+                ],
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildGlassButton(BuildContext context, {required IconData icon, required String label, required VoidCallback onTap}) {
-    return DynamicButton(
-      toolTip: label,
-      minimumSize: Size(50, 44),
-      borderRadius: BorderRadius.circular(kBorderRadius),
-      onTap: onTap,
-      builder: (isHovered) {
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            Icon(icon, color: Colors.white, size: 18),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
-            ),
-          ],
-        );
-      },
-      backgroundColor: Colors.white.withOpacity(0.2),
-      hoverColor: Colors.white.withOpacity(0.1),
-      strokeColor: Colors.white.withOpacity(0.3),
+  // Kad Menu yang Seragam dan Cantik
+  Widget _buildMenuCard({
+    required String title,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+    double? width,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          width: width,
+          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+            boxShadow: [
+              BoxShadow(
+                color: Theme.of(context).shadowColor.withOpacity(0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Icon Container
+              Container(
+                height: 50,
+                width: 50,
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.1), // Warna lembut latar belakang ikon
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  icon,
+                  color: color, // Warna ikon terang
+                  size: 26,
+                ),
+              ),
+              const SizedBox(height: 12),
+              // Text
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                  color: Theme.of(context).textTheme.bodyLarge?.color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Text(
+      title,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        fontWeight: FontWeight.bold,
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // LOGIC
+  // ===========================================================================
+
+  void _openMembersSheet() {
+    SideSheet.right(
+      context: context,
+      useRootNavigator: true,
+      sheetColor: Theme.of(context).cardColor,
+      width: 300,
+      body: (BuildContext modalContext) => SafeArea(
+        bottom: false,
+        child: ClassMembers(
+          classroom: widget.classroom,
+          key: ValueKey(widget.classroom),
+        ),
+      ),
+    );
+  }
+
+  void _handleAttendanceNavigation() {
+    if (user.value == null) return;
+    if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
+      AppRoutes.pushGlobalScreen(child: SubjectAttendanceAdminViewScreen(classroom: widget.classroom));
+    } else {
+      AppRoutes.pushGlobalScreen(
+        child: SubjectAttendanceStudentViewScreen(classroom: widget.classroom, user: user.value!),
+      );
+    }
+  }
+
+  void _handleReportNavigation() {
+    if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
+      AppRoutes.pushGlobalScreen(child: StudentSubjectReportScreen(classroom: widget.classroom));
+    } else if (user.value?.role == 'student') {
+      if (user.value == null) return;
+      AppRoutes.pushGlobalScreen(
+        child: StudentReportViewScreen(classroom: widget.classroom, student: user.value!),
+      );
+    }
   }
 }

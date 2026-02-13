@@ -1071,5 +1071,6 @@
   "wed_short": "W",
   "thu_short": "T",
   "fri_short": "F",
-  "sat_short": "S"
+  "sat_short": "S",
+  "lesson": "lesson"
 }

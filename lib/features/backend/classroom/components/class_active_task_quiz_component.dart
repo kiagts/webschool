@@ -723,7 +723,7 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
   }
 
   Widget _buildDeadlineInfo(ActivityMainData mainData) {
-    final now = DateTime.now();
+    final now = DateTime.now().toLocal();
     final diff = mainData.dueDate.difference(now);
 
     bool isUrgent = mainData.dueStatus == ActivityDueStatus.dueToday || (diff.inHours < 24 && !diff.isNegative);
@@ -734,7 +734,12 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
       dateText = "Berakhir: ${DateFormat('d MMM, HH:mm').format(mainData.dueDate)}";
       color = Colors.red;
     } else if (isUrgent) {
-      dateText = "Sisa ${diff.inHours} Jam lagi";
+      if (diff.isNegative) {
+        final hoursAgo = diff.inHours.abs();
+        dateText = "Berakhir $hoursAgo jam yang lalu";
+      } else {
+        dateText = "Sisa ${diff.inHours} Jam lagi";
+      }
     } else {
       dateText = DateFormat('d MMM, HH:mm').format(mainData.dueDate);
     }

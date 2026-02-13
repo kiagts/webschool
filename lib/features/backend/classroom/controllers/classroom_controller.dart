@@ -69,15 +69,21 @@ class ClassroomController extends GetxController {
       // Check for classId in the URL path parameters
       final state = GoRouterState.of(context);
       final classId = state.pathParameters['classId'];
+
+      // AUTO SELECT LOGIC
       if (classId != null) {
         final selected = classrooms.firstWhereOrNull((classroom) => classroom.id == classId);
         if (selected != null) {
           selectedClassroom.value = selected;
-        } else if (user?.role == 'student' && classrooms.isNotEmpty) {
-          selectedClassroom.value = classrooms.first;
-          updateUrl(classrooms.first);
         }
-      } else if (user?.role == 'student' && classrooms.isNotEmpty) {
+      }
+      // If there is EXACTLY one classroom, auto-select it regardless of role
+      else if (classrooms.length == 1) {
+        selectedClassroom.value = classrooms.first;
+        updateUrl(classrooms.first);
+      }
+      // Fallback for students (existing logic) or default selection
+      else if (user?.role == 'student' && classrooms.isNotEmpty) {
         selectedClassroom.value = classrooms.first;
         updateUrl(classrooms.first);
       }
@@ -158,5 +164,14 @@ class ClassroomController extends GetxController {
   void updateUrl(ClassroomModel classroom) {
     final path = '${AppUrl.classroom}/${classroom.id}';
     GoRouter.of(context).go(path);
+  }
+
+  Future<void> refreshData() async {
+    final role = _userController.userData.value?.role;
+    if (role == 'parent') {
+      await fetchChildrenForParent();
+    } else {
+      await fetchClassrooms();
+    }
   }
 }

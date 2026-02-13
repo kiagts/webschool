@@ -19,6 +19,7 @@ import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+
 import '../../subject_attendance/views/subject_attendance_admin_view_screen.dart';
 import '../../subject_attendance/views/subject_attendance_student_view_screen.dart';
 import '../components/class_active_task_quiz_component.dart';
@@ -50,87 +51,106 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
   // MOBILE LAYOUT
   // ===========================================================================
   Widget _buildMobileLayout() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // 1. Header (Dengan butang Laporan di dalamnya)
-        Padding(
-          padding: const EdgeInsets.all(kSpacing),
-          child: _buildModernHeader(true),
-        ),
-
-        // 2. Menu Grid (Clean 2x2 Layout)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: kSpacing),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              // Calculate width for 2 columns with spacing
-              double itemWidth = (constraints.maxWidth - kSpacing) / 2;
-              return Wrap(
-                spacing: kSpacing,
-                runSpacing: kSpacing,
-                children: [
-                  _buildMenuCard(
-                    title: AppHelper.translate('classroom_detail.subject').toTitleCase(),
-                    icon: Symbols.book_2_rounded,
-                    color: const Color(0xFF5B8DEF), // Blue
-                    width: itemWidth,
-                    onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: widget.classroom)),
-                  ),
-                  _buildMenuCard(
-                    title: AppHelper.translate('classroom_detail.attendance').toTitleCase(),
-                    icon: Symbols.event_available_rounded,
-                    color: const Color(0xFF32C596), // Green
-                    width: itemWidth,
-                    onTap: () => _handleAttendanceNavigation(),
-                  ),
-                  _buildMenuCard(
-                    title: AppHelper.translate('classroom_detail.timetable').toTitleCase(),
-                    icon: Symbols.calendar_clock_rounded,
-                    color: const Color(0xFF8B5CF6), // Purple
-                    width: itemWidth,
-                    onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx')),
-                  ),
-                  _buildMenuCard(
-                    title: AppHelper.translate('classroom_detail.users').toTitleCase(),
-                    icon: Symbols.group_rounded,
-                    color: const Color(0xFFFF6B6B), // Red/Pink
-                    width: itemWidth,
-                    onTap: () => _openMembersSheet(),
-                  ),
-                ],
-              );
-            },
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1. Header (Clean tanpa tombol report)
+          Padding(
+            padding: const EdgeInsets.all(kSpacing),
+            child: _buildModernHeader(true),
           ),
-        ),
 
-        const SizedBox(height: kSpacing * 3),
-
-        // 3. Content Sections
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: kSpacing),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClassActiveTaskQuizComponent(
-                classroomId: widget.classroom.id ?? '',
-                user: user.value,
-              ),
-              const SizedBox(height: kSpacing * 2),
-              ClassTodaySlots(
-                classroomId: widget.classroom.id ?? '',
-                user: user.value ?? UserModel(),
-                key: ValueKey(widget.classroom.id),
-              ),
-              const SizedBox(height: kSpacing * 2),
-
-              _buildSectionTitle("Study Program"),
-              ClassStudyProgram(classroomId: widget.classroom.id ?? ''),
-              const SizedBox(height: kSpacing * 4),
-            ],
+          // 2. Menu Grid
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // Hitung lebar agar muat 2 kolom
+                double itemWidth = (constraints.maxWidth - kSpacing) / 2;
+                return Wrap(
+                  spacing: kSpacing,
+                  runSpacing: kSpacing,
+                  children: [
+                    // 1. Mapel
+                    _buildMenuCard(
+                      title: AppHelper.translate('classroom_detail.subject').toTitleCase(),
+                      icon: Symbols.book_2_rounded,
+                      color: const Color(0xFF5B8DEF),
+                      width: itemWidth,
+                      onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: widget.classroom)),
+                    ),
+                    // 2. Materi (Study Program)
+                    _buildMenuCard(
+                      title: AppHelper.translate('lesson').toTitleCase(),
+                      icon: Symbols.menu_book_rounded,
+                      color: const Color(0xFFFFA000),
+                      width: itemWidth,
+                      onTap: () => _handleStudyProgramNavigation(),
+                    ),
+                    // 3. Absensi
+                    _buildMenuCard(
+                      title: AppHelper.translate('classroom_detail.attendance').toTitleCase(),
+                      icon: Symbols.event_available_rounded,
+                      color: const Color(0xFF32C596),
+                      width: itemWidth,
+                      onTap: () => _handleAttendanceNavigation(),
+                    ),
+                    // 4. Jadwal (Timetable)
+                    _buildMenuCard(
+                      title: AppHelper.translate('classroom_detail.timetable').toTitleCase(),
+                      icon: Symbols.calendar_clock_rounded,
+                      color: const Color(0xFF8B5CF6),
+                      width: itemWidth,
+                      onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx')),
+                    ),
+                    // 5. Anggota (Users)
+                    _buildMenuCard(
+                      title: AppHelper.translate('classroom_detail.users').toTitleCase(),
+                      icon: Symbols.group_rounded,
+                      color: const Color(0xFFFF6B6B),
+                      width: itemWidth,
+                      onTap: () => _openMembersSheet(),
+                    ),
+                    // 6. Laporan (Report) - Posisi Terakhir di Mobile
+                    _buildMenuCard(
+                      title: AppHelper.translate('classroom_detail.report').toTitleCase(),
+                      icon: Symbols.finance_mode_rounded,
+                      color: const Color(0xFFE91E63), // Pink Accent
+                      width: itemWidth,
+                      onTap: () => _handleReportNavigation(),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
-        ),
-      ],
+
+          const SizedBox(height: kSpacing * 3),
+
+          // 3. Content Sections
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClassActiveTaskQuizComponent(
+                  classroomId: widget.classroom.id ?? '',
+                  user: user.value,
+                ),
+                const SizedBox(height: kSpacing * 2),
+                ClassTodaySlots(
+                  classroomId: widget.classroom.id ?? '',
+                  user: user.value ?? UserModel(),
+                  key: ValueKey(widget.classroom.id),
+                ),
+                const SizedBox(height: kSpacing * 4),
+              ],
+            ),
+          ),
+          SafeArea(top: false, child: SizedBox()),
+        ],
+      ),
     );
   }
 
@@ -149,43 +169,53 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
               _buildModernHeader(false),
               const SizedBox(height: kSpacing * 2),
 
-              // Desktop Menu Row (4 Items in a row)
-              Row(
+              // Desktop Menu Row
+              Wrap(
+                spacing: kSpacing,
+                runSpacing: kSpacing,
                 children: [
-                  Expanded(
-                    child: _buildMenuCard(
-                      title: AppHelper.translate('classroom_detail.subject').toTitleCase(),
-                      icon: Symbols.book_2_rounded,
-                      color: const Color(0xFF5B8DEF),
-                      onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: widget.classroom)),
-                    ),
+                  // 1. Mapel
+                  _buildMenuCard(
+                    title: AppHelper.translate('classroom_detail.subject').toTitleCase(),
+                    icon: Symbols.book_2_rounded,
+                    color: const Color(0xFF5B8DEF),
+                    width: 150,
+                    onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: widget.classroom)),
                   ),
-                  const SizedBox(width: kSpacing),
-                  Expanded(
-                    child: _buildMenuCard(
-                      title: AppHelper.translate('classroom_detail.attendance').toTitleCase(),
-                      icon: Symbols.event_available_rounded,
-                      color: const Color(0xFF32C596),
-                      onTap: () => _handleAttendanceNavigation(),
-                    ),
+                  // 2. Materi
+                  _buildMenuCard(
+                    title: AppHelper.translate('lesson').toTitleCase(),
+                    icon: Symbols.menu_book_rounded,
+                    color: const Color(0xFFFFA000),
+                    width: 150,
+                    onTap: () => _handleStudyProgramNavigation(),
                   ),
-                  const SizedBox(width: kSpacing),
-                  Expanded(
-                    child: _buildMenuCard(
-                      title: AppHelper.translate('classroom_detail.timetable').toTitleCase(),
-                      icon: Symbols.calendar_clock_rounded,
-                      color: const Color(0xFF8B5CF6),
-                      onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx')),
-                    ),
+                  // 3. Absensi
+                  _buildMenuCard(
+                    title: AppHelper.translate('classroom_detail.attendance').toTitleCase(),
+                    icon: Symbols.event_available_rounded,
+                    color: const Color(0xFF32C596),
+                    width: 150,
+                    onTap: () => _handleAttendanceNavigation(),
                   ),
-                  const SizedBox(width: kSpacing),
-                  Expanded(
-                    child: _buildMenuCard(
-                      title: AppHelper.translate('classroom_detail.users').toTitleCase(),
-                      icon: Symbols.group_rounded,
-                      color: const Color(0xFFFF6B6B),
-                      onTap: () => _openMembersSheet(),
-                    ),
+                  // 4. Jadwal
+                  _buildMenuCard(
+                    title: AppHelper.translate('classroom_detail.timetable').toTitleCase(),
+                    icon: Symbols.calendar_clock_rounded,
+                    color: const Color(0xFF8B5CF6),
+                    width: 150,
+                    onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx')),
+                  ),
+
+                  // NOTE: Tombol Member DI-HIDE di Desktop (sesuai request)
+
+                  // 5. Laporan (Report) - Posisi setelah Jadwal di Desktop
+                  _buildMenuCard(
+                    title: AppHelper.translate('classroom_detail.report').toTitleCase(),
+                    icon: Symbols.finance_mode_rounded,
+                    color: const Color(0xFFE91E63),
+                    width: 150,
+                    onTap: () => _handleReportNavigation(),
                   ),
                 ],
               ),
@@ -200,11 +230,10 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                 classroomId: widget.classroom.id ?? '',
                 user: user.value ?? UserModel(),
               ),
-              const SizedBox(height: kSpacing * 2),
-              ClassStudyProgram(classroomId: widget.classroom.id ?? ''),
             ],
           ),
         ),
+        // Sidebar Member List (Untuk Desktop)
         VerticalDivider(
           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
           width: 8,
@@ -229,7 +258,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 20, 16, 20),
       decoration: BoxDecoration(
-        gradient: AppTheme.primaryGradient, // Menggunakan gradien tema anda
+        gradient: AppTheme.primaryGradient,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
@@ -315,24 +344,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                 ),
               ),
 
-              // BUTANG LAPORAN (Report) - Di sini kedudukan barunya
-              Column(
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: IconButton(
-                      icon: const Icon(Symbols.finance_mode_rounded, color: Colors.white),
-                      tooltip: AppHelper.translate('classroom_detail.report').toTitleCase(),
-                      onPressed: () => _handleReportNavigation(),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text("Report", style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 10)),
-                ],
-              ),
+              // Tombol Report sudah dihapus dari sini (Header Clean)
             ],
           ),
         ],
@@ -340,7 +352,6 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
     );
   }
 
-  // Kad Menu yang Seragam dan Cantik
   Widget _buildMenuCard({
     required String title,
     required IconData icon,
@@ -371,22 +382,20 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Icon Container
               Container(
                 height: 50,
                 width: 50,
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.1), // Warna lembut latar belakang ikon
+                  color: color.withOpacity(0.1),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   icon,
-                  color: color, // Warna ikon terang
+                  color: color,
                   size: 26,
                 ),
               ),
               const SizedBox(height: 12),
-              // Text
               Text(
                 title,
                 textAlign: TextAlign.center,
@@ -405,18 +414,15 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
     );
   }
 
-  Widget _buildSectionTitle(String title) {
-    return Text(
-      title,
-      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-        fontWeight: FontWeight.bold,
-      ),
-    );
-  }
-
   // ===========================================================================
   // LOGIC
   // ===========================================================================
+
+  void _handleStudyProgramNavigation() {
+    AppRoutes.pushGlobalScreen(
+      child: ClassStudyProgram(classroomId: widget.classroom.id ?? ''),
+    );
+  }
 
   void _openMembersSheet() {
     SideSheet.right(

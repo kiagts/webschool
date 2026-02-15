@@ -891,7 +891,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
 }
 
 // -----------------------------------------------------------------------------
-// CUSTOM MODULE CARD (COMPLETE WITH LOGIC & UI UPDATES)
+// CUSTOM MODULE CARD (COMPLETE WITH UNIFIED PROGRESS LOGIC)
 // -----------------------------------------------------------------------------
 
 class _CustomModuleCard extends StatefulWidget {
@@ -952,7 +952,7 @@ class _CustomModuleCardState extends State<_CustomModuleCard> with SingleTickerP
     return hasActive;
   }
 
-  // --- LOGIC PROGRESS ---
+  // --- LOGIC PROGRESS SERAGAM (Class Status) ---
   Map<String, dynamic> _getModuleStats() {
     int units = 0;
     int activities = 0;
@@ -967,21 +967,10 @@ class _CustomModuleCardState extends State<_CustomModuleCard> with SingleTickerP
       } else if (node.type == CurriculumEntityType.activity) {
         activities++;
 
-        bool isFinished = false;
-        if (widget.userRole == 'student') {
-          // LOGIKA SISWA: Finished jika sudah dikerjakan (ada di learnedIds)
-          if (widget.learnedIds.contains(node.id)) {
-            isFinished = true;
-          }
-        } else {
-          // LOGIKA ADMIN/GURU: Finished jika STATUS KELAS adalah 'finished'
-          final status = widget.statusLogicHelper(node);
-          if (status == ActivityStatusUI.finished) {
-            isFinished = true;
-          }
-        }
-
-        if (isFinished) {
+        // UNIFORM LOGIC: Check Class Status for everyone (Student & Admin)
+        // Progress header counts how many activities are marked as 'finished' in the class.
+        final status = widget.statusLogicHelper(node);
+        if (status == ActivityStatusUI.finished) {
           finishedCount++;
         }
       }
@@ -1062,7 +1051,7 @@ class _CustomModuleCardState extends State<_CustomModuleCard> with SingleTickerP
                       Expanded(
                         child: Text(
                           widget.module.title,
-                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Theme.of(context).colorScheme.onSurface),
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Theme.of(context).colorScheme.onSurface),
                         ),
                       ),
                       AnimatedRotation(
@@ -1086,7 +1075,7 @@ class _CustomModuleCardState extends State<_CustomModuleCard> with SingleTickerP
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            "Completed: $finished/$activities ($percentage%)",
+                            percentage == 100 ? "Completed" : "Completed: $finished/$activities ($percentage%)",
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: progressColor),
                           ),
                         ],
@@ -1260,7 +1249,7 @@ class _CustomModuleCardState extends State<_CustomModuleCard> with SingleTickerP
   Widget _buildActivityContentCard(BuildContext context, CurriculumEntity node, ActivityStatusUI classStatus) {
     final meta = widget.activityConfigHelper(node.data.type);
     final visuals = widget.statusVisualHelper(classStatus);
-    final bool isLearned = widget.learnedIds.contains(node.id);
+    final bool isLearned = (classStatus == ActivityStatusUI.finished) && widget.learnedIds.contains(node.id);
     final bool isMissing = (classStatus == ActivityStatusUI.finished) && !isLearned && widget.userRole == 'student';
 
     Color cardBg = visuals['cardBg'];

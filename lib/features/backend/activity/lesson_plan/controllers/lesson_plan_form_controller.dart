@@ -480,7 +480,7 @@ class LessonPlanFormController extends GetxController {
         type: ActivityType.lessonPlan,
         title: titleController.text,
         order: activity?.order ?? 0,
-        lockSettingsByClass: {},
+        settingsByClass: {},
         assignedClassIds: validClassIds,
         classSchedules: classSchedules.isNotEmpty
             ? Map.fromEntries(

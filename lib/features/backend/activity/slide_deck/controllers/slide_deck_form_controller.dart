@@ -755,7 +755,7 @@ Return a strict JSON object.
         title: titleController.text,
         briefDescription: briefDescriptionController.text,
         order: localActivity.value?.order ?? 0,
-        lockSettingsByClass: {},
+        settingsByClass: {},
         assignedClassIds: validClassIds,
         classSchedules: classSchedules.isNotEmpty
             ? Map.fromEntries(

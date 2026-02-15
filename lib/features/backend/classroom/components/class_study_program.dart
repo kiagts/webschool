@@ -12,6 +12,7 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../controllers/class_study_program_controller.dart';
 
@@ -145,7 +146,7 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> {
             padding: EdgeInsets.symmetric(horizontal: padding, vertical: 8),
             child: Row(
               children: [
-                // 1. Search Field (Expanded)
+                // 1. Search Field
                 Expanded(
                   child: TextField(
                     controller: controller.searchTextController,
@@ -170,10 +171,8 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> {
                         ),
                   ),
                 ),
-
                 const SizedBox(width: 12),
-
-                // 2. Filter Button (Filter by Mapel)
+                // 2. Filter Button
                 Obx(() {
                   final isActive = controller.selectedSubjectId.value.isNotEmpty;
                   final activeColor = theme.primaryColor;
@@ -183,18 +182,18 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> {
                     onTap: () => _showFilterBottomSheet(theme),
                     borderRadius: BorderRadius.circular(14),
                     child: Container(
-                      padding: const EdgeInsets.all(12), // Sesuaikan tinggi dengan textfield
+                      padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: isActive ? activeColor : inactiveColor,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: isActive ? activeColor : Colors.transparent, // Hilangkan border jika inactive agar clean
+                          color: isActive ? activeColor : Colors.transparent,
                         ),
                       ),
                       child: Icon(
                         EvaIcons.funnelOutline,
                         color: isActive ? Colors.white : theme.hintColor,
-                        size: 24, // Icon size standart
+                        size: 24,
                       ),
                     ),
                   );
@@ -277,7 +276,6 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> {
                 child: SingleChildScrollView(
                   child: Column(
                     children: [
-                      // Opsi "Semua"
                       ListTile(
                         leading: const Icon(EvaIcons.gridOutline),
                         title: const Text("Semua Mata Pelajaran"),
@@ -287,7 +285,6 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> {
                           Navigator.pop(context);
                         },
                       ),
-                      // List Mapel
                       ...controller.subjects.map((subject) {
                         final isSelected = controller.selectedSubjectId.value == subject.id;
                         return ListTile(
@@ -469,19 +466,8 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      if (isStudent)
-                        _buildStudentProgress(program, theme)
-                      else
-                        Row(
-                          children: [
-                            Icon(EvaIcons.fileTextOutline, size: 14, color: theme.hintColor),
-                            const SizedBox(width: 4),
-                            Text(
-                              "Modul Ajar",
-                              style: theme.textTheme.labelSmall?.copyWith(color: theme.hintColor),
-                            ),
-                          ],
-                        ),
+                      // Progress Bar untuk semua role (Based on Class Schedule)
+                      _buildCompletionProgress(program, theme),
                     ],
                   ),
                 ),
@@ -493,11 +479,15 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> {
     );
   }
 
-  Widget _buildStudentProgress(StudyProgram program, ThemeData theme) {
+  Widget _buildCompletionProgress(StudyProgram program, ThemeData theme) {
     return Obx(() {
-      final progress = controller.studyProgramProgress[program.id] ?? 0.0;
+      // Logic Universal (Class Completion)
+      final progress = controller.completionRate[program.id] ?? 0.0;
+      final missingCount = controller.missingActivities[program.id] ?? 0;
+
       final percent = (progress * 100).toInt();
-      final isDone = percent == 100;
+      final displayPercent = percent > 100 ? 100 : percent;
+      final isDone = displayPercent == 100;
       final progressColor = isDone ? Colors.green : theme.primaryColor;
 
       return Column(
@@ -506,10 +496,27 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(isDone ? "Selesai" : "Progress", style: theme.textTheme.labelSmall?.copyWith(fontSize: 10, color: theme.hintColor)),
-              Text(
-                "$percent%",
-                style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.bold, fontSize: 10, color: progressColor),
+              Text("Class Progress", style: theme.textTheme.labelSmall?.copyWith(fontSize: 10, color: theme.hintColor)),
+
+              Row(
+                children: [
+                  // --- WARNING ICON IF MISSING ACTIVITIES (Only for Student) ---
+                  if (isStudent && missingCount > 0)
+                    InkWell(
+                      onTap: () {
+                        AppSnackbar.warning(context, "Anda belum mengerjakan $missingCount aktivitas yang sudah selesai di kelas.");
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Icon(EvaIcons.alertTriangle, color: Colors.redAccent, size: 14),
+                      ),
+                    ),
+
+                  Text(
+                    "$displayPercent%",
+                    style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.bold, fontSize: 10, color: progressColor),
+                  ),
+                ],
               ),
             ],
           ),
@@ -517,7 +524,7 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> {
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
-              value: progress,
+              value: progress > 1.0 ? 1.0 : progress,
               backgroundColor: theme.dividerColor.withOpacity(0.1),
               valueColor: AlwaysStoppedAnimation<Color>(progressColor),
               minHeight: 3,

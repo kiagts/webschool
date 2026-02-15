@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/curriculum/student_study_program_relation.dart';
 import 'package:skulhub/models/curriculum/study_program.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -21,16 +22,25 @@ class ClassStudyProgramController extends GetxController {
 
   // Data
   final items = RxList<StudyProgram>([]);
+  // Cache activities agar tidak fetch ulang (Map<StudyProgramId, List<Activity>>)
+  final Map<String, List<Activity>> _cachedActivities = {};
+
   final authors = RxList<UserModel>([]);
   final subjects = RxList<SubjectModel>([]);
 
   // State
   final isLoading = RxBool(false);
   final searchQuery = ''.obs;
-  // State Filter Mapel
   final selectedSubjectId = ''.obs;
 
-  final RxMap<String, double> studyProgramProgress = <String, double>{}.obs;
+  // --- PROGRESS STATE ---
+  // Class Completion Rate: (Activity Finished di Kelas / Total Activity)
+  // Berlaku SAMA untuk Guru, Admin, dan Siswa (Menunjukkan progress silabus).
+  final RxMap<String, double> completionRate = <String, double>{}.obs;
+
+  // Missing Activities (Student Only):
+  // Jumlah aktivitas yang sudah 'finished' di kelas tapi belum dikerjakan Siswa
+  final RxMap<String, int> missingActivities = <String, int>{}.obs;
 
   late TextEditingController searchTextController;
   Timer? _debounceTimer;
@@ -60,11 +70,10 @@ class ClassStudyProgramController extends GetxController {
     selectedSubjectId.value = id ?? '';
   }
 
-  // --- LOGIC GROUPING + FILTERING + SORTING ---
+  // --- LOGIC GROUPING ---
   Map<String, List<StudyProgram>> get groupedItems {
     Map<String, List<StudyProgram>> grouped = {};
 
-    // 1. Filter Text Search & Subject Selection
     List<StudyProgram> filtered = items.where((item) {
       bool matchSearch = true;
       bool matchSubject = true;
@@ -80,31 +89,16 @@ class ClassStudyProgramController extends GetxController {
       return matchSearch && matchSubject;
     }).toList();
 
-    // 2. Grouping logic
     for (var item in filtered) {
-      final sId = item.subjectId;
-      final tId = item.userId;
-      final key = "$sId|$tId";
-
-      if (!grouped.containsKey(key)) {
-        grouped[key] = [];
-      }
+      final key = "${item.subjectId}|${item.userId}";
+      if (!grouped.containsKey(key)) grouped[key] = [];
       grouped[key]!.add(item);
     }
 
-    // 3. SORTING BERDASARKAN NAMA MAPEL (A-Z)
-    // Kita ambil entries map, sort, lalu masukkan kembali ke Map baru.
     var sortedEntries = grouped.entries.toList()
       ..sort((a, b) {
-        // Parse ID dari Key "subjectId|teacherId"
-        final subjectIdA = a.key.split('|')[0];
-        final subjectIdB = b.key.split('|')[0];
-
-        // Ambil Nama Mapel dari List Subject
-        final nameA = getSubjectById(subjectIdA)?.name?.toLowerCase() ?? '';
-        final nameB = getSubjectById(subjectIdB)?.name?.toLowerCase() ?? '';
-
-        // Bandingkan String Nama
+        final nameA = getSubjectById(a.key.split('|')[0])?.name?.toLowerCase() ?? '';
+        final nameB = getSubjectById(b.key.split('|')[0])?.name?.toLowerCase() ?? '';
         return nameA.compareTo(nameB);
       });
 
@@ -117,11 +111,14 @@ class ClassStudyProgramController extends GetxController {
   Future<void> getData() async {
     if (isLoading.value) return;
     isLoading.value = true;
+    _cachedActivities.clear();
 
     try {
+      // 1. Fetch Subjects
       List<SubjectModel> classroomSubjects = user.value?.role == 'teacher' ? await AcademyService.getSubjectTAByClass(classId: classroomId, teacherId: user.value?.id ?? 'xxx') : await AcademyService.getSubjectTAByClass(classId: classroomId);
       subjects.assignAll(classroomSubjects);
 
+      // 2. Fetch Study Programs
       Query query = dbRefs.studyProgramRef.where('assignedClassIds', arrayContains: classroomId);
       if (user.value?.role == 'teacher') {
         query = query.where('userId', isEqualTo: user.value?.id ?? 'xxx');
@@ -132,11 +129,11 @@ class ClassStudyProgramController extends GetxController {
       fetchedItems.sort((a, b) => a.name.compareTo(b.name));
       items.assignAll(fetchedItems);
 
+      // 3. Fetch Authors
       await _fetchAuthorsForItems(fetchedItems);
 
-      if (user.value?.role == 'student') {
-        await loadStudentProgress();
-      }
+      // 4. Calculate Logic
+      await _fetchActivitiesAndCalculateCompletion();
     } catch (e) {
       debugPrint('Error fetching data: $e');
     } finally {
@@ -152,54 +149,108 @@ class ClassStudyProgramController extends GetxController {
     }
   }
 
-  Future<void> loadStudentProgress() async {
-    if (user.value?.role != 'student') return;
-    studyProgramProgress.clear();
-    try {
+  /// Logic:
+  /// - Class Completion = (Activity Finished di Class) / Total Activity
+  /// - Missing = (Activity Finished di Class) && (Student Not Learned)
+  Future<void> _fetchActivitiesAndCalculateCompletion() async {
+    completionRate.clear();
+    missingActivities.clear();
+
+    // A. Siapkan data Relation jika user adalah Siswa (untuk hitung Missing)
+    List<StudentStudyProgramRelation> studentRelations = [];
+    if (user.value?.role == 'student' && items.isNotEmpty) {
       final sId = user.value!.id!;
       final pIds = items.map((p) => p.id).toList();
-      if (pIds.isEmpty) return;
 
+      // Batch fetch relations
       final chunks = <List<String>>[];
       for (var i = 0; i < pIds.length; i += 10) {
         chunks.add(pIds.sublist(i, i + 10 > pIds.length ? pIds.length : i + 10));
       }
 
-      final List<StudentStudyProgramRelation> rels = [];
       for (final chunk in chunks) {
         final snap = await dbRefs.studentStudyProgramRelationRef.where('studentId', isEqualTo: sId).where('classroomId', isEqualTo: classroomId).where('studyProgramId', whereIn: chunk).get();
-        rels.addAll(snap.docs.map((doc) => StudentStudyProgramRelation.fromFirestore(doc)));
+        studentRelations.addAll(snap.docs.map((doc) => StudentStudyProgramRelation.fromFirestore(doc)));
       }
+    }
 
-      for (final p in items) {
-        final r = rels.firstWhereOrNull((x) => x.studyProgramId == p.id);
-        if (r != null) {
-          final total = await _countTotalActivities(p.id);
-          final done = r.activityProgress.where((x) => x.isLearned).length;
-          studyProgramProgress[p.id] = total > 0 ? done / total : 0.0;
-        } else {
-          studyProgramProgress[p.id] = 0.0;
+    // B. Loop per Program
+    await Future.wait(
+      items.map((program) async {
+        try {
+          // 1. Fetch Activity (Flat list assigned to this class)
+          final snap = await dbRefs.activityRef.where('studyProgramId', isEqualTo: program.id).where('assignedClassIds', arrayContains: classroomId).get();
+
+          // Gunakan Activity.fromFirebase seperti di model
+          final activities = snap.docs.map((doc) => Activity.fromFirebase(doc)).toList();
+          _cachedActivities[program.id] = activities;
+
+          int totalActivities = activities.length;
+          if (totalActivities == 0) {
+            completionRate[program.id] = 0.0;
+            return; // Skip calculation
+          }
+
+          // 2. Hitung Class Completion (FINISHED / TOTAL) -> BERLAKU UNTUK SEMUA ROLE
+          int classFinishedCount = 0;
+          for (var act in activities) {
+            // Ambil settings spesifik kelas ini
+            final settings = act.settingsByClass[classroomId];
+
+            // Logic kunci dari StudyProgramDetailController:
+            // Progress dihitung jika status == 'finished'
+            if (settings != null && settings.status == 'finished') {
+              classFinishedCount++;
+            }
+          }
+
+          print('program ${program.id}');
+          print('class finished $classFinishedCount');
+          print('total activities $totalActivities');
+
+          // Update completionRate
+          completionRate[program.id] = classFinishedCount / totalActivities;
+
+          // 3. Hitung Missing (KHUSUS SISWA)
+          if (user.value?.role == 'student') {
+            // Cari relasi siswa untuk program ini
+            final relation = studentRelations.firstWhereOrNull((r) => r.studyProgramId == program.id);
+
+            int missingCount = 0;
+            for (var act in activities) {
+              final settings = act.settingsByClass[classroomId];
+
+              // Syarat Missing:
+              // A. Aktivitas sudah dianggap 'finished' di kelas (Wajib dikerjakan)
+              if (settings != null && settings.status == 'finished') {
+                // B. Cek apakah Siswa sudah 'isLearned'
+                bool isLearned = false;
+                if (relation != null) {
+                  final prog = relation.activityProgress.firstWhereOrNull((ap) => ap.activityId == act.id);
+                  if (prog != null && prog.isLearned) isLearned = true;
+                }
+
+                // Jika sudah selesai di kelas TAPI siswa belum belajar -> Missing
+                if (!isLearned) missingCount++;
+              }
+            }
+            missingActivities[program.id] = missingCount;
+          }
+        } catch (e) {
+          debugPrint('Error calc for ${program.id}: $e');
+          completionRate[program.id] = 0.0;
         }
-      }
-    } catch (e) {
-      debugPrint('Error progress: $e');
-    }
-  }
-
-  Future<int> _countTotalActivities(String studyProgramId) async {
-    try {
-      final snap = await dbRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).where('assignedClassIds', arrayContains: classroomId).count().get();
-      return snap.count ?? 0;
-    } catch (e) {
-      return 0;
-    }
+      }),
+    );
   }
 
   Future<void> refreshData() async {
     items.clear();
     authors.clear();
     subjects.clear();
-    studyProgramProgress.clear();
+    completionRate.clear();
+    missingActivities.clear();
+    _cachedActivities.clear();
     await getData();
   }
 }

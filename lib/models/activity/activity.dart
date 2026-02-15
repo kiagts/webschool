@@ -2,10 +2,63 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
 
 import 'slide_deck_item.dart';
-part 'lock_settings.dart';
+// part 'lock_settings.dart'; // Dihapus karena class-nya kita taruh di sini langsung
 part 'group_assignment.dart';
 
 enum ActivityType { lessonPlan, textLesson, readingMaterial, youtubeVideo, quiz, task, slideDeck, assignmentGrader, whiteboard }
+
+class ClassActivitySettings {
+  final bool isLocked; // true = terkunci (akses ditutup manual)
+  final String status; // 'upcoming', 'onProgress', 'finished'
+  final Timestamp? startTime;
+  final Timestamp? endTime;
+  final String? prerequisiteActivityId;
+
+  ClassActivitySettings({
+    this.isLocked = false,
+    this.status = 'upcoming', // Default status
+    this.startTime,
+    this.endTime,
+    this.prerequisiteActivityId,
+  });
+
+  Map<String, dynamic> toFirebase() {
+    return {
+      'isLocked': isLocked,
+      'status': status,
+      'startTime': startTime,
+      'endTime': endTime,
+      'prerequisiteActivityId': prerequisiteActivityId,
+    };
+  }
+
+  factory ClassActivitySettings.fromFirebase(Map<String, dynamic>? data) {
+    if (data == null) return ClassActivitySettings();
+    return ClassActivitySettings(
+      isLocked: data['isLocked'] ?? false,
+      status: data['status'] ?? 'upcoming',
+      startTime: data['startTime'],
+      endTime: data['endTime'],
+      prerequisiteActivityId: data['prerequisiteActivityId'],
+    );
+  }
+
+  ClassActivitySettings copyWith({
+    bool? isLocked,
+    String? status,
+    Timestamp? startTime,
+    Timestamp? endTime,
+    String? prerequisiteActivityId,
+  }) {
+    return ClassActivitySettings(
+      isLocked: isLocked ?? this.isLocked,
+      status: status ?? this.status,
+      startTime: startTime ?? this.startTime,
+      endTime: endTime ?? this.endTime,
+      prerequisiteActivityId: prerequisiteActivityId ?? this.prerequisiteActivityId,
+    );
+  }
+}
 
 class ProcedureStep {
   final String title;
@@ -37,7 +90,7 @@ class ProcedureStep {
 
 class Activity {
   final String id;
-  final String? code; // <--- Added code field
+  final String? code;
   final String userId;
   final String studyProgramId;
   final String? moduleId;
@@ -46,7 +99,10 @@ class Activity {
   String title;
   final String? briefDescription;
   final int order;
-  final Map<String, LockSettings> lockSettingsByClass;
+
+  // --- UPDATED FIELD NAME ---
+  final Map<String, ClassActivitySettings> settingsByClass;
+
   final List<String>? assignedClassIds;
   final Map<String, Map<String, Timestamp?>>? classSchedules;
   final Map<String, bool>? taskIsGroupTask;
@@ -61,7 +117,7 @@ class Activity {
   final int? lessonDocumentSize;
   final String? lessonNote;
 
-  // --- New Translation Fields ---
+  // Translation Fields
   final bool? isTranslatable;
   final String? sourceLang;
   final String? targetLang;
@@ -116,7 +172,7 @@ class Activity {
 
   Activity({
     required this.id,
-    this.code, // <--- Added code to constructor
+    this.code,
     required this.userId,
     required this.studyProgramId,
     this.moduleId,
@@ -125,7 +181,7 @@ class Activity {
     required this.title,
     this.briefDescription,
     required this.order,
-    this.lockSettingsByClass = const {},
+    this.settingsByClass = const {}, // Updated default value
     this.assignedClassIds,
     this.classSchedules,
     this.taskIsGroupTask,
@@ -137,7 +193,6 @@ class Activity {
     this.lessonDocumentName,
     this.lessonDocumentSize,
     this.lessonNote,
-    // New fields
     this.isTranslatable,
     this.sourceLang,
     this.targetLang,
@@ -181,7 +236,7 @@ class Activity {
 
   Activity copyWith({
     String? id,
-    String? code, // <--- Added code to copyWith parameters
+    String? code,
     String? userId,
     String? studyProgramId,
     String? moduleId,
@@ -190,7 +245,7 @@ class Activity {
     String? title,
     String? briefDescription,
     int? order,
-    Map<String, LockSettings>? lockSettingsByClass,
+    Map<String, ClassActivitySettings>? settingsByClass, // Updated parameter
     List<String>? assignedClassIds,
     Map<String, Map<String, Timestamp?>>? classSchedules,
     Map<String, bool>? taskIsGroupTask,
@@ -244,7 +299,7 @@ class Activity {
   }) {
     return Activity(
       id: id ?? this.id,
-      code: code ?? this.code, // <--- Added code assignment
+      code: code ?? this.code,
       userId: userId ?? this.userId,
       studyProgramId: studyProgramId ?? this.studyProgramId,
       moduleId: moduleId ?? this.moduleId,
@@ -253,7 +308,7 @@ class Activity {
       title: title ?? this.title,
       briefDescription: briefDescription ?? this.briefDescription,
       order: order ?? this.order,
-      lockSettingsByClass: lockSettingsByClass ?? this.lockSettingsByClass,
+      settingsByClass: settingsByClass ?? this.settingsByClass, // Updated assignment
       assignedClassIds: assignedClassIds ?? this.assignedClassIds,
       classSchedules: classSchedules ?? this.classSchedules,
       taskIsGroupTask: taskIsGroupTask ?? this.taskIsGroupTask,
@@ -310,16 +365,17 @@ class Activity {
   Map<String, dynamic> toFirebase() {
     return {
       'id': id,
-      'code': code, // <--- Added code to Map
+      'code': code,
       'userId': userId,
       'studyProgramId': studyProgramId,
       'moduleId': moduleId,
       'unitId': unitId,
-      'type': activityTypeString(type),
+      'type': Activity.activityTypeString(type),
       'title': title,
       'briefDescription': briefDescription,
       'order': order,
-      'lockSettingsByClass': lockSettingsByClass.map((key, value) => MapEntry(key, value.toFirebase())),
+      // Map updated field
+      'settingsByClass': settingsByClass.map((key, value) => MapEntry(key, value.toFirebase())),
       'assignedClassIds': assignedClassIds,
       'classSchedules': classSchedules,
       'taskIsGroupTask': taskIsGroupTask,
@@ -331,7 +387,6 @@ class Activity {
       'lessonDocumentName': lessonDocumentName,
       'lessonDocumentSize': lessonDocumentSize,
       'lessonNote': lessonNote,
-      // New fields
       'isTranslatable': isTranslatable,
       'sourceLang': sourceLang,
       'targetLang': targetLang,
@@ -376,18 +431,32 @@ class Activity {
 
   factory Activity.fromFirebase(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
+
+    // Logic untuk membaca field baru (settingsByClass) atau lama (lockSettingsByClass)
+    var settingsMap = <String, ClassActivitySettings>{};
+    if (data['settingsByClass'] != null) {
+      (data['settingsByClass'] as Map<String, dynamic>).forEach((key, value) {
+        settingsMap[key] = ClassActivitySettings.fromFirebase(value);
+      });
+    } else if (data['lockSettingsByClass'] != null) {
+      // Backward compatibility
+      (data['lockSettingsByClass'] as Map<String, dynamic>).forEach((key, value) {
+        settingsMap[key] = ClassActivitySettings.fromFirebase(value);
+      });
+    }
+
     return Activity(
       id: doc.id,
-      code: data['code'], // <--- Added code to factory
+      code: data['code'],
       userId: data['userId'] ?? '',
       studyProgramId: data['studyProgramId'] ?? '',
       moduleId: data['moduleId'],
       unitId: data['unitId'],
-      type: activityTypeEnum(data['type'] ?? '') ?? ActivityType.lessonPlan,
+      type: Activity.activityTypeEnum(data['type']) ?? ActivityType.lessonPlan,
       title: data['title'] ?? '',
       briefDescription: data['briefDescription'] as String? ?? '',
       order: data['order'] ?? 0,
-      lockSettingsByClass: (data['lockSettingsByClass'] as Map<String, dynamic>? ?? {}).map((key, value) => MapEntry(key, LockSettings.fromFirebase(value))),
+      settingsByClass: settingsMap, // Menggunakan map yang sudah diproses
       assignedClassIds: data['assignedClassIds'] is List ? List<String>.from(data['assignedClassIds']) : null,
       classSchedules: data['classSchedules'] is Map ? Map<String, Map<String, Timestamp?>>.from(data['classSchedules'].map((k, v) => MapEntry(k, Map<String, Timestamp?>.from(v)))) : null,
       taskIsGroupTask: data['taskIsGroupTask'] is Map ? Map<String, bool>.from(data['taskIsGroupTask']) : null,
@@ -399,7 +468,6 @@ class Activity {
       lessonDocumentName: data['lessonDocumentName'],
       lessonDocumentSize: data['lessonDocumentSize'],
       lessonNote: data['lessonNote'],
-      // New fields
       isTranslatable: data['isTranslatable'],
       sourceLang: data['sourceLang'],
       targetLang: data['targetLang'],
@@ -442,7 +510,6 @@ class Activity {
     );
   }
 
-  // ... rest of the class methods (get level, isFinalActivity, etc)
   String get level {
     if (moduleId == null && unitId == null) {
       return 'program-level';

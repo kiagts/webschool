@@ -7,7 +7,7 @@ abstract class CurriculumEntity {
   final String title;
   final String? briefDescription; // Added briefDescription field
   final int order;
-  final dynamic data;
+  dynamic data;
   final NodeLevel level;
   final List<CurriculumEntity> children;
   CurriculumEntity? parent;

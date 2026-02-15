@@ -392,7 +392,7 @@ class AssignmentGraderFormController extends GetxController {
         type: ActivityType.assignmentGrader,
         title: titleController.text,
         order: activity?.order ?? 0,
-        lockSettingsByClass: {},
+        settingsByClass: {},
         assignedClassIds: validClassIds,
         classSchedules: classSchedules.isNotEmpty
             ? Map.fromEntries(

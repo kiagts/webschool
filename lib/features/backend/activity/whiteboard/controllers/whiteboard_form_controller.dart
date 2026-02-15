@@ -239,7 +239,7 @@ class WhiteboardFormController extends GetxController {
         type: ActivityType.whiteboard,
         title: titleController.text,
         order: activity?.order ?? 0,
-        lockSettingsByClass: {},
+        settingsByClass: {},
         assignedClassIds: validClassIds,
         classSchedules: classSchedules.isNotEmpty
             ? Map.fromEntries(

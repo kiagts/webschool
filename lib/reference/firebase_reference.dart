@@ -1,4 +1,4 @@
-// firestore_reference.dart
+import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -13,18 +13,194 @@ class FirestoreReferences extends GetxController {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth auth = FirebaseAuth.instance;
 
+  // Reactive Variables
   final schoolId = RxnString();
   final RxBool isInitialized = false.obs;
   String? _lastUserUid;
 
+  // --- NEW: Saved Schools History List ---
+  // Stores: {id, domain, name, code, logo}
+  final RxList<Map<String, String>> savedSchools = <Map<String, String>>[].obs;
+  static const String _savedSchoolsKey = 'saved_schools_list';
+
+  // Base School Reference
   late final CollectionReference schoolsRef = _firestore.collection('school');
+
+  // ===========================================================================
+  // INITIALIZATION & AUTH LOGIC
+  // ===========================================================================
+
+  Future<void> init() async {
+    if (isInitialized.value) return;
+
+    // 1. Load the history of saved schools
+    await _loadSavedSchools();
+
+    // 2. Determine School ID based on Platform
+    if (kIsWeb) {
+      String? domain = getDomainName();
+      debugPrint('Web domain: $domain');
+
+      if (domain == 'localhost') {
+        schoolId.value = defaultSchoolId;
+      } else {
+        // Fetch school ID based on the web domain
+        try {
+          QuerySnapshot querySnapshot = await schoolsRef.where('domain', isEqualTo: domain).limit(1).get();
+          if (querySnapshot.size > 0) {
+            schoolId.value = querySnapshot.docs.first.id;
+          }
+        } catch (e) {
+          debugPrint('Error fetching school by domain: $e');
+        }
+      }
+    } else {
+      // Mobile/Desktop: Load last active school from SharedPreferences
+      String? storedSchoolId = await getSchoolIdFromPrefs();
+      if (storedSchoolId != null) {
+        schoolId.value = storedSchoolId;
+        debugPrint('Using stored schoolId from SharedPreferences: $storedSchoolId');
+      }
+    }
+
+    // 3. Handle User Authentication State
+    User? currentUser = auth.currentUser;
+    if (currentUser != null) {
+      await _handleUser(currentUser);
+      _lastUserUid = currentUser.uid;
+    } else {
+      isInitialized.value = true;
+      debugPrint('No user signed in initially');
+    }
+
+    // Listen for Auth Changes
+    auth.authStateChanges().listen((User? user) async {
+      if (user != null) {
+        if (_lastUserUid != user.uid) {
+          await _handleUser(user);
+          _lastUserUid = user.uid;
+        } else {
+          debugPrint('Same user detected, skipping re-initialization');
+        }
+      } else {
+        if (_lastUserUid != null) {
+          // User logged out
+          isInitialized.value = true;
+          _lastUserUid = null;
+          debugPrint('User logged out');
+        }
+      }
+    });
+
+    isInitialized.value = true;
+  }
+
+  Future<void> _handleUser(User user) async {
+    try {
+      // Force refresh token to get latest claims
+      IdTokenResult tokenResult = await user.getIdTokenResult(true);
+
+      // Optionally override schoolId from custom claims if your structure supports it
+      // schoolId.value = tokenResult.claims?['schoolId'] as String?;
+
+      isInitialized.value = true;
+      debugPrint('User logged in. School ID: ${schoolId.value}');
+    } catch (e) {
+      isInitialized.value = true;
+      debugPrint('Error handling user: $e');
+    }
+  }
+
+  // ===========================================================================
+  // SCHOOL SWITCHING & HISTORY MANAGEMENT
+  // ===========================================================================
+
+  /// Loads the list of saved schools from SharedPreferences
+  Future<void> _loadSavedSchools() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final String? jsonString = prefs.getString(_savedSchoolsKey);
+
+      if (jsonString != null) {
+        List<dynamic> jsonList = jsonDecode(jsonString);
+        savedSchools.value = jsonList.map((e) => Map<String, String>.from(e)).toList();
+      }
+    } catch (e) {
+      debugPrint('Error loading saved schools history: $e');
+    }
+  }
+
+  /// Saves or Updates a school in the local history
+  Future<void> saveSchoolToHistory(String id, String domain, String name, {String? code, String? logo}) async {
+    if (id.isEmpty) return;
+
+    final newEntry = {
+      'id': id,
+      'domain': domain,
+      'name': name,
+      'code': code ?? '',
+      'logo': logo ?? '',
+    };
+
+    // Check if ID exists to prevent duplicates
+    final index = savedSchools.indexWhere((element) => element['id'] == id);
+
+    if (index != -1) {
+      // Update existing entry
+      savedSchools[index] = newEntry;
+    } else {
+      // Add new entry
+      savedSchools.add(newEntry);
+    }
+
+    // Persist to disk
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_savedSchoolsKey, jsonEncode(savedSchools));
+  }
+
+  /// Removes a school from the local history
+  Future<void> removeSchoolFromHistory(String id) async {
+    savedSchools.removeWhere((element) => element['id'] == id);
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_savedSchoolsKey, jsonEncode(savedSchools));
+
+    // If we just deleted the school we are currently logged into, log out of it
+    if (schoolId.value == id) {
+      await clearCurrentSchool();
+    }
+
+    // Force UI update
+    update();
+  }
+
+  /// "Logs out" of the school (Sets schoolId to null)
+  Future<void> clearCurrentSchool() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('schoolDomain');
+    await prefs.remove('schoolId');
+
+    // Setting this to null triggers GlobalWrapper to show the "Set URL" screen
+    schoolId.value = null;
+    debugPrint('Current school cleared');
+  }
+
+  /// Sets the active school
+  Future<void> setSchoolId(String schoolId, String domain) async {
+    this.schoolId.value = schoolId;
+    await saveDomainToPrefs(domain, schoolId);
+    debugPrint('School ID set to: $schoolId for domain: $domain');
+  }
+
+  // ===========================================================================
+  // PREFERENCES HELPERS
+  // ===========================================================================
 
   Future<String?> getDomainFromPrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       return prefs.getString('schoolDomain');
     } catch (e) {
-      debugPrint('Error accessing SharedPreferences: $e');
       return null;
     }
   }
@@ -44,15 +220,8 @@ class FirestoreReferences extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       return prefs.getString('schoolId');
     } catch (e) {
-      debugPrint('Error accessing SharedPreferences: $e');
       return null;
     }
-  }
-
-  Future<void> setSchoolId(String schoolId, String domain) async {
-    this.schoolId.value = schoolId;
-    await saveDomainToPrefs(domain, schoolId);
-    debugPrint('School ID set to: $schoolId for domain: $domain');
   }
 
   String getDomainName() {
@@ -66,100 +235,36 @@ class FirestoreReferences extends GetxController {
     }
   }
 
-  Future<void> init() async {
-    if (isInitialized.value) return;
+  // ===========================================================================
+  // FIRESTORE GETTERS (COLLECTION REFERENCES)
+  // ===========================================================================
 
-    if (kIsWeb) {
-      String? domain = getDomainName();
-      debugPrint('Web domain: $domain');
-      if (domain == 'localhost') {
-        schoolId.value = defaultSchoolId;
-      } else {
-        QuerySnapshot querySnapshot = await schoolsRef.where('domain', isEqualTo: domain).limit(1).get();
-        if (querySnapshot.size > 0) {
-          schoolId.value = querySnapshot.docs.first.id;
-          //await saveDomainToPrefs(domain, schoolId.value!);
-        }
-      }
-    } else {
-      String? storedSchoolId = await getSchoolIdFromPrefs();
-      if (storedSchoolId != null) {
-        schoolId.value = storedSchoolId;
-        debugPrint('Using stored schoolId from SharedPreferences: $storedSchoolId');
-      }
-    }
-
-    User? currentUser = auth.currentUser;
-    if (currentUser != null) {
-      await _handleUser(currentUser);
-      _lastUserUid = currentUser.uid;
-    } else {
-      isInitialized.value = true;
-      debugPrint('No user signed in initially');
-    }
-
-    auth.authStateChanges().listen((User? user) async {
-      if (user != null) {
-        if (_lastUserUid != user.uid) {
-          await _handleUser(user);
-          _lastUserUid = user.uid;
-        } else {
-          debugPrint('Same user detected, skipping re-initialization');
-        }
-      } else {
-        if (_lastUserUid != null) {
-          isInitialized.value = true;
-          _lastUserUid = null;
-          debugPrint('User logged out');
-        }
-      }
-    });
-
-    isInitialized.value = true;
-  }
-
-  Future<void> _handleUser(User user) async {
-    try {
-      // 'true' forces a network call which fails on slow internet.
-      IdTokenResult tokenResult = await user.getIdTokenResult(false);
-
-      schoolId.value = tokenResult.claims?['schoolId'] as String?;
-      isInitialized.value = true;
-
-      if (schoolId.value == null) {
-        debugPrint('No school ID available. User might not be authenticated or school_id claim is missing');
-      }
-      debugPrint('User logged in with schoolId: ${schoolId.value}');
-    } catch (e) {
-      isInitialized.value = true;
-      debugPrint('Error getting school ID (keeping existing state): $e');
-    }
-  }
+  bool get isAuthenticated => schoolId.value != null;
 
   void _checkInitialization() {
-    if (!isInitialized.value) {
-      debugPrint('FirestoreReferences not yet initialized. Please wait for auth state to settle.');
-    }
-    if (schoolId.value == null) {
-      debugPrint('No school ID available. User might not be authenticated or school_id claim is missing.');
-    }
-  }
-
-  CollectionReference _getSubcollectionRef(String collectionName) {
-    _checkInitialization();
-    return schoolsRef.doc(schoolId.value!).collection(collectionName);
+    if (!isInitialized.value) debugPrint('FirestoreReferences not yet initialized.');
+    if (schoolId.value == null) debugPrint('No school ID available.');
   }
 
   DocumentReference _getSchoolRef() {
     _checkInitialization();
-    return schoolsRef.doc(schoolId.value!);
+    // Fallback to a dummy ID if null to prevent crashes, though GlobalWrapper handles this.
+    return schoolsRef.doc(schoolId.value ?? 'unknown');
   }
 
+  CollectionReference _getSubcollectionRef(String collectionName) {
+    return _getSchoolRef().collection(collectionName);
+  }
+
+  // --- Main References ---
   DocumentReference get settingRef => _getSchoolRef();
 
-  // Collection references (unchanged)
+  // Global Collections (Not nested under school)
   CollectionReference get userRef => _firestore.collection('users');
   CollectionReference get userFcmTokenRef => _firestore.collection('user_fcm_token');
+  CollectionReference get slideDeckRef => _firestore.collection('slide_deck');
+
+  // School Sub-collections
   CollectionReference get classroomRef => _getSubcollectionRef('classroom');
   CollectionReference get subjectRef => _getSubcollectionRef('subject');
   CollectionReference get studentAdmissionRef => _getSubcollectionRef('student_admission');
@@ -207,7 +312,6 @@ class FirestoreReferences extends GetxController {
   CollectionReference get tagMetricsRef => _getSubcollectionRef('tag_metrics');
   CollectionReference get aiCreationRef => _getSubcollectionRef('ai_creation');
   CollectionReference get assignmentGraderSubmissionsRef => _getSubcollectionRef('assignment_grader_submission');
-  CollectionReference get slideDeckRef => _firestore.collection('slide_deck');
   CollectionReference get studyProgramRef => _getSubcollectionRef('study_program');
   CollectionReference get studentStudyProgramRelationRef => _getSubcollectionRef('student_study_program_relations');
   CollectionReference get learningModuleRef => _getSubcollectionRef('learning_module');
@@ -215,25 +319,23 @@ class FirestoreReferences extends GetxController {
   CollectionReference get activityRef => _getSubcollectionRef('activity');
   CollectionReference get notificationRef => _getSubcollectionRef('notification');
   CollectionReference get whiteboardRef => _getSubcollectionRef('whiteboard');
-
   CollectionReference get transactionsRef => _getSubcollectionRef('transactions');
   CollectionReference get institutionInvoicesRef => _getSubcollectionRef('institution_invoices');
   CollectionReference get invoicePaymentsRef => _getSubcollectionRef('invoice_payments');
-
   CollectionReference get articlesRef => _getSubcollectionRef('article');
 
-  // --- NEW REFERENCES FOR ONLINE EXAM ---
+  // Online Exam
   CollectionReference get onlineExamEventRef => _getSubcollectionRef('online_exam_event');
   CollectionReference get onlineExamRef => _getSubcollectionRef('online_exam');
-  // ---------------------------------------
 
+  // Dynamic References
   CollectionReference chatMessagesRef({required String roomId}) {
     _checkInitialization();
+    // Note: This matches the structure in your snippet, ensuring it doesn't break
     return _firestore.collection('schools/${schoolId.value}/chat_room/$roomId/messages');
   }
 
-  bool get isAuthenticated => schoolId.value != null;
-
+  // Initialization Helper
   Future<void> waitForInitialization() async {
     if (isInitialized.value) return;
     await Future.doWhile(() async {

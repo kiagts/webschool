@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
 import 'package:get/get.dart';
-import 'package:lottie/lottie.dart'; // Import Lottie
-import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/config/routes/navigation_service.dart';
+import 'package:lottie/lottie.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:flutter/foundation.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -24,7 +24,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
   final userController = Get.find<UserController>();
-  final navigationService = NavigationService(AppRoutes.router);
+  final FirestoreReferences _dbRefs = Get.find<FirestoreReferences>();
 
   final _formKey = GlobalKey<FormBuilderState>();
   bool _obscure = true;
@@ -32,103 +32,317 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    // Ensure school settings are loaded for the logo
+    // 1. Fetch Settings if missing
+    // We keep this check, but we REMOVED the 'ever' listener
+    // because that logic is now handled globally in GlobalWrapper.
     if (institutionSettingController.schoolSetting.value == null) {
       institutionSettingController.schoolSetting();
     }
   }
 
+  // ===========================================================================
+  // UI COMPONENTS
+  // ===========================================================================
+
+  // 1. The Compact Top-Right Button
+  Widget _buildSchoolSwitcherButton(BuildContext context) {
+    if (kIsWeb) return const SizedBox.shrink();
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 16, right: 16),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => _showSchoolSwitcherBottomSheet(context),
+            borderRadius: BorderRadius.circular(30),
+            child: Obx(() {
+              final currentId = _dbRefs.schoolId.value;
+              // Find current school in history to get Logo/Code
+              final currentSchool = _dbRefs.savedSchools.firstWhere((element) => element['id'] == currentId, orElse: () => {});
+
+              final code = currentSchool['code'];
+              final logoUrl = currentSchool['logo'];
+              final hasLogo = logoUrl != null && logoUrl.isNotEmpty;
+
+              return Container(
+                padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.25), // Glass effect
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: Colors.white.withOpacity(0.15)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Tiny Logo Avatar
+                    Container(
+                      width: 24,
+                      height: 24,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: hasLogo ? ImageWidget(imageUrl: logoUrl) : Icon(Icons.school, size: 14, color: Theme.of(context).primaryColor),
+                    ),
+                    const SizedBox(width: 8),
+                    // Code or "Switch"
+                    Text(
+                      (code != null && code.isNotEmpty) ? code : "Switch",
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white70, size: 14),
+                  ],
+                ),
+              );
+            }),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 2. The Bottom Sheet List
+  void _showSchoolSwitcherBottomSheet(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) => Container(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.55),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Drag Handle
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 20),
+                decoration: BoxDecoration(color: Colors.grey.withOpacity(0.3), borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text("Switch School", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+            ),
+            const SizedBox(height: 15),
+
+            Flexible(
+              child: Obx(() {
+                final saved = _dbRefs.savedSchools;
+                final currentId = _dbRefs.schoolId.value;
+
+                return ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: saved.length + 1, // +1 for "Add New" button
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    // --- LAST ITEM: ADD NEW SCHOOL ---
+                    if (index == saved.length) {
+                      return InkWell(
+                        onTap: () async {
+                          Navigator.pop(context);
+                          await _dbRefs.clearCurrentSchool(); // Log out to show "Set School" screen
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.5), style: BorderStyle.solid),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.add_circle_outline, color: Theme.of(context).primaryColor, size: 18),
+                              const SizedBox(width: 8),
+                              Text(
+                                "Connect Another School",
+                                style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600, fontSize: 13),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+
+                    // --- SCHOOL LIST ITEMS ---
+                    final school = saved[index];
+                    final isSelected = school['id'] == currentId;
+                    final logoUrl = school['logo'];
+                    final hasLogo = logoUrl != null && logoUrl.isNotEmpty;
+
+                    return Container(
+                      decoration: BoxDecoration(
+                        color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.08) : (isDark ? Colors.grey[900] : Colors.grey[50]),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.3) : Colors.transparent),
+                      ),
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                        onTap: () async {
+                          if (!isSelected) {
+                            Navigator.pop(context);
+                            await _dbRefs.setSchoolId(school['id']!, school['domain'] ?? '');
+                            institutionSettingController.schoolSetting(); // Reload settings
+                          }
+                        },
+                        leading: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.grey.withOpacity(0.2)),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: hasLogo ? ImageWidget(imageUrl: logoUrl) : Icon(Icons.school, color: Theme.of(context).primaryColor, size: 20),
+                        ),
+                        title: Text(
+                          school['name'] ?? 'Unknown',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                        ),
+                        subtitle: (school['code'] != null && school['code']!.isNotEmpty)
+                            ? Text(
+                                "Code: ${school['code']}",
+                                style: TextStyle(fontSize: 11, color: Colors.grey[600], fontFamily: 'Monospace'),
+                              )
+                            : null,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (isSelected)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: Icon(Icons.check_circle, color: Theme.of(context).primaryColor, size: 18),
+                              ),
+
+                            // Delete Button
+                            IconButton(
+                              icon: Icon(Icons.delete_outline, size: 18, color: Colors.red.withOpacity(0.7)),
+                              onPressed: () => _confirmDelete(context, school),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                );
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _confirmDelete(BuildContext context, Map<String, dynamic> school) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Remove School?"),
+        content: Text("Are you sure you want to remove ${school['name']} from your list?"),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              await _dbRefs.removeSchoolFromHistory(school['id']);
+            },
+            child: const Text("Remove", style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // MAIN LAYOUT
+  // ===========================================================================
+
   @override
   Widget build(BuildContext context) {
-    // Determine if we are in dark mode
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      // Dynamic background color
       backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF5F9FC),
       body: ResponsiveBuilder(
-        mobileBuilder: (context, constraints) => _buildMobileLayout(context, isDark),
-        tabletBuilder: (context, constraints) => _buildTabletLayout(context, isDark),
+        // We use Stack here to place the button on top of the content
+        mobileBuilder: (context, constraints) => Stack(
+          children: [
+            _buildMobileContent(context, isDark),
+            Positioned(top: 0, right: 0, child: _buildSchoolSwitcherButton(context)),
+          ],
+        ),
+        tabletBuilder: (context, constraints) => Stack(
+          children: [
+            _buildTabletContent(context, isDark),
+            Positioned(top: 0, right: 0, child: _buildSchoolSwitcherButton(context)),
+          ],
+        ),
         desktopBuilder: (context, constraints) => _buildDesktopLayout(context, isDark),
       ),
     );
   }
 
-  // --- Mobile Layout: Animation on top, Form in a bottom sheet style ---
-  Widget _buildMobileLayout(BuildContext context, bool isDark) {
-    // Define gradient colors locally or use class variables if you have them
-    final List<Color> gradientColors = [
-      const Color(0xFF6A11CB), // Deep Purple
-      const Color(0xFF2575FC), // Vibrant Blue
-    ];
-
+  // Content for Mobile
+  Widget _buildMobileContent(BuildContext context, bool isDark) {
+    final List<Color> gradientColors = [const Color(0xFF6A11CB), const Color(0xFF2575FC)];
     return Container(
       width: double.infinity,
       height: double.infinity,
-      // 1. Beautiful Gradient Background
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: gradientColors,
-        ),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: gradientColors),
       ),
       child: Center(
-        // 2. ScrollView prevents overflow when keyboard opens
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // 3. Animation Floating Above Card
               Container(
                 height: 130,
                 margin: const EdgeInsets.only(bottom: 10),
-                child: Lottie.asset(
-                  'assets/lottie/welcome.json',
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    // Fallback if lottie fails or isn't loaded yet
-                    return Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.school_rounded, size: 60, color: Colors.white),
-                    );
-                  },
-                ),
+                child: Lottie.asset('assets/lottie/welcome.json', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               ),
-
-              // 4. The Modern Floating Form Card
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
                   borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.25),
-                      blurRadius: 25,
-                      offset: const Offset(0, 10),
-                      spreadRadius: -5,
-                    ),
-                  ],
+                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.25), blurRadius: 25, offset: const Offset(0, 10), spreadRadius: -5)],
                 ),
                 child: _buildLoginForm(context, isDark, isMobile: true),
               ),
-
               const SizedBox(height: 30),
-
-              // Footer Text
-              Text(
-                institutionSettingController.schoolSetting.value?.name ?? '',
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.8),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
+              Obx(
+                () => Text(
+                  institutionSettingController.schoolSetting.value?.name ?? '',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 12, fontWeight: FontWeight.w500),
                 ),
               ),
             ],
@@ -138,23 +352,14 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  // --- Tablet Layout: Centered Fixed-Width Card with Gradient ---
-  Widget _buildTabletLayout(BuildContext context, bool isDark) {
-    // Reusing the gradient from mobile for a consistent vibrant look
-    final List<Color> gradientColors = [
-      const Color(0xFF6A11CB), // Deep Purple
-      const Color(0xFF2575FC), // Vibrant Blue
-    ];
-
+  // Content for Tablet
+  Widget _buildTabletContent(BuildContext context, bool isDark) {
+    final List<Color> gradientColors = [const Color(0xFF6A11CB), const Color(0xFF2575FC)];
     return Container(
       width: double.infinity,
       height: double.infinity,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: gradientColors,
-        ),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: gradientColors),
       ),
       child: Center(
         child: SingleChildScrollView(
@@ -162,56 +367,20 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Animation (Larger than mobile)
               Container(
-                height: 180, // Increased height for tablet
+                height: 180,
                 margin: const EdgeInsets.only(bottom: 24),
-                child: Lottie.asset(
-                  'assets/lottie/welcome.json',
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      padding: const EdgeInsets.all(30),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.school_rounded, size: 80, color: Colors.white),
-                    );
-                  },
-                ),
+                child: Lottie.asset('assets/lottie/welcome.json', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               ),
-
-              // The Card
               Container(
-                width: 480, // Constrained width for better ergonomics on tablets
-                padding: const EdgeInsets.all(40), // More padding than mobile
+                width: 480,
+                padding: const EdgeInsets.all(40),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
                   borderRadius: BorderRadius.circular(32),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.2),
-                      blurRadius: 30,
-                      offset: const Offset(0, 15),
-                      spreadRadius: -2,
-                    ),
-                  ],
+                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 30, offset: const Offset(0, 15), spreadRadius: -2)],
                 ),
                 child: _buildLoginForm(context, isDark, isMobile: false),
-              ),
-
-              const SizedBox(height: 30),
-
-              // Footer Text
-              Text(
-                institutionSettingController.schoolSetting.value?.name ?? '',
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.8),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: 0.5,
-                ),
               ),
             ],
           ),
@@ -220,11 +389,10 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  // --- Desktop Layout: Split Screen (Left Animation, Right Form) ---
+  // Content for Desktop
   Widget _buildDesktopLayout(BuildContext context, bool isDark) {
     return Row(
       children: [
-        // Left Side: Hero Section / Animation
         Expanded(
           flex: 5,
           child: Container(
@@ -236,24 +404,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 30),
                 Text(
                   "Empowering Education",
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).primaryColor,
-                  ),
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                 ),
                 const SizedBox(height: 10),
-                Text(
-                  "Manage your school with ease and efficiency.",
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Colors.grey,
-                  ),
-                ),
+                Text("Manage your school with ease and efficiency.", style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.grey)),
               ],
             ),
           ),
         ),
-
-        // Right Side: Login Form
         Expanded(
           flex: 4,
           child: Center(
@@ -268,7 +426,10 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  // --- The Core Logic & Form ---
+  // ===========================================================================
+  // LOGIN FORM
+  // ===========================================================================
+
   Widget _buildLoginForm(BuildContext context, bool isDark, {required bool isMobile}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -348,20 +509,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-
-              // Forgot Password link
-              // Align(
-              //   alignment: Alignment.centerRight,
-              //   child: TextButton(
-              //     onPressed: () {
-              //       // Navigate to forgot password
-              //     },
-              //     child: Text(
-              //       "Forgot Password?",
-              //       style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600),
-              //     ),
-              //   ),
-              // ),
               const SizedBox(height: 20),
 
               // Login Button
@@ -374,7 +521,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       if (_formKey.currentState?.saveAndValidate() ?? false) {
                         final values = _formKey.currentState!.value;
                         await userController.login(context: context, email: values['email'], password: values['password']);
-                        // Check logic after login if needed, typically controller handles nav
                       }
                     },
                     builder: (isHovered) {
@@ -395,8 +541,6 @@ class _LoginScreenState extends State<LoginScreen> {
       ],
     );
   }
-
-  // --- UI Helpers ---
 
   Widget _buildLabel(BuildContext context, String text) {
     return Text(

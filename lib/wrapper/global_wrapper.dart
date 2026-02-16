@@ -17,7 +17,7 @@ import 'package:skulhub/utils/services/firebase_messaging_service.dart';
 import 'package:skulhub/utils/services/local_notification_service.dart';
 import 'package:skulhub/utils/services/web_service.dart';
 import 'package:universal_platform/universal_platform.dart';
-import '../reference/reference.dart';
+import '../reference/firebase_reference.dart'; // Ensure this points to your FirestoreReferences file
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class GlobalWrapper extends StatefulWidget {
@@ -41,7 +41,7 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
     super.initState();
     themeController.loadTheme(context);
 
-    // Configure notification navigation
+    // --- 1. Notification Setup ---
     if (UniversalPlatform.isMobile) {
       try {
         FirebaseMessagingService().configureNavigation(context);
@@ -50,22 +50,41 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
         if (kDebugMode) {
           print('Failed to configure notification navigation: $e\n$stackTrace');
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Notification services unavailable. Please check your settings.')),
-        );
       }
     }
 
-    // Update title, favicon, and manifest for web
-    if (kIsWeb) {
-      if (institutionSettingController.schoolSetting.value?.id != null) {
-        WebService().updatePageTitleFaviconAndManifest(institutionSettingController.schoolSetting.value);
-      }
-      ever(institutionSettingController.schoolSetting, (sc) {
-        if (sc != null) WebService().updatePageTitleFaviconAndManifest(institutionSettingController.schoolSetting.value);
-      });
+    // --- 2. Initial Web Title Update ---
+    if (kIsWeb && institutionSettingController.schoolSetting.value?.id != null) {
+      WebService().updatePageTitleFaviconAndManifest(institutionSettingController.schoolSetting.value);
     }
+
+    // --- 3. MAIN LISTENER: React to School Settings Changes ---
+    // This runs whenever InstitutionSettingController finishes fetching data.
+    ever(institutionSettingController.schoolSetting, (setting) {
+      if (setting != null) {
+        // A. Update Web Title/Favicon
+        if (kIsWeb) {
+          WebService().updatePageTitleFaviconAndManifest(setting);
+        }
+
+        // B. Save to History (The part you wanted)
+        // We ensure we have both the Settings and the School ID
+        if (_dbRefs.schoolId.value != null) {
+          // Note: Ensure 'saveSchoolToHistory' exists in your FirestoreReferences class
+          _dbRefs.saveSchoolToHistory(
+            _dbRefs.schoolId.value!,
+            setting.domain ?? '',
+            setting.name ?? 'Unknown School',
+            // Assumes your model has 'institutionCode'. If not, use '' or setting.id
+            code: setting.institutionCode,
+            logo: setting.logo,
+          );
+        }
+      }
+    });
   }
+
+  // --- UI WIDGETS (Unchanged) ---
 
   Widget noSchoolIdWidget() => kIsWeb
       ? Scaffold(
@@ -79,7 +98,6 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
 
     return Scaffold(
       backgroundColor: theme.cardColor,
-      // SafeArea ensures content doesn't overlap with notches or status bars
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -87,15 +105,12 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // 1. Engaging Visual
                 Lottie.asset(
                   'assets/lottie/welcome.json',
                   height: 220,
                   repeat: true,
                 ),
                 const SizedBox(height: 20),
-
-                // 2. Clear Headline and Subtitle
                 Text(
                   "Find Your School",
                   style: theme.textTheme.headlineSmall?.copyWith(
@@ -112,16 +127,12 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
                   ),
                 ),
                 const SizedBox(height: 32),
-
-                // 3. Modernized Input Field
                 TextField(
                   controller: codeText,
                   style: AppDecoration.inputTextStyle(context),
                   decoration: AppDecoration.customInputDecoration(context, hintText: 'Enter your school unique ID'),
                 ),
                 const SizedBox(height: 24),
-
-                // 4. Primary Action Button
                 SizedBox(
                   width: double.infinity,
                   height: 45,
@@ -132,22 +143,30 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
                         : () async {
                             String code = codeText.text.trim();
                             if (code.isNotEmpty) {
-                              setState(() => _isConnecting = true); // Start Loading
+                              setState(() => _isConnecting = true);
                               try {
+                                print('code $code');
+
                                 QuerySnapshot querySnapshot = await _dbRefs.schoolsRef.where('institution_code', isEqualTo: code).limit(1).get();
+
+                                print(querySnapshot.size);
 
                                 if (querySnapshot.size > 0) {
                                   String schoolId = querySnapshot.docs.first.id;
+                                  // We don't strictly need to fetch domain here manually as controller will do it,
+                                  // but it's good for the setSchoolId call.
                                   String schoolDomain = InstitutionSettingModel.fromFirestore(querySnapshot.docs.first).domain ?? defaultDomain;
 
                                   await _dbRefs.setSchoolId(schoolId, schoolDomain);
+                                  // The 'ever' listener in initState will now trigger automatically
+                                  // once the controller fetches the data!
                                 } else {
                                   _showErrorSnackBar('No school found for: $code');
                                 }
                               } catch (e) {
                                 _showErrorSnackBar('Connection failed: $e');
                               } finally {
-                                if (mounted) setState(() => _isConnecting = false); // Stop Loading
+                                if (mounted) setState(() => _isConnecting = false);
                               }
                             }
                           },
@@ -168,7 +187,6 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
     );
   }
 
-  // Helper method for consistent error messages
   void _showErrorSnackBar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

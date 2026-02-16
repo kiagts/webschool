@@ -1,17 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // Clipboard
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:markdown/markdown.dart' as md; // ✅ plain-text extraction
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:translator/translator.dart';
 import 'package:skulhub/utils/helpers/quill_helper.dart';
-
-import 'loading_animation_widget.dart';
+import 'package:translator/translator.dart';
 
 class HtmlTextWidget extends StatefulWidget {
   final String text;
   final double? fontSize;
 
-  /// If true, words are wrapped in links to allow tapping.
+  /// If true, user can select text and translate selection.
   final bool isTranslatable;
 
   /// Source language code (e.g., 'en', 'de').
@@ -24,7 +26,7 @@ class HtmlTextWidget extends StatefulWidget {
     super.key,
     required this.text,
     this.fontSize,
-    this.isTranslatable = false, // Default is false
+    this.isTranslatable = false,
     this.sourceLang = 'en',
     this.targetLang = 'id',
   });
@@ -37,10 +39,25 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
   final GoogleTranslator _translator = GoogleTranslator();
   late String _processedMarkdown;
 
+  // ✅ Cached plain text version of markdown (used when fullText == null)
+  late String _plainMarkdownText;
+
+  // Selection state
+  Timer? _selectionDebounce;
+  String _selectedText = "";
+  String _fullSelectableText = "";
+  TextSelection? _lastSelection;
+
+  // Popup menu state
+  bool _menuOpen = false;
+  String _lastShownSelectionKey = "";
+  Offset? _lastTapGlobalPos;
+
   @override
   void initState() {
     super.initState();
     _processedMarkdown = _prepareContent(widget.text);
+    _plainMarkdownText = _markdownToPlainText(_processedMarkdown);
   }
 
   @override
@@ -49,73 +66,260 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
     if (oldWidget.text != widget.text || oldWidget.isTranslatable != widget.isTranslatable || oldWidget.sourceLang != widget.sourceLang || oldWidget.targetLang != widget.targetLang) {
       setState(() {
         _processedMarkdown = _prepareContent(widget.text);
+        _plainMarkdownText = _markdownToPlainText(_processedMarkdown);
       });
     }
   }
 
+  @override
+  void dispose() {
+    _selectionDebounce?.cancel();
+    super.dispose();
+  }
+
   String _prepareContent(String rawDelta) {
-    String markdown = QuillHelper.deltaStringToMarkdown(rawDelta);
-
-    if (!widget.isTranslatable) return markdown;
-
-    // Wraps words in links for tapping
-    // unicode: true supports foreign characters (German, French, etc.)
-    final regex = RegExp(r'\b([\p{L}]+)\b', unicode: true);
-
-    return markdown.replaceAllMapped(regex, (match) {
-      final word = match.group(0);
-      return '[$word](translate:$word)';
-    });
+    // IMPORTANT: no word-by-word wrapping; keep markdown natural.
+    return QuillHelper.deltaStringToMarkdown(rawDelta);
   }
 
   @override
   Widget build(BuildContext context) {
-    // 1. Get Theme Colors
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor = Theme.of(context).textTheme.bodyMedium?.color ?? (isDark ? Colors.white : Colors.black);
 
     return SizedBox(
       width: double.infinity,
-      child: MarkdownBody(
-        data: _processedMarkdown,
-        selectable: false,
-        styleSheet: MarkdownStyleSheet(
-          p: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            fontSize: widget.fontSize ?? 14,
-            height: 1.6,
-            color: textColor,
-          ),
-          // Links look like normal text
-          a: TextStyle(
-            color: textColor,
-            //decoration: TextDecoration.none,
-          ),
-          h1: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: textColor),
-          h2: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: textColor),
-          blockquote: TextStyle(
-            color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-            fontStyle: FontStyle.italic,
-          ),
-          code: TextStyle(
-            backgroundColor: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
-            fontFamily: 'monospace',
-            color: isDark ? Colors.white : Colors.black,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTapDown: (d) => _lastTapGlobalPos = d.globalPosition,
+        onLongPressStart: (d) => _lastTapGlobalPos = d.globalPosition,
+        onPanDown: (d) => _lastTapGlobalPos = d.globalPosition,
+        child: MarkdownBody(
+          data: _processedMarkdown,
+
+          // ✅ Use Markdown selectable mode (more reliable than SelectionArea for markdown)
+          selectable: widget.isTranslatable,
+
+          // ✅ Fires continuously while dragging selection handles; we debounce.
+          onSelectionChanged: (String? fullText, TextSelection selection, SelectionChangedCause? cause) {
+            if (!widget.isTranslatable) return;
+
+            // ✅ When markdown contains rich spans (bold, italic, links), some builds return null.
+            final effectiveFullText = fullText ?? _plainMarkdownText;
+            if (effectiveFullText.isEmpty) return;
+
+            _fullSelectableText = effectiveFullText;
+            _lastSelection = selection;
+
+            if (selection.isCollapsed) {
+              _selectionDebounce?.cancel();
+              _selectedText = "";
+              _lastShownSelectionKey = "";
+              return;
+            }
+
+            // Optional: filter causes (still allow drag; longPress alone is not enough)
+            final allowed = cause == null || cause == SelectionChangedCause.longPress || cause == SelectionChangedCause.drag || cause == SelectionChangedCause.doubleTap || cause == SelectionChangedCause.tap;
+            if (!allowed) return;
+
+            final start = selection.start;
+            final end = selection.end;
+            if (start < 0 || end < 0 || start >= effectiveFullText.length || end > effectiveFullText.length) {
+              return;
+            }
+
+            _selectedText = effectiveFullText.substring(start, end).trim();
+            if (_selectedText.isEmpty) return;
+
+            // ✅ "User finished selecting" == selection didn't change for 350ms
+            _selectionDebounce?.cancel();
+            _selectionDebounce = Timer(const Duration(milliseconds: 800), () {
+              if (!mounted) return;
+              if (_menuOpen) return;
+
+              final s = _lastSelection;
+              if (s == null || s.isCollapsed) return;
+
+              final key = "${s.start}:${s.end}";
+              if (key == _lastShownSelectionKey) return; // don't reopen for same selection
+
+              _lastShownSelectionKey = key;
+              _showTranslateMenu(context);
+            });
+          },
+
+          styleSheet: MarkdownStyleSheet(
+            p: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              fontSize: widget.fontSize ?? 14,
+              height: 1.6,
+              color: textColor,
+            ),
+            a: TextStyle(color: textColor),
+            h1: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: textColor),
+            h2: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: textColor),
+            blockquote: TextStyle(
+              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+              fontStyle: FontStyle.italic,
+            ),
+            code: TextStyle(
+              backgroundColor: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+              fontFamily: 'monospace',
+              color: isDark ? Colors.white : Colors.black,
+            ),
           ),
         ),
-
-        onTapLink: (text, href, title) {
-          if (href != null && href.startsWith('translate:')) {
-            final wordToTranslate = href.substring(10);
-            _translateAndShow(context, wordToTranslate);
-          }
-        },
       ),
     );
   }
 
-  // --- Translation Logic ---
+  // ---------------------------
+  // Markdown -> Plain Text (robust for bold/italic/links)
+  // ---------------------------
+
+  String _markdownToPlainText(String markdownText) {
+    final doc = md.Document(encodeHtml: false);
+    final nodes = doc.parseLines(markdownText.split('\n'));
+
+    final buffer = StringBuffer();
+
+    void addSpaceIfNeeded() {
+      if (buffer.isEmpty) return;
+      final s = buffer.toString();
+      if (s.isNotEmpty && !s.endsWith(' ') && !s.endsWith('\n')) buffer.write(' ');
+    }
+
+    void addNewlineIfNeeded() {
+      if (buffer.isEmpty) return;
+      final s = buffer.toString();
+      if (!s.endsWith('\n')) buffer.write('\n');
+    }
+
+    bool isBlockTag(String tag) {
+      return tag == 'p' || tag == 'li' || tag == 'h1' || tag == 'h2' || tag == 'h3' || tag == 'h4' || tag == 'h5' || tag == 'h6' || tag == 'blockquote' || tag == 'pre';
+    }
+
+    void walk(List<md.Node> list) {
+      for (final node in list) {
+        if (node is md.Text) {
+          // md.Text can include multiple spaces; keep as-is
+          buffer.write(node.text);
+        } else if (node is md.Element) {
+          final tag = node.tag;
+
+          // Handle common structure with spacing
+          if (tag == 'br') {
+            buffer.write('\n');
+            continue;
+          }
+
+          if (tag == 'li') {
+            addNewlineIfNeeded();
+            buffer.write('• ');
+          } else if (isBlockTag(tag)) {
+            addNewlineIfNeeded();
+          } else {
+            // inline element: ensure separation when needed
+            addSpaceIfNeeded();
+          }
+
+          walk(node.children ?? const []);
+
+          if (tag == 'li' || isBlockTag(tag)) {
+            addNewlineIfNeeded();
+          }
+        }
+      }
+    }
+
+    walk(nodes);
+
+    // Normalize big gaps, keep indices fairly stable, and trim end only
+    return buffer.toString().replaceAll(RegExp(r'\n{3,}'), '\n\n').trimRight();
+  }
+
+  // ---------------------------
+  // Popup Menu near selection
+  // ---------------------------
+
+  Future<void> _showTranslateMenu(BuildContext context) async {
+    final selected = _selectedText.trim();
+    if (selected.isEmpty) return;
+
+    // Best-effort anchor position.
+    final fallback = Offset(MediaQuery.of(context).size.width / 2, 100);
+    final pos = _lastTapGlobalPos ?? fallback;
+
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final position = RelativeRect.fromRect(
+      Rect.fromCenter(center: pos, width: 12, height: 12),
+      Offset.zero & overlay.size,
+    );
+
+    _menuOpen = true;
+    try {
+      final result = await showMenu<String>(
+        context: context,
+        position: position,
+        items: const [
+          PopupMenuItem(value: "translate", child: Text("Translate")),
+          PopupMenuItem(value: "copy", child: Text("Copy")),
+        ],
+      );
+
+      if (!mounted) return;
+
+      if (result == "translate") {
+        final toTranslate = _expandSelectionToSentenceBestEffort(
+          fullText: _fullSelectableText,
+          selection: _lastSelection,
+          fallbackSelected: selected,
+        );
+        await _translateAndShow(context, toTranslate);
+      } else if (result == "copy") {
+        await Clipboard.setData(ClipboardData(text: selected));
+      }
+    } finally {
+      _menuOpen = false;
+    }
+  }
+
+  /// Expands selection to nearest sentence boundaries using indices.
+  String _expandSelectionToSentenceBestEffort({
+    required String fullText,
+    required TextSelection? selection,
+    required String fallbackSelected,
+  }) {
+    if (selection == null || selection.isCollapsed) return fallbackSelected;
+
+    int start = selection.start;
+    int end = selection.end;
+
+    if (start < 0 || end < 0 || start >= fullText.length || end > fullText.length) {
+      return fallbackSelected;
+    }
+
+    const boundaries = ['.', '!', '?', '。', '！', '？', '\n'];
+
+    while (start > 0 && !boundaries.contains(fullText[start - 1])) {
+      start--;
+    }
+    while (end < fullText.length && !boundaries.contains(fullText[end])) {
+      end++;
+    }
+    if (end < fullText.length && boundaries.contains(fullText[end])) end++;
+
+    final expanded = fullText.substring(start, end).trim();
+    return expanded.isEmpty ? fallbackSelected : expanded;
+  }
+
+  // ---------------------------
+  // Translation Logic
+  // ---------------------------
 
   Future<void> _translateAndShow(BuildContext context, String text) async {
+    final clean = text.trim();
+    if (clean.isEmpty) return;
+
     // Loading
     showDialog(
       context: context,
@@ -134,17 +338,17 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
     );
 
     try {
-      var translation = await _translator.translate(
-        text,
+      final translation = await _translator.translate(
+        clean,
         from: widget.sourceLang,
         to: widget.targetLang,
       );
 
       if (mounted) {
         Navigator.pop(context); // Close Loader
-        _showModernDialog(text, translation.text);
+        _showModernDialog(clean, translation.text);
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -158,17 +362,12 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
   void _showModernDialog(String original, String translated) {
     final String langLabel = "${widget.sourceLang.toUpperCase()} → ${widget.targetLang.toUpperCase()}";
 
-    // 1. Determine Colors based on Theme
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Background Color
     final bgColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    // Primary Text Color (Original word)
     final textPrimary = isDark ? Colors.grey.shade300 : Colors.grey.shade600;
-    // Header/Close Icon
     final iconColor = isDark ? Colors.grey.shade500 : Colors.grey;
 
-    // "Pill" Colors (Language Label)
     final pillBg = isDark ? Colors.indigo.shade900.withOpacity(0.5) : Colors.indigo.shade50;
     final pillText = isDark ? Colors.indigo.shade100 : Colors.indigo.shade700;
 
@@ -176,7 +375,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
       context: context,
       barrierDismissible: true,
       barrierLabel: "Close",
-      barrierColor: Colors.black.withOpacity(0.6), // Slightly darker blur for dark mode
+      barrierColor: Colors.black.withOpacity(0.6),
       transitionDuration: const Duration(milliseconds: 200),
       pageBuilder: (ctx, anim1, anim2) {
         return Center(
@@ -184,7 +383,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
             color: Colors.transparent,
             child: Container(
               width: double.infinity,
-              constraints: BoxConstraints(maxWidth: 500),
+              constraints: const BoxConstraints(maxWidth: 500),
               margin: const EdgeInsets.all(kSpacing),
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
@@ -201,7 +400,6 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // 1. Header (Language Direction)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -230,33 +428,30 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 24),
-
-                  // 2. Original Word
-                  Text(
-                    original.toSentenceCase(),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w500,
-                      color: textPrimary,
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-                  Icon(Icons.arrow_downward_rounded, color: iconColor.withOpacity(0.5), size: 24),
-                  const SizedBox(height: 12),
-
-                  // 3. Translated Word
-                  Text(
-                    translated.toSentenceCase(),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF6C63FF), // Keeps the signature violet (pops on black too)
-                      letterSpacing: -0.5,
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          Text(
+                            original.toSentenceCase(),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Icon(Icons.arrow_downward_rounded, color: iconColor.withOpacity(0.5), size: 24),
+                          const SizedBox(height: 12),
+                          Text(
+                            translated.toSentenceCase(),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF6C63FF), fontStyle: FontStyle.italic),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

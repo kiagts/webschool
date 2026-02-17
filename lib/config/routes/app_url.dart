@@ -29,5 +29,5 @@ class AppUrl {
   static const teacherAttendance = '/teacher-attendance';
   static const manageTeacherAttendance = '/manage-teacher-attendance';
   static const teacherAttendanceReport = '/teacher-attendance-report';
-  static const subjectAttendance = '/subject-attendance';
+  static const subjectAttendanceReport = '/subject-attendance-report';
 }

@@ -293,6 +293,7 @@ class StudyProgramCurriculumController extends GetxController {
 
       return true;
     } catch (e) {
+      print(e);
       loadEntities();
       return false;
     }

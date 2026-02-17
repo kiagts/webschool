@@ -67,7 +67,7 @@ class Sidebar extends StatelessWidget {
     ),
     _NavItemData(
       activeIcon: EvaIcons.fileText,
-      icon: EvaIcons.fileTextOutline,
+      icon: EvaIcons.smartphoneOutline,
       label: "online_exam",
       route: AppUrl.onlineExamEvent,
     ),
@@ -314,6 +314,7 @@ class Sidebar extends StatelessWidget {
   }
 
   // --- Attendance Dropdown ---
+  // --- Attendance Dropdown ---
   Widget _buildAttendanceDropdown(BuildContext context) {
     // Permission checks
     final userData = user.value;
@@ -321,16 +322,14 @@ class Sidebar extends StatelessWidget {
     final isAdmin = role == 'admin';
     final isTeacher = role == 'teacher';
     final canManage = userData?.canManageTeacherAttendance ?? false;
-    final canReport = userData?.canShowTeacherAttendaceReport ?? false;
+    // final canReport = userData?.canShowTeacherAttendaceReport ?? false;
 
     // Expand automatically if current route is an attendance route
-    // Note: Ensure AppUrl.manageTeacherAttendance and AppUrl.teacherAttendanceReport are defined
     final attendanceRoutes = [
       AppUrl.teacherAttendance,
-      AppUrl.subjectAttendance,
-      // Add these to your AppUrl file:
-      // AppUrl.manageTeacherAttendance,
-      // AppUrl.teacherAttendanceReport
+      //AppUrl.subjectAttendance,
+      AppUrl.manageTeacherAttendance,
+      AppUrl.subjectAttendanceReport, // Add this to auto-expand logic
     ];
 
     if (attendanceRoutes.any((r) => currentLocation.startsWith(r))) {
@@ -410,31 +409,30 @@ class Sidebar extends StatelessWidget {
                             context,
                             "manage_teacher_attendance",
                             EvaIcons.peopleOutline,
-                            // Ensure this is defined in AppUrl, or replace with correct route
+                            // Ensure this is defined in AppUrl
                             AppUrl.manageTeacherAttendance,
                           ),
 
-                        // 2. My Attendance (Teacher ONLY) - Label changed from "Teacher Attendance"
+                        // 2. My Attendance (Teacher ONLY)
                         if (isTeacher)
                           _buildSubMenuItem(
                             context,
-                            "my_attendance", // Changed from "teacher_attendance"
-                            EvaIcons.personOutline,
+                            "teacher_attendance",
+                            EvaIcons.personDoneOutline,
                             AppUrl.teacherAttendance,
                           ),
 
-                        // // 3. Teacher Attendance Report (Admin OR Teacher with Permission)
-                        // if (isAdmin || (isTeacher && canReport))
-                        //   _buildSubMenuItem(
-                        //     context,
-                        //     "teacher_attendance_report",
-                        //     EvaIcons.pieChartOutline,
-                        //     // Ensure this is defined in AppUrl, or replace with correct route
-                        //     AppUrl.teacherAttendanceReport,
-                        //   ),
-                        //
-                        // // 4. Subject Attendance (Existing)
-                        // _buildSubMenuItem(context, "subject_attendance", EvaIcons.bookOutline, AppUrl.subjectAttendance),
+                        // 3. Subject Attendance (Admin & Teacher)
+                        //if (isAdmin || isTeacher) _buildSubMenuItem(context, "subject_attendance", EvaIcons.bookOutline, AppUrl.subjectAttendance),
+
+                        // 4. Subject Attendance Report (NEW ITEM)
+                        if (isAdmin || isTeacher)
+                          _buildSubMenuItem(
+                            context,
+                            "subject_attendance",
+                            EvaIcons.fileTextOutline, // Used a chart icon for report
+                            AppUrl.subjectAttendanceReport, // Ensure this exists in AppUrl
+                          ),
                       ],
                     ),
                   )
@@ -616,7 +614,7 @@ class SidebarController extends GetxController {
 
   void syncWithRoute(String location) {
     // Force expansion of submenus if on their routes
-    if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendance)) {
+    if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendanceReport)) {
       isAttendanceExpanded.value = true;
     }
 
@@ -644,7 +642,7 @@ class SidebarController extends GetxController {
         location.startsWith(AppUrl.academyManagement) ||
         location.startsWith(AppUrl.setting) ||
         location.startsWith(AppUrl.teacherAttendance) || // Ensure these don't break logic
-        location.startsWith(AppUrl.subjectAttendance)) {
+        location.startsWith(AppUrl.subjectAttendanceReport)) {
       // Optional: Set to -1 or a specific index for "Admin" if you have one
       // selectedIndex.value = -1;
     }

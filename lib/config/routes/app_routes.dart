@@ -33,6 +33,7 @@ import 'package:skulhub/features/backend/payment/xendit/xendit_payment_status_sc
 import 'package:skulhub/features/backend/setting/views/setting_management_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_detail_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
+import 'package:skulhub/features/backend/subject_attendance/views/subject_attendance_teacher_report_screen.dart';
 import 'package:skulhub/features/backend/support/views/support_ticket_list_screen.dart';
 import 'package:skulhub/features/backend/teacher_attencance/views/teacher_attendance_admin_screen.dart';
 import 'package:skulhub/features/backend/teacher_attencance/views/teacher_attendance_view_screen.dart';
@@ -273,6 +274,13 @@ class AppRoutes {
             path: AppUrl.teacherAttendance,
             pageBuilder: (context, state) => buildPageWithTransition(
               const TeacherAttendanceViewScreen(),
+              state,
+            ),
+          ),
+          GoRoute(
+            path: AppUrl.subjectAttendanceReport,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const SubjectAttendanceTeacherReportScreen(),
               state,
             ),
           ),

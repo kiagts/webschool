@@ -289,7 +289,6 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF5F9FC),
       body: ResponsiveBuilder(
-        // We use Stack here to place the button on top of the content
         mobileBuilder: (context, constraints) => Stack(
           children: [
             _buildMobileContent(context, isDark),
@@ -302,7 +301,13 @@ class _LoginScreenState extends State<LoginScreen> {
             Positioned(top: 0, right: 0, child: _buildSchoolSwitcherButton(context)),
           ],
         ),
-        desktopBuilder: (context, constraints) => _buildDesktopLayout(context, isDark),
+        // FIX: Wrapped Desktop Layout in Stack to show button on large screens/native desktop
+        desktopBuilder: (context, constraints) => Stack(
+          children: [
+            _buildDesktopLayout(context, isDark),
+            Positioned(top: 0, right: 0, child: _buildSchoolSwitcherButton(context)),
+          ],
+        ),
       ),
     );
   }

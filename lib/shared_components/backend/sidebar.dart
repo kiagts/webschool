@@ -314,7 +314,6 @@ class Sidebar extends StatelessWidget {
   }
 
   // --- Attendance Dropdown ---
-  // --- Attendance Dropdown ---
   Widget _buildAttendanceDropdown(BuildContext context) {
     // Permission checks
     final userData = user.value;
@@ -327,9 +326,9 @@ class Sidebar extends StatelessWidget {
     // Expand automatically if current route is an attendance route
     final attendanceRoutes = [
       AppUrl.teacherAttendance,
-      //AppUrl.subjectAttendance,
+      AppUrl.subjectAttendanceTeacherReport,
       AppUrl.manageTeacherAttendance,
-      AppUrl.subjectAttendanceReport, // Add this to auto-expand logic
+      AppUrl.subjectAttendanceStudentReport,
     ];
 
     if (attendanceRoutes.any((r) => currentLocation.startsWith(r))) {
@@ -409,7 +408,6 @@ class Sidebar extends StatelessWidget {
                             context,
                             "manage_teacher_attendance",
                             EvaIcons.peopleOutline,
-                            // Ensure this is defined in AppUrl
                             AppUrl.manageTeacherAttendance,
                           ),
 
@@ -423,15 +421,15 @@ class Sidebar extends StatelessWidget {
                           ),
 
                         // 3. Subject Attendance (Admin & Teacher)
-                        //if (isAdmin || isTeacher) _buildSubMenuItem(context, "subject_attendance", EvaIcons.bookOutline, AppUrl.subjectAttendance),
+                        if (isAdmin || isTeacher) _buildSubMenuItem(context, "subject_attendance_teacher", EvaIcons.bookOutline, AppUrl.subjectAttendanceTeacherReport),
 
-                        // 4. Subject Attendance Report (NEW ITEM)
+                        // 4. Subject Attendance Report (Admin & Teacher)
                         if (isAdmin || isTeacher)
                           _buildSubMenuItem(
                             context,
-                            "subject_attendance",
-                            EvaIcons.fileTextOutline, // Used a chart icon for report
-                            AppUrl.subjectAttendanceReport, // Ensure this exists in AppUrl
+                            "subject_attendance_student", // Distinct label
+                            EvaIcons.fileTextOutline,
+                            AppUrl.subjectAttendanceStudentReport,
                           ),
                       ],
                     ),
@@ -592,7 +590,7 @@ class Sidebar extends StatelessWidget {
 class SidebarController extends GetxController {
   var selectedIndex = 0.obs;
   var isAdminExpanded = false.obs;
-  var isAttendanceExpanded = false.obs; // NEW
+  var isAttendanceExpanded = false.obs;
 
   @override
   void onInit() {
@@ -614,7 +612,7 @@ class SidebarController extends GetxController {
 
   void syncWithRoute(String location) {
     // Force expansion of submenus if on their routes
-    if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendanceReport)) {
+    if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendanceTeacherReport) || location.startsWith(AppUrl.subjectAttendanceStudentReport)) {
       isAttendanceExpanded.value = true;
     }
 
@@ -635,16 +633,6 @@ class SidebarController extends GetxController {
       selectedIndex.value = 6;
     } else if (location.startsWith(AppUrl.support)) {
       selectedIndex.value = 7;
-    }
-    // Management Section usually doesn't select a "Main Menu" item,
-    // but you might want to clear selection or have a specific index.
-    else if (location.startsWith(AppUrl.onlineExamManagement) ||
-        location.startsWith(AppUrl.academyManagement) ||
-        location.startsWith(AppUrl.setting) ||
-        location.startsWith(AppUrl.teacherAttendance) || // Ensure these don't break logic
-        location.startsWith(AppUrl.subjectAttendanceReport)) {
-      // Optional: Set to -1 or a specific index for "Admin" if you have one
-      // selectedIndex.value = -1;
     }
   }
 }

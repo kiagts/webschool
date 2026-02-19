@@ -231,15 +231,7 @@ class SubjectAttendanceTeacherReportController extends GetxController {
     // --- SORTING LOGIC ---
     for (var key in grouped.keys) {
       grouped[key]!.sort((a, b) {
-        // 1. Classroom Name Comparison
-        final nameA = _getSyncClassroomName(a.classroomId);
-        final nameB = _getSyncClassroomName(b.classroomId);
-        final nameCompare = nameA.compareTo(nameB);
-        if (nameCompare != 0) return nameCompare;
-
-        // 2. Slot Comparison (Improved)
-        // Find the minimum slot number in the list to sort correctly.
-        // e.g., [3, 2] -> 2. This handles disordered lists from backend.
+        // Helper to find slot number
         int getMinSlot(List<dynamic>? slots) {
           if (slots == null || slots.isEmpty) return 9999;
           return slots.map((e) => int.tryParse(e.toString()) ?? 9999).reduce((curr, next) => curr < next ? curr : next);
@@ -247,6 +239,18 @@ class SubjectAttendanceTeacherReportController extends GetxController {
 
         final slotA = getMinSlot(a.slotNumbers);
         final slotB = getMinSlot(b.slotNumbers);
+
+        // 1. IF TEACHER: Sort strictly by Slot
+        if (!isAdmin) {
+          return slotA.compareTo(slotB);
+        }
+
+        // 2. IF ADMIN: Sort by Classroom Name First, then Slot
+        final nameA = _getSyncClassroomName(a.classroomId);
+        final nameB = _getSyncClassroomName(b.classroomId);
+        final nameCompare = nameA.compareTo(nameB);
+
+        if (nameCompare != 0) return nameCompare;
         return slotA.compareTo(slotB);
       });
     }
@@ -309,13 +313,10 @@ class SubjectAttendanceTeacherReportController extends GetxController {
     return '${item.id}|$ts';
   }
 
-  // --- UPDATED METHOD HERE ---
   String getSlotText(SubjectAttendanceModel item) {
     final slots = item.slotNumbers;
     if (slots == null || slots.isEmpty) return '';
 
-    // 1. Create a safe copy
-    // 2. Parse elements to int to ensure numeric sort (11 > 2), not string sort ("11" < "2")
     final sortedSlots = List.from(slots);
     sortedSlots.sort((a, b) {
       final valA = int.tryParse(a.toString()) ?? 9999;

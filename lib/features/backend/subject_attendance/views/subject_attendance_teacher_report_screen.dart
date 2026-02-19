@@ -340,43 +340,54 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
         itemCount: keys.length,
         itemBuilder: (context, groupIndex) {
           final dateStr = keys[groupIndex];
-          // Records are already sorted by Classroom Name then Slot in the controller
+          // Records are already sorted based on Role in the controller (Slot vs Classroom)
           final records = controller.groupedAttendance[dateStr] ?? const [];
 
-          // Manually build list to inject Classroom Headers
           List<Widget> children = [];
           children.add(_buildDateHeader(context, dateStr));
 
-          // Group by Classroom ID locally for visual separation
-          // We can assume they are contiguous because of the sort in controller
-          String? currentClassId;
-          List<SubjectAttendanceModel> currentClassBatch = [];
-
-          // Helper to flush batch
-          void flushBatch() {
-            if (currentClassBatch.isEmpty) return;
-            children.add(_buildClassroomHeader(context, currentClassBatch.first.classroomId));
-
-            for (int i = 0; i < currentClassBatch.length; i++) {
+          // LOGIC BRANCH: TEACHER vs ADMIN
+          if (!controller.isAdmin) {
+            // == TEACHER VIEW: Simple List (Ordered by Slot) ==
+            for (int i = 0; i < records.length; i++) {
               children.add(
                 _SoftTimelineRow(
                   isFirst: i == 0,
-                  isLast: i == currentClassBatch.length - 1,
-                  child: _buildAttendanceCard(context, currentClassBatch[i]),
+                  isLast: i == records.length - 1,
+                  child: _buildAttendanceCard(context, records[i]),
                 ),
               );
             }
-            currentClassBatch.clear();
-          }
+          } else {
+            // == ADMIN VIEW: Grouped by Classroom ==
+            String? currentClassId;
+            List<SubjectAttendanceModel> currentClassBatch = [];
 
-          for (var item in records) {
-            if (item.classroomId != currentClassId) {
-              flushBatch();
-              currentClassId = item.classroomId;
+            void flushBatch() {
+              if (currentClassBatch.isEmpty) return;
+              children.add(_buildClassroomHeader(context, currentClassBatch.first.classroomId));
+
+              for (int i = 0; i < currentClassBatch.length; i++) {
+                children.add(
+                  _SoftTimelineRow(
+                    isFirst: i == 0,
+                    isLast: i == currentClassBatch.length - 1,
+                    child: _buildAttendanceCard(context, currentClassBatch[i]),
+                  ),
+                );
+              }
+              currentClassBatch.clear();
             }
-            currentClassBatch.add(item);
+
+            for (var item in records) {
+              if (item.classroomId != currentClassId) {
+                flushBatch();
+                currentClassId = item.classroomId;
+              }
+              currentClassBatch.add(item);
+            }
+            flushBatch();
           }
-          flushBatch(); // Flush the final batch
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -393,7 +404,7 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
 
     return InkWell(
       splashColor: Colors.transparent,
-      highlightColor: Colors.transparent,
+      hoverColor: Colors.transparent,
       onTap: () => AppRoutes.pushGlobalScreen(child: SubjectAttendanceDetailScreen(attendanceRecord: item)),
       child: Container(
         margin: const EdgeInsets.only(bottom: 24.0),
@@ -437,8 +448,6 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
                 spacing: 16,
                 runSpacing: 6,
                 children: [
-                  // Classroom is now in header, but we keep it here for detail or remove if redundancy is bad.
-                  // User asked to "group by", usually implies header, but keeping it in card is safe for context.
                   _IconText(icon: Remix.building_2_line, text: controller.getClassroomName(item.classroomId)),
                   if (controller.isAdmin) Obx(() => _IconText(icon: Remix.user_star_line, text: controller.getTeacherName(item.teacherId))),
                 ],

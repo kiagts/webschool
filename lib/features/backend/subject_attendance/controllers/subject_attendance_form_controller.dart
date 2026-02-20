@@ -134,6 +134,9 @@ class SubjectAttendanceFormController extends GetxController {
       QuerySnapshot existingAttendance = await query.get();
       List<int> usedSlots = [];
       for (var doc in existingAttendance.docs) {
+        // --- ADDED THIS LINE to ignore the current record if we are editing ---
+        if (attendance != null && doc.id == attendance!.id) continue;
+
         SubjectAttendanceModel att = SubjectAttendanceModel.fromFirestore(doc);
         if (att.slotNumbers != null) {
           usedSlots.addAll(att.slotNumbers!);

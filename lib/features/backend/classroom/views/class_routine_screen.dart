@@ -1,5 +1,5 @@
 import 'dart:math';
-import 'dart:ui'; // Required for ImageFilter
+import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -58,34 +58,23 @@ class ClassRoutineController extends GetxController {
   final RxList<DayConfig> dayConfigs = <DayConfig>[].obs;
   final RxMap<String, SubjectModel> subjects = <String, SubjectModel>{}.obs;
   final RxMap<String, UserModel> teachers = <String, UserModel>{}.obs;
-  final RxMap<String, LinearGradient> subjectGradients = <String, LinearGradient>{}.obs;
+  final RxMap<String, Color> subjectColors = <String, Color>{}.obs;
 
   String? runningYear;
   final List<String> days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-  // --- EXTENDED GRADIENT PALETTE ---
-  final List<LinearGradient> _gradientPalette = [
-    const LinearGradient(colors: [Color(0xFF6A82FB), Color(0xFFFC5C7D)]), // Primary
-    const LinearGradient(colors: [Color(0xFF11998e), Color(0xFF38ef7d)]), // Green
-    const LinearGradient(colors: [Color(0xFF00B4DB), Color(0xFF0083B0)]), // Blue
-    const LinearGradient(colors: [Color(0xFF8E2DE2), Color(0xFF4A00E0)]), // Purple
-    const LinearGradient(colors: [Color(0xFFFF9966), Color(0xFFFF5E62)]), // Orange-Red
-    const LinearGradient(colors: [Color(0xFF56CCF2), Color(0xFF2F80ED)]), // Sky Blue
-    const LinearGradient(colors: [Color(0xFFF2994A), Color(0xFFF2C94C)]), // Yellow-Orange
-    const LinearGradient(colors: [Color(0xFFEB3349), Color(0xFFF45C43)]), // Red
-    const LinearGradient(colors: [Color(0xFF4CB8C4), Color(0xFF3CD3AD)]), // Teal
-    const LinearGradient(colors: [Color(0xFFDD5E89), Color(0xFFF7BB97)]), // Pink-Skin
-    const LinearGradient(colors: [Color(0xFF1D976C), Color(0xFF93F9B9)]), // Greenish
-    const LinearGradient(colors: [Color(0xFF2bc0e4), Color(0xFFeaecc6)]), // Light Cyan
-    const LinearGradient(colors: [Color(0xFF403B4A), Color(0xFFE7E9BB)]), // Dark-Gold
-    const LinearGradient(colors: [Color(0xFFDA22FF), Color(0xFF9733EE)]), // Violet
-    const LinearGradient(colors: [Color(0xFFFF8008), Color(0xFFFFC837)]), // Sun
-    const LinearGradient(colors: [Color(0xFFcc2b5e), Color(0xFF753a88)]), // Purple-Pink
-    const LinearGradient(colors: [Color(0xFF42275a), Color(0xFF734b6d)]), // Dark Purple
-    const LinearGradient(colors: [Color(0xFF20002c), Color(0xFFcbb4d4)]), // Dark-Light
-    const LinearGradient(colors: [Color(0xFF3494E6), Color(0xFFEC6EAD)]), // Blue-Pink
-    const LinearGradient(colors: [Color(0xFFec008c), Color(0xFFfc6767)]), // Strong Pink
-    const LinearGradient(colors: [Color(0xFF141E30), Color(0xFF243B55)]), // Night
+  // Solid palette - will be made soft/transparent in the UI
+  final List<Color> _subjectPalette = [
+    const Color(0xFF4A90E2), // Blue
+    const Color(0xFF9013FE), // Purple
+    const Color(0xFF50E3C2), // Teal
+    const Color(0xFFF5A623), // Orange
+    const Color(0xFFE91E63), // Pink
+    const Color(0xFF7ED321), // Green
+    const Color(0xFF00BCD4), // Cyan
+    const Color(0xFFFF5722), // Deep Orange
+    const Color(0xFF673AB7), // Deep Purple
+    const Color(0xFF8BC34A), // Light Green
   ];
 
   @override
@@ -95,15 +84,13 @@ class ClassRoutineController extends GetxController {
     fetchClassRoutine();
   }
 
-  LinearGradient _generateGradient(String subjectId) {
-    if (subjectGradients.containsKey(subjectId)) return subjectGradients[subjectId]!;
-
+  Color _generateColor(String subjectId) {
+    if (subjectColors.containsKey(subjectId)) return subjectColors[subjectId]!;
     final hash = subjectId.hashCode;
-    final index = hash.abs() % _gradientPalette.length;
-    final gradient = _gradientPalette[index];
-
-    subjectGradients[subjectId] = gradient;
-    return gradient;
+    final index = hash.abs() % _subjectPalette.length;
+    final color = _subjectPalette[index];
+    subjectColors[subjectId] = color;
+    return color;
   }
 
   Future<void> fetchClassRoutine() async {
@@ -113,9 +100,8 @@ class ClassRoutineController extends GetxController {
       dayConfigs.clear();
       subjects.clear();
       teachers.clear();
-      subjectGradients.clear();
+      subjectColors.clear();
 
-      // 1. Fetch Day Configs
       DocumentSnapshot settingsDoc = await firestoreRefs.scheduleRef.doc(runningYear).get();
       if (settingsDoc.exists) {
         final data = settingsDoc.data() as Map<String, dynamic>?;
@@ -138,22 +124,17 @@ class ClassRoutineController extends GetxController {
         dayConfigs.value = days.map((day) => DayConfig(day: day, isActive: false, slots: 0)).toList();
       }
 
-      // 2. Fetch Subjects
       QuerySnapshot subjectSnapshot = await firestoreRefs.subjectRef.where('running_year', isEqualTo: runningYear).get();
       subjects.value = {for (var doc in subjectSnapshot.docs) doc.id: SubjectModel.fromFirestore(doc)};
-      // Pre-assign gradients
       for (var subject in subjects.values) {
-        _generateGradient(subject.id!);
+        _generateColor(subject.id!);
       }
 
-      // 3. Fetch Teachers
       QuerySnapshot teacherSnapshot = await firestoreRefs.userRef.where('schoolId', isEqualTo: firestoreRefs.schoolId.value).where('role', isEqualTo: 'teacher').get();
       teachers.value = {for (var doc in teacherSnapshot.docs) doc.id: UserModel.fromFirestore(doc)};
 
-      // 4. Fetch Schedule
       QuerySnapshot scheduleSnapshot = await firestoreRefs.scheduleRef.doc(runningYear).collection('timeslot').where('classroomId', isEqualTo: classroomId).get();
 
-      // 5. Build Routine
       for (var dayConfig in dayConfigs) {
         if (!dayConfig.isActive) continue;
         final day = dayConfig.day;
@@ -193,8 +174,6 @@ class ClassRoutineController extends GetxController {
             ),
           );
 
-          // Check for break
-          // Note: using slotNum - 1 to match 0-based config
           final breakConfig = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == slotNum - 1);
           if (breakConfig != null) {
             dayEntries.add(ClassRoutineEntry(day: day, breakConfig: breakConfig));
@@ -210,9 +189,9 @@ class ClassRoutineController extends GetxController {
     }
   }
 
-  LinearGradient getGradientForEntry(ClassRoutineEntry entry) {
-    if (entry.isBreak) return const LinearGradient(colors: [Colors.grey, Colors.grey]);
-    if (entry.subjectName == null) return const LinearGradient(colors: [Colors.grey, Colors.grey]);
+  Color getColorForEntry(ClassRoutineEntry entry) {
+    if (entry.isBreak) return entry.breakConfig?.color ?? const Color(0xFFF5F5F5);
+    if (entry.subjectName == null) return Colors.transparent;
 
     MapEntry<String, SubjectModel>? subjectEntry;
     try {
@@ -222,7 +201,7 @@ class ClassRoutineController extends GetxController {
     }
 
     final subjectId = subjectEntry?.key;
-    return subjectId != null ? _generateGradient(subjectId) : AppTheme.primaryGradient;
+    return subjectId != null ? _generateColor(subjectId) : _subjectPalette.first;
   }
 }
 
@@ -238,569 +217,739 @@ class ClassRoutineScreen extends StatefulWidget {
 
 class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
   late ClassRoutineController controller;
-  final ScrollController headerHorizontalController = ScrollController();
-  final ScrollController contentHorizontalController = ScrollController();
-
-  // Layout Constants
-  final double _rowHeight = 110.0;
-  // REMOVED _breakHeight: Breaks now use _rowHeight to match grid
 
   @override
   void initState() {
     super.initState();
     controller = Get.put(ClassRoutineController(classroomId: widget.classroomId), tag: widget.classroomId);
-
-    // Scroll Synchronization
-    headerHorizontalController.addListener(() {
-      if (headerHorizontalController.hasClients && contentHorizontalController.hasClients) {
-        if (contentHorizontalController.offset != headerHorizontalController.offset) {
-          contentHorizontalController.jumpTo(headerHorizontalController.offset);
-        }
-      }
-    });
-
-    contentHorizontalController.addListener(() {
-      if (contentHorizontalController.hasClients && headerHorizontalController.hasClients) {
-        if (headerHorizontalController.offset != contentHorizontalController.offset) {
-          headerHorizontalController.jumpTo(contentHorizontalController.offset);
-        }
-      }
-    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        headerHorizontalController.dispose();
-        contentHorizontalController.dispose();
         Get.delete<ClassRoutineController>(tag: widget.classroomId);
       }
     });
     super.dispose();
   }
 
+  bool _isTimeActive(String timeText, String entryDay) {
+    try {
+      final now = DateTime.now();
+      final today = DateFormat('EEEE', 'en_US').format(now);
+      if (today != entryDay) return false;
+
+      final parts = timeText.split(' - ');
+      if (parts.length != 2) return false;
+
+      DateTime parseTime(String t) {
+        t = t.trim();
+        final isAMPM = t.toLowerCase().contains('am') || t.toLowerCase().contains('pm');
+        final format = isAMPM ? DateFormat('h:mm a') : DateFormat('H:mm');
+        final parsed = format.parse(t);
+        return DateTime(now.year, now.month, now.day, parsed.hour, parsed.minute);
+      }
+
+      final start = parseTime(parts[0]);
+      final end = parseTime(parts[1]);
+      return now.isAfter(start) && now.isBefore(end);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  void _showClassDetails(BuildContext context, ClassRoutineEntry entry, Color cardColor) {
+    final theme = Theme.of(context);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: theme.scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(color: theme.dividerColor, borderRadius: BorderRadius.circular(4)),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: cardColor.withOpacity(0.2),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: cardColor, width: 2),
+                    ),
+                    child: Icon(
+                      entry.isBreak ? Icons.coffee_rounded : Icons.menu_book_rounded,
+                      color: cardColor,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          entry.isBreak ? entry.breakConfig!.name : (entry.subjectName ?? "Free Slot"),
+                          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          entry.timeRange?.format(context) ?? "--:--",
+                          style: theme.textTheme.bodyMedium?.copyWith(color: theme.primaryColor, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              if (!entry.isBreak && entry.subjectName != null) ...[
+                Row(
+                  children: [
+                    const Icon(Icons.person_outline_rounded, size: 20, color: Colors.grey),
+                    const SizedBox(width: 12),
+                    Text("Teacher: ${entry.teacherName ?? 'Not Assigned'}", style: theme.textTheme.titleMedium),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    const Icon(Icons.calendar_today_rounded, size: 20, color: Colors.grey),
+                    const SizedBox(width: 12),
+                    Text("Day: ${entry.day}", style: theme.textTheme.titleMedium),
+                  ],
+                ),
+                const SizedBox(height: 32),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         centerTitle: true,
-        flexibleSpace: ClipRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-            child: Container(
-              color: theme.colorScheme.surface.withOpacity(0.4),
-            ),
-          ),
-        ),
+        surfaceTintColor: Colors.transparent,
         title: Text(
           AppHelper.translate('class_routine').toTitleCase(),
-          style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
+          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
         ),
       ),
-      body: Stack(
+      body: Obx(() {
+        if (controller.isLoading.value) {
+          return const Center(child: LoadingAnimationWidget());
+        }
+
+        final days = controller.dayConfigs.where((config) => config.isActive).map((config) => config.day).toList();
+
+        if (days.isEmpty) {
+          return Center(
+            child: Text(AppHelper.translate('no_active_days'), style: theme.textTheme.titleMedium?.copyWith(color: theme.disabledColor)),
+          );
+        }
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 750) {
+              return _buildMobileLayout(context, days);
+            } else {
+              return _buildDesktopLayout(context, days);
+            }
+          },
+        );
+      }),
+    );
+  }
+
+  // ==============================================================
+  // MOBILE LAYOUT (Swipeable TabBar with Arrows & TabBarView)
+  // ==============================================================
+  Widget _buildMobileLayout(BuildContext context, List<String> days) {
+    final theme = Theme.of(context);
+
+    // Automatically select 'today' if it exists in active days, else default to first day
+    final today = DateFormat('EEEE', 'en_US').format(DateTime.now());
+    int initialIndex = days.indexOf(today);
+    if (initialIndex == -1) initialIndex = 0;
+
+    return DefaultTabController(
+      length: days.length,
+      initialIndex: initialIndex,
+      child: Column(
         children: [
-          // 1. BACKGROUND GRADIENT
+          // 1. Horizontal Scrollable TabBar with Arrows
           Container(
+            height: 46, // Compact height
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              gradient: isDark ? const LinearGradient(colors: [Color(0xFF1A1C28), Color(0xFF2D3047)], begin: Alignment.topCenter, end: Alignment.bottomCenter) : const LinearGradient(colors: [Color(0xFFF5F7FA), Color(0xFFDEE4EA)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 6, offset: const Offset(0, 2))],
             ),
-          ),
+            child: Builder(
+              // Needed to access the DefaultTabController
+              builder: (BuildContext context) {
+                final tabController = DefaultTabController.of(context);
 
-          // 2. DECORATIVE BLOBS
-          Positioned(
-            top: -100,
-            right: -100,
-            child: Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: theme.primaryColor.withOpacity(0.1),
-                boxShadow: [
-                  BoxShadow(
-                    color: theme.primaryColor.withOpacity(0.2),
-                    blurRadius: 100,
-                    spreadRadius: 20,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -50,
-            left: -50,
-            child: Container(
-              width: 200,
-              height: 200,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: theme.colorScheme.secondary.withOpacity(0.1),
-                boxShadow: [
-                  BoxShadow(
-                    color: theme.colorScheme.secondary.withOpacity(0.15),
-                    blurRadius: 80,
-                    spreadRadius: 10,
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // 3. MAIN CONTENT
-          Obx(() {
-            if (controller.isLoading.value) {
-              return const Center(child: LoadingAnimationWidget());
-            }
-
-            final days = controller.dayConfigs.where((config) => config.isActive).map((config) => config.day).toList();
-
-            if (days.isEmpty) {
-              return Center(child: Text(AppHelper.translate('no_active_days')));
-            }
-
-            final topPadding = MediaQuery.of(context).padding.top + kToolbarHeight + 16;
-
-            return Padding(
-              padding: EdgeInsets.only(top: topPadding),
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing, vertical: 0),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final defaultColumnWidth = constraints.maxWidth < 600 ? 150.0 : 220.0;
-                    final columnWidth = _calculateColumnWidth(context, days, defaultColumnWidth, constraints.maxWidth);
-                    final adjustedTotalWidth = days.length * (columnWidth + 12);
-
-                    return ScrollConfiguration(
-                      behavior: ScrollConfiguration.of(context).copyWith(
-                        scrollbars: false,
-                        dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse},
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Header (Days)
-                          SingleChildScrollView(
-                            controller: headerHorizontalController,
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.only(bottom: 12),
-                            physics: const ClampingScrollPhysics(),
-                            child: _buildHeader(days, columnWidth, adjustedTotalWidth),
+                return Row(
+                  children: [
+                    // LEFT ARROW BUTTON
+                    AnimatedBuilder(
+                      animation: tabController,
+                      builder: (context, child) {
+                        final isFirst = tabController.index == 0;
+                        return InkWell(
+                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(24)),
+                          onTap: isFirst
+                              ? null
+                              : () {
+                                  tabController.animateTo(tabController.index - 1);
+                                },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            child: Icon(Icons.chevron_left_rounded, color: isFirst ? theme.disabledColor.withOpacity(0.3) : theme.primaryColor, size: 24),
                           ),
-                          // Body (Slots)
-                          SingleChildScrollView(
-                            controller: contentHorizontalController,
-                            scrollDirection: Axis.horizontal,
-                            physics: const ClampingScrollPhysics(),
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.vertical,
-                              padding: const EdgeInsets.only(bottom: 50),
-                              child: _buildRoutineTable(context, days, columnWidth, adjustedTotalWidth),
-                            ),
-                          ),
-                        ],
+                        );
+                      },
+                    ),
+
+                    // TAB BAR
+                    Expanded(
+                      child: TabBar(
+                        isScrollable: true,
+                        tabAlignment: TabAlignment.center, // Keeps items centered cleanly
+                        dividerColor: Colors.transparent, // Hides native bottom underline
+                        indicatorSize: TabBarIndicatorSize.tab,
+                        indicatorPadding: const EdgeInsets.all(4),
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 16),
+                        indicator: BoxDecoration(
+                          color: theme.primaryColor,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        labelColor: Colors.white,
+                        unselectedLabelColor: theme.disabledColor,
+                        labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                        splashBorderRadius: BorderRadius.circular(20),
+                        tabs: days
+                            .map(
+                              (day) => Tab(
+                                child: Text(day.substring(0, 3)), // Mon, Tue, Wed
+                              ),
+                            )
+                            .toList(),
                       ),
-                    );
+                    ),
+
+                    // RIGHT ARROW BUTTON
+                    AnimatedBuilder(
+                      animation: tabController,
+                      builder: (context, child) {
+                        final isLast = tabController.index == days.length - 1;
+                        return InkWell(
+                          borderRadius: const BorderRadius.horizontal(right: Radius.circular(24)),
+                          onTap: isLast
+                              ? null
+                              : () {
+                                  tabController.animateTo(tabController.index + 1);
+                                },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            child: Icon(Icons.chevron_right_rounded, color: isLast ? theme.disabledColor.withOpacity(0.3) : theme.primaryColor, size: 24),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+
+          // 2. Swipeable TabBarView Content
+          Expanded(
+            child: TabBarView(
+              physics: const BouncingScrollPhysics(),
+              children: days.map((activeDay) {
+                final dayConfig = controller.dayConfigs.firstWhere((c) => c.day == activeDay);
+
+                List<ClassRoutineEntry?> entries = [];
+                for (int i = 0; i < dayConfig.slots; i++) {
+                  final slotNum = i + 1;
+                  final entry = controller.routine.firstWhereOrNull((e) => e.day == activeDay && e.slotNumber == slotNum && !e.isBreak);
+                  final time = dayConfig.timeRanges.length >= slotNum ? dayConfig.timeRanges[slotNum - 1] : null;
+
+                  if (entry != null) {
+                    entries.add(ClassRoutineEntry(day: activeDay, slotNumber: slotNum, timeRange: time, subjectName: entry.subjectName, teacherName: entry.teacherName));
+                  } else {
+                    entries.add(ClassRoutineEntry(day: activeDay, slotNumber: slotNum, timeRange: time));
+                  }
+
+                  final brk = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == i);
+                  if (brk != null) entries.add(ClassRoutineEntry(day: activeDay, breakConfig: brk));
+                }
+
+                if (entries.isEmpty) {
+                  return Center(
+                    child: Text("No classes", style: TextStyle(color: theme.disabledColor)),
+                  );
+                }
+
+                return ListView.builder(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  itemCount: entries.length,
+                  itemBuilder: (context, index) {
+                    return _buildMobileCard(context, entries[index]!);
                   },
-                ),
-              ),
-            );
-          }),
+                );
+              }).toList(),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildHeader(List<String> days, double columnWidth, double totalWidth) {
-    final today = DateFormat('EEEE', 'en_US').format(DateTime.now());
+  Widget _buildMobileCard(BuildContext context, ClassRoutineEntry entry) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final timeText = entry.timeRange?.format(context) ?? "--:--";
+    final isNow = _isTimeActive(timeText, entry.day);
 
-    return SizedBox(
-      width: totalWidth,
-      height: 55,
-      child: Row(
-        children: days.map((day) {
-          final isToday = day == today;
-          return Container(
-            width: columnWidth,
-            margin: const EdgeInsets.only(right: 12),
-            child: GlassContainer(
-              opacity: isToday ? 0.2 : 0.05,
-              blur: 8,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isToday ? theme.primaryColor.withOpacity(0.5) : (isDark ? Colors.white.withOpacity(0.1) : Colors.black.withOpacity(0.05)),
+    // 1. FREE SLOT (Compact)
+    if (!entry.isBreak && entry.subjectName == null) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF2A2D3E) : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: theme.disabledColor.withOpacity(0.15)),
+        ),
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: theme.primaryColor, borderRadius: BorderRadius.circular(6)),
+              child: Text(
+                "${entry.slotNumber}",
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
               ),
-              child: Center(
-                child: Text(
-                  day,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: isToday ? FontWeight.bold : FontWeight.w500,
-                    color: isToday ? theme.primaryColor : theme.textTheme.bodyLarge?.color,
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  timeText,
+                  style: TextStyle(color: theme.disabledColor, fontWeight: FontWeight.w600, fontSize: 13),
+                ),
+                Text(
+                  "Free Slot",
+                  style: TextStyle(color: theme.disabledColor.withOpacity(0.6), fontStyle: FontStyle.italic, fontSize: 13),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    // 2. BREAK SLOT (Compact)
+    if (entry.isBreak) {
+      final breakColor = entry.breakConfig?.color ?? Colors.orange;
+      return Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: breakColor,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.local_cafe_rounded, color: Colors.white, size: 18),
+            const SizedBox(width: 8),
+            Text(
+              entry.breakConfig!.name,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // 3. ACTIVE SUBJECT CARD (Compact)
+    final cardColor = controller.getColorForEntry(entry);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF2A2D3E) : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(color: cardColor.withOpacity(0.06), spreadRadius: 0, blurRadius: 8, offset: const Offset(0, 3)),
+        ],
+        border: isNow ? Border.all(color: cardColor, width: 2) : Border.all(color: Colors.transparent),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Material(
+          color: cardColor.withOpacity(0.06), // Soft background
+          child: InkWell(
+            onTap: () => _showClassDetails(context, entry, cardColor),
+            child: Padding(
+              padding: const EdgeInsets.all(12.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: theme.primaryColor,
+                          borderRadius: BorderRadius.circular(6),
+                          boxShadow: [BoxShadow(color: theme.primaryColor.withOpacity(0.2), blurRadius: 4, offset: const Offset(0, 2))],
+                        ),
+                        child: Text(
+                          "${entry.slotNumber}",
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(timeText, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                      const Spacer(),
+                      if (isNow) _buildLiveBadge(),
+                    ],
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  Padding(
+                    padding: const EdgeInsets.only(left: 42.0), // Indent aligned to slot badge width
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          entry.subjectName!,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15, // Compact subject text
+                            color: isDark ? Colors.white : const Color(0xFF2D3142),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                entry.teacherName ?? "Not Assigned",
+                                style: TextStyle(color: theme.disabledColor, fontSize: 13),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            Icon(Icons.people_alt_outlined, color: theme.disabledColor, size: 16),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLiveBadge() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(color: Colors.redAccent, borderRadius: BorderRadius.circular(4)),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.fiber_manual_record, color: Colors.white, size: 6),
+          SizedBox(width: 4),
+          Text(
+            "NOW",
+            style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==============================================================
+  // DESKTOP LAYOUT (Independent Column Grid)
+  // ==============================================================
+  Widget _buildDesktopLayout(BuildContext context, List<String> days) {
+    final theme = Theme.of(context);
+    final today = DateFormat('EEEE', 'en_US').format(DateTime.now());
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24.0),
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFFF4F8FB),
+          border: Border.all(color: const Color(0xFFD0D9E2), width: 1.5),
+        ),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: days.map((day) {
+              bool isToday = day == today;
+              return Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: isToday ? Colors.white : Colors.transparent, // Highlight today background slightly
+                    border: Border(
+                      left: day != days.first ? const BorderSide(color: Colors.white, width: 2) : BorderSide.none,
+                      // We use a transparent 3px border for non-active days to guarantee perfect height alignment
+                      top: BorderSide(color: isToday ? theme.primaryColor : Colors.transparent, width: 3),
+                    ),
+                  ),
+                  child: _buildDesktopDayColumn(context, day, isToday),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopDayColumn(BuildContext context, String day, bool isToday) {
+    final theme = Theme.of(context);
+    var dayConfig = controller.dayConfigs.firstWhereOrNull((c) => c.day == day);
+    bool isActive = dayConfig != null && dayConfig.isActive;
+
+    List<Widget> items = [];
+
+    // --- Column Header ---
+    items.add(
+      Container(
+        color: isToday ? theme.primaryColor : Colors.grey.shade200, // Muted grey for non-active days
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              day,
+              style: TextStyle(
+                color: isToday ? Colors.white : Colors.black87, // High contrast
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
+            if (isToday) ...[
+              const SizedBox(width: 6),
+              const Icon(Icons.star, color: Colors.yellow, size: 14),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    if (isActive) {
+      for (int i = 0; i < dayConfig.slots; i++) {
+        int slotNum = i + 1;
+
+        var entry = controller.routine.firstWhereOrNull((e) => e.day == day && e.slotNumber == slotNum && !e.isBreak);
+        TimeRange? cellTime = dayConfig.timeRanges.length >= slotNum ? dayConfig.timeRanges[slotNum - 1] : null;
+
+        bool isSlotActive = isToday && _isTimeActive(cellTime?.format(context) ?? "", day);
+
+        // --- 1. SLOT CARD ---
+        if (entry != null && entry.subjectName != null) {
+          final cardColor = controller.getColorForEntry(entry);
+          items.add(
+            Container(
+              height: 110,
+              decoration: BoxDecoration(
+                color: cardColor.withOpacity(0.06), // Very soft and clean opacity
+                border: Border(
+                  bottom: const BorderSide(color: Colors.white, width: 2),
+                  top: isSlotActive ? BorderSide(color: cardColor, width: 1.5) : BorderSide.none,
+                  right: isSlotActive ? BorderSide(color: cardColor, width: 1.5) : BorderSide.none,
+                  left: isSlotActive ? BorderSide(color: cardColor, width: 1.5) : BorderSide.none,
+                ),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => _showClassDetails(context, entry, cardColor),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(color: theme.primaryColor, borderRadius: BorderRadius.circular(4)),
+                              child: Text(
+                                "$slotNum",
+                                style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            if (isSlotActive)
+                              _buildLiveBadge()
+                            else
+                              Text(
+                                cellTime?.format(context) ?? "--:--",
+                                style: const TextStyle(fontSize: 11, color: Colors.black54, fontWeight: FontWeight.w600),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                entry.subjectName!,
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF2D3142)),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                entry.teacherName ?? "",
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF4F5B66)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _buildRoutineTable(BuildContext context, List<String> days, double columnWidth, double totalWidth) {
-    final theme = Theme.of(context);
-
-    // Calculate Max Rows
-    final maxRows = days.isNotEmpty
-        ? controller.dayConfigs.where((config) => config.isActive).fold<int>(0, (max, config) {
-            final breaks = config.breaks.length;
-            return (config.slots + breaks) > max ? (config.slots + breaks) : max;
-          })
-        : 0;
-
-    // Prepare Data
-    final dayContents = <String, List<ClassRoutineEntry?>>{};
-    for (var day in days) {
-      final dayConfig = controller.dayConfigs.firstWhere(
-        (config) => config.day == day,
-        orElse: () => DayConfig(day: day, isActive: false, slots: 0),
-      );
-      final content = <ClassRoutineEntry?>[];
-
-      for (int slotIndex = 0; slotIndex < dayConfig.slots; slotIndex++) {
-        final slotNumber = slotIndex + 1;
-        ClassRoutineEntry? entry;
-        try {
-          entry = controller.routine.firstWhere((e) => e.day == day && e.slotNumber == slotNumber && !e.isBreak);
-        } catch (_) {}
-
-        final dayTimeRange = _getTimeRangeForSlot(slotNumber, day);
-
-        if (entry != null && dayTimeRange != null) {
-          content.add(
-            ClassRoutineEntry(
-              day: entry.day,
-              slotNumber: entry.slotNumber,
-              timeRange: dayTimeRange,
-              subjectName: entry.subjectName,
-              teacherName: entry.teacherName,
-              breakConfig: null,
-            ),
-          );
         } else {
-          // Empty/Ghost Slot
-          content.add(
-            ClassRoutineEntry(
-              day: day,
-              slotNumber: slotNumber,
-              timeRange: dayTimeRange,
-              subjectName: null,
-              teacherName: null,
-              breakConfig: null,
+          // Empty Free Slot
+          items.add(
+            Container(
+              height: 110,
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: Colors.white, width: 2)),
+              ),
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(color: theme.primaryColor, borderRadius: BorderRadius.circular(4)),
+                        child: Text(
+                          "$slotNum",
+                          style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      Text(
+                        cellTime?.format(context) ?? "--:--",
+                        style: const TextStyle(fontSize: 11, color: Colors.black54, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                  const Expanded(
+                    child: Center(
+                      child: Text("-", style: TextStyle(color: Colors.black26, fontSize: 16)),
+                    ),
+                  ),
+                ],
+              ),
             ),
           );
         }
 
-        // Check for break
-        final breakConfig = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == slotNumber - 1);
-        if (breakConfig != null) content.add(ClassRoutineEntry(day: day, breakConfig: breakConfig));
-      }
-      dayContents[day] = content;
-    }
+        // --- 2. BREAK CARD ---
+        var brk = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == i);
+        if (brk != null) {
+          final breakColor = brk.color ?? Colors.orangeAccent;
 
-    return SizedBox(
-      width: totalWidth,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: List.generate(maxRows, (rowIndex) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: days.map((day) {
-                final content = dayContents[day]!;
-
-                if (rowIndex >= content.length) {
-                  return SizedBox(width: columnWidth, height: _rowHeight);
-                }
-
-                final entry = content[rowIndex];
-
-                // --- 1. UNASSIGNED (GHOST CARD) ---
-                if (entry == null || (!entry.isBreak && entry.subjectName == null)) {
-                  final timeText = entry?.timeRange?.format(context) ?? "--:--";
-                  return Container(
-                    width: columnWidth,
-                    height: _rowHeight,
-                    margin: const EdgeInsets.only(right: 12),
-                    child: DashedGlassCard(
-                      color: theme.disabledColor,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            "Free",
-                            style: theme.textTheme.bodyMedium?.copyWith(color: theme.disabledColor, fontWeight: FontWeight.w600),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            timeText,
-                            style: theme.textTheme.labelSmall?.copyWith(color: theme.disabledColor.withOpacity(0.5)),
-                          ),
-                        ],
-                      ),
+          items.add(
+            Container(
+              height: 50,
+              decoration: BoxDecoration(
+                color: breakColor, // Restored raw break color with no opacity drop
+                border: const Border(
+                  bottom: BorderSide(color: Colors.white, width: 2),
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.coffee_rounded, color: Colors.white, size: 16),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      brk.name,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  );
-                }
-
-                // --- 2. BREAK (DASHED BORDER + FULL SIZE) ---
-                if (entry.isBreak) {
-                  final breakColor = entry.breakConfig?.color ?? Colors.orange;
-                  return Container(
-                    width: columnWidth,
-                    height: _rowHeight, // Full Height
-                    margin: const EdgeInsets.only(right: 12),
-                    child: DashedGlassCard(
-                      color: breakColor,
-                      strokeWidth: 1.5,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: breakColor.withOpacity(0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(Icons.coffee, size: 20, color: breakColor),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            entry.breakConfig!.name,
-                            style: theme.textTheme.titleSmall?.copyWith(color: breakColor, fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-
-                // --- 3. ACTIVE CLASS (GRADIENT CARD) ---
-                final gradient = controller.getGradientForEntry(entry);
-                return Container(
-                  width: columnWidth,
-                  height: _rowHeight,
-                  margin: const EdgeInsets.only(right: 12),
-                  decoration: BoxDecoration(
-                    gradient: gradient,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: gradient.colors.last.withOpacity(0.3),
-                        blurRadius: 12,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
                   ),
-                  child: Stack(
-                    children: [
-                      // Texture overlay
-                      GlassContainer(
-                        opacity: 0,
-                        blur: 0,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.white.withOpacity(0.2)),
-                        child: Container(),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  entry.subjectName!,
-                                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 4),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(color: Colors.black.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                                  child: Text(
-                                    entry.timeRange?.format(context) ?? "N/A",
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Colors.white, fontSize: 11),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Row(
-                              children: [
-                                const Icon(Icons.person_outline, color: Colors.white70, size: 14),
-                                const SizedBox(width: 4),
-                                Expanded(
-                                  child: Text(
-                                    entry.teacherName ?? "Unknown",
-                                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
+                ],
+              ),
             ),
           );
-        }),
-      ),
-    );
-  }
-
-  double _calculateColumnWidth(BuildContext context, List<String> days, double defaultColumnWidth, double constraintsMaxWidth) {
-    if (days.isEmpty) return defaultColumnWidth;
-    final totalMargin = days.length * 12;
-    final availableWidth = constraintsMaxWidth - totalMargin;
-    if (constraintsMaxWidth < 600) return defaultColumnWidth;
-    final calculatedColumnWidth = availableWidth / days.length;
-    return calculatedColumnWidth.clamp(140.0, defaultColumnWidth);
-  }
-
-  TimeRange? _getTimeRangeForSlot(int slotNumber, String day) {
-    final dayConfig = controller.dayConfigs.firstWhere(
-      (config) => config.day == day,
-      orElse: () => DayConfig(day: day, isActive: false, slots: 0),
-    );
-    if (!dayConfig.isActive || slotNumber > dayConfig.timeRanges.length) return null;
-    return dayConfig.timeRanges[slotNumber - 1];
-  }
-}
-
-// --- HELPER WIDGETS ---
-
-class GlassContainer extends StatelessWidget {
-  final Widget child;
-  final double opacity;
-  final double blur;
-  final BorderRadius? borderRadius;
-  final BoxBorder? border;
-  final Color? color;
-
-  const GlassContainer({
-    super.key,
-    required this.child,
-    this.opacity = 0.1,
-    this.blur = 10,
-    this.borderRadius,
-    this.border,
-    this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: borderRadius ?? BorderRadius.zero,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-        child: Container(
-          decoration: BoxDecoration(
-            color: color ?? Theme.of(context).colorScheme.surface.withOpacity(opacity),
-            borderRadius: borderRadius,
-            border: border ?? Border.all(color: Colors.white.withOpacity(0.2)),
-          ),
-          child: child,
-        ),
-      ),
-    );
-  }
-}
-
-class DashedGlassCard extends StatelessWidget {
-  final Widget child;
-  final Color? color;
-  final double strokeWidth;
-
-  const DashedGlassCard({
-    super.key,
-    required this.child,
-    this.color,
-    this.strokeWidth = 1.0,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final paintColor = color ?? Theme.of(context).disabledColor;
-
-    return CustomPaint(
-      painter: DashedBorderPainter(
-        color: paintColor.withOpacity(0.3),
-        strokeWidth: strokeWidth,
-      ),
-      child: Container(
-        decoration: BoxDecoration(
-          color: paintColor.withOpacity(0.05),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Center(child: child),
-      ),
-    );
-  }
-}
-
-class DashedBorderPainter extends CustomPainter {
-  final Color color;
-  final double strokeWidth;
-
-  DashedBorderPainter({
-    required this.color,
-    this.strokeWidth = 1.0,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = strokeWidth
-      ..style = PaintingStyle.stroke;
-
-    const dashWidth = 5.0;
-    const dashSpace = 4.0;
-    final rrect = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(16));
-    final path = Path()..addRRect(rrect);
-
-    Path dashedPath = Path();
-    for (PathMetric pathMetric in path.computeMetrics()) {
-      double distance = 0.0;
-      while (distance < pathMetric.length) {
-        dashedPath.addPath(
-          pathMetric.extractPath(distance, distance + dashWidth),
-          Offset.zero,
-        );
-        distance += dashWidth + dashSpace;
+        }
       }
+    } else {
+      items.add(
+        const Padding(
+          padding: EdgeInsets.all(24.0),
+          child: Center(
+            child: Text("No Classes", style: TextStyle(color: Colors.black26)),
+          ),
+        ),
+      );
     }
-    canvas.drawPath(dashedPath, paint);
-  }
 
-  @override
-  bool shouldRepaint(covariant DashedBorderPainter oldDelegate) {
-    return oldDelegate.color != color || oldDelegate.strokeWidth != strokeWidth;
+    return Column(
+      mainAxisSize: MainAxisSize.max,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: items,
+    );
   }
 }

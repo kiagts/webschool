@@ -421,13 +421,19 @@ class Sidebar extends StatelessWidget {
                           ),
 
                         // 3. Subject Attendance (Admin & Teacher)
-                        if (isAdmin || isTeacher) _buildSubMenuItem(context, "subject_attendance_teacher", EvaIcons.bookOutline, AppUrl.subjectAttendanceTeacherReport),
+                        if (isAdmin || isTeacher)
+                          _buildSubMenuItem(
+                            context,
+                            "subject_attendance_teacher_report",
+                            EvaIcons.bookOutline,
+                            AppUrl.subjectAttendanceTeacherReport,
+                          ),
 
                         // 4. Subject Attendance Report (Admin & Teacher)
                         if (isAdmin || isTeacher)
                           _buildSubMenuItem(
                             context,
-                            "subject_attendance_student", // Distinct label
+                            "subject_attendance_student_report", // Distinct label
                             EvaIcons.fileTextOutline,
                             AppUrl.subjectAttendanceStudentReport,
                           ),

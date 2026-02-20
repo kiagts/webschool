@@ -727,6 +727,31 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                 onTap: _pickDateRange,
               ),
             ),
+            const SizedBox(width: 12),
+            // ✅ EXPORT EXCEL BUTTON (DESKTOP)
+            Obx(() {
+              // Hide button completely if there is no data or data is loading
+              if (controller.selectedClassroom.value == null || controller.isLoading.value || controller.isFetchingData.value || controller.students.isEmpty) {
+                return const SizedBox.shrink();
+              }
+
+              return IconButton(
+                onPressed: () => controller.exportToExcel(context),
+                icon: controller.isExporting.value
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.green),
+                      )
+                    : const Icon(Remix.file_excel_2_fill, color: Colors.green),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.green.withOpacity(0.1),
+                  padding: const EdgeInsets.all(12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                tooltip: "Export Excel",
+              );
+            }),
           ],
         ),
       ],
@@ -1070,6 +1095,31 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                         onTap: _pickDateRange,
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    // ✅ EXPORT EXCEL BUTTON (MOBILE)
+                    Obx(() {
+                      // Hide button completely if there is no data or data is loading
+                      if (controller.selectedClassroom.value == null || controller.isLoading.value || controller.isFetchingData.value || controller.students.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+
+                      return IconButton(
+                        onPressed: () => controller.exportToExcel(context),
+                        icon: controller.isExporting.value
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.green),
+                              )
+                            : const Icon(Remix.file_excel_2_fill, color: Colors.green, size: 20),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.green.withOpacity(0.1),
+                          padding: const EdgeInsets.all(10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        tooltip: "Export Excel",
+                      );
+                    }),
                   ],
                 ),
               ),

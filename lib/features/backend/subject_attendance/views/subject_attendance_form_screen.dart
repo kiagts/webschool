@@ -719,35 +719,42 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
               children: controller.availableSlots.map((slot) {
                 final slotNumber = slot['slotNumber'] as int;
                 final timeRange = slot['timeRange'];
+                // --- ADDED THIS LINE to get availability status ---
+                final isAvailable = slot['isAvailable'] as bool? ?? true;
                 final isSelected = controller.selectedSlotNumbers.contains(slotNumber);
 
                 return InkWell(
-                  onTap: () {
-                    if (isSelected) {
-                      controller.selectedSlotNumbers.remove(slotNumber);
-                    } else {
-                      controller.selectedSlotNumbers.add(slotNumber);
-                    }
-                  },
+                  // --- MODIFIED THIS LINE to block tap if not available ---
+                  onTap: isAvailable
+                      ? () {
+                          if (isSelected) {
+                            controller.selectedSlotNumbers.remove(slotNumber);
+                          } else {
+                            controller.selectedSlotNumbers.add(slotNumber);
+                          }
+                        }
+                      : null,
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
                     margin: const EdgeInsets.symmetric(vertical: 4),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     decoration: BoxDecoration(
-                      color: isSelected ? _primaryColor.withOpacity(0.1) : Colors.transparent,
+                      // --- MODIFIED THESE LINES for grey-out effect ---
+                      color: !isAvailable ? Colors.grey.withOpacity(0.1) : (isSelected ? _primaryColor.withOpacity(0.1) : Colors.transparent),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: isSelected ? _primaryColor : _dividerColor),
+                      border: Border.all(color: !isAvailable ? _dividerColor.withOpacity(0.3) : (isSelected ? _primaryColor : _dividerColor)),
                     ),
                     child: Row(
                       children: [
-                        Icon(isSelected ? Symbols.check_box : Symbols.check_box_outline_blank, color: isSelected ? _primaryColor : _subtleText),
+                        // --- MODIFIED THESE LINES to show 'Taken' and lock icons ---
+                        Icon(!isAvailable ? Symbols.block : (isSelected ? Symbols.check_box : Symbols.check_box_outline_blank), color: !isAvailable ? _subtleText.withOpacity(0.5) : (isSelected ? _primaryColor : _subtleText)),
                         const SizedBox(width: 12),
                         Text(
-                          'Slot $slotNumber',
-                          style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
+                          'Slot $slotNumber${!isAvailable ? ' (Taken)' : ''}',
+                          style: TextStyle(fontWeight: FontWeight.bold, color: !isAvailable ? _subtleText.withOpacity(0.5) : Theme.of(context).colorScheme.onSurface),
                         ),
                         const SizedBox(width: 8),
-                        Text('(${timeRange.format(context)})', style: TextStyle(color: _subtleText, fontSize: 13)),
+                        Text('(${timeRange.format(context)})', style: TextStyle(color: !isAvailable ? _subtleText.withOpacity(0.5) : _subtleText, fontSize: 13)),
                       ],
                     ),
                   ),

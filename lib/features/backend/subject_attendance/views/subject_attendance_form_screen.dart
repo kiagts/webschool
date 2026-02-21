@@ -456,10 +456,10 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _buildIconStatusBtn('present', currentStatus, student.id!),
-                      _buildIconStatusBtn('absent', currentStatus, student.id!),
-                      _buildIconStatusBtn('sick', currentStatus, student.id!),
-                      _buildIconStatusBtn('permission', currentStatus, student.id!),
+                      _buildIconStatusBtn('present', currentStatus, student.id!, showLabel: true),
+                      _buildIconStatusBtn('absent', currentStatus, student.id!, showLabel: true),
+                      _buildIconStatusBtn('sick', currentStatus, student.id!, showLabel: true),
+                      _buildIconStatusBtn('permission', currentStatus, student.id!, showLabel: true),
                     ],
                   ),
                 ],
@@ -623,11 +623,11 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
     );
   }
 
-  Widget _buildIconStatusBtn(String statusId, String currentStatus, String studentId, {bool isCompact = false}) {
+  Widget _buildIconStatusBtn(String statusId, String currentStatus, String studentId, {bool isCompact = false, bool showLabel = false}) {
     final config = _getStatusConfig(statusId);
     final isSelected = currentStatus == statusId;
 
-    return Tooltip(
+    Widget btn = Tooltip(
       message: AppHelper.translate('subject_attendance_trans.$statusId').toTitleCase(),
       child: InkWell(
         onTap: () => controller.changeAttendanceStatus(studentId, statusId),
@@ -652,6 +652,26 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
         ),
       ),
     );
+
+    if (showLabel) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          btn,
+          const SizedBox(height: 4),
+          Text(
+            AppHelper.translate('subject_attendance_trans.$statusId').toTitleCase(),
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+              color: isSelected ? config.color : _subtleText,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return btn;
   }
 
   Widget _tableHeader(String text, {TextAlign align = TextAlign.left}) {
@@ -719,18 +739,17 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
               children: controller.availableSlots.map((slot) {
                 final slotNumber = slot['slotNumber'] as int;
                 final timeRange = slot['timeRange'];
-                // --- ADDED THIS LINE to get availability status ---
                 final isAvailable = slot['isAvailable'] as bool? ?? true;
                 final isSelected = controller.selectedSlotNumbers.contains(slotNumber);
 
                 return InkWell(
-                  // --- MODIFIED THIS LINE to block tap if not available ---
                   onTap: isAvailable
                       ? () {
                           if (isSelected) {
                             controller.selectedSlotNumbers.remove(slotNumber);
                           } else {
                             controller.selectedSlotNumbers.add(slotNumber);
+                            controller.selectedSlotNumbers.sort(); // Keep selected slots sorted
                           }
                         }
                       : null,
@@ -739,18 +758,16 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                     margin: const EdgeInsets.symmetric(vertical: 4),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     decoration: BoxDecoration(
-                      // --- MODIFIED THESE LINES for grey-out effect ---
                       color: !isAvailable ? Colors.grey.withOpacity(0.1) : (isSelected ? _primaryColor.withOpacity(0.1) : Colors.transparent),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: !isAvailable ? _dividerColor.withOpacity(0.3) : (isSelected ? _primaryColor : _dividerColor)),
                     ),
                     child: Row(
                       children: [
-                        // --- MODIFIED THESE LINES to show 'Taken' and lock icons ---
                         Icon(!isAvailable ? Symbols.block : (isSelected ? Symbols.check_box : Symbols.check_box_outline_blank), color: !isAvailable ? _subtleText.withOpacity(0.5) : (isSelected ? _primaryColor : _subtleText)),
                         const SizedBox(width: 12),
                         Text(
-                          'Slot $slotNumber${!isAvailable ? ' (Taken)' : ''}',
+                          'Slot $slotNumber',
                           style: TextStyle(fontWeight: FontWeight.bold, color: !isAvailable ? _subtleText.withOpacity(0.5) : Theme.of(context).colorScheme.onSurface),
                         ),
                         const SizedBox(width: 8),

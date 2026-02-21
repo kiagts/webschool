@@ -17,6 +17,7 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:form_builder_validators/form_builder_validators.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../controllers/topics_controller.dart';
 
@@ -369,7 +370,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                                 onTap: () async {
                                   if (formKey.currentState?.saveAndValidate() ?? false) {
                                     if (nameController.text.trim().isEmpty) {
-                                      Get.snackbar('Error', AppHelper.translate('topic_name_required'));
+                                      AppSnackbar.error(context, AppHelper.translate('topic_name_required'));
                                       return;
                                     }
 

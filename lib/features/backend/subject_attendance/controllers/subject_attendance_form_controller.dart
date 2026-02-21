@@ -134,7 +134,6 @@ class SubjectAttendanceFormController extends GetxController {
       QuerySnapshot existingAttendance = await query.get();
       List<int> usedSlots = [];
       for (var doc in existingAttendance.docs) {
-        // --- ADDED THIS LINE to ignore the current record if we are editing ---
         if (attendance != null && doc.id == attendance!.id) continue;
 
         SubjectAttendanceModel att = SubjectAttendanceModel.fromFirestore(doc);
@@ -145,6 +144,9 @@ class SubjectAttendanceFormController extends GetxController {
 
       final validSlots = teacherSlots.where((slot) => slot.day == currentDay && slot.classroomId == classroom.id && slot.subjectId == subject.id && slot.slotNumber != null).toList();
 
+      // Ensure slots are sorted
+      validSlots.sort((a, b) => a.slotNumber!.compareTo(b.slotNumber!));
+
       print('valid Slots $validSlots');
 
       if (validSlots.isEmpty) {
@@ -152,18 +154,15 @@ class SubjectAttendanceFormController extends GetxController {
         return;
       }
 
-      availableSlots.value = validSlots
-          .map((slot) {
-            final slotIndex = slot.slotNumber! - 1;
-            final timeRange = dayConfig.timeRanges[slotIndex];
-            return {
-              'slotNumber': slot.slotNumber,
-              'timeRange': timeRange,
-              'isAvailable': !usedSlots.contains(slot.slotNumber),
-            };
-          })
-          //.where((slot) => slot['isAvailable'] == true)
-          .toList();
+      availableSlots.value = validSlots.map((slot) {
+        final slotIndex = slot.slotNumber! - 1;
+        final timeRange = dayConfig.timeRanges[slotIndex];
+        return {
+          'slotNumber': slot.slotNumber,
+          'timeRange': timeRange,
+          'isAvailable': !usedSlots.contains(slot.slotNumber),
+        };
+      }).toList();
 
       if (attendance != null && attendance!.slotNumbers != null) {
         hasInvalidSlots.value = attendance!.slotNumbers!.any((slotNumber) => !validSlots.any((slot) => slot.slotNumber == slotNumber));
@@ -221,8 +220,6 @@ class SubjectAttendanceFormController extends GetxController {
 
           if (weekStartDate != attendanceWeekStartDate) {
             canEditAttendance.value = false;
-            // Removed Snackbar to allow viewing
-            // AppSnackbar.error(context, AppHelper.translate('cannot_edit_attendance_from_different_week'));
             return;
           }
 
@@ -253,19 +250,6 @@ class SubjectAttendanceFormController extends GetxController {
             }
           }
           canEditAttendance.value = slotActive || availableSlots.isNotEmpty;
-          // Removed Snackbar to allow viewing without popup errors
-          /*
-          if (!canEditAttendance.value && !hasInvalidSlots.value) {
-            AppSnackbar.error(
-              context,
-              noSlotsScheduled.value
-                  ? AppHelper.translate('no_slots_scheduled')
-                  : slotsExhausted.value
-                  ? AppHelper.translate('slots_exhausted')
-                  : AppHelper.translate('no_active_time_slot_for_subject_and_classroom'),
-            );
-          }
-          */
           return;
         }
         await fetchAvailableSlots(attendanceDay, attendanceDate);
@@ -276,13 +260,6 @@ class SubjectAttendanceFormController extends GetxController {
       await fetchAvailableSlots(currentDay, now);
       if (availableSlots.isEmpty && !isAdmin.value) {
         canEditAttendance.value = false;
-        // Removed Snackbar to allow viewing without popup errors
-        /*
-        AppSnackbar.error(
-          context,
-          noSlotsScheduled.value ? AppHelper.translate('no_slots_scheduled') : AppHelper.translate('slots_exhausted'),
-        );
-        */
       } else {
         dateTime.value = Timestamp.fromDate(serverTime);
         canEditAttendance.value = true;
@@ -356,7 +333,6 @@ class SubjectAttendanceFormController extends GetxController {
   }
 
   void changeStatusAll(String status) {
-    // Check removed: Allow local state change for UI feedback
     for (var student in listStudent) {
       studentAttendanceStatus[student.id ?? ''] = {
         'status': status,
@@ -367,7 +343,6 @@ class SubjectAttendanceFormController extends GetxController {
   }
 
   void changeAttendanceStatus(String? studentId, String status) {
-    // Check removed: Allow local state change for UI feedback
     if (studentId == null) return;
     studentAttendanceStatus[studentId] = {
       'status': status,
@@ -377,7 +352,6 @@ class SubjectAttendanceFormController extends GetxController {
   }
 
   void changeAttendanceNotes(BuildContext parentContext, String? studentId, String note) {
-    // Check removed: Allow local state change for UI feedback
     if (studentId == null) return;
     if (studentAttendanceStatus[studentId]?['note'] == null || studentAttendanceStatus[studentId]?['status'] == null) {
       AppSnackbar.error(parentContext, AppHelper.translate('attendance_for_this_student_not_set'));
@@ -388,7 +362,6 @@ class SubjectAttendanceFormController extends GetxController {
   }
 
   Future<void> saveAttendance(BuildContext context) async {
-    // Keep check here: Prevent saving to backend if slots are invalid
     if (!canEditAttendance.value || saving.value) return;
 
     if (titleTX.text == '') {
@@ -461,7 +434,9 @@ class SubjectAttendanceFormController extends GetxController {
         titleTX.text = attendance!.title ?? '';
         attNoteTX.text = attendance!.note ?? '';
         dateTime.value = attendance!.dateTime;
+
         selectedSlotNumbers.assignAll(attendance!.slotNumbers ?? []);
+        selectedSlotNumbers.sort(); // Ensure sorted initially
 
         if (attendance!.attendanceData != null && attendance!.attendanceData is Map) {
           studentAttendanceStatus.value = Map<String, Map<String, String>>.from(

@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:skulhub/models/forum/forum_topic_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/services/user_service.dart';
 
 class TopicsController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
@@ -26,7 +27,6 @@ class TopicsController extends GetxController {
       topics.addAll(querySnapshot.docs.map((doc) => ForumTopicModel.fromFirestore(doc)).toList());
     } catch (e) {
       debugPrint('Error fetching topics: $e');
-      Get.snackbar('Error', 'Failed to load topics: $e');
     } finally {
       isLoading.value = false;
     }
@@ -34,12 +34,10 @@ class TopicsController extends GetxController {
 
   Future<void> fetchTeachers() async {
     try {
-      QuerySnapshot querySnapshot = await dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value).where('role', isEqualTo: 'teacher').get();
       teachers.clear();
-      teachers.addAll(querySnapshot.docs.map((doc) => UserModel.fromFirestore(doc)).toList());
+      teachers.addAll(await UserService.getUserByType('teacher'));
     } catch (e) {
       debugPrint('Error fetching teachers: $e');
-      Get.snackbar('Error', 'Failed to load teachers: $e');
     }
   }
 
@@ -51,7 +49,6 @@ class TopicsController extends GetxController {
   }) async {
     try {
       if (name.trim().isEmpty) {
-        Get.snackbar('Error', 'Topic name cannot be empty');
         return;
       }
       final newTopic = ForumTopicModel(
@@ -65,10 +62,8 @@ class TopicsController extends GetxController {
       );
       await dbRefs.forumTopicRef.add(newTopic.toFirestore());
       await fetchTopics(); // Refresh the list
-      Get.snackbar('Success', 'Topic added successfully');
     } catch (e) {
       debugPrint('Error adding topic: $e');
-      Get.snackbar('Error', 'Failed to add topic: $e');
     }
   }
 
@@ -81,7 +76,6 @@ class TopicsController extends GetxController {
   }) async {
     try {
       if (name.trim().isEmpty) {
-        Get.snackbar('Error', 'Topic name cannot be empty');
         return;
       }
       final topic = topics.firstWhere((t) => t.id == id);
@@ -96,10 +90,8 @@ class TopicsController extends GetxController {
       );
       await dbRefs.forumTopicRef.doc(id).update(updatedTopic.toFirestore());
       await fetchTopics(); // Refresh the list
-      Get.snackbar('Success', 'Topic updated successfully');
     } catch (e) {
       debugPrint('Error updating topic: $e');
-      Get.snackbar('Error', 'Failed to update topic: $e');
     }
   }
 
@@ -107,21 +99,17 @@ class TopicsController extends GetxController {
     try {
       await dbRefs.forumTopicRef.doc(id).delete();
       await fetchTopics(); // Refresh the list
-      Get.snackbar('Success', 'Topic deleted successfully');
     } catch (e) {
       debugPrint('Error deleting topic: $e');
-      Get.snackbar('Error', 'Failed to delete topic: $e');
     }
   }
 
   Future<void> updateModerators(String topicId, List<String> moderatorIds) async {
     try {
       await dbRefs.forumTopicRef.doc(topicId).update({'moderator_ids': moderatorIds});
-      await fetchTopics(); // Refresh the list
-      Get.snackbar('Success', 'Moderators updated successfully');
+      await fetchTopics();
     } catch (e) {
       debugPrint('Error updating moderators: $e');
-      Get.snackbar('Error', 'Failed to update moderators: $e');
     }
   }
 

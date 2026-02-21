@@ -179,6 +179,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
     final picked = await drp.showDateRangePickerModalDialog(
       context: context,
       builder: (context, onDateRangeChanged) => drp.DateRangePickerWidget(
+        doubleMonth: ResponsiveBuilder.isDesktop(context),
         initialDateRange: initial,
         onDateRangeChanged: (newRange) {
           if (newRange != null) onDateRangeChanged(newRange);
@@ -384,7 +385,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       useRootNavigator: true,
-      builder: (_) {
+      builder: (context) {
         return DraggableScrollableSheet(
           initialChildSize: 0.78,
           minChildSize: 0.45,
@@ -1064,6 +1065,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
             children: [
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.zero,
                 physics: const BouncingScrollPhysics(),
                 child: Row(
                   children: [
@@ -1389,7 +1391,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       useRootNavigator: true,
-      builder: (_) => Container(
+      builder: (context) => Container(
         height: MediaQuery.of(context).size.height * 0.75,
         decoration: const BoxDecoration(
           color: Color(0xFFF9FAFB),
@@ -1460,7 +1462,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       useRootNavigator: true,
-      builder: (_) => Container(
+      builder: (context) => Container(
         height: MediaQuery.of(context).size.height * 0.75,
         decoration: const BoxDecoration(
           color: Color(0xFFF9FAFB),

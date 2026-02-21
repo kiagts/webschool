@@ -95,7 +95,6 @@ class UserController extends GetxController {
       }
     } catch (e, st) {
       debugPrint("❌ initData error: $e\n$st");
-      await logOut();
     } finally {
       isLoading.value = false;
     }

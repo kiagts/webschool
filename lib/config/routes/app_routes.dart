@@ -31,6 +31,7 @@ import 'package:skulhub/features/backend/learning_center/views/learning_center_s
 import 'package:skulhub/features/backend/learning_management/learning_management_screen.dart';
 import 'package:skulhub/features/backend/payment/xendit/xendit_payment_status_screen.dart';
 import 'package:skulhub/features/backend/setting/views/setting_management_screen.dart';
+import 'package:skulhub/features/backend/student_marks/views/student_marks_management_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_detail_screen.dart';
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/features/backend/subject_attendance/views/subject_attendance_student_report_screen.dart';
@@ -259,6 +260,14 @@ class AppRoutes {
             path: AppUrl.onlineExamEvent,
             pageBuilder: (context, state) => buildPageWithTransition(
               const OnlineExamEventViewScreen(),
+              state,
+            ),
+          ),
+
+          GoRoute(
+            path: AppUrl.studentMarksManagement,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const StudentMarksManagementScreen(),
               state,
             ),
           ),

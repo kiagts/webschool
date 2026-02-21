@@ -324,6 +324,8 @@ class FirestoreReferences extends GetxController {
   CollectionReference get invoicePaymentsRef => _getSubcollectionRef('invoice_payments');
   CollectionReference get articlesRef => _getSubcollectionRef('article');
 
+  CollectionReference get studentMarksRef => _getSubcollectionRef('student_marks');
+
   // Online Exam
   CollectionReference get onlineExamEventRef => _getSubcollectionRef('online_exam_event');
   CollectionReference get onlineExamRef => _getSubcollectionRef('online_exam');

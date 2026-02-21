@@ -67,7 +67,7 @@ void main() async {
   Get.put(InstitutionSettingController(), permanent: true);
   Get.put(UserController(), permanent: true);
 
-  //EasyLocalization.logger.enableBuildModes = [];
+  EasyLocalization.logger.enableBuildModes = [];
 
   runApp(
     // EasyLocalization(

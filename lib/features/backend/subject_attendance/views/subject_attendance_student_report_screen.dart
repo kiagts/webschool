@@ -94,9 +94,9 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                 child: const Icon(Remix.information_line, color: Color(0xFF2563EB)),
               ),
               const SizedBox(height: 14),
-              const Text(
-                "Select a classroom first",
-                style: TextStyle(
+              Text(
+                AppHelper.translate('select_a_classroom_first').toSentenceCase(),
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                   color: Color(0xFF111827),
@@ -104,9 +104,9 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 6),
-              const Text(
-                "Subject list depends on the selected classroom. Please choose a class before filtering by subject.",
-                style: TextStyle(
+              Text(
+                AppHelper.translate('subject_list_depends_on_selected_classroom').toSentenceCase(),
+                style: const TextStyle(
                   fontSize: 12.5,
                   color: Color(0xFF6B7280),
                   height: 1.35,
@@ -126,9 +126,9 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text(
-                        "Close",
-                        style: TextStyle(
+                      child: Text(
+                        AppHelper.translate('close').toSentenceCase(),
+                        style: const TextStyle(
                           color: Color(0xFF374151),
                           fontWeight: FontWeight.w700,
                         ),
@@ -149,9 +149,9 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text(
-                        "Select Class",
-                        style: TextStyle(
+                      child: Text(
+                        AppHelper.translate('select_class').toSentenceCase(),
+                        style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w700,
                         ),
@@ -220,9 +220,9 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
               const SizedBox(height: 16),
 
               // Title
-              const Text(
-                "Attendance Details",
-                style: TextStyle(
+              Text(
+                AppHelper.translate('attendance_details').toSentenceCase(),
+                style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
                   color: Color(0xFF1F2937),
@@ -245,23 +245,23 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                 ),
                 child: Column(
                   children: [
-                    _buildModalRow(Remix.user_smile_line, "Student", studentName),
+                    _buildModalRow(Remix.user_smile_line, AppHelper.translate('student').toSentenceCase(), studentName),
                     const SizedBox(height: 12),
                     _buildModalRow(
                       Remix.book_open_line,
-                      "Subject",
+                      AppHelper.translate('subject').toSentenceCase(),
                       "${info.subjectName} (${info.subjectCode})",
                     ),
                     const SizedBox(height: 12),
-                    _buildModalRow(Remix.time_line, "Session Slot", info.slot),
+                    _buildModalRow(Remix.time_line, AppHelper.translate('session_slot').toSentenceCase(), info.slot),
                     const SizedBox(height: 12),
                     Row(
                       children: [
                         const Icon(Remix.flag_line, size: 16, color: Color(0xFF9CA3AF)),
                         const SizedBox(width: 12),
-                        const Text(
-                          "Status",
-                          style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+                        Text(
+                          AppHelper.translate('status').toSentenceCase(),
+                          style: const TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
                         ),
                         const Spacer(),
                         _StatusChip(status: info.status, rawStatus: info.rawStatus),
@@ -284,13 +284,13 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Remix.sticky_note_line, size: 14, color: Color(0xFFB45309)),
-                          SizedBox(width: 6),
+                          const Icon(Remix.sticky_note_line, size: 14, color: Color(0xFFB45309)),
+                          const SizedBox(width: 6),
                           Text(
-                            "Note",
-                            style: TextStyle(
+                            AppHelper.translate('note').toSentenceCase(),
+                            style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 12,
                               color: Color(0xFFB45309),
@@ -318,9 +318,9 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                     backgroundColor: const Color(0xFFF3F4F6),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: const Text(
-                    "Close",
-                    style: TextStyle(
+                  child: Text(
+                    AppHelper.translate('close').toSentenceCase(),
+                    style: const TextStyle(
                       color: Color(0xFF374151),
                       fontWeight: FontWeight.w600,
                     ),
@@ -378,7 +378,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
   // ===========================================================================
   void _openStudentAttendanceDetailSheet(dynamic student) {
     final studentId = student.id ?? '';
-    final studentName = student.name ?? 'Student';
+    final studentName = student.name ?? AppHelper.translate('student').toSentenceCase();
 
     showModalBottomSheet(
       context: context,
@@ -442,7 +442,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                "Tap a slot to see details",
+                                AppHelper.translate('tap_a_slot_to_see_details').toSentenceCase(),
                                 style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                               ),
                             ],
@@ -461,7 +461,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                   Expanded(
                     child: Obx(() {
                       if (controller.selectedClassroom.value == null) {
-                        return const Center(child: Text("Select a class first"));
+                        return Center(child: Text(AppHelper.translate('select_a_class_first').toSentenceCase()));
                       }
 
                       // ✅ SHOW ALL DATES (even empty)
@@ -476,7 +476,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                           child: Padding(
                             padding: const EdgeInsets.all(24),
                             child: Text(
-                              "No dates in selected range.",
+                              AppHelper.translate('no_dates_in_selected_range').toSentenceCase(),
                               style: TextStyle(color: Colors.grey.shade600),
                             ),
                           ),
@@ -538,7 +538,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                                         Icon(Remix.inbox_2_line, size: 16, color: Colors.grey.shade500),
                                         const SizedBox(width: 8),
                                         Text(
-                                          "No record",
+                                          AppHelper.translate('no_record').toSentenceCase(),
                                           style: TextStyle(
                                             color: Colors.grey.shade600,
                                             fontWeight: FontWeight.w600,
@@ -682,7 +682,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "Attendance Report",
+              AppHelper.translate('attendance_report').toSentenceCase(),
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w800,
                 color: const Color(0xFF1F2937),
@@ -690,7 +690,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
             ),
             const SizedBox(height: 4),
             Text(
-              "Detailed student monitoring across subjects.",
+              AppHelper.translate('detailed_student_monitoring_across_subjects').toSentenceCase(),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: const Color(0xFF6B7280),
               ),
@@ -701,7 +701,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
           children: [
             Obx(
               () => _SoftDropdownButton(
-                label: controller.selectedClassroom.value?.name ?? "Select Class",
+                label: controller.selectedClassroom.value?.name ?? AppHelper.translate('select_class').toSentenceCase(),
                 icon: Remix.building_fill,
                 color: Theme.of(context).primaryColor,
                 isActive: controller.selectedClassroom.value != null,
@@ -711,7 +711,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
             const SizedBox(width: 12),
             Obx(
               () => _SoftDropdownButton(
-                label: controller.selectedSubject.value?.name ?? "All Subjects",
+                label: controller.selectedSubject.value?.name ?? AppHelper.translate('all_subjects').toSentenceCase(),
                 icon: Remix.book_3_fill,
                 color: Theme.of(context).primaryColor,
                 isActive: controller.selectedSubject.value != null,
@@ -750,7 +750,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                   padding: const EdgeInsets.all(12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
-                tooltip: "Export Excel",
+                tooltip: AppHelper.translate('export_excel').toSentenceCase(),
               );
             }),
           ],
@@ -763,7 +763,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
     return Obx(() {
       if (controller.isLoading.value) return const Center(child: LoadingAnimationWidget());
       if (controller.selectedClassroom.value == null) {
-        return _buildEmptyState("Please select a class first", Remix.building_2_line);
+        return _buildEmptyState(AppHelper.translate('please_select_a_class_first').toSentenceCase(), Remix.building_2_line);
       }
 
       return Container(
@@ -809,7 +809,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
               // BODY
               Expanded(
                 child: controller.students.isEmpty
-                    ? _buildEmptyState("No students found", Remix.user_unfollow_line)
+                    ? _buildEmptyState(AppHelper.translate('no_students_found').toSentenceCase(), Remix.user_unfollow_line)
                     : controller.isFetchingData.value
                     ? const Center(child: LoadingAnimationWidget())
                     : SingleChildScrollView(
@@ -876,7 +876,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
           ),
         ],
       ),
-      child: _headerTextCell("STUDENT NAME", widthName, alignLeft: true),
+      child: _headerTextCell(AppHelper.translate('student_name').toUpperCase(), widthName, alignLeft: true),
     );
   }
 
@@ -1037,7 +1037,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                             (i) => InkWell(
                               hoverColor: Colors.transparent,
                               splashColor: Colors.transparent,
-                              onTap: () => _showDetailDialog(i, user.name ?? 'Student'),
+                              onTap: () => _showDetailDialog(i, user.name ?? AppHelper.translate('student').toSentenceCase()),
                               child: _AttendanceTextRow(info: i),
                             ),
                           )
@@ -1071,7 +1071,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                   children: [
                     Obx(
                       () => _SoftDropdownButton(
-                        label: controller.selectedClassroom.value?.name ?? "Class",
+                        label: controller.selectedClassroom.value?.name ?? AppHelper.translate('class').toSentenceCase(),
                         icon: Remix.building_line,
                         color: const Color(0xFF6366F1),
                         onTap: () => _openClassroomSelection(),
@@ -1080,7 +1080,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                     const SizedBox(width: 8),
                     Obx(
                       () => _SoftDropdownButton(
-                        label: controller.selectedSubject.value?.name ?? "Subject",
+                        label: controller.selectedSubject.value?.name ?? AppHelper.translate('subject').toSentenceCase(),
                         icon: Remix.book_3_line,
                         color: const Color(0xFFF59E0B),
                         isActive: controller.selectedSubject.value != null,
@@ -1119,7 +1119,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                           padding: const EdgeInsets.all(10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
-                        tooltip: "Export Excel",
+                        tooltip: AppHelper.translate('export_excel').toSentenceCase(),
                       );
                     }),
                   ],
@@ -1135,7 +1135,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
         Expanded(
           child: Obx(() {
             if (controller.isLoading.value) return const Center(child: LoadingAnimationWidget());
-            if (controller.students.isEmpty) return _buildEmptyState("No Data", Remix.inbox_line);
+            if (controller.students.isEmpty) return _buildEmptyState(AppHelper.translate('no_data').toSentenceCase(), Remix.inbox_line);
 
             return ListView.separated(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
@@ -1254,7 +1254,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              "${stats.subjectCode} • ${stats.totalSessions} Sessions",
+                              "${stats.subjectCode} • ${stats.totalSessions} ${AppHelper.translate('sessions').toSentenceCase()}",
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -1291,13 +1291,13 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
         physics: const BouncingScrollPhysics(),
         child: Row(
           children: [
-            _legendItem("Present", Colors.green),
+            _legendItem(AppHelper.translate('present').toSentenceCase(), Colors.green),
             _legendDivider(),
-            _legendItem("Absent", Colors.red),
+            _legendItem(AppHelper.translate('absent').toSentenceCase(), Colors.red),
             _legendDivider(),
-            _legendItem("Sick", Colors.orange),
+            _legendItem(AppHelper.translate('sick').toSentenceCase(), Colors.orange),
             _legendDivider(),
-            _legendItem("Permission", Colors.blue),
+            _legendItem(AppHelper.translate('permission').toSentenceCase(), Colors.blue),
           ],
         ),
       );
@@ -1415,9 +1415,9 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                     child: Icon(Remix.building_fill, color: Theme.of(context).primaryColor, size: 20),
                   ),
                   const SizedBox(width: 12),
-                  const Text(
-                    "Select Classroom",
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Color(0xFF1F2937)),
+                  Text(
+                    AppHelper.translate('select_classroom').toSentenceCase(),
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Color(0xFF1F2937)),
                   ),
                 ],
               ),
@@ -1431,7 +1431,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                   final classroom = controller.classrooms[idx];
                   final isSelected = controller.selectedClassroom.value?.id == classroom.id;
                   return _buildSelectionItem(
-                    title: classroom.name ?? 'Unknown',
+                    title: classroom.name ?? AppHelper.translate('unknown').toSentenceCase(),
                     imageUrl: classroom.image,
                     icon: Remix.community_line,
                     isSelected: isSelected,
@@ -1486,9 +1486,9 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                     child: const Icon(Remix.book_3_fill, color: Colors.orange, size: 20),
                   ),
                   const SizedBox(width: 12),
-                  const Text(
-                    "Filter Subject",
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Color(0xFF1F2937)),
+                  Text(
+                    AppHelper.translate('filter_subject').toSentenceCase(),
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Color(0xFF1F2937)),
                   ),
                 ],
               ),
@@ -1508,14 +1508,14 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: Colors.grey.withOpacity(0.2)),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Remix.close_circle_line, color: Colors.red, size: 18),
-                      SizedBox(width: 8),
+                      const Icon(Remix.close_circle_line, color: Colors.red, size: 18),
+                      const SizedBox(width: 8),
                       Text(
-                        "Clear Filter",
-                        style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                        AppHelper.translate('clear_filter').toSentenceCase(),
+                        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -1532,8 +1532,8 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
                   final subject = controller.subjects[idx];
                   final isSelected = controller.selectedSubject.value?.id == subject.id;
                   return _buildSelectionItem(
-                    title: subject.name ?? 'Unknown',
-                    subtitle: subject.code != null ? "Code: ${subject.code}" : null,
+                    title: subject.name ?? AppHelper.translate('unknown').toSentenceCase(),
+                    subtitle: subject.code != null ? "${AppHelper.translate('code').toSentenceCase()}: ${subject.code}" : null,
                     imageUrl: subject.image,
                     icon: Remix.book_mark_line,
                     isSelected: isSelected,
@@ -1637,7 +1637,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
 
   String _getDateRangeText({bool short = false}) {
     final range = controller.selectedDateRange.value;
-    if (range == null) return "Date Range";
+    if (range == null) return AppHelper.translate('date_range').toSentenceCase();
     final fmt = short ? DateFormat('d MMM') : DateFormat('MMM dd');
     return "${fmt.format(range.start)} - ${fmt.format(range.end)}";
   }

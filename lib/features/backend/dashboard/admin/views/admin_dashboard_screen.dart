@@ -6,6 +6,9 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:bubble_chart/bubble_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 // NOTE: Please verify the paths below are correct for your project structure
@@ -14,6 +17,7 @@ import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../../announcement_tile_component.dart';
 import 'package:intl/intl.dart';
@@ -32,6 +36,66 @@ class AdminDashboardScreen extends StatefulWidget {
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final controller = Get.put(AdminDashboardController());
+
+  // --- QUICK MENU STATE ---
+  List<QuickMenuItem> _activeMenuOrder = [];
+  bool _isLoadingMenus = true;
+
+  // Master list of all available menus
+  final List<QuickMenuItem> _masterMenuList = [
+    QuickMenuItem(id: 'classroom', translationKey: 'classroom', icon: EvaIcons.inboxOutline, color: const Color(0xFF6A82FB), route: AppUrl.classroom),
+    QuickMenuItem(id: 'community', translationKey: 'community', icon: EvaIcons.bookOpenOutline, color: const Color(0xFF11998e), route: AppUrl.community),
+    QuickMenuItem(id: 'forum', translationKey: 'forum', icon: EvaIcons.messageSquareOutline, color: const Color(0xFFFF9966), route: AppUrl.forum),
+    QuickMenuItem(id: 'online_exam', translationKey: 'online_exam', icon: EvaIcons.smartphoneOutline, color: const Color(0xFF8360c3), route: AppUrl.onlineExamEvent),
+    QuickMenuItem(id: 'billing_payment', translationKey: 'billing_payment', icon: EvaIcons.creditCardOutline, color: const Color(0xFFFC5C7D), route: AppUrl.billing),
+    QuickMenuItem(id: 'support', translationKey: 'support', icon: EvaIcons.questionMarkCircleOutline, color: const Color(0xFF2ebf91), route: AppUrl.support),
+    QuickMenuItem(id: 'manage_teacher_attendance', translationKey: 'manage_teacher_attendance', icon: EvaIcons.calendarOutline, color: const Color(0xFFF2994A), route: AppUrl.manageTeacherAttendance),
+    QuickMenuItem(id: 'subject_attendance_teacher_report', translationKey: 'subject_attendance_teacher_report', icon: EvaIcons.clipboardOutline, color: const Color(0xFF56CCF2), route: AppUrl.subjectAttendanceTeacherReport),
+    QuickMenuItem(id: 'subject_attendance_student_report', translationKey: 'subject_attendance_student_report', icon: EvaIcons.fileTextOutline, color: const Color(0xFF2D9CDB), route: AppUrl.subjectAttendanceStudentReport),
+    QuickMenuItem(id: 'student_marks', translationKey: 'student_marks', icon: EvaIcons.awardOutline, color: const Color(0xFF9B51E0), route: AppUrl.studentMarksManagement),
+    QuickMenuItem(id: 'learning_management', translationKey: 'learning_management', icon: EvaIcons.archiveOutline, color: const Color(0xFF5B8DEF), route: AppUrl.learningManagement),
+    QuickMenuItem(id: 'online_exam_management', translationKey: 'online_exam_management', icon: EvaIcons.monitorOutline, color: const Color(0xFFFFA000), route: AppUrl.onlineExamManagement),
+    QuickMenuItem(id: 'academy_management', translationKey: 'academy_management', icon: EvaIcons.briefcaseOutline, color: const Color(0xFF32C596), route: AppUrl.academyManagement),
+    QuickMenuItem(id: 'content_management', translationKey: 'content_management', icon: EvaIcons.layersOutline, color: const Color(0xFF8B5CF6), route: AppUrl.contentManagement),
+    QuickMenuItem(id: 'finance_management', translationKey: 'finance_management', icon: EvaIcons.creditCardOutline, color: const Color(0xFFFF6B6B), route: AppUrl.financeManagement),
+    QuickMenuItem(id: 'fronted_management', translationKey: 'fronted_management', icon: EvaIcons.browserOutline, color: const Color(0xFFE91E63), route: AppUrl.frontedSetting),
+    QuickMenuItem(id: 'school_setting', translationKey: 'school_setting', icon: EvaIcons.settingsOutline, color: const Color(0xFF607D8B), route: AppUrl.setting),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMenuOrder();
+  }
+
+  Future<void> _loadMenuOrder() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    List<String>? savedIds = prefs.getStringList('quick_menu_order');
+
+    if (savedIds != null && savedIds.isNotEmpty) {
+      _activeMenuOrder = savedIds.map((id) => _masterMenuList.firstWhere((item) => item.id == id, orElse: () => _masterMenuList.first)).toSet().toList();
+
+      for (var item in _masterMenuList) {
+        if (!_activeMenuOrder.any((active) => active.id == item.id)) {
+          _activeMenuOrder.add(item);
+        }
+      }
+    } else {
+      _activeMenuOrder = List.from(_masterMenuList);
+    }
+
+    if (mounted) {
+      setState(() {
+        _isLoadingMenus = false;
+      });
+    }
+  }
+
+  Future<void> _saveMenuOrder() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    List<String> idsToSave = _activeMenuOrder.map((item) => item.id).toList();
+    await prefs.setStringList('quick_menu_order', idsToSave);
+  }
 
   @override
   void dispose() {
@@ -62,21 +126,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: Padding(
               padding: const EdgeInsets.all(kSpacing),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildSummaryGrid(crossAxisCount: 2),
+                  const SizedBox(height: 30),
+                  _buildAdminMenuGrid(context),
                   const SizedBox(height: kSpacing),
                   AspectRatio(aspectRatio: 1, child: _buildAdmissionPieChart()),
                   const SizedBox(height: kSpacing),
-                  // Radar Chart with Date Filter
-                  AspectRatio(aspectRatio: 1, child: _buildAttendanceRadarChart()),
+                  AspectRatio(aspectRatio: 1, child: _buildAttendanceBarChart()),
                   const SizedBox(height: kSpacing),
                   AspectRatio(aspectRatio: 3 / 2, child: _buildMonthlyGrowthChart()),
                   const SizedBox(height: kSpacing),
-                  // Daily Present (Bubble Chart)
-                  AspectRatio(
-                    aspectRatio: 1,
-                    child: _buildDailyAttendanceChart(),
-                  ),
+                  AspectRatio(aspectRatio: 1, child: _buildDailyAttendanceChart()),
                   const SizedBox(height: kSpacing),
                   AnnouncementTilePage(),
                   const SizedBox(height: kSpacing),
@@ -102,6 +164,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildSummaryGrid(crossAxisCount: 4),
+                const SizedBox(height: 30),
+                _buildAdminMenuGrid(context),
                 const SizedBox(height: kSpacing * 2),
 
                 // Row 1: Pie + Overall Radar
@@ -112,7 +176,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     children: [
                       Expanded(flex: 3, child: _buildAdmissionPieChart()),
                       const SizedBox(width: kSpacing),
-                      Expanded(flex: 4, child: _buildAttendanceRadarChart()),
+                      Expanded(flex: 4, child: _buildAttendanceBarChart()),
                     ],
                   ),
                 ),
@@ -154,6 +218,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildSummaryGrid(crossAxisCount: 4),
+                const SizedBox(height: 40),
+                _buildAdminMenuGrid(context),
                 const SizedBox(height: kSpacing * 2),
 
                 // Row 1: Pie + Overall Radar
@@ -164,7 +230,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     children: [
                       Expanded(flex: 1, child: _buildAdmissionPieChart()),
                       const SizedBox(width: kSpacing),
-                      Expanded(flex: 2, child: _buildAttendanceRadarChart()),
+                      Expanded(flex: 2, child: _buildAttendanceBarChart()),
                     ],
                   ),
                 ),
@@ -201,62 +267,252 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // --- Components ---
+  // --- Quick Menu Components ---
+
+  Widget _buildAdminMenuGrid(BuildContext context) {
+    if (_isLoadingMenus) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 20),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        bool isDesktop = ResponsiveBuilder.isDesktop(context);
+        bool isTablet = ResponsiveBuilder.isTablet(context);
+        bool isMobile = ResponsiveBuilder.isMobile(context);
+
+        // 6 Columns for Desktop, 4 for Tablet, 3 for Mobile
+        int crossAxisCount = isDesktop ? 6 : (isTablet ? 4 : 3);
+        double gridSpacing = isMobile ? 8.0 : 12.0;
+
+        double totalSpacing = gridSpacing * (crossAxisCount - 1);
+        double itemWidth = (constraints.maxWidth - totalSpacing) / crossAxisCount;
+
+        // Ensure exactly 11 for Desktop, 7 for Tablet, and 8 for Mobile
+        int limit = isDesktop ? 11 : (isTablet ? 7 : 8);
+
+        // Take the top items to leave room for the final "More" button
+        List<QuickMenuItem> displayMenus = _activeMenuOrder.take(limit).toList();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              AppHelper.translate('quick_menu').toTitleCase(),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            SizedBox(height: isMobile ? 10 : 15),
+            Wrap(
+              spacing: gridSpacing,
+              runSpacing: gridSpacing,
+              children: [
+                ...displayMenus.map(
+                  (item) => _buildMenuCard(
+                    title: AppHelper.translate(item.translationKey).toTitleCase(),
+                    icon: item.icon,
+                    color: item.color,
+                    width: itemWidth,
+                    onTap: () => context.go(item.route),
+                  ),
+                ),
+                // The "More" Button
+                _buildMenuCard(
+                  title: AppHelper.translate("more").toTitleCase(),
+                  icon: EvaIcons.gridOutline,
+                  color: Theme.of(context).iconTheme.color?.withOpacity(0.5) ?? Colors.grey.shade500,
+                  width: itemWidth,
+                  onTap: () => _showMoreMenuBottomSheet(context),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildMenuCard({
+    required String title,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+    double? width,
+  }) {
+    bool isMobile = ResponsiveBuilder.isMobile(context);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: width,
+          padding: EdgeInsets.symmetric(vertical: isMobile ? 12 : 16, horizontal: 4),
+          decoration: BoxDecoration(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                color: color,
+                size: isMobile ? 26 : 32,
+              ),
+              SizedBox(height: isMobile ? 8 : 12),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  fontSize: isMobile ? 10 : 12,
+                  height: 1.2,
+                  color: Theme.of(context).textTheme.bodyLarge?.color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showMoreMenuBottomSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (context) {
+        return _MoreMenuSheet(
+          menus: _activeMenuOrder,
+          onReorder: (oldIndex, newIndex) {
+            setState(() {
+              if (newIndex > oldIndex) newIndex -= 1;
+              final item = _activeMenuOrder.removeAt(oldIndex);
+              _activeMenuOrder.insert(newIndex, item);
+              _saveMenuOrder(); // Saves to SharedPreferences on drop
+            });
+          },
+          onMenuTap: (route) {
+            Navigator.pop(context);
+            context.go(route);
+          },
+        );
+      },
+    );
+  }
+
+  // --- Charts and Grids ---
 
   Widget _buildSummaryGrid({required int crossAxisCount}) {
     return Obx(() {
       final stats = [
-        _StatData("Students", controller.totalStudents.value.toString(), EvaIcons.people, [const Color(0xFF6A82FB), const Color(0xFFFC5C7D)]),
-        _StatData("Teachers", controller.totalTeachers.value.toString(), EvaIcons.person, [const Color(0xFF11998e), const Color(0xFF38ef7d)]),
-        _StatData("Classrooms", controller.totalClassrooms.value.toString(), EvaIcons.grid, [const Color(0xFFFF9966), const Color(0xFFFF5E62)]),
-        _StatData("Subjects", controller.totalSubjects.value.toString(), EvaIcons.book, [const Color(0xFF8360c3), const Color(0xFF2ebf91)]),
+        _StatData(
+          "Students",
+          controller.totalStudents.value.toString(),
+          EvaIcons.people,
+          const Color(0xFFD6DFFF),
+          const Color(0xFF6A82FB),
+        ),
+        _StatData(
+          "Teachers",
+          controller.totalTeachers.value.toString(),
+          EvaIcons.person,
+          const Color(0xFFC7F0E6),
+          const Color(0xFF1CB59C),
+        ),
+        _StatData(
+          "Classrooms",
+          controller.totalClassrooms.value.toString(),
+          EvaIcons.grid,
+          const Color(0xFFFFD6E0),
+          const Color(0xFFF05A7E),
+        ),
+        _StatData(
+          "Subjects",
+          controller.totalSubjects.value.toString(),
+          EvaIcons.book,
+          const Color(0xFFFFE8B3),
+          const Color(0xFFF59E0B),
+        ),
       ];
 
       return LayoutBuilder(
         builder: (context, constraints) {
           double width = (constraints.maxWidth - (kSpacing * (crossAxisCount - 1))) / crossAxisCount;
-          double itemWidth = (width > 150) ? width : constraints.maxWidth;
+          double itemWidth = (width > 120) ? width : constraints.maxWidth;
+
           return Wrap(
             spacing: kSpacing,
             runSpacing: kSpacing,
-            children: stats
-                .map(
-                  (stat) => Container(
-                    width: itemWidth,
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: stat.colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(color: stat.colors.last.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4)),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Icon(stat.icon, color: Colors.white, size: 24),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(10)),
-                              child: const Text("Active", style: TextStyle(color: Colors.white, fontSize: 10)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 15),
-                        Text(
-                          stat.value,
-                          style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(stat.title, style: const TextStyle(color: Colors.white70, fontSize: 14)),
-                      ],
-                    ),
+            children: stats.map((stat) {
+              return Container(
+                width: itemWidth,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: stat.backgroundColor,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: stat.accentColor.withOpacity(0.4),
+                    width: 1.5,
                   ),
-                )
-                .toList(),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.6),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(stat.icon, color: stat.accentColor, size: 22),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(color: stat.accentColor.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
+                          child: Text(
+                            "Active",
+                            style: TextStyle(color: stat.accentColor, fontSize: 10, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      stat.value,
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: stat.accentColor,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      stat.title,
+                      style: TextStyle(
+                        color: stat.accentColor.withOpacity(0.8),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
           );
         },
       );
@@ -271,7 +527,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text("Admission Behaviour", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-          SizedBox(height: 15),
+          const SizedBox(height: 15),
           Expanded(
             child: Obx(() {
               final data = controller.admissionStatusDistribution;
@@ -324,21 +580,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // --- UPDATED: Radar Chart with Date Range Picker ---
-  Widget _buildAttendanceRadarChart() {
+  Widget _buildAttendanceBarChart() {
     return Container(
       padding: const EdgeInsets.all(kSpacing),
       decoration: _cardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header Row
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text("Overall Attendance", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-
-              // Date Picker Button
               Obx(() {
                 final range = controller.selectedAttendanceRange.value;
                 final String label = range == null ? "All Time" : "${DateFormat('d MMM').format(range.start)} - ${DateFormat('d MMM').format(range.end)}";
@@ -352,7 +604,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               }),
             ],
           ),
-
           const SizedBox(height: 15),
           Expanded(
             child: Obx(() {
@@ -362,72 +613,93 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 return const Center(child: Text("No Data for Selected Period"));
               }
 
-              // Data values
               final present = data['Present'] ?? 0.0;
               final absent = data['Absent'] ?? 0.0;
               final sick = data['Sick'] ?? 0.0;
               final permit = data['Permission'] ?? 0.0;
 
-              // Color Logic
-              final total = present + absent + sick + permit;
-              final presentPercentage = total > 0 ? (present / total) * 100 : 0.0;
-
-              Color radarColor = Colors.red;
-              if (presentPercentage >= 85) {
-                radarColor = Colors.green;
-              } else if (presentPercentage >= 70) {
-                radarColor = Colors.orange;
-              }
-
-              final gridColor = Colors.grey.withOpacity(0.2);
+              double maxY = [present, absent, sick, permit].reduce((a, b) => a > b ? a : b) * 1.2;
+              if (maxY == 0) maxY = 10;
 
               return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: RadarChart(
-                  RadarChartData(
-                    radarTouchData: RadarTouchData(enabled: true),
-                    dataSets: [
-                      RadarDataSet(
-                        fillColor: radarColor.withOpacity(0.2),
-
-                        borderColor: radarColor,
-                        entryRadius: 3,
-                        borderWidth: 2,
-                        dataEntries: [
-                          RadarEntry(value: present),
-                          RadarEntry(value: absent),
-                          RadarEntry(value: sick),
-                          RadarEntry(value: permit),
-                        ],
+                padding: const EdgeInsets.only(top: 10, right: 10),
+                child: BarChart(
+                  BarChartData(
+                    alignment: BarChartAlignment.spaceAround,
+                    maxY: maxY,
+                    barTouchData: BarTouchData(
+                      enabled: true,
+                      touchTooltipData: BarTouchTooltipData(
+                        getTooltipColor: (group) => Colors.black87,
+                        getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                          return BarTooltipItem(
+                            rod.toY.toInt().toString(),
+                            const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                          );
+                        },
+                      ),
+                    ),
+                    titlesData: FlTitlesData(
+                      show: true,
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 30,
+                          getTitlesWidget: (value, meta) {
+                            Widget text;
+                            switch (value.toInt()) {
+                              case 0:
+                                text = const Text('Present', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
+                                break;
+                              case 1:
+                                text = const Text('Absent', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
+                                break;
+                              case 2:
+                                text = const Text('Sick', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
+                                break;
+                              case 3:
+                                text = const Text('Permit', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
+                                break;
+                              default:
+                                text = const Text('');
+                                break;
+                            }
+                            return SideTitleWidget(meta: meta, child: text);
+                          },
+                        ),
+                      ),
+                      leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                      topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                      rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    ),
+                    gridData: FlGridData(
+                      show: true,
+                      drawVerticalLine: false,
+                      getDrawingHorizontalLine: (value) => FlLine(
+                        color: Colors.grey.withOpacity(0.15),
+                        strokeWidth: 1,
+                        dashArray: [5, 5],
+                      ),
+                    ),
+                    borderData: FlBorderData(show: false),
+                    barGroups: [
+                      BarChartGroupData(
+                        x: 0,
+                        barRods: [BarChartRodData(toY: present, color: Colors.green.withOpacity(0.6), width: 24, borderRadius: BorderRadius.circular(6))],
+                      ),
+                      BarChartGroupData(
+                        x: 1,
+                        barRods: [BarChartRodData(toY: absent, color: Colors.red.withOpacity(0.6), width: 24, borderRadius: BorderRadius.circular(6))],
+                      ),
+                      BarChartGroupData(
+                        x: 2,
+                        barRods: [BarChartRodData(toY: sick, color: Colors.orange.withOpacity(0.6), width: 24, borderRadius: BorderRadius.circular(6))],
+                      ),
+                      BarChartGroupData(
+                        x: 3,
+                        barRods: [BarChartRodData(toY: permit, color: Colors.blue.withOpacity(0.6), width: 24, borderRadius: BorderRadius.circular(6))],
                       ),
                     ],
-                    radarBackgroundColor: Colors.transparent,
-                    borderData: FlBorderData(show: false),
-                    radarBorderData: const BorderSide(color: Colors.transparent),
-
-                    titlePositionPercentageOffset: 0.2,
-                    titleTextStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey),
-                    tickCount: 5,
-                    ticksTextStyle: const TextStyle(color: Colors.transparent, fontSize: 0),
-                    gridBorderData: BorderSide(color: gridColor, width: 1),
-                    tickBorderData: BorderSide(color: gridColor, width: 1),
-                    getTitle: (index, angle) {
-                      switch (index) {
-                        case 0:
-                          return RadarChartTitle(
-                            text: 'Present\n(${present.toInt()})',
-                            angle: angle,
-                          );
-                        case 1:
-                          return RadarChartTitle(text: 'Absent\n(${absent.toInt()})', angle: angle);
-                        case 2:
-                          return RadarChartTitle(text: 'Sick\n(${sick.toInt()})', angle: angle);
-                        case 3:
-                          return RadarChartTitle(text: 'Permit\n(${permit.toInt()})', angle: angle);
-                        default:
-                          return const RadarChartTitle(text: '');
-                      }
-                    },
                   ),
                   swapAnimationDuration: const Duration(milliseconds: 400),
                 ),
@@ -439,7 +711,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // --- UPDATED: Date Picker Logic ---
   Future<void> _pickDateRange(BuildContext context) async {
     final initialStart = controller.selectedAttendanceRange.value?.start ?? DateTime.now().subtract(const Duration(days: 30));
     final initialEnd = controller.selectedAttendanceRange.value?.end ?? DateTime.now();
@@ -495,32 +766,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // --- Other Charts ---
-
   Widget _buildMonthlyGrowthChart() {
-    Color getColorForStatus(String status) {
-      switch (status) {
-        case 'Present':
-          return Colors.green;
-        case 'Absent':
-          return Colors.red;
-        case 'Sick':
-          return Colors.orange;
-        case 'Permission':
-          return Colors.blue;
-        default:
-          return Colors.grey;
-      }
-    }
-
     return Container(
       padding: const EdgeInsets.all(kSpacing),
       decoration: _cardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("Monthly Trends", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-          SizedBox(height: 15),
+          Text("Monthly Trend Attendance", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 15),
           Expanded(
             child: Obx(() {
               final data = controller.monthlyAttendanceTrend;
@@ -528,71 +782,159 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 return const Center(child: Text("No Data"));
               }
 
-              final allStatuses = ['Present', 'Absent', 'Sick', 'Permission'];
-              List<LineChartBarData> barData = [];
               double maxTotalY = 0;
+              List<BarChartGroupData> barGroups = [];
 
-              for (var status in allStatuses) {
-                List<FlSpot> spots = [];
-                double maxStatusY = 0;
+              for (int month = 1; month <= 12; month++) {
+                double present = (data[month]?['Present'] ?? 0).toDouble();
+                double absent = (data[month]?['Absent'] ?? 0).toDouble();
+                double sick = (data[month]?['Sick'] ?? 0).toDouble();
+                double permit = (data[month]?['Permission'] ?? 0).toDouble();
 
-                for (int i = 1; i <= 12; i++) {
-                  double count = data[i]?[status] ?? 0;
-                  spots.add(FlSpot(i.toDouble(), count));
-                  if (count > maxStatusY) maxStatusY = count;
+                double total = present + absent + sick + permit;
+                if (total > maxTotalY) maxTotalY = total;
+
+                List<BarChartRodStackItem> stackItems = [];
+                double currentY = 0;
+
+                if (present > 0) {
+                  stackItems.add(BarChartRodStackItem(currentY, currentY + present, Colors.green.withOpacity(0.6)));
+                  currentY += present;
+                }
+                if (absent > 0) {
+                  stackItems.add(BarChartRodStackItem(currentY, currentY + absent, Colors.red.withOpacity(0.6)));
+                  currentY += absent;
+                }
+                if (sick > 0) {
+                  stackItems.add(BarChartRodStackItem(currentY, currentY + sick, Colors.orange.withOpacity(0.6)));
+                  currentY += sick;
+                }
+                if (permit > 0) {
+                  stackItems.add(BarChartRodStackItem(currentY, currentY + permit, Colors.blue.withOpacity(0.6)));
+                  currentY += permit;
                 }
 
-                if (maxStatusY > 0) {
-                  barData.add(
-                    LineChartBarData(
-                      spots: spots,
-                      isCurved: true,
-                      color: getColorForStatus(status),
-                      barWidth: 2,
-                      isStrokeCapRound: true,
-                      dotData: FlDotData(show: false),
-                      belowBarData: BarAreaData(show: false),
-                    ),
-                  );
-                  if (maxStatusY > maxTotalY) maxTotalY = maxStatusY;
-                }
+                barGroups.add(
+                  BarChartGroupData(
+                    x: month,
+                    barRods: [
+                      BarChartRodData(
+                        toY: total,
+                        width: 16,
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                        rodStackItems: stackItems,
+                      ),
+                    ],
+                  ),
+                );
               }
 
-              final finalMaxY = maxTotalY * 1.1;
+              double finalMaxY = maxTotalY == 0 ? 10 : maxTotalY * 1.2;
 
-              return LineChart(
-                LineChartData(
-                  gridData: FlGridData(show: true, drawVerticalLine: false),
+              return BarChart(
+                BarChartData(
+                  alignment: BarChartAlignment.spaceAround,
+                  maxY: finalMaxY,
+                  barTouchData: BarTouchData(
+                    enabled: true,
+                    touchTooltipData: BarTouchTooltipData(
+                      getTooltipColor: (group) => Colors.black87,
+                      getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                        int month = group.x.toInt();
+
+                        int present = (data[month]?['Present'] ?? 0).toInt();
+                        int absent = (data[month]?['Absent'] ?? 0).toInt();
+                        int sick = (data[month]?['Sick'] ?? 0).toInt();
+                        int permit = (data[month]?['Permission'] ?? 0).toInt();
+
+                        List<TextSpan> breakdown = [];
+                        if (present > 0)
+                          breakdown.add(
+                            TextSpan(
+                              text: '\nPresent: $present',
+                              style: const TextStyle(color: Colors.greenAccent, fontSize: 11, fontWeight: FontWeight.normal),
+                            ),
+                          );
+                        if (absent > 0)
+                          breakdown.add(
+                            TextSpan(
+                              text: '\nAbsent: $absent',
+                              style: const TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.normal),
+                            ),
+                          );
+                        if (sick > 0)
+                          breakdown.add(
+                            TextSpan(
+                              text: '\nSick: $sick',
+                              style: const TextStyle(color: Colors.orangeAccent, fontSize: 11, fontWeight: FontWeight.normal),
+                            ),
+                          );
+                        if (permit > 0)
+                          breakdown.add(
+                            TextSpan(
+                              text: '\nPermit: $permit',
+                              style: const TextStyle(color: Colors.lightBlueAccent, fontSize: 11, fontWeight: FontWeight.normal),
+                            ),
+                          );
+
+                        return BarTooltipItem(
+                          'Total: ${rod.toY.toInt()}',
+                          const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                          children: breakdown,
+                        );
+                      },
+                    ),
+                  ),
                   titlesData: FlTitlesData(
                     show: true,
                     bottomTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
                         reservedSize: 30,
-                        interval: 1,
                         getTitlesWidget: (value, meta) {
                           const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
                           if (value >= 1 && value <= 12) {
                             return SideTitleWidget(
-                              child: Text(months[value.toInt() - 1], style: TextStyle(fontSize: 10)),
                               meta: meta,
+                              child: Text(months[value.toInt() - 1], style: const TextStyle(fontSize: 10, color: Colors.grey)),
                             );
                           }
                           return Container();
                         },
                       ),
                     ),
-                    leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 40)),
-                    topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    leftTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 40,
+                        getTitlesWidget: (value, meta) {
+                          if (value == 0 || value == finalMaxY) return const SizedBox.shrink();
+                          return SideTitleWidget(
+                            meta: meta,
+                            child: Text(
+                              value.toInt().toString(),
+                              style: const TextStyle(fontSize: 10, color: Colors.grey),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  ),
+                  gridData: FlGridData(
+                    show: true,
+                    drawVerticalLine: false,
+                    getDrawingHorizontalLine: (value) => FlLine(
+                      color: Colors.grey.withOpacity(0.15),
+                      strokeWidth: 1,
+                      dashArray: [5, 5],
+                    ),
                   ),
                   borderData: FlBorderData(show: false),
-                  minX: 1,
-                  maxX: 12,
-                  minY: 0,
-                  maxY: finalMaxY,
-                  lineBarsData: barData,
+                  barGroups: barGroups,
                 ),
+                swapAnimationDuration: const Duration(milliseconds: 400),
               );
             }),
           ),
@@ -601,7 +943,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // --- UNTOUCHED: Daily Present Chart (Bubble Chart with Single Date Picker) ---
   Widget _buildDailyAttendanceChart() {
     return Container(
       padding: const EdgeInsets.all(kSpacing),
@@ -617,7 +958,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text("Daily Present", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-
                 TextButton.icon(
                   icon: const Icon(EvaIcons.calendarOutline, size: 16),
                   label: Text(
@@ -628,7 +968,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
               ],
             ),
-
             Padding(
               padding: const EdgeInsets.only(bottom: 8.0),
               child: Text(
@@ -636,8 +975,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 style: const TextStyle(fontSize: 11, color: Colors.grey),
               ),
             ),
-
-            SizedBox(height: 15),
+            const SizedBox(height: 15),
             Expanded(
               child: _buildDailyChartContent(selectedDate),
             ),
@@ -660,7 +998,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildDailyChartContent(DateTime selectedDate) {
-    // This variable now holds [{className: 'A', presentPercentage: 80.0, totalStudents: 30}, ...]
     final data = controller.dailyAttendanceClassroomData;
 
     if (data.isEmpty) {
@@ -674,19 +1011,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final warningThreshold = 70;
       final presentPercentage = double.tryParse(classroomData['presentPercentage'].toString()) ?? 0.0;
 
-      Color bubbleColor = Colors.red;
-
+      Color baseColor = Colors.redAccent.withOpacity(0.8);
       if (presentPercentage >= goodThreshold) {
-        bubbleColor = Colors.green;
+        baseColor = Colors.green.withOpacity(0.7);
       } else if (presentPercentage >= warningThreshold) {
-        bubbleColor = Colors.amber;
+        baseColor = Colors.orange.withOpacity(0.8);
       }
 
       return BubbleNode.leaf(
         value: presentPercentage < 10 ? 10 : presentPercentage,
         options: BubbleOptions(
-          color: bubbleColor.withOpacity(0.05),
-          border: Border.all(color: bubbleColor, width: 1),
+          color: baseColor.withOpacity(0.15),
+          border: Border.all(color: baseColor, width: 1.5),
           child: FittedBox(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -695,7 +1031,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   className,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: bubbleColor,
+                    color: baseColor.withOpacity(0.9),
+                    fontWeight: FontWeight.bold,
                     fontSize: 12,
                   ),
                 ),
@@ -703,7 +1040,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   '${presentPercentage.toStringAsFixed(0)}%',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: bubbleColor,
+                    color: baseColor.withOpacity(0.9),
                     fontSize: 10,
                   ),
                 ),
@@ -749,27 +1086,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   BoxDecoration _cardDecoration(BuildContext context) {
     return BoxDecoration(
-      color: Theme.of(context).cardColor,
+      color: Theme.of(context).cardColor.withOpacity(0.5),
       borderRadius: BorderRadius.circular(16),
-      boxShadow: [
-        BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 5)),
-      ],
-      border: Border.all(color: Colors.grey.withOpacity(0.1)),
+      border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 1),
     );
   }
 
   Color _getColorForAdmissionStatus(String status) {
     switch (status.toLowerCase()) {
       case 'active':
-        return const Color(0xFF2ebf91);
+        return const Color(0xFF2ebf91).withOpacity(0.7);
       case 'graduated':
-        return const Color(0xFF8360c3);
+        return const Color(0xFF8360c3).withOpacity(0.7);
       case 'terminated':
-        return const Color(0xFFFF5E62);
+        return const Color(0xFFFF5E62).withOpacity(0.7);
       case 'inactive':
-        return Colors.grey;
+        return Colors.grey.withOpacity(0.6);
       default:
-        return Colors.blue;
+        return Colors.blue.withOpacity(0.7);
     }
   }
 }
@@ -778,6 +1112,196 @@ class _StatData {
   final String title;
   final String value;
   final IconData icon;
-  final List<Color> colors;
-  _StatData(this.title, this.value, this.icon, this.colors);
+  final Color backgroundColor;
+  final Color accentColor;
+
+  _StatData(this.title, this.value, this.icon, this.backgroundColor, this.accentColor);
+}
+
+// --- MENU DATA MODEL ---
+class QuickMenuItem {
+  final String id;
+  final String translationKey;
+  final IconData icon;
+  final Color color;
+  final String route;
+
+  QuickMenuItem({
+    required this.id,
+    required this.translationKey,
+    required this.icon,
+    required this.color,
+    required this.route,
+  });
+}
+
+// --- BOTTOM SHEET WIDGET ---
+class _MoreMenuSheet extends StatefulWidget {
+  final List<QuickMenuItem> menus;
+  final Function(int, int) onReorder;
+  final Function(String) onMenuTap;
+
+  const _MoreMenuSheet({required this.menus, required this.onReorder, required this.onMenuTap});
+
+  @override
+  State<_MoreMenuSheet> createState() => _MoreMenuSheetState();
+}
+
+class _MoreMenuSheetState extends State<_MoreMenuSheet> {
+  bool isEditing = false;
+  late List<QuickMenuItem> localMenus;
+
+  @override
+  void initState() {
+    super.initState();
+    localMenus = List.from(widget.menus);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    bool isTablet = ResponsiveBuilder.isTablet(context);
+
+    int limit = isDesktop ? 11 : (isTablet ? 7 : 8);
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.75,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text("All Menus", style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              TextButton.icon(
+                onPressed: () {
+                  setState(() => isEditing = !isEditing);
+                },
+                icon: Icon(isEditing ? EvaIcons.checkmark : EvaIcons.editOutline),
+                label: Text(isEditing ? "Done" : "Edit"),
+                style: TextButton.styleFrom(
+                  foregroundColor: isEditing ? Colors.green : Theme.of(context).primaryColor,
+                ),
+              ),
+            ],
+          ),
+          if (isEditing)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                "Drag items to rearrange. The top $limit items will appear in your Quick Menu.",
+                style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 12),
+              ),
+            ),
+          Divider(color: Theme.of(context).dividerColor, thickness: 0.5, height: 24),
+          Expanded(
+            // PASS THE LIMIT HERE
+            child: isEditing ? _buildReorderableList(limit) : _buildAllGrid(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAllGrid() {
+    bool isMobile = ResponsiveBuilder.isMobile(context);
+
+    return GridView.builder(
+      padding: const EdgeInsets.only(top: 10),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: isMobile ? 4 : 5,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 16,
+        childAspectRatio: isMobile ? 1 : 1,
+      ),
+      itemCount: localMenus.length,
+      itemBuilder: (context, index) {
+        final item = localMenus[index];
+        return InkWell(
+          hoverColor: Colors.transparent,
+          splashColor: Colors.transparent,
+          onTap: () => widget.onMenuTap(item.route),
+          borderRadius: BorderRadius.circular(12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: [
+              Icon(item.icon, color: item.color, size: isMobile ? 26 : 30),
+              const SizedBox(height: 8),
+              Text(
+                AppHelper.translate(item.translationKey).toTitleCase(),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: isMobile ? 10 : 11, height: 1.2),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // ACCEPT THE LIMIT AS A PARAMETER
+  Widget _buildReorderableList(int limit) {
+    return ReorderableListView.builder(
+      // 1. Disable the default drag handles provided by Flutter
+      buildDefaultDragHandles: false,
+      itemCount: localMenus.length,
+      onReorder: (oldIndex, newIndex) {
+        setState(() {
+          if (newIndex > oldIndex) newIndex -= 1;
+          final item = localMenus.removeAt(oldIndex);
+          localMenus.insert(newIndex, item);
+        });
+        widget.onReorder(oldIndex, newIndex);
+      },
+      itemBuilder: (context, index) {
+        final item = localMenus[index];
+
+        // USE THE PASSED LIMIT DIRECTLY
+        final isInQuickMenu = index < limit;
+
+        return Container(
+          key: ValueKey(item.id),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.5), width: 0.5)),
+          ),
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            leading: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: item.color.withOpacity(0.1), shape: BoxShape.circle),
+              child: Icon(item.icon, color: item.color, size: 20),
+            ),
+            title: Text(AppHelper.translate(item.translationKey).toTitleCase(), style: const TextStyle(fontSize: 13)),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isInQuickMenu)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                    child: const Text(
+                      "Visible",
+                      style: TextStyle(color: Colors.green, fontSize: 10, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                const SizedBox(width: 15),
+
+                // 2. Wrap your specific custom drag icon with ReorderableDragStartListener
+                ReorderableDragStartListener(
+                  index: index, // Must pass the index so Flutter knows which item to drag
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.grab, // Shows a hand cursor on web/desktop
+                    child: Icon(EvaIcons.menu, color: Theme.of(context).iconTheme.color?.withOpacity(0.4) ?? Colors.grey),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/user_controller.dart'; // <-- ADDED IMPORT
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
@@ -293,6 +294,43 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
 
   @override
   Widget build(BuildContext context) {
+    // --- AUTHORIZATION CHECK ---
+    final role = Get.find<UserController>().userData.value?.role;
+    final isAdmin = role == 'admin';
+
+    if (!isAdmin) {
+      return Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.lock_outline,
+                size: 64,
+                color: Theme.of(context).colorScheme.error.withOpacity(0.5),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                "Access Denied",
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                "You do not have permission to view teacher attendance.\nOnly Administrators can access this area.",
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+              ),
+              // Intentionally omitting the "Go Back" button based on your request
+            ],
+          ),
+        ),
+      );
+    }
+    // --- END AUTHORIZATION CHECK ---
+
     return ResponsiveBuilder(
       mobileBuilder: (context, constraints) => _buildScaffold(isMobile: true),
       desktopBuilder: (context, constraints) => _buildScaffold(isMobile: false),

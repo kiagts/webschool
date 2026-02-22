@@ -54,7 +54,7 @@ class StudentMarksFormController extends GetxController {
   final maxScoreRx = '100'.obs;
   final weightRx = '100'.obs;
 
-  final selectedMarkType = Rx<MarkType>(MarkType.assignment);
+  final selectedMarkType = Rxn<MarkType>();
 
   // Structure: { studentId: { 'score': 85.0, 'note': 'Good job' } }
   final studentMarksStatus = RxMap<String, Map<String, dynamic>>();
@@ -95,7 +95,7 @@ class StudentMarksFormController extends GetxController {
         weightTX.text = initialMark!.weight.toInt().toString();
         weightRx.value = weightTX.text;
 
-        selectedMarkType.value = initialMark!.markType ?? MarkType.assignment;
+        selectedMarkType.value = initialMark!.markType;
         dateTime.value = initialMark!.dateTime;
 
         if (initialMark!.marksData != null) {
@@ -214,11 +214,16 @@ class StudentMarksFormController extends GetxController {
       return;
     }
 
+    if (selectedMarkType.value == null) {
+      AppSnackbar.error(context, AppHelper.translate('mark_type_required'));
+      return;
+    }
+
     double maxScore = double.tryParse(maxScoreTX.text) ?? 100.0;
     double weight = double.tryParse(weightTX.text) ?? 100.0;
 
     if (maxScore <= 0 || weight <= 0) {
-      AppSnackbar.error(context, "Max Score and Weight must be greater than 0");
+      AppSnackbar.error(context, AppHelper.translate('max_score_and_weight_must_be_greater_than_zero'));
       return;
     }
 
@@ -226,7 +231,7 @@ class StudentMarksFormController extends GetxController {
     for (var entry in studentMarksStatus.entries) {
       var score = entry.value['score'];
       if (score != null && score > maxScore) {
-        AppSnackbar.error(context, "Score cannot exceed Max Score ($maxScore) for some students.");
+        AppSnackbar.error(context, "${AppHelper.translate('score_cannot_exceed_max_score')} ($maxScore) ${AppHelper.translate('for_some_students')}");
         return;
       }
     }

@@ -1,9 +1,12 @@
+// student_dashboard_screen.dart
+
 import 'package:easy_sticky_header/easy_sticky_header.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:shared_preferences/shared_preferences.dart'; // IMPORTED FOR QUICK MENU
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
@@ -12,11 +15,13 @@ import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../../announcement_tile_component.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart'; // IMPORTED FOR CHARTS
 
-// NEW: Date Range Picker Import
+// Date Range Picker Import
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
 
 import '../controllers/student_dashboard_controller.dart';
@@ -31,6 +36,55 @@ class StudentDashboardScreen extends StatefulWidget {
 
 class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   final controller = Get.put(StudentDashboardController());
+
+  // --- QUICK MENU STATE ---
+  List<QuickMenuItem> _activeMenuOrder = [];
+  bool _isLoadingMenus = true;
+
+  // Master list of all available menus (Filtered for Students based on sidebar.dart)
+  final List<QuickMenuItem> _masterMenuList = [
+    QuickMenuItem(id: 'classroom', translationKey: 'classroom', icon: EvaIcons.inboxOutline, color: const Color(0xFF6A82FB), route: AppUrl.classroom),
+    QuickMenuItem(id: 'community', translationKey: 'community', icon: EvaIcons.bookOpenOutline, color: const Color(0xFF11998e), route: AppUrl.community),
+    QuickMenuItem(id: 'forum', translationKey: 'forum', icon: EvaIcons.messageSquareOutline, color: const Color(0xFFFF9966), route: AppUrl.forum),
+    QuickMenuItem(id: 'online_exam', translationKey: 'online_exam', icon: EvaIcons.smartphoneOutline, color: const Color(0xFF8360c3), route: AppUrl.onlineExamEvent),
+    QuickMenuItem(id: 'billing_payment', translationKey: 'billing_payment', icon: EvaIcons.creditCardOutline, color: const Color(0xFFFC5C7D), route: AppUrl.billing),
+    QuickMenuItem(id: 'support', translationKey: 'support', icon: EvaIcons.questionMarkCircleOutline, color: const Color(0xFF2ebf91), route: AppUrl.support),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMenuOrder();
+  }
+
+  Future<void> _loadMenuOrder() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    List<String>? savedIds = prefs.getStringList('student_quick_menu_order');
+
+    if (savedIds != null && savedIds.isNotEmpty) {
+      _activeMenuOrder = savedIds.map((id) => _masterMenuList.firstWhere((item) => item.id == id, orElse: () => _masterMenuList.first)).toSet().toList();
+
+      for (var item in _masterMenuList) {
+        if (!_activeMenuOrder.any((active) => active.id == item.id)) {
+          _activeMenuOrder.add(item);
+        }
+      }
+    } else {
+      _activeMenuOrder = List.from(_masterMenuList);
+    }
+
+    if (mounted) {
+      setState(() {
+        _isLoadingMenus = false;
+      });
+    }
+  }
+
+  Future<void> _saveMenuOrder() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    List<String> idsToSave = _activeMenuOrder.map((item) => item.id).toList();
+    await prefs.setStringList('student_quick_menu_order', idsToSave);
+  }
 
   @override
   void dispose() {
@@ -64,6 +118,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildSummaryGrid(crossAxisCount: 2),
+                  const SizedBox(height: 30),
+                  _buildQuickMenuGrid(context),
                   const SizedBox(height: kSpacing),
                   SizedBox(height: 230, child: _buildActiveActivitiesSection()),
                   const SizedBox(height: kSpacing),
@@ -97,6 +153,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildSummaryGrid(crossAxisCount: 4),
+                const SizedBox(height: 30),
+                _buildQuickMenuGrid(context),
                 const SizedBox(height: kSpacing * 2),
                 SizedBox(height: 250, child: _buildActiveActivitiesSection()),
                 const SizedBox(height: kSpacing * 2),
@@ -148,6 +206,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildSummaryGrid(crossAxisCount: 4),
+                const SizedBox(height: 40),
+                _buildQuickMenuGrid(context),
                 const SizedBox(height: kSpacing * 2),
                 SizedBox(height: 250, child: _buildActiveActivitiesSection()),
                 const SizedBox(height: kSpacing),
@@ -188,6 +248,152 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
   }
 
+  // --- Quick Menu Components ---
+
+  Widget _buildQuickMenuGrid(BuildContext context) {
+    if (_isLoadingMenus) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 20),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        bool isDesktop = ResponsiveBuilder.isDesktop(context);
+        bool isTablet = ResponsiveBuilder.isTablet(context);
+        bool isMobile = ResponsiveBuilder.isMobile(context);
+
+        // Universal limit of 5 for Student Dashboard
+        int limit = 5;
+
+        // 6 Columns for Desktop, 3 for Tablet, 3 for Mobile
+        int crossAxisCount = isDesktop ? 6 : 3;
+
+        // Tighter spacing for compact look
+        double gridSpacing = isMobile ? 8.0 : 12.0;
+
+        double totalSpacing = gridSpacing * (crossAxisCount - 1);
+        double itemWidth = (constraints.maxWidth - totalSpacing) / crossAxisCount;
+
+        // Take the top items to leave room for the "More" button
+        List<QuickMenuItem> displayMenus = _activeMenuOrder.take(limit).toList();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              AppHelper.translate('quick_menu').toTitleCase(),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            SizedBox(height: isMobile ? 10 : 15),
+            Wrap(
+              spacing: gridSpacing,
+              runSpacing: gridSpacing,
+              children: [
+                ...displayMenus.map(
+                  (item) => _buildMenuCard(
+                    title: AppHelper.translate(item.translationKey).toTitleCase(),
+                    icon: item.icon,
+                    color: item.color,
+                    width: itemWidth,
+                    onTap: () => context.go(item.route),
+                  ),
+                ),
+                // The "More" Button
+                _buildMenuCard(
+                  title: AppHelper.translate("more").toTitleCase(),
+                  icon: EvaIcons.gridOutline,
+                  color: Theme.of(context).iconTheme.color?.withOpacity(0.5) ?? Colors.grey.shade500,
+                  width: itemWidth,
+                  onTap: () => _showMoreMenuBottomSheet(context),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildMenuCard({
+    required String title,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+    double? width,
+  }) {
+    bool isMobile = ResponsiveBuilder.isMobile(context);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: width,
+          padding: EdgeInsets.symmetric(vertical: isMobile ? 12 : 16, horizontal: 4),
+          decoration: BoxDecoration(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                color: color,
+                size: isMobile ? 26 : 32,
+              ),
+              SizedBox(height: isMobile ? 8 : 12),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  fontSize: isMobile ? 10 : 12,
+                  height: 1.2,
+                  color: Theme.of(context).textTheme.bodyLarge?.color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showMoreMenuBottomSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (context) {
+        return _MoreMenuSheet(
+          menus: _activeMenuOrder,
+          onReorder: (oldIndex, newIndex) {
+            setState(() {
+              if (newIndex > oldIndex) newIndex -= 1;
+              final item = _activeMenuOrder.removeAt(oldIndex);
+              _activeMenuOrder.insert(newIndex, item);
+              _saveMenuOrder();
+            });
+          },
+          onMenuTap: (route) {
+            Navigator.pop(context);
+            context.go(route);
+          },
+        );
+      },
+    );
+  }
+
   // --- Components ---
 
   Widget _buildSummaryGrid({required int crossAxisCount}) {
@@ -197,49 +403,106 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
 
       // Student Specific Stats
       final stats = [
-        _StatData("Classes ($dayName)", controller.totalClassesSelectedDay.value.toString(), EvaIcons.bellOutline, [const Color(0xFF6A82FB), const Color(0xFFFC5C7D)]),
-        _StatData("Left Today", controller.pendingClassesSelectedDay.value.toString(), EvaIcons.clockOutline, [const Color(0xFF11998e), const Color(0xFF38ef7d)]),
-        _StatData("Pending Tasks", controller.pendingTasks.value.toString(), EvaIcons.edit2Outline, [const Color(0xFFFF9966), const Color(0xFFFF5E62)]),
-        _StatData("Pending Quizzes", controller.pendingQuizzes.value.toString(), EvaIcons.questionMarkCircleOutline, [const Color(0xFF8360c3), const Color(0xFF2ebf91)]),
+        _StatData(
+          "Classes ($dayName)",
+          controller.totalClassesSelectedDay.value.toString(),
+          EvaIcons.bellOutline,
+          const Color(0xFFD6DFFF), // Soft blue background
+          const Color(0xFF6A82FB), // Primary App Color
+        ),
+        _StatData(
+          "Left Today",
+          controller.pendingClassesSelectedDay.value.toString(),
+          EvaIcons.clockOutline,
+          const Color(0xFFC7F0E6), // Soft teal background
+          const Color(0xFF1CB59C), // Deep Teal accent
+        ),
+        _StatData(
+          "Pending Tasks",
+          controller.pendingTasks.value.toString(),
+          EvaIcons.edit2Outline,
+          const Color(0xFFFFD6E0), // Soft coral/pink background
+          const Color(0xFFF05A7E), // Deep Coral/Pink accent
+        ),
+        _StatData(
+          "Pending Quizzes",
+          controller.pendingQuizzes.value.toString(),
+          EvaIcons.questionMarkCircleOutline,
+          const Color(0xFFFFE8B3), // Soft golden-yellow background
+          const Color(0xFFF59E0B), // Deep Amber/Gold accent
+        ),
       ];
 
       return LayoutBuilder(
         builder: (context, constraints) {
           double width = (constraints.maxWidth - (kSpacing * (crossAxisCount - 1))) / crossAxisCount;
-          double itemWidth = (width > 150) ? width : constraints.maxWidth;
+          double itemWidth = (width > 120) ? width : constraints.maxWidth;
 
           return Wrap(
             spacing: kSpacing,
             runSpacing: kSpacing,
-            children: stats.map((stat) => _buildStatCard(stat, itemWidth)).toList(),
+            children: stats.map((stat) => _buildStatCard(stat, itemWidth, context)).toList(),
           );
         },
       );
     });
   }
 
-  Widget _buildStatCard(_StatData stat, double width) {
+  Widget _buildStatCard(_StatData stat, double width, BuildContext context) {
     return Container(
       width: width,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(colors: stat.colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+        color: stat.backgroundColor,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(color: stat.colors.last.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4)),
-        ],
+        border: Border.all(
+          color: stat.accentColor.withOpacity(0.4),
+          width: 1.5,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(stat.icon, color: Colors.white, size: 24),
-          const SizedBox(height: 15),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.6),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(stat.icon, color: stat.accentColor, size: 22),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: stat.accentColor.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
+                child: Text(
+                  "Active",
+                  style: TextStyle(color: stat.accentColor, fontSize: 10, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
           Text(
             stat.value,
-            style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: stat.accentColor,
+            ),
           ),
-          const SizedBox(height: 5),
-          Text(stat.title, style: const TextStyle(color: Colors.white70, fontSize: 14)),
+          const SizedBox(height: 4),
+          Text(
+            stat.title,
+            style: TextStyle(
+              color: stat.accentColor.withOpacity(0.8),
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ],
       ),
     );
@@ -343,11 +606,11 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        _buildMetricRow("Attendance", attendance, EvaIcons.personOutline, Colors.blue),
+                        _buildMetricRow("Attendance", attendance, EvaIcons.personOutline, Colors.blue.withOpacity(0.7)),
                         const SizedBox(height: 12),
-                        _buildMetricRow("Quizzes", quiz, EvaIcons.questionMarkCircleOutline, Colors.orange),
+                        _buildMetricRow("Quizzes", quiz, EvaIcons.questionMarkCircleOutline, Colors.orange.withOpacity(0.7)),
                         const SizedBox(height: 12),
-                        _buildMetricRow("Tasks", task, EvaIcons.edit2Outline, Colors.purple),
+                        _buildMetricRow("Tasks", task, EvaIcons.edit2Outline, Colors.purple.withOpacity(0.7)),
                       ],
                     ),
                   ),
@@ -389,10 +652,10 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   }
 
   Color _getScoreColor(double score) {
-    if (score >= 85) return const Color(0xFF2ebf91);
-    if (score >= 70) return Colors.blue;
-    if (score >= 50) return Colors.orange;
-    return const Color(0xFFFF5E62);
+    if (score >= 85) return const Color(0xFF2ebf91).withOpacity(0.8);
+    if (score >= 70) return Colors.blue.withOpacity(0.8);
+    if (score >= 50) return Colors.orange.withOpacity(0.8);
+    return const Color(0xFFFF5E62).withOpacity(0.8);
   }
 
   String _getScoreLabel(double score) {
@@ -475,16 +738,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         width: cardWidth,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
+          color: Theme.of(context).cardColor.withOpacity(0.5), // Transparent styling
           borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: typeColor.withOpacity(0.1),
-              blurRadius: 15,
-              offset: const Offset(0, 8),
-            ),
-          ],
-          border: Border.all(color: Colors.grey.withOpacity(0.1)),
+          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 1),
         ),
         child: Stack(
           children: [
@@ -558,12 +814,12 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
 
                   if (!isLoadingStatus) {
                     if (status == StudentSubmissionStatus.submitted) {
-                      statusBadgeColor = const Color(0xFFE8F5E9);
+                      statusBadgeColor = const Color(0xFFE8F5E9).withOpacity(0.6);
                       statusTextColor = const Color(0xFF2E7D32);
                       statusLabel = "Submitted";
                       statusIcon = EvaIcons.checkmarkCircle2;
                     } else if (status == StudentSubmissionStatus.pending) {
-                      statusBadgeColor = const Color(0xFFFFF3E0);
+                      statusBadgeColor = const Color(0xFFFFF3E0).withOpacity(0.6);
                       statusTextColor = const Color(0xFFEF6C00);
                       statusLabel = "Pending";
                       statusIcon = EvaIcons.alertTriangleOutline;
@@ -610,7 +866,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
   }
 
-  // --- MODIFIED: Attendance Section ---
+  // --- Attendance Section ---
   Widget _buildAttendanceSection() {
     return Container(
       decoration: _cardDecoration(context),
@@ -624,7 +880,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               Text("Monthly Attendance", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
               Row(
                 children: [
-                  // NEW: Filter Button
                   IconButton(
                     icon: Icon(EvaIcons.options2Outline, color: Theme.of(context).primaryColor),
                     tooltip: "Filter Date Range",
@@ -647,16 +902,16 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           const SizedBox(height: kSpacing),
           Expanded(child: _AttendanceLineChart(controller: controller)),
           const SizedBox(height: 10),
-          const Row(
+          Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _ChartLegend(color: Color(0xFF2ebf91), text: "Present"),
-              SizedBox(width: 10),
-              _ChartLegend(color: Color(0xFFFF5E62), text: "Absent"),
-              SizedBox(width: 10),
-              _ChartLegend(color: Colors.orange, text: "Sick"),
-              SizedBox(width: 10),
-              _ChartLegend(color: Colors.blue, text: "Permit"),
+              _ChartLegend(color: const Color(0xFF2ebf91).withOpacity(0.6), text: "Present"),
+              const SizedBox(width: 10),
+              _ChartLegend(color: const Color(0xFFFF5E62).withOpacity(0.6), text: "Absent"),
+              const SizedBox(width: 10),
+              _ChartLegend(color: Colors.orange.withOpacity(0.6), text: "Sick"),
+              const SizedBox(width: 10),
+              _ChartLegend(color: Colors.blue.withOpacity(0.6), text: "Permit"),
             ],
           ),
         ],
@@ -664,7 +919,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
   }
 
-  // --- NEW: Filter Logic using flutter_date_range_picker ---
   void _showAttendanceDateFilter(BuildContext context) async {
     final initialStart = controller.selectedAttendanceRange.value.start;
     final initialEnd = controller.selectedAttendanceRange.value.end;
@@ -807,56 +1061,53 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
 
     if (slot.status == ScheduleStatus.inProgress) {
       accentColor = const Color(0xFF00B4DB);
-      badgeBgColor = const Color(0xFFE1F5FE);
+      badgeBgColor = const Color(0xFFE1F5FE).withOpacity(0.7);
       badgeTextColor = const Color(0xFF0288D1);
       statusText = "IN CLASS";
       statusIcon = EvaIcons.radioButtonOn;
     } else if (slot.status == ScheduleStatus.passed) {
       accentColor = Colors.grey;
-      badgeBgColor = const Color(0xFFF5F5F5);
+      badgeBgColor = const Color(0xFFF5F5F5).withOpacity(0.7);
       badgeTextColor = Colors.grey.shade600;
       statusText = "Completed";
       statusIcon = EvaIcons.checkmarkCircle2;
     } else {
       accentColor = const Color(0xFF9E9E9E);
-      badgeBgColor = const Color(0xFFFAFAFA);
+      badgeBgColor = const Color(0xFFFAFAFA).withOpacity(0.7);
       badgeTextColor = const Color(0xFF616161);
       statusText = "Upcoming";
       statusIcon = EvaIcons.clockOutline;
     }
 
-    // --- UPDATED: Show Actual Attendance Status if Available ---
     if (slot.isAttendanceTaken && slot.status == ScheduleStatus.passed) {
-      // Use the specific status if available, otherwise fallback
       final status = slot.attendanceStatus?.toLowerCase() ?? 'unknown';
 
       if (status == 'present') {
-        badgeBgColor = const Color(0xFFE8F5E9);
+        badgeBgColor = const Color(0xFFE8F5E9).withOpacity(0.7);
         badgeTextColor = const Color(0xFF2E7D32);
         statusText = "Present";
         statusIcon = EvaIcons.checkmarkCircle2;
         accentColor = const Color(0xFF00C853);
       } else if (status == 'absent') {
-        badgeBgColor = const Color(0xFFFFEBEE);
+        badgeBgColor = const Color(0xFFFFEBEE).withOpacity(0.7);
         badgeTextColor = const Color(0xFFC62828);
         statusText = "Absent";
         statusIcon = EvaIcons.closeCircleOutline;
         accentColor = const Color(0xFFD32F2F);
       } else if (status == 'sick') {
-        badgeBgColor = const Color(0xFFFFF3E0);
+        badgeBgColor = const Color(0xFFFFF3E0).withOpacity(0.7);
         badgeTextColor = Colors.orange.shade800;
         statusText = "Sick";
         statusIcon = Icons.sick_outlined;
         accentColor = Colors.orange;
       } else if (status == 'permit' || status == 'permission') {
-        badgeBgColor = const Color(0xFFE3F2FD);
+        badgeBgColor = const Color(0xFFE3F2FD).withOpacity(0.7);
         badgeTextColor = const Color(0xFF1565C0);
         statusText = "Permission";
         statusIcon = Icons.assignment_ind_outlined;
         accentColor = Colors.blue;
       } else {
-        // Fallback for generic "taken"
-        badgeBgColor = const Color(0xFFE8F5E9);
+        badgeBgColor = const Color(0xFFE8F5E9).withOpacity(0.7);
         badgeTextColor = const Color(0xFF2E7D32);
         statusText = "Attendance Taken";
         accentColor = const Color(0xFF00C853);
@@ -923,12 +1174,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 child: Container(
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
+                    color: Theme.of(context).cardColor.withOpacity(0.5), // Transparent styling
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.grey.withOpacity(0.15)),
-                    boxShadow: [
-                      BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4)),
-                    ],
+                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 1),
                   ),
                   child: IntrinsicHeight(
                     child: Row(
@@ -948,17 +1196,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                                     fontSize: 16,
                                   ),
                                 ),
-                                // const SizedBox(height: 4),
-                                // Row(
-                                //   children: [
-                                //     Icon(EvaIcons.mapOutline, size: 14, color: Colors.grey.shade500),
-                                //     const SizedBox(width: 4),
-                                //     Text(
-                                //       slot.classroomName,
-                                //       style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-                                //     ),
-                                //   ],
-                                // ),
                                 const SizedBox(height: 12),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1020,24 +1257,25 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
   }
 
+  // --- Semi-Transparent Card Theme ---
   BoxDecoration _cardDecoration(BuildContext context) {
     return BoxDecoration(
-      color: Theme.of(context).cardColor,
+      color: Theme.of(context).cardColor.withOpacity(0.5),
       borderRadius: BorderRadius.circular(16),
-      boxShadow: [
-        BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 5)),
-      ],
-      border: Border.all(color: Colors.grey.withOpacity(0.1)),
+      border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 1),
     );
   }
 }
 
+// --- DATA MODEL ---
 class _StatData {
   final String title;
   final String value;
   final IconData icon;
-  final List<Color> colors;
-  _StatData(this.title, this.value, this.icon, this.colors);
+  final Color backgroundColor;
+  final Color accentColor;
+
+  _StatData(this.title, this.value, this.icon, this.backgroundColor, this.accentColor);
 }
 
 class _ChartLegend extends StatelessWidget {
@@ -1080,18 +1318,25 @@ class _AttendanceLineChart extends StatelessWidget {
 
       return LineChart(
         LineChartData(
-          gridData: const FlGridData(show: true, drawVerticalLine: false),
+          gridData: FlGridData(
+            show: true,
+            drawVerticalLine: false,
+            getDrawingHorizontalLine: (value) => FlLine(
+              color: Colors.grey.withOpacity(0.15),
+              strokeWidth: 1,
+              dashArray: [5, 5],
+            ),
+          ),
           titlesData: FlTitlesData(
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
                 reservedSize: 30,
-                interval: 1, // Draw every point (handled by logic below)
+                interval: 1,
                 getTitlesWidget: (value, meta) {
                   final index = value.toInt();
                   if (index >= 0 && index < sortedKeys.length) {
                     final date = sortedKeys[index];
-                    // Logic to avoid overcrowding labels if range is huge (e.g. > 10 months)
                     if (sortedKeys.length > 10 && index % 2 != 0) return const SizedBox.shrink();
 
                     return SideTitleWidget(
@@ -1107,14 +1352,13 @@ class _AttendanceLineChart extends StatelessWidget {
               sideTitles: SideTitles(
                 showTitles: true,
                 getTitlesWidget: (value, meta) {
-                  // Only integers
                   if (value % 1 == 0) {
-                    return Text(value.toInt().toString(), style: const TextStyle(fontSize: 10));
+                    return Text(value.toInt().toString(), style: const TextStyle(fontSize: 10, color: Colors.grey));
                   }
                   return const SizedBox.shrink();
                 },
                 reservedSize: 28,
-                interval: 1, // Adjust based on max value if needed
+                interval: 1,
               ),
             ),
             topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
@@ -1122,12 +1366,11 @@ class _AttendanceLineChart extends StatelessWidget {
           ),
           borderData: FlBorderData(show: false),
           lineBarsData: [
-            _buildLine(sortedKeys, statsMap, 'present', const Color(0xFF2ebf91)),
-            _buildLine(sortedKeys, statsMap, 'absent', const Color(0xFFFF5E62)),
-            _buildLine(sortedKeys, statsMap, 'sick', Colors.orange),
-            _buildLine(sortedKeys, statsMap, 'permission', Colors.blue),
+            _buildLine(sortedKeys, statsMap, 'present', const Color(0xFF2ebf91).withOpacity(0.6)),
+            _buildLine(sortedKeys, statsMap, 'absent', const Color(0xFFFF5E62).withOpacity(0.6)),
+            _buildLine(sortedKeys, statsMap, 'sick', Colors.orange.withOpacity(0.6)),
+            _buildLine(sortedKeys, statsMap, 'permission', Colors.blue.withOpacity(0.6)),
           ],
-          // X-Axis bounds are now based on list index (0 to length-1)
           minX: 0,
           maxX: (sortedKeys.length - 1).toDouble(),
           minY: 0,
@@ -1159,6 +1402,186 @@ class _AttendanceLineChart extends StatelessWidget {
         show: true,
         color: color.withOpacity(0.15),
       ),
+    );
+  }
+}
+
+class QuickMenuItem {
+  final String id;
+  final String translationKey;
+  final IconData icon;
+  final Color color;
+  final String route;
+
+  QuickMenuItem({
+    required this.id,
+    required this.translationKey,
+    required this.icon,
+    required this.color,
+    required this.route,
+  });
+}
+
+// --- BOTTOM SHEET WIDGET ---
+class _MoreMenuSheet extends StatefulWidget {
+  final List<QuickMenuItem> menus;
+  final Function(int, int) onReorder;
+  final Function(String) onMenuTap;
+
+  const _MoreMenuSheet({required this.menus, required this.onReorder, required this.onMenuTap});
+
+  @override
+  State<_MoreMenuSheet> createState() => _MoreMenuSheetState();
+}
+
+class _MoreMenuSheetState extends State<_MoreMenuSheet> {
+  bool isEditing = false;
+  late List<QuickMenuItem> localMenus;
+
+  @override
+  void initState() {
+    super.initState();
+    localMenus = List.from(widget.menus);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Universal limit of 5
+    int limit = 5;
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.75,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text("All Menus", style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              TextButton.icon(
+                onPressed: () {
+                  setState(() => isEditing = !isEditing);
+                },
+                icon: Icon(isEditing ? EvaIcons.checkmark : EvaIcons.editOutline),
+                label: Text(isEditing ? "Done" : "Edit"),
+                style: TextButton.styleFrom(
+                  foregroundColor: isEditing ? Colors.green : Theme.of(context).primaryColor,
+                ),
+              ),
+            ],
+          ),
+          if (isEditing)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                // Dynamically prints 5
+                "Drag items to rearrange. The top $limit items will appear in your Quick Menu.",
+                style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 12),
+              ),
+            ),
+          Divider(color: Theme.of(context).dividerColor, thickness: 0.5, height: 24),
+          Expanded(
+            // Pass the limit directly into the Reorderable list
+            child: isEditing ? _buildReorderableList(limit) : _buildAllGrid(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAllGrid() {
+    bool isMobile = ResponsiveBuilder.isMobile(context);
+    return GridView.builder(
+      padding: const EdgeInsets.only(top: 10),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: isMobile ? 4 : 5,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 16,
+        childAspectRatio: isMobile ? 1 : 1,
+      ),
+      itemCount: localMenus.length,
+      itemBuilder: (context, index) {
+        final item = localMenus[index];
+        return InkWell(
+          onTap: () => widget.onMenuTap(item.route),
+          borderRadius: BorderRadius.circular(12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: [
+              Icon(item.icon, color: item.color, size: isMobile ? 26 : 30),
+              const SizedBox(height: 8),
+              Text(
+                AppHelper.translate(item.translationKey).toTitleCase(),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: isMobile ? 10 : 11, height: 1.2),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // Accept the limit parameter
+  Widget _buildReorderableList(int limit) {
+    return ReorderableListView.builder(
+      buildDefaultDragHandles: false, // Custom drag handles
+      itemCount: localMenus.length,
+      onReorder: (oldIndex, newIndex) {
+        setState(() {
+          if (newIndex > oldIndex) newIndex -= 1;
+          final item = localMenus.removeAt(oldIndex);
+          localMenus.insert(newIndex, item);
+        });
+        widget.onReorder(oldIndex, newIndex);
+      },
+      itemBuilder: (context, index) {
+        final item = localMenus[index];
+
+        // Use the passed limit variable
+        final isInQuickMenu = index < limit;
+
+        return Container(
+          key: ValueKey(item.id),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.5), width: 0.5)),
+          ),
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            leading: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: item.color.withOpacity(0.1), shape: BoxShape.circle),
+              child: Icon(item.icon, color: item.color, size: 20),
+            ),
+            title: Text(AppHelper.translate(item.translationKey).toTitleCase(), style: const TextStyle(fontSize: 13)),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isInQuickMenu)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                    child: const Text(
+                      "Visible",
+                      style: TextStyle(color: Colors.green, fontSize: 10, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                const SizedBox(width: 15),
+                ReorderableDragStartListener(
+                  index: index,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.grab,
+                    child: Icon(EvaIcons.menu2Outline, color: Theme.of(context).iconTheme.color?.withOpacity(0.4) ?? Colors.grey),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

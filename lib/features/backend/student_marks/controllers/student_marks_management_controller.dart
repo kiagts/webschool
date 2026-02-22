@@ -156,7 +156,7 @@ class StudentMarksManagementController extends GetxController {
     if (mark == null) return;
 
     if (user.value?.role != 'admin' && user.value?.id != mark.teacherId) {
-      AppSnackbar.error(context, AppHelper.translate('permission_denied'));
+      AppSnackbar.error(context, AppHelper.translate('permission_denied').toSentenceCase());
       return;
     }
 
@@ -164,10 +164,10 @@ class StudentMarksManagementController extends GetxController {
     try {
       await marksRef.doc(markId).delete();
       listData.removeWhere((m) => m.id == markId);
-      AppSnackbar.success(context, AppHelper.translate('data_deleted_successfully'));
+      AppSnackbar.success(context, AppHelper.translate('data_deleted_successfully').toSentenceCase());
     } catch (e) {
       debugPrint('Error deleting mark: $e');
-      AppSnackbar.error(context, AppHelper.translate('error_deleting_data'));
+      AppSnackbar.error(context, AppHelper.translate('error_deleting_data').toSentenceCase());
     } finally {
       isLoading.value = false;
     }
@@ -242,7 +242,7 @@ class StudentMarksManagementController extends GetxController {
     String? actualTeacherId = teachingAssignments.firstWhereOrNull((e) => e.subjectId == selectedSubject.value?.id)?.teacherId;
 
     if (actualTeacherId == null) {
-      AppSnackbar.error(context, "Teacher assignment not found for this subject.");
+      AppSnackbar.error(context, AppHelper.translate('teacher_assignment_not_found_for_this_subject').toSentenceCase());
       return;
     }
 

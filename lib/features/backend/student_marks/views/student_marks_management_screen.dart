@@ -65,12 +65,42 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
 
   @override
   Widget build(BuildContext context) {
+    final role = controller.user.value?.role;
+    final isAuthorized = role == 'admin' || role == 'teacher';
+
     return Scaffold(
       backgroundColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).cardColor,
-      body: ResponsiveBuilder(
-        mobileBuilder: (context, constraints) => _buildMobileLayout(),
-        desktopBuilder: (context, constraints) => _buildDesktopLayout(),
-      ),
+      body: isAuthorized
+          ? ResponsiveBuilder(
+              mobileBuilder: (context, constraints) => _buildMobileLayout(),
+              desktopBuilder: (context, constraints) => _buildDesktopLayout(),
+            )
+          // 2. SHOW UNAUTHORIZED SCREEN IF NOT ADMIN OR TEACHER
+          : Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Remix.lock_password_line,
+                    size: 64,
+                    color: Theme.of(context).colorScheme.error.withOpacity(0.5),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    AppHelper.translate('access_denied'),
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    AppHelper.translate('no_permission_to_view_marks'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 
@@ -118,6 +148,8 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
   }
 
   Widget _buildDesktopHeaderAndFilters() {
+    final role = controller.user.value?.role;
+    final isAuthorized = role == 'admin' || role == 'teacher';
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -133,7 +165,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
             ),
             const SizedBox(height: 4),
             Text(
-              "Manage and view all student examination marks in one view.",
+              AppHelper.translate('manage_and_view_all_student_examination_marks'),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: _subtleText,
               ),
@@ -173,7 +205,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
             ),
             const SizedBox(width: 12),
             DynamicButton(
-              onTap: () => controller.navigateToForm(context),
+              onTap: !isAuthorized ? null : () => controller.navigateToForm(context),
               builder: (isHovered) => Row(
                 children: [
                   const Icon(EvaIcons.plus, size: 20, color: Colors.white),
@@ -230,7 +262,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                 ),
                 Obx(
                   () => Text(
-                    "${controller.listData.length} Records",
+                    "${controller.listData.length} ${AppHelper.translate('records')}",
                     style: TextStyle(fontSize: 12, color: _subtleText, fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -247,7 +279,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                 child: IconButton(
                   icon: Icon(Remix.file_list_3_line, color: Theme.of(context).primaryColor, size: 20),
                   onPressed: () => _showMobileAssessmentsListModal(),
-                  tooltip: "View Assessment Records",
+                  tooltip: AppHelper.translate('view_assessment_records'),
                 ),
               ),
               const SizedBox(width: 8),
@@ -353,16 +385,16 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                 children: [
                   Icon(Remix.file_list_3_line, color: _primaryColor, size: 22),
                   const SizedBox(width: 12),
-                  const Text("Assessment Records", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text(AppHelper.translate('assessment_records'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ],
               ),
               const SizedBox(height: 4),
-              Text("Select a record to view details, edit, or delete.", style: TextStyle(color: _subtleText, fontSize: 13)),
+              Text(AppHelper.translate('select_a_record_to_view_details'), style: TextStyle(color: _subtleText, fontSize: 13)),
               const SizedBox(height: 20),
               Expanded(
                 child: controller.listData.isEmpty
                     ? Center(
-                        child: Text("No records found", style: TextStyle(color: _subtleText)),
+                        child: Text(AppHelper.translate('no_records_found'), style: TextStyle(color: _subtleText)),
                       )
                     : ListView.separated(
                         controller: scrollController,
@@ -371,11 +403,15 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                         separatorBuilder: (_, __) => const SizedBox(height: 12),
                         itemBuilder: (context, index) {
                           final mark = controller.listData[index];
+                          final role = controller.user.value?.role;
+                          final isAuthorized = role == 'admin' || role == 'teacher';
                           return InkWell(
-                            onTap: () {
-                              Navigator.pop(context); // Close list
-                              _showMarkDetailsModal(mark); // Open detail/edit modal
-                            },
+                            onTap: !isAuthorized
+                                ? null
+                                : () {
+                                    Navigator.pop(context); // Close list
+                                    _showMarkDetailsModal(mark); // Open detail/edit modal
+                                  },
                             borderRadius: BorderRadius.circular(16),
                             child: Container(
                               padding: const EdgeInsets.all(16),
@@ -414,7 +450,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                               decoration: BoxDecoration(color: _primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                                               child: Text(
-                                                StudentMarksModel.markTypeString(mark.markType)?.toUpperCase() ?? 'MARK',
+                                                AppHelper.translate(StudentMarksModel.markTypeString(mark.markType) ?? 'mark').toUpperCase(),
                                                 style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _primaryColor),
                                               ),
                                             ),
@@ -506,7 +542,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        "Total Marks: ${totalWeightAttempted > 0 ? totalWeightedScore.toStringAsFixed(1) : '-'}",
+                        "${AppHelper.translate('total_marks')}: ${totalWeightAttempted > 0 ? totalWeightedScore.toStringAsFixed(1) : '-'}",
                         style: TextStyle(color: _subtleText, fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ],
@@ -580,14 +616,14 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            student.name ?? 'Unknown',
+                            student.name ?? AppHelper.translate('unknown'),
                             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            "Student Records",
+                            AppHelper.translate('student_records'),
                             style: TextStyle(fontSize: 13, color: _subtleText, fontWeight: FontWeight.w600),
                           ),
                         ],
@@ -612,7 +648,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              "Total Marks",
+                              AppHelper.translate('total_marks'),
                               style: TextStyle(fontSize: 11, color: _subtleText, fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(height: 4),
@@ -630,7 +666,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              "Average",
+                              AppHelper.translate('average'),
                               style: TextStyle(fontSize: 11, color: _subtleText, fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(height: 4),
@@ -645,7 +681,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                         onPressed: totalWeightAttempted > 0 ? () => _showCalculationFormulaModal(student) : null,
                         icon: const Icon(Remix.calculator_line),
                         color: _primaryColor,
-                        tooltip: "View Calculation Breakdown",
+                        tooltip: AppHelper.translate('view_calculation_breakdown'),
                       ),
                     ],
                   ),
@@ -687,7 +723,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                         decoration: BoxDecoration(color: _primaryColor.withOpacity(0.12), borderRadius: BorderRadius.circular(4)),
                                         child: Text(
-                                          StudentMarksModel.markTypeString(mark.markType)?.toUpperCase() ?? 'MARK',
+                                          AppHelper.translate(StudentMarksModel.markTypeString(mark.markType) ?? 'mark').toUpperCase(),
                                           style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: _primaryColor, letterSpacing: 0.5),
                                         ),
                                       ),
@@ -729,7 +765,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
 
                                     const SizedBox(height: 6),
                                     Text(
-                                      "Weight: ${mark.weight.toInt()}%",
+                                      "${AppHelper.translate('weight')}: ${mark.weight.toInt()}%",
                                       style: TextStyle(fontSize: 10, color: _subtleText, fontWeight: FontWeight.w600),
                                     ),
                                   ],
@@ -743,21 +779,12 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                                   width: double.infinity,
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
+                                    color: Theme.of(context).colorScheme.secondary.withOpacity(0.05),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Icon(Remix.chat_4_fill, size: 14, color: _subtleText),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          note.toString(),
-                                          style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface, fontStyle: FontStyle.italic),
-                                        ),
-                                      ),
-                                    ],
+                                  child: Text(
+                                    note.toString(),
+                                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface, fontStyle: FontStyle.italic),
                                   ),
                                 ),
                               ),
@@ -873,13 +900,14 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          StudentMarksModel.markTypeString(mark.markType)?.toUpperCase() ?? 'MARK',
+                          AppHelper.translate(StudentMarksModel.markTypeString(mark.markType) ?? 'mark').toTitleCase(),
                           style: TextStyle(
-                            fontSize: 9,
+                            fontSize: 8,
                             fontWeight: FontWeight.bold,
                             color: Theme.of(context).primaryColor,
                             letterSpacing: 0.5,
                           ),
+                          textAlign: TextAlign.center,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -1140,14 +1168,14 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            student.name ?? 'Unknown Student',
+                            student.name ?? AppHelper.translate('unknown_student'),
                             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            "${StudentMarksModel.markTypeString(mark.markType)?.toTitleCase() ?? 'Mark'} • ${mark.title ?? 'Assessment'} • ${mark.dateTime != null ? DateFormat('dd MMM yyyy').format(mark.dateTime!.toDate()) : '-'}",
+                            "${AppHelper.translate(StudentMarksModel.markTypeString(mark.markType) ?? 'mark').toTitleCase()} • ${mark.title ?? AppHelper.translate('assessment')} • ${mark.dateTime != null ? DateFormat('dd MMM yyyy').format(mark.dateTime!.toDate()) : '-'}",
                             style: TextStyle(fontSize: 12, color: _subtleText, fontWeight: FontWeight.w600),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1170,7 +1198,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                   child: Column(
                     children: [
                       Text(
-                        "STUDENT SCORE",
+                        AppHelper.translate('student_score').toUpperCase(),
                         style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _subtleText, letterSpacing: 1),
                       ),
                       const SizedBox(height: 8),
@@ -1196,7 +1224,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
                         child: Text(
-                          "Weight: ${mark.weight.toInt()}%",
+                          "${AppHelper.translate('weight')}: ${mark.weight.toInt()}%",
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.blue),
                         ),
                       ),
@@ -1207,7 +1235,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                 const SizedBox(height: 24),
 
                 Text(
-                  "Class Comparison",
+                  AppHelper.translate('class_comparison'),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _subtleText),
                 ),
                 const SizedBox(height: 8),
@@ -1219,9 +1247,9 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                   ),
                   child: Row(
                     children: [
-                      Expanded(child: _infoItem(EvaIcons.pieChartOutline, 'Average', controller.getAverageScore(mark).toStringAsFixed(1), color: Colors.blue)),
-                      Expanded(child: _infoItem(EvaIcons.arrowUpwardOutline, 'Highest', controller.getHighestScore(mark).toStringAsFixed(1), color: Colors.green)),
-                      Expanded(child: _infoItem(EvaIcons.arrowDownwardOutline, 'Lowest', controller.getLowestScore(mark).toStringAsFixed(1), color: Colors.orange)),
+                      Expanded(child: _infoItem(EvaIcons.pieChartOutline, AppHelper.translate('average'), controller.getAverageScore(mark).toStringAsFixed(1), color: Colors.blue)),
+                      Expanded(child: _infoItem(EvaIcons.arrowUpwardOutline, AppHelper.translate('highest'), controller.getHighestScore(mark).toStringAsFixed(1), color: Colors.green)),
+                      Expanded(child: _infoItem(EvaIcons.arrowDownwardOutline, AppHelper.translate('lowest'), controller.getLowestScore(mark).toStringAsFixed(1), color: Colors.orange)),
                     ],
                   ),
                 ),
@@ -1229,7 +1257,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                 if (note != null && note.trim().isNotEmpty) ...[
                   const SizedBox(height: 24),
                   Text(
-                    "Teacher's Note",
+                    AppHelper.translate('teachers_note'),
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _subtleText),
                   ),
                   const SizedBox(height: 8),
@@ -1249,7 +1277,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                   const SizedBox(height: 24),
                   Center(
                     child: Text(
-                      "No teacher's note for this assessment.",
+                      AppHelper.translate('no_teachers_note'),
                       style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: _subtleText),
                     ),
                   ),
@@ -1288,7 +1316,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
               children: [
                 Expanded(
                   flex: 3,
-                  child: Text(mark.title ?? 'Assessment', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  child: Text(mark.title ?? AppHelper.translate('assessment'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                 ),
                 Expanded(
                   flex: 4,
@@ -1321,7 +1349,8 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (context) => SafeArea(
+      builder: (context) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
           child: Column(
@@ -1340,97 +1369,98 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                 children: [
                   Icon(Remix.calculator_line, color: _primaryColor, size: 24),
                   const SizedBox(width: 12),
-                  const Text("Calculation Breakdown", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  Text(AppHelper.translate('calculation_breakdown'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                 ],
               ),
               const SizedBox(height: 4),
               Text(
-                "Student: ${student.name}",
+                "${AppHelper.translate('student_name')}: ${student.name}",
                 style: TextStyle(fontSize: 14, color: _subtleText, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 24),
 
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: _softShadow,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "STEP 1: WEIGHTED SCORES",
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _subtleText, letterSpacing: 1),
-                    ),
-                    const SizedBox(height: 12),
-                    ...breakdownWidgets,
-                    Divider(height: 32, color: Theme.of(context).dividerColor.withOpacity(0.1)),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: _softShadow,
+                  ),
+                  child: ListView(
+                    children: [
+                      Text(
+                        AppHelper.translate('step_1_weighted_scores').toUpperCase(),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _subtleText, letterSpacing: 1),
+                      ),
+                      const SizedBox(height: 12),
+                      ...breakdownWidgets,
+                      Divider(height: 32, color: Theme.of(context).dividerColor.withOpacity(0.1)),
 
-                    Text(
-                      "STEP 2: TOTALS",
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _subtleText, letterSpacing: 1),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text("Total Weight Attempted:", style: TextStyle(fontSize: 13)),
-                        Text(
-                          "${totalWeightAttempted.toStringAsFixed(1)}%",
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text("Total Weighted Score:", style: TextStyle(fontSize: 13)),
-                        Text(
-                          totalWeightedScore.toStringAsFixed(2),
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontFamily: 'monospace'),
-                        ),
-                      ],
-                    ),
-                    Divider(height: 32, color: Theme.of(context).dividerColor.withOpacity(0.1)),
-
-                    Text(
-                      "FINAL AVERAGE",
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _subtleText, letterSpacing: 1),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      "(Total Weighted Score ÷ Total Weight Attempted) × 100",
-                      style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          finalAverage.toStringAsFixed(1),
-                          style: TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: _getScoreColor(finalAverage, 100), height: 1),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6, left: 4),
-                          child: Text(
-                            "%",
-                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _subtleText),
+                      Text(
+                        AppHelper.translate('step_2_totals').toUpperCase(),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _subtleText, letterSpacing: 1),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text("${AppHelper.translate('total_weight_attempted')}:", style: const TextStyle(fontSize: 13)),
+                          Text(
+                            "${totalWeightAttempted.toStringAsFixed(1)}%",
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text("${AppHelper.translate('total_weighted_score')}:", style: const TextStyle(fontSize: 13)),
+                          Text(
+                            totalWeightedScore.toStringAsFixed(2),
+                            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontFamily: 'monospace'),
+                          ),
+                        ],
+                      ),
+                      Divider(height: 32, color: Theme.of(context).dividerColor.withOpacity(0.1)),
+
+                      Text(
+                        AppHelper.translate('final_average').toUpperCase(),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _subtleText, letterSpacing: 1),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        AppHelper.translate('total_weighted_score_formula'),
+                        style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            finalAverage.toStringAsFixed(1),
+                            style: TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: _getScoreColor(finalAverage, 100), height: 1),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6, left: 4),
+                            child: Text(
+                              "%",
+                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _subtleText),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
               Center(
                 child: TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text("Got it, Close"),
+                  child: Text(AppHelper.translate('got_it_close')),
                 ),
               ),
             ],
@@ -1474,13 +1504,13 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(color: _primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(50)),
                           child: Text(
-                            StudentMarksModel.markTypeString(mark.markType)?.toUpperCase() ?? '-',
+                            AppHelper.translate(StudentMarksModel.markTypeString(mark.markType) ?? 'mark').toUpperCase(),
                             style: TextStyle(color: _primaryColor, fontSize: 10, fontWeight: FontWeight.bold),
                           ),
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          mark.title ?? 'Assessment Details',
+                          mark.title ?? AppHelper.translate('assessment_details'),
                           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                         ),
                       ],
@@ -1501,9 +1531,9 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                   children: [
                     Row(
                       children: [
-                        Expanded(child: _infoItem(EvaIcons.calendarOutline, 'Date', mark.dateTime != null ? DateFormat('dd MMM yyyy').format(mark.dateTime!.toDate()) : '-')),
-                        Expanded(child: _infoItem(EvaIcons.percentOutline, 'Weight', '${mark.weight}%')),
-                        Expanded(child: _infoItem(EvaIcons.awardOutline, 'Max Score', '${mark.maxScore.toInt()}')),
+                        Expanded(child: _infoItem(EvaIcons.calendarOutline, AppHelper.translate('date'), mark.dateTime != null ? DateFormat('dd MMM yyyy').format(mark.dateTime!.toDate()) : '-')),
+                        Expanded(child: _infoItem(EvaIcons.percentOutline, AppHelper.translate('weight'), '${mark.weight}%')),
+                        Expanded(child: _infoItem(EvaIcons.awardOutline, AppHelper.translate('maximum_score'), '${mark.maxScore.toInt()}')),
                       ],
                     ),
                     Padding(
@@ -1512,9 +1542,9 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                     ),
                     Row(
                       children: [
-                        Expanded(child: _infoItem(EvaIcons.pieChartOutline, 'Average', controller.getAverageScore(mark).toStringAsFixed(1), color: Colors.blue)),
-                        Expanded(child: _infoItem(EvaIcons.arrowUpwardOutline, 'Highest', controller.getHighestScore(mark).toStringAsFixed(1), color: Colors.green)),
-                        Expanded(child: _infoItem(EvaIcons.arrowDownwardOutline, 'Lowest', controller.getLowestScore(mark).toStringAsFixed(1), color: Colors.orange)),
+                        Expanded(child: _infoItem(EvaIcons.pieChartOutline, AppHelper.translate('average'), controller.getAverageScore(mark).toStringAsFixed(1), color: Colors.blue)),
+                        Expanded(child: _infoItem(EvaIcons.arrowUpwardOutline, AppHelper.translate('highest'), controller.getHighestScore(mark).toStringAsFixed(1), color: Colors.green)),
+                        Expanded(child: _infoItem(EvaIcons.arrowDownwardOutline, AppHelper.translate('lowest'), controller.getLowestScore(mark).toStringAsFixed(1), color: Colors.orange)),
                       ],
                     ),
                   ],
@@ -1523,7 +1553,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
               if ((mark.description ?? '').isNotEmpty) ...[
                 const SizedBox(height: 24),
                 Text(
-                  "Description",
+                  AppHelper.translate('description'),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _subtleText),
                 ),
                 const SizedBox(height: 8),
@@ -1760,7 +1790,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                   final isSelected = controller.selectedSubject.value?.id == subject.id;
                   return _buildSelectionItem(
                     title: subject.name ?? '—',
-                    subtitle: subject.code != null ? "Code: ${subject.code}" : null,
+                    subtitle: subject.code != null ? "${AppHelper.translate('code')}: ${subject.code}" : null,
                     imageUrl: subject.image,
                     icon: Remix.book_mark_line,
                     isSelected: isSelected,

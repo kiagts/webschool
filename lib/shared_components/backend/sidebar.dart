@@ -135,7 +135,6 @@ class Sidebar extends StatelessWidget {
                   final role = user.value?.role;
                   final isAdmin = role == 'admin';
                   final isTeacher = role == 'teacher';
-                  // final isStudent = role == 'student';
 
                   // --- COUNT LOGIC (Learning Center) ---
                   int notifCount = 0;
@@ -190,11 +189,13 @@ class Sidebar extends StatelessWidget {
                         );
                       }).toList(),
 
-                      // --- ATTENDANCE SECTION (Inserted Above Management) ---
+                      // --- ACADEMIC SECTION (Replaced Attendance Section) ---
                       if (isAdmin || isTeacher) ...[
                         const SizedBox(height: 24),
-                        _buildSectionLabel("ATTENDANCE"),
+                        _buildSectionLabel("ACADEMIC"),
                         _buildAttendanceDropdown(context),
+                        const SizedBox(height: 6), // Spacing between the dropdown menus
+                        _buildStudentMarksDropdown(context),
                       ],
 
                       // --- MANAGEMENT SECTION ---
@@ -315,15 +316,12 @@ class Sidebar extends StatelessWidget {
 
   // --- Attendance Dropdown ---
   Widget _buildAttendanceDropdown(BuildContext context) {
-    // Permission checks
     final userData = user.value;
     final role = userData?.role;
     final isAdmin = role == 'admin';
     final isTeacher = role == 'teacher';
     final canManage = userData?.canManageTeacherAttendance ?? false;
-    // final canReport = userData?.canShowTeacherAttendaceReport ?? false;
 
-    // Expand automatically if current route is an attendance route
     final attendanceRoutes = [
       AppUrl.teacherAttendance,
       AppUrl.subjectAttendanceTeacherReport,
@@ -402,7 +400,6 @@ class Sidebar extends StatelessWidget {
                     ),
                     child: Column(
                       children: [
-                        // 1. Manage Teacher Attendance (Admin OR Teacher with Permission)
                         if (isAdmin || (isTeacher && canManage))
                           _buildSubMenuItem(
                             context,
@@ -410,8 +407,6 @@ class Sidebar extends StatelessWidget {
                             EvaIcons.peopleOutline,
                             AppUrl.manageTeacherAttendance,
                           ),
-
-                        // 2. My Attendance (Teacher ONLY)
                         if (isTeacher)
                           _buildSubMenuItem(
                             context,
@@ -419,8 +414,6 @@ class Sidebar extends StatelessWidget {
                             EvaIcons.personDoneOutline,
                             AppUrl.teacherAttendance,
                           ),
-
-                        // 3. Subject Attendance (Admin & Teacher)
                         if (isAdmin || isTeacher)
                           _buildSubMenuItem(
                             context,
@@ -428,12 +421,10 @@ class Sidebar extends StatelessWidget {
                             EvaIcons.bookOutline,
                             AppUrl.subjectAttendanceTeacherReport,
                           ),
-
-                        // 4. Subject Attendance Report (Admin & Teacher)
                         if (isAdmin || isTeacher)
                           _buildSubMenuItem(
                             context,
-                            "subject_attendance_student_report", // Distinct label
+                            "subject_attendance_student_report",
                             EvaIcons.fileTextOutline,
                             AppUrl.subjectAttendanceStudentReport,
                           ),
@@ -447,9 +438,107 @@ class Sidebar extends StatelessWidget {
     );
   }
 
+  // --- Student Marks Dropdown ---
+  Widget _buildStudentMarksDropdown(BuildContext context) {
+    final userData = user.value;
+    final role = userData?.role;
+    final isAdmin = role == 'admin';
+    final isTeacher = role == 'teacher';
+
+    final marksRoutes = [
+      AppUrl.studentMarksManagement,
+    ];
+
+    if (marksRoutes.any((r) => currentLocation.startsWith(r))) {
+      c.isStudentMarksExpanded.value = true;
+    }
+
+    return Column(
+      children: [
+        // Header
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: c.toggleStudentMarks,
+            borderRadius: BorderRadius.circular(12),
+            child: Obx(
+              () => Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: c.isStudentMarksExpanded.value ? const Color(0xFF6A82FB).withOpacity(0.3) : Colors.transparent),
+                  color: c.isStudentMarksExpanded.value ? const Color(0xFF6A82FB).withOpacity(0.05) : Colors.transparent,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: c.isStudentMarksExpanded.value ? const Color(0xFF6A82FB) : Colors.grey.shade200,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        EvaIcons.awardOutline, // Icon for marks
+                        size: 14,
+                        color: c.isStudentMarksExpanded.value ? Colors.white : Colors.grey.shade600,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        AppHelper.translate("student_marks").toTitleCase(),
+                        style: TextStyle(
+                          color: c.isStudentMarksExpanded.value ? const Color(0xFF6A82FB) : Colors.grey.shade700,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      c.isStudentMarksExpanded.value ? EvaIcons.chevronUp : EvaIcons.chevronDown,
+                      color: Colors.grey.shade500,
+                      size: 20,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+
+        // Children (Animated Size)
+        Obx(
+          () => AnimatedSize(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOut,
+            child: c.isStudentMarksExpanded.value
+                ? Container(
+                    margin: const EdgeInsets.only(top: 8, left: 12),
+                    padding: const EdgeInsets.only(left: 12),
+                    decoration: BoxDecoration(
+                      border: Border(left: BorderSide(color: Colors.grey.shade200, width: 2)),
+                    ),
+                    child: Column(
+                      children: [
+                        if (isAdmin || isTeacher)
+                          _buildSubMenuItem(
+                            context,
+                            "student_marks_management",
+                            EvaIcons.fileTextOutline,
+                            AppUrl.studentMarksManagement,
+                          ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ),
+      ],
+    );
+  }
+
   // --- Admin Dropdown ---
   Widget _buildAdminDropdown(BuildContext context, bool isAdmin, bool isTeacher) {
-    // Check if any admin route is active to expand automatically
     final adminRoutes = [
       AppUrl.learningManagement,
       AppUrl.onlineExamManagement,
@@ -524,17 +613,14 @@ class Sidebar extends StatelessWidget {
             curve: Curves.easeInOut,
             child: c.isAdminExpanded.value
                 ? Container(
-                    margin: const EdgeInsets.only(top: 8, left: 12), // Indent children
+                    margin: const EdgeInsets.only(top: 8, left: 12),
                     padding: const EdgeInsets.only(left: 12),
                     decoration: BoxDecoration(
                       border: Border(left: BorderSide(color: Colors.grey.shade200, width: 2)),
                     ),
                     child: Column(
                       children: [
-                        // Items for Both or Teachers
                         _buildSubMenuItem(context, "learning_management", EvaIcons.archiveOutline, AppUrl.learningManagement),
-
-                        // Items for Admin Only
                         if (isAdmin) ...[
                           _buildSubMenuItem(context, "online_exam_management", EvaIcons.monitorOutline, AppUrl.onlineExamManagement),
                           _buildSubMenuItem(context, "academy_management", EvaIcons.briefcaseOutline, AppUrl.academyManagement),
@@ -597,6 +683,7 @@ class SidebarController extends GetxController {
   var selectedIndex = 0.obs;
   var isAdminExpanded = false.obs;
   var isAttendanceExpanded = false.obs;
+  var isStudentMarksExpanded = false.obs; // Added for new dropdown
 
   @override
   void onInit() {
@@ -616,13 +703,21 @@ class SidebarController extends GetxController {
     isAttendanceExpanded.value = !isAttendanceExpanded.value;
   }
 
+  // Added toggle method
+  void toggleStudentMarks() {
+    isStudentMarksExpanded.value = !isStudentMarksExpanded.value;
+  }
+
   void syncWithRoute(String location) {
-    // Force expansion of submenus if on their routes
     if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendanceTeacherReport) || location.startsWith(AppUrl.subjectAttendanceStudentReport)) {
       isAttendanceExpanded.value = true;
     }
 
-    // Existing sync logic
+    // Auto-expand student marks if currently active
+    if (location.startsWith(AppUrl.studentMarksManagement)) {
+      isStudentMarksExpanded.value = true;
+    }
+
     if (location.startsWith(AppUrl.dashboard)) {
       selectedIndex.value = 0;
     } else if (location.startsWith(AppUrl.event)) {

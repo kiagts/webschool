@@ -14,6 +14,7 @@ import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/subject_attendance_teacher_report_controller.dart';
 
@@ -144,7 +145,7 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
                   final active = controller.selectedClassroomFilter.value != null;
                   return _SoftPillButton(
                     icon: active ? Remix.building_2_fill : Remix.building_2_line,
-                    label: active ? controller.getSelectedClassroomNameForFilter() : "Kelas",
+                    label: active ? controller.getSelectedClassroomNameForFilter() : AppHelper.translate('class').toSentenceCase(),
                     onTap: () => _openClassroomFilterSheet(context),
                     isActive: active,
                     activeColor: Colors.purple,
@@ -225,7 +226,7 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text("Filter Data", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+        Text(AppHelper.translate('filter_data').toSentenceCase(), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
         const SizedBox(height: 20),
 
         // Date Filter
@@ -248,7 +249,7 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
             final hasFilter = selectedId != null;
             return _SoftPillButton(
               icon: hasFilter ? Remix.building_fill : Remix.building_line,
-              label: hasFilter ? "Kelas: ${controller.getSelectedClassroomNameForFilter()}" : "Filter Kelas",
+              label: hasFilter ? "${AppHelper.translate('class').toSentenceCase()}: ${controller.getSelectedClassroomNameForFilter()}" : AppHelper.translate('filter_class').toSentenceCase(),
               onTap: () => _openClassroomFilterSheet(context),
               isActive: hasFilter,
               activeColor: Colors.purple,
@@ -266,7 +267,7 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
             padding: const EdgeInsets.only(top: 16.0),
             child: _SoftPillButton(
               icon: hasFilter ? Remix.user_settings_fill : Remix.user_search_line,
-              label: hasFilter ? "Guru: ${controller.getTeacherName(selectedId)}" : "Filter Guru",
+              label: hasFilter ? "${AppHelper.translate('teacher').toSentenceCase()}: ${controller.getTeacherName(selectedId)}" : AppHelper.translate('filter_teacher').toSentenceCase(),
               onTap: () => _openTeacherFilterSheet(context),
               isActive: hasFilter,
               activeColor: Colors.orange,
@@ -284,7 +285,7 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
       return Column(
         children: [
           _StatCardLarge(
-            title: "Total Sesi",
+            title: AppHelper.translate('total_sessions').toSentenceCase(),
             value: stats['sessions'].toString(),
             icon: Remix.presentation_fill,
             color: Colors.indigo,
@@ -293,11 +294,11 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
           Row(
             children: [
               Expanded(
-                child: _StatCardSmall(title: "Hadir", value: stats['present'].toString(), color: Colors.teal),
+                child: _StatCardSmall(title: AppHelper.translate('present').toSentenceCase(), value: stats['present'].toString(), color: Colors.teal),
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: _StatCardSmall(title: "Alpha", value: stats['absent'].toString(), color: Colors.redAccent),
+                child: _StatCardSmall(title: AppHelper.translate('absent').toSentenceCase(), value: stats['absent'].toString(), color: Colors.redAccent),
               ),
             ],
           ),
@@ -305,11 +306,11 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
           Row(
             children: [
               Expanded(
-                child: _StatCardSmall(title: "Sakit", value: stats['sick'].toString(), color: Colors.orange),
+                child: _StatCardSmall(title: AppHelper.translate('sick').toSentenceCase(), value: stats['sick'].toString(), color: Colors.orange),
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: _StatCardSmall(title: "Izin", value: stats['permission'].toString(), color: Colors.blue),
+                child: _StatCardSmall(title: AppHelper.translate('permission').toSentenceCase(), value: stats['permission'].toString(), color: Colors.blue),
               ),
             ],
           ),
@@ -464,10 +465,10 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _MiniStat(label: "Hadir", count: stats['present']!, color: Colors.teal),
-                  _MiniStat(label: "Alpha", count: stats['absent']!, color: Colors.redAccent),
-                  _MiniStat(label: "Sakit", count: stats['sick']!, color: Colors.orange),
-                  _MiniStat(label: "Izin", count: stats['permission']!, color: Colors.blue),
+                  _MiniStat(label: AppHelper.translate('present').toSentenceCase(), count: stats['present']!, color: Colors.teal),
+                  _MiniStat(label: AppHelper.translate('absent').toSentenceCase(), count: stats['absent']!, color: Colors.redAccent),
+                  _MiniStat(label: AppHelper.translate('sick').toSentenceCase(), count: stats['sick']!, color: Colors.orange),
+                  _MiniStat(label: AppHelper.translate('permission').toSentenceCase(), count: stats['permission']!, color: Colors.blue),
                 ],
               ),
             ),
@@ -494,7 +495,7 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
               borderRadius: BorderRadius.circular(30),
             ),
             child: Text(
-              isToday ? "Hari Ini" : DateFormat('dd MMM').format(parsedDate),
+              isToday ? AppHelper.translate('today').toSentenceCase() : DateFormat('dd MMM').format(parsedDate),
               style: TextStyle(
                 color: isToday ? Colors.white : Theme.of(context).textTheme.bodyMedium?.color,
                 fontWeight: FontWeight.bold,
@@ -545,11 +546,11 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
         physics: const BouncingScrollPhysics(),
         child: Row(
           children: [
-            _SoftStatChip(label: "Sesi", value: stats['sessions']!, color: Colors.indigo),
-            _SoftStatChip(label: "Hadir", value: stats['present']!, color: Colors.teal),
-            _SoftStatChip(label: "Alpha", value: stats['absent']!, color: Colors.redAccent),
-            _SoftStatChip(label: "Sakit", value: stats['sick']!, color: Colors.orange),
-            _SoftStatChip(label: "Izin", value: stats['permission']!, color: Colors.blue),
+            _SoftStatChip(label: AppHelper.translate('session').toSentenceCase(), value: stats['sessions']!, color: Colors.indigo),
+            _SoftStatChip(label: AppHelper.translate('present').toSentenceCase(), value: stats['present']!, color: Colors.teal),
+            _SoftStatChip(label: AppHelper.translate('absent').toSentenceCase(), value: stats['absent']!, color: Colors.redAccent),
+            _SoftStatChip(label: AppHelper.translate('sick').toSentenceCase(), value: stats['sick']!, color: Colors.orange),
+            _SoftStatChip(label: AppHelper.translate('permission').toSentenceCase(), value: stats['permission']!, color: Colors.blue),
           ],
         ),
       );
@@ -563,7 +564,7 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
         children: [
           Icon(Remix.file_list_3_line, size: 64, color: Theme.of(context).disabledColor.withOpacity(0.3)),
           const SizedBox(height: 16),
-          Text(AppHelper.translate('no_data_found'), style: TextStyle(color: Theme.of(context).disabledColor)),
+          Text(AppHelper.translate('no_data_found').toSentenceCase(), style: TextStyle(color: Theme.of(context).disabledColor)),
         ],
       ),
     );
@@ -571,7 +572,7 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
 
   String _getDateRangeText() {
     final range = controller.selectedDateRange.value;
-    if (range == null) return "Pilih Tanggal";
+    if (range == null) return AppHelper.translate('select_date').toSentenceCase();
     return "${DateFormat('dd MMM').format(range.start)} - ${DateFormat('dd MMM').format(range.end)}";
   }
 }
@@ -876,7 +877,7 @@ class _TeacherFilterBottomSheet extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Row(
                   children: [
-                    const Text("Pilih Guru", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+                    Text(AppHelper.translate('select_teacher').toSentenceCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
                     const Spacer(),
                     GestureDetector(
                       onTap: () => Navigator.pop(context),
@@ -891,7 +892,7 @@ class _TeacherFilterBottomSheet extends StatelessWidget {
                   onChanged: controller.updateTeacherSearch,
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Remix.search_2_line),
-                    hintText: "Cari nama...",
+                    hintText: "${AppHelper.translate('search_name').toSentenceCase()}...",
                     filled: true,
                     fillColor: Theme.of(context).cardColor,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
@@ -910,7 +911,7 @@ class _TeacherFilterBottomSheet extends StatelessWidget {
                     itemBuilder: (context, index) {
                       if (index == 0) {
                         return _SelectionTile(
-                          title: "Semua Guru",
+                          title: AppHelper.translate('all_teachers').toSentenceCase(),
                           selected: controller.selectedTeacherFilter.value == null,
                           onTap: () {
                             controller.setTeacherFilter(null);
@@ -971,7 +972,7 @@ class _ClassroomFilterBottomSheet extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Row(
                   children: [
-                    const Text("Pilih Kelas", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+                    Text(AppHelper.translate('select_class').toSentenceCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
                     const Spacer(),
                     GestureDetector(
                       onTap: () => Navigator.pop(context),
@@ -986,7 +987,7 @@ class _ClassroomFilterBottomSheet extends StatelessWidget {
                   onChanged: controller.updateClassroomSearch,
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Remix.search_2_line),
-                    hintText: "Cari kelas...",
+                    hintText: "${AppHelper.translate('search_class').toSentenceCase()}...",
                     filled: true,
                     fillColor: Theme.of(context).cardColor,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
@@ -1005,7 +1006,7 @@ class _ClassroomFilterBottomSheet extends StatelessWidget {
                     itemBuilder: (context, index) {
                       if (index == 0) {
                         return _SelectionTile(
-                          title: "Semua Kelas",
+                          title: AppHelper.translate('all_classes').toSentenceCase(),
                           selected: controller.selectedClassroomFilter.value == null,
                           onTap: () {
                             controller.setClassroomFilter(null);

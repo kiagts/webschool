@@ -288,13 +288,16 @@ class _StudentMarksFormScreenState extends State<StudentMarksFormScreen> {
     return Column(
       children: [
         Obx(
-          () => _buildInfoRow(
-            label: AppHelper.translate('mark_type'),
-            value: StudentMarksModel.markTypeString(controller.selectedMarkType.value)?.toTitleCase() ?? '-',
-            icon: Symbols.category,
-            isEditable: true,
-            onTap: () => _showMarkTypeSelection(context),
-          ),
+          () {
+            final markTypeStr = StudentMarksModel.markTypeString(controller.selectedMarkType.value);
+            return _buildInfoRow(
+              label: AppHelper.translate('mark_type'),
+              value: markTypeStr != null ? AppHelper.translate(markTypeStr).toTitleCase() : '-',
+              icon: Symbols.category,
+              isEditable: true,
+              onTap: () => _showMarkTypeSelection(context),
+            );
+          },
         ),
         const SizedBox(height: 16),
         Obx(
@@ -587,6 +590,7 @@ class _StudentMarksFormScreenState extends State<StudentMarksFormScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: MarkType.values.map((type) {
                       final isSelected = controller.selectedMarkType.value == type;
+                      final typeStr = StudentMarksModel.markTypeString(type);
 
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 12),
@@ -627,7 +631,7 @@ class _StudentMarksFormScreenState extends State<StudentMarksFormScreen> {
                                 // Label
                                 Expanded(
                                   child: Text(
-                                    StudentMarksModel.markTypeString(type)?.toTitleCase() ?? '-',
+                                    typeStr != null ? AppHelper.translate(typeStr).toTitleCase() : '-',
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,

@@ -323,20 +323,20 @@ class SubjectAttendanceAdminViewController extends GetxController {
       canEditSelectedAttendance.value = false;
       return;
     }
-    if (user.value?.role == 'admin') {
+    if (user.value?.role == 'admin' || user.value?.role == 'teacher') {
       canEditSelectedAttendance.value = true;
       return;
     }
 
-    final attendance = listData[index.value];
-    final serverTime = await getServerTime();
-    final creationTime = attendance.dateTime!;
-    final difference = serverTime.toDate().difference(creationTime.toDate()).inHours;
-
-    bool isTeacher = user.value?.id == attendance.teacherId;
-    bool isRecent = difference < 24;
-
-    canEditSelectedAttendance.value = isTeacher && isRecent;
+    // final attendance = listData[index.value];
+    // final serverTime = await getServerTime();
+    // final creationTime = attendance.dateTime!;
+    // final difference = serverTime.toDate().difference(creationTime.toDate()).inHours;
+    //
+    // bool isTeacher = user.value?.id == attendance.teacherId;
+    // bool isRecent = difference < 24;
+    //
+    // canEditSelectedAttendance.value = isTeacher && isRecent;
   }
 
   void deleteAttendance(BuildContext context, String attendanceId) async {

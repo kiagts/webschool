@@ -188,8 +188,6 @@ class SubjectAttendanceFormController extends GetxController {
       if (attendance != null) {
         final attendanceDate = attendance!.dateTime!.toDate();
         final attendanceDay = DateFormat('EEEE', 'en_US').format(attendanceDate);
-        final attendanceDateOnly = DateTime(attendanceDate.year, attendanceDate.month, attendanceDate.day);
-        final currentDateOnly = DateTime(now.year, now.month, now.day);
 
         // Check for invalid slots
         if (attendance!.slotNumbers != null && attendance!.slotNumbers!.isNotEmpty) {
@@ -204,66 +202,16 @@ class SubjectAttendanceFormController extends GetxController {
           }
         }
 
-        // Allow same-day editing for teachers
-        if (attendanceDateOnly.isAtSameMomentAs(currentDateOnly)) {
-          canEditAttendance.value = isAdmin.value || true;
-          await fetchAvailableSlots(attendanceDay, attendanceDate);
-          return;
-        }
-
-        // For non-same-day editing
-        if (!isAdmin.value) {
-          final currentWeekStart = now.subtract(Duration(days: now.weekday - 1));
-          final weekStartDate = DateTime(currentWeekStart.year, currentWeekStart.month, currentWeekStart.day);
-          final attendanceWeekStart = attendanceDate.subtract(Duration(days: attendanceDate.weekday - 1));
-          final attendanceWeekStartDate = DateTime(attendanceWeekStart.year, attendanceWeekStart.month, attendanceWeekStart.day);
-
-          if (weekStartDate != attendanceWeekStartDate) {
-            canEditAttendance.value = false;
-            return;
-          }
-
-          await fetchAvailableSlots(attendanceDay, attendanceDate);
-          bool slotActive = false;
-          for (var slot in availableSlots) {
-            final timeRange = slot['timeRange'] as TimeRange;
-            final slotNumber = slot['slotNumber'] as int;
-            if (!(attendance!.slotNumbers ?? []).contains(slotNumber)) continue;
-
-            final startTime = DateTime(
-              attendanceDate.year,
-              attendanceDate.month,
-              attendanceDate.day,
-              timeRange.startTime.hour,
-              timeRange.startTime.minute,
-            );
-            final endTime = DateTime(
-              attendanceDate.year,
-              attendanceDate.month,
-              attendanceDate.day,
-              timeRange.endTime.hour,
-              timeRange.endTime.minute,
-            );
-            if (now.isAfter(startTime) && now.isBefore(endTime)) {
-              slotActive = true;
-              break;
-            }
-          }
-          canEditAttendance.value = slotActive || availableSlots.isNotEmpty;
-          return;
-        }
+        // Bypass role checks and allow editing just like an admin
         await fetchAvailableSlots(attendanceDay, attendanceDate);
         canEditAttendance.value = true;
         return;
       }
 
+      // For new attendance, allow creation regardless of admin role
       await fetchAvailableSlots(currentDay, now);
-      if (availableSlots.isEmpty && !isAdmin.value) {
-        canEditAttendance.value = false;
-      } else {
-        dateTime.value = Timestamp.fromDate(serverTime);
-        canEditAttendance.value = true;
-      }
+      dateTime.value = Timestamp.fromDate(serverTime);
+      canEditAttendance.value = true;
     } finally {
       isLoading.value = false;
     }

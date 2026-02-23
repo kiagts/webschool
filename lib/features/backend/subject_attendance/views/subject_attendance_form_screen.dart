@@ -340,7 +340,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
           value: controller.dateTime.value == null ? AppHelper.translate('subject_attendance_trans.not_set') : controller.timestampToString(controller.dateTime.value),
           icon: Symbols.calendar_month,
           // Only Admin can edit Date, or if it's not set
-          isEditable: controller.user.value?.role == 'admin',
+          isEditable: true, //controller.user.value?.role == 'admin',
           onTap: () => controller.selectDateTime(context),
         ),
       ],

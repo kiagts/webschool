@@ -40,7 +40,7 @@ class Sidebar extends StatelessWidget {
   final Rxn<UserModel> user = Get.find<UserController>().userData;
 
   // Standard Navigation Items
-  final List<_NavItemData> navItems = [
+  List<_NavItemData> navItems() => [
     _NavItemData(
       activeIcon: EvaIcons.grid,
       icon: EvaIcons.gridOutline,
@@ -65,12 +65,13 @@ class Sidebar extends StatelessWidget {
       label: "forum",
       route: AppUrl.forum,
     ),
-    _NavItemData(
-      activeIcon: EvaIcons.fileText,
-      icon: EvaIcons.smartphoneOutline,
-      label: "online_exam",
-      route: AppUrl.onlineExamEvent,
-    ),
+    if ((user.value?.role ?? 'parent') != 'parent')
+      _NavItemData(
+        activeIcon: EvaIcons.fileText,
+        icon: EvaIcons.smartphoneOutline,
+        label: "online_exam",
+        route: AppUrl.onlineExamEvent,
+      ),
     _NavItemData(
       activeIcon: EvaIcons.creditCard,
       icon: EvaIcons.creditCardOutline,
@@ -144,7 +145,7 @@ class Sidebar extends StatelessWidget {
                   }
 
                   // Create a local list to modify notification counts without mutating final
-                  List<_NavItemData> displayItems = List.from(navItems);
+                  List<_NavItemData> displayItems = List.from(navItems());
 
                   // --- FILTER LOGIC ---
 

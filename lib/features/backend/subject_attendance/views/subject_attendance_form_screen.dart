@@ -117,7 +117,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
   AppBar _buildAppBar(BuildContext context) {
     return AppBar(
       title: Text(
-        widget.attendance != null ? AppHelper.translate('subject_attendance_trans.edit_attendance').toTitleCase() : AppHelper.translate('subject_attendance_trans.add_attendance').toTitleCase(),
+        widget.attendance != null ? AppHelper.translate('edit_attendance').toTitleCase() : AppHelper.translate('add_attendance').toTitleCase(),
         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface),
       ),
       centerTitle: true,
@@ -145,7 +145,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                   const Icon(Symbols.save, size: 20, color: Colors.white),
                   const SizedBox(width: 8),
                   Text(
-                    AppHelper.translate('subject_attendance_trans.save').toSentenceCase(),
+                    AppHelper.translate('save').toSentenceCase(),
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white),
                   ),
                 ],
@@ -161,11 +161,11 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
       return _buildErrorState(
         icon: Symbols.warning,
         color: Colors.red,
-        message: AppHelper.translate('subject_attendance_trans.invalid_slots_detected'),
+        message: AppHelper.translate('invalid_slots_detected'),
         action: TextButton.icon(
           onPressed: () => controller.deleteAttendance(context),
           icon: const Icon(Symbols.delete, color: Colors.red),
-          label: Text(AppHelper.translate('subject_attendance_trans.delete_attendance'), style: const TextStyle(color: Colors.red)),
+          label: Text(AppHelper.translate('delete_attendance'), style: const TextStyle(color: Colors.red)),
         ),
       );
     }
@@ -198,10 +198,10 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                     child: Text(
                       AppHelper.translate(
                         controller.noSlotsScheduled.value
-                            ? 'subject_attendance_trans.no_slots_scheduled'
+                            ? 'no_slots_scheduled'
                             : controller.slotsExhausted.value
-                            ? 'subject_attendance_trans.slots_exhausted'
-                            : 'subject_attendance_trans.you_have_no_active_slot_this_moment',
+                            ? 'slots_exhausted'
+                            : 'you_have_no_active_slot_this_moment',
                       ),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurface,
@@ -230,12 +230,12 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  "${AppHelper.translate('subject_attendance_trans.student_list').toTitleCase()} (${controller.listStudent.length})",
+                  "${AppHelper.translate('student_list').toTitleCase()} (${controller.listStudent.length})",
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface),
                 ),
                 if (isDesktop)
                   Text(
-                    AppHelper.translate('subject_attendance_trans.select_status_for_each_student'),
+                    AppHelper.translate('select_status_for_each_student'),
                     style: TextStyle(fontSize: 12, color: _subtleText),
                   ),
               ],
@@ -280,13 +280,13 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      AppHelper.translate('subject_attendance_trans.title').toUpperCase(),
+                      AppHelper.translate('title').toUpperCase(),
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _subtleText, letterSpacing: 1),
                     ),
                     InkWell(
                       onTap: () => controller.editTitle(context),
                       child: Text(
-                        controller.titleTX.text.isEmpty ? AppHelper.translate('subject_attendance_trans.enter_title') : controller.titleTX.text,
+                        controller.titleTX.text.isEmpty ? AppHelper.translate('enter_title') : controller.titleTX.text,
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: controller.titleTX.text.isEmpty ? _subtleText : Theme.of(context).colorScheme.onSurface),
                       ),
                     ),
@@ -296,7 +296,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
               IconButton(
                 onPressed: () => controller.editTitle(context),
                 icon: Icon(Symbols.edit, color: _subtleText, size: 20),
-                tooltip: AppHelper.translate('subject_attendance_trans.edit_title'),
+                tooltip: AppHelper.translate('edit_title'),
               ),
             ],
           ),
@@ -330,14 +330,14 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
     return Column(
       children: [
         _buildInfoRow(
-          label: AppHelper.translate('subject_attendance_trans.subject'),
+          label: AppHelper.translate('subject'),
           value: widget.subject.name ?? '',
           icon: Symbols.book,
         ),
         const SizedBox(height: 16),
         _buildInfoRow(
-          label: AppHelper.translate('subject_attendance_trans.date'),
-          value: controller.dateTime.value == null ? AppHelper.translate('subject_attendance_trans.not_set') : controller.timestampToString(controller.dateTime.value),
+          label: AppHelper.translate('date'),
+          value: controller.dateTime.value == null ? AppHelper.translate('not_set') : controller.timestampToString(controller.dateTime.value),
           icon: Symbols.calendar_month,
           // Only Admin can edit Date, or if it's not set
           isEditable: true, //controller.user.value?.role == 'admin',
@@ -351,8 +351,8 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
     return Column(
       children: [
         _buildInfoRow(
-          label: AppHelper.translate('subject_attendance_trans.slots'),
-          value: controller.selectedSlotNumbers.isEmpty ? AppHelper.translate(controller.availableSlots.isEmpty ? 'subject_attendance_trans.no_slot_available' : 'subject_attendance_trans.select_slots').toTitleCase() : controller.selectedSlotNumbers.map((n) => 'Slot $n').join(', '),
+          label: AppHelper.translate('slots'),
+          value: controller.selectedSlotNumbers.isEmpty ? AppHelper.translate(controller.availableSlots.isEmpty ? 'no_slot_available' : 'select_slots').toTitleCase() : controller.selectedSlotNumbers.map((n) => 'Slot $n').join(', '),
           icon: Symbols.grid_view,
           // Allow clicking only if there are slots to pick. If empty, dialog is useless.
           isEditable: widget.attendance == null && controller.availableSlots.isNotEmpty,
@@ -360,8 +360,8 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
         ),
         const SizedBox(height: 16),
         _buildInfoRow(
-          label: AppHelper.translate('subject_attendance_trans.note'),
-          value: controller.attNoteTX.text.isEmpty ? AppHelper.translate('subject_attendance_trans.add_note') : controller.attNoteTX.text,
+          label: AppHelper.translate('note'),
+          value: controller.attNoteTX.text.isEmpty ? AppHelper.translate('add_note') : controller.attNoteTX.text,
           icon: Symbols.note,
           isEditable: true,
           onTap: () => controller.editNote(context),
@@ -385,7 +385,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            AppHelper.translate('subject_attendance_trans.mark_all_as').toUpperCase(),
+            AppHelper.translate('mark_all_as').toUpperCase(),
             style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _subtleText, letterSpacing: 1),
           ),
           const SizedBox(height: 16),
@@ -393,10 +393,10 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
             spacing: 12,
             runSpacing: 12,
             children: [
-              _buildBulkPill(AppHelper.translate('subject_attendance_trans.present'), 'present'),
-              _buildBulkPill(AppHelper.translate('subject_attendance_trans.absent'), 'absent'),
-              _buildBulkPill(AppHelper.translate('subject_attendance_trans.sick'), 'sick'),
-              _buildBulkPill(AppHelper.translate('subject_attendance_trans.permission'), 'permission'),
+              _buildBulkPill(AppHelper.translate('present'), 'present'),
+              _buildBulkPill(AppHelper.translate('absent'), 'absent'),
+              _buildBulkPill(AppHelper.translate('sick'), 'sick'),
+              _buildBulkPill(AppHelper.translate('permission'), 'permission'),
             ],
           ),
         ],
@@ -438,7 +438,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          student.name ?? AppHelper.translate('subject_attendance_trans.unknown'),
+                          student.name ?? AppHelper.translate('unknown'),
                           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -498,12 +498,12 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
               decoration: BoxDecoration(color: _isDark ? Colors.white.withOpacity(0.02) : Colors.grey[50]),
               children: [
                 _tableHeader('#', align: TextAlign.center),
-                _tableHeader(AppHelper.translate('subject_attendance_trans.student_name')),
-                _tableHeader(AppHelper.translate('subject_attendance_trans.present'), align: TextAlign.center),
-                _tableHeader(AppHelper.translate('subject_attendance_trans.absent'), align: TextAlign.center),
-                _tableHeader(AppHelper.translate('subject_attendance_trans.sick'), align: TextAlign.center),
-                _tableHeader(AppHelper.translate('subject_attendance_trans.permission'), align: TextAlign.center),
-                _tableHeader(AppHelper.translate('subject_attendance_trans.note'), align: TextAlign.center),
+                _tableHeader(AppHelper.translate('student_name')),
+                _tableHeader(AppHelper.translate('present'), align: TextAlign.center),
+                _tableHeader(AppHelper.translate('absent'), align: TextAlign.center),
+                _tableHeader(AppHelper.translate('sick'), align: TextAlign.center),
+                _tableHeader(AppHelper.translate('permission'), align: TextAlign.center),
+                _tableHeader(AppHelper.translate('note'), align: TextAlign.center),
               ],
             ),
             // Body
@@ -628,7 +628,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
     final isSelected = currentStatus == statusId;
 
     Widget btn = Tooltip(
-      message: AppHelper.translate('subject_attendance_trans.$statusId').toTitleCase(),
+      message: AppHelper.translate('$statusId').toTitleCase(),
       child: InkWell(
         onTap: () => controller.changeAttendanceStatus(studentId, statusId),
         borderRadius: BorderRadius.circular(50),
@@ -660,7 +660,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
           btn,
           const SizedBox(height: 4),
           Text(
-            AppHelper.translate('subject_attendance_trans.$statusId').toTitleCase(),
+            AppHelper.translate('$statusId').toTitleCase(),
             style: TextStyle(
               fontSize: 10,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
@@ -712,7 +712,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
     AppModal.show(
       context: context,
       builder: (dialogContext) => controller.inputSheet(
-        title: AppHelper.translate('subject_attendance_trans.student_note').toTitleCase(),
+        title: AppHelper.translate('student_note').toTitleCase(),
         controller: controller.singleNoteTX,
         onSubmit: () {
           controller.changeAttendanceNotes(context, student.id, controller.singleNoteTX.text);
@@ -729,7 +729,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
         backgroundColor: _cardColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
-          AppHelper.translate('subject_attendance_trans.select_slots'),
+          AppHelper.translate('select_slots'),
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Theme.of(context).colorScheme.onSurface),
         ),
         content: Obx(
@@ -784,7 +784,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: Text(
-              AppHelper.translate('subject_attendance_trans.confirm').toUpperCase(),
+              AppHelper.translate('confirm').toUpperCase(),
               style: TextStyle(color: _primaryColor, fontWeight: FontWeight.bold),
             ),
           ),

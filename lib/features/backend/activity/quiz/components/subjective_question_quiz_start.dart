@@ -7,14 +7,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/activity/quiz_result_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/view_question_content.dart' show ViewQuestionContent;
-import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
@@ -174,58 +171,62 @@ class _SubjectiveQuestionQuizStartState extends State<SubjectiveQuestionQuizStar
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // --- Question Content ---
-          ViewQuestionContent(question: widget.question, fontSize: 16),
+    return GestureDetector(
+      onTap: () => FocusScope.of(context).unfocus(), // <-- ADD TAP DETECTOR
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, // <-- ADD SCROLL TO DISMISS
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // --- Question Content ---
+            ViewQuestionContent(question: widget.question),
 
-          const SizedBox(height: 24),
-          Divider(height: 1, color: Theme.of(context).dividerColor),
-          const SizedBox(height: 24),
+            const SizedBox(height: 24),
+            Divider(height: 1, color: Theme.of(context).dividerColor),
+            const SizedBox(height: 24),
 
-          // --- Answer Input ---
-          Text(
-            "Type your answer:",
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Colors.grey,
-              fontStyle: FontStyle.italic,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: answerController,
-            maxLines: 8,
-            minLines: 4,
-            decoration:
-                AppDecoration.customInputDecoration(
-                  context,
-                  hintText: "Write your answer here...",
-                ).copyWith(
-                  filled: true,
-                  fillColor: Theme.of(context).cardColor,
-                  contentPadding: const EdgeInsets.all(16),
-                ),
-            style: AppDecoration.inputTextStyle(context),
-            onChanged: (value) => _onTextChanged(),
-          ),
-
-          // --- Attachment Section ---
-          if (widget.question.subjectiveAllowFileUpload ?? false) ...[
-            const SizedBox(height: 32),
+            // --- Answer Input ---
             Text(
-              "Attachment (Optional):",
+              "Type your answer:",
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Colors.grey,
                 fontStyle: FontStyle.italic,
               ),
             ),
             const SizedBox(height: 12),
-            _buildAttachmentZone(),
+            TextField(
+              controller: answerController,
+              maxLines: 8,
+              minLines: 4,
+              decoration:
+                  AppDecoration.customInputDecoration(
+                    context,
+                    hintText: "Write your answer here...",
+                  ).copyWith(
+                    filled: true,
+                    fillColor: Theme.of(context).cardColor,
+                    contentPadding: const EdgeInsets.all(16),
+                  ),
+              style: AppDecoration.inputTextStyle(context),
+              onChanged: (value) => _onTextChanged(),
+            ),
+
+            // --- Attachment Section ---
+            if (widget.question.subjectiveAllowFileUpload ?? false) ...[
+              const SizedBox(height: 32),
+              Text(
+                "Attachment (Optional):",
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Colors.grey,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _buildAttachmentZone(),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

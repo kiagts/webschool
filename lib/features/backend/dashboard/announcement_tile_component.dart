@@ -33,99 +33,209 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      if (controller.isLoading.value) {
-        return const SizedBox.shrink();
-      }
-      if (controller.announcements.isEmpty) {
+      if (controller.isLoading.value || controller.announcements.isEmpty) {
         return const SizedBox.shrink();
       }
 
-      return Container(
-        height: 100,
-        padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF6A82FB), Color(0xFFFC5C7D)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF6A82FB).withOpacity(0.3),
-              blurRadius: 15,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            // --- Icon Container ---
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withOpacity(0.3), width: 1.5),
-              ),
-              child: const Icon(Remix.megaphone_fill, color: Colors.white, size: 24),
-            ),
-
-            const SizedBox(width: 16),
-
-            // --- Vertical Divider ---
-            Container(
-              width: 1,
-              height: 50,
-              color: Colors.white.withOpacity(0.3),
-            ),
-
-            const SizedBox(width: 16),
-
-            // --- Carousel Content ---
-            Expanded(
-              child: CarouselSlider.builder(
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800), // Keeps desktop looking tidy
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CarouselSlider.builder(
                 itemCount: controller.announcements.length,
                 carouselController: controller.carouselController,
                 itemBuilder: (context, index, realIndex) {
                   final announcement = controller.announcements[index];
                   return GestureDetector(
                     onTap: () => _showDetailModal(context, announcement),
-                    child: _buildAnnouncementItem(announcement),
+                    child: _buildCompactCard(announcement, context),
                   );
                 },
                 options: CarouselOptions(
-                  height: 80,
-                  viewportFraction: 1.0,
+                  height: 125, // Very compact height
+                  viewportFraction: 1.0, // Fills the whole width
                   autoPlay: true,
-                  scrollPhysics: const NeverScrollableScrollPhysics(),
-                  autoPlayInterval: const Duration(seconds: 6),
+                  autoPlayInterval: const Duration(seconds: 7),
                   autoPlayAnimationDuration: const Duration(milliseconds: 800),
                   autoPlayCurve: Curves.fastOutSlowIn,
-                  scrollDirection: Axis.vertical,
+                  onPageChanged: (index, reason) {
+                    controller.currentIndex.value = index;
+                  },
                 ),
               ),
-            ),
+              const SizedBox(height: 12),
 
-            // --- Navigation Controls ---
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _buildNavButton(
-                  icon: Icons.keyboard_arrow_up_rounded,
-                  onTap: () => controller.carouselController.previousPage(),
-                ),
-                const SizedBox(height: 4),
-                _buildNavButton(
-                  icon: Icons.keyboard_arrow_down_rounded,
-                  onTap: () => controller.carouselController.nextPage(),
-                ),
-              ],
-            ),
-          ],
+              // Ultra-minimal dot indicators
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: controller.announcements.asMap().entries.map((entry) {
+                  return Obx(() {
+                    final isActive = controller.currentIndex.value == entry.key;
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      width: isActive ? 16.0 : 6.0,
+                      height: 6.0,
+                      margin: const EdgeInsets.symmetric(horizontal: 3.0),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        color: isActive ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor.withOpacity(0.3),
+                      ),
+                    );
+                  });
+                }).toList(),
+              ),
+            ],
+          ),
         ),
       );
     });
+  }
+
+  Widget _buildCompactCard(NoticeBoardModel data, BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? const Color(0xFF262837) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF1A202C);
+    final subtitleColor = isDark ? Colors.white60 : const Color(0xFF718096);
+
+    final hasImage = data.image != null && data.image!.isNotEmpty;
+
+    String dateText = "";
+    if (data.createdAt != null) {
+      dateText = DateFormat('MMM dd, yyyy').format(data.createdAt!.toDate());
+    }
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 4.0),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+        border: isDark ? Border.all(color: Colors.white10) : null,
+      ),
+      child: Row(
+        children: [
+          // 1. Image Thumbnail (Left)
+          Container(
+            width: 110,
+            height: double.infinity,
+            padding: const EdgeInsets.all(8.0),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: hasImage
+                  ? Image.network(
+                      data.image!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => _buildGradientThumbnail(),
+                    )
+                  : _buildGradientThumbnail(),
+            ),
+          ),
+
+          // 2. Text Content (Right)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 14, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // Badges & Date
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          data.status?.toUpperCase() ?? "NEW",
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        dateText,
+                        style: TextStyle(
+                          color: subtitleColor,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+
+                  // Title
+                  Text(
+                    data.title ?? 'No Title',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+
+                  // Description Snippet
+                  Text(
+                    data.description ?? 'Tap to read more details...',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: subtitleColor,
+                      fontSize: 13,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // 3. Tiny Action Icon
+          Padding(
+            padding: const EdgeInsets.only(right: 16.0),
+            child: Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 12,
+              color: subtitleColor.withOpacity(0.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGradientThumbnail() {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF6A82FB), Color(0xFFFC5C7D)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Center(
+        child: Icon(Remix.megaphone_fill, color: Colors.white.withOpacity(0.8), size: 28),
+      ),
+    );
   }
 
   void _showDetailModal(BuildContext context, NoticeBoardModel data) {
@@ -137,103 +247,9 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
       },
     );
   }
-
-  Widget _buildAnnouncementItem(NoticeBoardModel data) {
-    String dateText = "";
-    if (data.createdAt != null) {
-      dateText = DateFormat('MMM dd, yyyy').format(data.createdAt!.toDate());
-    }
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: const Text(
-                "NEW",
-                style: TextStyle(
-                  color: Color(0xFFFC5C7D),
-                  fontSize: 9,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              dateText,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.9),
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          data.title ?? 'No Title',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 0.3,
-            shadows: [
-              Shadow(
-                offset: Offset(0, 1),
-                blurRadius: 2,
-                color: Colors.black12,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 2),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                data.description ?? 'Tap to read more details...',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.85),
-                  fontSize: 12,
-                ),
-              ),
-            ),
-            Icon(Icons.arrow_forward_ios_rounded, size: 10, color: Colors.white.withOpacity(0.7)),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildNavButton({required IconData icon, required VoidCallback onTap}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.2),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(icon, color: Colors.white, size: 16),
-      ),
-    );
-  }
 }
 
-// --- NEW COMPONENT: PROFESSIONAL DETAIL MODAL ---
+// --- PROFESSIONAL DETAIL MODAL ---
 class _AnnouncementDetailModal extends StatelessWidget {
   final NoticeBoardModel data;
 
@@ -242,11 +258,12 @@ class _AnnouncementDetailModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF262837) : Colors.white;
-    final textColor = isDark ? Colors.white : Colors.black87;
-    final secondaryText = isDark ? Colors.white70 : Colors.black54;
+    final bgColor = isDark ? const Color(0xFF1E1E2C) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF2D3748);
+    final secondaryText = isDark ? Colors.white60 : const Color(0xFF718096);
 
     final formattedDate = data.createdAt != null ? DateFormat('EEEE, MMM dd, yyyy • hh:mm a').format(data.createdAt!.toDate()) : '';
+    final hasImage = data.image != null && data.image!.isNotEmpty;
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -254,16 +271,16 @@ class _AnnouncementDetailModal extends StatelessWidget {
       child: Container(
         width: double.infinity,
         constraints: BoxConstraints(
-          maxWidth: 600,
-          maxHeight: MediaQuery.of(context).size.height * 0.80, // Increased height limit
+          maxWidth: 500, // Kept compact for desktop too
+          maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.25),
-              blurRadius: 25,
+              color: Colors.black.withOpacity(0.15),
+              blurRadius: 30,
               offset: const Offset(0, 10),
             ),
           ],
@@ -272,35 +289,33 @@ class _AnnouncementDetailModal extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // --- 1. Header (Image or Gradient) ---
+            // Header Image/Gradient
             Stack(
               children: [
                 Container(
-                  height: 200,
+                  height: 180, // Slightly more compact header
                   decoration: BoxDecoration(
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                    gradient: (data.image == null || data.image!.isEmpty)
-                        ? const LinearGradient(
+                    gradient: hasImage
+                        ? null
+                        : const LinearGradient(
                             colors: [Color(0xFF6A82FB), Color(0xFFFC5C7D)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                          )
-                        : null,
-                    image: (data.image != null && data.image!.isNotEmpty)
+                          ),
+                    image: hasImage
                         ? DecorationImage(
                             image: NetworkImage(data.image!),
                             fit: BoxFit.cover,
                           )
                         : null,
                   ),
-                  child: (data.image == null || data.image!.isEmpty)
-                      ? Center(
-                          child: Icon(Remix.megaphone_fill, color: Colors.white.withOpacity(0.5), size: 60),
-                        )
-                      : null,
+                  child: hasImage
+                      ? null
+                      : Center(
+                          child: Icon(Remix.megaphone_fill, color: Colors.white.withOpacity(0.3), size: 50),
+                        ),
                 ),
-
-                // Close Button
                 Positioned(
                   top: 12,
                   right: 12,
@@ -310,12 +325,12 @@ class _AnnouncementDetailModal extends StatelessWidget {
                       onTap: () => Navigator.of(context).pop(),
                       borderRadius: BorderRadius.circular(20),
                       child: Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.3),
+                          color: Colors.black.withOpacity(0.4),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.close, color: Colors.white, size: 20),
+                        child: const Icon(Icons.close, color: Colors.white, size: 18),
                       ),
                     ),
                   ),
@@ -323,28 +338,27 @@ class _AnnouncementDetailModal extends StatelessWidget {
               ],
             ),
 
-            // --- 2. Content Body (Scrollable) ---
+            // Content Body
             Flexible(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+                padding: const EdgeInsets.all(24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // --- FIXED OVERFLOW ISSUE HERE ---
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF6A82FB).withOpacity(0.1),
+                            color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text(
-                            "ANNOUNCEMENT",
+                          child: Text(
+                            data.status?.toUpperCase() ?? "ANNOUNCEMENT",
                             style: TextStyle(
-                              color: Color(0xFF6A82FB),
+                              color: Theme.of(context).colorScheme.primary,
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
                               letterSpacing: 0.5,
@@ -352,34 +366,21 @@ class _AnnouncementDetailModal extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        // Wrap the date row in Flexible to prevent overflow
                         Flexible(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Remix.time_line, size: 14, color: secondaryText),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  formattedDate,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis, // Truncate if too long
-                                  style: TextStyle(
-                                    color: secondaryText,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
+                          child: Text(
+                            formattedDate,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: secondaryText,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 16),
-
-                    // Title
                     Text(
                       data.title ?? 'No Title',
                       style: TextStyle(
@@ -389,18 +390,15 @@ class _AnnouncementDetailModal extends StatelessWidget {
                         height: 1.3,
                       ),
                     ),
-
                     const SizedBox(height: 16),
                     Divider(color: secondaryText.withOpacity(0.1), height: 1),
                     const SizedBox(height: 16),
-
-                    // Description (Full Text, Scrolls due to SingleChildScrollView)
                     Text(
                       data.description ?? 'No details available.',
                       style: TextStyle(
                         color: textColor.withOpacity(0.9),
                         fontSize: 15,
-                        height: 1.6,
+                        height: 1.5,
                       ),
                     ),
                   ],
@@ -408,21 +406,20 @@ class _AnnouncementDetailModal extends StatelessWidget {
               ),
             ),
 
-            // --- 3. Footer ---
+            // Footer
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
               child: SizedBox(
                 width: double.infinity,
-                child: ElevatedButton(
+                child: TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark ? const Color(0xFF35384B) : const Color(0xFFF5F7FA),
-                    foregroundColor: isDark ? Colors.white : Colors.black87,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  style: TextButton.styleFrom(
+                    backgroundColor: isDark ? const Color(0xFF35384B) : const Color(0xFFF1F5F9),
+                    foregroundColor: isDark ? Colors.white : const Color(0xFF1A202C),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: const Text("Dismiss", style: TextStyle(fontWeight: FontWeight.w600)),
+                  child: const Text("Got it", style: TextStyle(fontWeight: FontWeight.bold)),
                 ),
               ),
             ),
@@ -439,6 +436,7 @@ class AnnouncementTileController extends GetxController {
   final errorMessage = RxnString();
   final announcements = RxList<NoticeBoardModel>([]);
   final carouselController = CarouselSliderController();
+  final currentIndex = 0.obs;
 
   @override
   void onInit() {

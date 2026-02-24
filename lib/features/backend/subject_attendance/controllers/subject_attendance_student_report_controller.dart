@@ -357,7 +357,7 @@ class SubjectAttendanceStudentReportController extends GetxController {
 
       // Row 0: Title
       var titleCell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 0));
-      titleCell.value = excel_package.TextCellValue(AppHelper.translate('subject_attendance_trans.attendance_summary'));
+      titleCell.value = excel_package.TextCellValue(AppHelper.translate('attendance_summary'));
       titleCell.cellStyle = titleStyle;
       sheet.setRowHeight(0, 30.0);
 
@@ -368,7 +368,7 @@ class SubjectAttendanceStudentReportController extends GetxController {
 
       // Row 2: Subject
       var subjectCell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 2));
-      subjectCell.value = excel_package.TextCellValue("${AppHelper.translate('subject_attendance_trans.subject')}: $subjectName");
+      subjectCell.value = excel_package.TextCellValue("${AppHelper.translate('subject')}: $subjectName");
       subjectCell.cellStyle = metaStyle;
 
       // Row 3: Date Range
@@ -421,12 +421,12 @@ class SubjectAttendanceStudentReportController extends GetxController {
 
       List<String> headers = [
         AppHelper.translate('no').toTitleCase(),
-        AppHelper.translate('subject_attendance_trans.student_name').toTitleCase(),
+        AppHelper.translate('student_name').toTitleCase(),
         '%',
-        (AppHelper.translate('subject_attendance_trans.p')),
-        (AppHelper.translate('subject_attendance_trans.a')),
-        (AppHelper.translate('subject_attendance_trans.i')),
-        (AppHelper.translate('subject_attendance_trans.s')),
+        (AppHelper.translate('p')),
+        (AppHelper.translate('a')),
+        (AppHelper.translate('i')),
+        (AppHelper.translate('s')),
       ];
 
       for (var date in dateHeaders) {

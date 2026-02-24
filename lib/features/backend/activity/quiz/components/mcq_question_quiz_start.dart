@@ -26,7 +26,7 @@ class McqQuestionQuizStart extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // --- Question Content ---
-          ViewQuestionContent(question: question, fontSize: 16),
+          ViewQuestionContent(question: question),
 
           const SizedBox(height: 24),
           Divider(height: 1, color: Theme.of(context).dividerColor),
@@ -134,7 +134,7 @@ class McqQuestionQuizStart extends StatelessWidget {
                   child: Text(
                     optionText,
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 14,
                       height: 1.4,
                       fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                       color: isSelected ? textColor : textColor.withOpacity(0.8),

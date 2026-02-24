@@ -101,7 +101,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(selectedDateRange),
-              child: Text(AppHelper.translate('subject_attendance_trans.confirm').toTitleCase()),
+              child: Text(AppHelper.translate('confirm').toTitleCase()),
             ),
           ],
         );
@@ -278,7 +278,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (attendance.title != null && attendance.title!.isNotEmpty) ...[
-                    _buildInfoLabel(AppHelper.translate('subject_attendance_trans.title')),
+                    _buildInfoLabel(AppHelper.translate('title')),
                     const SizedBox(height: 4),
                     Text(
                       attendance.title!,
@@ -287,12 +287,12 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                     const SizedBox(height: 16),
                   ],
                   if (attendance.note != null && attendance.note!.isNotEmpty) ...[
-                    _buildInfoLabel(AppHelper.translate('subject_attendance_trans.note')),
+                    _buildInfoLabel(AppHelper.translate('note')),
                     const SizedBox(height: 4),
                     Text(attendance.note!, style: TextStyle(fontSize: 14, color: _textPrimary)),
                     const SizedBox(height: 16),
                   ],
-                  _buildInfoLabel(AppHelper.translate('subject_attendance_trans.slots')),
+                  _buildInfoLabel(AppHelper.translate('slots')),
                   const SizedBox(height: 8),
                   _buildSlotPills(attendance),
                 ],
@@ -308,7 +308,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                   child: const Icon(EvaIcons.edit2Outline, color: Colors.blueGrey, size: 20),
                 ),
                 title: Text(
-                  AppHelper.translate('subject_attendance_trans.edit_attendance').toTitleCase(),
+                  AppHelper.translate('edit_attendance').toTitleCase(),
                   style: TextStyle(fontWeight: FontWeight.w600, color: _textPrimary),
                 ),
                 trailing: const Icon(EvaIcons.arrowIosForwardOutline, size: 16, color: Colors.grey),
@@ -325,7 +325,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                 child: const Icon(EvaIcons.trash2Outline, color: Colors.redAccent, size: 20),
               ),
               title: Text(
-                AppHelper.translate('subject_attendance_trans.delete_attendance').toTitleCase(),
+                AppHelper.translate('delete_attendance').toTitleCase(),
                 style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600),
               ),
               trailing: const Icon(EvaIcons.arrowIosForwardOutline, size: 16, color: Colors.grey),
@@ -454,8 +454,8 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
       builder: (context, constraints) {
         bool isMobile = constraints.maxWidth < 800;
 
-        Widget studentStat = _buildStatItem(AppHelper.translate('subject_attendance_trans.student_list'), totalStudents.toString(), Remix.group_line, Colors.blue);
-        Widget sessionStat = _buildStatItem(AppHelper.translate('subject_attendance_trans.total_sessions'), totalSessions.toString(), Remix.calendar_check_line, Colors.purple);
+        Widget studentStat = _buildStatItem(AppHelper.translate('student_list'), totalStudents.toString(), Remix.group_line, Colors.blue);
+        Widget sessionStat = _buildStatItem(AppHelper.translate('total_sessions'), totalSessions.toString(), Remix.calendar_check_line, Colors.purple);
 
         // --- Pie Chart Implementation ---
         Widget pieChartSection = Container(
@@ -492,11 +492,11 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _buildLegendItem(AppHelper.translate('subject_attendance_trans.present'), stats['present']!, totalChecks, _iconPresent),
-                  _buildLegendItem(AppHelper.translate('subject_attendance_trans.absent'), stats['absent']!, totalChecks, _iconAbsent),
-                  _buildLegendItem(AppHelper.translate('subject_attendance_trans.sick'), stats['sick']!, totalChecks, _iconSick),
-                  _buildLegendItem(AppHelper.translate('subject_attendance_trans.permission'), stats['permission']!, totalChecks, _iconPerm),
-                  _buildLegendItem(AppHelper.translate('subject_attendance_trans.unknown'), stats['na']!, totalChecks, _isDark ? Colors.grey : _iconNa.withOpacity(0.5)),
+                  _buildLegendItem(AppHelper.translate('present'), stats['present']!, totalChecks, _iconPresent),
+                  _buildLegendItem(AppHelper.translate('absent'), stats['absent']!, totalChecks, _iconAbsent),
+                  _buildLegendItem(AppHelper.translate('sick'), stats['sick']!, totalChecks, _iconSick),
+                  _buildLegendItem(AppHelper.translate('permission'), stats['permission']!, totalChecks, _iconPerm),
+                  _buildLegendItem(AppHelper.translate('unknown'), stats['na']!, totalChecks, _isDark ? Colors.grey : _iconNa.withOpacity(0.5)),
                 ],
               ),
             ],
@@ -569,7 +569,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                           Icon(Remix.bar_chart_grouped_line, size: 20, color: Theme.of(context).primaryColor),
                           const SizedBox(width: 10),
                           Text(
-                            AppHelper.translate('subject_attendance_trans.attendance_summary'),
+                            AppHelper.translate('attendance_summary'),
                             style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: _textPrimary),
                           ),
                         ],
@@ -764,31 +764,31 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
         icon = Icons.check_circle;
         color = _iconPresent;
         bgColor = _bgPresent;
-        tooltip = AppHelper.translate('subject_attendance_trans.present');
+        tooltip = AppHelper.translate('present');
         break;
       case 'absent':
         icon = Icons.cancel;
         color = _iconAbsent;
         bgColor = _bgAbsent;
-        tooltip = AppHelper.translate('subject_attendance_trans.absent');
+        tooltip = AppHelper.translate('absent');
         break;
       case 'permission':
         icon = Icons.info;
         color = _iconPerm;
         bgColor = _bgPerm;
-        tooltip = AppHelper.translate('subject_attendance_trans.permission');
+        tooltip = AppHelper.translate('permission');
         break;
       case 'sick':
         icon = Icons.medication;
         color = _iconSick;
         bgColor = _bgSick;
-        tooltip = AppHelper.translate('subject_attendance_trans.sick');
+        tooltip = AppHelper.translate('sick');
         break;
       default:
         icon = Icons.remove_circle_outline;
         color = _iconNa;
         bgColor = _isDark ? Colors.grey[800]! : Colors.grey.shade50;
-        tooltip = AppHelper.translate('subject_attendance_trans.not_set');
+        tooltip = AppHelper.translate('not_set');
     }
     return Tooltip(
       message: tooltip,
@@ -809,22 +809,22 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
       case 'present':
         color = _iconPresent;
         bg = _bgPresent;
-        text = AppHelper.translate('subject_attendance_trans.present');
+        text = AppHelper.translate('present');
         break;
       case 'absent':
         color = _iconAbsent;
         bg = _bgAbsent;
-        text = AppHelper.translate('subject_attendance_trans.absent');
+        text = AppHelper.translate('absent');
         break;
       case 'permission':
         color = _iconPerm;
         bg = _bgPerm;
-        text = AppHelper.translate('subject_attendance_trans.permission');
+        text = AppHelper.translate('permission');
         break;
       case 'sick':
         color = _iconSick;
         bg = _bgSick;
-        text = AppHelper.translate('subject_attendance_trans.sick');
+        text = AppHelper.translate('sick');
         break;
       default:
         color = Colors.grey;
@@ -963,7 +963,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
 
       // Row 0: Title
       var titleCell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 0));
-      titleCell.value = excel_package.TextCellValue(AppHelper.translate('subject_attendance_trans.attendance_summary'));
+      titleCell.value = excel_package.TextCellValue(AppHelper.translate('attendance_summary'));
       titleCell.cellStyle = titleStyle;
       sheet.setRowHeight(0, 30.0);
 
@@ -974,7 +974,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
 
       // Row 2: Subject
       var subjectCell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 2));
-      subjectCell.value = excel_package.TextCellValue("${AppHelper.translate('subject_attendance_trans.subject')}: $subjectName");
+      subjectCell.value = excel_package.TextCellValue("${AppHelper.translate('subject')}: $subjectName");
       subjectCell.cellStyle = metaStyle;
 
       // Row 3: Generated At
@@ -985,7 +985,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
       // --- 3. Build Table Headers (Row 5) ---
       int headerRowIndex = 5;
 
-      List<String> headers = [AppHelper.translate('no').toTitleCase(), AppHelper.translate('subject_attendance_trans.student_name').toTitleCase()];
+      List<String> headers = [AppHelper.translate('no').toTitleCase(), AppHelper.translate('student_name').toTitleCase()];
 
       for (var attendance in controller.listData) {
         headers.add('${timestampToString(attendance.dateTime)}\n(${controller.formatSlots(attendance, context)})');
@@ -993,10 +993,10 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
 
       headers.addAll([
         '%', // [Updated] New Header
-        '${AppHelper.translate('total')} ${AppHelper.translate('subject_attendance_trans.p')}',
-        '${AppHelper.translate('total')} ${AppHelper.translate('subject_attendance_trans.a')}',
-        '${AppHelper.translate('total')} ${AppHelper.translate('subject_attendance_trans.i')}',
-        '${AppHelper.translate('total')} ${AppHelper.translate('subject_attendance_trans.s')}',
+        '${AppHelper.translate('total')} ${AppHelper.translate('p')}',
+        '${AppHelper.translate('total')} ${AppHelper.translate('a')}',
+        '${AppHelper.translate('total')} ${AppHelper.translate('i')}',
+        '${AppHelper.translate('total')} ${AppHelper.translate('s')}',
       ]);
 
       sheet.setRowHeight(headerRowIndex, 35.0);
@@ -1034,19 +1034,19 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
 
           switch (rawStatus) {
             case 'present':
-              shortStatus = AppHelper.translate('subject_attendance_trans.p');
+              shortStatus = AppHelper.translate('p');
               countP++;
               break;
             case 'absent':
-              shortStatus = AppHelper.translate('subject_attendance_trans.a');
+              shortStatus = AppHelper.translate('a');
               countA++;
               break;
             case 'permission':
-              shortStatus = AppHelper.translate('subject_attendance_trans.i');
+              shortStatus = AppHelper.translate('i');
               countPe++;
               break;
             case 'sick':
-              shortStatus = AppHelper.translate('subject_attendance_trans.s');
+              shortStatus = AppHelper.translate('s');
               countS++;
               break;
             default:
@@ -1140,7 +1140,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
           ),
           centerTitle: true,
           title: Text(
-            AppHelper.translate('subject_attendance_trans.attendance_record').toTitleCase(),
+            AppHelper.translate('attendance_record').toTitleCase(),
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textPrimary),
           ),
           actions: [
@@ -1150,7 +1150,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                 child: IconButton(
                   onPressed: exportToExcel,
                   icon: isExporting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Remix.file_excel_2_line, color: Colors.green),
-                  tooltip: AppHelper.translate('subject_attendance_trans.export_excel'),
+                  tooltip: AppHelper.translate('export_excel'),
                   style: IconButton.styleFrom(backgroundColor: _cardBg),
                 ),
               ),
@@ -1324,7 +1324,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                                             ),
                                             children: [
                                               _buildHeaderCell('#'),
-                                              _buildHeaderCell(AppHelper.translate('subject_attendance_trans.student_name').toUpperCase(), alignLeft: true),
+                                              _buildHeaderCell(AppHelper.translate('student_name').toUpperCase(), alignLeft: true),
                                               ...controller.listData.asMap().entries.map((entry) {
                                                 return InkWell(
                                                   onTap: () => _showSessionOptions(entry.value, entry.key),

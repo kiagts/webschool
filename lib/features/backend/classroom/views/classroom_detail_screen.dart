@@ -74,7 +74,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                   children: [
                     // 1. Mapel
                     _buildMenuCard(
-                      title: AppHelper.translate('classroom_detail.subject').toTitleCase(),
+                      title: AppHelper.translate('subject').toTitleCase(),
                       icon: Symbols.book_2_rounded,
                       color: const Color(0xFF5B8DEF),
                       width: itemWidth,
@@ -90,7 +90,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                     ),
                     // 3. Absensi
                     _buildMenuCard(
-                      title: AppHelper.translate('classroom_detail.attendance').toTitleCase(),
+                      title: AppHelper.translate('attendance').toTitleCase(),
                       icon: Symbols.event_available_rounded,
                       color: const Color(0xFF32C596),
                       width: itemWidth,
@@ -98,7 +98,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                     ),
                     // 4. Jadwal (Timetable)
                     _buildMenuCard(
-                      title: AppHelper.translate('classroom_detail.timetable').toTitleCase(),
+                      title: AppHelper.translate('timetable').toTitleCase(),
                       icon: Symbols.calendar_clock_rounded,
                       color: const Color(0xFF8B5CF6),
                       width: itemWidth,
@@ -106,7 +106,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                     ),
                     // 5. Anggota (Users)
                     _buildMenuCard(
-                      title: AppHelper.translate('classroom_detail.users').toTitleCase(),
+                      title: AppHelper.translate('users').toTitleCase(),
                       icon: Symbols.group_rounded,
                       color: const Color(0xFFFF6B6B),
                       width: itemWidth,
@@ -114,7 +114,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                     ),
                     // 6. Laporan (Report) - Posisi Terakhir di Mobile
                     _buildMenuCard(
-                      title: AppHelper.translate('classroom_detail.report').toTitleCase(),
+                      title: AppHelper.translate('report').toTitleCase(),
                       icon: Symbols.finance_mode_rounded,
                       color: const Color(0xFFE91E63), // Pink Accent
                       width: itemWidth,
@@ -148,7 +148,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
               ],
             ),
           ),
-          SafeArea(top: false, child: SizedBox()),
+          const SafeArea(top: false, child: SizedBox()),
         ],
       ),
     );
@@ -176,7 +176,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                 children: [
                   // 1. Mapel
                   _buildMenuCard(
-                    title: AppHelper.translate('classroom_detail.subject').toTitleCase(),
+                    title: AppHelper.translate('subject').toTitleCase(),
                     icon: Symbols.book_2_rounded,
                     color: const Color(0xFF5B8DEF),
                     width: 150,
@@ -192,7 +192,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                   ),
                   // 3. Absensi
                   _buildMenuCard(
-                    title: AppHelper.translate('classroom_detail.attendance').toTitleCase(),
+                    title: AppHelper.translate('attendance').toTitleCase(),
                     icon: Symbols.event_available_rounded,
                     color: const Color(0xFF32C596),
                     width: 150,
@@ -200,7 +200,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                   ),
                   // 4. Jadwal
                   _buildMenuCard(
-                    title: AppHelper.translate('classroom_detail.timetable').toTitleCase(),
+                    title: AppHelper.translate('timetable').toTitleCase(),
                     icon: Symbols.calendar_clock_rounded,
                     color: const Color(0xFF8B5CF6),
                     width: 150,
@@ -211,7 +211,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
 
                   // 5. Laporan (Report) - Posisi setelah Jadwal di Desktop
                   _buildMenuCard(
-                    title: AppHelper.translate('classroom_detail.report').toTitleCase(),
+                    title: AppHelper.translate('report').toTitleCase(),
                     icon: Symbols.finance_mode_rounded,
                     color: const Color(0xFFE91E63),
                     width: 150,
@@ -311,7 +311,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      widget.classroom.name ?? "Classroom",
+                      widget.classroom.name ?? AppHelper.translate('classroom'),
                       style: TextStyle(
                         fontSize: isMobile ? 20 : 24,
                         fontWeight: FontWeight.bold,
@@ -334,7 +334,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                           const Icon(Icons.school_outlined, color: Colors.white70, size: 14),
                           const SizedBox(width: 6),
                           Text(
-                            widget.classroom.runningYear ?? 'Academic Year',
+                            widget.classroom.runningYear ?? AppHelper.translate('academic_year'),
                             style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w500),
                           ),
                         ],

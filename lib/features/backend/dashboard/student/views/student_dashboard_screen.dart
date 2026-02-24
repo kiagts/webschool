@@ -119,12 +119,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 children: [
                   _buildSummaryGrid(crossAxisCount: 2),
                   const SizedBox(height: 30),
+                  AnnouncementTilePage(),
+                  const SizedBox(height: kSpacing),
                   _buildQuickMenuGrid(context),
                   const SizedBox(height: kSpacing),
                   SizedBox(height: 230, child: _buildActiveActivitiesSection()),
                   const SizedBox(height: kSpacing),
-                  AnnouncementTilePage(),
-                  const SizedBox(height: kSpacing),
+
                   SizedBox(height: 400, child: _buildTimelineSection()),
                   const SizedBox(height: kSpacing),
                   AspectRatio(aspectRatio: 1.3, child: _buildPerformanceSection()),
@@ -154,11 +155,11 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               children: [
                 _buildSummaryGrid(crossAxisCount: 4),
                 const SizedBox(height: 30),
+                AnnouncementTilePage(),
+                const SizedBox(height: kSpacing * 2),
                 _buildQuickMenuGrid(context),
                 const SizedBox(height: kSpacing * 2),
                 SizedBox(height: 250, child: _buildActiveActivitiesSection()),
-                const SizedBox(height: kSpacing * 2),
-                AnnouncementTilePage(),
                 const SizedBox(height: kSpacing * 2),
 
                 // Desktop: Performance Chart next to Activity List
@@ -207,12 +208,12 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               children: [
                 _buildSummaryGrid(crossAxisCount: 4),
                 const SizedBox(height: 40),
+                AnnouncementTilePage(),
+                const SizedBox(height: kSpacing * 2),
                 _buildQuickMenuGrid(context),
                 const SizedBox(height: kSpacing * 2),
                 SizedBox(height: 250, child: _buildActiveActivitiesSection()),
                 const SizedBox(height: kSpacing),
-                AnnouncementTilePage(),
-                const SizedBox(height: kSpacing * 2),
 
                 // Desktop: Performance Chart next to Activity List
                 SizedBox(

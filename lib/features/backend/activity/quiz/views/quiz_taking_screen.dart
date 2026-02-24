@@ -1,5 +1,3 @@
-import 'dart:ui'; // Required for FontFeature
-
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -854,33 +852,36 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
             ),
 
             // --- BODY ---
-            body: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                vertical: kSpacing,
-              ),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.03),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
+            body: GestureDetector(
+              onTap: () => FocusScope.of(context).unfocus(), // <-- ADD THIS TO DISMISS KEYBOARD
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+                  vertical: kSpacing,
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: PageView(
-                    controller: controller.pageController,
-                    physics: const NeverScrollableScrollPhysics(),
-                    children: (controller.activeQuizResult.value?.questions ?? []).map((questionId) {
-                      final question = controller.questionMap[questionId];
-                      if (question == null) return const Center(child: LoadingAnimationWidget());
-                      return viewQuestion(question);
-                    }).toList(),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.03),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: PageView(
+                      controller: controller.pageController,
+                      physics: const NeverScrollableScrollPhysics(),
+                      children: (controller.activeQuizResult.value?.questions ?? []).map((questionId) {
+                        final question = controller.questionMap[questionId];
+                        if (question == null) return const Center(child: LoadingAnimationWidget());
+                        return viewQuestion(question);
+                      }).toList(),
+                    ),
                   ),
                 ),
               ),

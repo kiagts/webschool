@@ -130,8 +130,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 children: [
                   _buildSummaryGrid(crossAxisCount: 2),
                   const SizedBox(height: 30),
+                  AnnouncementTilePage(),
+                  const SizedBox(height: kSpacing),
                   _buildAdminMenuGrid(context),
                   const SizedBox(height: kSpacing),
+
                   AspectRatio(aspectRatio: 1, child: _buildAdmissionPieChart()),
                   const SizedBox(height: kSpacing),
                   AspectRatio(aspectRatio: 1, child: _buildAttendanceBarChart()),
@@ -140,8 +143,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   const SizedBox(height: kSpacing),
                   AspectRatio(aspectRatio: 1, child: _buildDailyAttendanceChart()),
                   const SizedBox(height: kSpacing),
-                  AnnouncementTilePage(),
-                  const SizedBox(height: kSpacing),
+
                   _buildCalendarSection(),
                   const SafeArea(top: false, child: SizedBox.shrink()),
                 ],
@@ -165,6 +167,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               children: [
                 _buildSummaryGrid(crossAxisCount: 4),
                 const SizedBox(height: 30),
+                AnnouncementTilePage(),
+                const SizedBox(height: kSpacing * 2),
                 _buildAdminMenuGrid(context),
                 const SizedBox(height: kSpacing * 2),
 
@@ -195,8 +199,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 ),
                 const SizedBox(height: kSpacing * 2),
-                AnnouncementTilePage(),
-                const SizedBox(height: kSpacing * 2),
+
                 // Row 3: Calendar + Announcements
                 _buildCalendarSection(),
               ],
@@ -218,6 +221,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildSummaryGrid(crossAxisCount: 4),
+                const SizedBox(height: 40),
+                AnnouncementTilePage(),
                 const SizedBox(height: 40),
                 _buildAdminMenuGrid(context),
                 const SizedBox(height: kSpacing * 2),
@@ -250,15 +255,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
                 const SizedBox(height: kSpacing * 2),
 
-                // Row 3: Calendar + Announcements
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 2, child: _buildCalendarSection()),
-                    const SizedBox(width: kSpacing * 2),
-                    Expanded(flex: 1, child: AnnouncementTilePage()),
-                  ],
-                ),
+                _buildCalendarSection(),
               ],
             ),
           ),
@@ -417,28 +414,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Obx(() {
       final stats = [
         _StatData(
-          "Students",
+          AppHelper.translate("students").toTitleCase(),
           controller.totalStudents.value.toString(),
           EvaIcons.people,
           const Color(0xFFD6DFFF),
           const Color(0xFF6A82FB),
         ),
         _StatData(
-          "Teachers",
+          AppHelper.translate("teachers").toTitleCase(),
           controller.totalTeachers.value.toString(),
           EvaIcons.person,
           const Color(0xFFC7F0E6),
           const Color(0xFF1CB59C),
         ),
         _StatData(
-          "Classrooms",
+          AppHelper.translate("classrooms").toTitleCase(),
           controller.totalClassrooms.value.toString(),
           EvaIcons.grid,
           const Color(0xFFFFD6E0),
           const Color(0xFFF05A7E),
         ),
         _StatData(
-          "Subjects",
+          AppHelper.translate("subjects").toTitleCase(),
           controller.totalSubjects.value.toString(),
           EvaIcons.book,
           const Color(0xFFFFE8B3),
@@ -484,7 +481,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(color: stat.accentColor.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
                           child: Text(
-                            "Active",
+                            AppHelper.translate("active").toTitleCase(),
                             style: TextStyle(color: stat.accentColor, fontSize: 10, fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -526,12 +523,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("Admission Behaviour", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          Text(AppHelper.translate("admission_behaviour").toTitleCase(), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 15),
           Expanded(
             child: Obx(() {
               final data = controller.admissionStatusDistribution;
-              if (data.isEmpty) return const Center(child: Text("No Data"));
+              if (data.isEmpty) return Center(child: Text(AppHelper.translate("no_data").toTitleCase()));
 
               return Row(
                 children: [
@@ -590,10 +587,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("Overall Attendance", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate("overall_attendance").toTitleCase(), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
               Obx(() {
                 final range = controller.selectedAttendanceRange.value;
-                final String label = range == null ? "All Time" : "${DateFormat('d MMM').format(range.start)} - ${DateFormat('d MMM').format(range.end)}";
+                final String label = range == null ? AppHelper.translate("all_time").toTitleCase() : "${DateFormat('d MMM').format(range.start)} - ${DateFormat('d MMM').format(range.end)}";
 
                 return TextButton.icon(
                   onPressed: () => _pickDateRange(context),
@@ -610,7 +607,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               final data = controller.attendanceOverview;
 
               if (data.values.every((element) => element == 0)) {
-                return const Center(child: Text("No Data for Selected Period"));
+                return Center(child: Text(AppHelper.translate("no_data_for_selected_period")));
               }
 
               final present = data['Present'] ?? 0.0;
@@ -649,16 +646,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             Widget text;
                             switch (value.toInt()) {
                               case 0:
-                                text = const Text('Present', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
+                                text = Text(AppHelper.translate("present").toTitleCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
                                 break;
                               case 1:
-                                text = const Text('Absent', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
+                                text = Text(AppHelper.translate("absent").toTitleCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
                                 break;
                               case 2:
-                                text = const Text('Sick', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
+                                text = Text(AppHelper.translate("sick").toTitleCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
                                 break;
                               case 3:
-                                text = const Text('Permit', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
+                                text = Text(AppHelper.translate("permit").toTitleCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600));
                                 break;
                               default:
                                 text = const Text('');
@@ -724,7 +721,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               onPressed: () {
                 Navigator.of(context, rootNavigator: true).pop();
               },
-              child: const Text("Close"),
+              child: Text(AppHelper.translate("close").toTitleCase()),
             ),
             TextButton(
               onPressed: () {
@@ -733,7 +730,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 }
                 Navigator.of(context, rootNavigator: true).pop();
               },
-              child: const Text("Confirm"),
+              child: Text(AppHelper.translate("confirm").toTitleCase()),
             ),
           ],
         );
@@ -745,16 +742,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         quickDateRanges: !ResponsiveBuilder.isDesktop(context)
             ? []
             : [
-                drp.QuickDateRange(dateRange: null, label: "All Time (Remove Filter)"),
+                drp.QuickDateRange(dateRange: null, label: AppHelper.translate("all_time_remove_filter")),
                 drp.QuickDateRange(
-                  label: 'Last 7 days',
+                  label: AppHelper.translate("last_7_days"),
                   dateRange: drp.DateRange(
                     DateTime.now().subtract(const Duration(days: 7)),
                     DateTime.now(),
                   ),
                 ),
                 drp.QuickDateRange(
-                  label: 'Last 30 days',
+                  label: AppHelper.translate("last_30_days"),
                   dateRange: drp.DateRange(
                     DateTime.now().subtract(const Duration(days: 30)),
                     DateTime.now(),
@@ -773,13 +770,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("Monthly Trend Attendance", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          Text(AppHelper.translate("monthly_trend_attendance").toTitleCase(), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 15),
           Expanded(
             child: Obx(() {
               final data = controller.monthlyAttendanceTrend;
               if (data.isEmpty || data.values.every((map) => map.values.every((count) => count == 0))) {
-                return const Center(child: Text("No Data"));
+                return Center(child: Text(AppHelper.translate("no_data").toTitleCase()));
               }
 
               double maxTotalY = 0;
@@ -848,37 +845,41 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         int permit = (data[month]?['Permission'] ?? 0).toInt();
 
                         List<TextSpan> breakdown = [];
-                        if (present > 0)
+                        if (present > 0) {
                           breakdown.add(
                             TextSpan(
-                              text: '\nPresent: $present',
+                              text: '\n${AppHelper.translate("present").toTitleCase()}: $present',
                               style: const TextStyle(color: Colors.greenAccent, fontSize: 11, fontWeight: FontWeight.normal),
                             ),
                           );
-                        if (absent > 0)
+                        }
+                        if (absent > 0) {
                           breakdown.add(
                             TextSpan(
-                              text: '\nAbsent: $absent',
+                              text: '\n${AppHelper.translate("absent").toTitleCase()}: $absent',
                               style: const TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.normal),
                             ),
                           );
-                        if (sick > 0)
+                        }
+                        if (sick > 0) {
                           breakdown.add(
                             TextSpan(
-                              text: '\nSick: $sick',
+                              text: '\n${AppHelper.translate("sick").toTitleCase()}: $sick',
                               style: const TextStyle(color: Colors.orangeAccent, fontSize: 11, fontWeight: FontWeight.normal),
                             ),
                           );
-                        if (permit > 0)
+                        }
+                        if (permit > 0) {
                           breakdown.add(
                             TextSpan(
-                              text: '\nPermit: $permit',
+                              text: '\n${AppHelper.translate("permit").toTitleCase()}: $permit',
                               style: const TextStyle(color: Colors.lightBlueAccent, fontSize: 11, fontWeight: FontWeight.normal),
                             ),
                           );
+                        }
 
                         return BarTooltipItem(
-                          'Total: ${rod.toY.toInt()}',
+                          '${AppHelper.translate("total").toTitleCase()}: ${rod.toY.toInt()}',
                           const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                           children: breakdown,
                         );
@@ -957,7 +958,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text("Daily Present", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                Text(AppHelper.translate("daily_present").toTitleCase(), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                 TextButton.icon(
                   icon: const Icon(EvaIcons.calendarOutline, size: 16),
                   label: Text(
@@ -971,7 +972,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8.0),
               child: Text(
-                'Attendance for: $dateString (Bubble size indicates Present Percentage)',
+                '${AppHelper.translate("attendance_for")} $dateString (${AppHelper.translate("bubble_size_indicates_present_percentage")})',
                 style: const TextStyle(fontSize: 11, color: Colors.grey),
               ),
             ),
@@ -1002,7 +1003,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     if (data.isEmpty) {
       final isToday = selectedDate.day == DateTime.now().day && selectedDate.month == DateTime.now().month && selectedDate.year == DateTime.now().year;
-      return Center(child: Text(isToday ? "No data found today" : "No data found on this date."));
+      return Center(child: Text(isToday ? AppHelper.translate("no_data_found_today") : AppHelper.translate("no_data_found_on_this_date")));
     }
 
     final List<BubbleNode> leafNodes = data.map((classroomData) {
@@ -1073,7 +1074,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("Academic Calendar", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate("academic_calendar").toTitleCase(), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
               Icon(EvaIcons.calendarOutline, color: Theme.of(context).primaryColor),
             ],
           ),
@@ -1173,13 +1174,13 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("All Menus", style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate("all_menus").toTitleCase(), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
               TextButton.icon(
                 onPressed: () {
                   setState(() => isEditing = !isEditing);
                 },
                 icon: Icon(isEditing ? EvaIcons.checkmark : EvaIcons.editOutline),
-                label: Text(isEditing ? "Done" : "Edit"),
+                label: Text(isEditing ? AppHelper.translate("done").toTitleCase() : AppHelper.translate("edit").toTitleCase()),
                 style: TextButton.styleFrom(
                   foregroundColor: isEditing ? Colors.green : Theme.of(context).primaryColor,
                 ),
@@ -1190,7 +1191,7 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                "Drag items to rearrange. The top $limit items will appear in your Quick Menu.",
+                AppHelper.translate("drag_items_to_rearrange", args: [limit.toString()]),
                 style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 12),
               ),
             ),
@@ -1282,9 +1283,9 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                    child: const Text(
-                      "Visible",
-                      style: TextStyle(color: Colors.green, fontSize: 10, fontWeight: FontWeight.bold),
+                    child: Text(
+                      AppHelper.translate("visible").toTitleCase(),
+                      style: const TextStyle(color: Colors.green, fontSize: 10, fontWeight: FontWeight.bold),
                     ),
                   ),
                 const SizedBox(width: 15),

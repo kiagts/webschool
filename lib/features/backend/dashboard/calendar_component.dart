@@ -169,9 +169,9 @@ class _CalendarComponentState extends State<CalendarComponent> {
             fontWeight: FontWeight.w700,
             fontSize: 13,
           ),
-          titleTextStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-          leftChevronIcon: Icon(Remix.arrow_left_s_line, color: primaryColor, size: 24),
-          rightChevronIcon: Icon(Remix.arrow_right_s_line, color: primaryColor, size: 24),
+          titleTextStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          leftChevronIcon: Icon(Remix.arrow_left_s_line, color: primaryColor, size: 18),
+          rightChevronIcon: Icon(Remix.arrow_right_s_line, color: primaryColor, size: 18),
         ),
 
         // Days Styling
@@ -245,7 +245,7 @@ class _CalendarComponentState extends State<CalendarComponent> {
         // Up Next Section
         const Text(
           "Up Next",
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.5),
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: -0.5),
         ),
         const SizedBox(height: 16),
         if (_nextUpcomingEvent != null)
@@ -277,7 +277,7 @@ class _CalendarComponentState extends State<CalendarComponent> {
           children: [
             const Text(
               "Schedule",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.5),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: -0.5),
             ),
             if (_selectedDay != null)
               Text(
@@ -311,7 +311,7 @@ class _CalendarComponentState extends State<CalendarComponent> {
               children: [
                 Icon(Remix.calendar_2_line, size: 36, color: Colors.grey.shade300),
                 const SizedBox(height: 12),
-                Text("No events for this date", style: TextStyle(color: Colors.grey.shade500, fontSize: 14)),
+                Text("No events for this date", style: TextStyle(color: Colors.grey.shade500, fontSize: 13)),
               ],
             ),
           ),
@@ -408,7 +408,7 @@ class _CalendarComponentState extends State<CalendarComponent> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: textColor,
-                fontSize: 20,
+                fontSize: 17,
                 fontWeight: FontWeight.w800,
                 height: 1.2,
                 letterSpacing: -0.3,
@@ -488,7 +488,7 @@ class _CalendarComponentState extends State<CalendarComponent> {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontSize: 15,
+                        fontSize: 13,
                         color: textColor,
                       ),
                     ),

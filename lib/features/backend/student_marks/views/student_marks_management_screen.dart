@@ -10,6 +10,7 @@ import 'package:skulhub/models/student_marks/student_marks_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
+import 'package:skulhub/shared_components/backend/widget/custom_floating_menu_button.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -27,7 +28,7 @@ class StudentMarksManagementScreen extends StatefulWidget {
   State<StudentMarksManagementScreen> createState() => _StudentMarksManagementScreenState();
 }
 
-class _StudentMarksManagementScreenState extends State<StudentMarksManagementScreen> {
+class _StudentMarksManagementScreenState extends State<StudentMarksManagementScreen> with TickerProviderStateMixin {
   late StudentMarksManagementController controller;
 
   // --- Layout Constants (Desktop Table) ---
@@ -37,14 +38,20 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
   final double widthTotal = 90;
   final double widthAvg = 100;
 
+  // --- Floating Action Button Animation ---
+  late final AnimationController _fabController;
+  final ValueNotifier<bool> isFabVisible = ValueNotifier(true);
+
   @override
   void initState() {
     super.initState();
     controller = Get.put(StudentMarksManagementController());
+    _fabController = AnimationController(duration: const Duration(milliseconds: 500), vsync: this);
   }
 
   @override
   void dispose() {
+    _fabController.dispose();
     Get.delete<StudentMarksManagementController>();
     super.dispose();
   }
@@ -70,6 +77,8 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
 
     return Scaffold(
       backgroundColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).cardColor,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+      floatingActionButton: isAuthorized && ResponsiveBuilder.isMobile(context) ? _floatingButton() : null,
       body: isAuthorized
           ? ResponsiveBuilder(
               mobileBuilder: (context, constraints) => _buildMobileLayout(),
@@ -101,6 +110,28 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                 ],
               ),
             ),
+    );
+  }
+
+  // ===========================================================================
+  // MOBILE FLOATING BUTTON
+  // ===========================================================================
+  Widget _floatingButton() {
+    return CustomFloatingMenuButton(
+      animationController: _fabController,
+      isVisible: isFabVisible,
+      items: [
+        FloatingMenuItem(
+          icon: const Icon(Remix.file_list_3_line),
+          label: Text(AppHelper.translate('assessment_records'), style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+          onTap: () => _showMobileAssessmentsListModal(),
+        ),
+        FloatingMenuItem(
+          icon: const Icon(EvaIcons.plus),
+          label: Text(AppHelper.translate('add_mark'), style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+          onTap: () => controller.navigateToForm(context),
+        ),
+      ],
     );
   }
 
@@ -230,7 +261,8 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
     return Column(
       children: [
         const MobileAppbar(),
-        _buildMobileHeader(),
+        //_buildMobileHeader(),
+        SizedBox(height: 8),
         _buildFiltersMobileLikeReport(),
         Expanded(
           child: Obx(() {
@@ -246,68 +278,39 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
     );
   }
 
-  Widget _buildMobileHeader() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppHelper.translate('student_marks').toTitleCase(),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-                ),
-                Obx(
-                  () => Text(
-                    "${controller.listData.length} ${AppHelper.translate('records')}",
-                    style: TextStyle(fontSize: 12, color: _subtleText, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Row(
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).primaryColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: IconButton(
-                  icon: Icon(Remix.file_list_3_line, color: Theme.of(context).primaryColor, size: 20),
-                  onPressed: () => _showMobileAssessmentsListModal(),
-                  tooltip: AppHelper.translate('view_assessment_records'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              DynamicButton(
-                minimumSize: const Size(40, 40),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                onTap: () => controller.navigateToForm(context),
-                builder: (isHovered) => Row(
-                  children: [
-                    const Icon(EvaIcons.plus, size: 18, color: Colors.white),
-                    const SizedBox(width: 6),
-                    Text(
-                      AppHelper.translate('add').toTitleCase(),
-                      style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 13),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+  // Widget _buildMobileHeader() {
+  //   return Padding(
+  //     padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+  //     child: Row(
+  //       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  //       children: [
+  //         Expanded(
+  //           child: Column(
+  //             crossAxisAlignment: CrossAxisAlignment.start,
+  //             children: [
+  //               Text(
+  //                 AppHelper.translate('student_marks').toTitleCase(),
+  //                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+  //               ),
+  //               Obx(
+  //                 () => Text(
+  //                   "${controller.listData.length} ${AppHelper.translate('records')}",
+  //                   style: TextStyle(fontSize: 12, color: _subtleText, fontWeight: FontWeight.w600),
+  //                 ),
+  //               ),
+  //             ],
+  //           ),
+  //         ),
+  //       ],
+  //     ),
+  //   );
+  // }
 
   Widget _buildFiltersMobileLikeReport() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      // Reduced bottom padding from 16 to 12 for a tighter look
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         boxShadow: _softShadow,
@@ -327,7 +330,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                 onTap: () => _openClassroomSelection(),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6), // Reduced gap from 8 to 6
             Obx(
               () => _SoftDropdownButton(
                 label: controller.selectedSubject.value?.name ?? AppHelper.translate('subject'),
@@ -337,7 +340,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                 onTap: () => _openSubjectSelection(),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6), // Reduced gap from 8 to 6
             Obx(
               () => _SoftDropdownButton(
                 label: controller.selectedDateRange.value != null ? "${DateFormat('dd MMM').format(controller.selectedDateRange.value!.start)} - ${DateFormat('dd MMM').format(controller.selectedDateRange.value!.end)}" : AppHelper.translate('all_time').toTitleCase(),
@@ -507,7 +510,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
           onTap: () => _showMobileStudentDetailsModal(student, totalWeightedScore, totalWeightAttempted, averagePercent),
           borderRadius: BorderRadius.circular(16),
           child: Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12), // Compact padding
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(16),
@@ -523,27 +526,27 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
               children: [
                 CircleAvatar(
                   backgroundColor: _primaryColor.withOpacity(0.1),
-                  radius: 22,
+                  radius: 18, // Compact radius
                   child: Text(
                     '${i + 1}',
-                    style: TextStyle(color: _primaryColor, fontWeight: FontWeight.bold, fontSize: 13),
+                    style: TextStyle(color: _primaryColor, fontWeight: FontWeight.bold, fontSize: 12),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12), // Reduced spacing
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         student.name ?? '-',
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13), // Title FontSize 13
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 4),
                       Text(
                         "${AppHelper.translate('total_marks')}: ${totalWeightAttempted > 0 ? totalWeightedScore.toStringAsFixed(1) : '-'}",
-                        style: TextStyle(color: _subtleText, fontSize: 12, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: _subtleText, fontSize: 11, fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),
@@ -558,7 +561,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                     totalWeightAttempted > 0 ? "${averagePercent.toStringAsFixed(1)}%" : '-',
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 14,
+                      fontSize: 13, // Made slightly smaller to match compact theme
                       color: totalWeightAttempted > 0 ? _getScoreColor(averagePercent, 100) : _subtleText,
                     ),
                   ),
@@ -678,6 +681,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                         ),
                       ),
                       IconButton(
+                        visualDensity: VisualDensity.compact, // Make visual density compact
                         onPressed: totalWeightAttempted > 0 ? () => _showCalculationFormulaModal(student) : null,
                         icon: const Icon(Remix.calculator_line),
                         color: _primaryColor,
@@ -1872,40 +1876,55 @@ class _SoftDropdownButton extends StatelessWidget {
   final bool isActive;
   final VoidCallback onTap;
 
-  const _SoftDropdownButton({required this.label, required this.icon, required this.color, this.isActive = false, required this.onTap});
+  const _SoftDropdownButton({
+    required this.label,
+    required this.icon,
+    required this.color,
+    this.isActive = false,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
+    bool isMobile = ResponsiveBuilder.isMobile(context); // Check if on mobile
+
     Color bgColor = isActive ? color.withOpacity(isDark ? 0.2 : 0.12) : (isDark ? Colors.white.withOpacity(0.05) : const Color(0xFFF3F4F6));
+
+    // Dynamic sizing values based on screen type
+    double hPadding = isMobile ? 10.0 : 14.0;
+    double vPadding = isMobile ? 8.0 : 10.0;
+    double iconSize = isMobile ? 15.0 : 18.0;
+    double fontSize = isMobile ? 11.5 : 13.0;
+    double gap = isMobile ? 6.0 : 8.0;
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12), // Slightly softer radius for compact buttons
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: EdgeInsets.symmetric(horizontal: hPadding, vertical: vPadding),
           decoration: BoxDecoration(
             color: bgColor,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 18, color: isActive ? color : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-              const SizedBox(width: 8),
+              Icon(icon, size: iconSize, color: isActive ? color : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+              SizedBox(width: gap),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 220),
+                constraints: BoxConstraints(maxWidth: isMobile ? 150 : 220), // Tighter constraint for mobile
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: isActive ? color : Theme.of(context).colorScheme.onSurface),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: fontSize, color: isActive ? color : Theme.of(context).colorScheme.onSurface),
                 ),
               ),
-              const SizedBox(width: 6),
-              Icon(Remix.arrow_down_s_line, size: 18, color: isActive ? color : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+              SizedBox(width: gap - 2),
+              Icon(Remix.arrow_down_s_line, size: iconSize, color: isActive ? color : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
             ],
           ),
         ),

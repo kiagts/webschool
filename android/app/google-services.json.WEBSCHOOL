@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "888027317000",
+    "firebase_url": "https://school-f7011-default-rtdb.firebaseio.com",
+    "project_id": "school-f7011",
+    "storage_bucket": "school-f7011.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:888027317000:android:d9fe8d31ad8d4e906a62bd",
+        "android_client_info": {
+          "package_name": "com.teranos.webschool"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBRGYM5I2tUN0o7mBXPLRghrRRnRpbWBzM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

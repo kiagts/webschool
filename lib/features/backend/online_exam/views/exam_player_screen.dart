@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -77,7 +76,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     final isBackground = state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
 
     if (isBackground) {
-      if (controller.exam.value?.quizSuspiciousProtection ?? false) {
+      if (controller.exam.value?.enableSuspiciousProtection ?? false) {
         // Changed
         showCheatingNotification();
       }
@@ -159,8 +158,8 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     if (exam == null) return;
 
     // Logic for Question Count display
-    final int configuredCount = exam.quizNumberOfQuestion ?? 0;
-    final int actualAddedCount = (exam.quizQuestions ?? []).length;
+    final int configuredCount = exam.numberOfQuestions ?? 0;
+    final int actualAddedCount = (exam.questions ?? []).length;
     final int displayCount = actualAddedCount > configuredCount ? configuredCount : actualAddedCount;
 
     showModalBottomSheet(
@@ -207,10 +206,10 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                   ),
 
                   // Brief Description
-                  if (exam.briefDescription?.isNotEmpty ?? false) ...[
+                  if (exam.description?.isNotEmpty ?? false) ...[
                     const SizedBox(height: 8),
                     Text(
-                      exam.briefDescription!,
+                      exam.description!,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey),
                     ),
                   ],
@@ -228,8 +227,8 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        _detailItem(context, "Duration", "${exam.quizDuration} mins", EvaIcons.clockOutline, AppTheme.orange),
-                        _detailItem(context, "Pass Grade", "${exam.quizPassingGrade ?? 0}", EvaIcons.awardOutline, AppTheme.green),
+                        _detailItem(context, "Duration", "${exam.durationMinutes} mins", EvaIcons.clockOutline, AppTheme.orange),
+                        _detailItem(context, "Pass Grade", "${exam.passingGrade ?? 0}", EvaIcons.awardOutline, AppTheme.green),
                         _detailItem(context, "Questions", "$displayCount", EvaIcons.questionMarkCircleOutline, AppTheme.blue),
                       ],
                     ),
@@ -240,7 +239,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                   const SizedBox(height: 16),
 
                   // Instructions
-                  if (exam.quizInstruction?.isNotEmpty ?? false) ...[
+                  if (exam.description?.isNotEmpty ?? false) ...[
                     Row(
                       children: [
                         Icon(EvaIcons.bookOpenOutline, size: 20, color: Theme.of(context).textTheme.titleMedium?.color),
@@ -253,7 +252,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      exam.quizInstruction!,
+                      exam.description!,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5, fontSize: 14),
                     ),
                     const SizedBox(height: 16),
@@ -820,7 +819,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                   int remainingSeconds = controller.duration.value;
 
                   // Total Seconds for Progress Calculation
-                  double totalSeconds = (controller.exam.value?.quizDuration ?? 0) * 60.0; // Changed
+                  double totalSeconds = (controller.exam.value?.durationMinutes ?? 0) * 60.0; // Changed
                   if (totalSeconds == 0) totalSeconds = 1;
 
                   double progressPercent = remainingSeconds / totalSeconds;

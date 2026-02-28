@@ -86,6 +86,8 @@ class OnlineExamEventDetailController extends GetxController {
       // 5. Execute Query
       final examsSnapshot = await query.get();
 
+      print(examsSnapshot.size);
+
       final fetchedExams = examsSnapshot.docs.map((doc) => OnlineExamModel.fromFirestore(doc)).toList();
 
       _allExams.assignAll(fetchedExams);
@@ -181,10 +183,12 @@ class OnlineExamEventDetailController extends GetxController {
     final userId = userController.userData.value?.id ?? '';
     final role = userController.userData.value?.role ?? '';
 
-    if (role == 'admin' || role == 'adminDepartment') return exam.assignedClassIds;
+    if (role == 'admin') return exam.assignedClassIds;
     if (role == 'student') return exam.assignedClassIds.where((id) => studentClassIds.contains(id)).toList();
 
     if (role == 'teacher') {
+      print('teacher ${userId}');
+
       List<String> monitoredClasses = [];
       bool isSpecificClassProctor = false;
       exam.classProctors.forEach((classId, proctors) {

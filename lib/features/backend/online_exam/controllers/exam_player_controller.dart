@@ -5,8 +5,8 @@ import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
-import 'package:skulhub/models/activity/activity.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
+import 'package:skulhub/models/online_exam/online_exam_model.dart'; // UPDATED IMPORT
 import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
@@ -35,7 +35,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   final user = Get.find<UserController>().userData;
 
   final activeExamResult = Rxn<ExamResultModel>();
-  final exam = Rxn<Activity>();
+  final exam = Rxn<OnlineExamModel>(); // UPDATED RX TYPE
   final listAnswer = RxList<ExamResultAnswerModel>([]);
   final questionMap = RxMap<String, QuestionModel>();
 
@@ -71,7 +71,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.detached) return;
-    if (state == AppLifecycleState.paused && (exam.value?.quizSuspiciousProtection ?? false) && !warningDialogOpen.value) {
+    // UPDATED: Changed quizSuspiciousProtection to enableSuspiciousProtection
+    if (state == AppLifecycleState.paused && (exam.value?.enableSuspiciousProtection ?? false) && !warningDialogOpen.value) {
       showSuspiciousActivityDialog();
     }
   }
@@ -86,18 +87,22 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         return;
       }
 
-      final examDoc = await dbRefs.activityRef.doc(examId).get();
+      final examDoc = await dbRefs.onlineExamRef.doc(examId).get();
       if (!examDoc.exists) {
         AppSnackbar.error(context, 'Exam does not exist');
         await Future.delayed(Duration(seconds: 3));
         context.pop();
         return;
       }
-      exam.value = Activity.fromFirebase(examDoc);
+
+      // UPDATED: Use OnlineExamModel.fromFirestore
+      exam.value = OnlineExamModel.fromFirestore(examDoc);
 
       final now = await AppService.getInternetTime() ?? DateTime.now();
-      final startTime = exam.value?.classSchedules?[classroomId]?['startTime']?.toDate();
-      final endTime = exam.value?.classSchedules?[classroomId]?['endTime']?.toDate();
+
+      // UPDATED: Access classSchedules and ExamTimeWindow objects
+      final startTime = exam.value?.classSchedules[classroomId]?.start;
+      final endTime = exam.value?.classSchedules[classroomId]?.end;
 
       if (startTime == null || endTime == null || now.isBefore(startTime) || now.isAfter(endTime)) {
         AppSnackbar.error(context, 'Exam is not available at this time');
@@ -116,44 +121,50 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         }
         activeExamResult.value = ExamResultModel.fromFirestore(examResultDoc);
       } else {
-        final maxAttempts = exam.value?.quizNumberOfAttempt ?? 1;
+        final maxAttempts = exam.value?.maxAttempts ?? 1;
 
         final querySnapshot = await dbRefs.examResultsRef.where('studentId', isEqualTo: user.value!.id).where('classroomId', isEqualTo: classroomId).where('examId', isEqualTo: examId).where('examEventId', isEqualTo: examEventId).get();
 
-        final attemptCount = querySnapshot.docs.length;
-        if (attemptCount >= maxAttempts) {
-          AppSnackbar.error(context, 'Maximum exam attempts reached');
-          await Future.delayed(Duration(seconds: 3));
-          context.pop();
-          return;
+        // Map docs to a list of ExamResultModels
+        final existingResults = querySnapshot.docs.map((doc) => ExamResultModel.fromFirestore(doc)).toList();
+
+        // 1. Check if there is already an active/unfinished exam
+        final activeResult = existingResults.firstWhereOrNull((r) => r.status == ExamResultStatus.working || r.status == ExamResultStatus.paused || r.status == ExamResultStatus.pending);
+
+        if (activeResult != null) {
+          // Resume the active exam instead of creating a new one or throwing an error
+          activeExamResult.value = activeResult;
+        } else {
+          // 2. No active exam exists. Check if they are allowed to start a new attempt.
+          if (existingResults.length >= maxAttempts) {
+            AppSnackbar.error(context, 'Maximum exam attempts reached');
+            await Future.delayed(Duration(seconds: 3));
+            context.pop();
+            return;
+          }
+
+          // 3. User is allowed to start a new exam. Initialize it.
+          final durationMinutes = exam.value?.durationMinutes ?? 60;
+
+          activeExamResult.value = ExamResultModel(
+            runningYear: Get.find<InstitutionSettingController>().schoolSetting.value?.runningYear ?? '',
+            id: dbRefs.examResultsRef.doc().id,
+            studentId: user.value!.id ?? '',
+            examId: examId,
+            classroomId: classroomId,
+            examEventId: examEventId,
+            questions: exam.value?.questions ?? [],
+            answers: [],
+            status: ExamResultStatus.working,
+            startAt: firestore.Timestamp.fromDate(now),
+            endAt: firestore.Timestamp.fromDate(now.add(Duration(minutes: durationMinutes))),
+            durationMinutes: durationMinutes,
+            passingGrade: exam.value?.passingGrade ?? 60,
+            suspiciousAttempts: 0,
+          );
+
+          await dbRefs.examResultsRef.doc(activeExamResult.value!.id).set(activeExamResult.value!.toFirestore());
         }
-        if (querySnapshot.docs.any((doc) => ExamResultModel.fromFirestore(doc).status != ExamResultStatus.submitted)) {
-          AppSnackbar.error(context, 'You have an unfinished exam');
-          await Future.delayed(Duration(seconds: 3));
-          context.pop();
-          return;
-        }
-
-        final durationMinutes = exam.value?.quizDuration ?? 60;
-
-        activeExamResult.value = ExamResultModel(
-          runningYear: Get.find<InstitutionSettingController>().schoolSetting.value?.runningYear ?? '',
-          id: dbRefs.examResultsRef.doc().id,
-          studentId: user.value!.id ?? '',
-          examId: examId,
-          classroomId: classroomId,
-          examEventId: examEventId,
-          questions: exam.value?.quizQuestions ?? [],
-          answers: [],
-          status: ExamResultStatus.working,
-          startAt: firestore.Timestamp.fromDate(now),
-          endAt: firestore.Timestamp.fromDate(now.add(Duration(minutes: durationMinutes))),
-          durationMinutes: durationMinutes,
-          passingGrade: exam.value?.quizPassingGrade ?? 60,
-          suspiciousAttempts: 0,
-        );
-
-        await dbRefs.examResultsRef.doc(activeExamResult.value!.id).set(activeExamResult.value!.toFirestore());
       }
 
       final listQuestion = await FirebaseService.getItemsByListId<QuestionModel>(
@@ -361,7 +372,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   void setSuspiciousAttempt() async {
-    final quizTolerance = exam.value?.quizSuspiciousTolerance ?? 0;
+    // UPDATED: Changed quizSuspiciousTolerance to suspiciousTolerance
+    final quizTolerance = exam.value?.suspiciousTolerance ?? 0;
     final userAttempted = activeExamResult.value?.suspiciousAttempts ?? 0;
     if (quizTolerance < 1) return;
 

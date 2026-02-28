@@ -113,7 +113,7 @@ class QuizDetailController extends GetxController {
     canStartQuiz.value = attemptCount < maxAttempts && !hasPendingOrInProgressQuiz && isWithinTime;
 
     // Optional: You can set specific error messages here if needed for debugging
-    // if (!isWithinTime) errorMessage.value = 'Quiz is not available at this time.';
+    if (!isWithinTime) errorMessage.value = 'Quiz is not available at this time.';
   }
 
   bool hasPendingOrInProgressQuiz() {

@@ -290,6 +290,12 @@ class OnlineExamFormController extends GetxController {
         }
       }
 
+      // --- NEW: Aggregate and deduplicate proctor IDs ---
+      Set<String> uniqueProctorIds = {};
+      for (var proctors in finalProctors.values) {
+        uniqueProctorIds.addAll(proctors);
+      }
+
       final model = OnlineExamModel(
         id: examId ?? '',
         examEventId: eventId,
@@ -302,7 +308,7 @@ class OnlineExamFormController extends GetxController {
         subjectId: selectedSubject.value!,
         teacherId: 'CURRENT_USER_ID', // Replace with Actual ID
         classProctors: finalProctors,
-        proctorIds: [],
+        proctorIds: uniqueProctorIds.toList(), // <-- Updated: Assign the deduplicated list here
         startToken: formData['startToken'],
         endToken: formData['endToken'],
         submissionAllowedInLastMinutes: int.tryParse(formData['submissionAllowedInLastMinutes'].toString()),
@@ -315,8 +321,6 @@ class OnlineExamFormController extends GetxController {
         suspiciousTolerance: int.tryParse(formData['suspiciousTolerance'].toString()) ?? 3,
         disableScreenCapture: formData['disableScreenCapture'] ?? false,
         supportedPlatforms: List<String>.from(formData['supportedPlatforms'] ?? []),
-        // --- NEW: Save Questions Configuration ---
-        // Ensure OnlineExamModel constructor accepts numberOfQuestions
         numberOfQuestions: int.tryParse(numberOfQuestionsController.text),
         questions: examQuestions.toList(),
       );

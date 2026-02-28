@@ -16,8 +16,8 @@ class OnlineExamModel {
   final String teacherId;
 
   // Pengawas
-  final List<String> proctorIds; // Pengawas Umum (Opsional)
-  final Map<String, List<String>> classProctors; // BARU: Pengawas per Kelas (Map<ClassId, List<UserId>>)
+  final List<String> proctorIds;
+  final Map<String, List<String>> classProctors;
 
   final Map<String, ExamTimeWindow> classSchedules;
   final List<String> assignedClassIds;

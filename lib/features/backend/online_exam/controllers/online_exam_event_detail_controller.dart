@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:go_router/go_router.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/online_exam/exam_event_model.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
-import 'package:skulhub/models/student/student_admission_model.dart';
+import 'package:skulhub/models/subject/subject_model.dart';
+import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/services/academy_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+enum ExamStatus { active, upcoming, completed }
 
 class OnlineExamEventDetailController extends GetxController {
   final BuildContext context;
@@ -21,12 +25,22 @@ class OnlineExamEventDetailController extends GetxController {
   // Data State
   final Rxn<ExamEventModel> event = Rxn<ExamEventModel>();
   final _allExams = <OnlineExamModel>[];
-  final displayExams = RxList<OnlineExamModel>([]);
 
-  // Filter State
-  final availableSubjects = RxList<String>([]);
-  final selectedSubjectFilter = RxString('All');
-  final studentClassId = RxString('');
+  // Tab Lists
+  final activeExams = RxList<OnlineExamModel>([]);
+  final upcomingExams = RxList<OnlineExamModel>([]);
+  final completedExams = RxList<OnlineExamModel>([]);
+
+  // Maps for efficient UI lookups
+  final RxMap<String, SubjectModel> subjectsMap = <String, SubjectModel>{}.obs;
+  final RxMap<String, ClassroomModel> classroomsMap = <String, ClassroomModel>{}.obs;
+
+  // Filters
+  final availableSubjects = RxList<String>(['All Subjects']);
+  final selectedSubjectFilter = RxString('All Subjects');
+
+  // Student specific
+  final RxList<String> studentClassIds = <String>[].obs;
 
   @override
   void onInit() {
@@ -38,91 +52,174 @@ class OnlineExamEventDetailController extends GetxController {
     try {
       isLoading.value = true;
 
-      // 1. Fetch Event Info
+      // 1. Fetch Event
       final eventDoc = await dbRefs.onlineExamEventRef.doc(eventId).get();
-      if (!eventDoc.exists) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Event not found"), backgroundColor: Colors.red),
-          );
-          context.pop(); // GoRouter back
-        }
-        return;
-      }
+      if (!eventDoc.exists) throw Exception("Event not found");
       event.value = ExamEventModel.fromSnapshot(eventDoc);
 
-      // 2. Identify Student Class
-      final user = userController.userData.value;
-      if (user?.role == 'student') {
-        await _fetchStudentClassId(user!.id ?? 'xxx');
-      }
+      // 2. Get User
+      final currentUser = userController.userData.value;
+      if (currentUser == null) throw Exception("User not logged in");
 
-      // 3. Fetch All Exams for this Event
-      final querySnapshot = await dbRefs.onlineExamRef.where('examEventId', isEqualTo: eventId).get();
+      final userId = currentUser.id ?? '';
+      final role = currentUser.role ?? '';
 
-      var fetchedExams = querySnapshot.docs.map((doc) => OnlineExamModel.fromMap(doc.data() as Map<String, dynamic>, doc.id)).toList();
+      // 3. Base Query
+      Query query = dbRefs.onlineExamRef.where('examEventId', isEqualTo: eventId);
 
-      // 4. FILTER: Show ONLY exams assigned to the student's specific class
-      if (user?.role == 'student') {
-        if (studentClassId.isNotEmpty) {
-          fetchedExams = fetchedExams.where((exam) {
-            return exam.assignedClassIds.contains(studentClassId.value);
-          }).toList();
-        } else {
-          // If student has no class assigned, show nothing
-          fetchedExams = [];
+      // 4. DB Filters
+      if (role == 'student') {
+        final classrooms = await AcademyService.getStudentClassroom(userId);
+        studentClassIds.assignAll(classrooms.map((c) => c.id ?? '').toList());
+
+        if (studentClassIds.isEmpty) {
+          _allExams.assignAll([]);
+          applyFilters();
+          isLoading.value = false;
+          return;
         }
+        query = query.where('assignedClassIds', arrayContainsAny: studentClassIds);
+      } else if (role == 'teacher') {
+        query = query.where('proctorIds', arrayContains: userId);
       }
 
-      // 5. Sort & Setup UI
-      fetchedExams.sort((a, b) => a.title.compareTo(b.title));
+      // 5. Execute Query
+      final examsSnapshot = await query.get();
+
+      final fetchedExams = examsSnapshot.docs.map((doc) => OnlineExamModel.fromFirestore(doc)).toList();
+
       _allExams.assignAll(fetchedExams);
 
-      // Extract unique subjects for the filter
-      final subjects = fetchedExams.map((e) => e.subjectId).toSet().toList();
-      subjects.sort();
-      availableSubjects.assignAll(['All', ...subjects]);
+      // Fetch UI Models
+      await _fetchModels(fetchedExams);
+
+      // Setup Subject Filter
+      final uniqueSubjects = fetchedExams.map((e) => getSubjectName(e.subjectId)).toSet().toList();
+      availableSubjects.assignAll(['All Subjects', ...uniqueSubjects]);
 
       applyFilters();
     } catch (e) {
-      debugPrint("Error loading details: $e");
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Failed to load details: $e"), backgroundColor: Colors.red),
-        );
-      }
+      debugPrint("Error loading exams: $e");
     } finally {
       isLoading.value = false;
     }
   }
 
-  Future<void> _fetchStudentClassId(String userId) async {
-    final admissionSnapshot = await dbRefs.studentAdmissionRef.where('user_id', isEqualTo: userId).where('admission_status', isEqualTo: 'active').limit(1).get();
+  // ==========================================
+  // FILTERING & STATUS LOGIC
+  // ==========================================
 
-    if (admissionSnapshot.docs.isNotEmpty) {
-      final admission = StudentAdmissionModel.fromFirestore(admissionSnapshot.docs.first);
-      studentClassId.value = admission.classroomId ?? '';
-    }
-  }
-
-  void selectSubjectFilter(String subjectId) {
-    selectedSubjectFilter.value = subjectId;
+  void selectSubjectFilter(String subjectNameFilter) {
+    selectedSubjectFilter.value = subjectNameFilter;
     applyFilters();
   }
 
   void applyFilters() {
-    if (selectedSubjectFilter.value == 'All') {
-      displayExams.assignAll(_allExams);
-    } else {
-      displayExams.assignAll(_allExams.where((e) => e.subjectId == selectedSubjectFilter.value).toList());
+    // 1. Filter by Subject
+    List<OnlineExamModel> filtered = _allExams;
+    if (selectedSubjectFilter.value != 'All Subjects') {
+      filtered = _allExams.where((e) => getSubjectName(e.subjectId) == selectedSubjectFilter.value).toList();
+    }
+
+    // 2. Clear current tab lists
+    activeExams.clear();
+    upcomingExams.clear();
+    completedExams.clear();
+
+    // 3. Distribute into Tabs based on Status
+    for (var exam in filtered) {
+      final status = _determineExamStatus(exam);
+      if (status == ExamStatus.active) {
+        activeExams.add(exam);
+      } else if (status == ExamStatus.upcoming) {
+        upcomingExams.add(exam);
+      } else {
+        completedExams.add(exam);
+      }
     }
   }
 
-  bool isExamAccessible(OnlineExamModel exam) {
-    if (event.value == null) return false;
+  ExamStatus _determineExamStatus(OnlineExamModel exam) {
+    final relevantClasses = getRelevantClassIds(exam);
     final now = DateTime.now();
-    // Logic: Event must be active
-    // You can extend this to check specific exam.classSchedules if needed
-    return now.isAfter(event.value!.startDate) && now.isBefore(event.value!.endDate);
+
+    bool hasActive = false;
+    bool hasUpcoming = false;
+
+    // Check schedules based on relevant classes for the user
+    for (var classId in relevantClasses) {
+      final schedule = exam.classSchedules[classId];
+      if (schedule != null) {
+        if (now.isAfter(schedule.start) && now.isBefore(schedule.end)) {
+          hasActive = true;
+        } else if (now.isBefore(schedule.start)) {
+          hasUpcoming = true;
+        }
+      }
+    }
+
+    // Determine priority: Active > Upcoming > Completed
+    if (hasActive) return ExamStatus.active;
+    if (hasUpcoming) return ExamStatus.upcoming;
+
+    // If no relevant classes had a schedule, fallback to Event dates
+    if (relevantClasses.isEmpty || exam.classSchedules.isEmpty) {
+      final eventStart = event.value?.startDate ?? now;
+      final eventEnd = event.value?.endDate ?? now;
+      if (now.isAfter(eventStart) && now.isBefore(eventEnd)) return ExamStatus.active;
+      if (now.isBefore(eventStart)) return ExamStatus.upcoming;
+    }
+
+    return ExamStatus.completed;
+  }
+
+  // ==========================================
+  // EXISTING HELPERS (Unchanged logic)
+  // ==========================================
+
+  List<String> getRelevantClassIds(OnlineExamModel exam) {
+    final userId = userController.userData.value?.id ?? '';
+    final role = userController.userData.value?.role ?? '';
+
+    if (role == 'admin' || role == 'adminDepartment') return exam.assignedClassIds;
+    if (role == 'student') return exam.assignedClassIds.where((id) => studentClassIds.contains(id)).toList();
+
+    if (role == 'teacher') {
+      List<String> monitoredClasses = [];
+      bool isSpecificClassProctor = false;
+      exam.classProctors.forEach((classId, proctors) {
+        if (proctors.contains(userId) && exam.assignedClassIds.contains(classId)) {
+          monitoredClasses.add(classId);
+          isSpecificClassProctor = true;
+        }
+      });
+      if (isSpecificClassProctor) return monitoredClasses;
+      return exam.assignedClassIds;
+    }
+    return [];
+  }
+
+  Future<void> _fetchModels(List<OnlineExamModel> exams) async {
+    final subjectIds = exams.map((e) => e.subjectId).toSet().toList();
+    final allClassIds = exams.expand((e) => e.assignedClassIds).toSet().toList();
+
+    for (var i = 0; i < subjectIds.length; i += 10) {
+      final chunk = subjectIds.skip(i).take(10).toList();
+      if (chunk.isEmpty) continue;
+      final snap = await dbRefs.subjectRef.where(FieldPath.documentId, whereIn: chunk).get();
+      for (var doc in snap.docs) subjectsMap[doc.id] = SubjectModel.fromFirestore(doc);
+    }
+    for (var i = 0; i < allClassIds.length; i += 10) {
+      final chunk = allClassIds.skip(i).take(10).toList();
+      if (chunk.isEmpty) continue;
+      final snap = await dbRefs.classroomRef.where(FieldPath.documentId, whereIn: chunk).get();
+      for (var doc in snap.docs) classroomsMap[doc.id] = ClassroomModel.fromFirestore(doc);
+    }
+  }
+
+  String getSubjectName(String subjectId) => subjectsMap[subjectId]?.name ?? subjectId;
+  String getClassNames(List<String> classIds) {
+    if (classIds.isEmpty) return 'Unassigned';
+    return classIds.map((id) => classroomsMap[id]?.name ?? 'Unknown Class').join(', ');
   }
 }

@@ -10,6 +10,9 @@ import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/features/backend/event/views/event_screen.dart';
 import 'package:skulhub/features/backend/finance/views/finance_management_screen.dart';
+import 'package:skulhub/features/backend/online_exam/views/exam_monitor_screen.dart';
+import 'package:skulhub/features/backend/online_exam/views/online_exam_detail_screen.dart';
+import 'package:skulhub/features/backend/online_exam/views/online_exam_event_detail_screen.dart';
 import 'package:skulhub/features/backend/online_exam/views/online_exam_event_list_screen.dart';
 import 'package:skulhub/features/backend/online_exam/views/online_exam_event_view_screen.dart';
 import 'package:skulhub/features/backend/payment/bank_transfer/bank_transfer_payment_status_screen.dart';
@@ -263,6 +266,42 @@ class AppRoutes {
               const OnlineExamEventViewScreen(),
               state,
             ),
+            routes: [
+              GoRoute(
+                path: ':id',
+                parentNavigatorKey: rootNavigatorKey,
+                pageBuilder: (context, state) => buildPageWithTransition(
+                  OnlineExamEventDetailScreen(eventId: state.pathParameters['id']!, key: ValueKey(state.pathParameters['id']!)),
+                  state,
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'exam-details/:examId',
+                    parentNavigatorKey: rootNavigatorKey,
+                    pageBuilder: (context, state) => buildPageWithTransition(
+                      OnlineExamDetailScreen(
+                        examId: state.pathParameters['examId']!,
+                        key: ValueKey(state.pathParameters['examId']!),
+                      ),
+                      state,
+                      type: TransitionType.slideFromRight,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'exam-monitor/:examId',
+                    parentNavigatorKey: rootNavigatorKey,
+                    pageBuilder: (context, state) => buildPageWithTransition(
+                      ExamMonitorScreen(
+                        examId: state.pathParameters['examId']!,
+                        key: ValueKey(state.pathParameters['examId']!),
+                      ),
+                      state,
+                      type: TransitionType.slideFromRight,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
 
           GoRoute(

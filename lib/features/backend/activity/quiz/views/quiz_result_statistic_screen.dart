@@ -36,7 +36,7 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
     QuizResultPassingStatus? passingStatus;
 
     var futureLoop = (quizResult?.answers ?? []).map((data) async {
-      ExamResultAnswerModel answer = ExamResultAnswerModel.fromMap(data);
+      QuizResultAnswerModel answer = QuizResultAnswerModel.fromMap(data);
       maxTotalMark += answer.maxMark ?? 0;
       totalMark += answer.mark ?? 0;
       await Future.delayed(const Duration(microseconds: 1));
@@ -293,9 +293,9 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
   // --- Question Card ---
   Widget _buildQuestionCard(QuestionModel q) {
     Map<String, dynamic>? answerData = (quizResult?.answers ?? []).firstWhere((element) => element['questionId'] == q.id, orElse: () => null);
-    ExamResultAnswerModel? answer;
+    QuizResultAnswerModel? answer;
     if (answerData != null) {
-      answer = ExamResultAnswerModel.fromMap(answerData);
+      answer = QuizResultAnswerModel.fromMap(answerData);
     }
 
     final double earned = answer?.mark ?? 0;
@@ -379,7 +379,7 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
 
   // --- Helpers for Answer Display ---
 
-  Widget getMcqOptions({required QuestionModel question, ExamResultAnswerModel? answer}) {
+  Widget getMcqOptions({required QuestionModel question, QuizResultAnswerModel? answer}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: (question.mcqOptions ?? []).map((o) {
@@ -451,7 +451,7 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
     );
   }
 
-  Widget getCrosswordAnswer({required QuestionModel question, ExamResultAnswerModel? answer}) {
+  Widget getCrosswordAnswer({required QuestionModel question, QuizResultAnswerModel? answer}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -477,7 +477,7 @@ class _QuizResultStatisticScreenState extends State<QuizResultStatisticScreen> {
     );
   }
 
-  Widget getSubjectivePossibleAnswer({required QuestionModel question, ExamResultAnswerModel? answer}) {
+  Widget getSubjectivePossibleAnswer({required QuestionModel question, QuizResultAnswerModel? answer}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

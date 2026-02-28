@@ -168,8 +168,7 @@ class OnlineExamFormController extends GetxController {
   Future<void> _loadExamData() async {
     final doc = await dbRefs.onlineExamRef.doc(examId).get();
     if (doc.exists) {
-      final data = doc.data() as Map<String, dynamic>;
-      final exam = OnlineExamModel.fromMap(data, doc.id);
+      final exam = OnlineExamModel.fromFirestore(doc);
 
       selectedSubject.value = exam.subjectId;
       selectedCategory.value = exam.category;
@@ -324,10 +323,10 @@ class OnlineExamFormController extends GetxController {
 
       if (examId == null) {
         final docRef = dbRefs.onlineExamRef.doc();
-        await docRef.set(model.toMap()..['id'] = docRef.id);
+        await docRef.set(model.toFirestore()..['id'] = docRef.id);
         AppSnackbar.success(context, AppHelper.translate('Exam created successfully'));
       } else {
-        await dbRefs.onlineExamRef.doc(examId).update(model.toMap());
+        await dbRefs.onlineExamRef.doc(examId).update(model.toFirestore());
         AppSnackbar.success(context, AppHelper.translate('Exam updated successfully'));
       }
 

@@ -3,8 +3,10 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/online_exam/views/online_exam_event_detail_screen.dart';
@@ -16,7 +18,6 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 import '../controllers/online_exam_event_view_controller.dart';
-// import 'online_exam_student_list_screen.dart'; // Import your detailed exam list screen here
 
 class OnlineExamEventViewScreen extends StatefulWidget {
   const OnlineExamEventViewScreen({super.key});
@@ -233,7 +234,6 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
     final timeStatus = controller.getEventTimeStatus(event);
     final statusColor = _getStatusColor(timeStatus);
     final typeColor = _getTypeColor(event.type);
-    final isAccessible = timeStatus == 'ONGOING';
 
     return Container(
       decoration: BoxDecoration(
@@ -253,12 +253,8 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () {
-            if (isAccessible) {
-              // Navigate to specific exams
-              AppRoutes.pushGlobalScreen(child: OnlineExamEventDetailScreen(eventId: event.id));
-            } else {
-              // Optional: Show snackbar "Exam not yet started" or "Exam finished"
-            }
+            context.push('${AppUrl.onlineExamEvent}/${event.id}');
+            //AppRoutes.pushGlobalScreen(child: OnlineExamEventDetailScreen(eventId: event.id));
           },
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
@@ -334,7 +330,7 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
                               style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, fontWeight: FontWeight.w500),
                             ),
                           ),
-                          if (isAccessible) Icon(EvaIcons.arrowCircleRightOutline, size: 18, color: Theme.of(context).primaryColor),
+                          Icon(EvaIcons.arrowCircleRightOutline, size: 18, color: Theme.of(context).primaryColor),
                         ],
                       ),
                     ],

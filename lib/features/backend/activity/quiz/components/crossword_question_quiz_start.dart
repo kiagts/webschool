@@ -77,7 +77,7 @@ class _CrosswordQuestionQuizStartState extends State<CrosswordQuestionQuizStart>
     bool shouldRestoreAnswers = false;
 
     // 1. Get Saved Answer
-    ExamResultAnswerModel? existingAnswer = widget.controller.listAnswer.firstWhereOrNull((element) => element.questionId == widget.question.id);
+    QuizResultAnswerModel? existingAnswer = widget.controller.listAnswer.firstWhereOrNull((element) => element.questionId == widget.question.id);
     String? savedGridString = existingAnswer?.crosswordGrid;
 
     // 2. Safety Check

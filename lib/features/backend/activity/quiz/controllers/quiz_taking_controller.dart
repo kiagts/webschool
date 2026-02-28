@@ -36,7 +36,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
   final user = Get.find<UserController>().userData;
   final activeQuizResult = Rxn<QuizResultModel>();
   final quiz = Rxn<Activity>();
-  final listAnswer = RxList<ExamResultAnswerModel>([]);
+  final listAnswer = RxList<QuizResultAnswerModel>([]);
   final questionMap = RxMap<String, QuestionModel>();
   final activePage = RxInt(0);
   final currentQuestion = RxString('');
@@ -176,7 +176,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
       );
 
       // Initialize answers
-      listAnswer.value = [...(activeQuizResult.value?.answers ?? []).map((e) => ExamResultAnswerModel.fromMap(e))];
+      listAnswer.value = [...(activeQuizResult.value?.answers ?? []).map((e) => QuizResultAnswerModel.fromMap(e))];
 
       // Set timers
       if (!(activeQuizResult.value?.questionTimer ?? false)) {
@@ -229,7 +229,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
 
     final index = listAnswer.indexWhere((element) => element.questionId == activeQuestionId);
     if (index == -1) {
-      listAnswer.add(ExamResultAnswerModel(questionId: activeQuestionId, mcqAnswer: []));
+      listAnswer.add(QuizResultAnswerModel(questionId: activeQuestionId, mcqAnswer: []));
     }
 
     if (activeQuizResult.value?.questionTimer ?? false) {
@@ -289,9 +289,9 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
   void selectMcqOption({required McqOptionModel option, required QuestionModel question}) async {
     int index = listAnswer.indexWhere((element) => element.questionId == question.id);
     if (index == -1) {
-      listAnswer.add(ExamResultAnswerModel(questionId: question.id, mcqAnswer: [option.id]));
+      listAnswer.add(QuizResultAnswerModel(questionId: question.id, mcqAnswer: [option.id]));
     } else {
-      ExamResultAnswerModel answer = listAnswer[index];
+      QuizResultAnswerModel answer = listAnswer[index];
       if (question.questionType == QuestionType.mcqSingleAnswer) {
         answer.mcqAnswer = [option.id];
       } else if (question.questionType == QuestionType.mcqMultipleAnswer) {
@@ -319,13 +319,13 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
     String encodedGrid = jsonEncode(grid);
 
     // 1. Update Local State
-    ExamResultAnswerModel? answer = listAnswer.firstWhereOrNull((element) => element.questionId == question.id);
+    QuizResultAnswerModel? answer = listAnswer.firstWhereOrNull((element) => element.questionId == question.id);
 
     if (answer != null) {
       answer.crosswordGrid = encodedGrid;
     } else {
       listAnswer.add(
-        ExamResultAnswerModel(
+        QuizResultAnswerModel(
           questionId: question.id,
           crosswordGrid: encodedGrid,
         ),
@@ -348,9 +348,9 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
   void selectCrosswordAnswer({required List crosswordAnswer, required QuestionModel question}) async {
     int index = listAnswer.indexWhere((element) => element.questionId == question.id);
     if (index == -1) {
-      listAnswer.add(ExamResultAnswerModel(questionId: question.id, mcqAnswer: [], crosswordAnswer: crosswordAnswer));
+      listAnswer.add(QuizResultAnswerModel(questionId: question.id, mcqAnswer: [], crosswordAnswer: crosswordAnswer));
     } else {
-      ExamResultAnswerModel answer = listAnswer[index];
+      QuizResultAnswerModel answer = listAnswer[index];
       answer.crosswordAnswer = crosswordAnswer;
       (answer.crosswordAnswer ?? []).toSet().toList();
       listAnswer[index] = answer;
@@ -360,9 +360,9 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
   void selectSubjectiveAnswer({required String subjectiveAnswer, required String subjectiveFile, required QuestionModel question}) async {
     int index = listAnswer.indexWhere((element) => element.questionId == question.id);
     if (index == -1) {
-      listAnswer.add(ExamResultAnswerModel(questionId: question.id, mcqAnswer: [], crosswordAnswer: [], subjectiveAnswer: subjectiveAnswer, answerFile: subjectiveFile));
+      listAnswer.add(QuizResultAnswerModel(questionId: question.id, mcqAnswer: [], crosswordAnswer: [], subjectiveAnswer: subjectiveAnswer, answerFile: subjectiveFile));
     } else {
-      ExamResultAnswerModel answer = listAnswer[index];
+      QuizResultAnswerModel answer = listAnswer[index];
       answer.subjectiveAnswer = subjectiveAnswer;
       answer.answerFile = subjectiveFile;
       listAnswer[index] = answer;
@@ -548,7 +548,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
             }
           }
         } else {
-          listAnswer.add(ExamResultAnswerModel(questionId: questionId, mcqAnswer: [], mark: 0, maxMark: question.mark));
+          listAnswer.add(QuizResultAnswerModel(questionId: questionId, mcqAnswer: [], mark: 0, maxMark: question.mark));
         }
       }
 

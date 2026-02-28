@@ -41,7 +41,7 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
     QuizResultPassingStatus? passingStatus;
 
     var futureLoop = (quizResult?.answers ?? []).map((data) async {
-      ExamResultAnswerModel answer = ExamResultAnswerModel.fromMap(data);
+      QuizResultAnswerModel answer = QuizResultAnswerModel.fromMap(data);
       maxTotalMark += answer.maxMark ?? 0;
       totalMark += answer.mark ?? 0;
       await Future.delayed(const Duration(microseconds: 1));
@@ -206,9 +206,9 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
 
   Widget _buildQuestionCard(QuestionModel q) {
     Map<String, dynamic>? answerData = (quizResult?.answers ?? []).firstWhere((element) => element['questionId'] == q.id, orElse: () => null);
-    ExamResultAnswerModel? answer;
+    QuizResultAnswerModel? answer;
     if (answerData != null) {
-      answer = ExamResultAnswerModel.fromMap(answerData);
+      answer = QuizResultAnswerModel.fromMap(answerData);
     }
 
     final theme = Theme.of(context);
@@ -287,7 +287,7 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
 
   // --- Answer Widgets ---
 
-  Widget _buildMcqOptions({required QuestionModel question, ExamResultAnswerModel? answer}) {
+  Widget _buildMcqOptions({required QuestionModel question, QuizResultAnswerModel? answer}) {
     return Column(
       children: (question.mcqOptions ?? []).map((o) {
         final isSelected = (answer?.mcqAnswer ?? []).contains(o.id);
@@ -336,7 +336,7 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
     );
   }
 
-  Widget _buildCrosswordAnswer({required QuestionModel question, ExamResultAnswerModel? answer}) {
+  Widget _buildCrosswordAnswer({required QuestionModel question, QuizResultAnswerModel? answer}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -363,7 +363,7 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
     );
   }
 
-  Widget _buildSubjectiveAnswer({required QuestionModel question, ExamResultAnswerModel? answer}) {
+  Widget _buildSubjectiveAnswer({required QuestionModel question, QuizResultAnswerModel? answer}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -494,7 +494,7 @@ class _QuizResultValidationScreenState extends State<QuizResultValidationScreen>
 
   // --- Dialogs ---
 
-  Widget _buildSetMarkDialog({required ExamResultAnswerModel? answer}) {
+  Widget _buildSetMarkDialog({required QuizResultAnswerModel? answer}) {
     TextEditingController textController = TextEditingController();
     textController.text = (answer?.mark ?? 0).toString();
     final maxMark = answer?.maxMark ?? 0;

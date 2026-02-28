@@ -492,7 +492,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
     );
   }
 
-  Color getQuestionStatusColor(ExamResultAnswerModel? answer) {
+  Color getQuestionStatusColor(QuizResultAnswerModel? answer) {
     if (answer == null) return Colors.grey.shade600;
     if (answer.inReview ?? false) return AppTheme.orange;
     if ((answer.mcqAnswer ?? []).isNotEmpty) return AppTheme.green;

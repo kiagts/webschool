@@ -83,8 +83,6 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
                                 _buildContactSection(),
                                 const SizedBox(height: 24),
                                 _buildSocialMediaSection(),
-                                // const SizedBox(height: 24),
-                                // _buildAdvancedSection(),
                               ],
                             ),
                           ),
@@ -96,8 +94,6 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
                       _buildContactSection(),
                       const SizedBox(height: 24),
                       _buildSocialMediaSection(),
-                      // const SizedBox(height: 24),
-                      // _buildAdvancedSection(),
                     ],
                     const SizedBox(height: 40),
                     _buildFooterAction(),
@@ -155,10 +151,10 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
         const SizedBox(height: 16),
         _buildTextField(
           name: 'institution_id',
-          label: 'Institution id', // Or use AppHelper.translate('institution_code')
+          label: 'Institution id',
           controller: controller.institutionIdController,
           icon: Remix.qr_code_line,
-          enabled: false, // <--- Disables the field
+          enabled: false,
         ),
         const SizedBox(height: 16),
         FormBuilderDropdown<String>(
@@ -198,6 +194,26 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
           onChanged: (val) => controller.selectedRunningYear.value = val,
           validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
         ),
+        // [ADDED] Semester Dropdown
+        const SizedBox(height: 16),
+        FormBuilderDropdown<String>(
+          name: 'semester',
+          style: AppDecoration.inputTextStyle(context),
+          decoration: AppDecoration.customInputDecoration(
+            context,
+            labelText: '${AppHelper.translate('semester').toTitleCase()}*',
+            prefixIcon: const Icon(Remix.time_line, size: 20),
+          ).copyWith(filled: true, fillColor: Theme.of(context).cardColor),
+          items: controller.semestersList.map((sem) {
+            return DropdownMenuItem<String>(
+              value: sem,
+              child: Text(AppHelper.translate(sem).toTitleCase()),
+            );
+          }).toList(),
+          initialValue: controller.selectedSemester.value,
+          onChanged: (val) => controller.selectedSemester.value = val,
+          validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+        ),
         const SizedBox(height: 16),
         _buildTextField(
           name: 'description',
@@ -208,7 +224,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
         ),
         const SizedBox(height: 16),
         Divider(color: Theme.of(context).dividerColor),
-        // UPDATED DUAL PATH SECTION
+
         FormBuilderCheckbox(
           name: 'supports_dual_paths',
           title: Text(
@@ -222,6 +238,23 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
           decoration: const InputDecoration(border: InputBorder.none),
           initialValue: controller.supportsDualPaths.value,
           onChanged: (val) => controller.supportsDualPaths.value = val ?? false,
+          activeColor: Theme.of(context).primaryColor,
+        ),
+
+        // [ADDED] Allow Student View Mark Checkbox
+        FormBuilderCheckbox(
+          name: 'allow_student_view_mark',
+          title: Text(
+            AppHelper.translate('allow_student_view_marks') == 'allow_student_view_marks' ? 'Allow Students to View Marks' : AppHelper.translate('allow_student_view_marks').toTitleCase(),
+            style: AppDecoration.inputTextStyle(context)?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            "Enable this to allow students to view their exam marks/grades from their portal.",
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
+          ),
+          decoration: const InputDecoration(border: InputBorder.none),
+          initialValue: controller.allowStudentViewMark.value,
+          onChanged: (val) => controller.allowStudentViewMark.value = val ?? false,
           activeColor: Theme.of(context).primaryColor,
         ),
       ],
@@ -310,40 +343,6 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
     );
   }
 
-  Widget _buildAdvancedSection() {
-    return _SectionCard(
-      title: 'Integrations & Keys',
-      icon: Remix.shield_keyhole_fill,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.withOpacity(0.1)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Remix.openai_fill, size: 20, color: Theme.of(context).primaryColor),
-                  const SizedBox(width: 10),
-                  Text(
-                    "OpenAI / GPT Integration",
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _buildGptApiKeyField(context),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   // --- Helper Widgets ---
 
   Widget _buildFooterAction() {
@@ -352,7 +351,6 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
       child: DynamicButton(
         isLoading: controller.isSaving.value,
         onTap: () => controller.save(context: context),
-
         borderRadius: BorderRadius.circular(12),
         backgroundColor: Theme.of(context).primaryColor,
         hoverColor: Theme.of(context).primaryColor.withOpacity(0.9),
@@ -486,87 +484,6 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
         },
       ),
       alignment: Alignment.bottomCenter,
-    );
-  }
-
-  Widget _buildGptApiKeyField(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: TextField(
-          controller: TextEditingController(text: _maskApiKey(controller.gptApiKeyController.text)),
-          enabled: false,
-          decoration:
-              AppDecoration.customInputDecoration(
-                context,
-                hintText: 'Configured',
-                prefixIcon: const Icon(Remix.key_2_line, size: 18),
-              ).copyWith(
-                filled: true,
-                fillColor: Colors.grey.withOpacity(0.05),
-              ),
-          style: const TextStyle(fontFamily: 'monospace', letterSpacing: 1.5),
-        ),
-      ),
-      const SizedBox(width: 12),
-      TextButton(
-        onPressed: () => _showApiKeyDialog(context),
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-          backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
-          foregroundColor: Theme.of(context).primaryColor,
-        ),
-        child: Text(AppHelper.translate('update').toTitleCase()),
-      ),
-    ],
-  );
-
-  String _maskApiKey(String key) {
-    if (key.isEmpty) return 'Not Configured';
-    if (key.length <= 8) return '****';
-    return '${key.substring(0, 4)}••••••••••••${key.substring(key.length - 4)}';
-  }
-
-  void _showApiKeyDialog(BuildContext context) {
-    final TextEditingController dialogController = TextEditingController(text: controller.gptApiKeyController.text);
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(AppHelper.translate('update_gpt_api_key').toTitleCase()),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text("Enter your OpenAI API Secret Key starting with 'sk-'."),
-              const SizedBox(height: 16),
-              TextField(
-                controller: dialogController,
-                obscureText: true,
-                decoration: AppDecoration.customInputDecoration(context, hintText: 'sk-................'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(AppHelper.translate('cancel').toTitleCase(), style: const TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              controller.gptApiKeyController.text = dialogController.text;
-              Navigator.pop(context);
-              setState(() {});
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).primaryColor,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            child: Text(AppHelper.translate('save').toTitleCase(), style: const TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
     );
   }
 }

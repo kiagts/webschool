@@ -11,11 +11,13 @@ class InstitutionSettingModel {
   final String? address;
   final String? description;
   final String? runningYear;
+  final String? semester; // [ADDED]
   final String? gptApiKey;
   final String? pexelApiKey;
   final String? agencyId;
   final String? type; // "school" or "university"
   final bool? supportsDualPaths; // Enable dual tracks/majors
+  final bool? allowStudentViewMark; // [ADDED]
   final String? whatsappUrl;
   final String? facebookUrl;
   final String? instagramUrl;
@@ -34,11 +36,13 @@ class InstitutionSettingModel {
     this.address,
     this.description,
     String? runningYear,
+    this.semester, // [ADDED]
     this.gptApiKey,
     this.pexelApiKey,
     this.agencyId,
     this.type = 'school',
     this.supportsDualPaths = false,
+    this.allowStudentViewMark = false, // [ADDED]
     this.whatsappUrl,
     this.facebookUrl,
     this.instagramUrl,
@@ -66,11 +70,13 @@ class InstitutionSettingModel {
       address: data['address'] as String?,
       description: data['description'] as String?,
       runningYear: data['running_year'] as String? ?? _getDefaultRunningYear(),
+      semester: data['semester'] as String?, // [ADDED]
       gptApiKey: data['gpt_api_key'] as String?,
       pexelApiKey: data['pexel_api_key'] as String?,
       agencyId: data['agency_id'] as String?,
       type: data['type'] as String? ?? 'school',
       supportsDualPaths: data['supports_dual_paths'] as bool? ?? false,
+      allowStudentViewMark: data['allow_student_view_mark'] as bool? ?? false, // [ADDED]
       whatsappUrl: data['whatsapp_url'] as String?,
       facebookUrl: data['facebook_url'] as String?,
       instagramUrl: data['instagram_url'] as String?,
@@ -92,11 +98,13 @@ class InstitutionSettingModel {
       'address': address,
       'description': description,
       'running_year': runningYear,
+      'semester': semester, // [ADDED]
       'gpt_api_key': gptApiKey,
-      'pexel_api_key': gptApiKey,
+      'pexel_api_key': pexelApiKey, // Fixed to match property name
       'agency_id': agencyId,
       'type': type,
       'supports_dual_paths': supportsDualPaths,
+      'allow_student_view_mark': allowStudentViewMark, // [ADDED]
       'whatsapp_url': whatsappUrl,
       'facebook_url': facebookUrl,
       'instagram_url': instagramUrl,
@@ -121,11 +129,13 @@ class InstitutionSettingModel {
     String? address,
     String? description,
     String? runningYear,
+    String? semester, // [ADDED]
     String? gptApiKey,
     String? pexelApiKey,
     String? agencyId,
     String? type,
     bool? supportsDualPaths,
+    bool? allowStudentViewMark, // [ADDED]
     String? whatsappUrl,
     String? facebookUrl,
     String? instagramUrl,
@@ -144,11 +154,13 @@ class InstitutionSettingModel {
       address: address ?? this.address,
       description: description ?? this.description,
       runningYear: runningYear ?? this.runningYear,
+      semester: semester ?? this.semester, // [ADDED]
       gptApiKey: gptApiKey ?? this.gptApiKey,
       pexelApiKey: pexelApiKey ?? this.pexelApiKey,
       agencyId: agencyId ?? this.agencyId,
       type: type ?? this.type,
       supportsDualPaths: supportsDualPaths ?? this.supportsDualPaths,
+      allowStudentViewMark: allowStudentViewMark ?? this.allowStudentViewMark, // [ADDED]
       whatsappUrl: whatsappUrl ?? this.whatsappUrl,
       facebookUrl: facebookUrl ?? this.facebookUrl,
       instagramUrl: instagramUrl ?? this.instagramUrl,

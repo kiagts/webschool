@@ -1,13 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:get/get.dart';
-import 'package:percent_indicator/percent_indicator.dart';
-import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
-import 'package:skulhub/controller/theme_controller.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 
 class SidebarHeader extends StatelessWidget {
   const SidebarHeader({super.key});
@@ -16,81 +12,67 @@ class SidebarHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final institutionSettingController = Get.find<InstitutionSettingController>();
 
-    return Obx(
-      () => Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            child: _ProgressIndicator(
-              percent: 0.8,
-              center: ImageWidget(
-                imageUrl: institutionSettingController.schoolSetting.value?.logo ?? '',
-                height: 45,
-                width: 45,
-                borderRadius: 45,
+    return Obx(() {
+      final settings = institutionSettingController.schoolSetting.value;
+      final semesterText = settings?.semester ?? '';
+      final runningYear = settings?.runningYear ?? '';
+      final schoolName = settings?.name ?? 'Institution Name';
+      final logoUrl = settings?.logo ?? '';
+
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            // Left: Logo (Progress Indicator Removed)
+            ImageWidget(
+              imageUrl: logoUrl,
+              height: 52,
+              width: 52,
+              borderRadius: 52,
+            ),
+            const SizedBox(width: 14),
+
+            // Right: Text Data
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _TitleText(schoolName),
+                  const SizedBox(height: 6),
+
+                  // Badges Row (Compact & Modern)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (runningYear.isNotEmpty)
+                        _ModernBadge(
+                          text: runningYear,
+                          icon: Icons.calendar_today_rounded,
+                          color: kNotifColor,
+                        ),
+                      if (semesterText.isNotEmpty)
+                        _ModernBadge(
+                          text: AppHelper.translate(semesterText),
+                          icon: Icons.school_rounded,
+                          color: Theme.of(context).primaryColor,
+                        ),
+                    ],
+                  ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _TitleText(institutionSettingController.schoolSetting.value?.name ?? ''),
-                const SizedBox(height: 5),
-                Row(
-                  children: [
-                    const _SubtitleText("Running Year : "),
-                    Container(
-                      decoration: BoxDecoration(color: kNotifColor, borderRadius: BorderRadius.circular(10)),
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2.5),
-                      child: Text(
-                        institutionSettingController.schoolSetting.value?.runningYear ?? '',
-                        style: const TextStyle(fontSize: 9, color: Colors.white),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+          ],
+        ),
+      );
+    });
   }
 }
 
 /* -----------------------------> COMPONENTS <------------------------------ */
-class _ProgressIndicator extends StatelessWidget {
-  const _ProgressIndicator({required this.percent, required this.center});
-
-  final double percent;
-  final Widget center;
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(
-      () {
-        final themeController = Get.find<ThemeController>();
-        return CircularPercentIndicator(
-          radius: 30,
-          lineWidth: 3.0,
-          percent: percent,
-          center: center,
-          circularStrokeCap: CircularStrokeCap.round,
-
-          linearGradient: AppTheme.primaryGradient,
-
-          backgroundColor: themeController.isDark.value ? Theme.of(context).canvasColor : Colors.grey.shade200,
-
-          // progressColor: Theme.of(context).primaryColor,
-        );
-      },
-    );
-  }
-}
 
 class _TitleText extends StatelessWidget {
   const _TitleText(this.data);
@@ -100,25 +82,55 @@ class _TitleText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      data.capitalize!,
-      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.8),
+      data.capitalize ?? data,
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.3,
+        color: Theme.of(context).colorScheme.onSurface,
+      ),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
   }
 }
 
-class _SubtitleText extends StatelessWidget {
-  const _SubtitleText(this.data);
+class _ModernBadge extends StatelessWidget {
+  const _ModernBadge({
+    required this.text,
+    required this.icon,
+    required this.color,
+  });
 
-  final String data;
+  final String text;
+  final IconData icon;
+  final Color color;
+
   @override
   Widget build(BuildContext context) {
-    return Text(
-      data,
-      style: TextStyle(fontSize: 11, color: kFontColorPallets[2]),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+    final backgroundColor = color.withOpacity(0.12);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 10, color: color),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

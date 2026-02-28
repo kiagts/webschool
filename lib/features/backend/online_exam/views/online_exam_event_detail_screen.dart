@@ -1,17 +1,14 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:skulhub/config/themes/app_theme.dart';
-import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 
 import '../controllers/online_exam_event_detail_controller.dart';
-// import 'exam_player_screen.dart';
 
 class OnlineExamEventDetailScreen extends StatefulWidget {
   final String eventId;
@@ -23,6 +20,7 @@ class OnlineExamEventDetailScreen extends StatefulWidget {
 
 class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScreen> {
   late OnlineExamEventDetailController controller;
+  final dateFormat = DateFormat('dd MMM yyyy');
 
   @override
   void initState() {
@@ -36,439 +34,347 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
+  void _showSubjectFilterBottomSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        foregroundColor: Theme.of(context).textTheme.titleLarge?.color,
-        leading: IconButton(
-          icon: const Icon(EvaIcons.arrowBack),
-          onPressed: () => context.pop(),
-        ),
-      ),
-      body: Obx(() {
-        if (controller.isLoading.value) {
-          return const Center(child: LoadingAnimationWidget());
-        }
-
-        final isDesktop = ResponsiveBuilder.isDesktop(context);
-        final horizontalPadding = isDesktop ? desktopContentPadding : kSpacing;
-
-        return SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: kSpacing),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildEventInfoCard(controller.event.value, isDesktop),
-
-              const SizedBox(height: 24),
-
-              _buildFilterSection(),
-
-              const SizedBox(height: 16),
-
-              if (controller.displayExams.isEmpty)
-                _buildEmptyState()
-              else
-                ResponsiveBuilder(
-                  mobileBuilder: (context, _) => _buildGrid(1),
-                  tabletBuilder: (context, _) => _buildGrid(2),
-                  desktopBuilder: (context, _) => _buildGrid(3),
-                ),
-
-              const SizedBox(height: 50),
-            ],
-          ),
-        );
-      }),
-    );
-  }
-
-  Widget _buildGrid(int crossAxisCount) {
-    return StaggeredGrid.count(
-      crossAxisCount: crossAxisCount,
-      mainAxisSpacing: 16,
-      crossAxisSpacing: 16,
-      children: controller.displayExams.map((exam) => _buildExamItemCard(exam)).toList(),
-    );
-  }
-
-  // --- UPDATED EXAM ITEM CARD ---
-  Widget _buildExamItemCard(OnlineExamModel exam) {
-    final isActive = controller.isExamAccessible(exam);
-    final primaryColor = Theme.of(context).primaryColor;
-
-    // Theme color based on title hash for visual variety
-    final colorSeeds = [
-      AppTheme.blue,
-      AppTheme.cyan,
-      AppTheme.purple,
-      AppTheme.orange,
-      AppTheme.red,
-      AppTheme.deepBlue,
-    ];
-    final themeColor = colorSeeds[exam.title.length % colorSeeds.length];
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(24),
-        // Soft Shadow, No Harsh Border
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF909090).withOpacity(0.06),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
-            spreadRadius: 2,
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(24),
-          onTap: () {
-            if (isActive) {
-              _handleStartExam(exam);
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("This exam is currently locked."), backgroundColor: Colors.orange),
-              );
-            }
-          },
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) {
+        return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.symmetric(vertical: 20),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. Header: Icon + Status Badge
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: themeColor.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(EvaIcons.fileTextOutline, color: themeColor, size: 22),
-                    ),
-                    if (isActive)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: AppTheme.green.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Row(
-                          children: [
-                            CircleAvatar(radius: 3, backgroundColor: AppTheme.green),
-                            SizedBox(width: 6),
-                            Text(
-                              "OPEN",
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.green),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      Icon(EvaIcons.lockOutline, size: 20, color: Theme.of(context).disabledColor),
-                  ],
-                ),
-
-                const SizedBox(height: 16),
-
-                // 2. Title
-                Text(
-                  exam.title,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-
-                if (exam.code != null && exam.code!.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    "#${exam.code}",
-                    style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12),
-                  ),
-                ],
-
-                const SizedBox(height: 20),
-
-                // 3. Info Chips + Play Button
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    // Info Chips Column
-                    Expanded(
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _buildInfoChip(EvaIcons.clockOutline, "${exam.durationMinutes}m"),
-                          _buildInfoChip(EvaIcons.listOutline, "${exam.numberOfQuestions ?? 0} Qs"),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(width: 8),
-
-                    // 4. Play Button (Bottom Right)
-                    if (isActive)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text("Filter Subjects", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       InkWell(
-                        onTap: () => _handleStartExam(exam),
-                        borderRadius: BorderRadius.circular(50),
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: primaryColor, // Use Primary Brand Color
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: primaryColor.withOpacity(0.4),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(EvaIcons.playCircle, color: Colors.white, size: 24),
-                        ),
-                      )
-                    else
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).disabledColor.withOpacity(0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(EvaIcons.lockOutline, color: Theme.of(context).disabledColor, size: 20),
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => Navigator.pop(context),
+                        child: Icon(EvaIcons.closeCircleOutline, color: Theme.of(context).disabledColor),
                       ),
-                  ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: Obx(
+                    () => ListView.builder(
+                      shrinkWrap: true,
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: controller.availableSubjects.length,
+                      itemBuilder: (context, index) {
+                        final subject = controller.availableSubjects[index];
+                        final isSelected = controller.selectedSubjectFilter.value == subject;
+
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                          title: Text(
+                            subject,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                              color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).textTheme.bodyLarge?.color,
+                            ),
+                          ),
+                          trailing: isSelected ? Icon(EvaIcons.checkmarkCircle2, color: Theme.of(context).primaryColor) : null,
+                          onTap: () {
+                            controller.selectSubjectFilter(subject);
+                            Navigator.pop(context);
+                          },
+                        );
+                      },
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  void _handleStartExam(OnlineExamModel exam) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Starting exam..."), duration: Duration(seconds: 1)),
-    );
-    // context.push(AppRoutes.examPlayer, extra: exam.id);
-  }
-
-  Widget _buildInfoChip(IconData icon, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Theme.of(context).dividerColor.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.6)),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.8),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- CLEAN FILTER CHIPS ---
-  Widget _buildFilterSection() {
-    if (controller.availableSubjects.length <= 1) return const SizedBox.shrink();
-
-    final primaryColor = Theme.of(context).primaryColor;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Text(
-            "Filter Subjects",
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).disabledColor,
-            ),
-          ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: controller.availableSubjects.map((subject) {
-              final isSelected = controller.selectedSubjectFilter.value == subject;
-
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          toolbarHeight: 70,
+          title: Obx(() {
+            final event = controller.event.value;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(event?.title ?? "Event Details", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                if (event != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    "${dateFormat.format(event.startDate)} - ${dateFormat.format(event.endDate)}",
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontWeight: FontWeight.normal),
+                  ),
+                ],
+              ],
+            );
+          }),
+          actions: [
+            Obx(() {
+              final hasFilter = controller.selectedSubjectFilter.value != 'All Subjects';
               return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(subject == 'All' ? "All" : subject),
-                  selected: isSelected,
-                  onSelected: (bool selected) {
-                    if (selected) controller.selectSubjectFilter(subject);
-                  },
-                  showCheckmark: false, // Removed Checkmark
-                  visualDensity: VisualDensity.compact,
-
-                  // Clean Colors
-                  selectedColor: primaryColor,
-                  backgroundColor: Theme.of(context).cardColor,
-
-                  // Text Style
-                  labelStyle: TextStyle(
-                    color: isSelected ? Colors.white : Theme.of(context).textTheme.bodyMedium?.color,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    fontSize: 13,
+                padding: const EdgeInsets.only(right: 12.0),
+                child: Center(
+                  child: Stack(
+                    children: [
+                      IconButton(
+                        icon: const Icon(EvaIcons.funnelOutline),
+                        onPressed: () => _showSubjectFilterBottomSheet(context),
+                      ),
+                      if (hasFilter)
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).primaryColor,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-
-                  // No Harsh Border (Transparent side when selected or unselected)
-                  side: BorderSide(
-                    color: isSelected ? Colors.transparent : Theme.of(context).dividerColor.withOpacity(0.5),
-                    width: 1,
-                  ),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                 ),
               );
-            }).toList(),
+            }),
+          ],
+          bottom: TabBar(
+            dividerColor: Colors.transparent,
+            indicatorSize: TabBarIndicatorSize.label,
+            indicatorWeight: 3,
+            indicatorColor: Theme.of(context).primaryColor,
+            labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            unselectedLabelColor: Theme.of(context).disabledColor,
+            tabs: const [
+              Tab(text: "Today"),
+              Tab(text: "Upcoming"),
+              Tab(text: "Completed"),
+            ],
           ),
         ),
-      ],
-    );
-  }
+        body: Obx(() {
+          if (controller.isLoading.value) {
+            return const Center(child: LoadingAnimationWidget());
+          }
 
-  Widget _buildEmptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 40),
-        child: Column(
-          children: [
-            Icon(EvaIcons.layersOutline, size: 32, color: Theme.of(context).disabledColor),
-            const SizedBox(height: 8),
-            Text(
-              "No exams found for your class.",
-              style: TextStyle(
-                color: Theme.of(context).disabledColor,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
+          if (controller.event.value == null) {
+            return const Center(child: Text("Event not found"));
+          }
+
+          return TabBarView(
+            physics: const BouncingScrollPhysics(),
+            children: [
+              _ExamTabContent(exams: controller.activeExams, controller: controller, emptyMsg: "No active exams today."),
+              _ExamTabContent(exams: controller.upcomingExams, controller: controller, emptyMsg: "No upcoming exams."),
+              _ExamTabContent(exams: controller.completedExams, controller: controller, emptyMsg: "No completed exams."),
+            ],
+          );
+        }),
       ),
     );
   }
+}
 
-  Widget _buildEventInfoCard(dynamic event, bool isDesktop) {
-    if (event == null) return const SizedBox.shrink();
+class _ExamTabContent extends StatefulWidget {
+  final List<OnlineExamModel> exams;
+  final OnlineExamEventDetailController controller;
+  final String emptyMsg;
 
-    final dateFormat = DateFormat('dd MMM yyyy');
-    final now = DateTime.now();
-    final isOngoing = now.isAfter(event.startDate) && now.isBefore(event.endDate);
+  const _ExamTabContent({required this.exams, required this.controller, required this.emptyMsg});
+
+  @override
+  State<_ExamTabContent> createState() => _ExamTabContentState();
+}
+
+class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true; // Prevents rebuilding lists when swiping tabs
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+
+    if (widget.exams.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Theme.of(context).disabledColor.withOpacity(0.05),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(EvaIcons.inboxOutline, size: 48, color: Theme.of(context).disabledColor.withOpacity(0.5)),
+            ),
+            const SizedBox(height: 16),
+            Text(widget.emptyMsg, style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 15)),
+          ],
+        ),
+      );
+    }
+
+    if (ResponsiveBuilder.isMobile(context)) {
+      return ListView.separated(
+        padding: const EdgeInsets.all(20),
+        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+        itemCount: widget.exams.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 16),
+        itemBuilder: (context, index) => _buildModernCard(context, widget.exams[index]),
+      );
+    }
+
+    return GridView.builder(
+      padding: const EdgeInsets.all(20),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 16,
+        crossAxisSpacing: 16,
+        mainAxisExtent: 220,
+      ),
+      itemCount: widget.exams.length,
+      itemBuilder: (context, index) => _buildModernCard(context, widget.exams[index]),
+    );
+  }
+
+  Widget _buildModernCard(BuildContext context, OnlineExamModel exam) {
+    final relevantClassIds = widget.controller.getRelevantClassIds(exam);
+    final subjectName = widget.controller.getSubjectName(exam.subjectId);
 
     return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isDesktop ? 32 : 20),
       decoration: BoxDecoration(
-        gradient: AppTheme.primaryGradient,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Theme.of(context).primaryColor.withOpacity(0.3),
+            color: Colors.black.withOpacity(0.03),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
+      child: Padding(
+        padding: const EdgeInsets.all(20.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  subjectName,
+                  style: TextStyle(
+                    color: Theme.of(context).primaryColor,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                Row(
+                  children: [
+                    Icon(EvaIcons.clockOutline, size: 14, color: Theme.of(context).disabledColor),
+                    const SizedBox(width: 4),
+                    Text(
+                      "${exam.durationMinutes}m",
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 14),
+
+            Text(
+              exam.title,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, height: 1.3),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+
+            const SizedBox(height: 12),
+
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(EvaIcons.peopleOutline, size: 16, color: Theme.of(context).disabledColor),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    widget.controller.getClassNames(relevantClassIds),
+                    style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor, height: 1.4),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 20), // Replaced Spacer with fixed space for stability
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.white.withOpacity(0.2)),
-                      ),
-                      child: Text(
-                        "${event.academicYear} • ${event.semester}",
-                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
                     Text(
-                      event.title,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: isDesktop ? 24 : 20,
-                        fontWeight: FontWeight.bold,
-                        height: 1.2,
-                      ),
+                      "Questions",
+                      style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      "${exam.numberOfQuestions ?? exam.questions?.length ?? 0}",
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: isOngoing ? AppTheme.green : Colors.white.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(20),
+
+                // NEW ROUTING: Goes to Details Gateway Screen!
+                FilledButton.icon(
+                  onPressed: () {
+                    context.push('${AppUrl.onlineExamEvent}/${widget.controller.eventId}/exam-details/${exam.id}');
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                    foregroundColor: Theme.of(context).primaryColor,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    elevation: 0,
+                  ),
+                  icon: const Icon(EvaIcons.fileTextOutline, size: 18),
+                  label: const Text(
+                    "Details",
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    Icon(isOngoing ? EvaIcons.checkmarkCircle2 : EvaIcons.lock, color: Colors.white, size: 14),
-                    if (isDesktop) ...[
-                      const SizedBox(width: 6),
-                      Text(
-                        isOngoing ? "Active" : "Closed",
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Divider(color: Colors.white.withOpacity(0.2), height: 1),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Icon(EvaIcons.calendarOutline, color: Colors.white.withOpacity(0.9), size: 16),
-              const SizedBox(width: 8),
-              Text(
-                "${dateFormat.format(event.startDate)} - ${dateFormat.format(event.endDate)}",
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

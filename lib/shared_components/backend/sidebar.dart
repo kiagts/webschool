@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/global_controller.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/learning_center/controllers/learning_center_controller.dart';
+import 'package:skulhub/models/setting/institution_setting_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -43,6 +45,7 @@ class Sidebar extends StatelessWidget {
 
   final SidebarController c = Get.put(SidebarController());
   final Rxn<UserModel> user = Get.find<UserController>().userData;
+  final Rxn<InstitutionSettingModel> setting = Get.find<InstitutionSettingController>().schoolSetting;
 
   @override
   Widget build(BuildContext context) {
@@ -142,11 +145,11 @@ class Sidebar extends StatelessWidget {
                           item: _NavItemData(icon: EvaIcons.edit2Outline, label: "online_exam", route: AppUrl.onlineExamEvent),
                         ),
 
-                      // if (isStudent)
-                      //   _buildAnimatedNavItem(
-                      //     context: context,
-                      //     item: _NavItemData(icon: EvaIcons.awardOutline, label: "student_mark", route: AppUrl.studentMarksReport),
-                      //   ),
+                      if (isStudent && setting.value?.allowStudentViewMark == true)
+                        _buildAnimatedNavItem(
+                          context: context,
+                          item: _NavItemData(icon: EvaIcons.awardOutline, label: "student_mark", route: AppUrl.studentMarksReport),
+                        ),
                       if (isAdmin || isTeacher) ...[
                         _buildAttendanceDropdown(context),
                         const SizedBox(height: 4),

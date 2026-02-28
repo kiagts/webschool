@@ -1192,5 +1192,7 @@
   "p": "H",
   "a": "A",
   "s": "S",
-  "i": "I"
+  "i": "I",
+  "even": "Genap",
+  "odd": "Ganjil"
 }

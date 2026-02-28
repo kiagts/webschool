@@ -329,6 +329,7 @@ class FirestoreReferences extends GetxController {
   // Online Exam
   CollectionReference get onlineExamEventRef => _getSubcollectionRef('online_exam_event');
   CollectionReference get onlineExamRef => _getSubcollectionRef('online_exam');
+  CollectionReference get examResultsRef => _getSubcollectionRef('exam_results');
 
   // Dynamic References
   CollectionReference chatMessagesRef({required String roomId}) {

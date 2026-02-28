@@ -27,18 +27,23 @@ class GeneralSettingController extends GetxController {
   final addressController = TextEditingController();
   final descriptionController = TextEditingController();
   final gptApiKeyController = TextEditingController();
-  final whatsappUrlController = TextEditingController(); // New controller
-  final facebookUrlController = TextEditingController(); // New controller
-  final instagramUrlController = TextEditingController(); // New controller
-  final youtubeUrlController = TextEditingController(); // New controller
+  final whatsappUrlController = TextEditingController();
+  final facebookUrlController = TextEditingController();
+  final instagramUrlController = TextEditingController();
+  final youtubeUrlController = TextEditingController();
   final institutionIdController = TextEditingController();
   final logoImage = Rxn<XFile>();
   final textLogoImage = Rxn<XFile>();
   final backgroundImage = Rxn<XFile>();
+
   final runningYears = <String>[].obs;
   final selectedRunningYear = Rxn<String>();
+  final selectedSemester = Rxn<String>(); // [ADDED]
+  final semestersList = ['Odd', 'Even'].obs; // [ADDED]
   final selectedType = Rxn<String>();
+
   final supportsDualPaths = false.obs;
+  final allowStudentViewMark = false.obs; // [ADDED]
 
   final firstLoading = RxBool(true);
 
@@ -77,13 +82,16 @@ class GeneralSettingController extends GetxController {
           descriptionController.text = settings.description ?? '';
           institutionIdController.text = settings.institutionCode ?? '';
           gptApiKeyController.text = settings.gptApiKey ?? '';
-          whatsappUrlController.text = settings.whatsappUrl ?? ''; // Populate WhatsApp URL
-          facebookUrlController.text = settings.facebookUrl ?? ''; // Populate Facebook URL
-          instagramUrlController.text = settings.instagramUrl ?? ''; // Populate Instagram URL
-          youtubeUrlController.text = settings.youtubeUrl ?? ''; // Populate YouTube URL
+          whatsappUrlController.text = settings.whatsappUrl ?? '';
+          facebookUrlController.text = settings.facebookUrl ?? '';
+          instagramUrlController.text = settings.instagramUrl ?? '';
+          youtubeUrlController.text = settings.youtubeUrl ?? '';
+
           selectedRunningYear.value = settings.runningYear;
+          selectedSemester.value = settings.semester; // [ADDED]
           selectedType.value = settings.type;
           supportsDualPaths.value = settings.supportsDualPaths ?? false;
+          allowStudentViewMark.value = settings.allowStudentViewMark ?? false; // [ADDED]
         }
         firstLoading.value = false;
         isLoading.value = false;
@@ -127,13 +135,15 @@ class GeneralSettingController extends GetxController {
         address: addressController.text,
         description: descriptionController.text,
         runningYear: selectedRunningYear.value,
+        semester: selectedSemester.value, // [ADDED]
         gptApiKey: gptApiKeyController.text,
         type: selectedType.value,
         supportsDualPaths: supportsDualPaths.value,
-        whatsappUrl: whatsappUrlController.text, // Save WhatsApp URL
-        facebookUrl: facebookUrlController.text, // Save Facebook URL
-        instagramUrl: instagramUrlController.text, // Save Instagram URL
-        youtubeUrl: youtubeUrlController.text, // Save YouTube URL
+        allowStudentViewMark: allowStudentViewMark.value, // [ADDED]
+        whatsappUrl: whatsappUrlController.text,
+        facebookUrl: facebookUrlController.text,
+        instagramUrl: instagramUrlController.text,
+        youtubeUrl: youtubeUrlController.text,
       );
 
       await dbRefs.settingRef.set(settings.toFirestore(exceptNull: true), SetOptions(merge: true));

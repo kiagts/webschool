@@ -8,6 +8,8 @@ class AppTheme {
   static const Color _tertiary = Color(0xFF11998e); // Teal Green
   static const Color _background = Color(0xFFF5F7FA); // Light Blue-Grey Background
 
+  static const Color successColor = Color(0xFF38ef7d);
+
   // --- HARMONY COLOR PALETTE (Static Access) ---
   static const Color purple = Color(0xFF8E2DE2);
   static const Color deepBlue = Color(0xFF4A00E0);

@@ -126,7 +126,7 @@ class OnlineExamModel {
     );
   }
 
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toFirestore() {
     return {
       'id': id,
       'examEventId': examEventId,
@@ -140,7 +140,7 @@ class OnlineExamModel {
       'teacherId': teacherId,
       'proctorIds': proctorIds,
       'classProctors': classProctors, // Simpan Map<String, List<String>>
-      'classSchedules': classSchedules.map((key, value) => MapEntry(key, value.toMap())),
+      'classSchedules': classSchedules.map((key, value) => MapEntry(key, value.toFirestore())),
       'assignedClassIds': classSchedules.keys.toList(),
       'durationMinutes': durationMinutes,
       'passingGrade': passingGrade,
@@ -158,13 +158,16 @@ class OnlineExamModel {
     };
   }
 
-  factory OnlineExamModel.fromMap(Map<String, dynamic> map, String docId) {
+  factory OnlineExamModel.fromFirestore(DocumentSnapshot doc) {
+    final map = doc.data() as Map<String, dynamic>? ?? {};
+    final docId = doc.id;
+
     // Helper untuk jadwal
     Map<String, ExamTimeWindow> schedules = {};
     if (map['classSchedules'] != null) {
       (map['classSchedules'] as Map<String, dynamic>).forEach((key, value) {
         if (value != null) {
-          schedules[key] = ExamTimeWindow.fromMap(value as Map<String, dynamic>);
+          schedules[key] = ExamTimeWindow.fromFirestore(value as Map<String, dynamic>);
         }
       });
     }
@@ -216,14 +219,14 @@ class ExamTimeWindow {
 
   ExamTimeWindow({required this.start, required this.end});
 
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toFirestore() {
     return {
       'start': Timestamp.fromDate(start),
       'end': Timestamp.fromDate(end),
     };
   }
 
-  factory ExamTimeWindow.fromMap(Map<String, dynamic> map) {
+  factory ExamTimeWindow.fromFirestore(Map<String, dynamic> map) {
     return ExamTimeWindow(
       start: (map['start'] as Timestamp).toDate(),
       end: (map['end'] as Timestamp).toDate(),

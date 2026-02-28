@@ -48,7 +48,7 @@ class _SubjectiveQuestionQuizStartState extends State<SubjectiveQuestionQuizStar
   }
 
   void initData() async {
-    ExamResultAnswerModel? answer = widget.controller.listAnswer.firstWhereOrNull((element) => element.questionId == widget.question.id);
+    QuizResultAnswerModel? answer = widget.controller.listAnswer.firstWhereOrNull((element) => element.questionId == widget.question.id);
     if (answer == null) return;
 
     setState(() {

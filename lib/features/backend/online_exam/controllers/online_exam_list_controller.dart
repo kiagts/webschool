@@ -32,7 +32,7 @@ class OnlineExamListController extends GetxController {
       final snapshot = await dbRefs.onlineExamRef.where('examEventId', isEqualTo: eventId).get();
 
       final exams = snapshot.docs.map((doc) {
-        return OnlineExamModel.fromMap(doc.data() as Map<String, dynamic>, doc.id);
+        return OnlineExamModel.fromFirestore(doc);
       }).toList();
 
       // Sort by creation or title (optional)

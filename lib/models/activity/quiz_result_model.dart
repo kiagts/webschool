@@ -140,7 +140,7 @@ String? quizResultPassingStatusRequest(value) {
   return data[value];
 }
 
-class ExamResultAnswerModel {
+class QuizResultAnswerModel {
   String? questionId;
   List<dynamic>? mcqAnswer;
   List<dynamic>? crosswordAnswer;
@@ -151,7 +151,7 @@ class ExamResultAnswerModel {
   double? mark;
   double? maxMark;
 
-  ExamResultAnswerModel({
+  QuizResultAnswerModel({
     this.questionId,
     this.mcqAnswer,
     this.crosswordAnswer,
@@ -163,8 +163,8 @@ class ExamResultAnswerModel {
     this.maxMark,
   });
 
-  factory ExamResultAnswerModel.fromMap(Map<String, dynamic> data) {
-    return ExamResultAnswerModel(
+  factory QuizResultAnswerModel.fromMap(Map<String, dynamic> data) {
+    return QuizResultAnswerModel(
       questionId: data['questionId'] as String? ?? '',
       mcqAnswer: data['mcqAnswer'] is List ? List<dynamic>.from(data['mcqAnswer']) : [],
       crosswordAnswer: data['crosswordAnswer'] is List ? List<dynamic>.from(data['crosswordAnswer']) : [],

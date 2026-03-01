@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:loading_overlay/loading_overlay.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -18,15 +19,16 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../controllers/exam_player_controller.dart';
 
 class ExamPlayerScreen extends StatefulWidget {
-  final String examId; // Changed
-  final String? examResultId; // Changed
+  final String examId;
+  final String? examResultId;
   final String classroomId;
-  final String examEventId; // Changed
-  final Function(ExamResultModel)? onExamSubmitted; // Changed
+  final String examEventId;
+  final Function(ExamResultModel)? onExamSubmitted;
 
   const ExamPlayerScreen({
     super.key,
@@ -42,7 +44,11 @@ class ExamPlayerScreen extends StatefulWidget {
 }
 
 class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBindingObserver {
-  late final ExamPlayerController controller; // Changed
+  late final ExamPlayerController controller;
+
+  // STATE UNTUK FLOATING MESSAGE
+  final RxBool _isMessageMinimized = false.obs;
+  String _lastMessage = "";
 
   @override
   void initState() {
@@ -77,7 +83,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
 
     if (isBackground) {
       if (controller.exam.value?.enableSuspiciousProtection ?? false) {
-        // Changed
         showCheatingNotification();
       }
     }
@@ -119,7 +124,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Leaving the app during the exam is prohibited. Further attempts may result in disqualification.', // Changed wording
+                  'Leaving the app during the exam is prohibited. Further attempts may result in disqualification.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey),
                   textAlign: TextAlign.center,
                 ),
@@ -151,13 +156,10 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     controller.warningDialogOpen.value = false;
   }
 
-  /// Displays the Exam Details Modal
   void _showExamDetails() {
-    // Changed name
-    final exam = controller.exam.value; // Changed
+    final exam = controller.exam.value;
     if (exam == null) return;
 
-    // Logic for Question Count display
     final int configuredCount = exam.numberOfQuestions ?? 0;
     final int actualAddedCount = (exam.questions ?? []).length;
     final int displayCount = actualAddedCount > configuredCount ? configuredCount : actualAddedCount;
@@ -171,7 +173,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       ),
       builder: (context) {
         return DraggableScrollableSheet(
-          initialChildSize: 0.6, // Slightly taller to accommodate user info
+          initialChildSize: 0.6,
           minChildSize: 0.4,
           maxChildSize: 0.9,
           expand: false,
@@ -194,18 +196,12 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                     ),
                   ),
                   const SizedBox(height: 24),
-
-                  // --- STUDENT INFO ---
                   _buildStudentInfo(context),
                   const SizedBox(height: 24),
-
-                  // Title
                   Text(
-                    exam.title ?? 'Exam', // Changed
+                    exam.title ?? 'Exam',
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
                   ),
-
-                  // Brief Description
                   if (exam.description?.isNotEmpty ?? false) ...[
                     const SizedBox(height: 8),
                     Text(
@@ -213,10 +209,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey),
                     ),
                   ],
-
                   const SizedBox(height: 24),
-
-                  // --- STATS ROW ---
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -233,12 +226,9 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                       ],
                     ),
                   ),
-
                   const SizedBox(height: 24),
                   Divider(color: Theme.of(context).dividerColor),
                   const SizedBox(height: 16),
-
-                  // Instructions
                   if (exam.description?.isNotEmpty ?? false) ...[
                     Row(
                       children: [
@@ -257,7 +247,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                     ),
                     const SizedBox(height: 16),
                   ],
-
                   const SizedBox(height: 40),
                 ],
               ),
@@ -269,7 +258,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
   }
 
   Widget _buildStudentInfo(BuildContext context) {
-    // Access User Controller
     final userController = Get.find<UserController>();
     final user = userController.userData.value;
 
@@ -277,7 +265,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
 
     return Row(
       children: [
-        // Avatar
         Container(
           width: 48,
           height: 48,
@@ -296,7 +283,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
               ? Center(
                   child: Text(
                     (user.name ?? 'S').substring(0, 1).toUpperCase(),
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: AppTheme.deepBlue,
                       fontWeight: FontWeight.bold,
                       fontSize: 20,
@@ -306,8 +293,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
               : null,
         ),
         const SizedBox(width: 14),
-
-        // Name & ID
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -358,10 +343,8 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
 
   Widget viewQuestion(QuestionModel question) {
     if (question.questionType == QuestionType.mcqMultipleAnswer || question.questionType == QuestionType.mcqSingleAnswer) {
-      // Assuming you modified McqQuestionQuizStart to accept ExamPlayerController internally, or it just uses Get.find()
       return McqQuestionExamPlayer(controller: controller, question: question);
     } else if (question.questionType == QuestionType.crossWord) {
-      // Note: enum is crossWord based on your snippet
       return CrosswordQuestionExamPlayer(controller: controller, question: question);
     } else if (question.questionType == QuestionType.subjective) {
       return SubjectiveQuestionExamPlayer(controller: controller, question: question);
@@ -369,7 +352,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     return const SizedBox();
   }
 
-  // --- RIGHT SIDE SHEET (Overview) ---
   Widget questionsSideSheet(BuildContext sheetContext) {
     return Obx(
       () => Container(
@@ -377,7 +359,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
         color: Theme.of(sheetContext).cardColor,
         child: Column(
           children: [
-            // Header
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
               child: Row(
@@ -397,8 +378,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
               ),
             ),
             Divider(height: 1, color: Theme.of(sheetContext).dividerColor),
-
-            // Grid
             Expanded(
               child: GridView.builder(
                 padding: const EdgeInsets.all(24),
@@ -408,9 +387,9 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                   crossAxisSpacing: 12,
                   childAspectRatio: 1,
                 ),
-                itemCount: (controller.activeExamResult.value?.questions ?? []).length, // Changed
+                itemCount: (controller.activeExamResult.value?.questions ?? []).length,
                 itemBuilder: (context, index) {
-                  final questionId = controller.activeExamResult.value!.questions[index]; // Changed
+                  final questionId = controller.activeExamResult.value!.questions[index];
                   final answer = controller.listAnswer.firstWhereOrNull((element) => element.questionId == questionId);
 
                   final isCurrent = controller.activePage.value == index;
@@ -419,8 +398,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
 
                   return InkWell(
                     onTap: () {
-                      // Note: ExamResultModel doesn't have questionTimer natively, but adhering to "don't change logic"
-                      // Assuming you kept the property or it defaults gracefully
                       controller.changePage(index);
                       Navigator.pop(sheetContext);
                     },
@@ -450,8 +427,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                 },
               ),
             ),
-
-            // Legend
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
@@ -491,25 +466,154 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
   }
 
   Color getQuestionStatusColor(ExamResultAnswerModel? answer) {
-    // Changed
     if (answer == null) return Colors.grey.shade600;
-    if (answer.inReview) return AppTheme.orange; // Removed ?? false as it's not nullable in ExamResultAnswerModel
-    if ((answer.mcqAnswer).isNotEmpty) return AppTheme.green; // Removed ?? [] as it's not nullable
-    if ((answer.crosswordAnswer).isNotEmpty) return AppTheme.green; // Removed ?? [] as it's not nullable
-    if ((answer.subjectiveAnswer) != '' || (answer.answerFile) != '') return AppTheme.green; // Removed ?? ''
+    if (answer.inReview) return AppTheme.orange;
+    if ((answer.mcqAnswer).isNotEmpty) return AppTheme.green;
+    if ((answer.crosswordAnswer).isNotEmpty) return AppTheme.green;
+    if ((answer.subjectiveAnswer) != '' || (answer.answerFile) != '') return AppTheme.green;
     return Colors.grey.shade600;
+  }
+
+  // --- FLOATING MESSAGE WIDGETS ---
+  Widget _buildFloatingMessage(String message, bool isDark) {
+    if (_isMessageMinimized.value) {
+      return Align(
+        alignment: Alignment.topRight,
+        child: Material(
+          color: Colors.blue.shade600,
+          borderRadius: BorderRadius.circular(30),
+          elevation: 6,
+          shadowColor: Colors.blue.withOpacity(0.4),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(30),
+            onTap: () => _isMessageMinimized.value = false,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(EvaIcons.messageCircleOutline, color: Colors.white, size: 20),
+                  SizedBox(width: 8),
+                  Text(
+                    "Pesan Pengawas",
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Material(
+      elevation: 8,
+      shadowColor: Colors.blue.withOpacity(0.2),
+      borderRadius: BorderRadius.circular(16),
+      color: isDark ? const Color(0xFF1E3A8A) : Colors.blue.shade50,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.blue.withOpacity(0.3), width: 1.5),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.blue.withOpacity(0.2),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(EvaIcons.messageCircleOutline, color: Colors.blue, size: 24),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        "Pesan dari Pengawas",
+                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontSize: 14),
+                      ),
+                      Tooltip(
+                        message: "Sembunyikan pesan",
+                        child: InkWell(
+                          onTap: () => _isMessageMinimized.value = true,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: Colors.blue.withOpacity(0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(EvaIcons.minus, color: Colors.blue, size: 16),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    message,
+                    style: TextStyle(
+                      color: isDark ? Colors.blue.shade100 : Colors.blue.shade900,
+                      fontSize: 14,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // --- QUESTION AREA WIDGET ---
+  Widget _buildQuestionArea() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: PageView(
+          controller: controller.pageController,
+          physics: const NeverScrollableScrollPhysics(),
+          children: (controller.activeExamResult.value?.questions ?? []).map((questionId) {
+            final question = controller.questionMap[questionId];
+            if (question == null) return const Center(child: LoadingAnimationWidget());
+            return viewQuestion(question);
+          }).toList(),
+        ),
+      ),
+    );
   }
 
   // --- BOTTOM BAR ---
   Widget buildBottomBar() {
     if ((controller.activeExamResult.value?.questions ?? []).isEmpty || controller.exam.value == null) {
-      // Changed
       return const SizedBox(height: 60, child: LoadingAnimationWidget());
     }
 
-    final activeQuestionId = controller.activeExamResult.value!.questions[controller.activePage.value]; // Changed
+    final activeQuestionId = controller.activeExamResult.value!.questions[controller.activePage.value];
     final answer = controller.listAnswer.firstWhereOrNull((element) => element.questionId == activeQuestionId);
-    final isLastPage = controller.activePage.value + 1 >= (controller.activeExamResult.value?.questions ?? []).length; // Changed
+
     final isFirstPage = controller.activePage.value == 0;
     final isReviewing = answer?.inReview ?? false;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -525,7 +629,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Tools (Review & Grid)
           Row(
             children: [
               _buildToolButton(
@@ -552,10 +655,9 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
             ],
           ),
 
-          // Navigation
           Row(
             children: [
-              if (!isFirstPage) // Removed questionTimer check for Exam Context since it applies to Quiz
+              if (!isFirstPage)
                 TextButton.icon(
                   onPressed: controller.previous,
                   style: TextButton.styleFrom(
@@ -567,40 +669,86 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                 ),
               const SizedBox(width: 8),
 
-              // Main "Next/Finish" Button
-              InkWell(
-                onTap: isLastPage ? () => _showSubmitDialog() : controller.next,
-                borderRadius: BorderRadius.circular(30),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-                  decoration: BoxDecoration(
-                    gradient: actionGradient,
+              Obx(() {
+                final isLast = controller.activePage.value + 1 >= (controller.activeExamResult.value?.questions ?? []).length;
+
+                if (!isLast) {
+                  return InkWell(
+                    onTap: controller.next,
                     borderRadius: BorderRadius.circular(30),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppTheme.blue.withOpacity(0.3),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        gradient: actionGradient,
+                        borderRadius: BorderRadius.circular(30),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppTheme.blue.withOpacity(0.3),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        isLastPage ? 'Finish' : 'Next',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Next',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Icon(EvaIcons.arrowIosForward, color: Colors.white, size: 18),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Icon(isLastPage ? EvaIcons.checkmarkCircle2 : EvaIcons.arrowIosForward, color: Colors.white, size: 18),
-                    ],
-                  ),
-                ),
-              ),
+                    ),
+                  );
+                } else {
+                  final canSubmit = controller.canSubmit;
+
+                  return InkWell(
+                    onTap: canSubmit ? () => _showSubmitDialog() : null,
+                    borderRadius: BorderRadius.circular(30),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: canSubmit ? null : Colors.grey.shade400,
+                        gradient: canSubmit ? actionGradient : null,
+                        borderRadius: BorderRadius.circular(30),
+                        boxShadow: canSubmit
+                            ? [
+                                BoxShadow(
+                                  color: AppTheme.blue.withOpacity(0.3),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ]
+                            : [],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            canSubmit ? 'Finish' : AppHelper.formatCountDown(controller.secondsUntilSubmitAllowed),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          if (canSubmit) ...[
+                            const SizedBox(width: 8),
+                            const Icon(EvaIcons.checkmarkCircle2, color: Colors.white, size: 18),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                }
+              }),
             ],
           ),
         ],
@@ -634,9 +782,44 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     );
   }
 
+  void _openScannerForEndToken() {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (context) => Scaffold(
+              appBar: AppBar(title: const Text('Scan End Token')),
+              body: MobileScanner(
+                onDetect: (capture) {
+                  final List<Barcode> barcodes = capture.barcodes;
+                  for (final barcode in barcodes) {
+                    if (barcode.rawValue != null) {
+                      Navigator.pop(context, barcode.rawValue);
+                      break;
+                    }
+                  }
+                },
+              ),
+            ),
+          ),
+        )
+        .then((scannedValue) {
+          if (scannedValue != null) {
+            if (scannedValue == controller.exam.value?.endToken) {
+              controller.submitExam();
+            } else {
+              AppSnackbar.error(context, 'Invalid End Token');
+              _showSubmitDialog();
+            }
+          }
+        });
+  }
+
   Future<void> _showSubmitDialog() async {
     controller.submitAlertDialogOpen.value = true;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final bool requiresToken = controller.exam.value?.endToken != null && controller.exam.value!.endToken!.isNotEmpty;
+    final TextEditingController tokenController = TextEditingController();
 
     await showDialog(
       context: context,
@@ -653,14 +836,63 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
             ),
             const SizedBox(width: 12),
             Text(
-              AppHelper.translate('finish_exam').toTitleCase(), // Changed
+              AppHelper.translate('finish_exam').toTitleCase(),
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).textTheme.titleLarge?.color),
             ),
           ],
         ),
-        content: Text(
-          AppHelper.translate('are_you_sure_want_finish_this_exam').toTitleCase(), // Changed
-          style: TextStyle(color: isDark ? Colors.grey.shade300 : Colors.grey.shade700, height: 1.5),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              AppHelper.translate('are_you_sure_want_finish_this_exam').toTitleCase(),
+              style: TextStyle(color: isDark ? Colors.grey.shade300 : Colors.grey.shade700, height: 1.5),
+            ),
+            if (requiresToken) ...[
+              const SizedBox(height: 20),
+              const Text(
+                "End Token Required",
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: tokenController,
+                      decoration: InputDecoration(
+                        hintText: 'Enter End Token',
+                        filled: true,
+                        fillColor: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  InkWell(
+                    onTap: () {
+                      context.pop();
+                      _openScannerForEndToken();
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).primaryColor,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.qr_code_scanner, color: Colors.white, size: 24),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
         ),
         actionsPadding: const EdgeInsets.all(20),
         actions: [
@@ -681,8 +913,17 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
             ),
             child: Text(AppHelper.translate('yes_submit').toSentenceCase()),
             onPressed: () {
-              controller.submitExam(); // Changed
-              context.pop();
+              if (requiresToken) {
+                if (tokenController.text.trim() == controller.exam.value!.endToken) {
+                  controller.submitExam();
+                  context.pop();
+                } else {
+                  AppSnackbar.error(context, 'Invalid End Token');
+                }
+              } else {
+                controller.submitExam();
+                context.pop();
+              }
             },
           ),
         ],
@@ -696,9 +937,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     final isMobile = !ResponsiveBuilder.isDesktop(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // --- APP BAR ACTIONS ---
     List<Widget> appBarActions = [
-      // Timer Pill
       Center(
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -714,7 +953,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
               Obx(
                 () => Text(
                   AppHelper.formatCountDown(
-                    controller.duration.value, // Simplified since exam doesn't use question timer
+                    controller.duration.value,
                   ),
                   style: const TextStyle(
                     color: AppTheme.red,
@@ -729,12 +968,10 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
         ),
       ),
       const SizedBox(width: 8),
-
-      // Details Button (Adaptive)
       Padding(
         padding: const EdgeInsets.only(right: 8),
         child: InkWell(
-          onTap: _showExamDetails, // Changed
+          onTap: _showExamDetails,
           borderRadius: BorderRadius.circular(20),
           child: Container(
             padding: isMobile ? const EdgeInsets.all(8) : const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -764,125 +1001,176 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     return WillPopScope(
       onWillPop: () async => false,
       child: Obx(
-        () => LoadingOverlay(
-          isLoading: controller.loading.value,
-          color: Theme.of(context).scaffoldBackgroundColor,
-          progressIndicator: const LoadingAnimationWidget(),
-          child: Scaffold(
-            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        () {
+          final isPaused = controller.activeExamResult.value?.isPaused ?? false;
+          final proctorMessage = controller.activeExamResult.value?.proctorMessage ?? "";
 
-            // --- STANDARD APPBAR ---
-            appBar: AppBar(
-              backgroundColor: Theme.of(context).cardColor,
-              elevation: 0,
-              surfaceTintColor: Theme.of(context).cardColor,
-              centerTitle: false,
-              automaticallyImplyLeading: false,
-
-              // Title: "Question X / Y"
-              title: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppTheme.deepBlue.withOpacity(0.1),
-                      shape: BoxShape.circle,
+          return LoadingOverlay(
+            isLoading: controller.loading.value,
+            color: Theme.of(context).scaffoldBackgroundColor,
+            progressIndicator: const LoadingAnimationWidget(),
+            child: Stack(
+              children: [
+                Scaffold(
+                  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                  appBar: AppBar(
+                    backgroundColor: Theme.of(context).cardColor,
+                    elevation: 0,
+                    surfaceTintColor: Theme.of(context).cardColor,
+                    centerTitle: false,
+                    automaticallyImplyLeading: false,
+                    title: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppTheme.deepBlue.withOpacity(0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(EvaIcons.questionMark, size: 18, color: AppTheme.deepBlue),
+                        ),
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Q ${controller.activePage.value + 1} / ${(controller.activeExamResult.value?.questions ?? []).length}',
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: Theme.of(context).textTheme.titleLarge?.color),
+                            ),
+                            Obx(() {
+                              final question = controller.questionMap[controller.currentQuestion.value];
+                              return Text(
+                                QuestionModel.questionTypeText(question?.questionType) ?? '',
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
+                              );
+                            }),
+                          ],
+                        ),
+                      ],
                     ),
-                    child: const Icon(EvaIcons.questionMark, size: 18, color: AppTheme.deepBlue),
-                  ),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Q ${controller.activePage.value + 1} / ${(controller.activeExamResult.value?.questions ?? []).length}', // Changed
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: Theme.of(context).textTheme.titleLarge?.color),
-                      ),
-                      Obx(() {
-                        final question = controller.questionMap[controller.currentQuestion.value];
-                        return Text(
-                          QuestionModel.questionTypeText(question?.questionType) ?? '',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
+                    actions: appBarActions,
+                    bottom: PreferredSize(
+                      preferredSize: const Size.fromHeight(4),
+                      child: Obx(() {
+                        int remainingSeconds = controller.duration.value;
+                        double totalSeconds = (controller.exam.value?.durationMinutes ?? 0) * 60.0;
+                        if (totalSeconds == 0) totalSeconds = 1;
+
+                        double progressPercent = remainingSeconds / totalSeconds;
+                        bool isUrgent = remainingSeconds < 300;
+                        LinearGradient safeGradient = const LinearGradient(colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)]);
+                        LinearGradient urgentGradient = LinearGradient(colors: [AppTheme.red, AppTheme.orange]);
+
+                        return LinearPercentIndicator(
+                          padding: EdgeInsets.zero,
+                          linearGradient: isUrgent ? urgentGradient : safeGradient,
+                          backgroundColor: Colors.transparent,
+                          percent: progressPercent.clamp(0.0, 1.0),
+                          lineHeight: 4,
+                          animation: true,
+                          animateFromLastPercent: true,
                         );
                       }),
-                    ],
-                  ),
-                ],
-              ),
-
-              actions: appBarActions,
-
-              // Bottom: Progress Bar
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(4),
-                child: Obx(() {
-                  int remainingSeconds = controller.duration.value;
-
-                  // Total Seconds for Progress Calculation
-                  double totalSeconds = (controller.exam.value?.durationMinutes ?? 0) * 60.0; // Changed
-                  if (totalSeconds == 0) totalSeconds = 1;
-
-                  double progressPercent = remainingSeconds / totalSeconds;
-
-                  // Dynamic Color Logic (Urgent if < 5 mins)
-                  bool isUrgent = remainingSeconds < 300;
-                  LinearGradient safeGradient = const LinearGradient(colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)]);
-                  LinearGradient urgentGradient = LinearGradient(colors: [AppTheme.red, AppTheme.orange]);
-
-                  return LinearPercentIndicator(
-                    padding: EdgeInsets.zero,
-                    linearGradient: isUrgent ? urgentGradient : safeGradient,
-                    backgroundColor: Colors.transparent,
-                    percent: progressPercent.clamp(0.0, 1.0),
-                    lineHeight: 4,
-                    animation: true, // Simplified
-                    animateFromLastPercent: true, // Simplified
-                  );
-                }),
-              ),
-            ),
-
-            // --- BODY ---
-            body: GestureDetector(
-              onTap: () => FocusScope.of(context).unfocus(),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                  vertical: kSpacing,
-                ),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.03),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(24),
-                    child: PageView(
-                      controller: controller.pageController,
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: (controller.activeExamResult.value?.questions ?? []).map((questionId) {
-                        // Changed
-                        final question = controller.questionMap[questionId];
-                        if (question == null) return const Center(child: LoadingAnimationWidget());
-                        return viewQuestion(question);
-                      }).toList(),
                     ),
                   ),
-                ),
-              ),
-            ),
 
-            // --- BOTTOM NAVIGATION BAR ---
-            bottomNavigationBar: buildBottomBar(),
-          ),
-        ),
+                  // MENGGUNAKAN STACK UNTUK FLOATING MESSAGE DENGAN HIT TEST AMAN
+                  body: GestureDetector(
+                    onTap: () => FocusScope.of(context).unfocus(),
+                    behavior: HitTestBehavior.translucent, // Perbaikan agar tap tidak tertelan
+                    child: Stack(
+                      children: [
+                        // KONTEN SOAL UTAMA
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+                            vertical: kSpacing,
+                          ),
+                          child: _buildQuestionArea(),
+                        ),
+
+                        // FLOATING MESSAGE (Melayang di atas soal)
+                        if (!isPaused && proctorMessage.isNotEmpty)
+                          Positioned(
+                            top: kSpacing,
+                            left: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+                            right: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
+                            child: Obx(() {
+                              if (_lastMessage != proctorMessage) {
+                                _lastMessage = proctorMessage;
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  _isMessageMinimized.value = false;
+                                });
+                              }
+                              return _buildFloatingMessage(proctorMessage, isDark);
+                            }),
+                          ),
+                      ],
+                    ),
+                  ),
+                  bottomNavigationBar: buildBottomBar(),
+                ),
+
+                // OVERLAY KETIKA DI-PAUSE
+                if (isPaused)
+                  Positioned.fill(
+                    child: AbsorbPointer(
+                      absorbing: true,
+                      child: Container(
+                        color: Colors.black.withOpacity(0.8),
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.all(32),
+                            margin: const EdgeInsets.symmetric(horizontal: 32),
+                            constraints: const BoxConstraints(maxWidth: 400),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).cardColor,
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.2),
+                                  blurRadius: 20,
+                                  offset: const Offset(0, 10),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: Colors.orange.withOpacity(0.1),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(EvaIcons.pauseCircleOutline, size: 64, color: Colors.orange),
+                                ),
+                                const SizedBox(height: 24),
+                                Text(
+                                  "Ujian Dihentikan Sementara",
+                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  proctorMessage.isNotEmpty ? proctorMessage : "Pengawas menghentikan sementara ujian Anda. Waktu ujian telah dibekukan.\nSilakan tunggu instruksi selanjutnya.",
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: isDark ? Colors.grey.shade300 : Colors.grey.shade600,
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

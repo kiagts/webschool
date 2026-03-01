@@ -175,7 +175,16 @@ class OnlineExamDetailController extends GetxController {
     if (validToken != null && validToken.isNotEmpty && scannedCode == validToken) {
       AppSnackbar.success(context, 'Token Valid! Starting exam...');
       AppRoutes.pushGlobalScreen(
-        child: ExamPlayerScreen(examId: examId, examResultId: null, classroomId: classroomId, examEventId: exam.value?.examEventId ?? ''),
+        child: ExamPlayerScreen(
+          examId: examId,
+          examResultId: null,
+          classroomId: classroomId,
+          examEventId: exam.value?.examEventId ?? '',
+          // Add the callback here
+          onExamSubmitted: (result) {
+            _loadExamDetails(); // Refresh the detail screen data
+          },
+        ),
       );
     } else {
       AppSnackbar.error(context, 'Invalid Token or QR Code.');
@@ -188,7 +197,16 @@ class OnlineExamDetailController extends GetxController {
     if (!isValid) return;
 
     AppRoutes.pushGlobalScreen(
-      child: ExamPlayerScreen(examId: examId, examResultId: examResultId, classroomId: classroomId, examEventId: exam.value?.examEventId ?? ''),
+      child: ExamPlayerScreen(
+        examId: examId,
+        examResultId: examResultId,
+        classroomId: classroomId,
+        examEventId: exam.value?.examEventId ?? '',
+        // Add the callback here
+        onExamSubmitted: (result) {
+          _loadExamDetails(); // Refresh the detail screen data
+        },
+      ),
     );
   }
 }

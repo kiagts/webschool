@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
-import 'package:skulhub/models/online_exam/online_exam_model.dart'; // UPDATED IMPORT
+import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
@@ -35,7 +35,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   final user = Get.find<UserController>().userData;
 
   final activeExamResult = Rxn<ExamResultModel>();
-  final exam = Rxn<OnlineExamModel>(); // UPDATED RX TYPE
+  final exam = Rxn<OnlineExamModel>();
   final listAnswer = RxList<ExamResultAnswerModel>([]);
   final questionMap = RxMap<String, QuestionModel>();
 
@@ -51,6 +51,27 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   PageController pageController = PageController();
   Timer? timer;
   Timer? questionTimer;
+  StreamSubscription<firestore.DocumentSnapshot>? examResultSubscription;
+
+  // --- LOGIKA WAKTU SUBMIT ---
+  bool get canSubmit {
+    final allowedMinutes = exam.value?.submissionAllowedInLastMinutes;
+    // Jika null atau 0, berarti BEBAS SUBMIT kapan saja
+    if (allowedMinutes == null || allowedMinutes == 0) return true;
+
+    final allowedSeconds = allowedMinutes * 60;
+    return duration.value <= allowedSeconds;
+  }
+
+  int get secondsUntilSubmitAllowed {
+    final allowedMinutes = exam.value?.submissionAllowedInLastMinutes;
+    // Jika null atau 0, tidak ada waktu tunggu
+    if (allowedMinutes == null || allowedMinutes == 0) return 0;
+
+    final allowedSeconds = allowedMinutes * 60;
+    final diff = duration.value - allowedSeconds;
+    return diff > 0 ? diff : 0;
+  }
 
   @override
   void onInit() {
@@ -63,6 +84,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   void onClose() {
     timer?.cancel();
     questionTimer?.cancel();
+    examResultSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     pageController.dispose();
     super.onClose();
@@ -71,7 +93,6 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.detached) return;
-    // UPDATED: Changed quizSuspiciousProtection to enableSuspiciousProtection
     if (state == AppLifecycleState.paused && (exam.value?.enableSuspiciousProtection ?? false) && !warningDialogOpen.value) {
       showSuspiciousActivityDialog();
     }
@@ -82,7 +103,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     try {
       if (user.value?.id == null) {
         AppSnackbar.error(context, 'User ID not found');
-        await Future.delayed(Duration(seconds: 3));
+        await Future.delayed(const Duration(seconds: 3));
         context.pop();
         return;
       }
@@ -90,60 +111,92 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       final examDoc = await dbRefs.onlineExamRef.doc(examId).get();
       if (!examDoc.exists) {
         AppSnackbar.error(context, 'Exam does not exist');
-        await Future.delayed(Duration(seconds: 3));
+        await Future.delayed(const Duration(seconds: 3));
         context.pop();
         return;
       }
 
-      // UPDATED: Use OnlineExamModel.fromFirestore
       exam.value = OnlineExamModel.fromFirestore(examDoc);
 
       final now = await AppService.getInternetTime() ?? DateTime.now();
 
-      // UPDATED: Access classSchedules and ExamTimeWindow objects
       final startTime = exam.value?.classSchedules[classroomId]?.start;
       final endTime = exam.value?.classSchedules[classroomId]?.end;
 
       if (startTime == null || endTime == null || now.isBefore(startTime) || now.isAfter(endTime)) {
         AppSnackbar.error(context, 'Exam is not available at this time');
-        await Future.delayed(Duration(seconds: 3));
+        await Future.delayed(const Duration(seconds: 3));
         context.pop();
         return;
       }
 
+      // =======================================================
+      // 1. AMBIL ATAU BUAT DATA EXAM RESULT
+      // =======================================================
       if (examResultId != null) {
         final examResultDoc = await dbRefs.examResultsRef.doc(examResultId).get();
         if (!examResultDoc.exists) {
           AppSnackbar.error(context, 'Exam result not found');
-          await Future.delayed(Duration(seconds: 3));
+          await Future.delayed(const Duration(seconds: 3));
           context.pop();
           return;
         }
         activeExamResult.value = ExamResultModel.fromFirestore(examResultDoc);
+
+        // =======================================================
+        // LOGIKA PERBAIKAN RESET BUG DIMASUKKAN KE SINI
+        // =======================================================
+        if (activeExamResult.value?.status == ExamResultStatus.pending) {
+          final durationMinutes = exam.value?.durationMinutes ?? 60;
+          final resetStart = firestore.Timestamp.fromDate(now);
+          final resetEnd = firestore.Timestamp.fromDate(now.add(Duration(minutes: durationMinutes)));
+
+          final firstQuestionId = activeExamResult.value!.questions.isNotEmpty ? activeExamResult.value!.questions.first : '';
+
+          // Reset state lokal
+          activeExamResult.value!.status = ExamResultStatus.working;
+          activeExamResult.value!.startAt = resetStart;
+          activeExamResult.value!.endAt = resetEnd;
+          activeExamResult.value!.remainingSeconds = durationMinutes * 60;
+          activeExamResult.value!.timeSpentSeconds = 0;
+          activeExamResult.value!.isPaused = false;
+          activeExamResult.value!.answers = [];
+          activeExamResult.value!.currentQuestionId = firstQuestionId;
+
+          // Bersihkan tracker jawaban dan kembali ke halaman 1
+          listAnswer.clear();
+          activePage.value = 0;
+
+          // Update Firestore
+          await dbRefs.examResultsRef.doc(activeExamResult.value!.id).update({
+            'status': examResultStatusRequest(ExamResultStatus.working),
+            'startAt': resetStart,
+            'endAt': resetEnd,
+            'remainingSeconds': durationMinutes * 60,
+            'timeSpentSeconds': 0,
+            'isPaused': false,
+            'answers': [],
+            'currentQuestionId': firstQuestionId.isNotEmpty ? firstQuestionId : firestore.FieldValue.delete(),
+          });
+        }
       } else {
         final maxAttempts = exam.value?.maxAttempts ?? 1;
 
         final querySnapshot = await dbRefs.examResultsRef.where('studentId', isEqualTo: user.value!.id).where('classroomId', isEqualTo: classroomId).where('examId', isEqualTo: examId).where('examEventId', isEqualTo: examEventId).get();
 
-        // Map docs to a list of ExamResultModels
         final existingResults = querySnapshot.docs.map((doc) => ExamResultModel.fromFirestore(doc)).toList();
-
-        // 1. Check if there is already an active/unfinished exam
         final activeResult = existingResults.firstWhereOrNull((r) => r.status == ExamResultStatus.working || r.status == ExamResultStatus.paused || r.status == ExamResultStatus.pending);
 
         if (activeResult != null) {
-          // Resume the active exam instead of creating a new one or throwing an error
           activeExamResult.value = activeResult;
         } else {
-          // 2. No active exam exists. Check if they are allowed to start a new attempt.
           if (existingResults.length >= maxAttempts) {
             AppSnackbar.error(context, 'Maximum exam attempts reached');
-            await Future.delayed(Duration(seconds: 3));
+            await Future.delayed(const Duration(seconds: 3));
             context.pop();
             return;
           }
 
-          // 3. User is allowed to start a new exam. Initialize it.
           final durationMinutes = exam.value?.durationMinutes ?? 60;
 
           activeExamResult.value = ExamResultModel(
@@ -167,6 +220,26 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         }
       }
 
+      // =======================================================
+      // 1.5. CEK APAKAH UJIAN SUDAH SELESAI / SUBMITTED
+      // =======================================================
+      // Jika saat pertama kali dimuat statusnya sudah submitted, keluarkan paksa.
+      if (activeExamResult.value?.status == ExamResultStatus.submitted || activeExamResult.value?.status == ExamResultStatus.auto_submitted) {
+        timer?.cancel();
+        loading.value = false;
+
+        AppSnackbar.error(context, 'Ujian ini telah selesai dan tidak dapat diakses lagi.');
+        await Future.delayed(const Duration(seconds: 2));
+
+        if (context.mounted) {
+          context.pop(); // Keluarkan siswa dari Exam Player
+        }
+        return;
+      }
+
+      // =======================================================
+      // 2. AMBIL DATA SOAL & MULAI UJIAN
+      // =======================================================
       final listQuestion = await FirebaseService.getItemsByListId<QuestionModel>(
         collectionRef: dbRefs.questionRef,
         listIds: activeExamResult.value?.questions.map((e) => e.toString()).toList() ?? [],
@@ -175,7 +248,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
 
       if (listQuestion.isEmpty) {
         AppSnackbar.error(context, 'Exam has no questions');
-        await Future.delayed(Duration(seconds: 3));
+        await Future.delayed(const Duration(seconds: 3));
         context.pop();
         return;
       }
@@ -183,13 +256,14 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       await Future.wait(
         listQuestion.map((q) async {
           questionMap[q.id] = q;
-          await Future.delayed(Duration(microseconds: 1));
+          await Future.delayed(const Duration(microseconds: 1));
         }),
       );
 
       listAnswer.value = [...(activeExamResult.value?.answers ?? [])];
 
       await getExamDuration();
+      _listenToExamUpdates();
 
       getCurrentQuestion();
       viewQuestionAction();
@@ -197,12 +271,66 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     } catch (e) {
       AppSnackbar.error(context, 'Error initializing exam: $e');
       loading.value = false;
-      await Future.delayed(Duration(seconds: 3));
+      await Future.delayed(const Duration(seconds: 3));
       context.pop();
     }
   }
 
+  void _listenToExamUpdates() {
+    if (activeExamResult.value?.id == null) return;
+
+    examResultSubscription = dbRefs.examResultsRef.doc(activeExamResult.value!.id).snapshots().listen((snapshot) {
+      if (snapshot.exists) {
+        final updated = ExamResultModel.fromFirestore(snapshot);
+        final currentStatus = activeExamResult.value?.status;
+
+        // Cek Jika Ujian Ditutup Paksa (Mencegah siswa lanjut saat proktor klik Suspend/Mark as Done)
+        if ((updated.status == ExamResultStatus.submitted || updated.status == ExamResultStatus.auto_submitted) && currentStatus != updated.status) {
+          activeExamResult.value = updated;
+          timer?.cancel();
+          loading.value = true; // Block screen agar siswa tidak bisa klik apapun
+          AppSnackbar.error(context, updated.proctorMessage.isNotEmpty ? updated.proctorMessage : 'Ujian diselesaikan oleh pengawas.');
+          if (onExamSubmitted != null) onExamSubmitted!(updated);
+
+          Future.delayed(const Duration(seconds: 1), () {
+            if (context.mounted) context.pop();
+          });
+          return;
+        }
+
+        // Cek Jika Direset di tengah pengerjaan
+        if (updated.status == ExamResultStatus.pending && currentStatus != updated.status) {
+          timer?.cancel();
+          loading.value = true; // Block submission
+          AppSnackbar.error(context, updated.proctorMessage.isNotEmpty ? updated.proctorMessage : 'Ujian Anda telah di-reset oleh pengawas. Silakan masuk kembali.');
+
+          Future.delayed(const Duration(seconds: 1), () {
+            if (context.mounted) context.pop();
+          });
+          return;
+        }
+
+        bool wasPaused = activeExamResult.value?.isPaused ?? false;
+        activeExamResult.value = updated;
+
+        if (wasPaused && !updated.isPaused && updated.endAt != null) {
+          final diff = updated.endAt!.toDate().difference(DateTime.now()).inSeconds;
+          duration.value = diff > 0 ? diff : 0;
+        }
+      } else {
+        timer?.cancel();
+        loading.value = true; // Block submission
+        AppSnackbar.error(context, 'Data ujian Anda dihapus oleh pengawas.');
+        Future.delayed(const Duration(seconds: 1), () {
+          if (context.mounted) context.pop();
+        });
+      }
+    });
+  }
+
   Future<void> getExamDuration() async {
+    if (activeExamResult.value?.status == ExamResultStatus.pending) return;
+
     final internetTime = await AppService.getInternetTime();
     if (internetTime == null) {
       AppSnackbar.error(context, 'No internet connection');
@@ -210,8 +338,10 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       return;
     }
 
-    final endTime = activeExamResult.value?.endAt?.toDate() ?? DateTime.now();
-    if (internetTime.isAfter(endTime)) {
+    final endTime = activeExamResult.value?.endAt?.toDate();
+    if (endTime == null) return;
+
+    if (internetTime.isAfter(endTime) && activeExamResult.value?.isPaused == false) {
       AppSnackbar.error(context, 'Exam has ended');
       await submitExam(force: true);
       return;
@@ -221,15 +351,19 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     duration.value = difference.inSeconds;
 
     timer?.cancel();
-    timer = Timer.periodic(Duration(seconds: 1), (_) {
+    timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (loading.value) return;
-      duration.value--;
 
-      activeExamResult.value?.remainingSeconds = duration.value;
+      if (activeExamResult.value?.isPaused == true) {
+        duration.value = activeExamResult.value?.remainingSeconds ?? duration.value;
+      } else {
+        duration.value--;
+        activeExamResult.value?.remainingSeconds = duration.value;
 
-      if (duration.value < 1) {
-        timer?.cancel();
-        submitExam();
+        if (duration.value < 1) {
+          timer?.cancel();
+          submitExam();
+        }
       }
     });
   }
@@ -254,8 +388,15 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       currentQuestion.value = current;
     } else {
       currentQuestion.value = activeExamResult.value!.questions[0];
+      activePage.value = 0; // Pastikan page di set ke 0 jika id tidak ada (reset mode)
     }
-    pageController.jumpToPage(activePage.value);
+
+    // Perbaikan keamanan inisialisasi awal UI
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (pageController.hasClients) {
+        pageController.jumpToPage(activePage.value);
+      }
+    });
   }
 
   void changePage(int page) {
@@ -268,7 +409,18 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     saveAnswer();
     activePage.value = page;
     currentQuestion.value = activeExamResult.value!.questions[page];
-    pageController.jumpToPage(page);
+
+    // Animate transisi secara aman ke soal berikutnya
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (pageController.hasClients) {
+        pageController.animateToPage(
+          page,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+        );
+      }
+    });
+
     viewQuestionAction();
   }
 
@@ -311,9 +463,6 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     }
   }
 
-  // ==========================================
-  // TAMBAHAN: FUNGSI SELECT CROSSWORD ANSWER
-  // ==========================================
   void selectCrosswordAnswer({required List<dynamic> answer, required String grid, required QuestionModel question}) async {
     int index = listAnswer.indexWhere((element) => element.questionId == question.id);
     if (index == -1) {
@@ -367,12 +516,11 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
             firestore.SetOptions(merge: true),
           );
     } catch (e) {
-      AppSnackbar.error(context, 'Failed to save answer: $e');
+      debugPrint('Silent error on save: $e');
     }
   }
 
   void setSuspiciousAttempt() async {
-    // UPDATED: Changed quizSuspiciousTolerance to suspiciousTolerance
     final quizTolerance = exam.value?.suspiciousTolerance ?? 0;
     final userAttempted = activeExamResult.value?.suspiciousAttempts ?? 0;
     if (quizTolerance < 1) return;
@@ -405,30 +553,30 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         child: Dialog(
           child: SingleChildScrollView(
             child: Container(
-              padding: EdgeInsets.all(20),
+              padding: const EdgeInsets.all(20),
               width: double.infinity,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Text(
+                  const Text(
                     'Suspicious Activity Detected!',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.redAccent),
                     textAlign: TextAlign.center,
                   ),
-                  SizedBox(height: 5),
-                  Text(
+                  const SizedBox(height: 5),
+                  const Text(
                     'You did suspicious activity in this exam. If you repeat this activity again, your data will be submitted automatically or you will be disqualified',
                     style: TextStyle(fontSize: 14),
                     textAlign: TextAlign.center,
                   ),
-                  SizedBox(height: 15),
+                  const SizedBox(height: 15),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(backgroundColor: Colors.grey.shade300),
                     onPressed: () {
                       context.pop();
                       setSuspiciousAttempt();
                     },
-                    child: Text('Sorry', style: TextStyle(color: Colors.white)),
+                    child: const Text('Sorry', style: TextStyle(color: Colors.white)),
                   ),
                 ],
               ),
@@ -441,7 +589,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> submitExam({bool force = false}) async {
-    if (loading.value && force == false) return;
+    // Hindari bentrok jika sedang memproses loading / reset.
+    if ((loading.value || activeExamResult.value?.status == ExamResultStatus.pending) && force == false) return;
     loading.value = true;
 
     try {
@@ -493,12 +642,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
               totalMark += answer.mark;
               answer.isCorrect = (answer.mark == question.mark!);
             }
-          }
-          // ==========================================
-          // TAMBAHAN: LOGIKA PENILAIAN CROSSWORD
-          // ==========================================
-          else if (question.questionType == QuestionType.crossWord) {
-            final questionAnswerList = [...(question.crosswordAnswers ?? [])]; // Asumsi model QuestionModel Anda menggunakan field ini
+          } else if (question.questionType == QuestionType.crossWord) {
+            final questionAnswerList = [...(question.crosswordAnswers ?? [])];
             final userAnswerList = [...(answer.crosswordAnswer)];
 
             if (const firestore.ListEquality().equals(questionAnswerList, userAnswerList)) {

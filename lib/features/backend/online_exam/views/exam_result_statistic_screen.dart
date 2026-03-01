@@ -1,0 +1,581 @@
+import 'package:flutter/material.dart';
+import 'package:get/Get.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/models/online_exam/exam_result_model.dart';
+import 'package:skulhub/models/question/question_model.dart';
+import 'package:skulhub/models/user/user_model.dart';
+import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/photo_view_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/view_question_content.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/services/firebase_service.dart';
+
+class ExamResultStatisticScreen extends StatefulWidget {
+  final UserModel student;
+  final ExamResultModel result;
+
+  const ExamResultStatisticScreen({super.key, required this.result, required this.student});
+
+  @override
+  State<ExamResultStatisticScreen> createState() => _ExamResultStatisticScreenState();
+}
+
+class _ExamResultStatisticScreenState extends State<ExamResultStatisticScreen> {
+  bool bodyLoading = true;
+  List<QuestionModel> questions = [];
+  ExamResultModel? examResult;
+  final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
+
+  // --- Logic ---
+  Future<void> calculateResult() async {
+    if (examResult == null) return;
+
+    double maxTotalMark = 0;
+    double totalMark = 0;
+    ExamPassingStatus passingStatus;
+
+    // examResult.answers is already a List<ExamResultAnswerModel>
+    for (var answer in examResult!.answers) {
+      maxTotalMark += answer.maxMark;
+      totalMark += answer.mark;
+    }
+
+    double tmpMarkPercentage = (totalMark == 0 || maxTotalMark == 0) ? 0 : (totalMark / maxTotalMark) * 100;
+
+    if (tmpMarkPercentage >= widget.result.passingGrade) {
+      passingStatus = ExamPassingStatus.passed;
+    } else {
+      passingStatus = ExamPassingStatus.failed;
+    }
+
+    examResult!.totalMark = totalMark;
+    examResult!.maxMark = maxTotalMark;
+    examResult!.markPercentage = tmpMarkPercentage;
+    examResult!.passingStatus = passingStatus;
+  }
+
+  void getQuestion() async {
+    bodyLoading = false;
+    List questionIds = examResult?.questions ?? [];
+    List<QuestionModel> listQuestion = await FirebaseService.getItemsByListId<QuestionModel>(
+      collectionRef: dbRefs.questionRef,
+      listIds: questionIds,
+      fromFirestore: QuestionModel.fromFirestore,
+    );
+    questions = listQuestion;
+    bodyLoading = false;
+    setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      examResult = widget.result;
+      getQuestion();
+    });
+  }
+
+  // --- UI Build ---
+  @override
+  Widget build(BuildContext context) {
+    final isDesktop = ResponsiveBuilder.isDesktop(context);
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      backgroundColor: theme.canvasColor,
+      appBar: AppBar(
+        title: Text(
+          AppHelper.translate('exam_statistics').toTitleCase(),
+          style: TextStyle(color: theme.textTheme.bodyLarge?.color, fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: theme.cardColor,
+        elevation: 0.5,
+        iconTheme: IconThemeData(color: theme.textTheme.bodyLarge?.color),
+      ),
+      body: bodyLoading
+          ? const Center(child: LoadingAnimationWidget())
+          : SingleChildScrollView(
+              padding: EdgeInsets.symmetric(horizontal: isDesktop ? (MediaQuery.of(context).size.width * 0.15) : 16, vertical: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildSummaryCard(context),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(color: theme.primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                        child: Text(
+                          "Detailed Breakdown",
+                          style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
+                      ),
+                      const Spacer(),
+                      Text("${questions.length} Questions", style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  ...questions.map((q) => _buildQuestionCard(q)),
+                  const SizedBox(height: 40),
+                ],
+              ),
+            ),
+    );
+  }
+
+  // --- Summary Card ---
+  Widget _buildSummaryCard(BuildContext context) {
+    if (examResult == null) return const SizedBox();
+
+    final isPassed = examResult?.passingStatus == ExamPassingStatus.passed;
+    final theme = Theme.of(context);
+    final score = double.tryParse(getMarkPercentage(examResult!)) ?? 0.0;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 16, offset: const Offset(0, 4))],
+      ),
+      child: Column(
+        children: [
+          // Header with Student Info
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: theme.primaryColor.withOpacity(0.1),
+                  backgroundImage: widget.student.image != null ? NetworkImage(widget.student.image!) : null,
+                  child: widget.student.image == null
+                      ? Text(
+                          AppHelper.getInitials(widget.student.name),
+                          style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold),
+                        )
+                      : null,
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(widget.student.name ?? 'Unknown Student', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text(
+                        "Attempted on ${AppHelper.dateFormat(timestamp: examResult?.startAt, format: 'dd MMM yyyy')}",
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                      ),
+                    ],
+                  ),
+                ),
+                _buildStatusBadge(examResult!),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: theme.dividerColor),
+          // Stats Grid
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    children: [
+                      // Score Circle
+                      Container(
+                        width: 100,
+                        height: 100,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: isPassed ? Colors.green : Colors.redAccent, width: 4),
+                          color: (isPassed ? Colors.green : Colors.redAccent).withOpacity(0.05),
+                        ),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                "${score.toStringAsFixed(0)}%",
+                                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: isPassed ? Colors.green : Colors.redAccent),
+                              ),
+                              Text(
+                                "Total Score",
+                                style: TextStyle(fontSize: 10, color: Colors.grey.shade500),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(width: 1, height: 80, color: theme.dividerColor),
+                Expanded(
+                  flex: 5,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 24.0),
+                    child: Column(
+                      children: [
+                        _buildStatRow(Remix.time_line, "Time Spent", AppHelper.formatCountDown(examResult?.timeSpentSeconds ?? 0)),
+                        const SizedBox(height: 12),
+                        _buildStatRow(Remix.calendar_check_line, "Finished", AppHelper.dateFormat(timestamp: examResult?.finishAt, format: 'HH:mm a')),
+                        const SizedBox(height: 12),
+                        _buildStatRow(Remix.flag_line, "Passing Grade", "${examResult?.passingGrade}%"),
+                        const SizedBox(height: 12),
+                        _buildStatRow(Remix.alert_line, "Suspicious Flags", "${examResult?.suspiciousAttempts ?? 0}"),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatRow(IconData icon, String label, String value) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: Colors.grey.shade400),
+        const SizedBox(width: 8),
+        Text(label, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+        const Spacer(),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+      ],
+    );
+  }
+
+  Widget _buildStatusBadge(ExamResultModel result) {
+    Color color;
+    String text;
+    if (result.status == ExamResultStatus.submitted || result.status == ExamResultStatus.auto_submitted) {
+      if (result.isValidated) {
+        if (result.passingStatus == ExamPassingStatus.passed) {
+          color = Colors.green;
+          text = "PASSED";
+        } else {
+          color = Colors.red;
+          text = "FAILED";
+        }
+      } else {
+        color = Colors.orange;
+        text = "VALIDATION";
+      }
+    } else {
+      color = Colors.blue;
+      text = "IN PROGRESS";
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withOpacity(0.2)),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold),
+      ),
+    );
+  }
+
+  // --- Question Card ---
+  Widget _buildQuestionCard(QuestionModel q) {
+    ExamResultAnswerModel? answer;
+
+    // Find the answer for this specific question
+    try {
+      answer = (examResult?.answers ?? []).firstWhere((element) => element.questionId == q.id);
+    } catch (e) {
+      answer = null;
+    }
+
+    final double earned = answer?.mark ?? 0;
+    final double max = answer?.maxMark ?? 0;
+    final bool isFullMark = earned == max && max > 0;
+    final bool isZeroMark = earned == 0;
+
+    // Status color bar
+    Color statusColor = isFullMark ? Colors.green : (isZeroMark ? Colors.redAccent : Colors.orange);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4))],
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.5)),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          children: [
+            // Header
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: statusColor.withOpacity(0.05),
+                border: Border(bottom: BorderSide(color: statusColor.withOpacity(0.1))),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: Theme.of(context).primaryColor, borderRadius: BorderRadius.circular(6)),
+                        child: Text(
+                          "Q${questions.indexOf(q) + 1}",
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        q.questionType.toString().split('.').last.replaceAllMapped(RegExp(r'([A-Z])'), (match) => ' ${match.group(0)}').trim().capitalizeFirst ?? "Question",
+                        style: TextStyle(color: Colors.grey.shade600, fontSize: 12, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    "${earned.toStringAsFixed(1)} / ${max.toStringAsFixed(1)} Marks",
+                    style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+
+            // Content
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ViewQuestionContent(question: q),
+                  const SizedBox(height: 20),
+                  Divider(color: Theme.of(context).dividerColor, height: 1),
+                  const SizedBox(height: 20),
+
+                  // Answer Section
+                  if (q.questionType == QuestionType.mcqSingleAnswer || q.questionType == QuestionType.mcqMultipleAnswer) getMcqOptions(question: q, answer: answer),
+                  if (q.questionType == QuestionType.crossWord) getCrosswordAnswer(question: q, answer: answer),
+                  if (q.questionType == QuestionType.subjective) getSubjectivePossibleAnswer(question: q, answer: answer),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // --- Helpers for Answer Display ---
+
+  Widget getMcqOptions({required QuestionModel question, ExamResultAnswerModel? answer}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: (question.mcqOptions ?? []).map((o) {
+        bool isStudentSelected = (answer?.mcqAnswer ?? []).contains(o.id);
+        bool isCorrectOption = (question.mcqAnswers ?? []).contains(o.id);
+
+        Color borderColor = Colors.transparent;
+        Color bgColor = Theme.of(context).canvasColor;
+        IconData? icon;
+        Color iconColor = Colors.grey;
+
+        if (isStudentSelected) {
+          if (isCorrectOption) {
+            borderColor = Colors.green;
+            bgColor = Colors.green.withOpacity(0.05);
+            icon = Remix.checkbox_circle_fill;
+            iconColor = Colors.green;
+          } else {
+            borderColor = Colors.red;
+            bgColor = Colors.red.withOpacity(0.05);
+            icon = Remix.close_circle_fill;
+            iconColor = Colors.red;
+          }
+        } else if (isCorrectOption) {
+          // Show correct answer even if student didn't pick it
+          borderColor = Colors.green.withOpacity(0.5);
+          bgColor = Colors.transparent;
+          icon = Remix.check_line;
+          iconColor = Colors.green;
+        } else {
+          icon = Remix.checkbox_blank_circle_line;
+          iconColor = Colors.grey.shade300;
+        }
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: borderColor == Colors.transparent ? Theme.of(context).dividerColor : borderColor),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: iconColor),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  o.text ?? '',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Theme.of(context).textTheme.bodyMedium?.color,
+                    fontWeight: isStudentSelected || isCorrectOption ? FontWeight.w600 : FontWeight.normal,
+                  ),
+                ),
+              ),
+              if (isCorrectOption && !isStudentSelected)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8.0),
+                  child: Text(
+                    "Correct Answer",
+                    style: TextStyle(fontSize: 10, color: Colors.green.shade700, fontStyle: FontStyle.italic),
+                  ),
+                ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget getCrosswordAnswer({required QuestionModel question, ExamResultAnswerModel? answer}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildAnswerLabel("Correct Answers"),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: (question.crosswordAnswers ?? []).map((e) => _buildChip(e, Colors.green)).toList(),
+        ),
+        const SizedBox(height: 16),
+        _buildAnswerLabel("Student Answers"),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: (answer?.crosswordAnswer ?? []).map((e) {
+            bool isCorrect = (question.crosswordAnswers ?? []).contains(e);
+            return _buildChip(e, isCorrect ? Colors.green : Colors.red, strikethrough: !isCorrect);
+          }).toList(),
+        ),
+      ],
+    );
+  }
+
+  Widget getSubjectivePossibleAnswer({required QuestionModel question, ExamResultAnswerModel? answer}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if ((question.subjectivePossibleAnswers ?? []).isNotEmpty) ...[
+          _buildAnswerLabel("Possible Key Points"),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Colors.green.withOpacity(0.05), borderRadius: BorderRadius.circular(8)),
+            child: Text(
+              (question.subjectivePossibleAnswers ?? []).join('\n• '),
+              style: TextStyle(color: Colors.green.shade800, height: 1.5, fontSize: 13),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        _buildAnswerLabel("Student Answer"),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Theme.of(context).canvasColor,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Theme.of(context).dividerColor),
+          ),
+          child: Text(
+            (answer?.subjectiveAnswer.isEmpty ?? true) ? "No text answer provided" : answer!.subjectiveAnswer,
+            style: const TextStyle(height: 1.5, fontSize: 14),
+          ),
+        ),
+
+        if ((answer?.answerFile ?? '').isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: InkWell(
+              onTap: () => AppRoutes.pushGlobalScreen(child: PhotoViewWidget(imageUrl: answer?.answerFile ?? '')),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).primaryColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.3)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Remix.attachment_2, color: Theme.of(context).primaryColor, size: 18),
+                    const SizedBox(width: 8),
+                    Text(
+                      'View Attachment',
+                      style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildAnswerLabel(String text) {
+    return Text(
+      text.toUpperCase(),
+      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey.shade500, letterSpacing: 0.5),
+    );
+  }
+
+  Widget _buildChip(String text, Color color, {bool strikethrough = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withOpacity(0.3)),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
+          decoration: strikethrough ? TextDecoration.lineThrough : null,
+        ),
+      ),
+    );
+  }
+
+  String getMarkPercentage(ExamResultModel result) {
+    if (result.isValidated) {
+      return (result.markPercentage).toStringAsFixed(1);
+    } else {
+      return '0';
+    }
+  }
+}

@@ -519,40 +519,66 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(20),
       decoration: _softCardDecoration(context),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                result.startAt != null ? DateFormat('dd MMM yyyy, HH:mm').format(result.startAt!.toDate()) : 'Unknown Date',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    result.startAt != null ? DateFormat('dd MMM yyyy, HH:mm').format(result.startAt!.toDate()) : 'Unknown Date',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: isCompleted ? (result.passingStatus == ExamPassingStatus.passed ? AppTheme.successColor?.withOpacity(0.1) : AppTheme.red.withOpacity(0.1)) : Colors.orange.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      isCompleted ? (result.passingStatus == ExamPassingStatus.passed ? 'PASSED' : 'FAILED') : 'IN PROGRESS',
+                      style: TextStyle(color: isCompleted ? (result.passingStatus == ExamPassingStatus.passed ? AppTheme.successColor : AppTheme.red) : Colors.orange, fontSize: 11, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isCompleted ? (result.passingStatus == ExamPassingStatus.passed ? AppTheme.successColor?.withOpacity(0.1) : AppTheme.red.withOpacity(0.1)) : Colors.orange.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
+              if (isCompleted)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '${result.markPercentage.toStringAsFixed(0)}%',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Theme.of(context).primaryColor),
+                    ),
+                    Text('Final Score', style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor)),
+                  ],
                 ),
-                child: Text(
-                  isCompleted ? (result.passingStatus == ExamPassingStatus.passed ? 'PASSED' : 'FAILED') : 'IN PROGRESS',
-                  style: TextStyle(color: isCompleted ? (result.passingStatus == ExamPassingStatus.passed ? AppTheme.successColor : AppTheme.red) : Colors.orange, fontSize: 11, fontWeight: FontWeight.bold),
-                ),
-              ),
             ],
           ),
-          if (isCompleted)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '${result.markPercentage}%',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Theme.of(context).primaryColor),
-                ),
-                Text('Final Score', style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor)),
-              ],
+          if ((result.proctorMessage ?? '') != '')
+            Container(
+              margin: EdgeInsets.only(top: 10),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.orange.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Icon(EvaIcons.alertTriangleOutline, size: 16, color: Colors.orange.shade800),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      result.proctorMessage,
+                      style: TextStyle(fontSize: 12, color: Colors.orange.shade800, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
             ),
         ],
       ),

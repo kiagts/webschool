@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/config/routes/app_url.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -235,7 +236,7 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
 
     if (ResponsiveBuilder.isMobile(context)) {
       return ListView.separated(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(kSpacing),
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         itemCount: widget.exams.length,
         separatorBuilder: (_, __) => const SizedBox(height: 16),
@@ -362,7 +363,7 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                     backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
                     foregroundColor: Theme.of(context).primaryColor,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     elevation: 0,
                   ),
                   icon: const Icon(EvaIcons.fileTextOutline, size: 18),

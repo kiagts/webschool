@@ -84,7 +84,7 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
 
   Widget mobileBuilder() {
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: Theme.of(context).cardColor,
       body: Column(
         children: [
           MobileAppbar(),
@@ -209,7 +209,7 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
 
     // Mimicking the Staggered Grid from the list screen
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(kSpacing, 0, kSpacing, kSpacing),
+      padding: EdgeInsets.fromLTRB(kSpacing, 0, kSpacing, ResponsiveBuilder.isDesktop(context) ? kSpacing : 100),
       child: StaggeredGrid.count(
         crossAxisCount: ResponsiveBuilder.isMobile(context)
             ? 1

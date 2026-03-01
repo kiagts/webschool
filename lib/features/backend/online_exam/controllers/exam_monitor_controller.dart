@@ -144,27 +144,6 @@ class ExamMonitorController extends GetxController {
     }
   }
 
-  Future<void> sendGlobalMessage(BuildContext context, String classId, String message) async {
-    try {
-      final snapshot = await dbRefs.examResultsRef.where('examId', isEqualTo: examId).where('classroomId', isEqualTo: classId).get();
-
-      if (snapshot.docs.isEmpty) {
-        _showSnackBar(context, 'Tidak ada siswa aktif untuk dikirimi pesan di kelas ini.', isError: true);
-        return;
-      }
-
-      WriteBatch batch = FirebaseFirestore.instance.batch();
-      for (var doc in snapshot.docs) {
-        batch.update(doc.reference, {'proctorMessage': message});
-      }
-
-      await batch.commit();
-      _showSnackBar(context, 'Pesan massal terkirim ke ${snapshot.docs.length} siswa.');
-    } catch (e) {
-      _showSnackBar(context, 'Gagal mengirim pesan massal: $e', isError: true);
-    }
-  }
-
   Future<void> toggleStudentPause(BuildContext context, ExamResultModel result, {String? pauseMessage}) async {
     try {
       if (result.isPaused) {
@@ -273,12 +252,13 @@ class ExamMonitorController extends GetxController {
           answer.maxMark = question.mark!;
 
           if (question.questionType == QuestionType.mcqSingleAnswer) {
+            // 1. MCQ Single Answer - Sama persis dengan correct answer
             final questionAnswerList = [...(question.mcqAnswers ?? [])];
             final userAnswerList = [...(answer.mcqAnswer)];
             if (userAnswerList.length != 1 || questionAnswerList.length != 1) {
               answer.mark = 0;
               answer.isCorrect = false;
-            } else if (const firestore.ListEquality().equals(questionAnswerList, userAnswerList)) {
+            } else if (questionAnswerList.first == userAnswerList.first) {
               totalMark += question.mark!;
               answer.mark = question.mark!;
               answer.isCorrect = true;
@@ -287,44 +267,68 @@ class ExamMonitorController extends GetxController {
               answer.isCorrect = false;
             }
           } else if (question.questionType == QuestionType.mcqMultipleAnswer) {
+            // 2. MCQ Multiple Answer - Persentase & Tidak ada negative marking
             if ((question.mcqAnswers ?? []).isEmpty || (question.mcqOptions ?? []).isEmpty) {
               answer.mark = 0;
               answer.isCorrect = false;
             } else {
               final correctAnswers = [...(question.mcqAnswers ?? [])];
               final userAnswers = [...(answer.mcqAnswer)];
-              final validOptions = question.mcqOptions!.map((opt) => opt.id!).toList();
-              final filteredUserAnswers = userAnswers.where((a) => validOptions.contains(a)).toList();
 
-              final correctCount = filteredUserAnswers.where((a) => correctAnswers.contains(a)).length;
-              final incorrectCount = filteredUserAnswers.where((a) => !correctAnswers.contains(a)).length;
-              final markPerCorrect = question.mark! / correctAnswers.length;
-              final penaltyPerIncorrect = markPerCorrect;
+              int correctCount = 0;
+              for (var ua in userAnswers) {
+                if (correctAnswers.contains(ua)) {
+                  correctCount++;
+                }
+              }
 
-              answer.mark = ((correctCount * markPerCorrect) - (incorrectCount * penaltyPerIncorrect)).clamp(0.0, question.mark!);
+              // Kalkulasi persentase dari jumlah jawaban yang benar, tanpa penalti salah.
+              double percentage = correctCount / correctAnswers.length;
+              if (percentage > 1.0) percentage = 1.0; // Cap at 100% just in case
+
+              answer.mark = (percentage * question.mark!).clamp(0.0, question.mark!);
               totalMark += answer.mark;
-              answer.isCorrect = (answer.mark == question.mark!);
+              answer.isCorrect = (answer.mark == question.mark!); // Dianggap true hanya jika benar semua (100%)
             }
           } else if (question.questionType == QuestionType.crossWord) {
+            // 3. CrossWord - Persentase dari total jawaban grid
             final questionAnswerList = [...(question.crosswordAnswers ?? [])];
             final userAnswerList = [...(answer.crosswordAnswer)];
 
-            if (const firestore.ListEquality().equals(questionAnswerList, userAnswerList)) {
-              totalMark += question.mark!;
-              answer.mark = question.mark!;
-              answer.isCorrect = true;
-            } else {
+            if (questionAnswerList.isEmpty) {
               answer.mark = 0;
               answer.isCorrect = false;
+            } else {
+              int correctCount = 0;
+              int totalCrosswordAnswers = questionAnswerList.length;
+
+              // Hitung jumlah jawaban per posisi index yang sama
+              for (int i = 0; i < totalCrosswordAnswers; i++) {
+                if (i < userAnswerList.length) {
+                  // Bandingkan secara spesifik (abaikan case sensitive dan spasi berlebih untuk keamanan)
+                  if (questionAnswerList[i].toString().trim().toLowerCase() == userAnswerList[i].toString().trim().toLowerCase()) {
+                    correctCount++;
+                  }
+                }
+              }
+
+              double percentage = correctCount / totalCrosswordAnswers;
+
+              answer.mark = percentage * question.mark!;
+              totalMark += answer.mark;
+              answer.isCorrect = (answer.mark == question.mark!); // True jika 100%
             }
           } else if (question.questionType == QuestionType.subjective) {
+            // 4. Subjective - Cek auto validate
             if (question.subjectiveAutoValidate ?? false) {
               if ((question.subjectivePossibleAnswers ?? []).isEmpty) {
                 answer.mark = 0;
                 answer.isCorrect = false;
               } else {
-                final userAnswerText = answer.subjectiveAnswer.toLowerCase();
-                final isCorrect = question.subjectivePossibleAnswers!.contains(userAnswerText);
+                final userAnswerText = answer.subjectiveAnswer.trim().toLowerCase();
+                final possibleAnswers = question.subjectivePossibleAnswers!.map((e) => e.trim().toLowerCase()).toList();
+
+                final isCorrect = possibleAnswers.contains(userAnswerText);
                 answer.mark = isCorrect ? question.mark! : 0;
                 answer.isCorrect = isCorrect;
                 totalMark += answer.mark;

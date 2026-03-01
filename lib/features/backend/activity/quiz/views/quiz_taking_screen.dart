@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:loading_overlay/loading_overlay.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
+import 'package:screen_protector/screen_protector.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart'; // Added for Student Info
@@ -59,6 +60,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
       ),
       tag: widget.quizResultId ?? widget.activityId,
     );
+    preventScreenShoot(true);
   }
 
   @override
@@ -66,6 +68,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
     WidgetsBinding.instance.removeObserver(this);
     Get.delete<QuizTakingController>(tag: widget.quizResultId ?? widget.activityId);
     super.dispose();
+    preventScreenShoot(false);
   }
 
   @override
@@ -80,6 +83,16 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
         showCheatingNotification();
       }
     }
+  }
+
+  Future<void> preventScreenShoot(bool enable) async {
+    try {
+      if (enable) {
+        await ScreenProtector.preventScreenshotOn();
+      } else {
+        await ScreenProtector.preventScreenshotOff();
+      }
+    } catch (_) {}
   }
 
   void showCheatingNotification() async {

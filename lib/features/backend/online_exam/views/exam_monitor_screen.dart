@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:screenshot/screenshot.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
@@ -230,62 +231,12 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
     );
   }
 
-  void _showBroadcastDialog(BuildContext context, String classId) {
-    final txtController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        insetPadding: const EdgeInsets.all(20),
-        title: const Text("Broadcast Message", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        content: TextField(
-          controller: txtController,
-          decoration: const InputDecoration(
-            hintText: "Enter message for entire class...",
-            border: OutlineInputBorder(),
-          ),
-          maxLines: 3,
-        ),
-        actions: [
-          TextButton(onPressed: () => dialogContext.pop(), child: const Text("Cancel")),
-          ElevatedButton(
-            onPressed: () {
-              if (txtController.text.trim().isNotEmpty) {
-                controller.sendGlobalMessage(context, classId, txtController.text.trim());
-              }
-              dialogContext.pop();
-            },
-            child: const Text("Send"),
-          ),
-        ],
-      ),
-    );
-  }
-
   List<Widget> _buildAppBarActions(BuildContext context, OnlineExamModel exam) {
     return [
       IconButton(
         icon: const Icon(Remix.key_2_fill),
         tooltip: 'Show Tokens',
         onPressed: () => _showTokenDialog(context, exam),
-      ),
-      Builder(
-        builder: (builderContext) {
-          return IconButton(
-            icon: const Icon(EvaIcons.messageSquareOutline),
-            tooltip: 'Broadcast Message',
-            onPressed: () {
-              String targetClassId;
-              if (controller.monitoredClasses.length > 1) {
-                final tabController = DefaultTabController.maybeOf(builderContext);
-                int index = tabController?.index ?? 0;
-                targetClassId = controller.monitoredClasses[index].id ?? '';
-              } else {
-                targetClassId = controller.monitoredClasses.first.id ?? '';
-              }
-              _showBroadcastDialog(context, targetClassId);
-            },
-          );
-        },
       ),
       Builder(
         builder: (builderContext) {
@@ -447,16 +398,29 @@ class _ClassMonitorTab extends StatelessWidget {
                 final student = students[index];
                 final liveData = resultByStudentMap[student.id];
 
-                final baseTotalQuestions = controller.exam.value?.numberOfQuestions ?? controller.exam.value?.questions?.length ?? 0;
+                final examValue = controller.exam.value;
+                final int numQ = examValue?.numberOfQuestions ?? 0;
+                final int lenQ = examValue?.questions?.length ?? 0;
+
+                int baseTotalQuestions;
+                if (numQ > 0 && lenQ > 0) {
+                  // Jika keduanya ada nilainya, ambil yang paling kecil
+                  baseTotalQuestions = numQ < lenQ ? numQ : lenQ;
+                } else {
+                  // Jika salah satu 0 atau null, ambil nilai yang tersedia
+                  baseTotalQuestions = numQ > 0 ? numQ : lenQ;
+                }
 
                 ExamResultStatus displayStatus = ExamResultStatus.pending;
-                String progress = '0/$baseTotalQuestions';
+                int answeredCount = 0;
+                int totalCount = baseTotalQuestions;
                 bool isPaused = false;
                 String proctorMsg = '';
 
                 if (liveData != null) {
                   displayStatus = liveData.status;
-                  progress = '${liveData.answeredCount}/${liveData.totalQuestionsCount > 0 ? liveData.totalQuestionsCount : baseTotalQuestions}';
+                  answeredCount = liveData.answeredCount;
+                  totalCount = liveData.totalQuestionsCount > 0 ? liveData.totalQuestionsCount : baseTotalQuestions;
                   isPaused = liveData.isPaused;
                   proctorMsg = liveData.proctorMessage;
                 }
@@ -466,7 +430,8 @@ class _ClassMonitorTab extends StatelessWidget {
                   student: student,
                   liveData: liveData,
                   status: displayStatus,
-                  progress: progress,
+                  answeredCount: answeredCount,
+                  totalCount: totalCount,
                   isPaused: isPaused,
                   proctorMessage: proctorMsg,
                 );
@@ -487,13 +452,27 @@ class _ClassMonitorTab extends StatelessWidget {
     required UserModel student,
     required ExamResultModel? liveData,
     required ExamResultStatus status,
-    required String progress,
+    required int answeredCount,
+    required int totalCount,
     required bool isPaused,
     required String proctorMessage,
   }) {
     Color statusColor;
     IconData statusIcon;
     String statusText;
+
+    // Menghitung persentase progress
+    double progressPercentage = totalCount > 0 ? (answeredCount / totalCount) : 0.0;
+
+    // Menentukan warna progress bar (Hijau jika selesai, Biru jika sedang mengerjakan, Abu-abu jika belum)
+    Color progressColor;
+    if (progressPercentage >= 1.0 || status == ExamResultStatus.submitted || status == ExamResultStatus.auto_submitted) {
+      progressColor = Colors.green;
+    } else if (progressPercentage > 0.0) {
+      progressColor = Colors.blue;
+    } else {
+      progressColor = Colors.grey.shade300;
+    }
 
     if (isPaused) {
       statusColor = Colors.orange;
@@ -559,22 +538,40 @@ class _ClassMonitorTab extends StatelessWidget {
             ),
             title: Text(student.name ?? 'Unknown Student', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
             subtitle: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Row(
+              padding: const EdgeInsets.only(top: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      statusText,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: statusColor),
-                    ),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: statusColor.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          statusText,
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: statusColor),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text("•  Answered: $answeredCount/$totalCount", style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor)),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Text("•  Answered: $progress", style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor)),
+                  if (status != ExamResultStatus.pending) ...[
+                    const SizedBox(height: 8),
+                    // LINEAR PROGRESS BAR
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: progressPercentage,
+                        minHeight: 6,
+                        backgroundColor: Theme.of(context).dividerColor.withOpacity(0.1),
+                        valueColor: AlwaysStoppedAnimation<Color>(progressColor),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -632,7 +629,7 @@ class _ClassMonitorTab extends StatelessWidget {
 
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 24.0, top: 12.0, left: 24.0, right: 24.0),
+            padding: const EdgeInsets.only(bottom: 24.0, top: 12.0, left: kSpacing, right: kSpacing),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -814,10 +811,10 @@ class _ClassMonitorTab extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(kSpacing),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.4)),
+            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04)),
           ),
           child: Row(
             children: [
@@ -837,7 +834,7 @@ class _ClassMonitorTab extends StatelessWidget {
                     Text(
                       title,
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.bold,
                         color: isDestructive ? Colors.red : null,
                       ),

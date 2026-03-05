@@ -664,9 +664,13 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
               answer.isCorrect = (answer.mark == question.mark!); // Dianggap true hanya jika benar semua (100%)
             }
           } else if (question.questionType == QuestionType.crossWord) {
-            // 3. CrossWord - Persentase dari total jawaban grid
-            final questionAnswerList = [...(question.crosswordAnswers ?? [])];
-            final userAnswerList = [...(answer.crosswordAnswer)];
+            // 3. CrossWord - Persentase dari total jawaban grid (Tidak bergantung pada urutan)
+
+            // Format semua kunci jawaban menjadi huruf kecil dan tanpa spasi berlebih
+            final questionAnswerList = (question.crosswordAnswers ?? []).map((e) => e.toString().trim().toLowerCase()).toList();
+
+            // Format jawaban siswa
+            final userAnswerList = (answer.crosswordAnswer).map((e) => e.toString().trim().toLowerCase()).toList();
 
             if (questionAnswerList.isEmpty) {
               answer.mark = 0;
@@ -675,17 +679,16 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
               int correctCount = 0;
               int totalCrosswordAnswers = questionAnswerList.length;
 
-              // Hitung jumlah jawaban per posisi index yang sama
-              for (int i = 0; i < totalCrosswordAnswers; i++) {
-                if (i < userAnswerList.length) {
-                  // Bandingkan secara spesifik (abaikan case sensitive dan spasi berlebih untuk keamanan)
-                  if (questionAnswerList[i].toString().trim().toLowerCase() == userAnswerList[i].toString().trim().toLowerCase()) {
-                    correctCount++;
-                  }
+              // Cukup loop jawaban siswa dan cek apakah ada di kunci jawaban
+              // Karena UI sudah melarang input ganda di slot yang sama
+              for (var ua in userAnswerList) {
+                if (ua.isNotEmpty && questionAnswerList.contains(ua)) {
+                  correctCount++;
                 }
               }
 
               double percentage = correctCount / totalCrosswordAnswers;
+              if (percentage > 1.0) percentage = 1.0; // Mencegah nilai lebih dari 100%
 
               answer.mark = percentage * question.mark!;
               totalMark += answer.mark;

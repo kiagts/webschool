@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:loading_overlay/loading_overlay.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:screen_protector/screen_protector.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -66,14 +65,12 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       ),
       tag: widget.examResultId ?? widget.examId,
     );
-    preventScreenShoot(true);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     Get.delete<ExamPlayerController>(tag: widget.examResultId ?? widget.examId);
-    preventScreenShoot(false);
     super.dispose();
   }
 
@@ -89,16 +86,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
         showCheatingNotification();
       }
     }
-  }
-
-  Future<void> preventScreenShoot(bool enable) async {
-    try {
-      if (enable) {
-        await ScreenProtector.preventScreenshotOn();
-      } else {
-        await ScreenProtector.preventScreenshotOff();
-      }
-    } catch (_) {}
   }
 
   void showCheatingNotification() async {

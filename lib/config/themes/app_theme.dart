@@ -123,6 +123,13 @@ class AppTheme {
     scaffoldBackgroundColor: _background,
     dividerColor: Colors.grey.withOpacity(0.3),
 
+    dialogTheme: DialogThemeData(
+      insetPadding: EdgeInsets.symmetric(horizontal: 15, vertical: 20),
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+
     colorScheme: const ColorScheme.light(
       primary: _primary,
       secondary: _secondary,
@@ -153,11 +160,6 @@ class AppTheme {
     ),
     elevatedButtonTheme: _elevatedButtonTheme,
     inputDecorationTheme: _inputDecorationTheme,
-    dialogTheme: DialogThemeData(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    ),
     popupMenuTheme: const PopupMenuThemeData(
       color: Colors.white,
       surfaceTintColor: Colors.white,
@@ -179,7 +181,9 @@ class AppTheme {
       surface: Color(0xFF262837),
       background: Color(0xFF1A1C28),
     ),
-
+    dialogTheme: DialogThemeData(
+      insetPadding: EdgeInsets.symmetric(horizontal: 15, vertical: 20),
+    ),
     cardColor: const Color(0xFF262837),
     canvasColor: const Color(0xFF1A1C28),
     appBarTheme: const AppBarTheme(

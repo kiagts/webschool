@@ -89,6 +89,14 @@ class DefaultFirebaseOptions {
     // messagingSenderId: "888027317000",
     // appId: "1:888027317000:android:d9fe8d31ad8d4e906a62bd",
     // measurementId: "G-F2HV09H2RX",
+    // apiKey: "AIzaSyCphoHeWw4jv9y9JXP0-PxCXXeZV8zH7yw",
+    // authDomain: "sekolahub-c2999.firebaseapp.com",
+    // databaseURL: "https://sekolahub-c2999-default-rtdb.asia-southeast1.firebasedatabase.app",
+    // projectId: "sekolahub-c2999",
+    // storageBucket: "sekolahub-c2999.firebasestorage.app",
+    // messagingSenderId: "1033349595483",
+    // appId: "1:1033349595483:android:28ba961dc66c164c7c5a7e",
+    // measurementId: "G-8XHKTTF9H3",
   );
 
   static const FirebaseOptions ios = FirebaseOptions(

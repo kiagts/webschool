@@ -65,7 +65,7 @@
     <!-- ================== APPLICATION ================== -->
 
     <application
-        android:label="Media Sekolah"
+        android:label="Sekolahub Edu"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
 

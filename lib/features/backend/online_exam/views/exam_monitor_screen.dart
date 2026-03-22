@@ -1,19 +1,24 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:screenshot/screenshot.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import '../controllers/exam_monitor_controller.dart';
 import 'exam_result_statistic_screen.dart';
 import 'exam_result_validation_screen.dart';
+
+const Color pastelGreen = Color(0xFF81C784);
+const Color pastelGreenText = Color(0xFF4CAF50);
 
 class ExamMonitorScreen extends StatefulWidget {
   final String examId;
@@ -38,13 +43,10 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
     super.dispose();
   }
 
-  // --- HELPER DIALOGS ---
-
   void _showTokenDialog(BuildContext context, OnlineExamModel exam) {
     final theme = Theme.of(context);
     bool showTokenText = false;
 
-    // Create two separate controllers to prevent Duplicate GlobalKey errors in TabBarView
     final ScreenshotController startScreenshotController = ScreenshotController();
     final ScreenshotController endScreenshotController = ScreenshotController();
 
@@ -52,82 +54,89 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
       context: context,
       builder: (BuildContext dialogContext) {
         return Dialog(
-          insetPadding: const EdgeInsets.all(20),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          child: StatefulBuilder(
-            builder: (context, setState) {
-              return DefaultTabController(
-                length: 2,
-                child: Container(
-                  width: 400,
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Header
-                      Padding(
-                        padding: const EdgeInsets.all(20.0),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(Remix.key_2_fill, color: theme.colorScheme.primary),
-                                const SizedBox(width: 12),
-                                Text(
-                                  "Exam Tokens",
-                                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                                ),
-                              ],
-                            ),
-                            IconButton(
-                              icon: const Icon(EvaIcons.close),
-                              onPressed: () => Navigator.of(dialogContext).pop(),
-                            ),
+          insetPadding: const EdgeInsets.all(16),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                return DefaultTabController(
+                  length: 2,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: theme.cardColor,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(24.0),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: theme.colorScheme.primary.withOpacity(0.1),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(Remix.key_2_fill, color: theme.colorScheme.primary, size: 20),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Text(
+                                    AppHelper.translate('exam_tokens'),
+                                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                                  ),
+                                ],
+                              ),
+                              IconButton(
+                                icon: const Icon(EvaIcons.close, color: Colors.grey),
+                                onPressed: () => Navigator.of(dialogContext).pop(),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TabBar(
+                          dividerColor: theme.dividerColor.withOpacity(0.1),
+                          labelColor: theme.colorScheme.primary,
+                          unselectedLabelColor: theme.disabledColor,
+                          indicatorColor: theme.colorScheme.primary,
+                          indicatorWeight: 3,
+                          tabs: [
+                            Tab(text: AppHelper.translate('start_token')),
+                            Tab(text: AppHelper.translate('end_token')),
                           ],
                         ),
-                      ),
-                      // TabBar
-                      TabBar(
-                        dividerColor: theme.dividerColor, // Subtle bottom border
-                        labelColor: theme.colorScheme.primary,
-                        unselectedLabelColor: theme.disabledColor,
-                        indicatorColor: theme.colorScheme.primary,
-                        tabs: const [
-                          Tab(text: "Start Token"),
-                          Tab(text: "End Token"),
-                        ],
-                      ),
-                      // TabBarView
-                      SizedBox(
-                        height: 400, // Slightly increased height to accommodate content safely
-                        child: TabBarView(
-                          children: [
-                            _buildTokenTabContent(
-                              exam.startToken,
-                              showTokenText,
-                              (val) => setState(() => showTokenText = val),
-                              startScreenshotController,
-                              theme,
-                            ),
-                            _buildTokenTabContent(
-                              exam.endToken,
-                              showTokenText,
-                              (val) => setState(() => showTokenText = val),
-                              endScreenshotController,
-                              theme,
-                            ),
-                          ],
+                        SizedBox(
+                          height: 420,
+                          child: TabBarView(
+                            children: [
+                              _buildTokenTabContent(
+                                exam.startToken,
+                                showTokenText,
+                                (val) => setState(() => showTokenText = val),
+                                startScreenshotController,
+                                theme,
+                              ),
+                              _buildTokenTabContent(
+                                exam.endToken,
+                                showTokenText,
+                                (val) => setState(() => showTokenText = val),
+                                endScreenshotController,
+                                theme,
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         );
       },
@@ -146,26 +155,37 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(EvaIcons.slashOutline, size: 48, color: theme.dividerColor),
-            const SizedBox(height: 8),
-            Text("Token not set for this exam", style: TextStyle(color: theme.dividerColor)),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: theme.disabledColor.withOpacity(0.05),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(EvaIcons.slashOutline, size: 48, color: theme.disabledColor.withOpacity(0.5)),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              AppHelper.translate('token_not_set'),
+              style: TextStyle(color: theme.disabledColor, fontWeight: FontWeight.w500, fontSize: 16),
+            ),
           ],
         ),
       );
     }
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(24),
+      physics: const BouncingScrollPhysics(),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: showText ? Colors.green.withOpacity(0.1) : theme.dividerColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
+              color: showText ? pastelGreen.withOpacity(0.05) : theme.dividerColor.withOpacity(0.02),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: showText ? Colors.green.withOpacity(0.3) : theme.dividerColor.withOpacity(0.2),
+                color: showText ? pastelGreen.withOpacity(0.3) : theme.dividerColor.withOpacity(0.08),
               ),
             ),
             child: Row(
@@ -176,12 +196,13 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        showText ? "Text Visible" : "Text Hidden",
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        showText ? AppHelper.translate('text_visible') : AppHelper.translate('text_hidden'),
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                       ),
+                      const SizedBox(height: 4),
                       Text(
-                        showText ? "Students can see token text" : "Scan QR code only",
-                        style: TextStyle(fontSize: 12, color: theme.textTheme.bodySmall?.color),
+                        showText ? AppHelper.translate('students_can_see_token') : AppHelper.translate('scan_qr_only'),
+                        style: TextStyle(fontSize: 12, color: theme.disabledColor),
                       ),
                     ],
                   ),
@@ -190,7 +211,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                   value: showText,
                   onChanged: onToggleText,
                   activeColor: Colors.white,
-                  activeTrackColor: Colors.green,
+                  activeTrackColor: pastelGreen,
                 ),
               ],
             ),
@@ -199,12 +220,13 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
           Screenshot(
             controller: screenshotController,
             child: Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Colors.grey.withOpacity(0.1)),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 4)),
+                  BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 24, offset: const Offset(0, 8)),
                 ],
               ),
               child: QrImageView(
@@ -219,12 +241,12 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
           if (showText)
             Text(
               token,
-              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: 4.0),
+              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: 4.0, color: Colors.black87),
             )
           else
             const Text(
               "••••••",
-              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: 8.0, color: Colors.grey),
+              style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: 8.0, color: Colors.grey),
             ),
         ],
       ),
@@ -234,20 +256,19 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
   List<Widget> _buildAppBarActions(BuildContext context, OnlineExamModel exam) {
     return [
       IconButton(
-        icon: const Icon(Remix.key_2_fill),
-        tooltip: 'Show Tokens',
+        icon: const Icon(Remix.key_2_line),
+        tooltip: AppHelper.translate('show_tokens'),
         onPressed: () => _showTokenDialog(context, exam),
       ),
       Builder(
         builder: (builderContext) {
           return Obx(() {
             return IconButton(
-              icon: controller.isExporting.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(EvaIcons.downloadOutline), // Or Remix.file_excel_2_line
-              tooltip: 'Export to Excel',
+              icon: controller.isExporting.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(EvaIcons.downloadOutline),
+              tooltip: AppHelper.translate('export_to_excel'),
               onPressed: controller.isExporting.value
                   ? null
                   : () {
-                      // Determine the active tab ID exactly like the Broadcast Message
                       String targetClassId;
                       if (controller.monitoredClasses.length > 1) {
                         final tabController = DefaultTabController.maybeOf(builderContext);
@@ -275,14 +296,21 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
 
       if (controller.errorMessage.value.isNotEmpty) {
         return Scaffold(
-          appBar: AppBar(elevation: 0),
+          appBar: AppBar(elevation: 0, backgroundColor: Colors.transparent),
           body: Center(
             child: Padding(
               padding: const EdgeInsets.all(24.0),
-              child: Text(
-                controller.errorMessage.value,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.red, fontSize: 16),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(EvaIcons.alertCircleOutline, size: 48, color: Colors.red.shade300),
+                  const SizedBox(height: 16),
+                  Text(
+                    controller.errorMessage.value,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.red.shade400, fontSize: 16, fontWeight: FontWeight.w500),
+                  ),
+                ],
               ),
             ),
           ),
@@ -290,7 +318,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
       }
 
       final exam = controller.exam.value;
-      if (exam == null) return const Scaffold(body: Center(child: Text("Exam not found")));
+      if (exam == null) return Scaffold(body: Center(child: Text(AppHelper.translate('exam_not_found'))));
 
       if (controller.monitoredClasses.length > 1) {
         return DefaultTabController(
@@ -300,10 +328,17 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
               title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text("Live Monitor", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                  Row(
+                    children: [
+                      Text(AppHelper.translate('live_monitor'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                      const SizedBox(width: 12),
+                      _buildLiveIndicator(),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
                   Text(
                     exam.title,
-                    style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontWeight: FontWeight.normal),
+                    style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -314,14 +349,14 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
               actions: _buildAppBarActions(context, exam),
               bottom: TabBar(
                 isScrollable: true,
-                dividerColor: Colors.transparent,
+                dividerColor: Theme.of(context).dividerColor.withOpacity(0.05),
                 tabAlignment: TabAlignment.start,
                 indicatorSize: TabBarIndicatorSize.label,
                 indicatorWeight: 3,
                 indicatorColor: Theme.of(context).primaryColor,
                 labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 unselectedLabelColor: Theme.of(context).disabledColor,
-                tabs: controller.monitoredClasses.map((c) => Tab(text: c.name ?? 'Unknown')).toList(),
+                tabs: controller.monitoredClasses.map((c) => Tab(text: c.name ?? AppHelper.translate('unknown'))).toList(),
               ),
             ),
             body: TabBarView(
@@ -340,21 +375,51 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text("${singleClass.name} Monitor", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              Row(
+                children: [
+                  Text("${singleClass.name} ${AppHelper.translate('monitor')}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                  const SizedBox(width: 12),
+                  _buildLiveIndicator(),
+                ],
+              ),
+              const SizedBox(height: 2),
               Text(
                 exam.title,
-                style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontWeight: FontWeight.normal),
+                style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
           elevation: 0,
+          scrolledUnderElevation: 0,
           actions: _buildAppBarActions(context, exam),
         ),
         body: _ClassMonitorTab(classId: singleClass.id ?? '', controller: controller),
       );
     });
+  }
+
+  Widget _buildLiveIndicator() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+          ).animate(onPlay: (controller) => controller.repeat(reverse: true)).fade(duration: 800.ms, curve: Curves.easeInOut),
+          const SizedBox(width: 6),
+          Text(
+            AppHelper.translate('live'),
+            style: const TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -374,13 +439,31 @@ class _ClassMonitorTab extends StatelessWidget {
         }
 
         if (userSnapshot.hasError) {
-          return const Center(child: Text("Error loading students"));
+          return Center(
+            child: Text(AppHelper.translate('error_loading_students'), style: TextStyle(color: Theme.of(context).disabledColor)),
+          );
         }
 
         final students = userSnapshot.data ?? [];
 
         if (students.isEmpty) {
-          return _buildEmptyState(context);
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(color: Theme.of(context).disabledColor.withOpacity(0.05), shape: BoxShape.circle),
+                  child: Icon(EvaIcons.peopleOutline, size: 48, color: Theme.of(context).disabledColor.withOpacity(0.5)),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  AppHelper.translate('no_students_enrolled'),
+                  style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
+          );
         }
 
         return StreamBuilder<List<ExamResultModel>>(
@@ -389,63 +472,212 @@ class _ClassMonitorTab extends StatelessWidget {
             final liveResults = resultSnapshot.data ?? [];
             final resultByStudentMap = {for (var result in liveResults) result.studentId: result};
 
-            return ListView.separated(
-              padding: const EdgeInsets.all(15),
-              physics: const BouncingScrollPhysics(),
-              itemCount: students.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final student = students[index];
+            int total = students.length;
+            int submitted = 0;
+            int working = 0;
+            int pending = 0;
+            int issues = 0;
+
+            for (var student in students) {
+              final liveData = resultByStudentMap[student.id];
+              if (liveData == null) {
+                pending++;
+              } else if (liveData.isPaused || liveData.status == ExamResultStatus.paused || liveData.status == ExamResultStatus.disconnected) {
+                issues++;
+              } else if (liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted) {
+                submitted++;
+              } else if (liveData.status == ExamResultStatus.working) {
+                working++;
+              } else {
+                pending++;
+              }
+            }
+
+            return Obx(() {
+              final activeFilter = controller.selectedFilter.value;
+
+              final filteredStudents = students.where((student) {
                 final liveData = resultByStudentMap[student.id];
 
-                final examValue = controller.exam.value;
-                final int numQ = examValue?.numberOfQuestions ?? 0;
-                final int lenQ = examValue?.questions?.length ?? 0;
+                if (activeFilter == AppHelper.translate('total')) return true;
 
-                int baseTotalQuestions;
-                if (numQ > 0 && lenQ > 0) {
-                  // Jika keduanya ada nilainya, ambil yang paling kecil
-                  baseTotalQuestions = numQ < lenQ ? numQ : lenQ;
-                } else {
-                  // Jika salah satu 0 atau null, ambil nilai yang tersedia
-                  baseTotalQuestions = numQ > 0 ? numQ : lenQ;
+                if (activeFilter == AppHelper.translate('working')) {
+                  return liveData != null && liveData.status == ExamResultStatus.working && !liveData.isPaused;
                 }
-
-                ExamResultStatus displayStatus = ExamResultStatus.pending;
-                int answeredCount = 0;
-                int totalCount = baseTotalQuestions;
-                bool isPaused = false;
-                String proctorMsg = '';
-
-                if (liveData != null) {
-                  displayStatus = liveData.status;
-                  answeredCount = liveData.answeredCount;
-                  totalCount = liveData.totalQuestionsCount > 0 ? liveData.totalQuestionsCount : baseTotalQuestions;
-                  isPaused = liveData.isPaused;
-                  proctorMsg = liveData.proctorMessage;
+                if (activeFilter == AppHelper.translate('submitted')) {
+                  return liveData != null && (liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted);
                 }
+                if (activeFilter == AppHelper.translate('pending')) {
+                  return liveData == null || liveData.status == ExamResultStatus.pending;
+                }
+                if (activeFilter == AppHelper.translate('issues')) {
+                  return liveData != null && (liveData.isPaused || liveData.status == ExamResultStatus.paused || liveData.status == ExamResultStatus.disconnected);
+                }
+                return true;
+              }).toList();
 
-                return _buildStudentMonitorCard(
-                  context,
-                  student: student,
-                  liveData: liveData,
-                  status: displayStatus,
-                  answeredCount: answeredCount,
-                  totalCount: totalCount,
-                  isPaused: isPaused,
-                  proctorMessage: proctorMsg,
-                );
-              },
-            );
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1000),
+                  child: CustomScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 16, bottom: 24),
+                          child: _buildStatsSection(context, activeFilter, total, submitted, working, pending, issues),
+                        ),
+                      ),
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
+                        sliver: filteredStudents.isEmpty
+                            ? SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(40.0),
+                                  child: Center(
+                                    child: Text(
+                                      AppHelper.translate('no_students_found_status', args: [activeFilter]),
+                                      style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : SliverList(
+                                delegate: SliverChildBuilderDelegate(
+                                  (context, index) {
+                                    final student = filteredStudents[index];
+                                    final liveData = resultByStudentMap[student.id];
+
+                                    final examValue = controller.exam.value;
+                                    final int numQ = examValue?.numberOfQuestions ?? 0;
+                                    final int lenQ = examValue?.questions?.length ?? 0;
+
+                                    int baseTotalQuestions = (numQ > 0 && lenQ > 0) ? (numQ < lenQ ? numQ : lenQ) : (numQ > 0 ? numQ : lenQ);
+
+                                    ExamResultStatus displayStatus = ExamResultStatus.pending;
+                                    int answeredCount = 0;
+                                    int totalCount = baseTotalQuestions;
+                                    bool isPaused = false;
+                                    String proctorMsg = '';
+
+                                    if (liveData != null) {
+                                      displayStatus = liveData.status;
+                                      answeredCount = liveData.answeredCount;
+                                      totalCount = liveData.totalQuestionsCount > 0 ? liveData.totalQuestionsCount : baseTotalQuestions;
+                                      isPaused = liveData.isPaused;
+                                      proctorMsg = liveData.proctorMessage ?? '';
+                                    }
+
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 12),
+                                      child: _buildStudentMonitorCard(
+                                        context,
+                                        student: student,
+                                        liveData: liveData,
+                                        status: displayStatus,
+                                        answeredCount: answeredCount,
+                                        totalCount: totalCount,
+                                        isPaused: isPaused,
+                                        proctorMessage: proctorMsg,
+                                      ),
+                                    );
+                                  },
+                                  childCount: filteredStudents.length,
+                                ),
+                              ),
+                      ),
+                      const SliverPadding(padding: EdgeInsets.only(bottom: 40)),
+                    ],
+                  ),
+                ),
+              );
+            });
           },
         );
       },
     );
   }
 
-  // ==========================================
-  // WIDGETS & DIALOGS
-  // ==========================================
+  Widget _buildStatsSection(BuildContext context, String activeFilter, int total, int submitted, int working, int pending, int issues) {
+    final isMobile = ResponsiveBuilder.isMobile(context);
+
+    final cards = [
+      _buildStatCard(context, AppHelper.translate('total'), total.toString(), EvaIcons.peopleOutline, Theme.of(context).primaryColor, isMobile, activeFilter == AppHelper.translate('total')),
+      _buildStatCard(context, AppHelper.translate('working'), working.toString(), EvaIcons.edit2Outline, Colors.blue.shade400, isMobile, activeFilter == AppHelper.translate('working')),
+      _buildStatCard(context, AppHelper.translate('submitted'), submitted.toString(), EvaIcons.checkmarkCircle2Outline, pastelGreen, isMobile, activeFilter == AppHelper.translate('submitted')),
+      _buildStatCard(context, AppHelper.translate('pending'), pending.toString(), EvaIcons.clockOutline, Colors.grey.shade500, isMobile, activeFilter == AppHelper.translate('pending')),
+      _buildStatCard(context, AppHelper.translate('issues'), issues.toString(), EvaIcons.alertTriangleOutline, issues > 0 ? Colors.orange.shade400 : Colors.grey.shade400, isMobile, activeFilter == AppHelper.translate('issues')),
+    ];
+
+    if (isMobile) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(
+          children: cards.asMap().entries.map((entry) {
+            return Padding(
+              padding: EdgeInsets.only(right: entry.key == cards.length - 1 ? 0 : 12),
+              child: SizedBox(width: 140, child: entry.value),
+            );
+          }).toList(),
+        ),
+      ).animate().fade(duration: 400.ms).slideX(begin: 0.05);
+    } else {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: 5,
+          crossAxisSpacing: 16,
+          mainAxisSpacing: 16,
+          childAspectRatio: 1.4,
+          children: cards,
+        ).animate().fade(duration: 400.ms).slideY(begin: 0.1),
+      );
+    }
+  }
+
+  Widget _buildStatCard(BuildContext context, String label, String value, IconData icon, Color color, bool isMobile, bool isSelected) {
+    return GestureDetector(
+      onTap: () => controller.setFilter(label),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 20, vertical: isMobile ? 16 : 20),
+        decoration: BoxDecoration(
+          color: isSelected ? color.withOpacity(0.15) : color.withOpacity(0.06),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? color.withOpacity(0.8) : color.withOpacity(0.15),
+            width: isSelected ? 2 : 1,
+          ),
+          boxShadow: isSelected ? [BoxShadow(color: color.withOpacity(0.1), blurRadius: 8, offset: const Offset(0, 4))] : [],
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 16, color: color),
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 13, color: color.withOpacity(0.8), fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+            SizedBox(height: isMobile ? 12 : 16),
+            Text(
+              value,
+              style: TextStyle(fontSize: isMobile ? 24 : 28, fontWeight: FontWeight.w800, color: color),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildStudentMonitorCard(
     BuildContext context, {
@@ -460,56 +692,56 @@ class _ClassMonitorTab extends StatelessWidget {
     Color statusColor;
     IconData statusIcon;
     String statusText;
+    final isMobile = ResponsiveBuilder.isMobile(context);
+    final bool isFinished = (status == ExamResultStatus.submitted || status == ExamResultStatus.auto_submitted);
 
-    // Menghitung persentase progress
     double progressPercentage = totalCount > 0 ? (answeredCount / totalCount) : 0.0;
-
-    // Menentukan warna progress bar (Hijau jika selesai, Biru jika sedang mengerjakan, Abu-abu jika belum)
     Color progressColor;
-    if (progressPercentage >= 1.0 || status == ExamResultStatus.submitted || status == ExamResultStatus.auto_submitted) {
-      progressColor = Colors.green;
+
+    if (isFinished || progressPercentage >= 1.0) {
+      progressColor = pastelGreen;
     } else if (progressPercentage > 0.0) {
-      progressColor = Colors.blue;
+      progressColor = Colors.blue.shade400;
     } else {
       progressColor = Colors.grey.shade300;
     }
 
     if (isPaused) {
-      statusColor = Colors.orange;
+      statusColor = Colors.orange.shade400;
       statusIcon = EvaIcons.pauseCircleOutline;
-      statusText = "Paused";
+      statusText = AppHelper.translate('status_paused');
     } else {
       switch (status) {
         case ExamResultStatus.working:
-          statusColor = Colors.blue;
+          statusColor = Colors.blue.shade400;
           statusIcon = EvaIcons.edit2Outline;
-          statusText = "Working";
+          statusText = AppHelper.translate('status_working');
           break;
         case ExamResultStatus.submitted:
-          statusColor = Colors.green;
+          statusColor = pastelGreen;
           statusIcon = EvaIcons.checkmarkCircle2Outline;
-          statusText = "Submitted";
+          statusText = AppHelper.translate('status_submitted');
           break;
         case ExamResultStatus.auto_submitted:
-          statusColor = Colors.teal;
+          statusColor = Colors.teal.shade400;
           statusIcon = EvaIcons.doneAllOutline;
-          statusText = "Auto-Submitted";
+          statusText = AppHelper.translate('status_auto_submitted');
           break;
         case ExamResultStatus.disconnected:
-          statusColor = Colors.red;
+          statusColor = Colors.red.shade400;
           statusIcon = EvaIcons.wifiOffOutline;
-          statusText = "Disconnected";
+          statusText = AppHelper.translate('status_disconnected');
           break;
         case ExamResultStatus.paused:
-          statusColor = Colors.orange;
+          statusColor = Colors.orange.shade400;
           statusIcon = EvaIcons.pauseCircleOutline;
-          statusText = "Paused";
+          statusText = AppHelper.translate('status_paused');
           break;
         case ExamResultStatus.pending:
         default:
-          statusColor = Colors.grey;
+          statusColor = Colors.grey.shade500;
           statusIcon = EvaIcons.clockOutline;
-          statusText = "Pending";
+          statusText = AppHelper.translate('status_pending');
           break;
       }
     }
@@ -517,94 +749,179 @@ class _ClassMonitorTab extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 10,
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 16,
             offset: const Offset(0, 4),
           ),
         ],
-        border: isPaused ? Border.all(color: Colors.orange.withOpacity(0.5), width: 1.5) : null,
+        border: Border.all(color: isPaused ? Colors.orange.withOpacity(0.4) : Theme.of(context).dividerColor.withOpacity(0.06), width: isPaused ? 1.5 : 1),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            visualDensity: VisualDensity.compact,
-            leading: CircleAvatar(
-              backgroundColor: statusColor.withOpacity(0.1),
-              child: Icon(statusIcon, color: statusColor),
-            ),
-            title: Text(student.name ?? 'Unknown Student', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 20, vertical: isMobile ? 14 : 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  radius: isMobile ? 20 : 24,
+                  backgroundColor: statusColor.withOpacity(0.08),
+                  child: Icon(statusIcon, color: statusColor, size: isMobile ? 20 : 24),
+                ),
+                SizedBox(width: isMobile ? 12 : 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: statusColor.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          statusText,
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: statusColor),
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              student.name ?? AppHelper.translate('unknown_student'),
+                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: isMobile ? 14 : 16, color: Colors.black87),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 8.0),
+                            child: IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              alignment: Alignment.topRight,
+                              icon: Icon(EvaIcons.moreVerticalOutline, color: Theme.of(context).disabledColor, size: 20),
+                              onPressed: () {
+                                if (liveData == null) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(AppHelper.translate('student_not_started'), style: const TextStyle(fontWeight: FontWeight.w500)),
+                                      behavior: SnackBarBehavior.floating,
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    ),
+                                  );
+                                  return;
+                                }
+                                _showStudentActionsBottomSheet(context, student, liveData);
+                              },
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Text("•  Answered: $answeredCount/$totalCount", style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor)),
+                      SizedBox(height: isMobile ? 6 : 8),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: statusColor.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              statusText,
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: statusColor),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            AppHelper.translate('answered_count', args: [answeredCount.toString(), totalCount.toString()]),
+                            style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ),
+                      if (isFinished && liveData != null) ...[
+                        SizedBox(height: isMobile ? 10 : 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: pastelGreen.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                AppHelper.translate('score', args: [liveData.markPercentage.toStringAsFixed(1)]),
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: pastelGreenText),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: liveData.isGraded ? Colors.blue.withOpacity(0.1) : Colors.orange.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(liveData.isGraded ? EvaIcons.checkmarkCircle2Outline : EvaIcons.clockOutline, size: 12, color: liveData.isGraded ? Colors.blue.shade400 : Colors.orange.shade400),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    liveData.isGraded ? AppHelper.translate('graded') : AppHelper.translate('ungraded'),
+                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: liveData.isGraded ? Colors.blue.shade600 : Colors.orange.shade600),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: liveData.isValidated ? Colors.purple.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(liveData.isValidated ? EvaIcons.shieldOutline : EvaIcons.shieldOutline, size: 12, color: liveData.isValidated ? Colors.purple.shade400 : Colors.grey.shade500),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    liveData.isValidated ? AppHelper.translate('validated') : AppHelper.translate('pending_validation'),
+                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: liveData.isValidated ? Colors.purple.shade500 : Colors.grey.shade600),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ] else if (status != ExamResultStatus.pending) ...[
+                        SizedBox(height: isMobile ? 10 : 12),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: LinearProgressIndicator(
+                            value: progressPercentage,
+                            minHeight: 6,
+                            backgroundColor: Theme.of(context).dividerColor.withOpacity(0.08),
+                            valueColor: AlwaysStoppedAnimation<Color>(progressColor),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
-                  if (status != ExamResultStatus.pending) ...[
-                    const SizedBox(height: 8),
-                    // LINEAR PROGRESS BAR
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: progressPercentage,
-                        minHeight: 6,
-                        backgroundColor: Theme.of(context).dividerColor.withOpacity(0.1),
-                        valueColor: AlwaysStoppedAnimation<Color>(progressColor),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            trailing: IconButton(
-              icon: const Icon(EvaIcons.moreVerticalOutline),
-              onPressed: () {
-                if (liveData == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text("Student hasn't started the exam yet."), behavior: SnackBarBehavior.floating),
-                  );
-                  return;
-                }
-                _showStudentActionsBottomSheet(context, student, liveData);
-              },
+                ),
+              ],
             ),
           ),
-
           if (proctorMessage.isNotEmpty)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 20, vertical: 12),
               decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.1),
-                borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(16), bottomRight: Radius.circular(16)),
+                color: Colors.orange.withOpacity(0.05),
+                borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(20), bottomRight: Radius.circular(20)),
+                border: Border(top: BorderSide(color: Colors.orange.withOpacity(0.1))),
               ),
               child: Row(
                 children: [
-                  Icon(EvaIcons.alertTriangleOutline, size: 16, color: Colors.orange.shade800),
-                  const SizedBox(width: 8),
+                  Icon(EvaIcons.alertTriangleOutline, size: 16, color: Colors.orange.shade700),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       proctorMessage,
-                      style: TextStyle(fontSize: 12, color: Colors.orange.shade800, fontWeight: FontWeight.w600),
+                      style: TextStyle(fontSize: 12, color: Colors.orange.shade700, fontWeight: FontWeight.w500),
                     ),
                   ),
                 ],
@@ -621,7 +938,7 @@ class _ClassMonitorTab extends StatelessWidget {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (bottomSheetContext) {
         final isFinished = liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted;
@@ -629,51 +946,47 @@ class _ClassMonitorTab extends StatelessWidget {
 
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 24.0, top: 12.0, left: kSpacing, right: kSpacing),
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Modern drag handle indicator
                 Center(
                   child: Container(
-                    width: 48,
-                    height: 5,
-                    margin: const EdgeInsets.only(bottom: 20),
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 24),
                     decoration: BoxDecoration(
-                      color: theme.dividerColor,
+                      color: theme.dividerColor.withOpacity(0.2),
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
                 ),
-
-                // Header
                 Text(
-                  "Manage Exam",
+                  AppHelper.translate('manage_exam'),
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12,
                     color: theme.disabledColor,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 1.2,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
-                  student.name ?? "Unknown Student",
+                  student.name ?? AppHelper.translate('unknown_student'),
                   style: const TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w800,
                   ),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 32),
 
-                // Action Buttons
                 _buildBottomSheetActionCard(
                   context: context,
                   icon: EvaIcons.messageCircleOutline,
-                  color: Colors.blue,
-                  title: "Send Message",
-                  subtitle: "Kirim pesan peringatan / arahan",
+                  color: Colors.blue.shade500,
+                  title: AppHelper.translate('send_message'),
+                  subtitle: AppHelper.translate('send_message_desc'),
                   onTap: () {
                     context.pop();
                     _showDirectMessageDialog(context, liveData);
@@ -685,9 +998,9 @@ class _ClassMonitorTab extends StatelessWidget {
                   _buildBottomSheetActionCard(
                     context: context,
                     icon: liveData.isPaused ? EvaIcons.playCircleOutline : EvaIcons.pauseCircleOutline,
-                    color: Colors.orange,
-                    title: liveData.isPaused ? "Resume Exam" : "Pause Exam",
-                    subtitle: liveData.isPaused ? "Izinkan siswa melanjutkan ujian" : "Blokir sementara akses ujian",
+                    color: Colors.orange.shade500,
+                    title: liveData.isPaused ? AppHelper.translate('resume_exam') : AppHelper.translate('pause_exam'),
+                    subtitle: liveData.isPaused ? AppHelper.translate('resume_exam_desc') : AppHelper.translate('pause_exam_desc'),
                     onTap: () {
                       context.pop();
                       if (liveData.isPaused) {
@@ -701,9 +1014,9 @@ class _ClassMonitorTab extends StatelessWidget {
                   _buildBottomSheetActionCard(
                     context: context,
                     icon: EvaIcons.checkmarkCircle2Outline,
-                    color: Colors.green,
-                    title: "Mark as Done",
-                    subtitle: "Selesaikan ujian siswa secara manual",
+                    color: pastelGreen,
+                    title: AppHelper.translate('mark_as_done'),
+                    subtitle: AppHelper.translate('mark_as_done_desc'),
                     onTap: () {
                       context.pop();
                       _showMarkAsDoneConfirmation(context, liveData);
@@ -713,9 +1026,9 @@ class _ClassMonitorTab extends StatelessWidget {
                   _buildBottomSheetActionCard(
                     context: context,
                     icon: EvaIcons.stopCircleOutline,
-                    color: Colors.red,
-                    title: "Suspend Exam",
-                    subtitle: "Hentikan dan kumpulkan paksa ujian siswa",
+                    color: Colors.red.shade500,
+                    title: AppHelper.translate('suspend_exam'),
+                    subtitle: AppHelper.translate('suspend_exam_desc'),
                     isDestructive: true,
                     onTap: () {
                       context.pop();
@@ -724,14 +1037,13 @@ class _ClassMonitorTab extends StatelessWidget {
                   ),
                 ],
 
-                // RESET EXAM (Tersedia walaupun sudah Finished)
                 const SizedBox(height: 12),
                 _buildBottomSheetActionCard(
                   context: context,
                   icon: EvaIcons.refreshOutline,
-                  color: Colors.purple,
-                  title: "Reset Exam",
-                  subtitle: "Kosongkan jawaban & izinkan mengulang",
+                  color: Colors.purple.shade400,
+                  title: AppHelper.translate('reset_exam'),
+                  subtitle: AppHelper.translate('reset_exam_desc'),
                   onTap: () {
                     context.pop();
                     _showResetConfirmation(context, liveData);
@@ -739,14 +1051,13 @@ class _ClassMonitorTab extends StatelessWidget {
                 ),
 
                 if (isFinished) ...[
-                  // NEW: STATISTICS SCREEN
                   const SizedBox(height: 12),
                   _buildBottomSheetActionCard(
                     context: context,
                     icon: EvaIcons.pieChartOutline,
-                    color: Colors.blueAccent,
-                    title: "View Statistics",
-                    subtitle: "Lihat ringkasan dan detail jawaban ujian",
+                    color: Colors.blueAccent.shade400,
+                    title: AppHelper.translate('view_statistics'),
+                    subtitle: AppHelper.translate('view_statistics_desc'),
                     onTap: () {
                       context.pop();
                       AppRoutes.pushGlobalScreen(
@@ -754,15 +1065,13 @@ class _ClassMonitorTab extends StatelessWidget {
                       );
                     },
                   ),
-
-                  // NEW: VALIDATION SCREEN
                   const SizedBox(height: 12),
                   _buildBottomSheetActionCard(
                     context: context,
                     icon: EvaIcons.edit2Outline,
-                    color: Colors.teal,
-                    title: "Validate Result",
-                    subtitle: "Koreksi jawaban dan berikan nilai manual",
+                    color: Colors.teal.shade500,
+                    title: AppHelper.translate('validate_result'),
+                    subtitle: AppHelper.translate('validate_result_desc'),
                     onTap: () {
                       context.pop();
                       AppRoutes.pushGlobalScreen(
@@ -770,15 +1079,13 @@ class _ClassMonitorTab extends StatelessWidget {
                       );
                     },
                   ),
-
-                  // DELETE EXAM (Baru ditambahkan, tersedia walaupun sudah Finished)
                   const SizedBox(height: 12),
                   _buildBottomSheetActionCard(
                     context: context,
                     icon: EvaIcons.trash2Outline,
-                    color: Colors.redAccent,
-                    title: "Delete Exam",
-                    subtitle: "Hapus permanen riwayat ujian ini",
+                    color: Colors.redAccent.shade400,
+                    title: AppHelper.translate('delete_exam'),
+                    subtitle: AppHelper.translate('delete_exam_desc'),
                     isDestructive: true,
                     onTap: () {
                       context.pop();
@@ -804,27 +1111,29 @@ class _ClassMonitorTab extends StatelessWidget {
     bool isDestructive = false,
   }) {
     return Material(
-      color: Theme.of(context).cardColor,
-      borderRadius: BorderRadius.circular(16),
-      elevation: 0,
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         child: Container(
-          padding: const EdgeInsets.all(kSpacing),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04)),
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.06)),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withOpacity(0.01), blurRadius: 10, offset: const Offset(0, 2)),
+            ],
           ),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
+                  color: color.withOpacity(0.08),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, color: color, size: 24),
+                child: Icon(icon, color: color, size: 22),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -835,23 +1144,62 @@ class _ClassMonitorTab extends StatelessWidget {
                       title,
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: isDestructive ? Colors.red : null,
+                        fontWeight: FontWeight.w700,
+                        color: isDestructive ? Colors.red.shade600 : null,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).disabledColor,
-                      ),
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),
               ),
-              Icon(EvaIcons.arrowIosForwardOutline, color: Theme.of(context).disabledColor, size: 20),
+              Icon(EvaIcons.arrowIosForwardOutline, color: Theme.of(context).disabledColor.withOpacity(0.5), size: 20),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showCustomActionDialog({
+    required BuildContext context,
+    required String title,
+    required Widget icon,
+    required Widget content,
+    required List<Widget> actions,
+  }) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    icon,
+                    const SizedBox(width: 12),
+                    Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                content,
+                const SizedBox(height: 28),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: actions,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -860,195 +1208,237 @@ class _ClassMonitorTab extends StatelessWidget {
 
   void _showPauseDialog(BuildContext context, ExamResultModel liveData) {
     final txtController = TextEditingController();
-    showDialog(
+    _showCustomActionDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        insetPadding: const EdgeInsets.all(20),
-        title: const Text("Pause Exam", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        content: TextField(
-          controller: txtController,
-          decoration: const InputDecoration(
-            hintText: "Alasan melakukan pause (opsional)...",
-            border: OutlineInputBorder(),
-          ),
-          maxLines: 2,
-        ),
-        actions: [
-          TextButton(onPressed: () => dialogContext.pop(), child: const Text("Batal")),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
-            onPressed: () {
-              controller.toggleStudentPause(context, liveData, pauseMessage: txtController.text.trim());
-              dialogContext.pop();
-            },
-            child: const Text("Pause", style: TextStyle(color: Colors.white)),
-          ),
-        ],
+      title: AppHelper.translate('pause_exam'),
+      icon: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), shape: BoxShape.circle),
+        child: const Icon(EvaIcons.pauseCircleOutline, color: Colors.orange),
       ),
+      content: TextField(
+        controller: txtController,
+        decoration: InputDecoration(
+          hintText: AppHelper.translate('pause_reason_hint'),
+          hintStyle: TextStyle(color: Theme.of(context).disabledColor),
+          filled: true,
+          fillColor: Theme.of(context).dividerColor.withOpacity(0.05),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+          contentPadding: const EdgeInsets.all(16),
+        ),
+        maxLines: 2,
+      ),
+      actions: [
+        TextButton(onPressed: () => context.pop(), child: Text(AppHelper.translate('cancel'))),
+        const SizedBox(width: 8),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.orange,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          ),
+          onPressed: () {
+            controller.toggleStudentPause(context, liveData, pauseMessage: txtController.text.trim());
+            context.pop();
+          },
+          child: Text(
+            AppHelper.translate('pause_exam').replaceAll(' Exam', '').replaceAll(' Ujian', ''),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
     );
   }
 
   void _showDirectMessageDialog(BuildContext context, ExamResultModel liveData) {
     final txtController = TextEditingController(text: liveData.proctorMessage);
-    showDialog(
+    _showCustomActionDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        insetPadding: const EdgeInsets.all(20),
-        title: const Text("Pesan Langsung", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        content: TextField(
-          controller: txtController,
-          decoration: const InputDecoration(
-            hintText: "Masukkan pesan / teguran...",
-            border: OutlineInputBorder(),
-          ),
-          maxLines: 3,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              controller.sendStudentMessage(context, liveData.id, ''); // Clear message
-              context.pop();
-            },
-            child: const Text("Hapus Pesan", style: TextStyle(color: Colors.red)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (txtController.text.trim().isNotEmpty) {
-                controller.sendStudentMessage(context, liveData.id, txtController.text.trim());
-              }
-              context.pop();
-            },
-            child: const Text("Kirim"),
-          ),
-        ],
+      title: AppHelper.translate('direct_message'),
+      icon: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), shape: BoxShape.circle),
+        child: const Icon(EvaIcons.messageCircleOutline, color: Colors.blue),
       ),
+      content: TextField(
+        controller: txtController,
+        decoration: InputDecoration(
+          hintText: AppHelper.translate('message_hint'),
+          hintStyle: TextStyle(color: Theme.of(context).disabledColor),
+          filled: true,
+          fillColor: Theme.of(context).dividerColor.withOpacity(0.05),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+          contentPadding: const EdgeInsets.all(16),
+        ),
+        maxLines: 3,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            controller.sendStudentMessage(context, liveData.id, '');
+            context.pop();
+          },
+          child: Text(AppHelper.translate('delete_message'), style: const TextStyle(color: Colors.red)),
+        ),
+        const SizedBox(width: 8),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.blue,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          ),
+          onPressed: () {
+            if (txtController.text.trim().isNotEmpty) {
+              controller.sendStudentMessage(context, liveData.id, txtController.text.trim());
+            }
+            context.pop();
+          },
+          child: Text(
+            AppHelper.translate('send'),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
     );
   }
 
   void _showSuspendConfirmation(BuildContext context, ExamResultModel liveData) {
-    showDialog(
+    _showCustomActionDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        insetPadding: const EdgeInsets.all(20),
-        title: const Row(
-          children: [
-            Icon(EvaIcons.alertTriangleOutline, color: Colors.red),
-            SizedBox(width: 8),
-            Text("Suspend Exam?"),
-          ],
-        ),
-        content: const Text("Tindakan ini akan menghentikan secara paksa ujian siswa, dan status akan diubah menjadi auto-submitted. Apakah Anda yakin?"),
-        actions: [
-          TextButton(onPressed: () => context.pop(), child: const Text("Batal")),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () {
-              controller.suspendStudentExam(context, liveData.id);
-              context.pop();
-            },
-            child: const Text("Suspend Exam", style: TextStyle(color: Colors.white)),
-          ),
-        ],
+      title: AppHelper.translate('suspend_exam_title'),
+      icon: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), shape: BoxShape.circle),
+        child: const Icon(EvaIcons.alertTriangleOutline, color: Colors.red),
       ),
+      content: Text(
+        AppHelper.translate('suspend_exam_confirmation'),
+        style: const TextStyle(height: 1.5),
+      ),
+      actions: [
+        TextButton(onPressed: () => context.pop(), child: Text(AppHelper.translate('cancel'))),
+        const SizedBox(width: 8),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.red,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          ),
+          onPressed: () {
+            controller.suspendStudentExam(context, liveData.id);
+            context.pop();
+          },
+          child: Text(
+            AppHelper.translate('suspend_exam'),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
     );
   }
 
   void _showMarkAsDoneConfirmation(BuildContext context, ExamResultModel liveData) {
-    showDialog(
+    _showCustomActionDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        insetPadding: const EdgeInsets.all(20),
-        title: const Row(
-          children: [
-            Icon(EvaIcons.checkmarkCircle2Outline, color: Colors.green),
-            SizedBox(width: 8),
-            Text("Mark as Done?"),
-          ],
-        ),
-        content: const Text("Tindakan ini akan menandai status ujian siswa menjadi selesai/Submitted. Apakah Anda yakin?"),
-        actions: [
-          TextButton(onPressed: () => context.pop(), child: const Text("Batal")),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-            onPressed: () {
-              controller.markExamAsDone(context, liveData.id);
-              context.pop();
-            },
-            child: const Text("Selesaikan", style: TextStyle(color: Colors.white)),
-          ),
-        ],
+      title: AppHelper.translate('mark_as_done_title'),
+      icon: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: pastelGreen.withOpacity(0.1), shape: BoxShape.circle),
+        child: const Icon(EvaIcons.checkmarkCircle2Outline, color: pastelGreen),
       ),
+      content: Text(
+        AppHelper.translate('mark_as_done_confirmation'),
+        style: const TextStyle(height: 1.5),
+      ),
+      actions: [
+        TextButton(onPressed: () => context.pop(), child: Text(AppHelper.translate('cancel'))),
+        const SizedBox(width: 8),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: pastelGreen,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          ),
+          onPressed: () {
+            controller.markExamAsDone(context, liveData.id);
+            context.pop();
+          },
+          child: Text(
+            AppHelper.translate('finish'),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
     );
   }
 
   void _showResetConfirmation(BuildContext context, ExamResultModel liveData) {
-    showDialog(
+    _showCustomActionDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        insetPadding: const EdgeInsets.all(20),
-        title: const Row(
-          children: [
-            Icon(EvaIcons.refreshOutline, color: Colors.purple),
-            SizedBox(width: 8),
-            Text("Reset Exam?"),
-          ],
-        ),
-        content: const Text("Tindakan ini akan MENGOSONGKAN SELURUH JAWABAN siswa dan mengembalikan status ke pending. Apakah Anda yakin?"),
-        actions: [
-          TextButton(onPressed: () => context.pop(), child: const Text("Batal")),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.purple),
-            onPressed: () {
-              controller.resetStudentExam(context, liveData.id);
-              context.pop();
-            },
-            child: const Text("Reset Exam", style: TextStyle(color: Colors.white)),
-          ),
-        ],
+      title: AppHelper.translate('reset_exam_title'),
+      icon: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: Colors.purple.withOpacity(0.1), shape: BoxShape.circle),
+        child: const Icon(EvaIcons.refreshOutline, color: Colors.purple),
       ),
+      content: Text(
+        AppHelper.translate('reset_exam_confirmation'),
+        style: const TextStyle(height: 1.5),
+      ),
+      actions: [
+        TextButton(onPressed: () => context.pop(), child: Text(AppHelper.translate('cancel'))),
+        const SizedBox(width: 8),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.purple,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          ),
+          onPressed: () {
+            controller.resetStudentExam(context, liveData.id);
+            context.pop();
+          },
+          child: Text(
+            AppHelper.translate('reset_exam'),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
     );
   }
 
   void _showDeleteConfirmation(BuildContext context, ExamResultModel liveData) {
-    showDialog(
+    _showCustomActionDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        insetPadding: const EdgeInsets.all(20),
-        title: const Row(
-          children: [
-            Icon(EvaIcons.trash2Outline, color: Colors.redAccent),
-            SizedBox(width: 8),
-            Text("Hapus Data Ujian?"),
-          ],
-        ),
-        content: const Text(
-          "Tindakan ini akan MENGHAPUS PERMANEN seluruh data ujian, jawaban, dan riwayat siswa ini. Siswa harus mengerjakan ujian ini dari awal.\n\nApakah Anda yakin?",
-        ),
-        actions: [
-          TextButton(onPressed: () => context.pop(), child: const Text("Batal")),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () {
-              controller.deleteStudentExam(context, liveData.id);
-              context.pop();
-            },
-            child: const Text("Hapus Permanen", style: TextStyle(color: Colors.white)),
+      title: AppHelper.translate('delete_exam_title'),
+      icon: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: Colors.redAccent.withOpacity(0.1), shape: BoxShape.circle),
+        child: const Icon(EvaIcons.trash2Outline, color: Colors.redAccent),
+      ),
+      content: Text(
+        AppHelper.translate('delete_exam_confirmation'),
+        style: const TextStyle(height: 1.5),
+      ),
+      actions: [
+        TextButton(onPressed: () => context.pop(), child: Text(AppHelper.translate('cancel'))),
+        const SizedBox(width: 8),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.redAccent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(EvaIcons.peopleOutline, size: 48, color: Theme.of(context).disabledColor.withOpacity(0.5)),
-          const SizedBox(height: 16),
-          Text("No students enrolled in this class.", style: TextStyle(color: Theme.of(context).disabledColor)),
-        ],
-      ),
+          onPressed: () {
+            controller.deleteStudentExam(context, liveData.id);
+            context.pop();
+          },
+          child: Text(
+            AppHelper.translate('delete_permanently'),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
     );
   }
 }

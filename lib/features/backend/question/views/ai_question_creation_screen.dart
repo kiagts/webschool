@@ -50,12 +50,18 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
             ? const LoadingAnimationWidget()
             : SingleChildScrollView(
                 padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
-
                 child: Container(
                   padding: EdgeInsets.all(kSpacing * 2),
                   decoration: BoxDecoration(
                     color: Theme.of(context).cardColor,
                     borderRadius: BorderRadius.circular(kBorderRadius),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Theme.of(context).shadowColor.withOpacity(0.05),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,6 +73,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
+                      const SizedBox(height: 8),
                       FormBuilderTextField(
                         name: 'topic',
                         controller: controller.topicController,
@@ -77,7 +84,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                         ),
                         style: AppDecoration.inputTextStyle(context),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 20),
                       Text(
                         '${AppHelper.translate('number_of_questions').toTitleCase()} (${controller.numQuestions.value})',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -88,17 +95,17 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                       const SizedBox(height: 8),
                       Slider(
                         value: controller.numQuestions.value.toDouble(),
-                        thumbColor: Theme.of(context).canvasColor,
-                        inactiveColor: Theme.of(context).canvasColor,
+                        thumbColor: Theme.of(context).colorScheme.primary,
+                        activeColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                        inactiveColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
                         min: 1,
                         max: 10,
                         divisions: 9,
                         label: controller.numQuestions.value.toString(),
                         onChanged: (value) => controller.numQuestions.value = value.round(),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 20),
                       if (user?.role == 'admin') ...[
-                        const SizedBox(height: 16),
                         DropdownSearchFieldWidget<UserModel?>(
                           labelText: AppHelper.translate('teacher').toTitleCase(),
                           hintText: AppHelper.translate('select_teacher').toSentenceCase(),
@@ -116,8 +123,8 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                           },
                           compareFn: (i, s) => i?.id == s?.id,
                         ),
+                        const SizedBox(height: 16),
                       ],
-                      const SizedBox(height: 16),
                       DropdownSearchFieldWidget<QuestionGroupModel>(
                         labelText: '${AppHelper.translate('group').toTitleCase()}*',
                         hintText: AppHelper.translate('select_group').toSentenceCase(),
@@ -137,7 +144,7 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                         onChanged: (item) => controller.setLanguage(item!),
                         compareFn: (i, s) => i == s,
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 20),
                       Text(
                         AppHelper.translate('question_types').toTitleCase(),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -151,11 +158,10 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                         runSpacing: 8,
                         children: QuestionType.values.where((type) => type != QuestionType.crossWord).map((type) {
                           return FilterChip(
-                            backgroundColor: Theme.of(context).cardColor,
+                            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                             showCheckmark: false,
-                            selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                            selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.9),
                             labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500, fontSize: 13, color: controller.selectedQuestionTypes.contains(type) ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-
                             shape: RoundedRectangleBorder(borderRadius: BorderRadiusGeometry.circular(30)),
                             side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
                             label: Text(QuestionModel.questionTypeText(type) ?? ''),
@@ -164,12 +170,12 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                           );
                         }).toList(),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 24),
                       DynamicButton(
                         onTap: controller.isGenerating.value ? null : () => controller.generateQuestions(context),
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-                        builder: (isHovered) => controller.isGenerating.value
+                        builder: (isHovered) => controller.isGenerating.value && controller.generatedQuestions.isEmpty
                             ? SizedBox(
                                 width: 20,
                                 height: 20,
@@ -181,40 +187,81 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                             : Text(
                                 AppHelper.translate('generate_questions').toSentenceCase(),
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  fontSize: 13,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
                                   color: isHovered ? Colors.white70 : Colors.white,
                                 ),
                               ),
                       ),
+
+                      if (controller.isGenerating.value) ...[
+                        const SizedBox(height: 24),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
+                            borderRadius: BorderRadius.circular(kBorderRadius),
+                            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.5)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      controller.generationStatus.value,
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w500,
+                                        color: Theme.of(context).colorScheme.primary,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${controller.progress.value} / ${controller.numQuestions.value}',
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: LinearProgressIndicator(
+                                  minHeight: 8,
+                                  backgroundColor: Theme.of(context).canvasColor,
+                                  valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+                                  value: controller.progress.value > 0 ? controller.progress.value / controller.numQuestions.value : null,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
                       if (controller.errorMessage.value.isNotEmpty) ...[
                         const SizedBox(height: 16),
                         Text(
                           controller.errorMessage.value,
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             fontSize: 13,
-                            color: Colors.red,
+                            color: Colors.red.shade400,
                           ),
                         ),
                       ],
-                      if (controller.isGenerating.value) ...[
-                        const SizedBox(height: 24),
-                        LinearProgressIndicator(
-                          backgroundColor: Theme.of(context).canvasColor,
-                          value: controller.progress.value > 0 ? controller.progress.value / controller.getExpectedQuestionCount().$2 : 0.0,
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          '${AppHelper.translate('generating_questions')}: ${controller.progress.value} of ${controller.getExpectedQuestionCount().$2}',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16),
-                        ),
-                      ],
+
                       if (controller.generatedQuestions.isNotEmpty) ...[
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 32),
+                        Divider(color: Theme.of(context).dividerColor.withOpacity(0.2)),
+                        const SizedBox(height: 16),
                         Text(
                           AppHelper.translate('generated_questions').toTitleCase(),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                             fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -226,141 +273,212 @@ class _AiQuestionCreationScreenState extends State<AiQuestionCreationScreen> {
                             final question = controller.generatedQuestions[index];
                             final contentData = question.questionContent!.first['data'];
                             final displayContent = contentData != null && contentData.isNotEmpty ? contentData : 'Generating...';
-                            return Obx(
-                              () => Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context).cardColor,
-                                    borderRadius: BorderRadius.circular(kBorderRadius),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              '${AppHelper.translate('question')} ${index + 1}',
-                                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.bold,
+
+                            return Obx(() {
+                              final isCardGenerating = controller.questionGeneratingStatus[question.id]?.value == true;
+
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 16),
+                                child: AnimatedOpacity(
+                                  duration: const Duration(milliseconds: 300),
+                                  opacity: isCardGenerating ? 0.6 : 1.0,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(16),
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context).scaffoldBackgroundColor,
+                                      borderRadius: BorderRadius.circular(kBorderRadius),
+                                      border: Border.all(color: isCardGenerating ? Theme.of(context).colorScheme.primary.withOpacity(0.5) : Theme.of(context).dividerColor.withOpacity(0.3)),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                                                borderRadius: BorderRadius.circular(20),
+                                              ),
+                                              child: Text(
+                                                'Q${index + 1}',
+                                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Theme.of(context).colorScheme.primary,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          if (controller.questionGeneratingStatus[question.id]?.value == true) ...[
                                             const SizedBox(width: 8),
-                                            const SizedBox(
-                                              width: 20,
-                                              height: 20,
-                                              child: CircularProgressIndicator(strokeWidth: 2),
+                                            Expanded(
+                                              child: Text(
+                                                isCardGenerating ? 'Drafting...' : (QuestionModel.questionTypeText(question.questionType) ?? ''),
+                                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                                ),
+                                              ),
+                                            ),
+                                            if (isCardGenerating)
+                                              SizedBox(
+                                                width: 16,
+                                                height: 16,
+                                                child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
+                                              ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Markdown(
+                                          data: displayContent,
+                                          padding: EdgeInsets.zero,
+                                          shrinkWrap: true,
+                                          physics: const NeverScrollableScrollPhysics(),
+                                          styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+                                            p: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                              fontSize: 14,
+                                              height: 1.5,
+                                              fontStyle: isCardGenerating ? FontStyle.italic : FontStyle.normal,
+                                              color: isCardGenerating ? Theme.of(context).colorScheme.onSurface.withOpacity(0.5) : null,
+                                            ),
+                                          ),
+                                        ),
+
+                                        if (!isCardGenerating && question.mcqOptions!.isNotEmpty) ...[
+                                          const SizedBox(height: 16),
+                                          Text(
+                                            AppHelper.translate('options').toTitleCase(),
+                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          ...question.mcqOptions!.asMap().entries.map((entry) {
+                                            return Padding(
+                                              padding: const EdgeInsets.symmetric(vertical: 4),
+                                              child: Container(
+                                                decoration: BoxDecoration(
+                                                  color: Theme.of(context).cardColor,
+                                                  borderRadius: BorderRadius.circular(8),
+                                                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.2)),
+                                                ),
+                                                child: Row(
+                                                  children: [
+                                                    Obx(
+                                                      () => Checkbox(
+                                                        activeColor: Theme.of(context).colorScheme.primary,
+                                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                                                        value: controller.mcqBestAnswers[question.id]!.contains(entry.value.id),
+                                                        onChanged: (value) {
+                                                          if (value == null) return;
+                                                          controller.updateMcqBestAnswer(question.id, entry.value.id!, value);
+                                                        },
+                                                      ),
+                                                    ),
+                                                    Expanded(
+                                                      child: Padding(
+                                                        padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
+                                                        child: Text(
+                                                          entry.value.text ?? '',
+                                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            );
+                                          }),
+                                        ],
+
+                                        if (!isCardGenerating && question.subjectivePossibleAnswers!.isNotEmpty) ...[
+                                          const SizedBox(height: 16),
+                                          Text(
+                                            AppHelper.translate('possible_answers').toTitleCase(),
+                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Wrap(
+                                            spacing: 6,
+                                            children: question.subjectivePossibleAnswers!
+                                                .map(
+                                                  (answer) => Chip(
+                                                    label: Text(answer, style: const TextStyle(fontSize: 12)),
+                                                    backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.05),
+                                                    side: BorderSide.none,
+                                                  ),
+                                                )
+                                                .toList(),
+                                          ),
+                                        ],
+
+                                        const SizedBox(height: 20),
+                                        Row(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            SizedBox(
+                                              width: 80,
+                                              child: FormBuilderTextField(
+                                                name: 'mark_${question.id}',
+                                                controller: controller.markControllers[question.id]!,
+                                                enabled: !isCardGenerating,
+                                                decoration: AppDecoration.customInputDecoration(
+                                                  context,
+                                                  labelText: AppHelper.translate('mark').toTitleCase(),
+                                                ),
+                                                keyboardType: TextInputType.number,
+                                                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                                style: AppDecoration.inputTextStyle(context),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 16),
+                                            Expanded(
+                                              child: FormBuilderTextField(
+                                                name: 'explanation_${question.id}',
+                                                controller: controller.explanationControllers[question.id]!,
+                                                enabled: !isCardGenerating,
+                                                maxLines: 2,
+                                                decoration: AppDecoration.customInputDecoration(
+                                                  context,
+                                                  labelText: AppHelper.translate('explanation').toTitleCase(),
+                                                ),
+                                                style: AppDecoration.inputTextStyle(context),
+                                              ),
                                             ),
                                           ],
-                                        ],
-                                      ),
-
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        '${AppHelper.translate('type')}: ${QuestionModel.questionTypeText(question.questionType)}',
-                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Markdown(
-                                        data: displayContent,
-                                        padding: EdgeInsets.zero,
-                                        shrinkWrap: true,
-                                        physics: const NeverScrollableScrollPhysics(),
-                                        styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-                                          p: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
-                                        ),
-                                      ),
-                                      if (question.mcqOptions!.isNotEmpty) ...[
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          AppHelper.translate('options').toTitleCase(),
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
-                                        ),
-                                        ...question.mcqOptions!.asMap().entries.map((entry) {
-                                          return Padding(
-                                            padding: const EdgeInsets.symmetric(vertical: 4),
-                                            child: Row(
-                                              children: [
-                                                Obx(
-                                                  () => Checkbox(
-                                                    value: controller.mcqBestAnswers[question.id]!.contains(entry.value.id),
-                                                    onChanged: (value) {
-                                                      if (value == null) return;
-                                                      controller.updateMcqBestAnswer(question.id, entry.value.id!, value);
-                                                    },
-                                                  ),
-                                                ),
-                                                Expanded(child: Text(entry.value.text ?? '')),
-                                              ],
-                                            ),
-                                          );
-                                        }),
-                                      ],
-                                      if (question.subjectivePossibleAnswers!.isNotEmpty) ...[
-                                        const SizedBox(height: kSpacing * 2),
-                                        Text(
-                                          AppHelper.translate('possible_answers').toTitleCase(),
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
-                                        ),
-                                        Text(
-                                          question.subjectivePossibleAnswers!.join(', '),
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
                                         ),
                                       ],
-                                      const SizedBox(height: kSpacing * 2),
-                                      FormBuilderTextField(
-                                        name: 'mark_${question.id}',
-                                        controller: controller.markControllers[question.id]!,
-                                        decoration: AppDecoration.customInputDecoration(
-                                          context,
-                                          hintText: AppHelper.translate('mark').toSentenceCase(),
-                                          labelText: AppHelper.translate('mark').toTitleCase(),
-                                        ),
-                                        keyboardType: TextInputType.number,
-                                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                                        style: AppDecoration.inputTextStyle(context),
-                                      ),
-                                      const SizedBox(height: kSpacing * 2),
-                                      FormBuilderTextField(
-                                        name: 'explanation_${question.id}',
-                                        controller: controller.explanationControllers[question.id]!,
-                                        maxLines: 4,
-                                        decoration: AppDecoration.customInputDecoration(
-                                          context,
-                                          hintText: AppHelper.translate('explanation').toSentenceCase(),
-                                          labelText: AppHelper.translate('explanation').toTitleCase(),
-                                        ),
-                                        style: AppDecoration.inputTextStyle(context),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        Align(
-                          alignment: Alignment.topRight,
-                          child: DynamicButton(
-                            onTap: controller.isSaving.value || controller.isGenerating.value ? null : () => controller.saveQuestions(context),
-                            backgroundColor: controller.isGenerating.value ? Colors.grey : Theme.of(context).colorScheme.primary,
-                            hoverColor: controller.isGenerating.value ? Colors.grey.withOpacity(0.8) : Theme.of(context).colorScheme.primary.withOpacity(0.8),
-                            builder: (isHovered) => controller.isSaving.value
-                                ? const CircularProgressIndicator(color: Colors.white)
-                                : Text(
-                                    AppHelper.translate('save_questions').toSentenceCase(),
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      fontSize: 13,
-                                      color: isHovered ? Colors.white70 : Colors.white,
                                     ),
                                   ),
-                          ),
+                                ),
+                              );
+                            });
+                          },
                         ),
+                        if (!controller.isGenerating.value) ...[
+                          const SizedBox(height: 24),
+                          Align(
+                            alignment: Alignment.bottomRight,
+                            child: DynamicButton(
+                              onTap: controller.isSaving.value ? null : () => controller.saveQuestions(context),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
+                              hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                              builder: (isHovered) => controller.isSaving.value
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                    )
+                                  : Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                                      child: Text(
+                                        AppHelper.translate('save_questions').toSentenceCase(),
+                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: isHovered ? Colors.white70 : Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ],
                       ],
                     ],
                   ),

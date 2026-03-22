@@ -23,6 +23,7 @@ import '../components/question_group_dialog.dart';
 import '../controllers/question_list_controller.dart';
 import 'ai_question_creation_screen.dart';
 import 'question_form_screen.dart';
+import 'question_import_screen.dart';
 
 class QuestionListScreen extends StatefulWidget {
   const QuestionListScreen({super.key});
@@ -40,35 +41,26 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
   @override
   void initState() {
     super.initState();
-    // Initialize controller
     if (Get.isRegistered<QuestionListController>(tag: 'list')) {
       controller = Get.find<QuestionListController>(tag: 'list');
     } else {
       controller = Get.put(QuestionListController(context: context), tag: 'list');
     }
-    // Initialize TextEditingController
     _searchTextController = TextEditingController();
   }
 
-  // Handle search text changes with debounce
   void _onSearchTextChanged(String text) {
-    // Cancel any existing timer
     _debounceTimer?.cancel();
-    // Update search query
     controller.searchQuery.value = text;
-    // Set a new timer to debounce updates
-    _debounceTimer = Timer(Duration(milliseconds: 500), () {
+    _debounceTimer = Timer(const Duration(milliseconds: 500), () {
       controller.updateDisplayItems();
     });
   }
 
   @override
   void dispose() {
-    // Cancel debounce timer
     _debounceTimer?.cancel();
-    // Dispose TextEditingController
     _searchTextController.dispose();
-    // Defer controller deletion to after the current frame
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (Get.isRegistered<QuestionListController>(tag: 'list')) {
         Get.delete<QuestionListController>(tag: 'list', force: true);
@@ -77,7 +69,6 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
     super.dispose();
   }
 
-  // Show dialog to filter by question group
   void _showQuestionGroupFilterDialog() {
     showDialog(
       context: context,
@@ -142,9 +133,11 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              SizedBox(
-                width: 180,
-                child: searchWidget(),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8.0),
+                  child: searchWidget(),
+                ),
               ),
               topMenu(isMobile: true),
             ],
@@ -152,7 +145,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
         ),
         Obx(
           () => controller.isLoading.value
-              ? SizedBox(height: 160, child: LoadingAnimationWidget())
+              ? const SizedBox(height: 160, child: LoadingAnimationWidget())
               : controller.selectedQuestionGroup.value == null
               ? SizedBox(
                   height: 250,
@@ -164,7 +157,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   ),
                 )
               : SingleChildScrollView(
-                  padding: EdgeInsets.all(kSpacing),
+                  padding: const EdgeInsets.all(kSpacing),
                   child: listItems(),
                 ),
         ),
@@ -193,7 +186,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
         Expanded(
           child: Obx(
             () => controller.isLoading.value
-                ? LoadingAnimationWidget()
+                ? const LoadingAnimationWidget()
                 : controller.selectedQuestionGroup.value == null
                 ? Center(
                     child: Text(
@@ -202,7 +195,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                     ),
                   )
                 : SingleChildScrollView(
-                    padding: EdgeInsets.all(kSpacing),
+                    padding: const EdgeInsets.all(kSpacing),
                     child: listItems(),
                   ),
           ),
@@ -253,64 +246,112 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
     TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+
     return Wrap(
-      spacing: isMobile ? 2 : kSpacing,
+      spacing: isMobile ? 8 : kSpacing,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         DynamicButton(
-          onTap: () async {
-            final result = await AppRoutes.pushGlobalScreen(
-              child: const QuestionFormScreen(),
+          onTap: () => AppRoutes.pushGlobalScreen(child: const QuestionGroupScreen()),
+          backgroundColor: Colors.blueGrey,
+          hoverColor: Colors.blueGrey.withOpacity(0.8),
+          builder: (isHovered) {
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(EvaIcons.gridOutline, color: Colors.white, size: 20),
+                if (!isMobile) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    AppHelper.translate('manage_groups').toTitleCase(),
+                    style: body?.copyWith(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ],
             );
+          },
+        ),
+
+        // Consolidated 'Create' Dropdown Menu
+        PopupMenuButton<int>(
+          tooltip: AppHelper.translate('add_new'),
+          offset: const Offset(0, 45),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          color: Theme.of(context).cardColor,
+          elevation: 4,
+          onSelected: (value) async {
+            dynamic result;
+            if (value == 1) {
+              result = await AppRoutes.pushGlobalScreen(child: const QuestionFormScreen());
+            } else if (value == 2) {
+              result = await AppRoutes.pushGlobalScreen(child: const QuestionImportScreen());
+            } else if (value == 3) {
+              result = await AppRoutes.pushGlobalScreen(child: const AiQuestionCreationScreen());
+            }
             if (result != null) await controller.refreshData();
           },
-          builder: (isHovered) {
-            return Row(
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: 1,
+              child: Row(
+                children: [
+                  Icon(EvaIcons.editOutline, color: primary, size: 20),
+                  const SizedBox(width: 12),
+                  Text(AppHelper.translate('add_new').toTitleCase(), style: body?.copyWith(fontWeight: FontWeight.w500)),
+                ],
+              ),
+            ),
+            PopupMenuItem(
+              value: 2,
+              child: Row(
+                children: [
+                  const Icon(EvaIcons.uploadOutline, color: Colors.teal, size: 20),
+                  const SizedBox(width: 12),
+                  Text(AppHelper.translate('import_excel').toTitleCase(), style: body?.copyWith(fontWeight: FontWeight.w500)),
+                ],
+              ),
+            ),
+            PopupMenuItem(
+              value: 3,
+              child: Row(
+                children: [
+                  const Icon(EvaIcons.bulbOutline, color: Colors.blueAccent, size: 20),
+                  const SizedBox(width: 12),
+                  Text(AppHelper.translate('create_with_ai').toTitleCase(), style: body?.copyWith(fontWeight: FontWeight.w500)),
+                ],
+              ),
+            ),
+          ],
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: primary,
+              borderRadius: BorderRadius.circular(kBorderRadius),
+              boxShadow: [
+                BoxShadow(
+                  color: primary.withOpacity(0.3),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(EvaIcons.plus, color: Colors.white),
+                const Icon(EvaIcons.plus, color: Colors.white, size: 20),
                 if (!isMobile) ...[
-                  SizedBox(width: 4),
-                  Text(AppHelper.translate('add_new').toTitleCase(), style: body?.copyWith(color: Colors.white, fontSize: 13)),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Create',
+                    style: body?.copyWith(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
                 ],
+                const SizedBox(width: 4),
+                const Icon(Icons.keyboard_arrow_down, color: Colors.white, size: 18),
               ],
-            );
-          },
-          backgroundColor: primary,
-          hoverColor: primary.withOpacity(0.8),
-        ),
-        DynamicButton(
-          onTap: () => AppRoutes.pushGlobalScreen(child: const QuestionGroupScreen()),
-          builder: (isHovered) {
-            return Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(EvaIcons.gridOutline, color: Colors.white),
-                if (!isMobile) ...[
-                  SizedBox(width: 4),
-                  Text(AppHelper.translate('manage_groups').toTitleCase(), style: body?.copyWith(color: Colors.white, fontSize: 13)),
-                ],
-              ],
-            );
-          },
-          backgroundColor: Colors.blueAccent,
-          hoverColor: Colors.blueAccent.withOpacity(0.8),
-        ),
-        DynamicButton(
-          onTap: () => AppRoutes.pushGlobalScreen(child: const AiQuestionCreationScreen()),
-          builder: (isHovered) {
-            return Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(EvaIcons.bulbOutline, color: Colors.white),
-                if (!isMobile) ...[
-                  SizedBox(width: 4),
-                  Text(AppHelper.translate('create_with_ai').toTitleCase(), style: body?.copyWith(color: Colors.white, fontSize: 13)),
-                ],
-              ],
-            );
-          },
-          backgroundColor: Colors.blueAccent,
-          hoverColor: Colors.blueAccent.withOpacity(0.8),
+            ),
+          ),
         ),
       ],
     );
@@ -345,7 +386,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Container(
-                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: Theme.of(context).colorScheme.primary,
                           borderRadius: BorderRadius.circular(kBorderRadius),
@@ -448,7 +489,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
           ),
         ),
-      if (ResponsiveBuilder.isMobile(context)) SafeArea(bottom: true, top: false, child: SizedBox.shrink()),
+      if (ResponsiveBuilder.isMobile(context)) const SafeArea(bottom: true, top: false, child: SizedBox.shrink()),
     ],
   );
 }

@@ -1,5 +1,7 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -103,6 +105,8 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = ResponsiveBuilder.isDesktop(context);
+
     return DefaultTabController(
       length: 3,
       child: Scaffold(
@@ -158,18 +162,40 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
               );
             }),
           ],
-          bottom: TabBar(
-            dividerColor: Colors.transparent,
-            indicatorSize: TabBarIndicatorSize.label,
-            indicatorWeight: 3,
-            indicatorColor: Theme.of(context).primaryColor,
-            labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-            unselectedLabelColor: Theme.of(context).disabledColor,
-            tabs: const [
-              Tab(text: "Today"),
-              Tab(text: "Upcoming"),
-              Tab(text: "Completed"),
-            ],
+          // -----------------------------------------------------------------
+          // MINIMALIST TAB BAR
+          // -----------------------------------------------------------------
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(50),
+            child: Align(
+              alignment: Alignment.center,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1200),
+                child: Align(
+                  // Left-align on desktop, fill on mobile
+                  alignment: isDesktop ? Alignment.centerLeft : Alignment.center,
+                  child: TabBar(
+                    isScrollable: isDesktop,
+                    tabAlignment: isDesktop ? TabAlignment.start : TabAlignment.fill,
+                    dividerColor: Colors.transparent, // Hides the default gray line across the whole screen
+                    splashFactory: NoSplash.splashFactory, // Removes the ink ripple for a cleaner feel
+                    overlayColor: WidgetStateProperty.all(Colors.transparent), // Removes hover backgrounds
+                    indicatorSize: TabBarIndicatorSize.label, // Indicator only under the text, not full width
+                    indicatorWeight: 2, // Very thin, elegant line
+                    indicatorColor: Theme.of(context).primaryColor,
+                    labelColor: Theme.of(context).primaryColor,
+                    labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                    unselectedLabelColor: Theme.of(context).disabledColor,
+                    unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+                    tabs: const [
+                      Tab(text: "Today"),
+                      Tab(text: "Upcoming"),
+                      Tab(text: "Completed"),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
         body: Obx(() {
@@ -208,7 +234,7 @@ class _ExamTabContent extends StatefulWidget {
 
 class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliveClientMixin {
   @override
-  bool get wantKeepAlive => true; // Prevents rebuilding lists when swiping tabs
+  bool get wantKeepAlive => true;
 
   @override
   Widget build(BuildContext context) {
@@ -230,45 +256,67 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
             const SizedBox(height: 16),
             Text(widget.emptyMsg, style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 15)),
           ],
-        ),
+        ).animate().fade().scale(curve: Curves.easeOutBack),
       );
     }
 
+    Widget content;
+
     if (ResponsiveBuilder.isMobile(context)) {
-      return ListView.separated(
+      content = ListView.separated(
         padding: const EdgeInsets.all(kSpacing),
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         itemCount: widget.exams.length,
         separatorBuilder: (_, __) => const SizedBox(height: 16),
-        itemBuilder: (context, index) => _buildModernCard(context, widget.exams[index]),
+        itemBuilder: (context, index) => _buildModernCard(context, widget.exams[index], index),
+      );
+    } else {
+      content = MasonryGridView.builder(
+        padding: const EdgeInsets.all(20),
+        gridDelegate: const SliverSimpleGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 400,
+        ),
+        mainAxisSpacing: 16,
+        crossAxisSpacing: 16,
+        itemCount: widget.exams.length,
+        itemBuilder: (context, index) => _buildModernCard(context, widget.exams[index], index),
       );
     }
 
-    return GridView.builder(
-      padding: const EdgeInsets.all(20),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 16,
-        crossAxisSpacing: 16,
-        mainAxisExtent: 220,
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1200),
+        child: content,
       ),
-      itemCount: widget.exams.length,
-      itemBuilder: (context, index) => _buildModernCard(context, widget.exams[index]),
     );
   }
 
-  Widget _buildModernCard(BuildContext context, OnlineExamModel exam) {
+  Widget _buildModernCard(BuildContext context, OnlineExamModel exam, int index) {
     final relevantClassIds = widget.controller.getRelevantClassIds(exam);
     final subjectName = widget.controller.getSubjectName(exam.subjectId);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final List<Color> softAccents = [
+      const Color(0xFF42A5F5), // Soft Blue
+      const Color(0xFFAB47BC), // Soft Purple
+      const Color(0xFF26A69A), // Soft Teal
+      const Color(0xFFFFA726), // Soft Orange
+      const Color(0xFFEC407A), // Soft Pink
+    ];
+
+    final accentColor = softAccents[index % softAccents.length];
+    final softBgColor = accentColor.withOpacity(isDark ? 0.15 : 0.08);
 
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: accentColor.withOpacity(0.15), width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 20,
+            color: accentColor.withOpacity(0.04),
+            blurRadius: 15,
             offset: const Offset(0, 8),
           ),
         ],
@@ -277,17 +325,25 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
         padding: const EdgeInsets.all(20.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  subjectName,
-                  style: TextStyle(
-                    color: Theme.of(context).primaryColor,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                    letterSpacing: 0.5,
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: softBgColor,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    subjectName,
+                    style: TextStyle(
+                      color: accentColor,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ),
                 Row(
@@ -303,13 +359,20 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
               ],
             ),
 
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
 
-            Text(
-              exam.title,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, height: 1.3),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+            Hero(
+              tag: 'exam-title-${exam.id}',
+              flightShuttleBuilder: (flightContext, animation, flightDirection, fromHeroContext, toHeroContext) {
+                return DefaultTextStyle(
+                  style: DefaultTextStyle.of(toHeroContext).style,
+                  child: toHeroContext.widget,
+                );
+              },
+              child: Text(
+                exam.title,
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, height: 1.3),
+              ),
             ),
 
             const SizedBox(height: 12),
@@ -326,14 +389,12 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                   child: Text(
                     widget.controller.getClassNames(relevantClassIds),
                     style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor, height: 1.4),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
             ),
 
-            const SizedBox(height: 20), // Replaced Spacer with fixed space for stability
+            const SizedBox(height: 24),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -354,19 +415,24 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                   ],
                 ),
 
-                // NEW ROUTING: Goes to Details Gateway Screen!
                 FilledButton.icon(
                   onPressed: () {
                     context.push('${AppUrl.onlineExamEvent}/${widget.controller.eventId}/exam-details/${exam.id}');
                   },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
-                    foregroundColor: Theme.of(context).primaryColor,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                    elevation: 0,
-                  ),
-                  icon: const Icon(EvaIcons.fileTextOutline, size: 18),
+                  style:
+                      FilledButton.styleFrom(
+                        backgroundColor: softBgColor,
+                        foregroundColor: accentColor,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        elevation: 0,
+                      ).copyWith(
+                        overlayColor: WidgetStateProperty.resolveWith((states) {
+                          if (states.contains(WidgetState.pressed)) return accentColor.withOpacity(0.2);
+                          return null;
+                        }),
+                      ),
+                  icon: const Icon(EvaIcons.arrowForwardOutline, size: 18),
                   label: const Text(
                     "Details",
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
@@ -377,6 +443,6 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
           ],
         ),
       ),
-    );
+    ).animate().fade(duration: 400.ms, delay: (index * 50).ms).slideY(begin: 0.05, duration: 400.ms, curve: Curves.easeOutQuart);
   }
 }

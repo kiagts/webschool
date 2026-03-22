@@ -3,7 +3,7 @@ description: "A Modern Education Platform SAAS"
 
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 1.0.8+15
+version: 1.0.1+1
 
 environment:
   sdk: ^3.8.1
@@ -125,6 +125,7 @@ dependencies:
   translator: ^1.0.4+1
   in_app_update: ^4.2.5
   mobile_scanner: ^7.2.0
+  flutter_animate: ^4.5.2
   
 dependency_overrides:
   intl: ^0.20.2  # Forces intl to 0.20.2, overriding all other constraints
@@ -145,13 +146,13 @@ dev_dependencies:
   
 flutter_launcher_icons:
   android: "launcher_icon"
-  ios: true
-  image_path: "assets/images/raster/logo.png"
+  ios: false
+  image_path: "assets/images/raster/sekolahub.png"
   min_sdk_android: 21 # android min sdk min:16, default 21
   adaptive_icon_background: "#ffffff"
-  adaptive_icon_foreground: "assets/images/raster/logo.png"
+  adaptive_icon_foreground: "assets/images/raster/sekolahub.png"
   web:
-    generate: true
+    generate: false
     image_path: "assets/images/raster/logo.png"
     background_color: "#ffffff"
     theme_color: "#ffffff"

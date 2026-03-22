@@ -26,10 +26,13 @@ class AiQuestionCreationController extends GetxController {
   final RxMap<String, TextEditingController> markControllers = RxMap<String, TextEditingController>({});
   final RxMap<String, TextEditingController> explanationControllers = RxMap<String, TextEditingController>({});
   final RxMap<String, RxList<String>> mcqBestAnswers = RxMap<String, RxList<String>>({});
+
   final RxBool isGenerating = false.obs;
   final RxBool isSaving = false.obs;
   final RxString errorMessage = ''.obs;
   final RxBool isLoading = false.obs;
+  final RxString generationStatus = ''.obs;
+
   final Rxn<UserModel> selectedTeacher = Rxn<UserModel>();
   final RxString selectedLanguage = 'English'.obs;
   final RxInt progress = 0.obs;
@@ -37,6 +40,9 @@ class AiQuestionCreationController extends GetxController {
   OpenAIClient? openAIClient;
   StreamSubscription? _streamSubscription;
   late MarkdownToDelta _mdToDelta;
+
+  final RxList<UserModel> teachers = RxList<UserModel>([]);
+  final RxList<QuestionGroupModel> questionGroups = RxList<QuestionGroupModel>([]);
 
   @override
   void onInit() {
@@ -90,8 +96,6 @@ class AiQuestionCreationController extends GetxController {
     }
   }
 
-  final RxList<UserModel> teachers = RxList<UserModel>([]);
-
   Future<void> fetchQuestionGroups() async {
     isLoading.value = true;
     try {
@@ -108,8 +112,6 @@ class AiQuestionCreationController extends GetxController {
       isLoading.value = false;
     }
   }
-
-  final RxList<QuestionGroupModel> questionGroups = RxList<QuestionGroupModel>([]);
 
   void toggleQuestionType(QuestionType type) {
     if (type == QuestionType.crossWord) return; // Prevent selecting crossword for bulk creation
@@ -151,39 +153,218 @@ class AiQuestionCreationController extends GetxController {
     return (numQuestions.value, numQuestions.value);
   }
 
+  // --- Phase 1: Outline Generation ---
+  Future<List<String>> _generateQuestionOutlines(String topic, int count, String language) async {
+    final outlinePrompt =
+        '''
+    Generate a professional curriculum outline for $count educational quiz questions in $language about "$topic".
+    Return a JSON object with an array called "outlines" containing $count short, distinct string descriptions of the specific concept or scenario each question should cover.
+    Make sure each outline is unique and covers a different aspect of the main topic.
+    ''';
+
+    final completion = await openAIClient!.createChatCompletion(
+      request: CreateChatCompletionRequest(
+        model: ChatCompletionModel.modelId(gptModel),
+        messages: [
+          ChatCompletionMessage.system(content: 'You are an expert curriculum designer and educator.'),
+          ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(outlinePrompt)),
+        ],
+        responseFormat: ResponseFormat.jsonSchema(
+          jsonSchema: JsonSchemaObject(
+            name: 'OutlineList',
+            description: 'A list of question outlines',
+            strict: true,
+            schema: {
+              'type': 'object',
+              'properties': {
+                'outlines': {
+                  'type': 'array',
+                  'items': {'type': 'string'},
+                },
+              },
+              'required': ['outlines'],
+              'additionalProperties': false,
+            },
+          ),
+        ),
+      ),
+    );
+
+    final response = completion.choices.first.message.content;
+    final decoded = AppHelper.jsonDecodeHelper(response);
+    return List<String>.from(decoded['outlines']);
+  }
+
+  // --- Phase 2: Batch Generation with Real-time Updates ---
+  Future<void> _generateBatch(List<QuestionModel> skeletonBatch, String language, int startIndex) async {
+    final batchCount = skeletonBatch.length;
+    final questionTypesString = selectedQuestionTypes.map((type) => QuestionModel.questionTypeText(type)).join(', ');
+
+    // Use the skeleton prompts (which hold our outlines) to instruct the AI
+    final outlineString = skeletonBatch.asMap().entries.map((e) => '${e.key + 1}. ${e.value.prompt}').join('\n');
+
+    final batchPrompt =
+        '''
+    Generate exactly $batchCount professional educational quiz questions in $language based on these specific outlines:
+    $outlineString
+
+    Main Topic context: "${topicController.text.trim()}".
+    Question types allowed: $questionTypesString.
+
+    Each question must be fully independent, self-contained, and professional. The content field must contain **only** the question text formatted in well-structured Markdown (no headers like ## Question). Do not include options or explanations in the content field.
+    
+    For each question:
+    - For MCQ single answer type, provide between 4 and 6 distinct options as plain text in the options array. Exactly one correct answer marked in the correctAnswer field as a string.
+    - For MCQ multiple answer type, provide between 4 and 6 distinct options as plain text in the options array, with 1-3 correct answers returning their text values in the correctAnswer array.
+    - For subjective type, provide 1-3 possible answers as short tags or keywords in the correctAnswer field.
+    - Include a numerical mark between 1 and 10.
+    - Include a brief, professional explanation of the correct answer as plain text.
+    ''';
+
+    final completion = await openAIClient!.createChatCompletion(
+      request: CreateChatCompletionRequest(
+        model: ChatCompletionModel.modelId(gptModel),
+        messages: [
+          ChatCompletionMessage.system(
+            content: 'You are an AI assistant that generates professional educational quiz questions in a JSON object.',
+          ),
+          ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(batchPrompt)),
+        ],
+        responseFormat: ResponseFormat.jsonSchema(
+          jsonSchema: JsonSchemaObject(
+            name: 'QuestionBatch',
+            description: 'A batch of quiz questions',
+            strict: true,
+            schema: {
+              'type': 'object',
+              'properties': {
+                'count': {'type': 'integer', 'const': batchCount},
+                'questions': {
+                  'type': 'array',
+                  'items': {
+                    'type': 'object',
+                    'properties': {
+                      'type': {'type': 'string', 'enum': selectedQuestionTypes.map((type) => QuestionModel.questionTypeText(type)).toList()},
+                      'content': {'type': 'string'},
+                      'mark': {'type': 'integer', 'minimum': 1, 'maximum': 10},
+                      'options': {
+                        'type': 'array',
+                        'items': {'type': 'string'},
+                      },
+                      'correctAnswer': {
+                        'type': ['string', 'array'],
+                        'items': {'type': 'string'},
+                      },
+                      'explanation': {'type': 'string'},
+                    },
+                    'required': ['type', 'content', 'mark', 'options', 'correctAnswer', 'explanation'],
+                    'additionalProperties': false,
+                  },
+                  'minItems': batchCount,
+                  'maxItems': batchCount,
+                },
+              },
+              'required': ['count', 'questions'],
+              'additionalProperties': false,
+            },
+          ),
+        ),
+      ),
+    );
+
+    final response = completion.choices.first.message.content;
+    final decodedResponse = AppHelper.jsonDecodeHelper(response);
+    final List<dynamic> questionsData = decodedResponse['questions'] as List<dynamic>;
+
+    // Update the skeletons with the real data
+    for (int i = 0; i < questionsData.length; i++) {
+      final questionData = questionsData[i] as Map<String, dynamic>;
+      final skeleton = skeletonBatch[i];
+
+      final String typeText = questionData['type'] as String;
+      final String markdownContent = questionData['content'] ?? '';
+      final int mark = questionData['mark'] ?? 1;
+      final List<dynamic> options = questionData['options'] ?? [];
+      final dynamic correctAnswer = questionData['correctAnswer'];
+      final String explanation = questionData['explanation'] ?? '';
+
+      final QuestionType questionType = selectedQuestionTypes.firstWhere(
+        (type) => QuestionModel.questionTypeText(type) == typeText,
+        orElse: () => selectedQuestionTypes[0],
+      );
+
+      final List<McqOptionModel> mcqOptions = options.isNotEmpty ? options.asMap().entries.map((e) => McqOptionModel(id: AppHelper.generateRandomString(10), text: e.value.toString())).toList() : [];
+
+      List<String> mcqAnswers = [];
+      if ((questionType == QuestionType.mcqSingleAnswer || questionType == QuestionType.mcqMultipleAnswer) && options.isNotEmpty) {
+        if (correctAnswer is List) {
+          mcqAnswers = options.asMap().entries.where((e) => correctAnswer.contains(e.value)).map((e) => mcqOptions[e.key].id!).toList();
+        } else {
+          mcqAnswers = options.asMap().entries.where((e) => e.value == correctAnswer).map((e) => mcqOptions[e.key].id!).toList();
+        }
+      }
+
+      final List<String> subjectiveAnswers = questionType == QuestionType.subjective && correctAnswer != null ? (correctAnswer is List ? correctAnswer.map((e) => e.toString()).toList() : [correctAnswer.toString()]) : [];
+
+      final updatedQuestion = QuestionModel(
+        id: skeleton.id,
+        authorisedUsers: skeleton.authorisedUsers,
+        prompt: skeleton.prompt,
+        questionType: questionType,
+        questionContent: [
+          {'type': 'markdown', 'data': markdownContent},
+        ],
+        mark: mark.toDouble(),
+        timer: defaultQuestionTimer,
+        mcqOptions: mcqOptions,
+        mcqAnswers: mcqAnswers,
+        subjectivePossibleAnswers: subjectiveAnswers,
+        subjectiveAutoValidate: false,
+        explanation: explanation,
+      );
+
+      generatedQuestions[startIndex + i] = updatedQuestion;
+
+      markControllers[skeleton.id!]!.text = mark.toString();
+      explanationControllers[skeleton.id!]!.text = explanation;
+      mcqBestAnswers[skeleton.id!] = RxList<String>(mcqAnswers);
+
+      questionGeneratingStatus[skeleton.id!]!.value = false;
+      progress.value = startIndex + i + 1;
+
+      generatedQuestions.refresh();
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
+  }
+
   Future<bool> generateQuestions(BuildContext context) async {
     if (openAIClient == null) {
       errorMessage.value = AppHelper.translate('openai_api_key_not_configured');
       AppSnackbar.error(context, errorMessage.value);
-      debugPrint('Error: OpenAI client not initialized');
       return false;
     }
 
     if (topicController.text.isEmpty) {
       errorMessage.value = AppHelper.translate('please_enter_prompt');
       AppSnackbar.error(context, errorMessage.value);
-      debugPrint('Error: Prompt is empty');
       return false;
     }
 
     if (selectedQuestionGroup.value == null) {
       errorMessage.value = AppHelper.translate('please_select_group');
       AppSnackbar.error(context, errorMessage.value);
-      debugPrint('Error: No question group selected');
       return false;
     }
 
     if (selectedQuestionTypes.isEmpty) {
       errorMessage.value = AppHelper.translate('please_select_question_type');
       AppSnackbar.error(context, errorMessage.value);
-      debugPrint('Error: No question types selected');
       return false;
     }
 
     if (numQuestions.value < 1 || numQuestions.value > 10) {
       errorMessage.value = AppHelper.translate('invalid_number_questions');
       AppSnackbar.error(context, errorMessage.value);
-      debugPrint('Error: Invalid number of questions (${numQuestions.value})');
       return false;
     }
 
@@ -197,157 +378,52 @@ class AiQuestionCreationController extends GetxController {
     questionGeneratingStatus.clear();
 
     try {
-      // Generate all questions in a single prompt
       final language = selectedLanguage.value == 'Indonesian' ? 'Indonesian' : 'English';
-      final questionTypesString = selectedQuestionTypes.map((type) => QuestionModel.questionTypeText(type)).join(', ');
-      final singlePrompt =
-          '''
-Generate a list of professional educational quiz questions in $language based on the following details.
-Main Prompt: "${topicController.text.trim()}".
-Question types: $questionTypesString.
-Generate exactly ${numQuestions.value} questions, ensuring the count is an integer.
-Each question must be thematically derived from the main prompt's topic or command (e.g., for a main prompt requesting "narrative questions," generate questions with a storytelling flavor, fully contained within the question).
-If the main prompt specifies a particular story (e.g., "Cinderella"), each question must include a complete, detailed version of that story as part of the question's context within the content field, ensuring the story is fully embedded and self-contained without relying on external references. The story should be comprehensive, covering key events and details, and formatted in well-structured Markdown.
-Each question must be fully independent, self-contained, and professional, including all necessary context (e.g., a complete story, scenario, or background) within the question text itself, without relying on any external narrative, specific characters, events, or dialogs unless explicitly included in the question content.
-Each question's text must reflect the complexity and intent of the main prompt. For a detailed or complex main prompt (e.g., requesting a "long and complete story"), generate questions with appropriately detailed and complex text, including multi-paragraph narratives or scenarios as needed. For a simpler main prompt, generate appropriately concise but still professional questions.
-Each question must be crafted to produce a high-quality, professional question suitable for an educational setting, with precise language, clear intent, and appropriate complexity for the question type.
-The content field must contain **only** the question text and, if specified, the complete story, formatted in well-structured Markdown (e.g., use paragraphs for multi-sentence questions or stories, bold or italic text for emphasis if relevant, but do not include headers like ## Question). The content field must **never** include options, correct answers, or explanations, even for MCQ question types. Options must be provided exclusively in the options array for MCQ questions.
-Distribute the question types evenly across the selected types ($questionTypesString), cycling through them if necessary to match the requested number of questions.
-For each question:
-- For MCQ single answer type, provide 4 distinct options as plain text in the options array (do not label as "Option 1", "Option 2", etc., and do not include options in the content field) with exactly one correct answer marked in the correctAnswer field as a string.
-- For MCQ multiple answer type, provide 4 distinct options as plain text in the options array (do not label as "Option 1", "Option 2", etc., and do not include options in the content field) with 1-3 correct answers marked, returning their text values in the correctAnswer array.
-- For subjective type, provide 1-3 possible answers as short tags or keywords (not long sentences) in the correctAnswer field.
-- Include a numerical mark between 1 and 10.
-- Include a brief, professional explanation of the correct answer as plain text (not Markdown) in the explanation field, ensuring clarity and educational value.
-Return a JSON object with a "count" field (an integer equal to ${numQuestions.value}) and a "questions" field containing an array of objects, each with:
-- "type" (string, one of $questionTypesString),
-- "content" (well-formatted Markdown string containing only the question text and, if specified, the complete story),
-- "mark" (integer, between 1 and 10),
-- "options" (array of strings for MCQ, empty for subjective),
-- "correctAnswer" (array of strings for MCQ multiple answer or subjective, string for MCQ single answer),
-- "explanation" (plain text string).
-''';
 
-      final completion = await openAIClient!.createChatCompletion(
-        request: CreateChatCompletionRequest(
-          model: ChatCompletionModel.modelId(gptModel),
-          messages: [
-            ChatCompletionMessage.system(
-              content:
-                  'You are an AI assistant that generates professional educational quiz questions in a JSON object in $language, with question text in well-formatted Markdown and explanations in plain text. Strictly follow the provided instructions to ensure the content field contains only the question text and any specified story, with no options, correct answers, or explanations included.',
-            ),
-            ChatCompletionMessage.user(content: ChatCompletionUserMessageContent.string(singlePrompt)),
+      // Phase 1: Draft the Outline
+      generationStatus.value = 'Drafting curriculum outline...';
+      final outlines = await _generateQuestionOutlines(topicController.text.trim(), numQuestions.value, language);
+
+      // Immediately populate the UI with Skeletons
+      for (int i = 0; i < outlines.length; i++) {
+        final tempId = AppHelper.generateRandomString(10);
+
+        final skeleton = QuestionModel(
+          id: tempId,
+          authorisedUsers: [selectedTeacher.value?.id ?? userController.userData.value?.id ?? ''],
+          prompt: outlines[i],
+          questionType: selectedQuestionTypes[i % selectedQuestionTypes.length],
+          questionContent: [
+            {'type': 'markdown', 'data': '_Drafting question regarding:_\n\n**${outlines[i]}**'},
           ],
-          responseFormat: ResponseFormat.jsonSchema(
-            jsonSchema: JsonSchemaObject(
-              name: 'QuestionList',
-              description: 'A list of quiz questions with details',
-              strict: true,
-              schema: {
-                'type': 'object',
-                'properties': {
-                  'count': {'type': 'integer', 'const': numQuestions.value},
-                  'questions': {
-                    'type': 'array',
-                    'items': {
-                      'type': 'object',
-                      'properties': {
-                        'type': {'type': 'string', 'enum': selectedQuestionTypes.map((type) => QuestionModel.questionTypeText(type)).toList()},
-                        'content': {'type': 'string'},
-                        'mark': {'type': 'integer', 'minimum': 1, 'maximum': 10},
-                        'options': {
-                          'type': 'array',
-                          'items': {'type': 'string'},
-                        },
-                        'correctAnswer': {
-                          'type': ['string', 'array'],
-                          'items': {'type': 'string'},
-                        },
-                        'explanation': {'type': 'string'},
-                      },
-                      'required': ['type', 'content', 'mark', 'options', 'correctAnswer', 'explanation'],
-                      'additionalProperties': false,
-                    },
-                    'minItems': numQuestions.value,
-                    'maxItems': numQuestions.value,
-                  },
-                },
-                'required': ['count', 'questions'],
-                'additionalProperties': false,
-              },
-            ),
-          ),
-        ),
-      );
-
-      final response = completion.choices.first.message.content;
-      final decodedResponse = AppHelper.jsonDecodeHelper(response);
-      final int questionCount = decodedResponse['count'] as int;
-      final List<dynamic> questionsData = decodedResponse['questions'] as List<dynamic>;
-
-      if (questionCount != numQuestions.value || questionsData.length != questionCount) {
-        throw Exception('Invalid question count ($questionCount) or questions list length (${questionsData.length})');
-      }
-
-      // Process all questions
-      for (int i = 0; i < questionCount; i++) {
-        final questionData = questionsData[i] as Map<String, dynamic>;
-        final String typeText = questionData['type'] as String;
-        final String markdownContent = questionData['content'] ?? '';
-        final int mark = questionData['mark'] ?? 1;
-        final List<dynamic> options = questionData['options'] ?? [];
-        final dynamic correctAnswer = questionData['correctAnswer'];
-        final String explanation = questionData['explanation'] ?? '';
-
-        final QuestionType questionType = selectedQuestionTypes.firstWhere(
-          (type) => QuestionModel.questionTypeText(type) == typeText,
-          orElse: () => selectedQuestionTypes[i % selectedQuestionTypes.length],
-        );
-        final questionId = AppHelper.generateRandomString(10);
-
-        // Validate Markdown formatting for content (no headers)
-        if (markdownContent.contains('##') || markdownContent.trim().isEmpty) {
-          debugPrint('Warning: Question content may contain headers or be empty for ID=$questionId: $markdownContent');
-        }
-
-        final List<McqOptionModel> mcqOptions = options.isNotEmpty ? options.asMap().entries.map((e) => McqOptionModel(id: AppHelper.generateRandomString(10), text: e.value.toString())).toList() : [];
-        final List<String> mcqAnswers = (questionType == QuestionType.mcqSingleAnswer || questionType == QuestionType.mcqMultipleAnswer) && options.isNotEmpty
-            ? (correctAnswer is List ? options.asMap().entries.where((e) => correctAnswer.contains(e.value)).map((e) => mcqOptions[e.key].id!).toList() : options.asMap().entries.where((e) => e.value == correctAnswer).map((e) => mcqOptions[e.key].id!).toList())
-            : [];
-        final List<String> subjectiveAnswers = questionType == QuestionType.subjective && correctAnswer != null ? (correctAnswer is List ? correctAnswer.map((e) => e.toString()).toList() : [correctAnswer.toString()]) : [];
-
-        generatedQuestions.add(
-          QuestionModel(
-            id: questionId,
-            authorisedUsers: [selectedTeacher.value?.id ?? userController.userData.value?.id ?? ''],
-            prompt: topicController.text.trim(), // Store main prompt as the question's prompt
-            questionType: questionType,
-            questionContent: [
-              {'type': 'markdown', 'data': markdownContent}, // Store question text as Markdown
-            ],
-            mark: mark.toDouble(),
-            timer: defaultQuestionTimer,
-            mcqOptions: mcqOptions,
-            mcqAnswers: mcqAnswers,
-            subjectivePossibleAnswers: subjectiveAnswers,
-            subjectiveAutoValidate: false,
-            explanation: explanation,
-          ),
+          mark: 1,
+          mcqOptions: [],
+          mcqAnswers: [],
+          subjectivePossibleAnswers: [],
+          explanation: '',
         );
 
-        markControllers[questionId] = TextEditingController(text: mark.toString());
-        explanationControllers[questionId] = TextEditingController(text: explanation);
-        mcqBestAnswers[questionId] = RxList<String>(mcqAnswers);
-        questionGeneratingStatus[questionId] = false.obs;
-        progress.value = i + 1;
-
-        debugPrint('Generated question $i: ID=$questionId, Main Prompt=${topicController.text.trim()}, Type=$typeText, Content=$markdownContent, Options=$options, CorrectAnswer=$correctAnswer, Explanation=$explanation');
-
-        generatedQuestions.refresh();
-        await Future.delayed(const Duration(milliseconds: 100));
+        generatedQuestions.add(skeleton);
+        questionGeneratingStatus[tempId] = true.obs;
+        markControllers[tempId] = TextEditingController(text: '1');
+        explanationControllers[tempId] = TextEditingController(text: '');
+        mcqBestAnswers[tempId] = RxList<String>([]);
       }
 
-      debugPrint('All questions generated: ${generatedQuestions.length} questions');
+      // Phase 2: Process the Skeletons in batches
+      const int batchSize = 5;
+      for (int i = 0; i < generatedQuestions.length; i += batchSize) {
+        final end = (i + batchSize < generatedQuestions.length) ? i + batchSize : generatedQuestions.length;
+        final skeletonBatch = generatedQuestions.sublist(i, end);
+
+        final batchNumber = (i ~/ batchSize) + 1;
+        final totalBatches = (generatedQuestions.length / batchSize).ceil();
+        generationStatus.value = 'Expanding questions (Batch $batchNumber of $totalBatches)...';
+
+        await _generateBatch(skeletonBatch, language, i);
+      }
+
+      generationStatus.value = 'Complete!';
       return true;
     } catch (e) {
       errorMessage.value = '${AppHelper.translate('error_generating_questions')}: $e';
@@ -365,7 +441,6 @@ Return a JSON object with a "count" field (an integer equal to ${numQuestions.va
     if (generatedQuestions.isEmpty) {
       errorMessage.value = AppHelper.translate('no_questions_to_save');
       AppSnackbar.error(context, errorMessage.value);
-      debugPrint('Error: No questions to save');
       return;
     }
 
@@ -381,12 +456,10 @@ Return a JSON object with a "count" field (an integer equal to ${numQuestions.va
         if (mcqAnswersValue.isEmpty && (question.questionType == QuestionType.mcqSingleAnswer || question.questionType == QuestionType.mcqMultipleAnswer)) {
           errorMessage.value = '${AppHelper.translate('please_select_correct_answer')} ${question.questionContent!.first['data']}';
           AppSnackbar.error(context, errorMessage.value);
-          debugPrint('Error: No correct answers selected for MCQ question ${question.id}');
           isSaving.value = false;
           return;
         }
 
-        // Convert Markdown to Quill Delta JSON for storage
         List questionContent = question.questionContent!;
         if (questionContent.first['type'] == 'markdown') {
           final markdownContent = questionContent.first['data'] as String;
@@ -421,12 +494,10 @@ Return a JSON object with a "count" field (an integer equal to ${numQuestions.va
 
       await batch.commit();
       AppSnackbar.success(context, AppHelper.translate('questions_saved_successfully'));
-      debugPrint('Questions saved successfully: ${generatedQuestions.length} questions');
       Navigator.pop(context, true);
     } catch (e) {
       errorMessage.value = '${AppHelper.translate('error_saving_questions')}: $e';
       AppSnackbar.error(context, errorMessage.value);
-      debugPrint('Error saving questions: $e');
     } finally {
       isSaving.value = false;
     }

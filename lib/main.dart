@@ -30,7 +30,7 @@ void main() async {
   await EasyLocalization.ensureInitialized();
   await FullScreen.ensureInitialized();
 
-  // SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  //SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   // Initialize Firebase with retry logic
   await initializeFirebaseWithRetry();

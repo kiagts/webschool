@@ -1,22 +1,22 @@
 {
   "project_info": {
-    "project_number": "1033349595483",
-    "firebase_url": "https://sekolahub-c2999-default-rtdb.asia-southeast1.firebasedatabase.app",
-    "project_id": "sekolahub-c2999",
-    "storage_bucket": "sekolahub-c2999.firebasestorage.app"
+    "project_number": "912384941457",
+    "firebase_url": "https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "mediasekolah-1dfe4",
+    "storage_bucket": "mediasekolah-1dfe4.appspot.com"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1033349595483:android:28ba961dc66c164c7c5a7e",
+        "mobilesdk_app_id": "1:912384941457:android:de419371961f152e0dce30",
         "android_client_info": {
-          "package_name": "com.teranos.sekolahub"
+          "package_name": "com.edukaryanusaprima.mediasekolah"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCphoHeWw4jv9y9JXP0-PxCXXeZV8zH7yw"
+          "current_key": "AIzaSyBMAPz7cvoZAVSKS_AOGNw_4LEVTgkeN5w"
         }
       ],
       "services": {

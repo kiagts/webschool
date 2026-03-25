@@ -4,6 +4,8 @@ class InstitutionSettingModel {
   final String? id;
   final String? name;
   final String? logo;
+  final String? logo192; // [ADDED]
+  final String? logo512; // [ADDED]
   final String? textLogo;
   final String? backgroundImage;
   final String? email;
@@ -29,6 +31,8 @@ class InstitutionSettingModel {
     this.id,
     this.name,
     this.logo,
+    this.logo192, // [ADDED]
+    this.logo512, // [ADDED]
     this.textLogo,
     this.backgroundImage,
     this.email,
@@ -63,6 +67,8 @@ class InstitutionSettingModel {
       id: data['id'] as String? ?? '',
       name: data['name'] as String? ?? '',
       logo: data['logo'] as String? ?? '',
+      logo192: data['logo_192'] as String?, // [ADDED]
+      logo512: data['logo_512'] as String?, // [ADDED]
       textLogo: data['text_logo'] as String? ?? '',
       backgroundImage: data['background_image'] as String?,
       email: data['email'] as String?,
@@ -91,6 +97,8 @@ class InstitutionSettingModel {
       'id': id,
       'name': name,
       'logo': logo,
+      'logo_192': logo192, // [ADDED]
+      'logo_512': logo512, // [ADDED]
       'text_logo': textLogo,
       'background_image': backgroundImage,
       'email': email,
@@ -122,6 +130,8 @@ class InstitutionSettingModel {
     String? id,
     String? name,
     String? logo,
+    String? logo192, // [ADDED]
+    String? logo512, // [ADDED]
     String? textLogo,
     String? backgroundImage,
     String? email,
@@ -147,6 +157,8 @@ class InstitutionSettingModel {
       id: id ?? this.id,
       name: name ?? this.name,
       logo: logo ?? this.logo,
+      logo192: logo192 ?? this.logo192, // [ADDED]
+      logo512: logo512 ?? this.logo512, // [ADDED]
       textLogo: textLogo ?? this.textLogo,
       backgroundImage: backgroundImage ?? this.backgroundImage,
       email: email ?? this.email,

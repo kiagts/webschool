@@ -299,11 +299,11 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         final updated = ExamResultModel.fromFirestore(snapshot);
         final currentStatus = activeExamResult.value?.status;
 
-        // Cek Jika Ujian Ditutup Paksa (Mencegah siswa lanjut saat proktor klik Suspend/Mark as Done)
+        // Cek Jika Ujian Ditutup Paksa
         if ((updated.status == ExamResultStatus.submitted || updated.status == ExamResultStatus.auto_submitted) && currentStatus != updated.status) {
           activeExamResult.value = updated;
           timer?.cancel();
-          loading.value = true; // Block screen agar siswa tidak bisa klik apapun
+          loading.value = true;
           AppSnackbar.error(context, updated.proctorMessage.isNotEmpty ? updated.proctorMessage : 'Ujian diselesaikan oleh pengawas.');
           if (onExamSubmitted != null) onExamSubmitted!(updated);
 
@@ -316,7 +316,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         // Cek Jika Direset di tengah pengerjaan
         if (updated.status == ExamResultStatus.pending && currentStatus != updated.status) {
           timer?.cancel();
-          loading.value = true; // Block submission
+          loading.value = true;
           AppSnackbar.error(context, updated.proctorMessage.isNotEmpty ? updated.proctorMessage : 'Ujian Anda telah di-reset oleh pengawas. Silakan masuk kembali.');
 
           Future.delayed(const Duration(seconds: 1), () {
@@ -326,15 +326,33 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         }
 
         bool wasPaused = activeExamResult.value?.isPaused ?? false;
-        activeExamResult.value = updated;
 
-        if (wasPaused && !updated.isPaused && updated.endAt != null) {
-          final diff = updated.endAt!.toDate().difference(DateTime.now()).inSeconds;
-          duration.value = diff > 0 ? diff : 0;
+        // FIX: Only trigger UI rebuild if external/admin states changed.
+        // This prevents PageView animations from being interrupted by saveAnswer() stream updates.
+        bool needsUpdate = false;
+        if (currentStatus != updated.status) needsUpdate = true;
+        if (wasPaused != updated.isPaused) needsUpdate = true;
+        if (activeExamResult.value?.proctorMessage != updated.proctorMessage) needsUpdate = true;
+        if (activeExamResult.value?.endAt != updated.endAt) needsUpdate = true;
+
+        if (needsUpdate) {
+          activeExamResult.value = updated;
+
+          if (wasPaused && !updated.isPaused && updated.endAt != null) {
+            final diff = updated.endAt!.toDate().difference(DateTime.now()).inSeconds;
+            duration.value = diff > 0 ? diff : 0;
+
+            // FIX: Force PageView to strictly sync to the active page upon resuming
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (pageController.hasClients) {
+                pageController.jumpToPage(activePage.value);
+              }
+            });
+          }
         }
       } else {
         timer?.cancel();
-        loading.value = true; // Block submission
+        loading.value = true;
         AppSnackbar.error(context, 'Data ujian Anda dihapus oleh pengawas.');
         Future.delayed(const Duration(seconds: 1), () {
           if (context.mounted) context.pop();

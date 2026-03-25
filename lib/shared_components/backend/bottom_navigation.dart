@@ -45,15 +45,15 @@ class BottomNavigation extends StatelessWidget {
       {
         'label': 'classroom',
         'route': AppUrl.classroom,
-        'activeIcon': EvaIcons.bookOpen,
-        'icon': EvaIcons.bookOpenOutline,
+        'activeIcon': EvaIcons.inbox,
+        'icon': EvaIcons.inboxOutline,
         'color': const Color(0xFF00B4DB), // Cyan
       },
       {
         'label': 'community',
         'route': AppUrl.community,
-        'activeIcon': EvaIcons.people,
-        'icon': EvaIcons.peopleOutline,
+        'activeIcon': EvaIcons.bookOpen,
+        'icon': EvaIcons.bookOpenOutline,
         'color': const Color(0xFF11998e), // Teal
       },
       {

@@ -67,7 +67,7 @@ class OnlineExamListController extends GetxController {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Exam'),
-        content: const Text('Are you sure you want to delete this exam? This action cannot be undone.'),
+        content: const Text('Are you sure you want to delete this exam? All related student exam results will also be permanently deleted. This action cannot be undone.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
           TextButton(
@@ -80,13 +80,46 @@ class OnlineExamListController extends GetxController {
     );
 
     if (confirm == true) {
+      isLoading.value = true; // Start loading to block UI during large deletions
       try {
+        final firestore = FirebaseFirestore.instance;
+
+        // 1. Fetch all related exam results
+        // Note: Replace `examResultRef` with your actual reference name in dbRefs if it differs
+        final resultsSnapshot = await dbRefs.examResultsRef.where('examId', isEqualTo: examId).get();
+
+        final resultDocs = resultsSnapshot.docs;
+
+        // 2. Chunk and batch delete the exam results
+        // We use 490 to stay safely under the 500 Firestore batch limit
+        const int chunkSize = 490;
+
+        for (int i = 0; i < resultDocs.length; i += chunkSize) {
+          final batch = firestore.batch();
+
+          int end = (i + chunkSize < resultDocs.length) ? i + chunkSize : resultDocs.length;
+          List<DocumentSnapshot> chunk = resultDocs.sublist(i, end);
+
+          for (var doc in chunk) {
+            batch.delete(doc.reference);
+          }
+
+          await batch.commit();
+        }
+
+        // 3. Delete the main exam document
         await dbRefs.onlineExamRef.doc(examId).delete();
+
+        // 4. Update UI State
         allExams.removeWhere((e) => e.id == examId);
         updateDisplayItems();
-        AppSnackbar.success(context, 'Exam deleted successfully');
+
+        AppSnackbar.success(context, 'Exam and ${resultDocs.length} results deleted successfully');
       } catch (e) {
-        AppSnackbar.error(context, 'Failed to delete exam');
+        debugPrint('Error deleting exam and results: $e');
+        AppSnackbar.error(context, 'Failed to delete exam and results');
+      } finally {
+        isLoading.value = false; // Stop loading
       }
     }
   }

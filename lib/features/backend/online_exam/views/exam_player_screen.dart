@@ -593,6 +593,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: PageView(
+          key: const PageStorageKey('exam_page_view'), // <-- ADD THIS LINE
           controller: controller.pageController,
           physics: const NeverScrollableScrollPhysics(),
           children: (controller.activeExamResult.value?.questions ?? []).map((questionId) {

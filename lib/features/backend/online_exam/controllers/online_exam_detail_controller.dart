@@ -167,17 +167,17 @@ class OnlineExamDetailController extends GetxController {
   }
 
   // ==========================================
-  // START & CONTINUE EXAM
+  // START & CONTINUE EXAM LOGIC
   // ==========================================
-  void verifyBarcodeAndStartExam(BuildContext context, String scannedCode, String classroomId) {
+  void verifyBarcodeAndStartExam(BuildContext context, String scannedCode, String classroomId, {String? examResultId}) {
     final validToken = exam.value?.startToken;
 
     if (validToken != null && validToken.isNotEmpty && scannedCode == validToken) {
-      AppSnackbar.success(context, 'Token Valid! Starting exam...');
+      AppSnackbar.success(context, 'Token Valid! ${examResultId != null ? "Continuing" : "Starting"} exam...');
       AppRoutes.pushGlobalScreen(
         child: ExamPlayerScreen(
           examId: examId,
-          examResultId: null,
+          examResultId: examResultId,
           classroomId: classroomId,
           examEventId: exam.value?.examEventId ?? '',
           // Add the callback here
@@ -189,24 +189,5 @@ class OnlineExamDetailController extends GetxController {
     } else {
       AppSnackbar.error(context, 'Invalid Token or QR Code.');
     }
-  }
-
-  Future<void> continueExam(BuildContext context, String examResultId, String classroomId) async {
-    // Memastikan kelas masih dalam rentang jadwal sebelum dapat melanjutkan ujian
-    final isValid = await validateExamAvailability(context, classroomId);
-    if (!isValid) return;
-
-    AppRoutes.pushGlobalScreen(
-      child: ExamPlayerScreen(
-        examId: examId,
-        examResultId: examResultId,
-        classroomId: classroomId,
-        examEventId: exam.value?.examEventId ?? '',
-        // Add the callback here
-        onExamSubmitted: (result) {
-          _loadExamDetails(); // Refresh the detail screen data
-        },
-      ),
-    );
   }
 }

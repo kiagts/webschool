@@ -64,7 +64,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
   // ==========================================
   // SCANNER & MANUAL ENTRY LOGIC
   // ==========================================
-  void _openBarcodeScanner(BuildContext context, String classroomId) async {
+  void _openBarcodeScanner(BuildContext context, String classroomId, {String? examResultId}) async {
     final MobileScannerController scannerController = MobileScannerController(
       detectionSpeed: DetectionSpeed.noDuplicates,
       facing: CameraFacing.back,
@@ -139,11 +139,12 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
 
     scannerController.dispose();
     if (result != null && result.isNotEmpty) {
-      controller.verifyBarcodeAndStartExam(context, result, classroomId);
+      if (!context.mounted) return;
+      controller.verifyBarcodeAndStartExam(context, result, classroomId, examResultId: examResultId);
     }
   }
 
-  void _openManualEntry(BuildContext context, String classroomId) {
+  void _openManualEntry(BuildContext context, String classroomId, {String? examResultId}) {
     final TextEditingController tokenController = TextEditingController();
     showDialog(
       context: context,
@@ -177,7 +178,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                 final code = tokenController.text.trim();
                 if (code.isNotEmpty) {
                   Navigator.pop(dialogContext);
-                  controller.verifyBarcodeAndStartExam(context, code, classroomId);
+                  controller.verifyBarcodeAndStartExam(context, code, classroomId, examResultId: examResultId);
                 }
               },
               child: const Text('Submit', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -208,7 +209,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Container(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -226,7 +227,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                   onTap: () async {
                     Navigator.pop(ctx);
                     final isValid = await controller.validateExamAvailability(context, classId);
-                    if (isValid) onSelected(classId);
+                    if (isValid && context.mounted) onSelected(classId);
                   },
                 ),
               ),
@@ -282,7 +283,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 900),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(15),
               physics: const BouncingScrollPhysics(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -290,7 +291,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                   // --- 1. KARTU INFO UTAMA & ACTION AREA ---
                   Container(
                     decoration: _softCardDecoration(context),
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -347,7 +348,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
 
                   Container(
                     decoration: _softCardDecoration(context),
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -387,7 +388,14 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
 
                     if (controller.isFetchingResults.value)
                       const Center(
-                        child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()),
+                        child: Padding(
+                          padding: EdgeInsets.all(16),
+                          child: SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(),
+                          ),
+                        ),
                       )
                     else if (controller.examResults.isEmpty)
                       Container(
@@ -666,19 +674,47 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
     }
 
     if (activeResult != null) {
-      return FilledButton.icon(
-        style: FilledButton.styleFrom(
-          backgroundColor: Colors.orange.shade600,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          elevation: 0,
-        ),
-        onPressed: () => controller.continueExam(context, activeResult.id, activeResult.classroomId),
-        icon: const Icon(EvaIcons.playCircleOutline, color: Colors.white),
-        label: const Text(
-          'Continue Exam',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
-        ),
+      return Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+              foregroundColor: Theme.of(context).primaryColor,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              elevation: 0,
+            ),
+            icon: const Icon(EvaIcons.keypadOutline, size: 20),
+            label: const Text('Token (Continue)', style: TextStyle(fontWeight: FontWeight.bold)),
+            onPressed: () async {
+              // Validates time limits first, then opens token dialog
+              final isValid = await controller.validateExamAvailability(context, activeResult.classroomId);
+              if (isValid && context.mounted) {
+                _openManualEntry(context, activeResult.classroomId, examResultId: activeResult.id);
+              }
+            },
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.orange.shade600, // Keeps the visual hint that it's an in-progress exam
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              elevation: 0,
+            ),
+            icon: const Icon(Icons.qr_code_scanner, size: 20),
+            label: const Text('Scan QR (Continue)', style: TextStyle(fontWeight: FontWeight.bold)),
+            onPressed: () async {
+              // Validates time limits first, then opens QR scanner
+              final isValid = await controller.validateExamAvailability(context, activeResult.classroomId);
+              if (isValid && context.mounted) {
+                _openBarcodeScanner(context, activeResult.classroomId, examResultId: activeResult.id);
+              }
+            },
+          ),
+        ],
       );
     }
 
@@ -691,7 +727,11 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
         future: _timeFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const CircularProgressIndicator();
+            return SizedBox(
+              height: 20,
+              width: 20,
+              child: const CircularProgressIndicator(),
+            );
           }
 
           final now = snapshot.data ?? DateTime.now();
@@ -729,24 +769,24 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                 style: FilledButton.styleFrom(
                   backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
                   foregroundColor: Theme.of(context).primaryColor,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   elevation: 0,
                 ),
                 icon: const Icon(EvaIcons.keypadOutline, size: 20),
-                label: const Text('Manual Token', style: TextStyle(fontWeight: FontWeight.bold)),
+                label: const Text('Manual Token', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                 onPressed: () => _handleStudentAction(context, (cId) => _openManualEntry(context, cId)),
               ),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: Theme.of(context).primaryColor,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   elevation: 0,
                 ),
                 icon: const Icon(Icons.qr_code_scanner, size: 20),
-                label: const Text('Scan QR', style: TextStyle(fontWeight: FontWeight.bold)),
+                label: const Text('Scan QR', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                 onPressed: () => _handleStudentAction(context, (cId) => _openBarcodeScanner(context, cId)),
               ),
             ],

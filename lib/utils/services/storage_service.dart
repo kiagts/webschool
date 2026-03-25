@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math';
+import 'package:image/image.dart' as img;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -156,6 +157,57 @@ class StorageService {
       return ref.putFile(file);
     } on FirebaseException catch (_) {
       return null;
+    }
+  }
+
+  // --- NEW: Generate perfectly square PWA icons with transparent padding ---
+  static Future<Uint8List?> generateSquareIcon(XFile file, int size) async {
+    try {
+      final bytes = await file.readAsBytes();
+      final originalImage = img.decodeImage(bytes);
+      if (originalImage == null) return null;
+
+      // Create a blank square canvas with a transparent background
+      final squareCanvas = img.Image(width: size, height: size, numChannels: 4);
+
+      // Resize original image to fit inside the square while maintaining aspect ratio
+      final fittedImage = img.copyResize(
+        originalImage,
+        width: originalImage.width >= originalImage.height ? size : 0,
+        height: originalImage.height > originalImage.width ? size : 0,
+      );
+
+      // Paste the resized image directly into the center of the square canvas
+      int dstX = (size - fittedImage.width) ~/ 2;
+      int dstY = (size - fittedImage.height) ~/ 2;
+      img.compositeImage(squareCanvas, fittedImage, dstX: dstX, dstY: dstY);
+
+      // Return as PNG to preserve transparency
+      return img.encodePng(squareCanvas);
+    } catch (e) {
+      debugPrint("Error generating square icon: $e");
+      return null;
+    }
+  }
+
+  // --- NEW: Upload raw bytes to Firebase Storage ---
+  static Future<TaskSnapshot?> uploadBytes({required String path, required Uint8List bytes, String contentType = 'image/png'}) async {
+    try {
+      final ref = FirebaseStorage.instance.ref(path);
+      return ref.putData(bytes, SettableMetadata(contentType: contentType));
+    } on FirebaseException catch (_) {
+      return null;
+    }
+  }
+
+  // --- NEW: Delete file by its download URL ---
+  static Future<void> deleteFileByUrl(String? url) async {
+    if (url == null || url.isEmpty || !url.startsWith('http')) return;
+    try {
+      await FirebaseStorage.instance.refFromURL(url).delete();
+      debugPrint('Successfully deleted old file from storage.');
+    } catch (e) {
+      debugPrint('Skipped deleting old file (it might not exist): $e');
     }
   }
 }

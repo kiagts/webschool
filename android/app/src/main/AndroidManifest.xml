@@ -65,9 +65,11 @@
     <!-- ================== APPLICATION ================== -->
 
     <application
-        android:label="Sekolahub Edu"
+        android:label="Media Sekolah"
         android:name="${applicationName}"
-        android:icon="@mipmap/launcher_icon">
+        android:icon="@mipmap/launcher_icon"
+        android:resizeableActivity="true"
+        >
 
         <!-- ================== MAIN ACTIVITY ================== -->
         <activity
@@ -107,7 +109,6 @@
         <!-- UCrop -->
         <activity
             android:name="com.yalantis.ucrop.UCropActivity"
-            android:screenOrientation="portrait"
             android:theme="@style/Ucrop.CropTheme" />
 
         <!-- Flutter embedding -->

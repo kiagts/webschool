@@ -48,31 +48,9 @@ class DefaultFirebaseOptions {
     databaseURL: 'https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'mediasekolah-1dfe4.appspot.com',
     measurementId: 'G-D3HJYEFX03',
-    // apiKey: "AIzaSyBXscNjHkqsRQ5eJZdW9Zomz0mwFW-VcUc",
-    // authDomain: "teraschool-id.firebaseapp.com",
-    // databaseURL: "https://teraschool-id-default-rtdb.asia-southeast1.firebasedatabase.app",
-    // projectId: "teraschool-id",
-    // storageBucket: "teraschool-id.appspot.com",
-    // messagingSenderId: "310149667262",
-    // appId: "1:310149667262:web:960c399d7ec4174f33c1ef",
-    // apiKey: "AIzaSyARTnyu9MiqyyODNZXynSpbEWJbUXZnNb8",
-    // authDomain: "sekolahub-c2999.firebaseapp.com",
-    // databaseURL: "https://sekolahub-c2999-default-rtdb.asia-southeast1.firebasedatabase.app",
-    // projectId: "sekolahub-c2999",
-    // storageBucket: "sekolahub-c2999.firebasestorage.app",
-    // messagingSenderId: "1033349595483",
-    // appId: "1:1033349595483:web:ce94a36287294c127c5a7e",
-    // measurementId: "G-8XHKTTF9H3",
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    // apiKey: "AIzaSyDlv55BbSQ2ll1LZ8Jp-Em2fMLvDBb7Kqg",
-    // authDomain: "teraschool-id.firebaseapp.com",
-    // databaseURL: "https://teraschool-id-default-rtdb.asia-southeast1.firebasedatabase.app",
-    // projectId: "teraschool-id",
-    // storageBucket: "teraschool-id.appspot.com",
-    // messagingSenderId: "310149667262",
-    // appId: "1:310149667262:android:3f47ac2712f3d99d33c1ef",
     apiKey: 'AIzaSyBMAPz7cvoZAVSKS_AOGNw_4LEVTgkeN5w',
     appId: '1:912384941457:android:de419371961f152e0dce30',
     messagingSenderId: '912384941457',
@@ -81,22 +59,6 @@ class DefaultFirebaseOptions {
     databaseURL: 'https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'mediasekolah-1dfe4.appspot.com',
     measurementId: 'G-D3HJYEFX03',
-    // apiKey: "AIzaSyBRGYM5I2tUN0o7mBXPLRghrRRnRpbWBzM",
-    // authDomain: "school-f7011.firebaseapp.com",
-    // databaseURL: "https://school-f7011-default-rtdb.firebaseio.com",
-    // projectId: "school-f7011",
-    // storageBucket: "school-f7011.firebasestorage.app",
-    // messagingSenderId: "888027317000",
-    // appId: "1:888027317000:android:d9fe8d31ad8d4e906a62bd",
-    // measurementId: "G-F2HV09H2RX",
-    // apiKey: "AIzaSyCphoHeWw4jv9y9JXP0-PxCXXeZV8zH7yw",
-    // authDomain: "sekolahub-c2999.firebaseapp.com",
-    // databaseURL: "https://sekolahub-c2999-default-rtdb.asia-southeast1.firebasedatabase.app",
-    // projectId: "sekolahub-c2999",
-    // storageBucket: "sekolahub-c2999.firebasestorage.app",
-    // messagingSenderId: "1033349595483",
-    // appId: "1:1033349595483:android:28ba961dc66c164c7c5a7e",
-    // measurementId: "G-8XHKTTF9H3",
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
@@ -106,7 +68,7 @@ class DefaultFirebaseOptions {
     projectId: 'mediasekolah-1dfe4',
     databaseURL: 'https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'mediasekolah-1dfe4.appspot.com',
-    iosBundleId: 'com.edukaryanusaprima.mediasekolah',
+    iosBundleId: 'id.mediasekolah.app',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(

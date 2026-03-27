@@ -5,6 +5,7 @@ import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:get/get.dart';
 import 'package:markdown_quill/markdown_quill.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -31,17 +32,32 @@ class QuestionImportController extends GetxController {
   final RxList<QuestionModel> importedQuestions = RxList<QuestionModel>([]);
   final Rxn<PlatformFile> selectedFile = Rxn<PlatformFile>();
 
+  // Controller for the CSV/Array copy-paste area
+  final TextEditingController csvTextController = TextEditingController();
+
   late MarkdownToDelta _mdToDelta;
+  late DeltaToMarkdown _deltaToMd;
+
+  // Inline Editing State
+  final RxnInt editingIndex = RxnInt(null);
+  quill.QuillController? activeQuillController;
 
   @override
   void onInit() {
     super.onInit();
-    // Initialize the Markdown to Quill Delta converter
     final mdDocument = md.Document(
       encodeHtml: false,
       extensionSet: md.ExtensionSet.gitHubFlavored,
     );
     _mdToDelta = MarkdownToDelta(markdownDocument: mdDocument);
+    _deltaToMd = DeltaToMarkdown();
+  }
+
+  @override
+  void onClose() {
+    csvTextController.dispose();
+    activeQuillController?.dispose();
+    super.onClose();
   }
 
   Future<void> downloadTemplate(BuildContext context) async {
@@ -55,7 +71,6 @@ class QuestionImportController extends GetxController {
         excel.delete('Sheet1');
       }
 
-      // Add Headers
       sheetObject.appendRow([
         TextCellValue('Type (MCQ Single, MCQ Multi, Subjective)'),
         TextCellValue('Question Content'),
@@ -71,10 +86,9 @@ class QuestionImportController extends GetxController {
         TextCellValue('Explanation'),
       ]);
 
-      // Example 1: MCQ Single
       sheetObject.appendRow([
         TextCellValue('MCQ Single'),
-        TextCellValue('What is the capital of Indonesia?'),
+        TextCellValue('**What** is the capital of *Indonesia*?\n\nChoose wisely.'),
         TextCellValue('1'),
         TextCellValue('120'),
         TextCellValue('Jakarta'),
@@ -85,38 +99,6 @@ class QuestionImportController extends GetxController {
         TextCellValue(''),
         TextCellValue('1'),
         TextCellValue('Jakarta is the capital and largest city.'),
-      ]);
-
-      // Example 2: MCQ Multi
-      sheetObject.appendRow([
-        TextCellValue('MCQ Multi'),
-        TextCellValue('Which of these are programming languages?'),
-        TextCellValue('2'),
-        TextCellValue('120'),
-        TextCellValue('Dart'),
-        TextCellValue('HTML'),
-        TextCellValue('Flutter'),
-        TextCellValue('Python'),
-        TextCellValue('Banana'),
-        TextCellValue('C++'),
-        TextCellValue('1|4|6'),
-        TextCellValue('HTML is markup, Flutter is a framework, Banana is a fruit.'),
-      ]);
-
-      // Example 3: Subjective
-      sheetObject.appendRow([
-        TextCellValue('Subjective'),
-        TextCellValue('Explain the core concept of Firebase briefly.'),
-        TextCellValue('5'),
-        TextCellValue('300'),
-        TextCellValue(''),
-        TextCellValue(''),
-        TextCellValue(''),
-        TextCellValue(''),
-        TextCellValue(''),
-        TextCellValue(''),
-        TextCellValue('database|backend|nosql'),
-        TextCellValue('Firebase is a Backend-as-a-Service.'),
       ]);
 
       var fileBytes = excel.save();
@@ -162,88 +144,9 @@ class QuestionImportController extends GetxController {
 
       for (var table in excel.tables.keys) {
         var sheet = excel.tables[table]!;
-
         for (int i = 1; i < sheet.rows.length; i++) {
-          var row = sheet.rows[i];
-
-          if (row.every((cell) => cell?.value == null)) continue;
-
-          String typeString = row.length > 0 ? row[0]?.value.toString().trim() ?? '' : '';
-          String contentString = row.length > 1 ? row[1]?.value.toString().trim() ?? '' : '';
-          String markString = row.length > 2 ? row[2]?.value.toString().trim() ?? '1' : '1';
-          String timerString = row.length > 3 ? row[3]?.value.toString().trim() ?? '$defaultQuestionTimer' : '$defaultQuestionTimer';
-
-          List<String> rawOptions = [];
-          for (int col = 4; col <= 9; col++) {
-            if (row.length > col) {
-              String opt = row[col]?.value.toString().trim() ?? '';
-              if (opt.isNotEmpty) {
-                rawOptions.add(opt);
-              }
-            }
-          }
-
-          String answersString = row.length > 10 ? row[10]?.value.toString().trim() ?? '' : '';
-          String explanationString = row.length > 11 ? row[11]?.value.toString().trim() ?? '' : '';
-
-          if (typeString.isEmpty || contentString.isEmpty) {
-            continue;
-          }
-
-          QuestionType? qType;
-          if (typeString.toLowerCase().contains('single')) {
-            qType = QuestionType.mcqSingleAnswer;
-          } else if (typeString.toLowerCase().contains('multi')) {
-            qType = QuestionType.mcqMultipleAnswer;
-          } else if (typeString.toLowerCase().contains('subjective')) {
-            qType = QuestionType.subjective;
-          }
-
-          if (qType == null) continue;
-
-          List<String> rawAnswers = answersString.isNotEmpty ? answersString.split('|').map((e) => e.trim()).toList() : [];
-
-          List<McqOptionModel> mcqOptions = [];
-          List<String> mcqAnswerIds = [];
-          List<String> subjectiveAnswers = [];
-
-          if (qType == QuestionType.mcqSingleAnswer || qType == QuestionType.mcqMultipleAnswer) {
-            for (String opt in rawOptions) {
-              mcqOptions.add(McqOptionModel(id: AppHelper.generateRandomString(10), text: opt));
-            }
-
-            for (String ans in rawAnswers) {
-              String cleanAns = ans.replaceAll(RegExp(r'[^0-9]'), '');
-              int? optionIndex = int.tryParse(cleanAns);
-
-              if (optionIndex != null && optionIndex >= 1 && optionIndex <= rawOptions.length) {
-                mcqAnswerIds.add(mcqOptions[optionIndex - 1].id!);
-              }
-            }
-          } else if (qType == QuestionType.subjective) {
-            subjectiveAnswers = rawAnswers.map((e) => e.toLowerCase()).toList();
-          }
-
-          // Temporarily hold as markdown, identically to AiQuestionCreationController
-          List<dynamic> parsedContent = [
-            {'type': 'markdown', 'data': contentString},
-          ];
-
-          importedQuestions.add(
-            QuestionModel(
-              authorisedUsers: [selectedTeacher.value?.id ?? userController.userData.value?.id ?? ''],
-              id: AppHelper.generateRandomString(15),
-              prompt: "Imported from Excel",
-              questionType: qType,
-              questionContent: parsedContent,
-              mark: double.tryParse(markString) ?? 1.0,
-              timer: int.tryParse(timerString) ?? defaultQuestionTimer,
-              mcqOptions: mcqOptions,
-              mcqAnswers: mcqAnswerIds,
-              subjectivePossibleAnswers: subjectiveAnswers,
-              explanation: explanationString,
-            ),
-          );
+          var row = sheet.rows[i].map((cell) => cell?.value).toList();
+          _processRow(row);
         }
       }
     } catch (e) {
@@ -252,6 +155,215 @@ class QuestionImportController extends GetxController {
     } finally {
       isLoading.value = false;
     }
+  }
+
+  void processCsvInput(BuildContext context) {
+    String input = csvTextController.text.trim();
+    if (input.isEmpty) {
+      AppSnackbar.error(context, 'Please paste CSV data first.');
+      return;
+    }
+
+    isLoading.value = true;
+    errorMessage.value = '';
+    importedQuestions.clear();
+
+    try {
+      List<String> lines = input.split('\n');
+      for (String line in lines) {
+        if (line.trim().isEmpty) continue;
+
+        List<String> row = _parseCsvRow(line);
+        if (row.isEmpty || row.every((element) => element.trim().isEmpty)) continue;
+
+        _processRow(row);
+      }
+
+      if (importedQuestions.isNotEmpty) {
+        csvTextController.clear();
+        AppSnackbar.success(context, 'CSV Parsed Successfully!');
+      }
+    } catch (e) {
+      errorMessage.value = 'Failed to parse CSV: $e';
+      AppSnackbar.error(context, errorMessage.value);
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  List<String> _parseCsvRow(String row) {
+    List<String> values = [];
+    StringBuffer current = StringBuffer();
+    bool inQuotes = false;
+
+    for (int i = 0; i < row.length; i++) {
+      String char = row[i];
+      if (char == '"') {
+        inQuotes = !inQuotes;
+      } else if ((char == ',' || char == '\t') && !inQuotes) {
+        values.add(current.toString().trim());
+        current.clear();
+      } else {
+        current.write(char);
+      }
+    }
+    values.add(current.toString().trim());
+    return values;
+  }
+
+  void _processRow(List<dynamic> row) {
+    if (row.every((cell) => cell == null || cell.toString().trim().isEmpty)) return;
+
+    String typeString = row.length > 0 ? row[0]?.toString().trim() ?? '' : '';
+    String contentString = row.length > 1 ? row[1]?.toString().trim() ?? '' : '';
+
+    if (typeString.toLowerCase().contains('type (mcq')) return;
+
+    contentString = contentString.replaceAll(r'\n', '\n');
+    contentString = contentString.replaceAll('\r\n', '\n');
+    contentString = contentString.replaceAll('\n', '\n\n');
+
+    String markString = row.length > 2 ? row[2]?.toString().trim() ?? '1' : '1';
+    String timerString = row.length > 3 ? row[3]?.toString().trim() ?? '$defaultQuestionTimer' : '$defaultQuestionTimer';
+
+    List<String> rawOptions = [];
+    for (int col = 4; col <= 9; col++) {
+      if (row.length > col) {
+        String opt = (row[col] ?? '').toString().trim();
+        if (opt.isNotEmpty) {
+          rawOptions.add(opt);
+        }
+      }
+    }
+
+    String answersString = row.length > 10 ? row[10]?.toString().trim() ?? '' : '';
+    String explanationString = row.length > 11 ? row[11]?.toString().trim() ?? '' : '';
+
+    if (typeString.isEmpty || contentString.isEmpty) return;
+
+    QuestionType? qType;
+    if (typeString.toLowerCase().contains('single')) {
+      qType = QuestionType.mcqSingleAnswer;
+    } else if (typeString.toLowerCase().contains('multi')) {
+      qType = QuestionType.mcqMultipleAnswer;
+    } else if (typeString.toLowerCase().contains('subjective')) {
+      qType = QuestionType.subjective;
+    }
+
+    if (qType == null) return;
+
+    List<String> rawAnswers = answersString.isNotEmpty ? answersString.split('|').map((e) => e.trim()).toList() : [];
+
+    List<McqOptionModel> mcqOptions = [];
+    List<String> mcqAnswerIds = [];
+    List<String> subjectiveAnswers = [];
+
+    if (qType == QuestionType.mcqSingleAnswer || qType == QuestionType.mcqMultipleAnswer) {
+      for (String opt in rawOptions) {
+        mcqOptions.add(McqOptionModel(id: AppHelper.generateRandomString(10), text: opt));
+      }
+
+      for (String ans in rawAnswers) {
+        String cleanAns = ans.replaceAll(RegExp(r'[^0-9]'), '');
+        int? optionIndex = int.tryParse(cleanAns);
+
+        if (optionIndex != null && optionIndex >= 1 && optionIndex <= rawOptions.length) {
+          mcqAnswerIds.add(mcqOptions[optionIndex - 1].id!);
+        }
+      }
+    } else if (qType == QuestionType.subjective) {
+      subjectiveAnswers = rawAnswers.map((e) => e.toLowerCase()).toList();
+    }
+
+    List<dynamic> parsedContent = [
+      {'type': 'markdown', 'data': contentString},
+    ];
+
+    importedQuestions.add(
+      QuestionModel(
+        authorisedUsers: [selectedTeacher.value?.id ?? userController.userData.value?.id ?? ''],
+        id: AppHelper.generateRandomString(15),
+        prompt: "Imported via Controller",
+        questionType: qType,
+        questionContent: parsedContent,
+        mark: double.tryParse(markString) ?? 1.0,
+        timer: int.tryParse(timerString) ?? defaultQuestionTimer,
+        mcqOptions: mcqOptions,
+        mcqAnswers: mcqAnswerIds,
+        subjectivePossibleAnswers: subjectiveAnswers,
+        explanation: explanationString,
+      ),
+    );
+  }
+
+  void startEditing(int index) {
+    print(editingIndex.value != null);
+    if (editingIndex.value != null) cancelEditing();
+
+    final q = importedQuestions[index];
+    String rawText = "";
+    if (q.questionContent != null && q.questionContent!.isNotEmpty) {
+      rawText = q.questionContent!.first['data'] as String;
+    }
+
+    final quillDelta = _mdToDelta.convert(rawText);
+    activeQuillController = quill.QuillController(
+      document: quill.Document.fromDelta(quillDelta),
+      selection: const TextSelection.collapsed(offset: 0),
+    );
+
+    editingIndex.value = index;
+  }
+
+  void saveEditing() {
+    if (editingIndex.value == null || activeQuillController == null) return;
+
+    final delta = activeQuillController!.document.toDelta();
+    String newMarkdown = _deltaToMd.convert(delta);
+
+    // --- CORRECTED FIXES START HERE ---
+
+    // 1. Fix Indentation FIRST:
+    // Look for spaces/tabs at the start of a line, but ONLY if the line has text afterwards.
+    // The (?=\S) ensures we don't accidentally match and convert empty lines.
+    newMarkdown = newMarkdown.replaceAllMapped(
+      RegExp(r'^( +|\t+)(?=\S)', multiLine: true),
+      (match) {
+        int spaceCount = match.group(1)!.replaceAll('\t', '    ').length;
+        return '&nbsp;' * spaceCount;
+      },
+    );
+
+    // 2. Fix Single Newlines:
+    // Append exactly two spaces to the end of lines that contain text to force a hard break.
+    // This preserves single line breaks without polluting your empty lines with spaces.
+    newMarkdown = newMarkdown.replaceAllMapped(RegExp(r'(\S)[ \t]*$', multiLine: true), (match) => '${match.group(1)}  ');
+
+    // 3. Fix Double Newlines (Empty Lines):
+    // Markdown naturally collapses multiple blank lines. If you pressed Enter multiple times,
+    // this replaces 3 or more newlines with an explicit non-breaking space so the gap renders.
+    newMarkdown = newMarkdown.replaceAll(RegExp(r'\n{3,}'), '\n\n&nbsp;\n\n');
+
+    // --- CORRECTED FIXES END HERE ---
+
+    final index = editingIndex.value!;
+    final q = importedQuestions[index];
+
+    final newContent = [
+      {'type': 'markdown', 'data': newMarkdown},
+    ];
+
+    importedQuestions[index] = q.copyWith(questionContent: newContent);
+
+    editingIndex.value = null;
+    activeQuillController?.dispose();
+    activeQuillController = null;
+  }
+
+  void cancelEditing() {
+    editingIndex.value = null;
+    activeQuillController?.dispose();
+    activeQuillController = null;
   }
 
   Future<void> saveQuestions(BuildContext context) async {
@@ -267,6 +379,12 @@ class QuestionImportController extends GetxController {
       return;
     }
 
+    // Ensure we don't save while someone is actively editing a question inline
+    if (editingIndex.value != null) {
+      AppSnackbar.error(context, 'Please save or cancel your active edits first.');
+      return;
+    }
+
     isSaving.value = true;
 
     try {
@@ -276,7 +394,6 @@ class QuestionImportController extends GetxController {
       for (var question in importedQuestions) {
         final ref = _firestoreRef.questionRef.doc();
 
-        // CONVERT MARKDOWN TO DELTA HERE (Same logic as AI controller)
         List questionContent = question.questionContent!;
         if (questionContent.first['type'] == 'markdown') {
           final markdownContent = questionContent.first['data'] as String;
@@ -314,5 +431,7 @@ class QuestionImportController extends GetxController {
     selectedFile.value = null;
     importedQuestions.clear();
     errorMessage.value = '';
+    csvTextController.clear();
+    cancelEditing();
   }
 }

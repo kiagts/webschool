@@ -1,6 +1,8 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:get/get.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/question/helpers/question_helper.dart';
 import 'package:skulhub/models/question/question_group_model.dart';
@@ -97,7 +99,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
 
                       const SizedBox(height: 30),
 
-                      if (controller.selectedFile.value == null) ...[
+                      if (controller.importedQuestions.isEmpty) ...[
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.all(30),
@@ -111,6 +113,12 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                               Icon(Icons.upload_file, size: 50, color: Theme.of(context).primaryColor),
                               const SizedBox(height: 15),
                               Text('Upload Excel Format (.xlsx)', style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Pro Tip: Use Markdown inside cells for styling! (e.g., **bold**, *italic*)\nAlt+Enter handles newlines perfectly.',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.green.shade700, fontWeight: FontWeight.bold, height: 1.5),
+                              ),
                               const SizedBox(height: 10),
                               Text(
                                 'MCQ Answers: Enter option numbers (e.g., 1 or 1|3)\nSubjective Answers: Enter possible tags (e.g., math|science)',
@@ -161,6 +169,46 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                             ],
                           ),
                         ),
+
+                        const SizedBox(height: 30),
+
+                        Row(
+                          children: [
+                            Expanded(child: Divider(color: Theme.of(context).dividerColor.withOpacity(0.3))),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              child: Text(
+                                'OR PASTE CSV / ARRAY',
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold, color: Colors.grey.shade500),
+                              ),
+                            ),
+                            Expanded(child: Divider(color: Theme.of(context).dividerColor.withOpacity(0.3))),
+                          ],
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        TextField(
+                          controller: controller.csvTextController,
+                          maxLines: 8,
+                          style: AppDecoration.inputTextStyle(context),
+                          decoration: AppDecoration.customInputDecoration(
+                            context,
+                            hintText: 'Paste comma-separated or tab-separated (from Sheets) values here...\n\nFormat: Type, Content, Mark, Timer, Opt1, Opt2, Opt3, Opt4, Opt5, Opt6, Answers, Explanation',
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: DynamicButton(
+                            onTap: () => controller.processCsvInput(context),
+                            backgroundColor: Theme.of(context).primaryColor,
+                            builder: (isHovered) => const Text(
+                              'Process Text',
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
                       ],
 
                       if (controller.errorMessage.value.isNotEmpty) ...[
@@ -190,57 +238,220 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                               rawText = q.questionContent!.first['data'] as String;
                             }
 
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 15),
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).scaffoldBackgroundColor,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.2)),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            return Obx(
+                              () {
+                                final isEditing = controller.editingIndex.value == index;
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 15),
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context).scaffoldBackgroundColor,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: isEditing ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.2)),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Chip(
-                                        label: Text(QuestionModel.questionTypeText(q.questionType) ?? 'Unknown', style: const TextStyle(fontSize: 12, color: Colors.white)),
-                                        backgroundColor: Theme.of(context).primaryColor,
-                                        side: BorderSide.none,
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Chip(
+                                            label: Text(QuestionModel.questionTypeText(q.questionType) ?? 'Unknown', style: const TextStyle(fontSize: 12, color: Colors.white)),
+                                            backgroundColor: Theme.of(context).primaryColor,
+                                            side: BorderSide.none,
+                                          ),
+                                          Text('Mark: ${q.mark} | Timer: ${q.timer}s', style: Theme.of(context).textTheme.bodySmall),
+                                        ],
                                       ),
-                                      Text('Mark: ${q.mark} | Timer: ${q.timer}s', style: Theme.of(context).textTheme.bodySmall),
+                                      const SizedBox(height: 10),
+
+                                      if (isEditing && controller.activeQuillController != null)
+                                        Container(
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            border: Border.all(color: Theme.of(context).dividerColor),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              SingleChildScrollView(
+                                                scrollDirection: Axis.horizontal,
+                                                child: quill.QuillSimpleToolbar(
+                                                  controller: controller.activeQuillController!,
+                                                  config: const quill.QuillSimpleToolbarConfig(
+                                                    showFontFamily: false,
+                                                    showFontSize: false,
+                                                    showColorButton: false,
+                                                    showBackgroundColorButton: false,
+                                                    showSearchButton: false,
+                                                    showRedo: false,
+                                                    showUndo: false,
+                                                  ),
+                                                ),
+                                              ),
+                                              Divider(height: 1, color: Theme.of(context).dividerColor),
+                                              Container(
+                                                height: 200,
+                                                padding: const EdgeInsets.all(12),
+                                                child: quill.QuillEditor(
+                                                  controller: controller.activeQuillController!,
+                                                  focusNode: FocusNode(),
+                                                  scrollController: ScrollController(),
+                                                  config: quill.QuillEditorConfig(
+                                                    autoFocus: true,
+                                                    padding: EdgeInsets.zero,
+                                                    customStyles: quill.DefaultStyles(
+                                                      paragraph: quill.DefaultTextBlockStyle(
+                                                        Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, letterSpacing: 0.1),
+                                                        const quill.HorizontalSpacing(0, 0),
+                                                        const quill.VerticalSpacing(8, 0),
+                                                        const quill.VerticalSpacing(0, 0),
+                                                        null,
+                                                      ),
+                                                      placeHolder: quill.DefaultTextBlockStyle(
+                                                        Theme.of(context).textTheme.bodyMedium!.copyWith(
+                                                          fontSize: 13,
+                                                          letterSpacing: 0.1,
+                                                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                                        ),
+                                                        const quill.HorizontalSpacing(0, 0),
+                                                        const quill.VerticalSpacing(8, 0),
+                                                        const quill.VerticalSpacing(0, 0),
+                                                        null,
+                                                      ),
+                                                      italic: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                                                        fontSize: 13,
+                                                        letterSpacing: 0.1,
+                                                        fontStyle: FontStyle.italic,
+                                                      ),
+                                                      lists: quill.DefaultListBlockStyle(
+                                                        Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, letterSpacing: 0.1),
+                                                        const quill.HorizontalSpacing(0, 0),
+                                                        const quill.VerticalSpacing(8, 0),
+                                                        const quill.VerticalSpacing(0, 4),
+                                                        null,
+                                                        null,
+                                                        numberPointWidthBuilder: quill.TextBlockUtils.defaultNumberPointWidthBuilder,
+                                                      ),
+                                                    ),
+                                                    maxHeight: 300,
+                                                  ),
+                                                ),
+                                              ),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.grey.shade50,
+                                                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
+                                                  border: Border(top: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.5))),
+                                                ),
+                                                child: Row(
+                                                  mainAxisAlignment: MainAxisAlignment.end,
+                                                  children: [
+                                                    TextButton(
+                                                      onPressed: controller.cancelEditing,
+                                                      child: const Text('Cancel', style: TextStyle(fontSize: 13)),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    ElevatedButton(
+                                                      onPressed: controller.saveEditing,
+                                                      style: ElevatedButton.styleFrom(
+                                                        backgroundColor: Theme.of(context).primaryColor,
+                                                        foregroundColor: Colors.white,
+                                                      ),
+                                                      child: const Text('Save Changes', style: TextStyle(fontSize: 13)),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      else
+                                        Row(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Expanded(
+                                              child: MarkdownBody(
+                                                data: rawText.trim(),
+                                                styleSheet: MarkdownStyleSheet(
+                                                  p: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+                                                ),
+                                              ),
+                                            ),
+                                            IconButton(
+                                              icon: Icon(Icons.edit_note, color: Theme.of(context).primaryColor),
+                                              tooltip: 'Edit Question Content',
+                                              onPressed: () => controller.startEditing(index),
+                                            ),
+                                          ],
+                                        ),
+
+                                      const SizedBox(height: 12),
+
+                                      if (q.mcqOptions != null && q.mcqOptions!.isNotEmpty)
+                                        Column(
+                                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                                          children: q.mcqOptions!.asMap().entries.map((entry) {
+                                            int index = entry.key;
+                                            var opt = entry.value;
+                                            bool isCorrect = q.mcqAnswers?.contains(opt.id) ?? false;
+
+                                            // 65 is 'A' in ASCII. 0 -> A, 1 -> B, 2 -> C, etc.
+                                            String letter = String.fromCharCode(65 + index);
+
+                                            return Container(
+                                              margin: const EdgeInsets.only(bottom: 10),
+                                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                              decoration: BoxDecoration(
+                                                color: isCorrect ? Colors.green.withOpacity(0.08) : Theme.of(context).cardColor,
+                                                border: Border.all(
+                                                  color: isCorrect ? Colors.green.withOpacity(0.5) : Theme.of(context).dividerColor.withOpacity(0.2),
+                                                ),
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Row(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    '$letter.',
+                                                    style: TextStyle(
+                                                      fontWeight: FontWeight.bold,
+                                                      color: isCorrect ? Colors.green.shade700 : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                                                      fontSize: 14,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 12),
+                                                  Expanded(
+                                                    child: Text(
+                                                      opt.text ?? '',
+                                                      style: TextStyle(
+                                                        color: isCorrect ? Colors.green.shade900 : Theme.of(context).colorScheme.onSurface,
+                                                        fontSize: 14,
+                                                        height: 1.4,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  if (isCorrect) ...[
+                                                    const SizedBox(width: 8),
+                                                    Icon(Icons.check_circle, color: Colors.green.shade600, size: 18),
+                                                  ],
+                                                ],
+                                              ),
+                                            );
+                                          }).toList(),
+                                        ),
+
+                                      if (q.questionType == QuestionType.subjective)
+                                        Text(
+                                          'Possible Answers: ${q.subjectivePossibleAnswers!.join(', ')}',
+                                          style: const TextStyle(color: Colors.green, fontSize: 13, fontWeight: FontWeight.bold),
+                                        ),
                                     ],
                                   ),
-                                  const SizedBox(height: 10),
-                                  Text(rawText.trim(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
-                                  const SizedBox(height: 12),
-
-                                  if (q.mcqOptions != null && q.mcqOptions!.isNotEmpty)
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      children: q.mcqOptions!.map((opt) {
-                                        bool isCorrect = q.mcqAnswers?.contains(opt.id) ?? false;
-                                        return Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                          decoration: BoxDecoration(
-                                            color: isCorrect ? Colors.green.withOpacity(0.1) : Theme.of(context).cardColor,
-                                            border: Border.all(color: isCorrect ? Colors.green : Theme.of(context).dividerColor.withOpacity(0.3)),
-                                            borderRadius: BorderRadius.circular(5),
-                                          ),
-                                          child: Text(opt.text ?? '', style: TextStyle(color: isCorrect ? Colors.green.shade800 : Theme.of(context).colorScheme.onSurface, fontSize: 13)),
-                                        );
-                                      }).toList(),
-                                    ),
-
-                                  if (q.questionType == QuestionType.subjective)
-                                    Text(
-                                      'Possible Answers: ${q.subjectivePossibleAnswers!.join(', ')}',
-                                      style: const TextStyle(color: Colors.green, fontSize: 13, fontWeight: FontWeight.bold),
-                                    ),
-                                ],
-                              ),
+                                );
+                              },
                             );
                           },
                         ),

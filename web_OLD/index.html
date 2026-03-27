@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="A Modern Education Platform SAAS">
+
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="skulhub">
+  <link rel="apple-touch-icon" href="../web/icons/Icon-192.png">
+
+  <link rel="icon" type="image/png" href="../web/favicon.png"/>
+
+  <title>Media Sekolah</title>
+  <link rel="manifest" href="manifest.json">
+
+  <script src="//cdnjs.cloudflare.com/ajax/libs/pdf.js/2.11.338/pdf.min.js"></script>
+  <script type="text/javascript">
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "//cdnjs.cloudflare.com/ajax/libs/pdf.js/2.11.338/pdf.worker.min.js";
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+  <script src="https://js.stripe.com/v3/"></script>
+
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at center, #ffffff 0%, #f1f5f9 100%);
+      overflow: hidden;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    #loading-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+      transition: opacity 0.6s ease-out;
+    }
+
+    /* --- 3D ATOM ANIMATION --- */
+    .tech-loader {
+      position: relative;
+      width: 100px;
+      height: 100px;
+      transform-style: preserve-3d;
+      perspective: 800px;
+      margin-bottom: 40px;
+    }
+
+    .ring {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 3px solid transparent;
+      border-top-color: #3b82f6;
+      border-bottom-color: #06b6d4;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.2);
+      box-sizing: border-box;
+    }
+
+    .ring:nth-child(1) { animation: spin-1 2s linear infinite; }
+    .ring:nth-child(2) {
+      width: 80%; height: 80%; top: 10%; left: 10%;
+      border-top-color: #6366f1; border-bottom-color: #3b82f6;
+      animation: spin-2 2.5s linear infinite;
+    }
+    .ring:nth-child(3) {
+      width: 60%; height: 60%; top: 20%; left: 20%;
+      border-top-color: #0ea5e9; border-bottom-color: #8b5cf6;
+      animation: spin-3 1.8s linear infinite;
+    }
+
+    .core {
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 12px; height: 12px;
+      background: #3b82f6;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 20px #3b82f6;
+      animation: pulse-core 1.5s ease-in-out infinite alternate;
+    }
+
+    /* --- PROGRESS BAR & TEXT --- */
+    .loading-content {
+      width: 280px;
+      text-align: center;
+    }
+
+    .status-text {
+      height: 20px; /* Fixed height prevents jumping */
+      margin-bottom: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      color: #64748b;
+      text-transform: uppercase;
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: 4px;
+      background: #e2e8f0;
+      border-radius: 2px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #3b82f6, #06b6d4);
+      border-radius: 2px;
+      transition: width 0.3s ease-out;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+    }
+
+    /* Keyframes */
+    @keyframes spin-1 { 0% { transform: rotateX(35deg) rotateY(-45deg) rotateZ(0deg); } 100% { transform: rotateX(35deg) rotateY(-45deg) rotateZ(360deg); } }
+    @keyframes spin-2 { 0% { transform: rotateX(50deg) rotateY(10deg) rotateZ(0deg); } 100% { transform: rotateX(50deg) rotateY(10deg) rotateZ(-360deg); } }
+    @keyframes spin-3 { 0% { transform: rotateX(35deg) rotateY(55deg) rotateZ(0deg); } 100% { transform: rotateX(35deg) rotateY(55deg) rotateZ(360deg); } }
+    @keyframes pulse-core { 0% { opacity: 0.7; scale: 0.9; } 100% { opacity: 1; scale: 1.1; } }
+  </style>
+</head>
+<body>
+
+<div id="loading-container">
+
+  <div class="tech-loader">
+    <div class="ring"></div>
+    <div class="ring"></div>
+    <div class="ring"></div>
+    <div class="core"></div>
+  </div>
+
+  <div class="loading-content">
+    <div id="status-text" class="status-text">INITIALIZING SYSTEM...</div>
+    <div class="progress-bar-bg">
+      <div id="progress-fill" class="progress-bar-fill"></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="flutter_bootstrap.js" async></script>
+
+<script>
+  // --- 1. THE ENGAGEMENT LOGIC ---
+  
+  // Fun "Tech" messages to cycle through
+  const messages = [
+    "Connecting to Neural Network...",
+    "Calibrating AI Tutors...",
+    "Downloading Knowledge Graph...",
+    "Syncing Student Data...",
+    "Optimizing Interfaces...",
+    "Almost Ready..."
+  ];
+
+  const statusText = document.getElementById('status-text');
+  const progressFill = document.getElementById('progress-fill');
+  let messageIndex = 0;
+  let progress = 5;
+
+  // Cycle text every 800ms
+  const textInterval = setInterval(() => {
+    messageIndex = (messageIndex + 1) % messages.length;
+    statusText.innerText = messages[messageIndex];
+  }, 800);
+
+  // Fake progress bar that slows down as it gets closer to 90%
+  const progressInterval = setInterval(() => {
+    if (progress < 90) {
+      // Move fast at first, then slow down
+      let increment = (90 - progress) / 20; 
+      if (increment < 0.5) increment = 0.5;
+      progress += increment;
+      progressFill.style.width = progress + '%';
+    }
+  }, 100);
+
+
+  // --- 2. FLUTTER COMPLETION LOGIC ---
+
+  window.addEventListener('flutter-first-frame', function() {
+    var loader = document.getElementById('loading-container');
+    
+    // Stop the fake loops
+    clearInterval(textInterval);
+    clearInterval(progressInterval);
+
+    if (loader) {
+      // Force bar to 100% instantly for satisfaction
+      progressFill.style.width = '100%';
+      statusText.innerText = "WELCOME!";
+      
+      // Slight delay so they see the 100%, then fade out
+      setTimeout(() => {
+        loader.style.opacity = '0';
+        setTimeout(() => {
+          loader.remove();
+        }, 600);
+      }, 200);
+    }
+  });
+</script>
+</body>
+</html>

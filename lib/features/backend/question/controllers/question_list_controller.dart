@@ -11,6 +11,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../views/question_form_screen.dart';
 
@@ -33,6 +34,9 @@ class QuestionListController extends GetxController {
   final searchQuery = ''.obs; // Reactive variable for search query
   String _lastSearchQuery = ''; // Track last search query to detect changes
 
+  // --- Bulk Selection State ---
+  final selectedQuestions = <String>{}.obs;
+
   @override
   void onInit() {
     super.onInit();
@@ -52,6 +56,7 @@ class QuestionListController extends GetxController {
   Future<void> getData() async {
     if (isLoading.value || selectedQuestionGroup.value == null) return;
     isLoading.value = true;
+    selectedQuestions.clear(); // Clear selection on new fetch
 
     try {
       Query query = dbRefs.questionRef;
@@ -150,15 +155,81 @@ class QuestionListController extends GetxController {
     }
   }
 
-  // Edit a question
+  // --- Bulk Selection ---
+  void toggleSelection(String id) {
+    if (selectedQuestions.contains(id)) {
+      selectedQuestions.remove(id);
+    } else {
+      selectedQuestions.add(id);
+    }
+  }
+
+  void toggleSelectAll() {
+    if (selectedQuestions.length == displayItems.length) {
+      selectedQuestions.clear();
+    } else {
+      selectedQuestions.addAll(displayItems.map((e) => e.id));
+    }
+  }
+
+  // Delete Multiple items locally & in DB
+  Future<void> deleteBulk() async {
+    if (selectedQuestions.isEmpty) return;
+    AppDialog.show(
+      context: context,
+      title: AppHelper.translate('delete_confirmation').toSentenceCase(),
+      content: 'Are you sure you want to delete ${selectedQuestions.length} selected questions?',
+      onConfirm: () async {
+        isLoading.value = true;
+        try {
+          final batch = FirebaseFirestore.instance.batch();
+          for (String id in selectedQuestions) {
+            batch.delete(dbRefs.questionRef.doc(id));
+          }
+          await batch.commit();
+
+          // Client-Side Remove for Speed
+          items.removeWhere((q) => selectedQuestions.contains(q.id));
+          selectedQuestions.clear();
+          totalItems.value = items.length;
+
+          // Re-apply display items logic locally
+          await updateDisplayItems();
+          AppSnackbar.success(context, 'Questions deleted successfully.');
+        } catch (e) {
+          debugPrint(e.toString());
+          AppSnackbar.error(context, 'Failed to delete questions: $e');
+        } finally {
+          isLoading.value = false;
+        }
+      },
+    );
+  }
+
+  // Edit a question with Client-Side update
   void edit(QuestionModel item) async {
     final result = await AppRoutes.pushGlobalScreen(
       child: QuestionFormScreen(question: item),
     );
-    if (result != null) await refreshData();
+
+    if (result != null) {
+      if (result is QuestionModel) {
+        // Fast Client-Side Replace
+        int index = items.indexWhere((q) => q.id == item.id);
+        if (index != -1) {
+          items[index] = result;
+          await updateDisplayItems(); // Refresh view instantly
+        } else {
+          await refreshData();
+        }
+      } else {
+        // Fallback
+        await refreshData();
+      }
+    }
   }
 
-  // Delete a question with confirmation
+  // Delete a single question with Client-Side update
   void delete(QuestionModel item) async {
     AppDialog.show(
       context: context,
@@ -166,7 +237,14 @@ class QuestionListController extends GetxController {
       content: AppHelper.translate('delete_item_confirmation').toSentenceCase(),
       onConfirm: () async {
         await deleteData(data: item);
-        await refreshData();
+
+        // Fast Client-Side Remove
+        items.removeWhere((q) => q.id == item.id);
+        selectedQuestions.remove(item.id);
+        totalItems.value = items.length;
+        await updateDisplayItems();
+
+        AppSnackbar.success(context, 'Question deleted successfully.');
       },
     );
   }

@@ -169,7 +169,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
           ),
           styleSheet: MarkdownStyleSheet(
             p: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontSize: widget.fontSize ?? 14,
+              fontSize: widget.fontSize ?? 13,
               height: 1.6,
               color: textColor,
             ),

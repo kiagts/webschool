@@ -5,6 +5,14 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+
+// --- TAMBAHAN IMPORT UNTUK MARKDOWN & LATEX ---
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
+import 'package:markdown/markdown.dart' as md;
+import 'package:flutter_math_fork/flutter_math.dart';
+// ----------------------------------------------
+
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
@@ -144,7 +152,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
           ),
         ),
         Obx(
-          () => controller.isLoading.value
+          () => controller.isLoading.value && controller.displayItems.isEmpty
               ? const SizedBox(height: 160, child: LoadingAnimationWidget())
               : controller.selectedQuestionGroup.value == null
               ? SizedBox(
@@ -185,7 +193,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
         ),
         Expanded(
           child: Obx(
-            () => controller.isLoading.value
+            () => controller.isLoading.value && controller.displayItems.isEmpty
                 ? const LoadingAnimationWidget()
                 : controller.selectedQuestionGroup.value == null
                 ? Center(
@@ -252,6 +260,52 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        // --- BULK DELETE BUTTON ---
+        Obx(() {
+          if (controller.selectedQuestions.isNotEmpty) {
+            return DynamicButton(
+              onTap: () => controller.deleteBulk(),
+              backgroundColor: Colors.red.shade600,
+              hoverColor: Colors.red.shade800,
+              builder: (isHovered) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Remix.delete_bin_4_line, color: Colors.white, size: 18),
+                  if (!isMobile) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      'Delete (${controller.selectedQuestions.length})',
+                      style: body?.copyWith(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          }
+          return const SizedBox.shrink();
+        }),
+
+        // Select All Button
+        Obx(() {
+          if (controller.displayItems.isNotEmpty) {
+            bool allSelected = controller.selectedQuestions.length == controller.displayItems.length;
+            return InkWell(
+              onTap: controller.toggleSelectAll,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: allSelected ? primary.withOpacity(0.1) : Colors.transparent,
+                  border: Border.all(color: allSelected ? primary.withOpacity(0.5) : Theme.of(context).dividerColor.withOpacity(0.5)),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(allSelected ? Remix.checkbox_circle_fill : Remix.checkbox_blank_circle_line, size: 20, color: allSelected ? primary : Colors.grey.shade400),
+              ),
+            );
+          }
+          return const SizedBox.shrink();
+        }),
+
         DynamicButton(
           onTap: () => AppRoutes.pushGlobalScreen(child: const QuestionGroupScreen()),
           backgroundColor: Colors.blueGrey,
@@ -273,11 +327,11 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
           },
         ),
 
-        // Consolidated 'Create' Dropdown Menu
+        // Create Menu
         PopupMenuButton<int>(
           tooltip: AppHelper.translate('add_new'),
           offset: const Offset(0, 45),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           color: Theme.of(context).cardColor,
           elevation: 4,
           onSelected: (value) async {
@@ -357,139 +411,287 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
     );
   }
 
-  Widget listItems() => Column(
-    children: [
-      StaggeredGrid.count(
-        crossAxisCount: ResponsiveBuilder.isMobile(context) ? 1 : 2,
-        mainAxisSpacing: kSpacing,
-        crossAxisSpacing: kSpacing,
-        children: List.generate(
-          controller.displayItems.length,
-          (index) {
-            final item = controller.displayItems[index];
-            final group = controller.selectedQuestionGroup.value;
-            final teacher = controller.teachers.firstWhereOrNull((element) => element.id == item.authorId);
-            return Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-                ),
-              ),
-              padding: const EdgeInsets.all(kSpacing),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Index and Type
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary,
-                          borderRadius: BorderRadius.circular(kBorderRadius),
-                        ),
-                        child: Text(
-                          '${index + 1}',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12, color: Colors.white),
-                        ),
-                      ),
-                      Text(
-                        QuestionModel.questionTypeText(item.questionType) ?? '',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
+  Widget listItems() => Obx(
+    () => Column(
+      children: [
+        StaggeredGrid.count(
+          crossAxisCount: ResponsiveBuilder.isMobile(context) ? 1 : 2,
+          mainAxisSpacing: kSpacing,
+          crossAxisSpacing: kSpacing,
+          children: List.generate(
+            controller.displayItems.length,
+            (index) {
+              final item = controller.displayItems[index];
+              final group = controller.selectedQuestionGroup.value;
+              final teacher = controller.teachers.firstWhereOrNull((element) => element.id == item.authorId);
+              final isSelected = controller.selectedQuestions.contains(item.id);
+
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                decoration: BoxDecoration(
+                  color: isSelected ? Theme.of(context).colorScheme.primary.withOpacity(0.02) : Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    // BORDER SAMAR & CLEAN
+                    color: isSelected ? Theme.of(context).colorScheme.primary.withOpacity(0.5) : Theme.of(context).dividerColor.withOpacity(0.15),
+                    width: 1,
                   ),
-                  const SizedBox(height: 8),
-                  // Question
-                  ViewQuestionContent(question: item),
-                  const SizedBox(height: 8),
-                  // Group
-                  Text(
-                    '${AppHelper.translate('group').toTitleCase()}: ${group?.title ?? AppHelper.translate('unknown')}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontSize: 13,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.02), // SHADOW SANGAT LEMBUT
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
                     ),
-                  ),
-                  if (user?.role == 'admin') ...[
-                    const SizedBox(height: 8),
-                    // Created By
+                  ],
+                ),
+                padding: const EdgeInsets.all(kSpacing),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // --- HEADER: Checkbox, Index, Type, and Options Menu ---
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Checkbox(
+                          value: isSelected,
+                          onChanged: (val) => controller.toggleSelection(item.id),
+                          activeColor: Theme.of(context).colorScheme.primary,
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                        ),
+                        const SizedBox(width: 4),
+
+                        // Soft Colorful Index
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '${index + 1}',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+
+                        // Soft Colorful Type Label
+                        Expanded(
+                          child: Container(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.primary.withOpacity(0.05),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                QuestionModel.questionTypeText(item.questionType) ?? '',
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+
+                        // --- COMPACT MORE OPTIONS MENU ---
+                        PopupMenuButton<int>(
+                          icon: Icon(Remix.more_2_fill, color: Colors.grey.shade500, size: 20),
+                          tooltip: 'Question Options',
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          elevation: 3,
+                          onSelected: (value) {
+                            if (value == 1) controller.edit(item);
+                            if (value == 2) controller.delete(item);
+                          },
+                          itemBuilder: (context) => [
+                            PopupMenuItem(
+                              value: 1,
+                              child: Row(
+                                children: [
+                                  Icon(Remix.edit_box_line, size: 18, color: Theme.of(context).primaryColor),
+                                  const SizedBox(width: 10),
+                                  const Text('Edit Question', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 2,
+                              child: Row(
+                                children: [
+                                  Icon(Remix.delete_bin_4_line, size: 18, color: Colors.red.shade400),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    'Delete',
+                                    style: TextStyle(fontSize: 13, color: Colors.red.shade500, fontWeight: FontWeight.w500),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Question Content
+                    ViewQuestionContent(question: item),
+                    const SizedBox(height: 12),
+
+                    // --- RENDER MCQ OPTIONS (IF APPLICABLE) ---
+                    if (item.questionType == QuestionType.mcqSingleAnswer || item.questionType == QuestionType.mcqMultipleAnswer) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5), // Softer background
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.15)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: (item.mcqOptions ?? []).map((opt) {
+                            final isCorrect = item.mcqAnswers?.contains(opt.id) ?? false;
+                            final String letter = String.fromCharCode(65 + (item.mcqOptions?.indexOf(opt) ?? 0));
+
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: isCorrect ? Colors.green.withOpacity(0.05) : Colors.transparent,
+                                border: Border.all(color: isCorrect ? Colors.green.withOpacity(0.3) : Colors.transparent), // Soft Green Border
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '$letter.',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: isCorrect ? Colors.green.shade700 : Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: MarkdownBody(
+                                      data: opt.text ?? '',
+                                      styleSheet: MarkdownStyleSheet(
+                                        p: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                          fontSize: 13,
+                                          height: 1.4,
+                                          color: isCorrect ? Colors.green.shade800 : Theme.of(context).colorScheme.onSurface.withOpacity(0.9),
+                                          fontWeight: isCorrect ? FontWeight.w600 : FontWeight.normal,
+                                        ),
+                                      ),
+                                      builders: {'latex': LatexElementBuilder()},
+                                      extensionSet: md.ExtensionSet([LatexBlockSyntax()], [LatexInlineSyntax()]),
+                                    ),
+                                  ),
+                                  if (isCorrect) ...[
+                                    const SizedBox(width: 8),
+                                    // --- CHECK CIRCLE FILL (Perubahan dari double line) ---
+                                    Icon(Remix.checkbox_circle_fill, color: Colors.green.shade500, size: 16),
+                                  ],
+                                ],
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+
+                    Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.15)),
+                    const SizedBox(height: 12),
+
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        // Warna Biru untuk Group
+                        _buildMetaTag(Remix.folder_3_line, group?.title ?? AppHelper.translate('unknown'), Colors.blue),
+
+                        // Warna Oranye untuk Mark (karena identik dengan skor/medali)
+                        _buildMetaTag(Remix.medal_line, '${item.mark} Marks', Colors.orange),
+
+                        // Warna Teal/Tosca untuk Author
+                        if (user?.role == 'admin') _buildMetaTag(Remix.user_3_line, teacher?.name ?? AppHelper.translate('unknown'), Colors.teal),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: kSpacing),
+        if (controller.hasMorePages.value)
+          Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: DynamicButton(
+              onTap: () {
+                SchedulerBinding.instance.addPostFrameCallback((_) {
+                  controller.loadMore();
+                });
+              },
+              builder: (isHovered) {
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      controller.isLoading.value ? EvaIcons.loaderOutline : EvaIcons.downloadOutline,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: 4),
                     Text(
-                      '${AppHelper.translate('created_by').toTitleCase()}: ${teacher?.name ?? AppHelper.translate('unknown')}',
+                      controller.isLoading.value ? AppHelper.translate('loading').toSentenceCase() : AppHelper.translate('load_more').toSentenceCase(),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.white,
                         fontSize: 13,
                       ),
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  // Mark
-                  Text(
-                    '${AppHelper.translate('mark').toTitleCase()}: ${item.mark}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  // Actions
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      IconButton(
-                        onPressed: () => controller.edit(item),
-                        icon: const Icon(Remix.edit_box_line),
-                        iconSize: 20,
-                      ),
-                      IconButton(
-                        onPressed: () => controller.delete(item),
-                        icon: const Icon(Remix.delete_bin_4_line),
-                        iconSize: 20,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-      const SizedBox(height: kSpacing),
-      if (controller.hasMorePages.value)
-        Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: DynamicButton(
-            onTap: () {
-              SchedulerBinding.instance.addPostFrameCallback((_) {
-                controller.loadMore();
-              });
-            },
-            builder: (isHovered) {
-              return Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    controller.isLoading.value ? EvaIcons.loaderOutline : EvaIcons.downloadOutline,
-                    color: Colors.white,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    controller.isLoading.value ? AppHelper.translate('loading').toSentenceCase() : AppHelper.translate('load_more').toSentenceCase(),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.white,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              );
-            },
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                );
+              },
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+            ),
           ),
-        ),
-      if (ResponsiveBuilder.isMobile(context)) const SafeArea(bottom: true, top: false, child: SizedBox.shrink()),
-    ],
+        if (ResponsiveBuilder.isMobile(context)) const SafeArea(bottom: true, top: false, child: SizedBox.shrink()),
+      ],
+    ),
   );
+
+  // Widget helper untuk metadata agar terlihat lebih rapi seperti "Tag" soft pastel
+  Widget _buildMetaTag(IconData icon, String text, Color baseColor) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: baseColor.withOpacity(0.08), // Soft pastel background
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: baseColor.withOpacity(0.2)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: baseColor.withOpacity(0.8)),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 11,
+              color: baseColor.withOpacity(0.9),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

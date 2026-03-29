@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -6,6 +7,14 @@ import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:screenshot/screenshot.dart';
+
+// --- TAMBAHAN IMPORT UNTUK PRINT & PDF ---
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+import 'package:skulhub/controller/user_controller.dart';
+// -----------------------------------------
+
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
@@ -43,9 +52,152 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
     super.dispose();
   }
 
+  // --- FUNGSI PRINT PDF ---
+  Future<void> _printTokens(OnlineExamModel exam) async {
+    final doc = pw.Document();
+    final classNames = controller.monitoredClasses.map((c) => c.name ?? 'Unknown Class').join(', ');
+
+    // Dapatkan data tanggal saat ini
+    final currentDate = AppHelper.dateFormat(timestamp: Timestamp.now(), format: 'dd MMM yyyy, HH:mm');
+
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(32), // Margin diperkecil agar lebih aman
+        build: (pw.Context context) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.center,
+            children: [
+              // --- HEADER ---
+              pw.Text('EXAM TOKEN CREDENTIALS', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, letterSpacing: 2)),
+              pw.SizedBox(height: 12),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(12),
+                decoration: pw.BoxDecoration(
+                  color: PdfColors.grey100,
+                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
+                  border: pw.Border.all(color: PdfColors.grey300),
+                ),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.center,
+                  children: [
+                    pw.Text('Online Exam Title:', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+                    pw.Text(exam.title, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                    pw.SizedBox(height: 4),
+                    pw.Text('Associated Classrooms:', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+                    pw.Text(classNames, style: pw.TextStyle(fontSize: 12)),
+                    pw.SizedBox(height: 4),
+                    pw.Text('Printed on: $currentDate', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+                  ],
+                ),
+              ),
+
+              pw.SizedBox(height: 24),
+
+              // --- TOKENS (TOP & BOTTOM) ---
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.center,
+                children: [
+                  _buildPdfToken('START TOKEN', exam.startToken),
+
+                  pw.SizedBox(height: 24),
+
+                  // --- GARIS PANDUAN LIPATAN ---
+                  pw.Container(
+                    width: 300,
+                    child: pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.center,
+                      children: [
+                        pw.Expanded(
+                          child: pw.Divider(color: PdfColors.grey400, borderStyle: pw.BorderStyle.dashed),
+                        ),
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.symmetric(horizontal: 12),
+                          child: pw.Text('FOLD HERE', style: pw.TextStyle(fontSize: 10, color: PdfColors.grey500, letterSpacing: 2)),
+                        ),
+                        pw.Expanded(
+                          child: pw.Divider(color: PdfColors.grey400, borderStyle: pw.BorderStyle.dashed),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  pw.SizedBox(height: 24),
+
+                  _buildPdfToken('END TOKEN', exam.endToken),
+                ],
+              ),
+
+              pw.Spacer(),
+
+              // --- FOOTER (String Token dipindahkan ke sini) ---
+              pw.Divider(color: PdfColors.grey300),
+              pw.SizedBox(height: 8),
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text('Start Token: ${exam.startToken?.isNotEmpty == true ? exam.startToken : "NOT SET"}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
+                  pw.Text('Strictly confidential. Do not share.', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
+                  pw.Text('End Token: ${exam.endToken?.isNotEmpty == true ? exam.endToken : "NOT SET"}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    await Printing.layoutPdf(
+      onLayout: (PdfPageFormat format) async => doc.save(),
+      name: 'Exam_Tokens_${exam.title.replaceAll(' ', '_')}',
+    );
+  }
+
+  pw.Widget _buildPdfToken(String label, String? token) {
+    final bool hasToken = token != null && token.isNotEmpty;
+
+    return pw.Container(
+      padding: const pw.EdgeInsets.all(24), // Padding box diperbesar
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: PdfColors.grey400, width: 1.5),
+        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(16)),
+      ),
+      child: pw.Column(
+        mainAxisSize: pw.MainAxisSize.min, // Agar membungkus ketat kontennya
+        children: [
+          pw.Text(label, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, letterSpacing: 2.0)),
+          pw.SizedBox(height: 20),
+          if (hasToken)
+            pw.Container(
+              height: 140, // QR CODE DIPERBESAR (sebelumnya 120)
+              width: 140, // QR CODE DIPERBESAR
+              child: pw.BarcodeWidget(
+                barcode: pw.Barcode.qrCode(),
+                data: token!,
+                color: PdfColors.black,
+              ),
+            )
+          else
+            pw.Container(
+              height: 180,
+              width: 180,
+              alignment: pw.Alignment.center,
+              child: pw.Text(
+                'NOT SET',
+                style: pw.TextStyle(fontSize: 18, color: PdfColors.red, fontWeight: pw.FontWeight.bold),
+              ),
+            ),
+          // String teks dihapus dari sini agar fokus ke QR saja
+        ],
+      ),
+    );
+  }
+  // ------------------------------------
+
   void _showTokenDialog(BuildContext context, OnlineExamModel exam) {
     final theme = Theme.of(context);
     bool showTokenText = false;
+    final userRole = Get.find<UserController>().userData.value?.role;
 
     final ScreenshotController startScreenshotController = ScreenshotController();
     final ScreenshotController endScreenshotController = ScreenshotController();
@@ -92,9 +244,21 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                                   ),
                                 ],
                               ),
-                              IconButton(
-                                icon: const Icon(EvaIcons.close, color: Colors.grey),
-                                onPressed: () => Navigator.of(dialogContext).pop(),
+                              Row(
+                                children: [
+                                  if (userRole == 'admin')
+                                    Tooltip(
+                                      message: "Print Tokens (A4)",
+                                      child: IconButton(
+                                        icon: Icon(EvaIcons.printerOutline, color: theme.colorScheme.primary),
+                                        onPressed: () => _printTokens(exam),
+                                      ),
+                                    ),
+                                  IconButton(
+                                    icon: const Icon(EvaIcons.close, color: Colors.grey),
+                                    onPressed: () => Navigator.of(dialogContext).pop(),
+                                  ),
+                                ],
                               ),
                             ],
                           ),

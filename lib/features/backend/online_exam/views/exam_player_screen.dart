@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:loading_overlay/loading_overlay.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:no_screenshot/no_screenshot.dart'; // <-- Tambahan Import
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -50,10 +51,17 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
   final RxBool _isMessageMinimized = false.obs;
   String _lastMessage = "";
 
+  // INSTANCE NO SCREENSHOT
+  final _noScreenshot = NoScreenshot.instance;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+
+    // Matikan fitur screenshot saat masuk layar ujian
+    _noScreenshot.screenshotOff();
+
     controller = Get.put(
       ExamPlayerController(
         examId: widget.examId,
@@ -69,6 +77,9 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
 
   @override
   void dispose() {
+    // Nyalakan kembali fitur screenshot saat keluar dari layar ujian
+    _noScreenshot.screenshotOn();
+
     WidgetsBinding.instance.removeObserver(this);
     Get.delete<ExamPlayerController>(tag: widget.examResultId ?? widget.examId);
     super.dispose();
@@ -593,7 +604,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: PageView(
-          key: const PageStorageKey('exam_page_view'), // <-- ADD THIS LINE
+          key: const PageStorageKey('exam_page_view'),
           controller: controller.pageController,
           physics: const NeverScrollableScrollPhysics(),
           children: (controller.activeExamResult.value?.questions ?? []).map((questionId) {
@@ -1075,10 +1086,9 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                     ),
                   ),
 
-                  // MENGGUNAKAN STACK UNTUK FLOATING MESSAGE DENGAN HIT TEST AMAN
                   body: GestureDetector(
                     onTap: () => FocusScope.of(context).unfocus(),
-                    behavior: HitTestBehavior.translucent, // Perbaikan agar tap tidak tertelan
+                    behavior: HitTestBehavior.translucent,
                     child: Stack(
                       children: [
                         // KONTEN SOAL UTAMA
@@ -1090,7 +1100,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                           child: _buildQuestionArea(),
                         ),
 
-                        // FLOATING MESSAGE (Melayang di atas soal)
+                        // FLOATING MESSAGE
                         if (!isPaused && proctorMessage.isNotEmpty)
                           Positioned(
                             top: kSpacing,

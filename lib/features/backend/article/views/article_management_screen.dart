@@ -172,7 +172,7 @@ class _ArticleManagementScreenState extends State<ArticleManagementScreen> {
 
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
 
     return Wrap(
       spacing: _defaultSpacing,
@@ -214,7 +214,7 @@ class _ArticleManagementScreenState extends State<ArticleManagementScreen> {
         return Center(
           child: Text(
             controller.searchController.text.isEmpty ? AppHelper.translate('no_articles_yet') : AppHelper.translate('no_results_found'),
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         );
       }
@@ -286,7 +286,7 @@ class _ArticleCard extends StatelessWidget {
         children: [
           Text(
             article.title,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
@@ -347,7 +347,7 @@ class _ArticleCard extends StatelessWidget {
           Text(
             texts.join(' ').replaceAll(RegExp(r'\s+'), ' ').trim(),
             style: const TextStyle(
-              fontSize: 14,
+              fontSize: 13,
               height: 1.4,
             ),
             maxLines: 3,
@@ -383,7 +383,7 @@ class _ArticleCard extends StatelessWidget {
                             child: Center(
                               child: Text(
                                 '+${imageCount - 4} more',
-                                style: const TextStyle(color: Colors.white, fontSize: 14),
+                                style: const TextStyle(color: Colors.white, fontSize: 13),
                               ),
                             ),
                           ),

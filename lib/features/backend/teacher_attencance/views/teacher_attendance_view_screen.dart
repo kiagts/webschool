@@ -154,7 +154,7 @@ class _TeacherAttendanceViewScreenState extends State<TeacherAttendanceViewScree
               const SizedBox(height: 12),
               Text(
                 AppHelper.translate('no_attendance_records').toSentenceCase(),
-                style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 14),
+                style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13),
               ),
             ],
           ),
@@ -754,7 +754,7 @@ class _TeacherAttendanceViewScreenState extends State<TeacherAttendanceViewScree
               icon: Icon(Icons.calendar_today, size: compact ? 12 : 14, color: Theme.of(context).colorScheme.primary),
               label: Text(
                 DateFormat('MMMM yyyy').format(controller.selectedMonth.value),
-                style: TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color, fontSize: compact ? 11 : 13),
+                style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: compact ? 11 : 13),
               ),
             ),
           ),

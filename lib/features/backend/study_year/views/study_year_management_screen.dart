@@ -86,7 +86,7 @@ class _StudyYearManagementScreenState extends State<StudyYearManagementScreen> {
                   child: Center(
                     child: Text(
                       AppHelper.translate('no_study_years_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 )
@@ -126,7 +126,7 @@ class _StudyYearManagementScreenState extends State<StudyYearManagementScreen> {
                 ? Center(
                     child: Text(
                       AppHelper.translate('no_study_years_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   )
                 : SingleChildScrollView(
@@ -165,7 +165,7 @@ class _StudyYearManagementScreenState extends State<StudyYearManagementScreen> {
 
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
     return Wrap(
       spacing: kSpacing,
       children: [
@@ -228,7 +228,7 @@ class _StudyYearManagementScreenState extends State<StudyYearManagementScreen> {
                 Expanded(
                   child: Text(
                     studyYear.name ?? '',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
                 PopupMenuButton<String>(

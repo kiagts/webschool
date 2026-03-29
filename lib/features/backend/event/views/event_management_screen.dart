@@ -93,7 +93,7 @@ class _EventManagementScreenState extends State<EventManagementScreen> {
                   child: Center(
                     child: Text(
                       AppHelper.translate('no_events_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 )
@@ -133,7 +133,7 @@ class _EventManagementScreenState extends State<EventManagementScreen> {
                 ? Center(
                     child: Text(
                       AppHelper.translate('no_events_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   )
                 : SingleChildScrollView(
@@ -175,7 +175,7 @@ class _EventManagementScreenState extends State<EventManagementScreen> {
 
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
 
     return Wrap(
       spacing: kSpacing,
@@ -250,7 +250,7 @@ class _EventManagementScreenState extends State<EventManagementScreen> {
                       const SizedBox(width: 8),
                       Text(
                         AppHelper.translate('select_status').toSentenceCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: controller.selectedStatus.value != null ? Theme.of(context).colorScheme.primary : null,
@@ -313,11 +313,11 @@ class _EventManagementScreenState extends State<EventManagementScreen> {
                     children: [
                       Text(
                         event.title ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                       ),
                       Text(
                         '${AppHelper.dateFormat(timestamp: event.startAt, format: 'dd MMM yyyy HH:mm')} - ${AppHelper.dateFormat(timestamp: event.endAt, format: 'dd MMM yyyy HH:mm')}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w500,
                           fontSize: 11,
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
@@ -325,7 +325,7 @@ class _EventManagementScreenState extends State<EventManagementScreen> {
                       ),
                       Text(
                         AppHelper.translate(event.status ?? ''),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ],
                   ),
@@ -403,7 +403,7 @@ class _EventManagementScreenState extends State<EventManagementScreen> {
                   controller.totalEvents.value.toString(),
                 ],
               ).toSentenceCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
             ),
             Row(
               children: [
@@ -419,7 +419,7 @@ class _EventManagementScreenState extends State<EventManagementScreen> {
                 const SizedBox(width: 8),
                 Text(
                   '${controller.currentPage.value}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                 ),
                 const SizedBox(width: 8),
                 DynamicButton(
@@ -466,7 +466,7 @@ class _StatusPickerDialog extends StatelessWidget {
         children: [
           Text(
             AppHelper.translate('select_status').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 15,
               fontWeight: FontWeight.bold,
             ),
@@ -488,7 +488,7 @@ class _StatusPickerDialog extends StatelessWidget {
                 return ListTile(
                   title: Text(
                     status == null ? AppHelper.translate('all').toSentenceCase() : AppHelper.translate(status).toSentenceCase(),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: isSelected ? Theme.of(context).colorScheme.primary : null,
@@ -513,7 +513,7 @@ class _StatusPickerDialog extends StatelessWidget {
               onPressed: () => Navigator.pop(context),
               child: Text(
                 AppHelper.translate('done').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: Theme.of(context).colorScheme.primary,
                 ),

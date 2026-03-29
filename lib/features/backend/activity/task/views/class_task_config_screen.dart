@@ -89,7 +89,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
         title: Text(
           AppHelper.translate('assign_to_group').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -98,7 +98,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
                 ListTile(
                   title: Text(
                     '${AppHelper.translate('group').toSentenceCase()} ${index + 1}',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                   onTap: () {
                     controller.assignStudentToGroup(index, student.id!);
@@ -138,7 +138,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
           children: [
             Text(
               '${AppHelper.translate('group').toSentenceCase()} ${groupIndex + 1}',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 15),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold, fontSize: 15),
             ),
             const SizedBox(height: 5),
             ...(controller.groups[groupIndex]['studentIds'] as List<dynamic>? ?? []).map((studentId) {
@@ -158,7 +158,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
                   Expanded(
                     child: Text(
                       student?.name ?? AppHelper.translate('student').toTitleCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -201,7 +201,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
         appBar: AppBar(
           title: Text(
             '${AppHelper.translate(widget.initialStartTime == null ? 'configure_class' : 'edit_class_config').toTitleCase()} ${widget.classroom.name ?? ''}',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: SingleChildScrollView(
@@ -308,7 +308,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
                               onTap: controller.groupCount.value > 0 ? () => controller.autoArrangeGroups() : () => AppSnackbar.error(context, AppHelper.translate('set_group_count_first')),
                               builder: (isHovered) => Text(
                                 AppHelper.translate('auto_arrange').toSentenceCase(),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   color: Colors.white,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w400,
@@ -325,7 +325,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
                               onTap: controller.groupCount.value > 0 ? () => controller.resetGroups() : () => AppSnackbar.error(context, AppHelper.translate('set_group_count_first')),
                               builder: (isHovered) => Text(
                                 AppHelper.translate('reset').toSentenceCase(),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   color: Colors.white,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w400,
@@ -347,7 +347,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
                           children: [
                             Text(
                               AppHelper.translate('group_division').toTitleCase(),
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                             ),
                             SizedBox(height: kSpacing),
                             Obx(
@@ -376,7 +376,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
                             SizedBox(height: kSpacing),
                             Text(
                               AppHelper.translate('unassigned_students').toTitleCase(),
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                             ),
                             SizedBox(height: kSpacing),
                             Obx(
@@ -430,7 +430,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
                               SizedBox(width: 5),
                               Text(
                                 AppHelper.translate('save').toTitleCase(),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                   color: Colors.white,
@@ -466,7 +466,7 @@ class _ClassTaskConfigScreenState extends State<ClassTaskConfigScreen> {
       mainAxisSize: MainAxisSize.min,
       spacing: 5,
       children: [
-        Text(student.name ?? '', style: Theme.of(context).textTheme.bodyMedium),
+        Text(student.name ?? '', style: Theme.of(context).textTheme.bodySmall),
         IconButton(
           icon: Icon(
             Remix.add_line,

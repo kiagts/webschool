@@ -541,7 +541,7 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
           ),
           Text(
             controller.activity.briefDescription ?? 'No description available.',
-            style: theme.textTheme.bodyMedium?.copyWith(
+            style: theme.textTheme.bodySmall?.copyWith(
               height: 1.6,
               color: colorScheme.onSurface.withOpacity(0.8),
             ),
@@ -572,7 +572,7 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
           );
           return Text(
             slide.title,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: fontSize, fontWeight: FontWeight.bold, color: Colors.black87),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, fontWeight: FontWeight.bold, color: Colors.black87),
           );
         },
       ),
@@ -599,10 +599,10 @@ class _SlideDeckDetailScreenState extends State<SlideDeckDetailScreen> with Full
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-              p: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: fontSize, color: Colors.black87),
-              listBullet: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: fontSize, color: Colors.black87),
-              strong: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: fontSize, fontWeight: FontWeight.w700, color: Colors.black87),
-              em: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: fontSize, fontStyle: FontStyle.italic, color: Colors.black87),
+              p: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, color: Colors.black87),
+              listBullet: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, color: Colors.black87),
+              strong: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, fontWeight: FontWeight.w700, color: Colors.black87),
+              em: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, fontStyle: FontStyle.italic, color: Colors.black87),
             ),
           );
         },

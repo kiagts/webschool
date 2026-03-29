@@ -121,7 +121,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
 
     // D. Title Styles
     final titleStyle = excel_package.CellStyle(
-      fontSize: 14,
+      fontSize: 13,
       bold: true,
       fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri),
       horizontalAlign: excel_package.HorizontalAlign.Left,
@@ -737,7 +737,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
         style: TextStyle(
           fontSize: 13,
           fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
-          color: isMuted ? Colors.grey.shade400 : Theme.of(context).textTheme.bodyMedium?.color,
+          color: isMuted ? Colors.grey.shade400 : Theme.of(context).textTheme.bodySmall?.color,
         ),
       ),
     );
@@ -889,7 +889,7 @@ class _QuizManagementScreenState extends State<QuizManagementScreen> {
   }
 
   PopupMenuItem<String> _buildPopupItem(String value, String label, IconData icon, Color? color) {
-    final c = color ?? Theme.of(context).textTheme.bodyMedium?.color;
+    final c = color ?? Theme.of(context).textTheme.bodySmall?.color;
     return PopupMenuItem<String>(
       value: value,
       child: Row(

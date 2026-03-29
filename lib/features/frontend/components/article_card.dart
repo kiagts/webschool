@@ -139,7 +139,7 @@ class ArticleCard extends StatelessWidget {
             child: Text(
               texts,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: 13,
                 height: 1.5,
                 color: Colors.grey.shade700,
               ),

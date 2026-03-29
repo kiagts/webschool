@@ -272,7 +272,7 @@ class YoutubePlayerUI extends StatelessWidget {
                     ),
                     Text(
                       value.metaData.duration.toHHMMSS(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontSize: 12),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white, fontSize: 12),
                     ),
                     const SizedBox(width: 8),
                     IconButton(

@@ -78,7 +78,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kBorderRadius)),
           title: Text(
             AppHelper.translate('question_group').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 16,
               fontWeight: FontWeight.bold,
             ),
@@ -99,8 +99,8 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
               onPressed: () => Navigator.pop(dialogContext),
               child: Text(
                 AppHelper.translate('close').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontSize: 14,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 13,
                   color: Colors.grey.shade700,
                 ),
               ),
@@ -152,7 +152,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   child: Center(
                     child: Text(
                       AppHelper.translate('please_select_group').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                     ),
                   ),
                 )
@@ -191,7 +191,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                 ? Center(
                     child: Text(
                       AppHelper.translate('please_select_group').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                     ),
                   )
                 : SingleChildScrollView(
@@ -212,7 +212,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
         icon: Icon(Icons.arrow_drop_down, color: Theme.of(context).colorScheme.onSurface),
         label: Text(
           controller.selectedQuestionGroup.value == null ? AppHelper.translate('select_group').toTitleCase() : controller.selectedQuestionGroup.value!.title ?? '',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
         ),
       ),
     );
@@ -245,7 +245,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
 
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
 
     return Wrap(
       spacing: isMobile ? 8 : kSpacing,
@@ -393,12 +393,12 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                         ),
                         child: Text(
                           '${index + 1}',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12, color: Colors.white),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12, color: Colors.white),
                         ),
                       ),
                       Text(
                         QuestionModel.questionTypeText(item.questionType) ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontSize: 13,
                         ),
                       ),
@@ -411,7 +411,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   // Group
                   Text(
                     '${AppHelper.translate('group').toTitleCase()}: ${group?.title ?? AppHelper.translate('unknown')}',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontSize: 13,
                     ),
                   ),
@@ -420,7 +420,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                     // Created By
                     Text(
                       '${AppHelper.translate('created_by').toTitleCase()}: ${teacher?.name ?? AppHelper.translate('unknown')}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 13,
                       ),
                     ),
@@ -429,7 +429,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   // Mark
                   Text(
                     '${AppHelper.translate('mark').toTitleCase()}: ${item.mark}',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontSize: 13,
                     ),
                   ),
@@ -477,7 +477,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   const SizedBox(width: 4),
                   Text(
                     controller.isLoading.value ? AppHelper.translate('loading').toSentenceCase() : AppHelper.translate('load_more').toSentenceCase(),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Colors.white,
                       fontSize: 13,
                     ),

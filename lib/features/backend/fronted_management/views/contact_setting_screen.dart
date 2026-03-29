@@ -100,7 +100,7 @@ class _ContactSettingScreenState extends State<ContactSettingScreen> {
                   SizedBox(width: 5),
                   Text(
                     AppHelper.translate('save').toTitleCase(),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
@@ -125,7 +125,7 @@ class _ContactSettingScreenState extends State<ContactSettingScreen> {
     required Rx<XFile?> fileImage,
   }) => Column(
     children: [
-      Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+      Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
       const SizedBox(height: kSpacing * 2),
       Center(
         child: ImageFieldWidget(

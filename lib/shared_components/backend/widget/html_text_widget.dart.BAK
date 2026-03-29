@@ -72,7 +72,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
   Widget build(BuildContext context) {
     // 1. Get Theme Colors
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = Theme.of(context).textTheme.bodyMedium?.color ?? (isDark ? Colors.white : Colors.black);
+    final textColor = Theme.of(context).textTheme.bodySmall?.color ?? (isDark ? Colors.white : Colors.black);
 
     return SizedBox(
       width: double.infinity,
@@ -80,7 +80,7 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
         data: _processedMarkdown,
         selectable: false,
         styleSheet: MarkdownStyleSheet(
-          p: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          p: Theme.of(context).textTheme.bodySmall?.copyWith(
             fontSize: widget.fontSize ?? 14,
             height: 1.6,
             color: textColor,

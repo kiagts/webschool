@@ -147,7 +147,7 @@ class _PartnersState extends State<Partners> {
                                     SizedBox(height: 5),
                                     Text(
                                       _agency.name ?? '',
-                                      style: body(color: Colors.black54, fontSize: 14),
+                                      style: body(color: Colors.black54, fontSize: 13),
                                       textAlign: TextAlign.center,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,

@@ -90,7 +90,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                   child: Center(
                     child: Text(
                       AppHelper.translate('no_track_majors_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 )
@@ -130,7 +130,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                 ? Center(
                     child: Text(
                       AppHelper.translate('no_track_majors_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   )
                 : SingleChildScrollView(
@@ -169,7 +169,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
 
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
     return Wrap(
       spacing: kSpacing,
       children: [
@@ -236,7 +236,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                     children: [
                       Text(
                         trackMajor.name ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
                       ),
                       if (institutionController.schoolSetting.value?.type == 'university')
                         Obx(
@@ -244,7 +244,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                             FacultyModel? faculty = controller.faculties.firstWhereOrNull((e) => e.id == trackMajor.facultyId);
                             return Text(
                               '${AppHelper.translate('faculty').toSentenceCase()} : ${faculty?.name ?? ''}',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 fontWeight: FontWeight.w400,
                                 fontSize: 13,
                                 color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
@@ -258,7 +258,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                             DepartmentModel? department = controller.departments.firstWhereOrNull((e) => e.id == trackMajor.departmentId);
                             return Text(
                               '${AppHelper.translate('department').toSentenceCase()} : ${department?.name ?? ''}',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 fontWeight: FontWeight.w400,
                                 fontSize: 13,
                                 color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
@@ -268,7 +268,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                         ),
                       Text(
                         '${AppHelper.translate('mode').toSentenceCase()} : ${trackMajor.learningMode}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w400,
                           fontSize: 12,
                           fontStyle: FontStyle.italic,

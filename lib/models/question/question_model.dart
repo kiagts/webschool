@@ -202,4 +202,15 @@ class McqOptionModel {
     jsonMap.removeWhere((key, value) => value == null);
     return jsonMap;
   }
+
+  // Tambahkan method copyWith di sini
+  McqOptionModel copyWith({
+    String? id,
+    String? text,
+  }) {
+    return McqOptionModel(
+      id: id ?? this.id,
+      text: text ?? this.text,
+    );
+  }
 }

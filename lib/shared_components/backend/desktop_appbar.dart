@@ -117,7 +117,7 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
                                 const SizedBox(height: 10),
                                 Text(
                                   'No notifications',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                     color: Theme.of(context).disabledColor,
                                   ),
                                 ),
@@ -164,8 +164,8 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
                                       children: [
                                         Text(
                                           notification.title,
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                            fontSize: 14,
+                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                            fontSize: 13,
                                             fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
                                           ),
                                           maxLines: 1,
@@ -282,7 +282,7 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
                                       user?.name ?? "Guest",
                                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                         fontWeight: FontWeight.bold,
-                                        fontSize: 14,
+                                        fontSize: 13,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -403,9 +403,9 @@ class _DesktopAppBarState extends State<DesktopAppBar> {
             Expanded(
               child: Text(
                 text,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w600,
-                  fontSize: 14,
+                  fontSize: 13,
                 ),
               ),
             ),

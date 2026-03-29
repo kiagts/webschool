@@ -3,6 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:material_tag_editor/tag_editor.dart';
+
+// --- TAMBAHAN IMPORT UNTUK MARKDOWN LATEX ---
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
+import 'package:markdown/markdown.dart' as md;
+// ---------------------------------------------
+
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -60,7 +67,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
         appBar: AppBar(
           title: Text(
             widget.question == null ? AppHelper.translate('add_question').toTitleCase() : AppHelper.translate('edit_question').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
           ),
         ),
         body: SingleChildScrollView(
@@ -157,18 +164,65 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                           ),
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: FormBuilderTextField(
-                          name: 'explanation',
-                          controller: formController.explanation,
-                          maxLines: 4,
-                          decoration: AppDecoration.customInputDecoration(
-                            context,
-                            hintText: AppHelper.translate('explanation').toSentenceCase(),
-                            labelText: AppHelper.translate('explanation').toTitleCase(),
-                          ),
-                          style: AppDecoration.inputTextStyle(context),
+
+                      // --- WIDGET EXPLANATION BARU DENGAN DUKUNGAN MARKDOWN/LATEX ---
+                      FractionallySizedBox(
+                        widthFactor: 1, // Dibuat full width agar markdown terbaca jelas
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          child: Obx(() {
+                            final isEditing = formController.isEditingExplanation.value;
+                            final text = formController.explanation.text;
+
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(AppHelper.translate('explanation').toTitleCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
+                                    IconButton(
+                                      icon: Icon(isEditing ? Icons.check_circle : Icons.edit_outlined, color: isEditing ? Colors.green : Theme.of(context).colorScheme.primary),
+                                      tooltip: isEditing ? 'Save Changes' : 'Edit Explanation',
+                                      onPressed: () => formController.toggleEditExplanation(),
+                                      iconSize: 20,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                if (isEditing)
+                                  FormBuilderTextField(
+                                    name: 'explanation',
+                                    controller: formController.explanation,
+                                    maxLines: null,
+                                    decoration: AppDecoration.customInputDecoration(
+                                      context,
+                                      hintText: '${AppHelper.translate('explanation').toSentenceCase()} (Markdown & LaTeX)',
+                                    ),
+                                    style: AppDecoration.inputTextStyle(context),
+                                  )
+                                else
+                                  GestureDetector(
+                                    onTap: () => formController.toggleEditExplanation(),
+                                    child: Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: Theme.of(context).scaffoldBackgroundColor,
+                                        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3)),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: MarkdownBody(
+                                        data: text.isNotEmpty ? text : '*No explanation provided. Tap to edit.*',
+                                        builders: {'latex': LatexElementBuilder()},
+                                        extensionSet: md.ExtensionSet([LatexBlockSyntax()], [LatexInlineSyntax()]),
+                                        styleSheet: MarkdownStyleSheet(p: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: text.isEmpty ? Colors.grey : null)),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          }),
                         ),
                       ),
                     ],
@@ -185,7 +239,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                         hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
                         builder: (isHovered) => Text(
                           AppHelper.translate('save').toSentenceCase(),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: isHovered ? Colors.white70 : Colors.white,
                           ),
                         ),
@@ -248,84 +302,123 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
   Widget _mcqBestAnswerField() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      GestureDetector(
+      InkWell(
+        splashColor: Colors.transparent,
+        hoverColor: Colors.transparent,
         onTap: () => AppBottomSheet.show(context: context, child: bestAnswerSelect()),
         child: Container(
           height: 48,
           width: double.infinity,
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(color: Colors.blueGrey.shade50, borderRadius: BorderRadius.circular(10)),
-          child: Text(formController.mcqBestAnswer.isEmpty ? AppHelper.translate('select_best_answer').toSentenceCase() : getMcqBestAnswerText(), style: Theme.of(context).textTheme.bodyMedium),
+          child: Text(formController.mcqBestAnswer.isEmpty ? AppHelper.translate('select_best_answer').toSentenceCase() : getMcqBestAnswerText(), style: Theme.of(context).textTheme.bodySmall),
         ),
       ),
     ],
   );
 
-  Widget mcqOptionField() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const SizedBox(height: 20),
-      Text(AppHelper.translate('options').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ...formController.mcqOptions.map((option) {
-            int index = formController.mcqOptions.indexOf(option);
-            return Padding(
-              key: ValueKey(option.id),
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FormBuilderTextField(
-                      name: 'option_${option.id}',
-                      controller: formController.mcqOptionsText[option.id],
-                      maxLines: 2,
-                      decoration: AppDecoration.customInputDecoration(
-                        context,
-                        hintText: '${AppHelper.translate('option').toSentenceCase()} #${index + 1}',
-                      ),
-                      style: AppDecoration.inputTextStyle(context),
+  // --- WIDGET MCQ OPTION BARU DENGAN DUKUNGAN MARKDOWN/LATEX ---
+  Widget mcqOptionField() => Obx(
+    () => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 20),
+        Text(AppHelper.translate('options').toSentenceCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ...formController.mcqOptions.map((option) {
+              int index = formController.mcqOptions.indexOf(option);
+              final isEditing = formController.editingOptionId.value == option.id;
+              final textCtrl = formController.mcqOptionsText[option.id]!;
+
+              return Padding(
+                key: ValueKey(option.id),
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: isEditing
+                          ? FormBuilderTextField(
+                              name: 'option_${option.id}',
+                              controller: textCtrl,
+                              maxLines: null,
+                              decoration: AppDecoration.customInputDecoration(
+                                context,
+                                hintText: '${AppHelper.translate('option').toSentenceCase()} #${index + 1} (Markdown & LaTeX)',
+                              ),
+                              style: AppDecoration.inputTextStyle(context),
+                            )
+                          : GestureDetector(
+                              onTap: () => formController.toggleEditOption(option.id!),
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).scaffoldBackgroundColor,
+                                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3)),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: MarkdownBody(
+                                  data: textCtrl.text.isNotEmpty ? textCtrl.text : '*Empty Option. Tap to edit.*',
+                                  builders: {'latex': LatexElementBuilder()},
+                                  extensionSet: md.ExtensionSet([LatexBlockSyntax()], [LatexInlineSyntax()]),
+                                  styleSheet: MarkdownStyleSheet(p: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: textCtrl.text.isEmpty ? Colors.grey : null)),
+                                ),
+                              ),
+                            ),
                     ),
-                  ),
-                  SizedBox(
-                    width: 30,
-                    child: IconButton(
+                    const SizedBox(width: 8),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: isEditing ? 'Save Changes' : 'Edit Option',
+                      icon: Icon(isEditing ? Icons.check_circle : Icons.edit_outlined, color: isEditing ? Colors.green : Theme.of(context).colorScheme.primary, size: 24),
+                      onPressed: () => formController.toggleEditOption(option.id!),
+                      iconSize: 20,
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Delete Option',
+                      iconSize: 20,
                       onPressed: () {
                         formController.mcqOptionsText.remove(option.id);
                         formController.mcqOptions.removeAt(index);
                         formController.mcqBestAnswer.remove(option.id);
                       },
-                      icon: const Icon(Icons.delete_outlined, color: Colors.red, size: 20),
+                      icon: const Icon(Icons.delete_outlined, color: Colors.red, size: 24),
                     ),
-                  ),
-                ],
-              ),
-            );
-          }),
-        ],
-      ),
-      const SizedBox(height: 10),
-      DynamicButton(
-        onTap: () {
-          String id = AppHelper.generateRandomString(10);
-          formController.mcqOptionsText[id] = TextEditingController();
-          formController.mcqOptions.add(McqOptionModel(id: id, text: ''));
-        },
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-        builder: (isHovered) => Text(
-          AppHelper.translate(formController.mcqOptionsText.isEmpty ? 'add_option' : 'add_more').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: isHovered ? Colors.white70 : Colors.white),
+                  ],
+                ),
+              );
+            }),
+          ],
         ),
-      ),
-      if (formController.mcqOptions.isNotEmpty) ...[
-        const SizedBox(height: 20),
-        Text(AppHelper.translate('best_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium),
-        const SizedBox(height: 8),
-        _mcqBestAnswerField(),
+        const SizedBox(height: 10),
+        DynamicButton(
+          onTap: () {
+            String id = AppHelper.generateRandomString(10);
+            formController.mcqOptionsText[id] = TextEditingController();
+            formController.mcqOptions.add(McqOptionModel(id: id, text: ''));
+            // Langsung buka mode edit untuk opsi baru
+            formController.toggleEditOption(id);
+          },
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+          builder: (isHovered) => Text(
+            AppHelper.translate(formController.mcqOptionsText.isEmpty ? 'add_option' : 'add_more').toSentenceCase(),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: isHovered ? Colors.white70 : Colors.white),
+          ),
+        ),
+        if (formController.mcqOptions.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Text(AppHelper.translate('best_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          _mcqBestAnswerField(),
+        ],
       ],
-    ],
+    ),
   );
 
   Widget crossWordField() => Obx(
@@ -336,7 +429,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('${AppHelper.translate('grid_number').toSentenceCase()}: ${formController.crossWordGrid.value.toInt()}', style: Theme.of(context).textTheme.bodyMedium),
+            Text('${AppHelper.translate('grid_number').toSentenceCase()}: ${formController.crossWordGrid.value.toInt()}', style: Theme.of(context).textTheme.bodySmall),
             Text(
               '${formController.crossWordGrid.value.toInt()} x ${formController.crossWordGrid.value.toInt()}',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
@@ -355,7 +448,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
         ),
         Text(
           'Choose appropriate grid number for difficulty purposes, number of character in answer must not > grid number',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontStyle: FontStyle.italic),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontStyle: FontStyle.italic),
         ),
         const SizedBox(height: 20),
 
@@ -363,7 +456,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Variations: ${formController.numVariations.value}', style: Theme.of(context).textTheme.bodyMedium),
+            Text('Variations: ${formController.numVariations.value}', style: Theme.of(context).textTheme.bodySmall),
             SizedBox(
               height: 40,
               child: ToggleButtons(
@@ -378,7 +471,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
         ),
 
         const SizedBox(height: 20),
-        Text(AppHelper.translate('list_of_crossword_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium),
+        Text(AppHelper.translate('list_of_crossword_answer').toSentenceCase(), style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 10),
         TagEditor(
           controller: formController.crossWordAnswerController,
@@ -387,7 +480,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
           hasAddButton: false,
           minTextFieldWidth: 120,
           tagSpacing: 10,
-          textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+          textStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
           inputDecoration: InputDecoration(
             hintText: AppHelper.translate('crossword_answer').toSentenceCase(),
           ),
@@ -435,7 +528,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("Grid Previews", style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold)),
+              Text("Grid Previews", style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
               if (!formController.isGenerating.value)
                 TextButton.icon(
                   onPressed: () => formController.resetAndRegenerate(),
@@ -574,7 +667,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                         letters: currentGrid,
                         solvedLocations: formController.solvedLocationsList[index],
                         spacing: spacing,
-                        textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        textStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontSize: (space * 0.6).clamp(10, 20), // Dynamic font size based on cell size
                           fontWeight: FontWeight.bold,
                         ),
@@ -598,7 +691,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
         children: [
           Checkbox(value: formController.subjectiveAutoValidate.value, onChanged: (value) => formController.subjectiveAutoValidate.value = value ?? false),
           const SizedBox(width: 10),
-          Text(AppHelper.translate('auto_validate'), style: Theme.of(context).textTheme.bodyMedium),
+          Text(AppHelper.translate('auto_validate'), style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
       if (formController.subjectiveAutoValidate.value)
@@ -609,7 +702,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${AppHelper.translate('possible_answer').toSentenceCase()}*', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14)),
+              Text('${AppHelper.translate('possible_answer').toSentenceCase()}*', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13)),
               const SizedBox(height: 8),
               TagEditor(
                 controller: formController.subjectiveAnswerController,
@@ -618,7 +711,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                 hasAddButton: false,
                 minTextFieldWidth: 120,
                 tagSpacing: 10,
-                textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                textStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                 inputDecoration: InputDecoration(
                   fillColor: Colors.grey.shade100,
                   border: OutlineInputBorder(
@@ -661,7 +754,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
         children: [
           Checkbox(value: formController.subjectiveAllowFileUpload.value, onChanged: (value) => formController.subjectiveAllowFileUpload.value = value ?? false),
           const SizedBox(width: 10),
-          Text(AppHelper.translate('allow_file_upload'), style: Theme.of(context).textTheme.bodyMedium),
+          Text(AppHelper.translate('allow_file_upload'), style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
     ],
@@ -679,7 +772,15 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
             return CheckboxListTile(
               contentPadding: const EdgeInsets.all(0),
               controlAffinity: ListTileControlAffinity.leading,
-              title: Text(formController.mcqOptionsText[element.id]?.text ?? '', style: Theme.of(context).textTheme.bodyMedium),
+
+              // Tampilkan markdown latex ringan di dropdown jawaban benar
+              title: MarkdownBody(
+                data: formController.mcqOptionsText[element.id]?.text ?? '',
+                styleSheet: MarkdownStyleSheet(p: Theme.of(context).textTheme.bodySmall),
+                builders: {'latex': LatexElementBuilder()},
+                extensionSet: md.ExtensionSet([LatexBlockSyntax()], [LatexInlineSyntax()]),
+              ),
+
               value: formController.mcqBestAnswer.contains(element.id),
               selected: formController.mcqBestAnswer.contains(element.id),
               onChanged: (value) {

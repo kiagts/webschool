@@ -609,9 +609,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                 children: [
                   Text(
                     slot.timeRange.startTime.format(context),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: slot.status == ScheduleStatus.inProgress ? accentColor : Theme.of(context).textTheme.bodyMedium?.color,
+                      color: slot.status == ScheduleStatus.inProgress ? accentColor : Theme.of(context).textTheme.bodySmall?.color,
                     ),
                   ),
                   Text(
@@ -878,7 +878,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                   activity.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),
                 Row(
@@ -927,7 +927,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                                     children: [
                                       TextSpan(
                                         text: "${activity.submittedCount.value}",
-                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
                                       ),
                                       TextSpan(
                                         text: "/${activity.totalStudents.value}",

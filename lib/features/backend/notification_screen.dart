@@ -25,7 +25,7 @@ class NotificationsScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           AppHelper.translate('notification').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
         ),
         elevation: 0,
         backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
@@ -67,7 +67,7 @@ class NotificationsScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   "We'll let you know when something arrives.",
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Colors.grey,
                   ),
                 ),
@@ -215,7 +215,7 @@ class _NotificationCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     notification.message,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: isDark ? Colors.white70 : Colors.black54,
                       height: 1.4,
                     ),

@@ -120,7 +120,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
 
   Widget floatingText(String text) => Text(
     text.toTitleCase(),
-    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+    style: Theme.of(context).textTheme.bodySmall?.copyWith(
       fontWeight: FontWeight.w600,
       fontSize: 13,
       color: Theme.of(context).colorScheme.onSurface,
@@ -193,7 +193,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
                                 Icon(EvaIcons.questionMarkCircle, color: Theme.of(context).primaryColor),
                                 Text(
                                   AppHelper.translate('tickets').toTitleCase(),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
                                 ),
                               ],
                             ),
@@ -243,7 +243,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
           ),
           Text(
             AppHelper.translate('create_or_view_tickets').toSentenceCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13),
           ),
         ],
       ),
@@ -279,13 +279,13 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
         children: [
           Text(
             label.toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 5),
           Text(
             count.toString(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 18, color: controller.getStatusColor(status)),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 18, color: controller.getStatusColor(status)),
           ),
         ],
       ),
@@ -338,7 +338,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
                       Expanded(
                         child: Text(
                           '${department.name} | ${topic.name} - ${DateFormat('MMM dd, yyyy').format(ticket.createdAt.toDate())}',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10),
                         ),
                       ),
                       Container(
@@ -346,26 +346,26 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
                         decoration: BoxDecoration(color: controller.getStatusColor(ticket.status ?? 'open'), borderRadius: BorderRadius.circular(50)),
                         child: Text(
                           AppHelper.translate(ticket.status ?? 'open').toTitleCase(),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11, color: Colors.white),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, color: Colors.white),
                         ),
                       ),
                     ],
                   ),
                   Text(
                     student.name ?? '',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   Text(
                     ticket.title,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
                     ticket.notice ?? '',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -387,14 +387,14 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
         backgroundColor: Theme.of(context).cardColor,
         title: Text(
           AppHelper.translate('delete_ticket').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
         ),
         content: Text(
           AppHelper.translate('confirm_delete_ticket'),
-          style: Theme.of(context).textTheme.bodyMedium,
+          style: Theme.of(context).textTheme.bodySmall,
         ),
         actions: [
           TextButton(
@@ -424,7 +424,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
         backgroundColor: Theme.of(context).cardColor,
         title: Text(
           AppHelper.translate('ticket_stats').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
@@ -437,7 +437,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
                   ? _buildStatsCards()
                   : Text(
                       AppHelper.translate('no_stats_available'),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
             ),
           ),

@@ -167,7 +167,7 @@ class _PlayerWidgetState extends State<PlayerWidget> {
               : _duration != null
               ? _durationText
               : '',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
         ),
       ],
     );

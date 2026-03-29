@@ -50,7 +50,7 @@ class _ArticleFormScreenState extends State<ArticleFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate(widget.articleId == null ? 'add_article' : 'edit_article').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+            style: Theme.of(context).textTheme.bodySmall!.copyWith(
               fontSize: 15,
               fontWeight: FontWeight.bold,
             ),
@@ -81,7 +81,7 @@ class _ArticleFormScreenState extends State<ArticleFormScreen> {
                           labelText: AppHelper.translate('title').toTitleCase(),
                           hintText: AppHelper.translate('enter_article_title').toTitleCase(),
                         ),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurface,
                           fontSize: 13,
                         ),

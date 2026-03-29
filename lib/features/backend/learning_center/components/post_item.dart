@@ -49,7 +49,7 @@ class _PostItemWidgetState extends State<PostItemWidget> {
         children: [
           ListTile(
             leading: Icon(Remix.reply_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
-            title: Text(AppHelper.translate('reply'), style: Theme.of(context).textTheme.bodyMedium),
+            title: Text(AppHelper.translate('reply'), style: Theme.of(context).textTheme.bodySmall),
             onTap: () {
               debugPrint('Reply pressed for post: ${widget.post.id}');
               widget.controller.replyTo.value = widget.post.id;
@@ -61,7 +61,7 @@ class _PostItemWidgetState extends State<PostItemWidget> {
           if (widget.controller.isTutor || widget.post.senderId == widget.controller.userId)
             ListTile(
               leading: Icon(Remix.edit_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
-              title: Text(AppHelper.translate('edit'), style: Theme.of(context).textTheme.bodyMedium),
+              title: Text(AppHelper.translate('edit'), style: Theme.of(context).textTheme.bodySmall),
               onTap: () {
                 debugPrint('Edit pressed for post: ${widget.post.id}');
                 widget.controller.handleEditPost(widget.post);
@@ -73,7 +73,7 @@ class _PostItemWidgetState extends State<PostItemWidget> {
           if (widget.controller.isTutor || widget.post.senderId == widget.controller.userId)
             ListTile(
               leading: Icon(Remix.delete_bin_line, color: Colors.red),
-              title: Text(AppHelper.translate('delete'), style: Theme.of(context).textTheme.bodyMedium),
+              title: Text(AppHelper.translate('delete'), style: Theme.of(context).textTheme.bodySmall),
               onTap: () {
                 debugPrint('Delete pressed for post: ${widget.post.id}');
                 widget.showDeleteConfirmationDialog(context, widget.post.id!);
@@ -131,12 +131,12 @@ class _PostItemWidgetState extends State<PostItemWidget> {
                           RichText(
                             text: TextSpan(
                               text: user?.name ?? '',
-                              style: Theme.of(context).textTheme.bodyMedium,
+                              style: Theme.of(context).textTheme.bodySmall,
                               children: [
                                 WidgetSpan(child: SizedBox(width: 10)),
                                 TextSpan(
                                   text: DateFormat('dd/MM/yyyy HH:mm a').format(widget.post.timestamp.toDate()),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                                 ),
                               ],
                             ),
@@ -159,7 +159,7 @@ class _PostItemWidgetState extends State<PostItemWidget> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(parentUser?.name ?? 'Unknown', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                                      Text(parentUser?.name ?? 'Unknown', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600)),
                                       SizedBox(height: 8),
                                       if (parentPost != null) widget.postContent(post: parentPost),
                                     ],

@@ -43,7 +43,7 @@ class _StudyYearFormScreenState extends State<StudyYearFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate('study_year_form').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: SingleChildScrollView(
@@ -100,7 +100,7 @@ class _StudyYearFormScreenState extends State<StudyYearFormScreen> {
                           SizedBox(width: 5),
                           Text(
                             AppHelper.translate('save').toTitleCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
                               color: Colors.white,

@@ -120,7 +120,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
                 const SizedBox(height: 8),
                 Text(
                   'Leaving the app during the quiz is prohibited. Further attempts may result in disqualification.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
@@ -209,7 +209,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
                     const SizedBox(height: 8),
                     Text(
                       quiz.briefDescription!,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
                     ),
                   ],
 
@@ -252,7 +252,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
                     const SizedBox(height: 12),
                     Text(
                       quiz.quizInstruction!,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5, fontSize: 14),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.5, fontSize: 13),
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -594,7 +594,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
-                          fontSize: 14,
+                          fontSize: 13,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -753,7 +753,7 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
                   const SizedBox(width: 4),
                   Text(
                     "Info",
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodyMedium?.color),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodySmall?.color),
                   ),
                 ],
               ],

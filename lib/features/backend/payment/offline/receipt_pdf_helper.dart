@@ -163,7 +163,7 @@ class ReceiptPdfHelper {
                       children: [
                         pw.Text(
                           schoolName.toUpperCase(),
-                          style: pw.TextStyle(font: fontBold, fontSize: 14, color: primaryColor),
+                          style: pw.TextStyle(font: fontBold, fontSize: 13, color: primaryColor),
                         ),
                         pw.SizedBox(height: 4),
                         pw.Text(
@@ -192,7 +192,7 @@ class ReceiptPdfHelper {
                         ),
                         pw.SizedBox(height: 2),
                         // SAFE SUBSTRING
-                        pw.Text("#${(transaction.id.length > 8 ? transaction.id.substring(0, 8) : transaction.id).toUpperCase()}", style: pw.TextStyle(font: fontBold, fontSize: 14)),
+                        pw.Text("#${(transaction.id.length > 8 ? transaction.id.substring(0, 8) : transaction.id).toUpperCase()}", style: pw.TextStyle(font: fontBold, fontSize: 13)),
                       ],
                     ),
                   ),

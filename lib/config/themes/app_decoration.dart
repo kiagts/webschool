@@ -13,10 +13,10 @@ class AppDecoration {
   }) {
     return InputDecoration(
       hintText: hintText,
-      label: labelText == null ? null : Text(labelText, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600)),
-      hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+      label: labelText == null ? null : Text(labelText, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w600)),
+      hintStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
       floatingLabelBehavior: FloatingLabelBehavior.always,
-      floatingLabelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
+      floatingLabelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
       prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
       filled: true,
@@ -37,5 +37,5 @@ class AppDecoration {
     );
   }
 
-  static TextStyle? inputTextStyle(BuildContext context) => Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13);
+  static TextStyle? inputTextStyle(BuildContext context) => Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13);
 }

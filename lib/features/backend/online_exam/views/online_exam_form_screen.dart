@@ -221,7 +221,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                               name: 'enableSuspiciousProtection',
                               title: Text(
                                 'Anti-Cheating',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
                               ),
                               decoration: const InputDecoration(
                                 border: InputBorder.none,
@@ -355,7 +355,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                           ),
                           title: Text(
                             className,
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
                           ),
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,

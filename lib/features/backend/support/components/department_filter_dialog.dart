@@ -20,7 +20,7 @@ class DepartmentFilterDialog {
         backgroundColor: Theme.of(context).cardColor,
         title: Text(
           AppHelper.translate('filter_department').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
         ),
         content: SizedBox(
           width: 400,
@@ -63,7 +63,7 @@ class DepartmentFilterDialog {
         },
         splashFactory: InkRipple.splashFactory,
         customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-        child: Text(name ?? '', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: controller.selectedDepartmentFilter.value == deptId ? primary : null)),
+        child: Text(name ?? '', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: controller.selectedDepartmentFilter.value == deptId ? primary : null)),
       ),
     );
   }

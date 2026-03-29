@@ -53,7 +53,7 @@ class _LessonMaterialFormState extends State<LessonMaterialForm> {
               children: [
                 Text(
                   AppHelper.translate('add_material').toSentenceCase(),
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.bold, fontSize: 14),
+                  style: Theme.of(context).textTheme.bodySmall!.copyWith(fontWeight: FontWeight.bold, fontSize: 13),
                 ),
                 SizedBox(height: kSpacing),
                 FormBuilderTextField(
@@ -94,7 +94,7 @@ class _LessonMaterialFormState extends State<LessonMaterialForm> {
                     onTap: () => widget.controller.addMaterial(context, url: widget.controller.materialUrlController.text).then((_) => Navigator.pop(context)),
                     builder: (isHovered) => Text(
                       AppHelper.translate('add_link').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 13),
+                      style: Theme.of(context).textTheme.bodySmall!.copyWith(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 13),
                     ),
                     backgroundColor: Theme.of(context).colorScheme.primary,
                     hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
@@ -129,7 +129,7 @@ class _LessonMaterialFormState extends State<LessonMaterialForm> {
                               },
                               builder: (isHovered) => Text(
                                 AppHelper.translate('upload_file').toSentenceCase(),
-                                style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                                style: Theme.of(context).textTheme.bodySmall!.copyWith(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 13,
                                   color: Colors.white,
@@ -145,7 +145,7 @@ class _LessonMaterialFormState extends State<LessonMaterialForm> {
                             SizedBox(height: 8),
                             Text(
                               AppHelper.translate('uploading').toSentenceCase() + ': ${(progress * 100).toStringAsFixed(0)}%',
-                              style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14),
+                              style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13),
                             ),
                           ],
                         ],

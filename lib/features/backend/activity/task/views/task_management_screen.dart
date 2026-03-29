@@ -140,7 +140,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                                 _buildPassingBadge(isPassed),
                                 Text(
                                   "$currentScore/$maxScore pts",
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Theme.of(context).textTheme.bodyLarge?.color),
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).textTheme.bodyLarge?.color),
                                 ),
                               ],
                             ],
@@ -437,7 +437,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                     const SizedBox(height: 8),
                     Text(
                       widget.activity.briefDescription ?? "Manage submissions, review work, and grade students.",
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Colors.grey.withOpacity(0.8),
                         height: 1.5,
                       ),
@@ -779,7 +779,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(student.name ?? "Unknown", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    Text(student.name ?? "Unknown", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -791,7 +791,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                           _buildPassingBadge(isPassed),
                           Text(
                             "$currentScore/$maxScore pts",
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7)),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7)),
                           ),
                         ],
                       ],
@@ -843,7 +843,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
             style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold),
           ),
         ),
-        title: Text("Group $groupIndex", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+        title: Text("Group $groupIndex", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -859,7 +859,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
                   _buildPassingBadge(isPassed),
                   Text(
                     "$currentScore/$maxScore pts",
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7)),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7)),
                   ),
                 ],
               ],
@@ -977,7 +977,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                   const SizedBox(height: 4),
                   Text(_formatDate(log.timestamp), style: const TextStyle(fontSize: 12, color: Colors.grey)),
                 ],

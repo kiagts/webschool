@@ -112,7 +112,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                                     userFormController.emailController.text,
                                     style: TextStyle(
                                       color: isDark ? Colors.grey[400] : Colors.grey[600],
-                                      fontSize: 14,
+                                      fontSize: 13,
                                     ),
                                   ),
                                 ],
@@ -226,7 +226,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                                 onTap: () => userFormController.save(context: context),
                                 builder: (isHovered) => Text(
                                   AppHelper.translate('save_changes').toTitleCase(),
-                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.white),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white),
                                 ),
                                 backgroundColor: primaryColor,
                                 hoverColor: primaryColor.withOpacity(0.9),
@@ -282,7 +282,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                               onTap: () => userFormController.updatePassword(context: context),
                               builder: (isHovered) => const Text(
                                 "Update Password",
-                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.white),
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white),
                               ),
                               backgroundColor: Colors.redAccent, // Different color to signify sensitive action
                               hoverColor: Colors.redAccent.withOpacity(0.9),
@@ -513,7 +513,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
       ),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: TextStyle(color: hintColor, fontSize: 14),
+        hintStyle: TextStyle(color: hintColor, fontSize: 13),
         filled: true,
         fillColor: fillColor,
         prefixIcon: prefixIcon != null ? Icon(prefixIcon, color: readOnly ? Colors.grey : labelColor, size: 20) : null,

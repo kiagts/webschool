@@ -466,15 +466,15 @@ class _CustomTextAreaState extends State<CustomTextArea> {
               placeholder: widget.hintText.toSentenceCase(),
               customStyles: quill.DefaultStyles(
                 paragraph: quill.DefaultTextBlockStyle(
-                  Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, height: 1.5, letterSpacing: 0.1),
+                  Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, height: 1.5, letterSpacing: 0.1),
                   const quill.HorizontalSpacing(0, 0),
                   const quill.VerticalSpacing(8, 0),
                   const quill.VerticalSpacing(0, 0),
                   null,
                 ),
                 placeHolder: quill.DefaultTextBlockStyle(
-                  Theme.of(context).textTheme.bodyMedium!.copyWith(
-                    fontSize: 14,
+                  Theme.of(context).textTheme.bodySmall!.copyWith(
+                    fontSize: 13,
                     letterSpacing: 0.1,
                     color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
                   ),

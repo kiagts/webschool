@@ -77,7 +77,7 @@ class _ReplaceImageDialogState extends State<ReplaceImageDialog> with SingleTick
                     child: TabBar(
                       controller: _tabController,
                       unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                      labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                      labelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                       isScrollable: true,
                       tabAlignment: TabAlignment.start,
                       indicatorSize: TabBarIndicatorSize.label,
@@ -248,7 +248,7 @@ class _ReplaceImageDialogState extends State<ReplaceImageDialog> with SingleTick
             onPressed: () {
               widget.controller.uploadImage(widget.slideIndex, context);
             },
-            child: Text('Browse Files', style: Theme.of(context).textTheme.bodyMedium?.copyWith()),
+            child: Text('Browse Files', style: Theme.of(context).textTheme.bodySmall?.copyWith()),
           ),
         ],
       );

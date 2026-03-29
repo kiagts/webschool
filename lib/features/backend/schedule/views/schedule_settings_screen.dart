@@ -44,7 +44,7 @@ class _ScheduleSettingsScreenState extends State<ScheduleSettingsScreen> {
       appBar: AppBar(
         title: Text(
           AppHelper.translate('schedule_settings').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
       body: SingleChildScrollView(
@@ -175,7 +175,7 @@ class _ScheduleSettingsScreenState extends State<ScheduleSettingsScreen> {
                                           value: i,
                                           child: Text(
                                             AppHelper.translate('after_slot_${i + 1}').toSentenceCase(),
-                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                                           ),
                                         ),
                                       ),
@@ -211,7 +211,7 @@ class _ScheduleSettingsScreenState extends State<ScheduleSettingsScreen> {
                                                 onTap: () => Navigator.pop(context),
                                                 builder: (isHovered) => Text(
                                                   AppHelper.translate('cancel').toSentenceCase(),
-                                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                                                 ),
                                                 minimumSize: const Size(80, 40),
                                                 borderRadius: BorderRadius.circular(8),
@@ -271,7 +271,7 @@ class _ScheduleSettingsScreenState extends State<ScheduleSettingsScreen> {
                                   },
                                   builder: (isHovered) => Text(
                                     AppHelper.translate('add_break').toSentenceCase(),
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.white),
                                   ),
                                   minimumSize: const Size(100, 40),
                                   borderRadius: BorderRadius.circular(8),
@@ -294,7 +294,7 @@ class _ScheduleSettingsScreenState extends State<ScheduleSettingsScreen> {
                       onTap: () => AppRoutes.goBack(context: context),
                       builder: (isHovered) => Text(
                         AppHelper.translate('cancel').toSentenceCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                       ),
                       minimumSize: const Size(100, 40),
                       borderRadius: BorderRadius.circular(8),
@@ -328,7 +328,7 @@ class _ScheduleSettingsScreenState extends State<ScheduleSettingsScreen> {
                       },
                       builder: (isHovered) => Text(
                         AppHelper.translate('save').toSentenceCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.white),
                       ),
                       minimumSize: const Size(100, 40),
                       borderRadius: BorderRadius.circular(8),
@@ -359,7 +359,7 @@ class _ScheduleSettingsScreenState extends State<ScheduleSettingsScreen> {
               padding: const EdgeInsets.all(8.0),
               child: Text(
                 AppHelper.translate('slot').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 13),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold, fontSize: 13),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -367,7 +367,7 @@ class _ScheduleSettingsScreenState extends State<ScheduleSettingsScreen> {
               padding: const EdgeInsets.all(8.0),
               child: Text(
                 AppHelper.translate('start_time').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 13),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold, fontSize: 13),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -375,7 +375,7 @@ class _ScheduleSettingsScreenState extends State<ScheduleSettingsScreen> {
               padding: const EdgeInsets.all(8.0),
               child: Text(
                 AppHelper.translate('end_time').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 13),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold, fontSize: 13),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -388,7 +388,7 @@ class _ScheduleSettingsScreenState extends State<ScheduleSettingsScreen> {
                 padding: const EdgeInsets.all(8.0),
                 child: Text(
                   '${AppHelper.translate('slot').toSentenceCase()} ${slotIndex + 1}',
-                  style: Theme.of(context).textTheme.bodyMedium,
+                  style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -412,7 +412,7 @@ class _ScheduleSettingsScreenState extends State<ScheduleSettingsScreen> {
                   child: Text(
                     timeRangesPerDay[index][slotIndex].startTime.format(context),
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       fontStyle: FontStyle.italic,
@@ -441,7 +441,7 @@ class _ScheduleSettingsScreenState extends State<ScheduleSettingsScreen> {
                   child: Text(
                     timeRangesPerDay[index][slotIndex].endTime.format(context),
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       fontStyle: FontStyle.italic,

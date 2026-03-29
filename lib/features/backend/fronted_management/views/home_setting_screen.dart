@@ -148,7 +148,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                     children: [
                       Text(
                         AppHelper.translate('section_${sectionIndex + 1}').toTitleCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       if (controller.sections.length > 0)
                         DynamicButton(
@@ -160,7 +160,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                               SizedBox(width: 5),
                               Text(
                                 AppHelper.translate('delete_section').toTitleCase(),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                   color: Colors.white,
@@ -292,7 +292,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                               children: [
                                 Text(
                                   AppHelper.translate('block_${blockIndex + 1}').toTitleCase(),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                                 ),
                                 if (section.blocks!.length > 0)
                                   DynamicButton(
@@ -304,7 +304,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                                         SizedBox(width: 5),
                                         Text(
                                           AppHelper.translate('delete_block').toTitleCase(),
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
                                             color: Colors.white,
@@ -409,7 +409,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                     onTap: () => controller.addBlock(sectionIndex),
                     builder: (isHovered) => Text(
                       AppHelper.translate('add_block').toTitleCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: Colors.white,
@@ -431,7 +431,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
               onTap: controller.addSection,
               builder: (isHovered) => Text(
                 AppHelper.translate('add_section').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: Colors.white,
@@ -449,7 +449,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 '* ${AppHelper.translate('is_required')}',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                   fontStyle: FontStyle.italic,
@@ -471,7 +471,7 @@ class _HomeSettingScreenState extends State<HomeSettingScreen> {
                     SizedBox(width: 5),
                     Text(
                       AppHelper.translate('save').toTitleCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: Colors.white,

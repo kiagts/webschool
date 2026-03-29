@@ -76,7 +76,7 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
   Widget build(BuildContext context) {
     final user = controller.userController.userData.value;
     final Color primaryColor = Theme.of(context).colorScheme.primary;
-    final textStyle = Theme.of(context).textTheme.bodyMedium;
+    final textStyle = Theme.of(context).textTheme.bodySmall;
 
     final isAdmin = user?.role == 'admin' || user?.role == 'adminDepartment';
 
@@ -128,7 +128,7 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
                   widget.ticket.title.toTitleCase(),
                   style: textStyle?.copyWith(
                     fontWeight: FontWeight.w600,
-                    fontSize: 14,
+                    fontSize: 13,
                     color: Colors.white,
                   ),
                 ),
@@ -190,7 +190,7 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
                               const SizedBox(height: 4),
                               Text(
                                 message.message,
-                                style: textStyle?.copyWith(fontSize: 14, color: Colors.white),
+                                style: textStyle?.copyWith(fontSize: 13, color: Colors.white),
                               ),
                               if (message.imageUrl != null) ...[
                                 const SizedBox(height: 8),
@@ -297,7 +297,7 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
   }
 
   void _showStatusChangeDialog(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.bodyMedium;
+    final textStyle = Theme.of(context).textTheme.bodySmall;
 
     showDialog(
       context: context,

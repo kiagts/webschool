@@ -289,7 +289,7 @@ class _LessonPlanDetailScreenState extends State<LessonPlanDetailScreen> {
                           Expanded(
                             child: Text(
                               obj,
-                              style: theme.textTheme.bodyMedium?.copyWith(
+                              style: theme.textTheme.bodySmall?.copyWith(
                                 fontSize: 15,
                                 height: 1.5,
                                 color: theme.colorScheme.onSurface.withOpacity(0.9),
@@ -359,7 +359,7 @@ class _LessonPlanDetailScreenState extends State<LessonPlanDetailScreen> {
               alignment: Alignment.centerLeft,
               child: Text(
                 content,
-                style: theme.textTheme.bodyMedium?.copyWith(
+                style: theme.textTheme.bodySmall?.copyWith(
                   height: 1.6,
                   fontSize: 15,
                   color: theme.colorScheme.onSurface.withOpacity(0.8),
@@ -425,7 +425,7 @@ class _LessonPlanDetailScreenState extends State<LessonPlanDetailScreen> {
                             style: TextStyle(
                               color: accentColor,
                               fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                              fontSize: 13,
                             ),
                           ),
                         ),
@@ -508,7 +508,7 @@ class _LessonPlanDetailScreenState extends State<LessonPlanDetailScreen> {
                         const SizedBox(height: 10),
                         Text(
                           step.description,
-                          style: theme.textTheme.bodyMedium?.copyWith(
+                          style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurface.withOpacity(0.7),
                             height: 1.5,
                           ),

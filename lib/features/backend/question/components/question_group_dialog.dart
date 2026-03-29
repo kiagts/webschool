@@ -109,7 +109,7 @@ class _QuestionGroupDialogState extends State<QuestionGroupDialog> {
                             contentPadding: EdgeInsets.symmetric(horizontal: kSpacing),
                             title: Text(
                               group.title ?? AppHelper.translate('unknown'),
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
                             ),
                             onTap: () {
                               Navigator.pop(context);

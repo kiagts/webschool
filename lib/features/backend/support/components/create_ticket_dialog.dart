@@ -30,7 +30,7 @@ class CreateTicketDialog {
         backgroundColor: Theme.of(context).cardColor,
         title: Text(
           AppHelper.translate('create_ticket').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         content: SizedBox(
           width: 400,

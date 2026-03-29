@@ -26,7 +26,7 @@ class AnswerCard extends StatelessWidget {
     Color cardColor = Theme.of(context).cardColor;
     Color primary = Theme.of(context).colorScheme.primary;
     Color outline = Theme.of(context).colorScheme.outline;
-    TextStyle body = Theme.of(context).textTheme.bodyMedium!;
+    TextStyle body = Theme.of(context).textTheme.bodySmall!;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -132,8 +132,8 @@ class AnswerCard extends StatelessWidget {
         if (fullText.isNotEmpty)
           Text(
             fullText,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontSize: 14,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontSize: 13,
               height: 1.6,
               color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
             ),

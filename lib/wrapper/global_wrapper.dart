@@ -122,7 +122,7 @@ class _GlobalWrapperState extends State<GlobalWrapper> {
                 Text(
                   "Please enter your school's unique ID (NPSN etc).",
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  style: theme.textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurface.withOpacity(0.6),
                   ),
                 ),

@@ -52,7 +52,7 @@ class _AnswerItemState extends State<AnswerItem> {
   // Visual getters for consistency
   Color get primary => Theme.of(context).colorScheme.primary;
   Color get onSurface => Theme.of(context).colorScheme.onSurface;
-  TextStyle get bodyStyle => Theme.of(context).textTheme.bodyMedium!;
+  TextStyle get bodyStyle => Theme.of(context).textTheme.bodySmall!;
 
   @override
   void initState() {
@@ -142,7 +142,7 @@ class _AnswerItemState extends State<AnswerItem> {
                       contentPadding: const EdgeInsets.all(16),
                     ),
                     maxLines: 5,
-                    style: bodyStyle.copyWith(fontSize: 14),
+                    style: bodyStyle.copyWith(fontSize: 13),
                   ),
                 ),
                 const SizedBox(height: 24),

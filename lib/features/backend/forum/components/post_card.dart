@@ -132,9 +132,9 @@ class _PostCardState extends State<PostCard> {
             children: [
               Text(
                 widget.author?.name ?? 'Unknown',
-                style: theme.textTheme.bodyMedium?.copyWith(
+                style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w700,
-                  fontSize: 14,
+                  fontSize: 13,
                   color: theme.colorScheme.onSurface,
                 ),
                 maxLines: 1,
@@ -266,9 +266,9 @@ class _PostCardState extends State<PostCard> {
         const SizedBox(width: 8),
         Text(
           label,
-          style: theme.textTheme.bodyMedium?.copyWith(
+          style: theme.textTheme.bodySmall?.copyWith(
             fontWeight: FontWeight.w600,
-            fontSize: 14,
+            fontSize: 13,
             color: theme.colorScheme.onSurface.withOpacity(0.6),
           ),
         ),
@@ -286,8 +286,8 @@ class _PostCardState extends State<PostCard> {
         if (texts.isNotEmpty)
           Text(
             texts.join('\n').trim(),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontSize: 14,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontSize: 13,
               height: 1.6, // Good readability line-height
               color: theme.colorScheme.onSurface.withOpacity(0.75),
             ),

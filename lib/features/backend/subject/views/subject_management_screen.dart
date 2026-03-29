@@ -88,7 +88,7 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
                   child: Center(
                     child: Text(
                       AppHelper.translate('no_subjects_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 )
@@ -128,7 +128,7 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
                 ? Center(
                     child: Text(
                       AppHelper.translate('no_subjects_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   )
                 : SingleChildScrollView(
@@ -167,7 +167,7 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
 
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
     return Wrap(
       spacing: kSpacing,
       children: [
@@ -224,11 +224,11 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
                     children: [
                       Text(
                         subject.name ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                       ),
                       Text(
                         subject.runningYear ?? '-',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w500,
                           fontSize: 11,
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
@@ -236,7 +236,7 @@ class _SubjectManagementScreenState extends State<SubjectManagementScreen> {
                       ),
                       Text(
                         subject.code ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ],
                   ),

@@ -58,7 +58,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate('event_form').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: controller.firstLoading.value
@@ -109,7 +109,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
                               name: 'is_holiday',
                               title: Text(
                                 AppHelper.translate('holiday').toTitleCase(),
-                                style: Theme.of(context).textTheme.bodyMedium,
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
                               initialValue: controller.isHoliday.value,
                               onChanged: (value) => controller.isHoliday.value = value ?? false,
@@ -122,7 +122,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
                           //     padding: const EdgeInsets.symmetric(vertical: 8),
                           //     child: Text(
                           //       '* ${AppHelper.translate('is_required')}',
-                          //       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          //       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           //         fontSize: 13,
                           //         fontWeight: FontWeight.w500,
                           //         fontStyle: FontStyle.italic,
@@ -144,7 +144,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
                           //           SizedBox(width: 5),
                           //           Text(
                           //             AppHelper.translate('save').toTitleCase(),
-                          //             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          //             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           //               fontSize: 13,
                           //               fontWeight: FontWeight.w600,
                           //               color: Colors.white,

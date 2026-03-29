@@ -93,7 +93,7 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
     children: [
       Text(
         AppHelper.translate('assigned_classes').toSentenceCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
           fontSize: 13,
           fontWeight: FontWeight.w700,
         ),
@@ -127,7 +127,7 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
                           ),
                           label: Text(
                             c.name ?? 'Unknown Class',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                             ),
                           ),
@@ -220,7 +220,7 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
         children: [
           Text(
             '${AppHelper.translate('rubric_items').toTitleCase()}*',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),
@@ -236,7 +236,7 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
                   SizedBox(width: 5),
                   Text(
                     AppHelper.translate('add_rubric_item').toTitleCase(),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
@@ -270,7 +270,7 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
                     children: [
                       Text(
                         '${AppHelper.translate('rubric_item').toTitleCase()} ${index + 1}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -390,7 +390,7 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
           const SizedBox(height: kSpacing),
           Text(
             AppHelper.translate('enter_topic_prompt').toSentenceCase(),
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 8),
           TextFormField(
@@ -466,7 +466,7 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
             appBar: AppBar(
               title: Text(
                 AppHelper.translate(widget.activity == null ? 'add_assignment_grader' : 'edit_assignment_grader').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
               ),
             ),
             body: controller.firstLoading.value
@@ -530,7 +530,7 @@ class _AssignmentGraderFormScreenState extends State<AssignmentGraderFormScreen>
                                             SizedBox(width: 5),
                                             Text(
                                               AppHelper.translate('save').toTitleCase(),
-                                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w600,
                                                 color: Colors.white,

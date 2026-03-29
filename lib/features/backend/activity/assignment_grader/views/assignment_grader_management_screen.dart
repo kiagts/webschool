@@ -651,21 +651,21 @@ class _AssignmentGraderManagementScreenState extends State<AssignmentGraderManag
                   _buildSectionTitle(context, "Overview"),
                   Text(
                     widget.activity.briefDescription ?? 'No overview available.',
-                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+                    style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
                   ),
                   const SizedBox(height: 20),
 
                   _buildSectionTitle(context, "Details"),
                   Text(
                     widget.activity.aiAssignmentGraderDetails ?? 'No details provided.',
-                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+                    style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
                   ),
                   const SizedBox(height: 20),
 
                   _buildSectionTitle(context, "Instructions"),
                   Text(
                     widget.activity.aiAssignmentGraderInstructions ?? 'No instructions provided.',
-                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+                    style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
                   ),
                   const SizedBox(height: 20),
 

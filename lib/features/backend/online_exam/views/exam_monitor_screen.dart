@@ -197,7 +197,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                     children: [
                       Text(
                         showText ? AppHelper.translate('text_visible') : AppHelper.translate('text_hidden'),
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -354,7 +354,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                 indicatorSize: TabBarIndicatorSize.label,
                 indicatorWeight: 3,
                 indicatorColor: Theme.of(context).primaryColor,
-                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                 unselectedLabelColor: Theme.of(context).disabledColor,
                 tabs: controller.monitoredClasses.map((c) => Tab(text: c.name ?? AppHelper.translate('unknown'))).toList(),
               ),

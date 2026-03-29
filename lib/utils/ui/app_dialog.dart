@@ -24,7 +24,7 @@ class AppDialog {
                 borderRadius: BorderRadius.circular(16),
               ),
               title: Text(title, style: Theme.of(context).textTheme.titleMedium),
-              content: Text(content, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
+              content: Text(content, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13)),
               actions: [
                 if (cancelText != null)
                   TextButton(

@@ -200,7 +200,7 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
             const SizedBox(height: 12),
             Text(
               "No active exam events found for your class.",
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).disabledColor),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).disabledColor),
             ),
           ],
         ),

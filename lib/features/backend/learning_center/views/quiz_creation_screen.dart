@@ -190,7 +190,7 @@ class _QuizCreationScreenState extends State<QuizCreationScreen> {
         ),
         title: Text(
           AppHelper.translate('create_quiz').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
       ),
@@ -224,7 +224,7 @@ class _QuizCreationScreenState extends State<QuizCreationScreen> {
                     children: [
                       Text(
                         _startDateTime == null || _dueDateTime == null ? AppHelper.translate('select_start_and_due_date').toSentenceCase() : '${DateFormat('dd/MM/yyyy HH:mm').format(_startDateTime!)} - ${DateFormat('dd/MM/yyyy HH:mm').format(_dueDateTime!)}',
-                        style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall!.copyWith(
                           color: _startDateTime == null ? Theme.of(context).colorScheme.onSurface.withOpacity(0.5) : Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
@@ -251,7 +251,7 @@ class _QuizCreationScreenState extends State<QuizCreationScreen> {
                             // Question Input
                             Text(
                               '${AppHelper.translate('question').toSentenceCase()} ${index + 1}',
-                              style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w600),
+                              style: Theme.of(context).textTheme.bodySmall!.copyWith(fontWeight: FontWeight.w600),
                             ),
                             SizedBox(height: 8),
                             FormBuilderTextField(
@@ -269,7 +269,7 @@ class _QuizCreationScreenState extends State<QuizCreationScreen> {
                             // Options
                             Text(
                               AppHelper.translate('options').toSentenceCase(),
-                              style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w600),
+                              style: Theme.of(context).textTheme.bodySmall!.copyWith(fontWeight: FontWeight.w600),
                             ),
                             SizedBox(height: 8),
                             Column(
@@ -354,7 +354,7 @@ class _QuizCreationScreenState extends State<QuizCreationScreen> {
                               icon: Icon(Remix.add_line, color: Theme.of(context).colorScheme.primary),
                               label: Text(
                                 AppHelper.translate('add_option').toSentenceCase(),
-                                style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: Theme.of(context).colorScheme.primary),
+                                style: Theme.of(context).textTheme.bodySmall!.copyWith(color: Theme.of(context).colorScheme.primary),
                               ),
                             ),
 
@@ -379,7 +379,7 @@ class _QuizCreationScreenState extends State<QuizCreationScreen> {
                                   icon: Icon(Remix.delete_bin_line, color: Colors.red),
                                   label: Text(
                                     AppHelper.translate('remove_question').toSentenceCase(),
-                                    style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: Colors.red),
+                                    style: Theme.of(context).textTheme.bodySmall!.copyWith(color: Colors.red),
                                   ),
                                 ),
                               ),
@@ -410,7 +410,7 @@ class _QuizCreationScreenState extends State<QuizCreationScreen> {
                 },
                 builder: (isHovered) => Text(
                   AppHelper.translate('add_question').toSentenceCase(),
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, color: Colors.white),
+                  style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, color: Colors.white),
                 ),
                 backgroundColor: Theme.of(context).colorScheme.primary,
                 hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
@@ -438,7 +438,7 @@ class _QuizCreationScreenState extends State<QuizCreationScreen> {
                   },
                   builder: (isHovered) => Text(
                     AppHelper.translate('create_quiz').toSentenceCase(),
-                    style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, color: Colors.white),
+                    style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, color: Colors.white),
                   ),
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),

@@ -14,6 +14,12 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 
+// --- TAMBAHAN IMPORT UNTUK MARKDOWN & LATEX ---
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
+import 'package:markdown/markdown.dart' as md;
+// ----------------------------------------------
+
 class ExamResultStatisticScreen extends StatefulWidget {
   final UserModel student;
   final ExamResultModel result;
@@ -113,7 +119,7 @@ class _ExamResultStatisticScreenState extends State<ExamResultStatisticScreen> {
                         decoration: BoxDecoration(color: theme.primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
                         child: Text(
                           "Detailed Breakdown",
-                          style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold, fontSize: 14),
+                          style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                       ),
                       const Spacer(),
@@ -371,6 +377,40 @@ class _ExamResultStatisticScreenState extends State<ExamResultStatisticScreen> {
                   if (q.questionType == QuestionType.mcqSingleAnswer || q.questionType == QuestionType.mcqMultipleAnswer) getMcqOptions(question: q, answer: answer),
                   if (q.questionType == QuestionType.crossWord) getCrosswordAnswer(question: q, answer: answer),
                   if (q.questionType == QuestionType.subjective) getSubjectivePossibleAnswer(question: q, answer: answer),
+
+                  // --- EXPLANATION SECTION (WITH MARKDOWN & LATEX) ---
+                  if (q.explanation != null && q.explanation!.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    Divider(color: Theme.of(context).dividerColor, height: 1),
+                    const SizedBox(height: 16),
+                    Text(
+                      AppHelper.translate('explanation').toUpperCase(),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey.shade500, letterSpacing: 0.5),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).primaryColor.withOpacity(0.05),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.2)),
+                      ),
+                      child: MarkdownBody(
+                        data: q.explanation!,
+                        styleSheet: MarkdownStyleSheet(
+                          p: TextStyle(fontSize: 13, height: 1.5, color: Theme.of(context).colorScheme.onSurface),
+                        ),
+                        builders: {
+                          'latex': LatexElementBuilder(),
+                        },
+                        extensionSet: md.ExtensionSet(
+                          [LatexBlockSyntax()],
+                          [LatexInlineSyntax()],
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -426,22 +466,39 @@ class _ExamResultStatisticScreenState extends State<ExamResultStatisticScreen> {
             border: Border.all(color: borderColor == Colors.transparent ? Theme.of(context).dividerColor : borderColor),
           ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 20, color: iconColor),
+              Padding(
+                padding: const EdgeInsets.only(top: 2.0),
+                child: Icon(icon, size: 20, color: iconColor),
+              ),
               const SizedBox(width: 12),
+
+              // --- UBAH DARI TEXT KE MARKDOWNBODY ---
               Expanded(
-                child: Text(
-                  o.text ?? '',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Theme.of(context).textTheme.bodyMedium?.color,
-                    fontWeight: isStudentSelected || isCorrectOption ? FontWeight.w600 : FontWeight.normal,
+                child: MarkdownBody(
+                  data: o.text ?? '',
+                  styleSheet: MarkdownStyleSheet(
+                    p: TextStyle(
+                      fontSize: 13,
+                      height: 1.4,
+                      color: Theme.of(context).textTheme.bodySmall?.color,
+                      fontWeight: isStudentSelected || isCorrectOption ? FontWeight.w600 : FontWeight.normal,
+                    ),
+                  ),
+                  builders: {
+                    'latex': LatexElementBuilder(),
+                  },
+                  extensionSet: md.ExtensionSet(
+                    [LatexBlockSyntax()],
+                    [LatexInlineSyntax()],
                   ),
                 ),
               ),
+
               if (isCorrectOption && !isStudentSelected)
                 Padding(
-                  padding: const EdgeInsets.only(left: 8.0),
+                  padding: const EdgeInsets.only(left: 8.0, top: 2.0),
                   child: Text(
                     "Correct Answer",
                     style: TextStyle(fontSize: 10, color: Colors.green.shade700, fontStyle: FontStyle.italic),
@@ -509,8 +566,8 @@ class _ExamResultStatisticScreenState extends State<ExamResultStatisticScreen> {
             border: Border.all(color: Theme.of(context).dividerColor),
           ),
           child: Text(
-            (answer?.subjectiveAnswer.isEmpty ?? true) ? "No text answer provided" : answer!.subjectiveAnswer,
-            style: const TextStyle(height: 1.5, fontSize: 14),
+            (answer?.subjectiveAnswer?.isEmpty ?? true) ? "No text answer provided" : answer!.subjectiveAnswer!,
+            style: const TextStyle(height: 1.5, fontSize: 13),
           ),
         ),
 

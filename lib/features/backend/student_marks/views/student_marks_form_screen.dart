@@ -508,7 +508,7 @@ class _StudentMarksFormScreenState extends State<StudentMarksFormScreen> {
                   const SizedBox(height: 2),
                   Text(
                     value,
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
                   ),
                 ],
               ),

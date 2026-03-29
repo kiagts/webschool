@@ -219,7 +219,7 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
         child: AnimatedDefaultTextStyle(
           duration: const Duration(milliseconds: 200),
           style: TextStyle(
-            fontSize: 14,
+            fontSize: 13,
             fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
             color: color,
             fontFamily: 'Roboto', // Or your app font
@@ -329,7 +329,7 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
         style: TextStyle(
           fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
           color: isActive ? kPrimaryColor : Colors.black87,
-          fontSize: 14,
+          fontSize: 13,
         ),
       ),
       dense: true,

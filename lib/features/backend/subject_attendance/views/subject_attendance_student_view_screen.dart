@@ -86,7 +86,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: Text(
             AppHelper.translate('filter_by_subject').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
           ),
           contentPadding: const EdgeInsets.all(16),
           content: SizedBox(
@@ -113,7 +113,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: Text(
             AppHelper.translate('filter_by_date_range').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
           ),
           contentPadding: const EdgeInsets.all(16),
           content: SizedBox(
@@ -146,7 +146,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
       appBar: AppBar(
         title: Text(
           AppHelper.translate('subject_attendance').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -804,7 +804,7 @@ class _SubjectAttendanceStudentViewScreenState extends State<SubjectAttendanceSt
               style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey[600], fontSize: 13),
             ),
           ),
-          Expanded(child: Text(value, style: const TextStyle(fontSize: 14))),
+          Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
         ],
       ),
     );
@@ -885,7 +885,7 @@ class _SubjectFilterDialogState extends State<SubjectFilterDialog> {
               itemBuilder: (context, index) {
                 if (index == 0) {
                   return ListTile(
-                    title: Text(AppHelper.translate('all_subjects').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16)),
+                    title: Text(AppHelper.translate('all_subjects').toSentenceCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 16)),
                     tileColor: widget.controller.selectedSubject.value == null ? Theme.of(context).colorScheme.primary.withOpacity(0.1) : null,
                     onTap: () {
                       widget.controller.selectedSubject.value = null;
@@ -896,7 +896,7 @@ class _SubjectFilterDialogState extends State<SubjectFilterDialog> {
                 }
                 final subject = _filteredSubjects[index - 1];
                 return ListTile(
-                  title: Text(subject.name ?? AppHelper.translate('unknown'), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16)),
+                  title: Text(subject.name ?? AppHelper.translate('unknown'), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 16)),
                   tileColor: widget.controller.selectedSubject.value?.id == subject.id ? Theme.of(context).colorScheme.primary.withOpacity(0.1) : null,
                   onTap: () {
                     widget.controller.selectedSubject.value = subject;
@@ -962,7 +962,7 @@ class _DateRangeFilterDialogState extends State<DateRangeFilterDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(AppHelper.translate('select_date_range').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16)),
+          Text(AppHelper.translate('select_date_range').toSentenceCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 16)),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -971,7 +971,7 @@ class _DateRangeFilterDialogState extends State<DateRangeFilterDialog> {
                   onPressed: () => _selectDateRange(context),
                   child: Text(
                     _startDate == null ? AppHelper.translate('select_start_date') : AppHelper.dateFormat(timestamp: Timestamp.fromDate(_startDate!), format: 'dd MMM yyyy'),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                   ),
                 ),
               ),
@@ -981,7 +981,7 @@ class _DateRangeFilterDialogState extends State<DateRangeFilterDialog> {
                   onPressed: () => _selectDateRange(context),
                   child: Text(
                     _endDate == null ? AppHelper.translate('select_end_date') : AppHelper.dateFormat(timestamp: Timestamp.fromDate(_endDate!), format: 'dd MMM yyyy'),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                   ),
                 ),
               ),
@@ -996,7 +996,7 @@ class _DateRangeFilterDialogState extends State<DateRangeFilterDialog> {
                   widget.controller.clearDateRange();
                   Navigator.pop(context);
                 },
-                child: Text(AppHelper.translate('clear'), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14)),
+                child: Text(AppHelper.translate('clear'), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13)),
               ),
               const SizedBox(width: 8),
               ElevatedButton(
@@ -1012,7 +1012,7 @@ class _DateRangeFilterDialogState extends State<DateRangeFilterDialog> {
                   backgroundColor: Theme.of(context).colorScheme.primary,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                 ),
-                child: Text(AppHelper.translate('apply'), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, color: Colors.white)),
+                child: Text(AppHelper.translate('apply'), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.white)),
               ),
             ],
           ),

@@ -18,6 +18,13 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 
+// --- TAMBAHAN IMPORT UNTUK MARKDOWN & LATEX ---
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
+import 'package:markdown/markdown.dart' as md;
+import 'package:flutter_math_fork/flutter_math.dart';
+// ----------------------------------------------
+
 class ExamResultValidationScreen extends StatefulWidget {
   final UserModel student;
   final ExamResultModel result;
@@ -257,7 +264,7 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
                 ),
                 Text(
                   "${earned.toStringAsFixed(1)} / ${max.toStringAsFixed(1)}",
-                  style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold, fontSize: 14),
+                  style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.bold, fontSize: 13),
                 ),
               ],
             ),
@@ -278,6 +285,40 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
                 if (q.questionType == QuestionType.mcqSingleAnswer || q.questionType == QuestionType.mcqMultipleAnswer) _buildMcqOptions(question: q, answer: answer),
                 if (q.questionType == QuestionType.crossWord) _buildCrosswordAnswer(question: q, answer: answer),
                 if (q.questionType == QuestionType.subjective) _buildSubjectiveAnswer(question: q, answer: answer),
+
+                // --- EXPLANATION SECTION (WITH MARKDOWN & LATEX) ---
+                if (q.explanation != null && q.explanation!.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  Divider(color: theme.dividerColor, height: 1),
+                  const SizedBox(height: 16),
+                  Text(
+                    AppHelper.translate('explanation').toUpperCase(),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey.shade500, letterSpacing: 0.5),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: theme.primaryColor.withOpacity(0.05),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: theme.primaryColor.withOpacity(0.2)),
+                    ),
+                    child: MarkdownBody(
+                      data: q.explanation!,
+                      styleSheet: MarkdownStyleSheet(
+                        p: TextStyle(fontSize: 13, height: 1.5, color: theme.colorScheme.onSurface),
+                      ),
+                      builders: {
+                        'latex': LatexElementBuilder(),
+                      },
+                      extensionSet: md.ExtensionSet(
+                        [LatexBlockSyntax()],
+                        [LatexInlineSyntax()],
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -326,10 +367,30 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
             border: Border.all(color: borderColor),
           ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 20, color: iconColor),
+              Padding(
+                padding: const EdgeInsets.only(top: 2.0),
+                child: Icon(icon, size: 20, color: iconColor),
+              ),
               const SizedBox(width: 12),
-              Expanded(child: Text(o.text ?? '', style: const TextStyle(fontSize: 14))),
+
+              // --- UBAH DARI TEXT KE MARKDOWNBODY ---
+              Expanded(
+                child: MarkdownBody(
+                  data: o.text ?? '',
+                  styleSheet: MarkdownStyleSheet(
+                    p: const TextStyle(fontSize: 13),
+                  ),
+                  builders: {
+                    'latex': LatexElementBuilder(),
+                  },
+                  extensionSet: md.ExtensionSet(
+                    [LatexBlockSyntax()],
+                    [LatexInlineSyntax()],
+                  ),
+                ),
+              ),
             ],
           ),
         );
@@ -392,7 +453,7 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
           ),
           child: Text(
             (answer?.subjectiveAnswer.isEmpty ?? true) ? "No text answer provided" : answer!.subjectiveAnswer,
-            style: const TextStyle(height: 1.5, fontSize: 14),
+            style: const TextStyle(height: 1.5, fontSize: 13),
           ),
         ),
 
@@ -470,7 +531,6 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
           setState(() => isLoading = true);
           await calculateResult();
           examResult?.isValidated = true;
-          // IMPORTANT: Assuming your FirestoreReferences has an `examResultRef` setup similar to `quizResultRef`
           await dbRefs.examResultsRef.doc(examResult?.id ?? 'xxx').set(examResult!.toFirestore(), SetOptions(merge: true));
           setState(() => isLoading = false);
           if (context.mounted) {
@@ -488,7 +548,7 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
         isLoading: isLoading,
         builder: (hovered) => const Text(
           'COMPLETE VALIDATION',
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1),
         ),
       ),
     );
@@ -561,7 +621,7 @@ class _ExamResultValidationScreenState extends State<ExamResultValidationScreen>
               isLoading: isLoading,
               builder: (hovered) => const Text(
                 "Confirm Score",
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
               ),
             ),
           ),

@@ -94,7 +94,7 @@ class _YoutubeVideoFormScreenState extends State<YoutubeVideoFormScreen> {
     children: [
       Text(
         AppHelper.translate('assigned_classes').toSentenceCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
           fontSize: 13,
           fontWeight: FontWeight.w700,
         ),
@@ -128,7 +128,7 @@ class _YoutubeVideoFormScreenState extends State<YoutubeVideoFormScreen> {
                           ),
                           label: Text(
                             c.name ?? 'Unknown Class',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                             ),
                           ),
@@ -180,7 +180,7 @@ class _YoutubeVideoFormScreenState extends State<YoutubeVideoFormScreen> {
     children: [
       Text(
         '${AppHelper.translate('youtube_url').toTitleCase()}*',
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
           fontSize: 13,
           fontWeight: FontWeight.w700,
         ),
@@ -216,7 +216,7 @@ class _YoutubeVideoFormScreenState extends State<YoutubeVideoFormScreen> {
                   SizedBox(width: 5),
                   Text(
                     AppHelper.translate('validate').toTitleCase(),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
@@ -255,7 +255,7 @@ class _YoutubeVideoFormScreenState extends State<YoutubeVideoFormScreen> {
             children: [
               Text(
                 AppHelper.translate('video_preview').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -289,7 +289,7 @@ class _YoutubeVideoFormScreenState extends State<YoutubeVideoFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate(widget.activity == null ? 'add_youtube_video' : 'edit_youtube_video').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: controller.firstLoading.value
@@ -348,7 +348,7 @@ class _YoutubeVideoFormScreenState extends State<YoutubeVideoFormScreen> {
                                     SizedBox(width: 5),
                                     Text(
                                       AppHelper.translate('save').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
                                         color: Colors.white,

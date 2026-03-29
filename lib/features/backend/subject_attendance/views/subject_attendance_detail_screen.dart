@@ -221,7 +221,7 @@ class _SubjectAttendanceDetailScreenState extends State<SubjectAttendanceDetailS
           () => Text(
             "Oleh: ${controller.teacher.value?.name ?? '-'}",
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
             ),
           ),
@@ -398,7 +398,7 @@ class _SubjectAttendanceDetailScreenState extends State<SubjectAttendanceDetailS
               children: [
                 Text(
                   value,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     fontSize: 18,
                     color: color, // Highlight value with color
@@ -446,9 +446,9 @@ class _SubjectAttendanceDetailScreenState extends State<SubjectAttendanceDetailS
           const SizedBox(height: 16),
           Text(
             widget.attendanceRecord.note!,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               height: 1.6,
-              fontSize: 14,
+              fontSize: 13,
               color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
             ),
           ),

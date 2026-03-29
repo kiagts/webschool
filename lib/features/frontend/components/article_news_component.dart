@@ -184,7 +184,7 @@ class _ArticleNewsComponentState extends State<ArticleNewsComponent> {
               style: const TextStyle(
                 color: Colors.black87,
                 fontWeight: FontWeight.w600,
-                fontSize: 14,
+                fontSize: 13,
               ),
             ),
             const SizedBox(width: 8),

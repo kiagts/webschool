@@ -284,7 +284,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
     contentWidgets.add(
       pw.Text(
         'Submission from: ${student?.name ?? 'Unknown'}',
-        style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+        style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
       ),
     );
     contentWidgets.add(pw.SizedBox(height: 10));
@@ -461,7 +461,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
             children: [
               Text(
                 AppHelper.translate('submission_and_feedback').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                 ),
@@ -481,9 +481,9 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Submission from: ${student?.name ?? 'Unknown'}', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
+                      Text('Submission from: ${student?.name ?? 'Unknown'}', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 5),
-                      Text(widget.submission.content ?? 'No content provided', style: Theme.of(context).textTheme.bodyMedium),
+                      Text(widget.submission.content ?? 'No content provided', style: Theme.of(context).textTheme.bodySmall),
                     ],
                   ),
                   const SizedBox(height: 20),
@@ -494,7 +494,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(AppHelper.translate('feedback').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
+                          Text(AppHelper.translate('feedback').toTitleCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 20, fontWeight: FontWeight.w700)),
                           SizedBox(
                             width: 40,
                             child: PopupMenuButton<String>(
@@ -522,7 +522,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                                     children: [
                                       Icon(Remix.refresh_line, size: 18),
                                       SizedBox(width: 8),
-                                      Text('Regenerate feedback', style: Theme.of(context).textTheme.bodyMedium),
+                                      Text('Regenerate feedback', style: Theme.of(context).textTheme.bodySmall),
                                     ],
                                   ),
                                 ),
@@ -545,7 +545,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                         () => controller.errorMessage.value.isNotEmpty
                             ? Text(
                                 controller.errorMessage.value,
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.red),
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.red),
                               )
                             : const SizedBox.shrink(),
                       ),
@@ -557,7 +557,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                             builder: (isHovered) => Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text('Copy', style: Theme.of(context).textTheme.bodyMedium),
+                                Text('Copy', style: Theme.of(context).textTheme.bodySmall),
                                 const SizedBox(width: 8),
                                 const Icon(Remix.file_copy_line, size: 18),
                               ],
@@ -571,7 +571,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                             builder: (isHovered) => Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text('Export PDF', style: Theme.of(context).textTheme.bodyMedium),
+                                Text('Export PDF', style: Theme.of(context).textTheme.bodySmall),
                                 const SizedBox(width: 8),
                                 const Icon(Remix.file_pdf_line, size: 18),
                               ],
@@ -594,7 +594,7 @@ class _SubmissionSheetContentState extends State<_SubmissionSheetContent> {
                         return Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(AppHelper.translate('delete_this_submission').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.red)),
+                            Text(AppHelper.translate('delete_this_submission').toTitleCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.red)),
                           ],
                         );
                       },

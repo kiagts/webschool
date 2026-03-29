@@ -94,7 +94,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                   child: Center(
                     child: Text(
                       AppHelper.translate('no_classrooms_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 )
@@ -134,7 +134,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                 ? Center(
                     child: Text(
                       AppHelper.translate('no_classrooms_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   )
                 : SingleChildScrollView(
@@ -173,7 +173,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
 
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
     return Wrap(
       spacing: kSpacing,
       children: [
@@ -228,13 +228,13 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                 ),
                 title: Text(
                   classroom.name ?? '',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
                 ),
                 subtitle: Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     '${AppHelper.translate('code').toSentenceCase()} : ${classroom.code ?? ''}',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
                     ),
@@ -310,7 +310,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                           padding: const EdgeInsets.only(bottom: 4),
                           child: Text(
                             '${AppHelper.translate('faculty').toSentenceCase()} : ${faculty?.name ?? ''}',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               fontWeight: FontWeight.w400,
                               fontSize: 13,
                               color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
@@ -326,7 +326,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                           padding: const EdgeInsets.only(bottom: 4),
                           child: Text(
                             '${AppHelper.translate('department').toSentenceCase()} : ${department?.name ?? ''}',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               fontWeight: FontWeight.w400,
                               fontSize: 13,
                               color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
@@ -343,7 +343,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                         padding: const EdgeInsets.only(bottom: 4),
                         child: Text(
                           '${AppHelper.translate('track_major').toSentenceCase()} : ${trackMajor?.name ?? ''}',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             fontWeight: FontWeight.w400,
                             fontSize: 13,
                             color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
@@ -359,7 +359,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                         padding: const EdgeInsets.only(bottom: 4),
                         child: Text(
                           '${AppHelper.translate('section').toSentenceCase()} : ${section?.name ?? ''}',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             fontWeight: FontWeight.w400,
                             fontSize: 13,
                             color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
@@ -375,7 +375,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                         padding: const EdgeInsets.only(bottom: 4),
                         child: Text(
                           '${AppHelper.translate('study_year').toSentenceCase()} : ${studyYear?.name ?? ''}',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             fontWeight: FontWeight.w400,
                             fontSize: 13,
                             color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
@@ -388,7 +388,7 @@ class _ClassroomManagementScreenState extends State<ClassroomManagementScreen> {
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text(
                       '${AppHelper.translate('running_year').toSentenceCase()} : ${classroom.runningYear ?? '-'}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.w400,
                         fontSize: 12,
                         color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),

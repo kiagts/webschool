@@ -29,7 +29,7 @@ class _ForumBookmarkScreenState extends State<ForumBookmarkScreen> {
   final ScrollController _scrollController = ScrollController();
 
   Color get primary => Theme.of(context).colorScheme.primary;
-  TextStyle get body => Theme.of(context).textTheme.bodyMedium!;
+  TextStyle get body => Theme.of(context).textTheme.bodySmall!;
 
   @override
   void initState() {

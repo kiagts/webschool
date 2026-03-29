@@ -319,7 +319,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
 
                         if (exam.description != null && exam.description!.isNotEmpty) ...[
                           const SizedBox(height: 12),
-                          Text(exam.description!, style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 14, height: 1.5)),
+                          Text(exam.description!, style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13, height: 1.5)),
                         ],
 
                         // GRID INFOMASI SINGKAT
@@ -366,7 +366,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                         ),
 
                         // Supported Platforms
-                        const Text('Supported Platforms', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                        const Text('Supported Platforms', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                         const SizedBox(height: 16),
                         Wrap(
                           spacing: 12,
@@ -574,7 +574,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                 children: [
                   Text(
                     result.startAt != null ? DateFormat('dd MMM yyyy, HH:mm').format(result.startAt!.toDate()) : 'Unknown Date',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   const SizedBox(height: 10),
                   Container(

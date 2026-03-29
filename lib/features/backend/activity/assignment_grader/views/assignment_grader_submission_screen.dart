@@ -157,11 +157,11 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
       contentWidgets.add(pw.SizedBox(height: 10));
 
       final student = controller.userController.userData.value;
-      contentWidgets.add(pw.Text('Student: ${student?.name ?? 'Unknown'}', style: pw.TextStyle(fontSize: 14)));
+      contentWidgets.add(pw.Text('Student: ${student?.name ?? 'Unknown'}', style: pw.TextStyle(fontSize: 13)));
       contentWidgets.add(pw.SizedBox(height: 10));
 
       if (submission?.content != null) {
-        contentWidgets.add(pw.Text('Submission:', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)));
+        contentWidgets.add(pw.Text('Submission:', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)));
         contentWidgets.add(pw.Paragraph(text: submission!.content!.trim(), style: const pw.TextStyle(fontSize: 12)));
         contentWidgets.add(pw.SizedBox(height: 20));
       }
@@ -491,10 +491,10 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
             Divider(color: theme.dividerColor.withOpacity(0.1)),
             const SizedBox(height: 16),
             _buildLabel(context, "Overview"),
-            Text(widget.activity.briefDescription ?? "No overview provided.", style: theme.textTheme.bodyMedium?.copyWith(height: 1.5)),
+            Text(widget.activity.briefDescription ?? "No overview provided.", style: theme.textTheme.bodySmall?.copyWith(height: 1.5)),
             const SizedBox(height: 20),
             _buildLabel(context, "Details"),
-            Text(widget.activity.aiAssignmentGraderDetails ?? "No details provided.", style: theme.textTheme.bodyMedium?.copyWith(height: 1.5)),
+            Text(widget.activity.aiAssignmentGraderDetails ?? "No details provided.", style: theme.textTheme.bodySmall?.copyWith(height: 1.5)),
             const SizedBox(height: 24),
             if ((widget.activity.aiRubricItems ?? []).isNotEmpty) ...[
               _buildLabel(context, "Rubric"),
@@ -620,7 +620,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
             ],
           ),
           Divider(height: 32, color: theme.dividerColor.withOpacity(0.1)),
-          Text(submission.content ?? "No content.", style: theme.textTheme.bodyMedium?.copyWith(height: 1.6)),
+          Text(submission.content ?? "No content.", style: theme.textTheme.bodySmall?.copyWith(height: 1.6)),
         ],
       ),
     );
@@ -687,7 +687,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
           Divider(height: 32, color: theme.dividerColor.withOpacity(0.1)),
           Markdown(
             data: feedbackText,
-            styleSheet: MarkdownHelper.markdownStyleSheet(context).copyWith(p: theme.textTheme.bodyMedium?.copyWith(height: 1.6)),
+            styleSheet: MarkdownHelper.markdownStyleSheet(context).copyWith(p: theme.textTheme.bodySmall?.copyWith(height: 1.6)),
             padding: EdgeInsets.zero,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -720,7 +720,7 @@ class _AssignmentGraderSubmissionScreenState extends State<AssignmentGraderSubmi
             () => Text(
               controller.loadingStatusText.value.isNotEmpty ? controller.loadingStatusText.value : "Please wait...",
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor, fontStyle: FontStyle.italic),
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor, fontStyle: FontStyle.italic),
             ),
           ),
 

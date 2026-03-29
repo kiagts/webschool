@@ -68,7 +68,7 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
             appBar: AppBar(
               title: Text(
                 AppHelper.translate(widget.activity == null ? 'generated_slide_deck' : 'edit_slide_deck').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
               ),
             ),
             body: controller.firstLoading.value
@@ -185,7 +185,7 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
                                         SizedBox(width: 5),
                                         Text(
                                           AppHelper.translate('save').toTitleCase(),
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
                                             color: Colors.white,
@@ -314,7 +314,7 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
     children: [
       Text(
         AppHelper.translate('assigned_classes').toSentenceCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
           fontSize: 13,
           fontWeight: FontWeight.w700,
         ),
@@ -348,7 +348,7 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
                           ),
                           label: Text(
                             c.name ?? 'Unknown Class',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                             ),
                           ),
@@ -419,7 +419,7 @@ class _SlideDeckFormScreenState extends State<SlideDeckFormScreen> {
     children: [
       Text(
         AppHelper.translate('theme').toSentenceCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
       ),
       Obx(
         () => controller.isThemesLoaded.value

@@ -59,7 +59,7 @@ class _ModuleFormScreenState extends State<ModuleFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate(widget.moduleId == null ? 'add_module' : 'edit_module').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: controller.firstLoading.value
@@ -191,7 +191,7 @@ class _ModuleFormScreenState extends State<ModuleFormScreen> {
                               children: [
                                 Text(
                                   AppHelper.translate('assigned_classes').toSentenceCase(),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -225,7 +225,7 @@ class _ModuleFormScreenState extends State<ModuleFormScreen> {
                                                     ),
                                                     label: Text(
                                                       c.name ?? 'Unknown Class',
-                                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                                         color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                                                       ),
                                                     ),
@@ -263,7 +263,7 @@ class _ModuleFormScreenState extends State<ModuleFormScreen> {
                                     SizedBox(width: 5),
                                     Text(
                                       AppHelper.translate(widget.moduleId == null ? 'add_module' : 'update_module').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
                                         color: Colors.white,

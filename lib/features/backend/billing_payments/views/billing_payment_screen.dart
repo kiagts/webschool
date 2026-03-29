@@ -291,7 +291,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
             Text(
               name,
               style: TextStyle(
-                color: isSelected ? Colors.white : Theme.of(context).textTheme.bodyMedium?.color,
+                color: isSelected ? Colors.white : Theme.of(context).textTheme.bodySmall?.color,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
               ),
             ),
@@ -483,7 +483,7 @@ class _BillingPaymentScreenState extends State<BillingPaymentScreen> {
                         Text(
                           AppHelper.formatCurrency(remaining, invoice.currency),
                           style: const TextStyle(
-                            fontSize: 14,
+                            fontSize: 13,
                             fontWeight: FontWeight.bold,
                             color: Colors.red,
                           ),

@@ -101,7 +101,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
                     () => _showAppBarTitle.value
                         ? Text(
                             controller.studyProgram.value?.name ?? '',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               fontWeight: FontWeight.w600,
                               fontSize: 16,
                               color: Theme.of(context).colorScheme.onSurface,
@@ -144,7 +144,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
                       children: [
                         Text(
                           controller.studyProgram.value?.name ?? '',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             fontWeight: FontWeight.w600,
                             fontSize: 16,
                             color: Theme.of(context).colorScheme.onSurface,
@@ -190,7 +190,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
                                     },
                                     label: Text(
                                       AppHelper.translate('download_syllabus').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w500,
                                         color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
@@ -271,7 +271,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
 
   Widget title() => Text(
     controller.studyProgram.value?.name ?? '',
-    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+    style: Theme.of(context).textTheme.bodySmall?.copyWith(
       fontWeight: FontWeight.w600,
       fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 16,
     ),
@@ -283,13 +283,13 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
     trimLines: 2,
     trimCollapsedText: 'Show more',
     trimExpandedText: 'Show less',
-    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+    style: Theme.of(context).textTheme.bodySmall?.copyWith(
       fontWeight: FontWeight.w400,
       fontSize: 13,
       color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
     ),
-    moreStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
-    lessStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
+    moreStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
+    lessStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
   );
 
   Widget objective() => Column(
@@ -297,7 +297,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
     children: [
       Text(
         AppHelper.translate('what_you_will_learn').toTitleCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
           fontWeight: FontWeight.w600,
           fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 14,
         ),
@@ -316,7 +316,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
               Expanded(
                 child: Text(
                   objective,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w400,
                     fontSize: 13,
                     color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
@@ -347,7 +347,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
               const SizedBox(height: 8),
               Text(
                 'No modules available',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                 ),
               ),
@@ -803,7 +803,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
           SizedBox(width: 8),
           Text(
             text,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 13,
               fontWeight: FontWeight.w400,
               color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
@@ -896,7 +896,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
                     SizedBox(width: 8),
                     Text(
                       AppHelper.translate('download_syllabus').toTitleCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         color: Colors.white,
@@ -931,7 +931,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
           children: [
             Text(
               controller.author.value?.name ?? '',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 fontSize: 13,
                 color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                 fontWeight: FontWeight.w600,
@@ -948,7 +948,7 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
               ),
               child: Text(
                 controller.author.value?.role ?? '',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, color: Colors.white),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10, color: Colors.white),
               ),
             ),
           ],

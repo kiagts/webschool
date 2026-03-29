@@ -92,7 +92,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
                   Text(
                     AppHelper.translate('you_dont_have_permission_to_access_this_page').toSentenceCase(),
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                     ),
                   ),
@@ -199,7 +199,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
                                   ),
                                   Text(
                                     AppHelper.translate('discuss_with_your_friends_and_teachers').toSentenceCase(),
-                                    style: Theme.of(context).textTheme.bodyMedium,
+                                    style: Theme.of(context).textTheme.bodySmall,
                                   ),
                                 ],
                               ),
@@ -268,7 +268,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
                                   ),
                                   Text(
                                     AppHelper.translate('discuss_with_your_friends_and_teachers').toSentenceCase(),
-                                    style: Theme.of(context).textTheme.bodyMedium,
+                                    style: Theme.of(context).textTheme.bodySmall,
                                   ),
                                 ],
                               ),
@@ -343,14 +343,14 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
                       children: [
                         Text(
                           lc.name,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         SizedBox(height: 5),
                         Text(
                           lc.lastMessage ?? 'No message',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -363,7 +363,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
                     children: [
                       Text(
                         LearningCenterHelper.formatTimestamp(lc.lastActivity ?? Timestamp.now()),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -373,7 +373,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
                         badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: Theme.of(context).colorScheme.error),
                         badgeContent: Text(
                           '${unreadCount > 99 ? '99+' : unreadCount}',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ],
@@ -401,7 +401,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
           prefixIcon: Icon(Icons.search, size: 20),
           borderRadius: 30,
         ),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
       ),
     );
   }
@@ -420,7 +420,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
           const SizedBox(width: 8),
           PopupMenuButton<String>(
             itemBuilder: (context) {
-              TextStyle? textStyle() => Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6));
+              TextStyle? textStyle() => Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6));
               return [
                 if (user.value?.role == 'student')
                   PopupMenuItem(
@@ -482,7 +482,7 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
           ),
           child: Text(
             label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 13,
               color: controller.selectedTab.value == value ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
             ),

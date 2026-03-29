@@ -91,7 +91,7 @@ class _LearningCenterManagementScreenState extends State<LearningCenterManagemen
                   child: Center(
                     child: Text(
                       AppHelper.translate('no_learning_centers_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 )
@@ -131,7 +131,7 @@ class _LearningCenterManagementScreenState extends State<LearningCenterManagemen
                 ? Center(
                     child: Text(
                       AppHelper.translate('no_learning_centers_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   )
                 : SingleChildScrollView(
@@ -174,7 +174,7 @@ class _LearningCenterManagementScreenState extends State<LearningCenterManagemen
 
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
 
     return Wrap(
       spacing: kSpacing,
@@ -228,7 +228,7 @@ class _LearningCenterManagementScreenState extends State<LearningCenterManagemen
                       const SizedBox(width: 8),
                       Text(
                         AppHelper.translate('select_visibility').toSentenceCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: controller.selectedVisibility.value != null ? Theme.of(context).colorScheme.primary : null,
@@ -301,11 +301,11 @@ class _LearningCenterManagementScreenState extends State<LearningCenterManagemen
                     children: [
                       Text(
                         learningCenter.name ?? AppHelper.translate('unknown'),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                       ),
                       Text(
                         learningCenter.description ?? AppHelper.translate('unknown'),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w500,
                           fontSize: 11,
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
@@ -313,7 +313,7 @@ class _LearningCenterManagementScreenState extends State<LearningCenterManagemen
                       ),
                       Text(
                         learningCenter.visibility?.toTitleCase() ?? AppHelper.translate('unknown'),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w500,
                           fontSize: 11,
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
@@ -414,7 +414,7 @@ class _LearningCenterManagementScreenState extends State<LearningCenterManagemen
                   controller.totalItems.value.toString(),
                 ],
               ).toSentenceCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
             ),
             Row(
               children: [
@@ -430,7 +430,7 @@ class _LearningCenterManagementScreenState extends State<LearningCenterManagemen
                 const SizedBox(width: 8),
                 Text(
                   '${controller.currentPage.value}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                 ),
                 const SizedBox(width: 8),
                 DynamicButton(

@@ -53,7 +53,7 @@ class _NoticeboardFormScreenState extends State<NoticeboardFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate('noticeboard_form').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: controller.firstLoading.value
@@ -128,7 +128,7 @@ class _NoticeboardFormScreenState extends State<NoticeboardFormScreen> {
                                     SizedBox(width: 5),
                                     Text(
                                       AppHelper.translate('save').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
                                         color: Colors.white,

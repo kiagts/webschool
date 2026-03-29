@@ -364,7 +364,7 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
                 children: [
                   Text(
                     subject.name ?? '-',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

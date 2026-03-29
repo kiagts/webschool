@@ -1385,7 +1385,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
                   activity.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
                 ),
                 const Spacer(),
                 Row(

@@ -167,7 +167,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
             children: [
               Text(
                 AppHelper.translate('select_subject').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
               ),
               const SizedBox(height: 16),
               Expanded(
@@ -289,7 +289,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                   if (attendance.note != null && attendance.note!.isNotEmpty) ...[
                     _buildInfoLabel(AppHelper.translate('note')),
                     const SizedBox(height: 4),
-                    Text(attendance.note!, style: TextStyle(fontSize: 14, color: _textPrimary)),
+                    Text(attendance.note!, style: TextStyle(fontSize: 13, color: _textPrimary)),
                     const SizedBox(height: 16),
                   ],
                   _buildInfoLabel(AppHelper.translate('slots')),
@@ -748,7 +748,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
         Icon(icon, size: 18, color: Colors.grey[400]),
         const SizedBox(width: 12),
         Expanded(
-          child: Text(text, style: TextStyle(fontSize: 14, color: _textPrimary)),
+          child: Text(text, style: TextStyle(fontSize: 13, color: _textPrimary)),
         ),
       ],
     );
@@ -1189,7 +1189,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                             Expanded(
                               child: Text(
                                 controller.selectedSubject.value?.name ?? AppHelper.translate('select_subject'),
-                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: _textPrimary),
+                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textPrimary),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -1222,7 +1222,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                                 final range = controller.selectedDateRange.value;
                                 return Text(
                                   range == null ? AppHelper.translate('all_dates') : "${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.start), format: 'd MMM')} - ${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.end), format: 'd MMM')}",
-                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: _textPrimary),
+                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textPrimary),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 );

@@ -129,7 +129,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
         const SizedBox(width: 8),
         Text(
           AppHelper.translate(category).replaceAll('_', ' ').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
         ),
       ],
     );
@@ -192,7 +192,7 @@ class _StudyProgramCurriculumScreenState extends State<StudyProgramCurriculumScr
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(AppHelper.translate('manage_curriculum').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate('manage_curriculum').toTitleCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 18, fontWeight: FontWeight.bold)),
               if (controller.studyProgram.value != null) Text(controller.studyProgram.value!.name, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).hintColor)),
             ],
           ),
@@ -439,7 +439,7 @@ class _CurriculumTreeItem extends StatelessWidget {
                           node.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             fontWeight: isModule ? FontWeight.bold : (isUnit ? FontWeight.w600 : FontWeight.normal),
                             color: Theme.of(context).colorScheme.onSurface.withOpacity(isModule ? 1 : 0.8),
                           ),

@@ -124,8 +124,8 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 dividerColor: Colors.transparent,
-                labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
-                unselectedLabelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
+                labelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                unselectedLabelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
                 padding: const EdgeInsets.all(5),
                 tabs: _tabKeys.asMap().entries.map((entry) {
                   final key = entry.value;
@@ -230,7 +230,7 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> with 
                                   Flexible(
                                     child: Text(
                                       label,
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                         color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                                         fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                                         fontSize: 13,

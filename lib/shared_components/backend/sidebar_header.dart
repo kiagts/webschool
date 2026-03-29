@@ -84,7 +84,7 @@ class _TitleText extends StatelessWidget {
     return Text(
       data.capitalize ?? data,
       style: TextStyle(
-        fontSize: 14,
+        fontSize: 13,
         fontWeight: FontWeight.w700,
         letterSpacing: 0.3,
         color: Theme.of(context).colorScheme.onSurface,

@@ -278,9 +278,9 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                       hintText: AppHelper.translate('search_topics').toSentenceCase(),
                       enabledBorder: InputBorder.none,
                       border: InputBorder.none,
-                      hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 14),
+                      hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 13),
                     ),
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
                   ),
                 ),
               ],
@@ -491,7 +491,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                       Expanded(
                         child: Text(
                           post.title,
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, height: 1.5, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.5, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),

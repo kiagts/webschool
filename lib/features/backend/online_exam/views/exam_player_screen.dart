@@ -125,7 +125,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                 const SizedBox(height: 8),
                 Text(
                   'Leaving the app during the exam is prohibited. Further attempts may result in disqualification.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
@@ -206,7 +206,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                     const SizedBox(height: 8),
                     Text(
                       exam.description!,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
                     ),
                   ],
                   const SizedBox(height: 24),
@@ -243,7 +243,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                     const SizedBox(height: 12),
                     Text(
                       exam.description!,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5, fontSize: 14),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.5, fontSize: 13),
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -540,7 +540,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                     children: [
                       const Text(
                         "Pesan dari Pengawas",
-                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontSize: 14),
+                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontSize: 13),
                       ),
                       Tooltip(
                         message: "Sembunyikan pesan",
@@ -563,7 +563,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                     message,
                     style: TextStyle(
                       color: isDark ? Colors.blue.shade100 : Colors.blue.shade900,
-                      fontSize: 14,
+                      fontSize: 13,
                       height: 1.4,
                     ),
                   ),
@@ -698,7 +698,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                             style: TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                              fontSize: 13,
                             ),
                           ),
                           SizedBox(width: 8),
@@ -854,7 +854,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
               const SizedBox(height: 20),
               const Text(
                 "End Token Required",
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
               ),
               const SizedBox(height: 10),
               Row(
@@ -989,7 +989,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                   const SizedBox(width: 4),
                   Text(
                     "Info",
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodyMedium?.color),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodySmall?.color),
                   ),
                 ],
               ],
@@ -1156,7 +1156,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                                 Text(
                                   proctorMessage.isNotEmpty ? proctorMessage : "Pengawas menghentikan sementara ujian Anda. Waktu ujian telah dibekukan.\nSilakan tunggu instruksi selanjutnya.",
                                   textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                     color: isDark ? Colors.grey.shade300 : Colors.grey.shade600,
                                     height: 1.5,
                                   ),

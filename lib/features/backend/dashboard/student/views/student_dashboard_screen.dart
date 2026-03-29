@@ -784,7 +784,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                   activity.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
                 ),
                 const Spacer(), // Pushes bottom content down
                 Row(
@@ -1130,7 +1130,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 children: [
                   Text(
                     slot.timeRange.startTime.format(context),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: slot.status == ScheduleStatus.inProgress ? accentColor : null,
                     ),

@@ -57,8 +57,8 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
   Color get primary => Theme.of(context).colorScheme.primary;
   Color get surface => Theme.of(context).colorScheme.surface;
   Color get cardColor => Theme.of(context).cardColor;
-  Color get textMuted => Theme.of(context).textTheme.bodyMedium!.color!.withOpacity(0.6);
-  TextStyle get body => Theme.of(context).textTheme.bodyMedium!;
+  Color get textMuted => Theme.of(context).textTheme.bodySmall!.color!.withOpacity(0.6);
+  TextStyle get body => Theme.of(context).textTheme.bodySmall!;
 
   // Dynamic decoration based on device
   BoxDecoration _getCardDecoration(bool isMobile) {
@@ -688,7 +688,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
             const SizedBox(width: 8),
             Text(
               label,
-              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.8)),
+              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.8)),
             ),
           ],
         ),
@@ -706,7 +706,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
           children: [
             Text(
               discussionController.author.value?.name ?? 'Unknown',
-              style: body.copyWith(fontSize: 14, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.bodyLarge?.color),
+              style: body.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.bodyLarge?.color),
             ),
             const SizedBox(height: 2),
             Text('Asked ${formatDate(createdAt)}', style: body.copyWith(fontSize: 11, color: textMuted)),
@@ -826,7 +826,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                       Expanded(
                         child: Text(
                           post.title,
-                          style: body.copyWith(fontSize: 14, fontWeight: FontWeight.w500, height: 1.4),
+                          style: body.copyWith(fontSize: 13, fontWeight: FontWeight.w500, height: 1.4),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),

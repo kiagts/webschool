@@ -158,7 +158,7 @@ class _CustomTextAreaState extends State<CustomTextArea> {
             children: [
               Text(
                 AppHelper.translate('enter_youtube_url').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -317,7 +317,7 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                                         children: [
                                           Icon(Icons.edit, size: 20, color: Theme.of(context).colorScheme.onSurface),
                                           const SizedBox(width: 8),
-                                          Text('Edit', style: Theme.of(context).textTheme.bodyMedium),
+                                          Text('Edit', style: Theme.of(context).textTheme.bodySmall),
                                         ],
                                       ),
                                     ),
@@ -327,7 +327,7 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                                       children: [
                                         Icon(Icons.cancel, size: 20, color: Theme.of(context).colorScheme.error),
                                         const SizedBox(width: 8),
-                                        Text('Delete', style: Theme.of(context).textTheme.bodyMedium),
+                                        Text('Delete', style: Theme.of(context).textTheme.bodySmall),
                                       ],
                                     ),
                                   ),
@@ -373,14 +373,14 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                   placeholder: widget.hintText.toSentenceCase(),
                   customStyles: quill.DefaultStyles(
                     paragraph: quill.DefaultTextBlockStyle(
-                      Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, letterSpacing: 0.1),
+                      Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, letterSpacing: 0.1),
                       const quill.HorizontalSpacing(0, 0),
                       const quill.VerticalSpacing(8, 0),
                       const quill.VerticalSpacing(0, 0),
                       null,
                     ),
                     placeHolder: quill.DefaultTextBlockStyle(
-                      Theme.of(context).textTheme.bodyMedium!.copyWith(
+                      Theme.of(context).textTheme.bodySmall!.copyWith(
                         fontSize: 13,
                         letterSpacing: 0.1,
                         color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
@@ -390,13 +390,9 @@ class _CustomTextAreaState extends State<CustomTextArea> {
                       const quill.VerticalSpacing(0, 0),
                       null,
                     ),
-                    italic: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                      fontSize: 13,
-                      letterSpacing: 0.1,
-                      fontStyle: FontStyle.italic,
-                    ),
+                    
                     lists: quill.DefaultListBlockStyle(
-                      Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, letterSpacing: 0.1),
+                      Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, letterSpacing: 0.1),
                       const quill.HorizontalSpacing(0, 0),
                       const quill.VerticalSpacing(8, 0),
                       const quill.VerticalSpacing(0, 4),

@@ -87,7 +87,7 @@ class _AdminPickerDialogState extends State<AdminPickerDialog> {
         children: [
           Text(
             AppHelper.translate('select_your_teacher').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 16,
               fontWeight: FontWeight.bold,
             ),
@@ -125,7 +125,7 @@ class _AdminPickerDialogState extends State<AdminPickerDialog> {
                       return ListTile(
                         title: Text(
                           admin.name ?? AppHelper.translate('unknown'),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: isSelected ? Theme.of(context).colorScheme.primary : null,
@@ -159,7 +159,7 @@ class _AdminPickerDialogState extends State<AdminPickerDialog> {
               },
               child: Text(
                 AppHelper.translate('done').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: Theme.of(context).colorScheme.primary,
                 ),

@@ -599,7 +599,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
                   const SizedBox(height: 5),
                   const Text(
                     'You did suspicious activity in this exam. If you repeat this activity again, your data will be submitted automatically or you will be disqualified',
-                    style: TextStyle(fontSize: 14),
+                    style: TextStyle(fontSize: 13),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 15),

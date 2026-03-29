@@ -127,14 +127,14 @@ class PlutoMenuItemStyle {
     this.padding = const EdgeInsets.symmetric(horizontal: 15),
     this.textStyle = const TextStyle(
       color: Colors.black,
-      fontSize: 14,
+      fontSize: 13,
     ),
     this.enableSelectedTopMenu = false,
     this.initialSelectedTopMenuIndex = 0,
     this.selectedTopMenuIconColor = Colors.lightBlue,
     this.selectedTopMenuTextStyle = const TextStyle(
       color: Colors.lightBlue,
-      fontSize: 14,
+      fontSize: 13,
     ),
     this.selectedTopMenuResolver,
   });
@@ -193,7 +193,8 @@ class PlutoMenuItemStyle {
 
 enum PlutoMenuBarMode {
   hover,
-  tap;
+  tap
+  ;
 
   bool get isHover => this == PlutoMenuBarMode.hover;
 

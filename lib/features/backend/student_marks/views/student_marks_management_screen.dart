@@ -1274,7 +1274,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                     ),
                     child: Text(
                       note,
-                      style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
+                      style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
                     ),
                   ),
                 ] else ...[
@@ -1379,7 +1379,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
               const SizedBox(height: 4),
               Text(
                 "${AppHelper.translate('student_name')}: ${student.name}",
-                style: TextStyle(fontSize: 14, color: _subtleText, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 13, color: _subtleText, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 24),
 
@@ -1561,7 +1561,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _subtleText),
                 ),
                 const SizedBox(height: 8),
-                Text(mark.description!, style: const TextStyle(fontSize: 14, height: 1.5)),
+                Text(mark.description!, style: const TextStyle(fontSize: 13, height: 1.5)),
               ],
               const SizedBox(height: 32),
 

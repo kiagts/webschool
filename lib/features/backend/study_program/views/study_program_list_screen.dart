@@ -108,7 +108,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                   child: Center(
                     child: Text(
                       AppHelper.translate('no_study_programs').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                     ),
                   ),
                 )
@@ -143,7 +143,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                 ? Center(
                     child: Text(
                       AppHelper.translate('no_study_programs').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                     ),
                   )
                 : SingleChildScrollView(
@@ -183,7 +183,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
 
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
     return Wrap(
       spacing: kSpacing,
       children: [
@@ -266,7 +266,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                   // Name (start-aligned)
                   Text(
                     program.name,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13, fontWeight: FontWeight.w600),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13, fontWeight: FontWeight.w600),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -274,7 +274,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                   // Academic Year
                   Text(
                     program.academicYear,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
@@ -285,7 +285,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                   if (subject != null)
                     Text(
                       subject.name ?? '',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                         color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
@@ -313,7 +313,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                             children: [
                               Text(
                                 user.name ?? '',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   fontSize: 12,
                                   color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                                   fontWeight: FontWeight.w600,
@@ -330,7 +330,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                                 ),
                                 child: Text(
                                   user.role ?? '',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 10, color: Colors.white),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 10, color: Colors.white),
                                 ),
                               ),
                             ],
@@ -425,7 +425,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                   const SizedBox(width: 4),
                   Text(
                     controller.isLoading.value ? AppHelper.translate('loading').toSentenceCase() : AppHelper.translate('load_more').toSentenceCase(),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Colors.white,
                       fontSize: 13,
                     ),

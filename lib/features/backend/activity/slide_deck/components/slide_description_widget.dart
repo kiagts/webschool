@@ -153,15 +153,14 @@ class SlideDescriptionWidgetState extends State<SlideDescriptionWidget> {
                               textCapitalization: TextCapitalization.sentences,
                               customStyles: quill.DefaultStyles(
                                 paragraph: quill.DefaultTextBlockStyle(
-                                  Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: fontSize, letterSpacing: 0.1, color: Colors.black87),
+                                  Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: fontSize, letterSpacing: 0.1, color: Colors.black87),
                                   const quill.HorizontalSpacing(0, 0),
                                   const quill.VerticalSpacing(8, 0),
                                   const quill.VerticalSpacing(0, 0),
                                   null,
                                 ),
-                                italic: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: fontSize, letterSpacing: 0.1, fontStyle: FontStyle.italic, color: Colors.black87),
                                 lists: quill.DefaultListBlockStyle(
-                                  Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: fontSize, letterSpacing: 0.1, color: Colors.black87),
+                                  Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: fontSize, letterSpacing: 0.1, color: Colors.black87),
                                   const quill.HorizontalSpacing(0, 0),
                                   const quill.VerticalSpacing(8, 0),
                                   const quill.VerticalSpacing(0, 4),
@@ -179,10 +178,10 @@ class SlideDescriptionWidgetState extends State<SlideDescriptionWidget> {
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
-                              p: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: fontSize, color: Colors.black87),
-                              listBullet: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: fontSize, color: Colors.black87),
-                              strong: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: fontSize, fontWeight: FontWeight.w700, color: Colors.black87),
-                              em: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: fontSize, fontStyle: FontStyle.italic, color: Colors.black87),
+                              p: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, color: Colors.black87),
+                              listBullet: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, color: Colors.black87),
+                              strong: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, fontWeight: FontWeight.w700, color: Colors.black87),
+                              em: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: fontSize, fontStyle: FontStyle.italic, color: Colors.black87),
                             ),
                           ),
                   );

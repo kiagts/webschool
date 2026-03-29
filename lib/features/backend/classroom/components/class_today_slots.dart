@@ -161,7 +161,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
               children: [
                 Text(
                   controller.isSelectedDateToday ? "Hari Ini" : DateFormat('EEEE', 'id_ID').format(controller.selectedDate.value),
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Theme.of(context).textTheme.bodyLarge?.color),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Theme.of(context).textTheme.bodyLarge?.color),
                 ),
                 Text(
                   DateFormat('d MMMM yyyy', 'id_ID').format(controller.selectedDate.value),
@@ -565,7 +565,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                   children: [
                     Text(
                       slot.subject,
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Theme.of(context).textTheme.bodyLarge?.color, height: 1.2),
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).textTheme.bodyLarge?.color, height: 1.2),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),

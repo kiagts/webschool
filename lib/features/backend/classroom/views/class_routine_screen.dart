@@ -310,7 +310,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                         const SizedBox(height: 4),
                         Text(
                           entry.timeRange?.format(context) ?? "--:--",
-                          style: theme.textTheme.bodyMedium?.copyWith(color: theme.primaryColor, fontWeight: FontWeight.w600),
+                          style: theme.textTheme.bodySmall?.copyWith(color: theme.primaryColor, fontWeight: FontWeight.w600),
                         ),
                       ],
                     ),
@@ -597,7 +597,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
             const SizedBox(width: 8),
             Text(
               entry.breakConfig!.name,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
             ),
           ],
         ),
@@ -768,7 +768,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
               style: TextStyle(
                 color: isToday ? Colors.white : Colors.black87, // High contrast
                 fontWeight: FontWeight.bold,
-                fontSize: 14,
+                fontSize: 13,
               ),
             ),
             if (isToday) ...[

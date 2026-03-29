@@ -435,7 +435,7 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                   icon: const Icon(EvaIcons.arrowForwardOutline, size: 18),
                   label: const Text(
                     "Details",
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                 ),
               ],

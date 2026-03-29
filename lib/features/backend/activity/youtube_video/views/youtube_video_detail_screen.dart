@@ -173,7 +173,7 @@ class _YoutubeVideoDetailScreenState extends State<YoutubeVideoDetailScreen> {
         Text(
           widget.activity.lessonNote ?? 'No notes available.',
           textAlign: TextAlign.justify,
-          style: theme.textTheme.bodyMedium?.copyWith(
+          style: theme.textTheme.bodySmall?.copyWith(
             height: 1.8,
             fontSize: 15,
             color: colorScheme.onSurface.withOpacity(0.85),

@@ -69,7 +69,7 @@ class _EventScreenState extends State<EventScreen> {
                           ),
                           Text(
                             AppHelper.translate('learning_your_academic_lesson').toSentenceCase(),
-                            style: Theme.of(context).textTheme.bodyMedium,
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
                       ),

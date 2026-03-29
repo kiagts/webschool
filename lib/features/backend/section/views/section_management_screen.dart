@@ -92,7 +92,7 @@ class _SectionManagementScreenState extends State<SectionManagementScreen> {
                   child: Center(
                     child: Text(
                       AppHelper.translate('no_sections_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 )
@@ -132,7 +132,7 @@ class _SectionManagementScreenState extends State<SectionManagementScreen> {
                 ? Center(
                     child: Text(
                       AppHelper.translate('no_sections_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   )
                 : SingleChildScrollView(
@@ -171,7 +171,7 @@ class _SectionManagementScreenState extends State<SectionManagementScreen> {
 
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
     return Wrap(
       spacing: kSpacing,
       children: [
@@ -238,7 +238,7 @@ class _SectionManagementScreenState extends State<SectionManagementScreen> {
                     children: [
                       Text(
                         section.name ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
                       ),
                       if (institutionController.schoolSetting.value?.type == 'university') ...[
                         Obx(
@@ -246,7 +246,7 @@ class _SectionManagementScreenState extends State<SectionManagementScreen> {
                             FacultyModel? faculty = controller.faculties.firstWhereOrNull((e) => e.id == section.facultyId);
                             return Text(
                               '${AppHelper.translate('faculty').toSentenceCase()} : ${faculty?.name ?? ''}',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 fontWeight: FontWeight.w400,
                                 fontSize: 13,
                                 color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
@@ -259,7 +259,7 @@ class _SectionManagementScreenState extends State<SectionManagementScreen> {
                             DepartmentModel? department = controller.departments.firstWhereOrNull((e) => e.id == section.departmentId);
                             return Text(
                               '${AppHelper.translate('department').toSentenceCase()} : ${department?.name ?? ''}',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 fontWeight: FontWeight.w400,
                                 fontSize: 13,
                                 color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
@@ -273,7 +273,7 @@ class _SectionManagementScreenState extends State<SectionManagementScreen> {
                           TrackMajorModel? trackMajor = controller.trackMajors.firstWhereOrNull((e) => e.id == section.trackMajorId);
                           return Text(
                             '${AppHelper.translate('track_major').toSentenceCase()} : ${trackMajor?.name ?? ''}',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               fontWeight: FontWeight.w400,
                               fontSize: 13,
                               color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
@@ -286,7 +286,7 @@ class _SectionManagementScreenState extends State<SectionManagementScreen> {
                       //     StudyYearModel? studyYear = controller.studyYears.firstWhereOrNull((e) => e.id == section.studyYearId);
                       //     return Text(
                       //       '${AppHelper.translate('study_year').toSentenceCase()} : ${studyYear?.name ?? ''}',
-                      //       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      //       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       //         fontWeight: FontWeight.w400,
                       //         fontSize: 13,
                       //         color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),

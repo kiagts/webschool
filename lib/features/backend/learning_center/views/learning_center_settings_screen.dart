@@ -54,7 +54,7 @@ class _LearningCenterSettingsScreenState extends State<LearningCenterSettingsScr
         ),
         title: Text(
           AppHelper.translate('settings').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
         ),
       ),
       body: SingleChildScrollView(
@@ -67,7 +67,7 @@ class _LearningCenterSettingsScreenState extends State<LearningCenterSettingsScr
             children: [
               Text(
                 AppHelper.translate('description').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
               ),
               SizedBox(height: kSpacing / 2),
               FormBuilderTextField(
@@ -84,7 +84,7 @@ class _LearningCenterSettingsScreenState extends State<LearningCenterSettingsScr
               // Edit Visibility
               Text(
                 AppHelper.translate('visibility').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13),
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13),
               ),
               SizedBox(height: kSpacing / 2),
               Obx(
@@ -119,14 +119,14 @@ class _LearningCenterSettingsScreenState extends State<LearningCenterSettingsScr
                 },
                 builder: (isHovered) => Text(
                   AppHelper.translate('save_changes').toTitleCase(),
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: Colors.white, fontSize: 13),
+                  style: Theme.of(context).textTheme.bodySmall!.copyWith(color: Colors.white, fontSize: 13),
                 ),
               ),
               SizedBox(height: kSpacing * 3),
               // Students Section
               Text(
                 AppHelper.translate('students').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
               ),
               SizedBox(height: kSpacing / 2),
               Obx(
@@ -135,7 +135,7 @@ class _LearningCenterSettingsScreenState extends State<LearningCenterSettingsScr
                     : _controller.members.isEmpty
                     ? Text(
                         AppHelper.translate('no_students').toSentenceCase(),
-                        style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall!.copyWith(
                           fontSize: 13,
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                         ),
@@ -149,14 +149,14 @@ class _LearningCenterSettingsScreenState extends State<LearningCenterSettingsScr
                           return ListTile(
                             title: Text(
                               member.name ?? AppHelper.translate('unknown').toSentenceCase(),
-                              style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                              style: Theme.of(context).textTheme.bodySmall!.copyWith(
                                 fontSize: 13,
                                 color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                             subtitle: Text(
                               member.email ?? '',
-                              style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                              style: Theme.of(context).textTheme.bodySmall!.copyWith(
                                 fontSize: 12,
                                 color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                               ),
@@ -175,7 +175,7 @@ class _LearningCenterSettingsScreenState extends State<LearningCenterSettingsScr
               // Invite Students
               Text(
                 AppHelper.translate('invite_students').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
               ),
               SizedBox(height: kSpacing / 2),
               FormBuilderTextField(
@@ -196,7 +196,7 @@ class _LearningCenterSettingsScreenState extends State<LearningCenterSettingsScr
                 },
                 builder: (isHovered) => Text(
                   AppHelper.translate('send_invite').toTitleCase(),
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: Colors.white, fontSize: 13),
+                  style: Theme.of(context).textTheme.bodySmall!.copyWith(color: Colors.white, fontSize: 13),
                 ),
               ),
               SizedBox(height: kSpacing),

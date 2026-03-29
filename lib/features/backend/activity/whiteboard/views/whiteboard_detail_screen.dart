@@ -366,7 +366,7 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
                             const SizedBox(height: 16),
                             Text(
                               "Uploading Image...",
-                              style: theme.textTheme.bodyMedium?.copyWith(
+                              style: theme.textTheme.bodySmall?.copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -609,7 +609,7 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
               backgroundColor: isUserAdmin ? AppTheme.primaryGradient.colors.first.withOpacity(0.1) : theme.dividerColor.withOpacity(0.3),
               child: Text(
                 user.name.isNotEmpty ? user.name[0].toUpperCase() : '?',
-                style: TextStyle(color: isUserAdmin ? AppTheme.primaryGradient.colors.first : theme.textTheme.bodyMedium?.color, fontWeight: FontWeight.bold, fontSize: 14),
+                style: TextStyle(color: isUserAdmin ? AppTheme.primaryGradient.colors.first : theme.textTheme.bodySmall?.color, fontWeight: FontWeight.bold, fontSize: 13),
               ),
             ),
             if (isActive)
@@ -634,7 +634,7 @@ class _WhiteboardDetailScreenState extends State<WhiteboardDetailScreen> {
             Flexible(
               child: Text(
                 isMe ? "${user.name} (You)" : user.name,
-                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: isMe ? FontWeight.bold : FontWeight.normal),
+                style: theme.textTheme.bodySmall?.copyWith(fontWeight: isMe ? FontWeight.bold : FontWeight.normal),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

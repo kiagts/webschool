@@ -87,7 +87,7 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
                   child: Center(
                     child: Text(
                       AppHelper.translate('no_departments_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 )
@@ -127,7 +127,7 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
                 ? Center(
                     child: Text(
                       AppHelper.translate('no_departments_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   )
                 : SingleChildScrollView(
@@ -166,7 +166,7 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
 
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
     return Wrap(
       spacing: kSpacing,
       children: [
@@ -233,14 +233,14 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
                     children: [
                       Text(
                         department.name,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
                       ),
                       Obx(
                         () {
                           FacultyModel? faculty = controller.faculties.firstWhereOrNull((e) => e.id == department.facultyId);
                           return Text(
                             '${AppHelper.translate('faculty').toSentenceCase()} : ${faculty?.name ?? ''}',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               fontWeight: FontWeight.w400,
                               fontSize: 13,
                               color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
@@ -250,7 +250,7 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
                       ),
                       Text(
                         department.adminIds.isNotEmpty ? controller.admins.where((admin) => department.adminIds.contains(admin.id)).map((admin) => admin.name ?? 'Unknown').join(' | ') : AppHelper.translate('no_admins'),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w500,
                           fontSize: 11,
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),

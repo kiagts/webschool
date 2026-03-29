@@ -88,7 +88,7 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
             controller.pickedFile.value?.name ?? AppHelper.translate('upload_csv_file'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
           ),
         ],
       ),
@@ -102,7 +102,7 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
       children: [
         Text(
           AppHelper.translate('$labelPrefix Admission').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: kSpacing),
         if (setting.schoolSetting.value?.type == 'university') ...[
@@ -251,7 +251,7 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate('user_bulk_import').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: SingleChildScrollView(
@@ -300,7 +300,7 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                           ),
                           Text(
                             AppHelper.translate('enable_remote_admission').toTitleCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                           ),
                         ],
                       ),
@@ -316,7 +316,7 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                         const SizedBox(width: 5),
                         Text(
                           AppHelper.translate('download_csv_template').toTitleCase(),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
                         ),
                       ],
                     ),
@@ -333,7 +333,7 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                               children: [
                                 Text(
                                   AppHelper.translate('import_preview').toTitleCase(),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
                                 ),
                                 const SizedBox(height: kSpacing),
                                 Obx(
@@ -357,37 +357,37 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                                         DataColumn(
                                           label: Text(
                                             AppHelper.translate('no').toUpperCase(),
-                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
                                           ),
                                         ),
                                         DataColumn(
                                           label: Text(
                                             AppHelper.translate('name').toUpperCase(),
-                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
                                           ),
                                         ),
                                         DataColumn(
                                           label: Text(
                                             AppHelper.translate('reg_id').toUpperCase(),
-                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
                                           ),
                                         ),
                                         DataColumn(
                                           label: Text(
                                             AppHelper.translate('email').toUpperCase(),
-                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
                                           ),
                                         ),
                                         DataColumn(
                                           label: Text(
                                             AppHelper.translate('password').toUpperCase(),
-                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
                                           ),
                                         ),
                                         DataColumn(
                                           label: Text(
                                             AppHelper.translate('status').toUpperCase(),
-                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
                                           ),
                                         ),
                                       ],
@@ -432,7 +432,7 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                                   onTap: (controller.userType.value == null || (controller.userType.value == UserType.student && controller.selectedClassroom.value == null)) ? null : () => controller.saveImport(context: context),
                                   builder: (isHovered) => Text(
                                     AppHelper.translate('import').toTitleCase(),
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
                                   ),
                                   backgroundColor: (controller.userType.value == null || (controller.userType.value == UserType.student && controller.selectedClassroom.value == null)) ? Theme.of(context).primaryColor.withOpacity(0.5) : Theme.of(context).primaryColor,
                                   hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
@@ -447,7 +447,7 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                   if (controller.errorMessage.value != null)
                     Text(
                       controller.errorMessage.value!,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.red, fontSize: 13),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.red, fontSize: 13),
                     ),
                 ],
               ),
@@ -466,7 +466,7 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
     backgroundColor: Theme.of(context).cardColor,
     showCheckmark: false,
     selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-    labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+    labelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
       fontWeight: FontWeight.w500,
       fontSize: 13,
       color: selected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.7),

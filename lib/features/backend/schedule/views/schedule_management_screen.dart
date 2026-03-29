@@ -748,7 +748,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
       children: [
         Text(
           value,
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color),
         ),
         Text(
           label,
@@ -828,7 +828,7 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
               children: [
                 Text(
                   subjectName,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: textColor,

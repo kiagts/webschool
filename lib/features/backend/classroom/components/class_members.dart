@@ -83,7 +83,7 @@ class _ClassMembersState extends State<ClassMembers> {
                                 item.title,
                                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 14,
+                                  fontSize: 13,
                                   color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
                                 ),
                               ),
@@ -112,7 +112,7 @@ class _ClassMembersState extends State<ClassMembers> {
                           ),
                           title: Text(
                             item.user.name ?? 'Unknown',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
                           ),
                           subtitle: Text(item.role, style: Theme.of(context).textTheme.bodySmall),
                         );
@@ -141,7 +141,7 @@ class _ClassMembersState extends State<ClassMembers> {
           prefixIcon: Icon(Icons.search, size: 20),
           borderRadius: 30,
         ),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
       ),
     );
   }
@@ -183,7 +183,7 @@ class _ClassMembersState extends State<ClassMembers> {
           ),
           child: Text(
             label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 13,
               color: controller.selectedTab.value == value ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
             ),

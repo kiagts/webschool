@@ -200,7 +200,7 @@ class MobileFooter extends StatelessWidget {
             const SizedBox(height: 8),
             const Text(
               'Smart School · Digital Sovereignty',
-              style: TextStyle(fontSize: 14, color: Colors.white70),
+              style: TextStyle(fontSize: 13, color: Colors.white70),
             ),
 
             const SizedBox(height: 32),
@@ -269,7 +269,7 @@ class _FooterLink extends StatelessWidget {
           title,
           style: const TextStyle(
             color: Colors.white70,
-            fontSize: 14,
+            fontSize: 13,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -293,7 +293,7 @@ class _ContactRow extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(color: Colors.white70, fontSize: 14),
+            style: const TextStyle(color: Colors.white70, fontSize: 13),
           ),
         ),
       ],

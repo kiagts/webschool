@@ -99,7 +99,7 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
           const SizedBox(height: kSpacing),
           Text(
             AppHelper.translate('enter_topic_prompt').toSentenceCase(),
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 8),
           TextFormField(
@@ -178,10 +178,10 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
           const SizedBox(width: 8),
           Text(
             title,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontWeight: FontWeight.bold,
-              fontSize: 14,
-              color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.9),
+              fontSize: 13,
+              color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.9),
             ),
           ),
         ],
@@ -266,7 +266,7 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
               activeColor: Theme.of(context).primaryColor,
               title: Text(
                 'Enable Translation',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
                 'Allow students to tap words to see translations.',
@@ -372,7 +372,7 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
                             ),
                             label: Text(
                               c.name ?? 'Unknown Class',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                               ),
                             ),
@@ -427,7 +427,7 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate(widget.activity == null ? 'add_text_lesson' : 'edit_text_lesson').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: Stack(
@@ -516,7 +516,7 @@ class _TextLessonFormScreenState extends State<TextLessonFormScreen> {
                                     SizedBox(width: 5),
                                     Text(
                                       AppHelper.translate('save').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
                                         color: Colors.white,

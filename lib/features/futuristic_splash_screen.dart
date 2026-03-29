@@ -73,7 +73,7 @@ class _FuturisticSplashScreenState extends State<FuturisticSplashScreen> {
                     TextSpan(
                       text: "Your intelligent learning journey begins here.",
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight: FontWeight.w500,
                         // Adding opacity creates a softer, modern look for the subtitle
                         color: textColor.withOpacity(0.7),

@@ -165,7 +165,7 @@ class ClassroomDetailParentScreen extends StatelessWidget {
                                 child: child.image == null ? const Icon(Icons.person, size: 14) : null,
                               ),
                               const SizedBox(width: 10),
-                              Text(child.name ?? "Student", style: const TextStyle(fontSize: 14)),
+                              Text(child.name ?? "Student", style: const TextStyle(fontSize: 13)),
                               if (child.id == currentChild?.id) ...[
                                 const Spacer(),
                                 Icon(Icons.check, size: 16, color: Theme.of(context).primaryColor),
@@ -233,7 +233,7 @@ class ClassroomDetailParentScreen extends StatelessWidget {
                           const SizedBox(height: 4),
                           Text(
                             "Year: ${classroom.runningYear ?? '-'}",
-                            style: TextStyle(fontSize: 14, color: Colors.white.withOpacity(0.9)),
+                            style: TextStyle(fontSize: 13, color: Colors.white.withOpacity(0.9)),
                           ),
                         ],
                       ),
@@ -334,7 +334,7 @@ class ClassroomDetailParentScreen extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               label,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
             ),
           ],
         );

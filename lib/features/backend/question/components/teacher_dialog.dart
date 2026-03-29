@@ -103,7 +103,7 @@ class _TeacherDialogState extends State<TeacherDialog> {
                       return ListTile(
                         title: Text(
                           AppHelper.translate('all_teachers').toSentenceCase(),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: widget.selectedTeacher == null ? Theme.of(context).colorScheme.primary : null,
@@ -118,7 +118,7 @@ class _TeacherDialogState extends State<TeacherDialog> {
                     return ListTile(
                       title: Text(
                         teacher.name ?? AppHelper.translate('unknown'),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: widget.selectedTeacher?.id == teacher.id ? Theme.of(context).colorScheme.primary : null,

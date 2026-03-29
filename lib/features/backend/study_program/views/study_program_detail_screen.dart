@@ -394,8 +394,8 @@ class _StudyProgramDetailScreenState extends State<StudyProgramDetailScreen> {
     colorClickableText: Theme.of(context).colorScheme.primary,
     trimCollapsedText: ' Show more',
     trimExpandedText: ' Show less',
-    style: TextStyle(fontSize: 14, height: 1.5, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
-    moreStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+    style: TextStyle(fontSize: 13, height: 1.5, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+    moreStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
   );
 
   Widget objective() => Column(
@@ -1304,7 +1304,7 @@ class _CustomModuleCardState extends State<_CustomModuleCard> with SingleTickerP
               children: [
                 Text(
                   node.title,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodyLarge?.color),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodyLarge?.color),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),

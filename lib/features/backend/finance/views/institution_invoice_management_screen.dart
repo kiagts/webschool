@@ -177,7 +177,7 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
 
   Widget _topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
 
     return Wrap(
       spacing: kSpacing,
@@ -260,7 +260,7 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
                 showBadge: controller.selectedClassroom.value != null || controller.selectedRunningYear.value != null,
                 position: badges.BadgePosition.topEnd(top: -2, end: -2),
                 badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: primary, padding: const EdgeInsets.all(4)),
-                child: Icon(EvaIcons.funnelOutline, size: 20, color: Theme.of(context).textTheme.bodyMedium?.color),
+                child: Icon(EvaIcons.funnelOutline, size: 20, color: Theme.of(context).textTheme.bodySmall?.color),
               ),
             ),
           ),
@@ -392,18 +392,18 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w900,
-                    color: Theme.of(context).textTheme.bodyMedium?.color,
+                    color: Theme.of(context).textTheme.bodySmall?.color,
                     letterSpacing: -0.5,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   invoice.title,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     fontSize: 15,
                     fontWeight: FontWeight.w500,
                     height: 1.3,
-                    color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.8),
+                    color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.8),
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -581,7 +581,7 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
                     children: [
                       Text(
                         student?.name ?? "Unknown Student",
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -709,7 +709,7 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
 
   // Helper: Due Date Color Logic
   Color _getDueDateColor(dynamic dueDate) {
-    if (dueDate == null) return Theme.of(context).textTheme.bodyMedium!.color!;
+    if (dueDate == null) return Theme.of(context).textTheme.bodySmall!.color!;
     DateTime date;
     if (dueDate is DateTime) {
       date = dueDate;
@@ -721,7 +721,7 @@ class _InstitutionInvoiceManagementScreenState extends State<InstitutionInvoiceM
 
     if (diff < 0) return Colors.redAccent;
     if (diff <= 3) return Colors.orange;
-    return Theme.of(context).textTheme.bodyMedium!.color!;
+    return Theme.of(context).textTheme.bodySmall!.color!;
   }
 
   Widget _paginationBar() {

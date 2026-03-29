@@ -118,7 +118,7 @@ class _OnlineQuestionManagementScreenState extends State<OnlineQuestionManagemen
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kBorderRadius)),
           title: Text(
             AppHelper.translate('question_group').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 16,
               fontWeight: FontWeight.bold,
             ),
@@ -138,8 +138,8 @@ class _OnlineQuestionManagementScreenState extends State<OnlineQuestionManagemen
               onPressed: () => Navigator.pop(dialogContext),
               child: Text(
                 AppHelper.translate('close').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontSize: 14,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 13,
                   color: Colors.grey.shade700,
                 ),
               ),
@@ -157,7 +157,7 @@ class _OnlineQuestionManagementScreenState extends State<OnlineQuestionManagemen
       appBar: AppBar(
         title: Text(
           AppHelper.translate('manage_questions').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
         actions: [
@@ -168,7 +168,7 @@ class _OnlineQuestionManagementScreenState extends State<OnlineQuestionManagemen
             },
             builder: (isHovered) => Text(
               AppHelper.translate('save').toTitleCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 fontSize: 13,
                 fontWeight: FontWeight.w400,
                 color: Colors.white,
@@ -212,8 +212,8 @@ class _OnlineQuestionManagementScreenState extends State<OnlineQuestionManagemen
                     color: Theme.of(context).colorScheme.primary,
                   ),
                   dividerColor: Colors.transparent,
-                  labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
-                  unselectedLabelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
+                  labelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                  unselectedLabelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
                   padding: EdgeInsets.zero,
                   tabs: [
                     SizedBox(
@@ -266,7 +266,7 @@ class _OnlineQuestionManagementScreenState extends State<OnlineQuestionManagemen
           ? Center(
               child: Text(
                 AppHelper.translate('no_questions_added').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
               ),
             )
           : SingleChildScrollView(
@@ -305,12 +305,12 @@ class _OnlineQuestionManagementScreenState extends State<OnlineQuestionManagemen
                                     ),
                                     child: Text(
                                       '${index + 1}',
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12, color: Colors.white),
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12, color: Colors.white),
                                     ),
                                   ),
                                   Text(
                                     QuestionModel.questionTypeText(question.questionType) ?? '',
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                                   ),
                                 ],
                               ),
@@ -319,12 +319,12 @@ class _OnlineQuestionManagementScreenState extends State<OnlineQuestionManagemen
                               const SizedBox(height: 8),
                               Text(
                                 '${AppHelper.translate('group').toTitleCase()}: ${group?.title ?? AppHelper.translate('unknown')}',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                               ),
                               const SizedBox(height: 8),
                               Text(
                                 '${AppHelper.translate('mark').toTitleCase()}: ${question.mark}',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                               ),
                               const SizedBox(height: 8),
                               Align(
@@ -357,7 +357,7 @@ class _OnlineQuestionManagementScreenState extends State<OnlineQuestionManagemen
                               const SizedBox(width: 4),
                               Text(
                                 _controller.isLoading.value ? AppHelper.translate('loading').toSentenceCase() : AppHelper.translate('load_more').toSentenceCase(),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   color: Colors.white,
                                   fontSize: 13,
                                 ),
@@ -418,7 +418,7 @@ class _OnlineQuestionManagementScreenState extends State<OnlineQuestionManagemen
                     icon: Icon(Icons.arrow_drop_down, color: Theme.of(context).colorScheme.onSurface),
                     label: Text(
                       _controller.selectedQuestionGroup.value == null ? AppHelper.translate('select_group').toTitleCase() : _controller.selectedQuestionGroup.value!.title ?? '',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: Theme.of(context).colorScheme.onSurface,
@@ -438,7 +438,7 @@ class _OnlineQuestionManagementScreenState extends State<OnlineQuestionManagemen
                     child: Center(
                       child: Text(
                         AppHelper.translate('please_select_group').toSentenceCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                       ),
                     ),
                   )
@@ -478,12 +478,12 @@ class _OnlineQuestionManagementScreenState extends State<OnlineQuestionManagemen
                                       ),
                                       child: Text(
                                         '${index + 1}',
-                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12, color: Colors.white),
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12, color: Colors.white),
                                       ),
                                     ),
                                     Text(
                                       QuestionModel.questionTypeText(question.questionType) ?? '',
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                                     ),
                                   ],
                                 ),
@@ -492,19 +492,19 @@ class _OnlineQuestionManagementScreenState extends State<OnlineQuestionManagemen
                                 const SizedBox(height: 8),
                                 Text(
                                   '${AppHelper.translate('group').toTitleCase()}: ${group?.title ?? AppHelper.translate('unknown')}',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                                 ),
                                 if (user?.role == 'admin') ...[
                                   const SizedBox(height: 8),
                                   Text(
                                     '${AppHelper.translate('created_by').toTitleCase()}: ${teacher?.name ?? AppHelper.translate('unknown')}',
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                                   ),
                                 ],
                                 const SizedBox(height: 8),
                                 Text(
                                   '${AppHelper.translate('mark').toTitleCase()}: ${question.mark}',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                                 ),
                                 const SizedBox(height: 8),
                                 Align(
@@ -522,7 +522,7 @@ class _OnlineQuestionManagementScreenState extends State<OnlineQuestionManagemen
                                         const SizedBox(width: 5),
                                         Text(
                                           isAdded ? AppHelper.translate('added').toTitleCase() : AppHelper.translate('add').toTitleCase(),
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                             fontSize: 13,
                                             color: Colors.white,
                                           ),
@@ -561,7 +561,7 @@ class _OnlineQuestionManagementScreenState extends State<OnlineQuestionManagemen
                             const SizedBox(width: 4),
                             Text(
                               _controller.isLoading.value ? AppHelper.translate('loading').toSentenceCase() : AppHelper.translate('load_more').toSentenceCase(),
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 color: Colors.white,
                                 fontSize: 13,
                               ),

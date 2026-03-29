@@ -5,6 +5,12 @@ import 'package:skulhub/features/backend/online_exam/controllers/exam_player_con
 import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/shared_components/backend/widget/view_question_content.dart';
 
+// --- TAMBAHAN IMPORT UNTUK MARKDOWN & LATEX ---
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
+import 'package:markdown/markdown.dart' as md;
+// ----------------------------------------------
+
 class McqQuestionExamPlayer extends StatelessWidget {
   final ExamPlayerController controller; // Diubah menggunakan ExamStartController
   final QuestionModel question;
@@ -129,14 +135,24 @@ class McqQuestionExamPlayer extends StatelessWidget {
 
                 const SizedBox(width: 16),
 
+                // --- UBAH DARI TEXT KE MARKDOWNBODY ---
                 Expanded(
-                  child: Text(
-                    optionText,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.4,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                      color: isSelected ? textColor : textColor.withOpacity(0.8),
+                  child: MarkdownBody(
+                    data: optionText,
+                    styleSheet: MarkdownStyleSheet(
+                      p: TextStyle(
+                        fontSize: 13,
+                        height: 1.4,
+                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                        color: isSelected ? textColor : textColor.withOpacity(0.8),
+                      ),
+                    ),
+                    builders: {
+                      'latex': LatexElementBuilder(),
+                    },
+                    extensionSet: md.ExtensionSet(
+                      [LatexBlockSyntax()],
+                      [LatexInlineSyntax()],
                     ),
                   ),
                 ),

@@ -299,7 +299,7 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
 
   Widget _buildSearchBar(BuildContext context, {bool isDark = false}) {
     final bgColor = isDark ? Colors.grey[800]! : Theme.of(context).cardColor;
-    final textColor = isDark ? Colors.white : Theme.of(context).textTheme.bodyMedium?.color;
+    final textColor = isDark ? Colors.white : Theme.of(context).textTheme.bodySmall?.color;
 
     return Container(
       color: bgColor,
@@ -467,7 +467,7 @@ class _ReadingMaterialDetailScreenState extends State<ReadingMaterialDetailScree
           ),
           Text(
             widget.activity.lessonNote ?? 'No description available.',
-            style: theme.textTheme.bodyMedium?.copyWith(
+            style: theme.textTheme.bodySmall?.copyWith(
               height: 1.6,
               color: colorScheme.onSurface.withOpacity(0.8),
             ),

@@ -432,7 +432,7 @@ class _CrosswordQuestionExamPlayerState extends State<CrosswordQuestionExamPlaye
             children: [
               Text(
                 "Your Answers:",
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
               ),
               Text(
                 "${userSelectedAnswers.length} / $maxAllowedAnswers",

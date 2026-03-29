@@ -94,7 +94,7 @@ class _ReadingMaterialFormScreenState extends State<ReadingMaterialFormScreen> {
     children: [
       Text(
         AppHelper.translate('assigned_classes').toSentenceCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
           fontSize: 13,
           fontWeight: FontWeight.w700,
         ),
@@ -128,7 +128,7 @@ class _ReadingMaterialFormScreenState extends State<ReadingMaterialFormScreen> {
                           ),
                           label: Text(
                             c.name ?? 'Unknown Class',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                             ),
                           ),
@@ -180,7 +180,7 @@ class _ReadingMaterialFormScreenState extends State<ReadingMaterialFormScreen> {
     children: [
       Text(
         '${AppHelper.translate('pdf_file').toTitleCase()}*',
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
           fontSize: 13,
           fontWeight: FontWeight.w700,
         ),
@@ -200,7 +200,7 @@ class _ReadingMaterialFormScreenState extends State<ReadingMaterialFormScreen> {
                   SizedBox(width: 5),
                   Text(
                     AppHelper.translate('upload_pdf').toTitleCase(),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
@@ -256,7 +256,7 @@ class _ReadingMaterialFormScreenState extends State<ReadingMaterialFormScreen> {
             children: [
               Text(
                 AppHelper.translate('pdf_preview').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -304,7 +304,7 @@ class _ReadingMaterialFormScreenState extends State<ReadingMaterialFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate(widget.activity == null ? 'add_reading_material' : 'edit_reading_material').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: controller.firstLoading.value
@@ -363,7 +363,7 @@ class _ReadingMaterialFormScreenState extends State<ReadingMaterialFormScreen> {
                                     SizedBox(width: 5),
                                     Text(
                                       AppHelper.translate('save').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
                                         color: Colors.white,

@@ -274,7 +274,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: valueColor,
                   ),
@@ -450,12 +450,12 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
               children: [
                 Text(
                   title,
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: color),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: color),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   message,
-                  style: TextStyle(fontSize: 13, color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.8), height: 1.4),
+                  style: TextStyle(fontSize: 13, color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.8), height: 1.4),
                 ),
               ],
             ),
@@ -587,7 +587,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                   const SizedBox(height: 4),
                   Text(
                     DateFormat('MMM d, h:mm a').format(log.timestamp.toDate()),
@@ -660,8 +660,8 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                           const SizedBox(height: 8),
                           Text(
                             widget.activity.briefDescription!,
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.6),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.6),
                             ),
                           ),
                         ],
@@ -753,7 +753,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 20),
                           side: BorderSide(color: Theme.of(context).dividerColor),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          foregroundColor: Theme.of(context).textTheme.bodyMedium?.color,
+                          foregroundColor: Theme.of(context).textTheme.bodySmall?.color,
                         ),
                       ),
                     ),
@@ -831,15 +831,15 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                                           if (item['description'] != null && item['description'].isNotEmpty)
                                             Text(
                                               item['description'],
-                                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                                color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.8),
+                                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                                color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.8),
                                                 height: 1.5,
                                               ),
                                             )
                                           else
                                             Text(
                                               item['content'] ?? '',
-                                              style: Theme.of(context).textTheme.bodyMedium,
+                                              style: Theme.of(context).textTheme.bodySmall,
                                             ),
                                         ],
                                       ),
@@ -1119,7 +1119,7 @@ class _TaskSubmissionScreenState extends State<TaskSubmissionScreen> {
                       children: [
                         Text(
                           'Final Grade: ',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).hintColor),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).hintColor),
                         ),
                         Text(
                           gradeString,

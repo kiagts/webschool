@@ -205,7 +205,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                                 Flexible(
                                   child: Text(
                                     controller.selectedClassroom.value == null ? AppHelper.translate('select_classroom').toTitleCase() : controller.selectedClassroom.value!.name ?? '',
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
                                       color: controller.selectedClassroom.value == null ? Theme.of(context).colorScheme.onSurface.withOpacity(0.8) : Theme.of(context).colorScheme.onSurface,
@@ -326,8 +326,8 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                           // MENGGUNAKAN VARIABEL DESCRIPTION
                           Text(
                             description,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.textTheme.bodyMedium?.color?.withOpacity(0.6),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.textTheme.bodySmall?.color?.withOpacity(0.6),
                               fontSize: 13,
                               height: 1.4,
                             ),
@@ -506,7 +506,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                                   margin: const EdgeInsets.only(left: 50),
                                   decoration: BoxDecoration(color: primary, borderRadius: BorderRadius.circular(5)),
                                   preferBelow: false,
-                                  textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
+                                  textStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.white),
                                   message: classroom.name ?? '',
                                   child: Stack(
                                     children: [
@@ -614,7 +614,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
                                       margin: const EdgeInsets.only(left: 50),
                                       decoration: BoxDecoration(color: primary, borderRadius: BorderRadius.circular(5)),
                                       preferBelow: false,
-                                      textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
+                                      textStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.white),
                                       message: classroom.name ?? '',
                                       child: Stack(
                                         children: [
@@ -701,7 +701,7 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
           ),
           Text(
             AppHelper.translate('learning_your_academic_lesson').toSentenceCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
             ),
           ),

@@ -417,7 +417,7 @@ class ExamMonitorController extends GetxController {
       );
 
       final titleStyle = excel_package.CellStyle(
-        fontSize: 14,
+        fontSize: 13,
         bold: true,
         fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri),
         horizontalAlign: excel_package.HorizontalAlign.Left,

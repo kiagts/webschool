@@ -87,7 +87,7 @@ class _SubjectPickerDialogState extends State<SubjectPickerDialog> {
         children: [
           Text(
             AppHelper.translate('select_subject').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 15,
               fontWeight: FontWeight.bold,
             ),
@@ -125,7 +125,7 @@ class _SubjectPickerDialogState extends State<SubjectPickerDialog> {
                         return ListTile(
                           title: Text(
                             AppHelper.translate('all').toSentenceCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: isSelected ? Theme.of(context).colorScheme.primary : null,
@@ -147,7 +147,7 @@ class _SubjectPickerDialogState extends State<SubjectPickerDialog> {
                       return ListTile(
                         title: Text(
                           subject.name ?? AppHelper.translate('unknown'),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: isSelected ? Theme.of(context).colorScheme.primary : null,
@@ -176,7 +176,7 @@ class _SubjectPickerDialogState extends State<SubjectPickerDialog> {
               },
               child: Text(
                 AppHelper.translate('done').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: Theme.of(context).colorScheme.primary,
                 ),

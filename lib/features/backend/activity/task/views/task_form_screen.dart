@@ -65,7 +65,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
       builder: (ctx) => AlertDialog(
         title: Text(
           AppHelper.translate('task_assignment').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
         ),
         content: ConstrainedBox(
           constraints: BoxConstraints(minWidth: 400),
@@ -167,7 +167,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
           const SizedBox(height: kSpacing),
           Text(
             AppHelper.translate('enter_topic_prompt').toSentenceCase(),
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 8),
           TextFormField(
@@ -304,7 +304,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     children: [
       Text(
         AppHelper.translate('rubric').toTitleCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
       ),
       SizedBox(height: kSpacing),
       Obx(
@@ -405,7 +405,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     children: [
       Text(
         AppHelper.translate('assigned_classes').toTitleCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
       ),
       SizedBox(height: kSpacing),
       TextButton.icon(
@@ -437,7 +437,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                             final classModel = controller.classes.firstWhereOrNull((c) => c.id == entry.key);
                             return Text(
                               classModel?.name ?? '...',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 fontWeight: FontWeight.w600,
                                 color: classModel == null ? Theme.of(context).colorScheme.error : null,
                               ),
@@ -500,18 +500,18 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                     SizedBox(height: kSpacing / 2),
                     Text(
                       '${AppHelper.translate('schedule').toTitleCase()}: ${AppHelper.dateFormat(timestamp: entry.value['startTime'], format: 'dd MMM yyyy, hh:mm a')} - ${AppHelper.dateFormat(timestamp: entry.value['endTime'], format: 'dd MMM yyyy, hh:mm a')}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                     ),
                     if (entry.value['isGroupTask'] == true) ...[
                       SizedBox(height: kSpacing),
                       Text(
                         AppHelper.translate('group_task').toTitleCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
                       ),
                       SizedBox(height: kSpacing),
                       Text(
                         '${AppHelper.translate('number_of_group').toSentenceCase()}: ${entry.value['groupCount']}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500, fontSize: 12),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500, fontSize: 12),
                       ),
                     ],
                   ],
@@ -528,7 +528,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
     children: [
       Text(
         AppHelper.translate('task_content').toTitleCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
       ),
       SizedBox(height: kSpacing),
       CustomTextArea(
@@ -552,7 +552,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
             appBar: AppBar(
               title: Text(
                 AppHelper.translate(widget.activity == null ? 'add_task' : 'edit_task').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
               ),
             ),
             body: SingleChildScrollView(
@@ -619,7 +619,7 @@ class _TaskFormScreenState extends State<TaskFormScreen> {
                                   SizedBox(width: 5),
                                   Text(
                                     AppHelper.translate('save').toTitleCase(),
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
                                       color: Colors.white,

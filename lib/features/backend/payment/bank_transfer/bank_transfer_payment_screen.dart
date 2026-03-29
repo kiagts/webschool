@@ -239,7 +239,7 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
       decoration: _softShadowDecoration,
       child: Column(
         children: [
-          Text("Total Amount Due", style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey)),
+          Text("Total Amount Due", style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey)),
           const SizedBox(height: 8),
           Text(
             AppHelper.formatCurrency(widget.amount, widget.invoice.currency),
@@ -386,7 +386,7 @@ class _BankTransferPaymentScreenState extends State<BankTransferPaymentScreen> {
           const SizedBox(height: 20),
 
           // Upload Area
-          Text("Transfer Receipt", style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
+          Text("Transfer Receipt", style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500)),
           const SizedBox(height: 8),
           GestureDetector(
             onTap: _pickProof,

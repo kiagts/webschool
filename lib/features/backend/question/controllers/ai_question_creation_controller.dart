@@ -23,9 +23,16 @@ class AiQuestionCreationController extends GetxController {
   final Rxn<QuestionGroupModel> selectedQuestionGroup = Rxn<QuestionGroupModel>();
   final RxList<QuestionType> selectedQuestionTypes = RxList<QuestionType>([]);
   final RxList<QuestionModel> generatedQuestions = RxList<QuestionModel>([]);
+
+  // Controllers for Editing
   final RxMap<String, TextEditingController> markControllers = RxMap<String, TextEditingController>({});
   final RxMap<String, TextEditingController> explanationControllers = RxMap<String, TextEditingController>({});
+  final RxMap<String, TextEditingController> contentControllers = RxMap<String, TextEditingController>({});
+  final RxMap<String, List<TextEditingController>> optionControllers = RxMap<String, List<TextEditingController>>({});
   final RxMap<String, RxList<String>> mcqBestAnswers = RxMap<String, RxList<String>>({});
+
+  // Track which questions are currently in Edit Mode
+  final RxSet<String> editingQuestionIds = <String>{}.obs;
 
   final RxBool isGenerating = false.obs;
   final RxBool isSaving = false.obs;
@@ -68,6 +75,12 @@ class AiQuestionCreationController extends GetxController {
     topicController.dispose();
     markControllers.forEach((_, controller) => controller.dispose());
     explanationControllers.forEach((_, controller) => controller.dispose());
+    contentControllers.forEach((_, controller) => controller.dispose());
+    optionControllers.forEach((_, list) {
+      for (var controller in list) {
+        controller.dispose();
+      }
+    });
     _streamSubscription?.cancel();
     super.dispose();
   }
@@ -114,7 +127,7 @@ class AiQuestionCreationController extends GetxController {
   }
 
   void toggleQuestionType(QuestionType type) {
-    if (type == QuestionType.crossWord) return; // Prevent selecting crossword for bulk creation
+    if (type == QuestionType.crossWord) return;
     if (selectedQuestionTypes.contains(type)) {
       selectedQuestionTypes.remove(type);
     } else {
@@ -127,9 +140,8 @@ class AiQuestionCreationController extends GetxController {
   }
 
   void updateMcqBestAnswer(String questionId, String optionId, bool selected) {
-    if (!mcqBestAnswers.containsKey(questionId)) {
-      mcqBestAnswers[questionId] = RxList<String>([]);
-    }
+    if (!mcqBestAnswers.containsKey(questionId)) return;
+
     final question = generatedQuestions.firstWhere((q) => q.id == questionId);
     if (question.questionType == QuestionType.mcqSingleAnswer) {
       mcqBestAnswers[questionId]!.clear();
@@ -144,13 +156,50 @@ class AiQuestionCreationController extends GetxController {
       }
     }
     mcqBestAnswers[questionId]!.refresh();
-    generatedQuestions[generatedQuestions.indexWhere((q) => q.id == questionId)] = question.copyWith(
-      mcqAnswers: mcqBestAnswers[questionId]!.toList(),
-    );
+
+    // Update model so it stays in sync
+    final index = generatedQuestions.indexWhere((q) => q.id == questionId);
+    if (index != -1) {
+      generatedQuestions[index] = question.copyWith(mcqAnswers: mcqBestAnswers[questionId]!.toList());
+    }
   }
 
-  (int, int) getExpectedQuestionCount() {
-    return (numQuestions.value, numQuestions.value);
+  // --- Inline Edit Logic ---
+  void toggleEditMode(String questionId) {
+    if (editingQuestionIds.contains(questionId)) {
+      // SAVE EDIT: Update the generatedQuestions model from the current controller values
+      final index = generatedQuestions.indexWhere((q) => q.id == questionId);
+      if (index != -1) {
+        final q = generatedQuestions[index];
+
+        List<McqOptionModel> updatedOptions = [];
+        if (q.mcqOptions != null && optionControllers[questionId] != null) {
+          for (int i = 0; i < q.mcqOptions!.length; i++) {
+            if (i < optionControllers[questionId]!.length) {
+              updatedOptions.add(
+                q.mcqOptions![i].copyWith(
+                  text: optionControllers[questionId]![i].text,
+                ),
+              );
+            }
+          }
+        }
+
+        generatedQuestions[index] = q.copyWith(
+          questionContent: [
+            {'type': 'markdown', 'data': contentControllers[questionId]!.text},
+          ],
+          mcqOptions: updatedOptions.isNotEmpty ? updatedOptions : q.mcqOptions,
+          explanation: explanationControllers[questionId]!.text,
+          mark: double.tryParse(markControllers[questionId]!.text) ?? q.mark ?? 1.0,
+        );
+      }
+      editingQuestionIds.remove(questionId); // Close Edit Mode
+    } else {
+      // ENTER EDIT MODE
+      editingQuestionIds.add(questionId);
+    }
+    generatedQuestions.refresh();
   }
 
   // --- Phase 1: Outline Generation ---
@@ -200,7 +249,6 @@ class AiQuestionCreationController extends GetxController {
     final batchCount = skeletonBatch.length;
     final questionTypesString = selectedQuestionTypes.map((type) => QuestionModel.questionTypeText(type)).join(', ');
 
-    // Use the skeleton prompts (which hold our outlines) to instruct the AI
     final outlineString = skeletonBatch.asMap().entries.map((e) => '${e.key + 1}. ${e.value.prompt}').join('\n');
 
     final batchPrompt =
@@ -211,14 +259,19 @@ class AiQuestionCreationController extends GetxController {
     Main Topic context: "${topicController.text.trim()}".
     Question types allowed: $questionTypesString.
 
-    Each question must be fully independent, self-contained, and professional. The content field must contain **only** the question text formatted in well-structured Markdown (no headers like ## Question). Do not include options or explanations in the content field.
+    CRITICAL FORMATTING INSTRUCTIONS FOR JSON & LATEX:
+    - Use `\\n` or `\\n\\n` strictly for newlines.
+    - ALL mathematical formulas, equations, or matrix representations MUST be formatted in standard LaTeX.
+    - IMPORTANT: You MUST use \$ for inline math and \$\$ for block math. Do not provide plain text math.
+    - CRITICAL: The \$ and \$\$ wrapping rule applies equally to the "content" field, the "options" array items, AND the "explanation" field. 
+    - Because the output is JSON, you MUST properly escape all backslashes in your LaTeX code (e.g., use `\\\\begin{pmatrix}` instead of `\\begin{pmatrix}`).
+    - Example Content: "Diketahui matrik \$ A = \\\\begin{pmatrix} 2 & 3 \\\\\\\\ x & y \\\\end{pmatrix} \$. Jika matriks \$ A^{-1} \$ adalah invers matriks \$ A \$... maka \$ |A^{-1}| = .... \$"
+    - Example Option: "\$ 2x^2 + 4 \$" (Always wrap in \$ if it is math!)
     
     For each question:
     - For MCQ single answer type, provide between 4 and 6 distinct options as plain text in the options array. Exactly one correct answer marked in the correctAnswer field as a string.
-    - For MCQ multiple answer type, provide between 4 and 6 distinct options as plain text in the options array, with 1-3 correct answers returning their text values in the correctAnswer array.
-    - For subjective type, provide 1-3 possible answers as short tags or keywords in the correctAnswer field.
     - Include a numerical mark between 1 and 10.
-    - Include a brief, professional explanation of the correct answer as plain text.
+    - Include a brief, professional explanation of the correct answer in Markdown/LaTeX.
     ''';
 
     final completion = await openAIClient!.createChatCompletion(
@@ -276,7 +329,6 @@ class AiQuestionCreationController extends GetxController {
     final decodedResponse = AppHelper.jsonDecodeHelper(response);
     final List<dynamic> questionsData = decodedResponse['questions'] as List<dynamic>;
 
-    // Update the skeletons with the real data
     for (int i = 0; i < questionsData.length; i++) {
       final questionData = questionsData[i] as Map<String, dynamic>;
       final skeleton = skeletonBatch[i];
@@ -325,6 +377,9 @@ class AiQuestionCreationController extends GetxController {
 
       generatedQuestions[startIndex + i] = updatedQuestion;
 
+      // Update controllers with the newly generated real data
+      contentControllers[skeleton.id!]!.text = markdownContent;
+      optionControllers[skeleton.id!] = mcqOptions.map((e) => TextEditingController(text: e.text)).toList();
       markControllers[skeleton.id!]!.text = mark.toString();
       explanationControllers[skeleton.id!]!.text = explanation;
       mcqBestAnswers[skeleton.id!] = RxList<String>(mcqAnswers);
@@ -344,34 +399,20 @@ class AiQuestionCreationController extends GetxController {
       return false;
     }
 
-    if (topicController.text.isEmpty) {
-      errorMessage.value = AppHelper.translate('please_enter_prompt');
-      AppSnackbar.error(context, errorMessage.value);
-      return false;
-    }
-
-    if (selectedQuestionGroup.value == null) {
-      errorMessage.value = AppHelper.translate('please_select_group');
-      AppSnackbar.error(context, errorMessage.value);
-      return false;
-    }
-
-    if (selectedQuestionTypes.isEmpty) {
-      errorMessage.value = AppHelper.translate('please_select_question_type');
-      AppSnackbar.error(context, errorMessage.value);
-      return false;
-    }
-
-    if (numQuestions.value < 1 || numQuestions.value > 10) {
-      errorMessage.value = AppHelper.translate('invalid_number_questions');
-      AppSnackbar.error(context, errorMessage.value);
+    if (topicController.text.isEmpty || selectedQuestionGroup.value == null || selectedQuestionTypes.isEmpty) {
+      AppSnackbar.error(context, 'Please complete all required fields.');
       return false;
     }
 
     isGenerating.value = true;
     progress.value = 0;
     errorMessage.value = '';
+
+    // Clear state
+    editingQuestionIds.clear();
     generatedQuestions.clear();
+    contentControllers.clear();
+    optionControllers.clear();
     markControllers.clear();
     explanationControllers.clear();
     mcqBestAnswers.clear();
@@ -380,13 +421,12 @@ class AiQuestionCreationController extends GetxController {
     try {
       final language = selectedLanguage.value == 'Indonesian' ? 'Indonesian' : 'English';
 
-      // Phase 1: Draft the Outline
       generationStatus.value = 'Drafting curriculum outline...';
       final outlines = await _generateQuestionOutlines(topicController.text.trim(), numQuestions.value, language);
 
-      // Immediately populate the UI with Skeletons
       for (int i = 0; i < outlines.length; i++) {
         final tempId = AppHelper.generateRandomString(10);
+        final defaultMarkdown = '_Drafting question regarding:_\n\n**${outlines[i]}**';
 
         final skeleton = QuestionModel(
           id: tempId,
@@ -394,7 +434,7 @@ class AiQuestionCreationController extends GetxController {
           prompt: outlines[i],
           questionType: selectedQuestionTypes[i % selectedQuestionTypes.length],
           questionContent: [
-            {'type': 'markdown', 'data': '_Drafting question regarding:_\n\n**${outlines[i]}**'},
+            {'type': 'markdown', 'data': defaultMarkdown},
           ],
           mark: 1,
           mcqOptions: [],
@@ -405,21 +445,21 @@ class AiQuestionCreationController extends GetxController {
 
         generatedQuestions.add(skeleton);
         questionGeneratingStatus[tempId] = true.obs;
+
+        // Init Empty Controllers
+        contentControllers[tempId] = TextEditingController(text: defaultMarkdown);
+        optionControllers[tempId] = [];
         markControllers[tempId] = TextEditingController(text: '1');
         explanationControllers[tempId] = TextEditingController(text: '');
         mcqBestAnswers[tempId] = RxList<String>([]);
       }
 
-      // Phase 2: Process the Skeletons in batches
       const int batchSize = 5;
       for (int i = 0; i < generatedQuestions.length; i += batchSize) {
         final end = (i + batchSize < generatedQuestions.length) ? i + batchSize : generatedQuestions.length;
         final skeletonBatch = generatedQuestions.sublist(i, end);
 
-        final batchNumber = (i ~/ batchSize) + 1;
-        final totalBatches = (generatedQuestions.length / batchSize).ceil();
-        generationStatus.value = 'Expanding questions (Batch $batchNumber of $totalBatches)...';
-
+        generationStatus.value = 'Expanding questions (Batch ${(i ~/ batchSize) + 1} of ${(generatedQuestions.length / batchSize).ceil()})...';
         await _generateBatch(skeletonBatch, language, i);
       }
 
@@ -428,7 +468,6 @@ class AiQuestionCreationController extends GetxController {
     } catch (e) {
       errorMessage.value = '${AppHelper.translate('error_generating_questions')}: $e';
       AppSnackbar.error(context, errorMessage.value);
-      debugPrint('Error generating questions: $e');
       return false;
     } finally {
       isGenerating.value = false;
@@ -444,16 +483,18 @@ class AiQuestionCreationController extends GetxController {
       return;
     }
 
+    // Auto-save any open edit modes before saving to Firestore
+    for (var qId in editingQuestionIds.toList()) {
+      toggleEditMode(qId);
+    }
+
     isSaving.value = true;
     try {
       final batch = FirebaseFirestore.instance.batch();
       for (var question in generatedQuestions) {
         final ref = _firestoreRef.questionRef.doc();
-        final markValue = double.tryParse(markControllers[question.id]!.text) ?? question.mark ?? 1.0;
-        final explanationValue = explanationControllers[question.id]!.text;
-        final mcqAnswersValue = (question.questionType == QuestionType.mcqSingleAnswer || question.questionType == QuestionType.mcqMultipleAnswer) ? mcqBestAnswers[question.id]! : question.mcqAnswers ?? [];
 
-        if (mcqAnswersValue.isEmpty && (question.questionType == QuestionType.mcqSingleAnswer || question.questionType == QuestionType.mcqMultipleAnswer)) {
+        if (question.mcqAnswers!.isEmpty && (question.questionType == QuestionType.mcqSingleAnswer || question.questionType == QuestionType.mcqMultipleAnswer)) {
           errorMessage.value = '${AppHelper.translate('please_select_correct_answer')} ${question.questionContent!.first['data']}';
           AppSnackbar.error(context, errorMessage.value);
           isSaving.value = false;
@@ -461,12 +502,11 @@ class AiQuestionCreationController extends GetxController {
         }
 
         List questionContent = question.questionContent!;
+        // Bypass mdToDelta to preserve raw Markdown & LaTeX
         if (questionContent.first['type'] == 'markdown') {
           final markdownContent = questionContent.first['data'] as String;
-          final quillDelta = _mdToDelta.convert(markdownContent);
-          final quillDeltaJson = quillDelta.toJson();
           questionContent = [
-            {'type': 'text', 'data': AppHelper.jsonEncodeHelper(quillDeltaJson)},
+            {'type': 'text', 'data': markdownContent},
           ];
         }
 
@@ -478,15 +518,15 @@ class AiQuestionCreationController extends GetxController {
           groupId: selectedQuestionGroup.value!.id,
           questionContent: questionContent,
           questionType: question.questionType,
-          mark: markValue,
+          mark: question.mark ?? 1.0,
           timer: defaultQuestionTimer,
           mcqOptions: question.mcqOptions,
-          mcqAnswers: mcqAnswersValue,
+          mcqAnswers: question.mcqAnswers,
           subjectivePossibleAnswers: question.subjectivePossibleAnswers,
           subjectiveAutoValidate: question.subjectiveAutoValidate,
           crosswordGrid: question.crosswordGrid,
           crosswordAnswers: question.crosswordAnswers,
-          explanation: explanationValue,
+          explanation: question.explanation,
           createdAt: Timestamp.now(),
         );
         batch.set(ref, questionData.toFirestore(), SetOptions(merge: true));

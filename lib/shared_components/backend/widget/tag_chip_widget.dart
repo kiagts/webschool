@@ -33,7 +33,7 @@ class TagChipWidget extends StatelessWidget {
 
       label: Text(
         label,
-        style: theme.textTheme.bodyMedium?.copyWith(
+        style: theme.textTheme.bodySmall?.copyWith(
           fontSize: 13,
           // Use the primary color for text to match the subtle background
           color: colorScheme.primary,

@@ -459,7 +459,7 @@ class _LoginScreenState extends State<LoginScreen> {
         // Welcome Text
         Text(
           "Welcome Back!",
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
             fontWeight: FontWeight.bold,
             fontSize: isMobile ? 22 : 26,
           ),
@@ -468,7 +468,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 8),
         Text(
           "Please sign in to access your dashboard.",
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: Colors.grey,
             fontSize: 12,
           ),
@@ -533,7 +533,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
                         child: Text(
                           AppHelper.translate('sign_in').toTitleCase(),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, color: Colors.white),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.white),
                         ),
                       );
                     },

@@ -436,7 +436,7 @@ class SubjectAttendanceFormController extends GetxController {
       children: [
         Text(
           title,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
         ),
         TextField(
           style: AppDecoration.inputTextStyle(context),
@@ -458,7 +458,7 @@ class SubjectAttendanceFormController extends GetxController {
             builder: (isHovered) {
               return Text(
                 AppHelper.translate('save').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.white),
               );
             },
           ),

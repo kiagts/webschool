@@ -120,7 +120,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                                 const SizedBox(width: 6),
                                 Text(
                                   "${AppHelper.translate('registration_id')}: ${widget.userData.regId ?? '-'}",
-                                  style: TextStyle(color: labelColor, fontSize: 14, fontWeight: FontWeight.w500),
+                                  style: TextStyle(color: labelColor, fontSize: 13, fontWeight: FontWeight.w500),
                                 ),
                               ],
                             ),
@@ -206,7 +206,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     return Text(
       title.toUpperCase(),
       style: TextStyle(
-        fontSize: 14,
+        fontSize: 13,
         fontWeight: FontWeight.bold,
         letterSpacing: 1.2,
         color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,

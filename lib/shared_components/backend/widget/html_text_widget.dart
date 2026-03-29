@@ -1,9 +1,10 @@
 import 'dart:async';
-
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // Clipboard
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:markdown/markdown.dart' as md; // ✅ plain-text extraction
+import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
+import 'package:markdown/markdown.dart' as md;
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/helpers/quill_helper.dart';
@@ -78,14 +79,26 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
   }
 
   String _prepareContent(String rawDelta) {
-    // IMPORTANT: no word-by-word wrapping; keep markdown natural.
-    return QuillHelper.deltaStringToMarkdown(rawDelta);
+    // Cek apakah string ini adalah JSON array (Delta format lama)
+    if (rawDelta.trim().startsWith('[') && rawDelta.trim().endsWith(']')) {
+      try {
+        // Coba validasi apakah ini benar-benar JSON
+        jsonDecode(rawDelta);
+        return QuillHelper.deltaStringToMarkdown(rawDelta);
+      } catch (e) {
+        // Jika gagal decode, berarti ini murni Markdown. Langsung kembalikan.
+        return rawDelta;
+      }
+    }
+
+    // Jika bukan array, berarti ini format Markdown baru kita. Langsung kembalikan!
+    return rawDelta;
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = Theme.of(context).textTheme.bodyMedium?.color ?? (isDark ? Colors.white : Colors.black);
+    final textColor = Theme.of(context).textTheme.bodySmall?.color ?? (isDark ? Colors.white : Colors.black);
 
     return SizedBox(
       width: double.infinity,
@@ -147,9 +160,15 @@ class _HtmlTextWidgetState extends State<HtmlTextWidget> {
               _showTranslateMenu(context);
             });
           },
-
+          builders: {
+            'latex': LatexElementBuilder(),
+          },
+          extensionSet: md.ExtensionSet(
+            [LatexBlockSyntax()],
+            [LatexInlineSyntax()],
+          ),
           styleSheet: MarkdownStyleSheet(
-            p: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            p: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: widget.fontSize ?? 14,
               height: 1.6,
               color: textColor,

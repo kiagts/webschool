@@ -315,7 +315,7 @@ class _TransactionCard extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: 'Monospace',
                           fontWeight: FontWeight.w600,
-                          color: Theme.of(context).textTheme.bodyMedium?.color,
+                          color: Theme.of(context).textTheme.bodySmall?.color,
                         ),
                       ),
                     ],
@@ -356,7 +356,7 @@ class _TransactionCard extends StatelessWidget {
                       children: [
                         Text(
                           user?.name ?? "Unknown User",
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                         Text(
                           user?.email ?? user?.phone ?? "No contact info",
@@ -441,7 +441,7 @@ class _TransactionCard extends StatelessWidget {
                     TextButton(
                       // UPDATED: Now calls _showConfirmationDialog
                       onPressed: () => _showConfirmationDialog(context, isApprove: false),
-                      child: const Text("Reject", style: TextStyle(color: Colors.red, fontSize: 14)),
+                      child: const Text("Reject", style: TextStyle(color: Colors.red, fontSize: 13)),
                     ),
                     const SizedBox(width: 8),
 
@@ -455,7 +455,7 @@ class _TransactionCard extends StatelessWidget {
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
                       ),
-                      child: const Text("Approve", style: TextStyle(fontSize: 14, color: Colors.white)),
+                      child: const Text("Approve", style: TextStyle(fontSize: 13, color: Colors.white)),
                     ),
                   ],
                 ],

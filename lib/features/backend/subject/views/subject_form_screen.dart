@@ -49,7 +49,7 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate('subject_form').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: SingleChildScrollView(
@@ -114,7 +114,7 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Text(
                           '* ${AppHelper.translate('is_required')}',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                             fontStyle: FontStyle.italic,
@@ -136,7 +136,7 @@ class _SubjectFormScreenState extends State<SubjectFormScreen> {
                               SizedBox(width: 5),
                               Text(
                                 AppHelper.translate('save').toTitleCase(),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                   color: Colors.white,

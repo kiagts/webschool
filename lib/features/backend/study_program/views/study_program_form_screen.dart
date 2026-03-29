@@ -48,7 +48,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate(widget.studyProgramId == null ? 'add_study_program' : 'edit_study_program').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: Stack(
@@ -158,7 +158,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                                     children: [
                                       Text(
                                         AppHelper.translate('subject').toSentenceCase(),
-                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
                                       ),
                                       const SizedBox(height: 8),
                                       SizedBox(
@@ -189,7 +189,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                                                           ),
                                                           label: Text(
                                                             subject.name ?? 'Unknown Subject',
-                                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                                               color: controller.selectedSubject.value?.id == subject.id ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                                                             ),
                                                           ),
@@ -223,7 +223,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                                     children: [
                                       Text(
                                         AppHelper.translate('assigned_classes').toSentenceCase(),
-                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
                                       ),
                                       const SizedBox(height: 8),
                                       SizedBox(
@@ -254,7 +254,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                                                           ),
                                                           label: Text(
                                                             c.name ?? 'Unknown Class',
-                                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                                               color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                                                             ),
                                                           ),
@@ -285,7 +285,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                                   children: [
                                     Text(
                                       AppHelper.translate('objectives').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
                                     ),
                                     const SizedBox(height: kSpacing),
                                     Obx(
@@ -349,7 +349,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                                                 SizedBox(width: 5),
                                                 Text(
                                                   AppHelper.translate('add_objective').toTitleCase(),
-                                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.w600,
                                                     color: Colors.white,
@@ -382,7 +382,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
                                         SizedBox(width: 5),
                                         Text(
                                           AppHelper.translate(widget.studyProgramId == null ? 'add_study_program' : 'update_study_program').toTitleCase(),
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
                                             color: Colors.white,
@@ -529,7 +529,7 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
           const SizedBox(height: kSpacing),
           Text(
             AppHelper.translate('enter_topic_prompt').toSentenceCase(),
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 8),
           TextFormField(

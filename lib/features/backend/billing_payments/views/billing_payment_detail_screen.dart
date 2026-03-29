@@ -244,7 +244,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                 const SizedBox(height: 4),
                 RichText(
                   text: TextSpan(
-                    style: TextStyle(color: Colors.orange[900], fontSize: 14, height: 1.4),
+                    style: TextStyle(color: Colors.orange[900], fontSize: 13, height: 1.4),
                     children: [
                       TextSpan(text: message),
                       if (isParent) ...[
@@ -397,7 +397,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                     ),
                     child: const Row(
                       children: [
-                        Text("Pay Now", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                        Text("Pay Now", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                         SizedBox(width: 8),
                         Icon(Icons.arrow_forward_rounded, size: 18),
                       ],
@@ -468,7 +468,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
             child: Text(
               invoice.description,
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey[600], height: 1.5, fontSize: 14),
+              style: TextStyle(color: Colors.grey[600], height: 1.5, fontSize: 13),
             ),
           ),
         ],
@@ -527,7 +527,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
         const SizedBox(height: 4),
         Text(
           value,
-          style: TextStyle(color: color ?? Theme.of(context).textTheme.bodyMedium?.color, fontWeight: FontWeight.bold, fontSize: 15),
+          style: TextStyle(color: color ?? Theme.of(context).textTheme.bodySmall?.color, fontWeight: FontWeight.bold, fontSize: 15),
         ),
       ],
     );
@@ -867,7 +867,7 @@ class _BillingPaymentDetailScreenState extends State<BillingPaymentDetailScreen>
                           children: [
                             Text(
                               status.student.name ?? "Unknown",
-                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),

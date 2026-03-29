@@ -28,7 +28,7 @@ class TopicsDialog {
         backgroundColor: Theme.of(context).cardColor,
         title: Text(
           AppHelper.translate('support_topics').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
@@ -46,7 +46,7 @@ class TopicsDialog {
                       visualDensity: const VisualDensity(horizontal: -3),
                       title: Text(
                         topic.name,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -115,7 +115,7 @@ class TopicsDialog {
         backgroundColor: Theme.of(context).cardColor,
         title: Text(
           AppHelper.translate('edit_topic').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
@@ -176,14 +176,14 @@ class TopicsDialog {
         backgroundColor: Theme.of(context).cardColor,
         title: Text(
           AppHelper.translate('delete_topic').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
         ),
         content: Text(
           AppHelper.translate('confirm_delete_topic').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium,
+          style: Theme.of(context).textTheme.bodySmall,
         ),
         actions: [
           TextButton(

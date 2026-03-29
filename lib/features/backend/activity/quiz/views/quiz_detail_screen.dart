@@ -345,7 +345,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
             child: Text(
               widget.activity.briefDescription!,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                 height: 1.6,
                 fontSize: 15,
@@ -523,9 +523,9 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
               children: [
                 Text(
                   value,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w700,
-                    fontSize: 14,
+                    fontSize: 13,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -569,7 +569,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
           const SizedBox(height: 16),
           Text(
             widget.activity.quizInstruction!,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               height: 1.8,
               fontSize: 15,
               color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
@@ -656,7 +656,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
                 const SizedBox(width: 8),
                 Text(
                   controller.quizResults.length >= (widget.activity.quizNumberOfAttempt ?? 1) ? 'Maximum attempts reached' : 'Quiz is currently unavailable',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: Theme.of(context).colorScheme.error.withOpacity(0.8),
                   ),

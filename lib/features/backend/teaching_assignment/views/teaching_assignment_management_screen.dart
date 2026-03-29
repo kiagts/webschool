@@ -91,7 +91,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                   child: Center(
                     child: Text(
                       AppHelper.translate('no_teaching_assignments_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 )
@@ -131,7 +131,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                 ? Center(
                     child: Text(
                       AppHelper.translate('no_teaching_assignments_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   )
                 : SingleChildScrollView(
@@ -174,7 +174,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
 
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
 
     return Wrap(
       spacing: kSpacing,
@@ -252,7 +252,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                       const SizedBox(width: 8),
                       Text(
                         AppHelper.translate('select_classroom').toSentenceCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedClassroom.value != null ? Theme.of(context).colorScheme.primary : null),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedClassroom.value != null ? Theme.of(context).colorScheme.primary : null),
                       ),
                     ],
                   ),
@@ -267,7 +267,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                       const SizedBox(width: 8),
                       Text(
                         AppHelper.translate('select_subject').toSentenceCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedSubject.value != null ? Theme.of(context).colorScheme.primary : null),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedSubject.value != null ? Theme.of(context).colorScheme.primary : null),
                       ),
                     ],
                   ),
@@ -282,7 +282,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                       const SizedBox(width: 8),
                       Text(
                         AppHelper.translate('select_teacher').toSentenceCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedTeacher.value != null ? Theme.of(context).colorScheme.primary : null),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedTeacher.value != null ? Theme.of(context).colorScheme.primary : null),
                       ),
                     ],
                   ),
@@ -337,7 +337,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
 
                 title: Text(
                   group.teacherName,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
                 ),
                 subtitle: Padding(
                   padding: const EdgeInsets.only(top: 2.0),
@@ -345,7 +345,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                     children: [
                       Text(
                         '${group.assignments.length} ${AppHelper.translate('classes').toSentenceCase()}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w400,
                           fontSize: 12,
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
@@ -360,7 +360,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                       ),
                       Text(
                         '${group.totalWeeklyHours} ${AppHelper.translate('weekly_hours').toSentenceCase()}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w400,
                           fontSize: 12,
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
@@ -388,11 +388,11 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                             children: [
                               Text(
                                 '${classroom?.name ?? AppHelper.translate('unknown')} - ${subject?.name ?? AppHelper.translate('unknown')}',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500, fontSize: 14),
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500, fontSize: 13),
                               ),
                               Text(
                                 '${AppHelper.translate('weekly_meetings')}: ${assignment.weeklyMeetings ?? 0}',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   fontWeight: FontWeight.w400,
                                   fontSize: 12,
                                   color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
@@ -479,7 +479,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
               // Updated to show "Teachers" count logic or "Entries" based on total assignments?
               // Usually grouping hides standard "entry" count, but we can show "Showing X-Y of Z Teachers"
               'Showing ${(controller.currentPage.value - 1) * controller.pageSize + 1} - ${((controller.currentPage.value - 1) * controller.pageSize) + controller.displayGroups.length} of ${controller.totalGroups.value} Teachers',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
             ),
             Row(
               children: [
@@ -495,7 +495,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                 const SizedBox(width: 8),
                 Text(
                   '${controller.currentPage.value}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                 ),
                 const SizedBox(width: 8),
                 DynamicButton(

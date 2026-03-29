@@ -395,7 +395,7 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
       children: [
         Text(
           label,
-          style: TextStyle(color: Colors.grey[600], fontSize: 14),
+          style: TextStyle(color: Colors.grey[600], fontSize: 13),
         ),
         Expanded(
           child: Text(
@@ -403,9 +403,9 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
             textAlign: TextAlign.right,
             style: TextStyle(
               fontWeight: FontWeight.w600,
-              fontSize: 14,
+              fontSize: 13,
               fontFamily: isMono ? 'Monospace' : null,
-              color: Theme.of(context).textTheme.bodyMedium?.color,
+              color: Theme.of(context).textTheme.bodySmall?.color,
             ),
           ),
         ),
@@ -431,7 +431,7 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
         TextFormField(
           controller: controller,
           maxLines: maxLines,
-          style: const TextStyle(fontSize: 14),
+          style: const TextStyle(fontSize: 13),
           decoration: InputDecoration(
             isDense: true,
             filled: true,
@@ -474,7 +474,7 @@ class _BankTransferPaymentStatusScreenState extends State<BankTransferPaymentSta
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text("Payment Proof", style: TextStyle(color: Colors.grey[600], fontSize: 14)),
+            Text("Payment Proof", style: TextStyle(color: Colors.grey[600], fontSize: 13)),
             if (canEdit)
               GestureDetector(
                 onTap: _pickImage,

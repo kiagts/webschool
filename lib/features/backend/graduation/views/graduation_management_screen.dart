@@ -85,7 +85,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                   child: Center(
                     child: Text(
                       AppHelper.translate('no_active_students').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 )
@@ -125,7 +125,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                 ? Center(
                     child: Text(
                       AppHelper.translate('no_active_students').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   )
                 : SingleChildScrollView(
@@ -186,7 +186,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
   );
 
   Widget topMenu({bool isMobile = false}) {
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
 
     return Wrap(
       spacing: kSpacing,
@@ -258,7 +258,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                       const SizedBox(width: 8),
                       Text(
                         AppHelper.translate('select_classroom').toSentenceCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: controller.selectedClassroom.value != null ? Theme.of(context).colorScheme.primary : null,
@@ -277,7 +277,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                       const SizedBox(width: 8),
                       Text(
                         AppHelper.translate('select_running_year').toSentenceCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: controller.selectedRunningYear.value != null ? Theme.of(context).colorScheme.primary : null,
@@ -372,11 +372,11 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                     children: [
                       Text(
                         item.name ?? AppHelper.translate('unknown_student'),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                       ),
                       Text(
                         '${classroom?.name ?? AppHelper.translate('unknown')} - ${AppHelper.translate(item.admissionStatus ?? '').toSentenceCase()}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w500,
                           fontSize: 11,
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
@@ -384,7 +384,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                       ),
                       Text(
                         '${AppHelper.translate('running_year')}: ${item.runningYear ?? AppHelper.translate('unknown')}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w500,
                           fontSize: 11,
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
@@ -417,7 +417,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                   controller.totalStudents.value.toString(),
                 ],
               ).toSentenceCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
             ),
             Row(
               children: [
@@ -433,7 +433,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                 const SizedBox(width: 8),
                 Text(
                   '${controller.currentPage.value}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                 ),
                 const SizedBox(width: 8),
                 DynamicButton(
@@ -494,7 +494,7 @@ class _RunningYearPickerDialog extends StatelessWidget {
         children: [
           Text(
             AppHelper.translate('select_running_year').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 15,
               fontWeight: FontWeight.bold,
             ),
@@ -516,7 +516,7 @@ class _RunningYearPickerDialog extends StatelessWidget {
                   return ListTile(
                     title: Text(
                       AppHelper.translate('all').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: isSelected ? Theme.of(context).colorScheme.primary : null,
@@ -537,7 +537,7 @@ class _RunningYearPickerDialog extends StatelessWidget {
                 return ListTile(
                   title: Text(
                     year,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: isSelected ? Theme.of(context).colorScheme.primary : null,
@@ -562,7 +562,7 @@ class _RunningYearPickerDialog extends StatelessWidget {
               onPressed: () => Navigator.pop(context),
               child: Text(
                 AppHelper.translate('done').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: Theme.of(context).colorScheme.primary,
                 ),

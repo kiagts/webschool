@@ -6,10 +6,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
+import 'package:flutter_quill/quill_delta.dart' as quill;
 import 'package:get/get.dart';
 import 'package:markdown_quill/markdown_quill.dart';
 import 'package:markdown/markdown.dart' as md;
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/question/question_group_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
@@ -297,7 +297,6 @@ class QuestionImportController extends GetxController {
   }
 
   void startEditing(int index) {
-    print(editingIndex.value != null);
     if (editingIndex.value != null) cancelEditing();
 
     final q = importedQuestions[index];
@@ -306,7 +305,18 @@ class QuestionImportController extends GetxController {
       rawText = q.questionContent!.first['data'] as String;
     }
 
+    // --- DEBUG START ---
+    debugPrint('\n[DEBUG START EDITING]');
+    debugPrint('1. RAW TEKS DARI MODEL:\n$rawText');
+
+    // Ubah markdown ke Delta biasa. Rumus LaTeX akan dibiarkan sebagai teks normal.
     final quillDelta = _mdToDelta.convert(rawText);
+
+    // --- DEBUG DELTA ---
+    // Kita print bentuk JSON-nya agar kelihatan apakah backslash (\) hilang di tahap ini
+    debugPrint('2. HASIL CONVERT KE DELTA (JSON):\n${jsonEncode(quillDelta.toJson())}');
+    debugPrint('-----------------------\n');
+
     activeQuillController = quill.QuillController(
       document: quill.Document.fromDelta(quillDelta),
       selection: const TextSelection.collapsed(offset: 0),
@@ -319,13 +329,27 @@ class QuestionImportController extends GetxController {
     if (editingIndex.value == null || activeQuillController == null) return;
 
     final delta = activeQuillController!.document.toDelta();
+
+    // Ubah Delta kembali ke Markdown biasa.
     String newMarkdown = _deltaToMd.convert(delta);
 
-    // --- CORRECTED FIXES START HERE ---
+    // --- FIX AGGRESSIVE ESCAPING DARI MARKDOWN_QUILL ---
+    // Kembalikan semua karakter yang secara paksa di-escape oleh library
+    newMarkdown = newMarkdown
+        .replaceAll(r'\\', r'\') // Perbaiki double backslash (\\sqrt jadi \sqrt)
+        .replaceAll(r'\{', r'{') // Perbaiki kurung kurawal
+        .replaceAll(r'\}', r'}')
+        .replaceAll(r'\-', r'-') // Perbaiki tanda minus
+        .replaceAll(r'\<', r'<') // Perbaiki tanda kurang dari
+        .replaceAll(r'\>', r'>') // Perbaiki tanda lebih dari
+        .replaceAll(r'\.', r'.') // Perbaiki titik
+        .replaceAll(r'\_', r'_') // Perbaiki underscore
+        .replaceAll(r'\*', r'*') // Perbaiki bintang (asterisk)
+        .replaceAll(r'\+', r'+') // Perbaiki tanda plus
+        .replaceAll(r'\=', r'=') // Perbaiki sama dengan
+        .replaceAll(r'\!', r'!'); // Perbaiki tanda seru
 
-    // 1. Fix Indentation FIRST:
-    // Look for spaces/tabs at the start of a line, but ONLY if the line has text afterwards.
-    // The (?=\S) ensures we don't accidentally match and convert empty lines.
+    // --- Pembersihan Spasi & Indentasi ---
     newMarkdown = newMarkdown.replaceAllMapped(
       RegExp(r'^( +|\t+)(?=\S)', multiLine: true),
       (match) {
@@ -333,18 +357,9 @@ class QuestionImportController extends GetxController {
         return '&nbsp;' * spaceCount;
       },
     );
-
-    // 2. Fix Single Newlines:
-    // Append exactly two spaces to the end of lines that contain text to force a hard break.
-    // This preserves single line breaks without polluting your empty lines with spaces.
     newMarkdown = newMarkdown.replaceAllMapped(RegExp(r'(\S)[ \t]*$', multiLine: true), (match) => '${match.group(1)}  ');
-
-    // 3. Fix Double Newlines (Empty Lines):
-    // Markdown naturally collapses multiple blank lines. If you pressed Enter multiple times,
-    // this replaces 3 or more newlines with an explicit non-breaking space so the gap renders.
     newMarkdown = newMarkdown.replaceAll(RegExp(r'\n{3,}'), '\n\n&nbsp;\n\n');
-
-    // --- CORRECTED FIXES END HERE ---
+    // --- Selesai Pembersihan ---
 
     final index = editingIndex.value!;
     final q = importedQuestions[index];
@@ -395,12 +410,11 @@ class QuestionImportController extends GetxController {
         final ref = _firestoreRef.questionRef.doc();
 
         List questionContent = question.questionContent!;
+        // --- FIX BUG PENYIMPANAN ---
         if (questionContent.first['type'] == 'markdown') {
           final markdownContent = questionContent.first['data'] as String;
-          final quillDelta = _mdToDelta.convert(markdownContent);
-          final quillDeltaJson = quillDelta.toJson();
           questionContent = [
-            {'type': 'text', 'data': AppHelper.jsonEncodeHelper(quillDeltaJson)},
+            {'type': 'text', 'data': markdownContent},
           ];
         }
 

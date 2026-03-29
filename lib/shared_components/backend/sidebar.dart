@@ -250,7 +250,7 @@ class Sidebar extends StatelessWidget {
                     style: TextStyle(
                       color: isSelected ? _textActive : _textInactive,
                       fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                      fontSize: 14,
+                      fontSize: 13,
                     ),
                   ),
                 ),
@@ -432,7 +432,7 @@ class Sidebar extends StatelessWidget {
                   style: TextStyle(
                     color: isExpanded ? _textActive : _textInactive,
                     fontWeight: isExpanded ? FontWeight.w700 : FontWeight.w500,
-                    fontSize: 14,
+                    fontSize: 13,
                   ),
                 ),
               ),

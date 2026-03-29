@@ -130,7 +130,7 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
           const SizedBox(height: 12),
           Text(
             'No exams created yet',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
             ),
           ),
@@ -257,7 +257,7 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
               exam.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             ),
             if (exam.code != null)
               Text(

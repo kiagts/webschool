@@ -148,7 +148,7 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
               return RadioListTile<String>(
                 title: Text(
                   itemLabelBuilder(item),
-                  style: TextStyle(fontSize: 14, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal),
+                  style: TextStyle(fontSize: 13, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal),
                 ),
                 activeColor: Theme.of(context).primaryColor,
                 value: itemId,
@@ -204,7 +204,7 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
           title: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(AppHelper.translate('select_programs').toTitleCase(), style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+              Text(AppHelper.translate('select_programs').toTitleCase(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
               TextButton(
                 onPressed: () => controller.toggleAllPrograms(),
                 child: Text(controller.selectedPrograms.length == controller.availablePrograms.length ? "Clear All" : "Select All"),
@@ -414,7 +414,7 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
         ExpansionTile(
           title: Text(
             "Grading Weights Configuration",
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey.shade700),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.grey.shade700),
           ),
           tilePadding: EdgeInsets.zero,
           collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -483,7 +483,7 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
                   const SizedBox(height: 2),
                   Text(
                     value ?? placeholder,
-                    style: TextStyle(fontWeight: value != null ? FontWeight.bold : FontWeight.normal, color: value != null ? Theme.of(context).textTheme.bodyLarge?.color : Colors.grey.shade400, fontSize: 14),
+                    style: TextStyle(fontWeight: value != null ? FontWeight.bold : FontWeight.normal, color: value != null ? Theme.of(context).textTheme.bodyLarge?.color : Colors.grey.shade400, fontSize: 13),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -825,7 +825,7 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
       padding: const EdgeInsets.symmetric(vertical: 12.0, horizontal: 8.0),
       child: Text(
         text,
-        style: TextStyle(fontSize: 13, color: isMuted ? Colors.grey.shade400 : Theme.of(context).textTheme.bodyMedium?.color),
+        style: TextStyle(fontSize: 13, color: isMuted ? Colors.grey.shade400 : Theme.of(context).textTheme.bodySmall?.color),
         textAlign: alignCenter ? TextAlign.center : TextAlign.left,
       ),
     );
@@ -839,7 +839,7 @@ class _StudentSubjectReportScreenState extends State<StudentSubjectReportScreen>
         children: [
           Text(
             mainText,
-            style: TextStyle(fontSize: 13, color: Theme.of(context).textTheme.bodyMedium?.color, fontWeight: FontWeight.w500),
+            style: TextStyle(fontSize: 13, color: Theme.of(context).textTheme.bodySmall?.color, fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: 2),
           Text(

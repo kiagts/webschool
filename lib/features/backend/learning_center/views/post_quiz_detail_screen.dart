@@ -155,7 +155,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
       return Center(
         child: Text(
           AppHelper.translate('no_questions_available').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
         ),
       );
     }
@@ -169,19 +169,19 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
         // Quiz Header
         Text(
           widget.post.contentData!.title,
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 20, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 20, fontWeight: FontWeight.bold),
         ),
         SizedBox(height: 8),
         Row(
           children: [
             Text(
               '${AppHelper.translate('start_at').toSentenceCase()}: ${DateFormat('dd/MM/yyyy HH:mm a').format(widget.post.contentData!.startDate!.toDate())}',
-              style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
             ),
             SizedBox(width: 16),
             Text(
               '${AppHelper.translate('end_at').toSentenceCase()}: ${DateFormat('dd/MM/yyyy HH:mm a').format(widget.post.contentData!.dueDate!.toDate())}',
-              style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
             ),
           ],
         ),
@@ -196,12 +196,12 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
             children: [
               Text(
                 '${AppHelper.translate('question').toSentenceCase()} ${_currentQuestionIndex + 1}/${questions.length}',
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
               ),
               SizedBox(height: 8),
               Text(
                 question.question,
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13),
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13),
               ),
               SizedBox(height: 16),
               ...question.options.asMap().entries.map((optionEntry) {
@@ -216,7 +216,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
                   },
                   title: Text(
                     optionEntry.value,
-                    style: Theme.of(context).textTheme.bodyMedium!.copyWith(),
+                    style: Theme.of(context).textTheme.bodySmall!.copyWith(),
                   ),
                   activeColor: Theme.of(context).colorScheme.primary,
                 );
@@ -237,7 +237,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
                     onTap: _previousQuestion,
                     builder: (isHovered) => Text(
                       AppHelper.translate('previous').toTitleCase(),
-                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, color: Colors.white),
+                      style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, color: Colors.white),
                     ),
                   )
                 : SizedBox.shrink(),
@@ -248,7 +248,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
                     onTap: _submitQuiz,
                     builder: (isHovered) => Text(
                       AppHelper.translate('submit_quiz').toTitleCase(),
-                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, color: Colors.white),
+                      style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, color: Colors.white),
                     ),
                   )
                 : DynamicButton(
@@ -257,7 +257,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
                     onTap: _nextQuestion,
                     builder: (isHovered) => Text(
                       AppHelper.translate('next').toTitleCase(),
-                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, color: Colors.white),
+                      style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, color: Colors.white),
                     ),
                   ),
           ],
@@ -276,7 +276,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
             SizedBox(height: 16),
             Text(
               AppHelper.translate('loading_results').toSentenceCase(),
-              style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 16, color: Theme.of(context).colorScheme.primary),
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 16, color: Theme.of(context).colorScheme.primary),
             ),
           ],
         ),
@@ -293,12 +293,12 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
       children: [
         Text(
           widget.post.contentData!.title,
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
         ),
         SizedBox(height: 16),
         Text(
           AppHelper.translate('your_result').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
         ),
         SizedBox(height: 8),
         if (_userResult != null) ...[
@@ -310,12 +310,12 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
               children: [
                 Text(
                   '${AppHelper.translate('score').toSentenceCase()}: ${_userResult!.score} / $totalQuestions',
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13),
+                  style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13),
                 ),
                 SizedBox(height: 8),
                 Text(
                   '${AppHelper.translate('submitted_at').toSentenceCase()}: ${DateFormat('dd/MM/yyyy HH:mm a').format(_userResult!.submittedAt.toDate())}',
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                  style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                 ),
               ],
             ),
@@ -323,7 +323,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
           SizedBox(height: 16),
           Text(
             AppHelper.translate('your_answers').toSentenceCase(),
-            style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+            style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
           ),
           ...questions.asMap().entries.map((entry) {
             int index = entry.key;
@@ -339,17 +339,17 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
                 children: [
                   Text(
                     '${AppHelper.translate('question').toSentenceCase()} ${index + 1}: ${question.question}',
-                    style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
                   ),
                   SizedBox(height: 4),
                   Text(
                     '${AppHelper.translate('your_answer').toSentenceCase()}: ${question.options[selectedAnswer]}',
-                    style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, color: isCorrect ? Colors.green : Colors.red),
+                    style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, color: isCorrect ? Colors.green : Colors.red),
                   ),
                   if (!isCorrect)
                     Text(
                       '${AppHelper.translate('correct_answer').toSentenceCase()}: ${question.options[question.correctOptionIndex]}',
-                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, color: Colors.green),
+                      style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, color: Colors.green),
                     ),
                 ],
               ),
@@ -359,7 +359,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
         SizedBox(height: 16),
         Text(
           AppHelper.translate('statistics').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
         ),
         SizedBox(height: 8),
         Container(
@@ -370,12 +370,12 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
             children: [
               Text(
                 '${AppHelper.translate('average_score').toSentenceCase()}: ${averageScore.toStringAsFixed(1)} / $totalQuestions',
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14),
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13),
               ),
               SizedBox(height: 4),
               Text(
                 '${AppHelper.translate('participants').toSentenceCase()}: ${_allResults.length}',
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14),
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13),
               ),
             ],
           ),
@@ -383,7 +383,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
         SizedBox(height: 16),
         Text(
           AppHelper.translate('leaderboard').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
         ),
         SizedBox(height: 8),
         ..._allResults.take(5).map((result) {
@@ -393,15 +393,15 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
             child: ListTile(
               leading: Text(
                 '$rank',
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
               ),
               title: Text(
                 result.userName,
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13),
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13),
               ),
               trailing: Text(
                 '${result.score} / $totalQuestions',
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13),
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13),
               ),
             ),
           );
@@ -409,7 +409,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
         if (_allResults.isEmpty)
           Text(
             AppHelper.translate('no_participants_yet').toSentenceCase(),
-            style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+            style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
           ),
       ],
     );
@@ -425,7 +425,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
             SizedBox(height: 16),
             Text(
               AppHelper.translate('loading_results').toSentenceCase(),
-              style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 16, color: Theme.of(context).colorScheme.primary),
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 16, color: Theme.of(context).colorScheme.primary),
             ),
           ],
         ),
@@ -442,26 +442,26 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
       children: [
         Text(
           widget.post.contentData!.title,
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
         ),
         SizedBox(height: 8),
         Row(
           children: [
             Text(
               '${AppHelper.translate('start_at').toSentenceCase()}: ${DateFormat('dd/MM/yyyy HH:mm a').format(widget.post.contentData!.startDate!.toDate())}',
-              style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
             ),
             SizedBox(width: 16),
             Text(
               '${AppHelper.translate('end_at').toSentenceCase()}: ${DateFormat('dd/MM/yyyy HH:mm a').format(widget.post.contentData!.dueDate!.toDate())}',
-              style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+              style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
             ),
           ],
         ),
         SizedBox(height: 16),
         Text(
           AppHelper.translate('statistics').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
         ),
         SizedBox(height: 8),
         Container(
@@ -472,12 +472,12 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
             children: [
               Text(
                 '${AppHelper.translate('average_score').toSentenceCase()}: ${averageScore.toStringAsFixed(1)} / $totalQuestions',
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14),
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13),
               ),
               SizedBox(height: 4),
               Text(
                 '${AppHelper.translate('participants').toSentenceCase()}: ${_allResults.length}',
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14),
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13),
               ),
             ],
           ),
@@ -485,7 +485,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
         SizedBox(height: 16),
         Text(
           AppHelper.translate('student_results').toSentenceCase(),
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
         ),
         SizedBox(height: 8),
         ..._allResults.map((result) {
@@ -495,11 +495,11 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
             child: ListTile(
               title: Text(
                 result.userName,
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13),
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13),
               ),
               trailing: Text(
                 '${result.score} / $totalQuestions',
-                style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12),
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 12),
               ),
               onTap: () {
                 showDialog(
@@ -507,7 +507,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
                   builder: (context) => AlertDialog(
                     title: Text(
                       '${result.userName}\'s ${AppHelper.translate('result').toSentenceCase()}',
-                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+                      style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                     content: SingleChildScrollView(
                       child: Column(
@@ -516,12 +516,12 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
                         children: [
                           Text(
                             '${AppHelper.translate('score').toSentenceCase()}: ${result.score} / $totalQuestions',
-                            style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14),
+                            style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13),
                           ),
                           SizedBox(height: 8),
                           Text(
                             '${AppHelper.translate('submitted_at').toSentenceCase()}: ${DateFormat('dd/MM/yyyy HH:mm a').format(result.submittedAt.toDate())}',
-                            style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                            style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                           ),
                           SizedBox(height: 16),
                           ...questions.asMap().entries.map((qEntry) {
@@ -536,19 +536,19 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
                                 children: [
                                   Text(
                                     '${AppHelper.translate('question').toSentenceCase()} ${qIndex + 1}: ${question.question}',
-                                    style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                                      fontSize: 14,
+                                    style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                                      fontSize: 13,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                   Text(
                                     '${AppHelper.translate('selected_answer').toSentenceCase()}: ${question.options[selectedAnswer]}',
-                                    style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, color: isCorrect ? Colors.green : Colors.red),
+                                    style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, color: isCorrect ? Colors.green : Colors.red),
                                   ),
                                   if (!isCorrect)
                                     Text(
                                       '${AppHelper.translate('correct_answer').toSentenceCase()}: ${question.options[question.correctOptionIndex]}',
-                                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, color: Colors.green),
+                                      style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, color: Colors.green),
                                     ),
                                 ],
                               ),
@@ -564,7 +564,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
                         onTap: () => AppRoutes.goBack(context: context),
                         builder: (isHovered) => Text(
                           AppHelper.translate('close').toSentenceCase(),
-                          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, color: Colors.white),
+                          style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, color: Colors.white),
                         ),
                       ),
                     ],
@@ -577,7 +577,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
         if (_allResults.isEmpty)
           Text(
             AppHelper.translate('no_participants_yet').toSentenceCase(),
-            style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+            style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
           ),
       ],
     );
@@ -594,7 +594,7 @@ class _PostQuizDetailScreenState extends State<PostQuizDetailScreen> {
         ),
         title: Text(
           AppHelper.translate('quiz_details').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
         elevation: 0,

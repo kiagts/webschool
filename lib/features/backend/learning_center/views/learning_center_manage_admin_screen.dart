@@ -43,7 +43,7 @@ class _LearningCenterManageAdminScreenState extends State<LearningCenterManageAd
         appBar: AppBar(
           title: Text(
             AppHelper.translate('manage_admins').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: controller.isLoading.value
@@ -85,7 +85,7 @@ class _LearningCenterManageAdminScreenState extends State<LearningCenterManageAd
                                       () => ListTile(
                                         title: Text(
                                           user['name'] ?? AppHelper.translate('unknown'),
-                                          style: Theme.of(context).textTheme.bodyMedium,
+                                          style: Theme.of(context).textTheme.bodySmall,
                                         ),
                                         subtitle: Text(
                                           user['email'] ?? AppHelper.translate('unknown'),
@@ -116,7 +116,7 @@ class _LearningCenterManageAdminScreenState extends State<LearningCenterManageAd
                                   SizedBox(width: 5),
                                   Text(
                                     AppHelper.translate('save').toTitleCase(),
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
                                       color: Colors.white,

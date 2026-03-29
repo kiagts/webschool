@@ -150,19 +150,19 @@ class AssignmentGraderManagementController extends GetxController {
     bool? confirm = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
-        title: Text('Confirm Deletion', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.bold)),
+        title: Text('Confirm Deletion', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 18, fontWeight: FontWeight.bold)),
         content: Text(
           'Are you sure you want to delete all submissions for this assignment?',
-          style: Theme.of(context).textTheme.bodyMedium,
+          style: Theme.of(context).textTheme.bodySmall,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text('Cancel', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey)),
+            child: Text('Cancel', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text('Delete', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.red)),
+            child: Text('Delete', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.red)),
           ),
         ],
       ),
@@ -256,7 +256,7 @@ class AssignmentGraderManagementController extends GetxController {
     contentWidgets.add(
       pw.Text(
         'Submission from: ${student?.name ?? 'Unknown'}',
-        style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+        style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
       ),
     );
     contentWidgets.add(pw.SizedBox(height: 10));

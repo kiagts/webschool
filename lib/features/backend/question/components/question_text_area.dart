@@ -4,6 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+
+// --- TAMBAHAN IMPORT MARKDOWN ---
+import 'package:markdown_quill/markdown_quill.dart';
+import 'package:markdown/markdown.dart' as md;
+// --------------------------------
+
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
@@ -47,8 +53,40 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
   final isQuillContentNotEmpty = ValueNotifier<bool>(false);
   final TextEditingController videoUrlText = TextEditingController();
 
+  // --- TAMBAHAN CONVERTER MARKDOWN ---
+  late MarkdownToDelta _mdToDelta;
+  late DeltaToMarkdown _deltaToMd;
+
   // Check if Quill editor content is not empty
   bool get _isQuillContentNotEmpty => quillController.document.toPlainText().trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // --- INISIALISASI CONVERTER ---
+    final mdDocument = md.Document(
+      encodeHtml: false,
+      extensionSet: md.ExtensionSet.gitHubFlavored,
+    );
+    _mdToDelta = MarkdownToDelta(markdownDocument: mdDocument);
+    _deltaToMd = DeltaToMarkdown();
+    // -----------------------------------
+
+    quillController.addListener(() {
+      isQuillContentNotEmpty.value = _isQuillContentNotEmpty;
+    });
+  }
+
+  @override
+  void dispose() {
+    quillFocusNode.dispose();
+    quillController.dispose();
+    scrollController.dispose();
+    isQuillContentNotEmpty.dispose();
+    videoUrlText.dispose();
+    super.dispose();
+  }
 
   // Show modal for YouTube URL input
   void _showYouTubeModal(BuildContext context) {
@@ -63,7 +101,7 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
             children: [
               Text(
                 AppHelper.translate('enter_youtube_url').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -126,16 +164,49 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
     if (widget.controller.savingContent.value) return;
 
     if (entryType == 'text' && _isQuillContentNotEmpty) {
+      // 1. Convert Editor Delta ke Markdown
+      final delta = quillController.document.toDelta();
+      String newMarkdown = _deltaToMd.convert(delta);
+
+      // 2. FIX AGGRESSIVE ESCAPING
+      newMarkdown = newMarkdown
+          .replaceAll(r'\\', r'\')
+          .replaceAll(r'\{', r'{')
+          .replaceAll(r'\}', r'}')
+          .replaceAll(r'\-', r'-')
+          .replaceAll(r'\<', r'<')
+          .replaceAll(r'\>', r'>')
+          .replaceAll(r'\.', r'.')
+          .replaceAll(r'\_', r'_')
+          .replaceAll(r'\*', r'*')
+          .replaceAll(r'\+', r'+')
+          .replaceAll(r'\=', r'=')
+          .replaceAll(r'\!', r'!');
+
+      // 3. PEMBERSIHAN SPASI & INDENTASI
+      newMarkdown = newMarkdown.replaceAllMapped(
+        RegExp(r'^( +|\t+)(?=\S)', multiLine: true),
+        (match) {
+          int spaceCount = match.group(1)!.replaceAll('\t', '    ').length;
+          return '&nbsp;' * spaceCount;
+        },
+      );
+      newMarkdown = newMarkdown.replaceAllMapped(RegExp(r'(\S)[ \t]*$', multiLine: true), (match) => '${match.group(1)}  ');
+      newMarkdown = newMarkdown.replaceAll(RegExp(r'\n{3,}'), '\n\n&nbsp;\n\n');
+
+      // 4. TETAP SIMPAN SEBAGAI 'text'
       final newContent = {
         'type': 'text',
-        'data': AppHelper.jsonEncodeHelper(quillController.document.toDelta().toJson()),
+        'data': newMarkdown, // Data diisi Markdown bersih
       };
+
       if (editingContentIndex.value >= 0) {
         widget.controller.questionContent[editingContentIndex.value] = newContent;
         editingContentIndex.value = -1;
       } else {
         widget.controller.questionContent.add(newContent);
       }
+
       await widget.controller.saveContent();
       quillController.document = quill.Document();
       isQuillContentNotEmpty.value = false;
@@ -164,36 +235,26 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
   void handleEditText(int index, Map<String, dynamic> content) {
     if (content['type'] == 'text') {
       editingContentIndex.value = index;
-      final jsonContent = jsonDecode(content['data']);
-      quillController.document = quill.Document.fromJson(jsonContent);
-      //quillFocusNode.requestFocus();
+      String rawData = content['data'] ?? '';
+
+      // Deteksi: Jika diawali '[' dan diakhiri ']', kemungkinan besar ini JSON Delta lama
+      if (rawData.trim().startsWith('[') && rawData.trim().endsWith(']')) {
+        try {
+          final jsonContent = jsonDecode(rawData);
+          quillController.document = quill.Document.fromJson(jsonContent);
+        } catch (e) {
+          // Jika gagal di-decode, berarti ini teks Markdown biasa yang kebetulan ada kurung siku
+          final quillDelta = _mdToDelta.convert(rawData);
+          quillController.document = quill.Document.fromDelta(quillDelta);
+        }
+      } else {
+        // Jika format Markdown (format baru)
+        final quillDelta = _mdToDelta.convert(rawData);
+        quillController.document = quill.Document.fromDelta(quillDelta);
+      }
+
       isQuillContentNotEmpty.value = _isQuillContentNotEmpty;
     }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    // Ensure Quill editor is focused on initialization
-    // Future.delayed(Duration(milliseconds: 50), () {
-    //   if (quillFocusNode.context?.mounted ?? false) {
-    //     if (!quillFocusNode.hasFocus) quillFocusNode.requestFocus();
-    //   }
-    // });
-    // Update ValueNotifier when document changes
-    quillController.addListener(() {
-      isQuillContentNotEmpty.value = _isQuillContentNotEmpty;
-    });
-  }
-
-  @override
-  void dispose() {
-    quillFocusNode.dispose();
-    quillController.dispose();
-    scrollController.dispose();
-    isQuillContentNotEmpty.dispose();
-    videoUrlText.dispose();
-    super.dispose();
   }
 
   @override
@@ -232,8 +293,13 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
                             ),
                             child: LayoutBuilder(
                               builder: (context, constraints) {
+                                // 1. RENDER UNTUK TEXT (YANG SEKARANG BERISI MARKDOWN ATAU JSON)
                                 if (entry.value['type'] == 'text') {
-                                  return HtmlTextWidget(text: entry.value['data'] ?? '', fontSize: 13);
+                                  return HtmlTextWidget(
+                                    text: entry.value['data'] ?? '',
+                                    fontSize: 13,
+                                    isTranslatable: true,
+                                  );
                                 }
 
                                 if (entry.value['type'] == 'image') {
@@ -243,7 +309,7 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
                                       borderRadius: BorderRadius.circular(kBorderRadius),
                                       child: PhotoViewerImage(
                                         placeholder: (p0, p1) {
-                                          return LoadingAnimationWidget();
+                                          return const LoadingAnimationWidget();
                                         },
                                         imageUrl: entry.value['data'] ?? '',
                                         fit: BoxFit.cover,
@@ -263,7 +329,7 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
                             top: -10,
                             right: 10,
                             child: Container(
-                              padding: EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+                              padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
                               decoration: BoxDecoration(
                                 color: Theme.of(context).cardColor.withOpacity(0.8),
                                 borderRadius: BorderRadius.circular(kBorderRadius),
@@ -286,7 +352,7 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
                                         children: [
                                           Icon(Icons.edit, size: 20, color: Theme.of(context).colorScheme.onSurface),
                                           const SizedBox(width: 8),
-                                          Text(AppHelper.translate('edit').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium),
+                                          Text(AppHelper.translate('edit').toSentenceCase(), style: Theme.of(context).textTheme.bodySmall),
                                         ],
                                       ),
                                     ),
@@ -296,7 +362,7 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
                                       children: [
                                         Icon(Icons.cancel, size: 20, color: Theme.of(context).colorScheme.error),
                                         const SizedBox(width: 8),
-                                        Text(AppHelper.translate('delete').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium),
+                                        Text(AppHelper.translate('delete').toSentenceCase(), style: Theme.of(context).textTheme.bodySmall),
                                       ],
                                     ),
                                   ),
@@ -309,8 +375,8 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
                             right: -10,
                             child: ReorderableDragStartListener(
                               index: entry.key,
-                              child: Padding(
-                                padding: const EdgeInsets.all(15),
+                              child: const Padding(
+                                padding: EdgeInsets.all(15),
                                 child: Icon(EvaIcons.moveOutline, size: 20),
                               ),
                             ),
@@ -334,7 +400,6 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
               quill.QuillEditor(
                 controller: quillController,
                 focusNode: quillFocusNode,
-
                 config: quill.QuillEditorConfig(
                   autoFocus: false,
                   padding: const EdgeInsets.all(8),
@@ -343,14 +408,14 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
                   placeholder: widget.hintText.toSentenceCase(),
                   customStyles: quill.DefaultStyles(
                     paragraph: quill.DefaultTextBlockStyle(
-                      Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, letterSpacing: 0.1),
+                      Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, letterSpacing: 0.1),
                       const quill.HorizontalSpacing(0, 0),
                       const quill.VerticalSpacing(8, 0),
                       const quill.VerticalSpacing(0, 0),
                       null,
                     ),
                     placeHolder: quill.DefaultTextBlockStyle(
-                      Theme.of(context).textTheme.bodyMedium!.copyWith(
+                      Theme.of(context).textTheme.bodySmall!.copyWith(
                         fontSize: 13,
                         letterSpacing: 0.1,
                         color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
@@ -360,13 +425,8 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
                       const quill.VerticalSpacing(0, 0),
                       null,
                     ),
-                    italic: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                      fontSize: 13,
-                      letterSpacing: 0.1,
-                      fontStyle: FontStyle.italic,
-                    ),
                     lists: quill.DefaultListBlockStyle(
-                      Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, letterSpacing: 0.1),
+                      Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, letterSpacing: 0.1),
                       const quill.HorizontalSpacing(0, 0),
                       const quill.VerticalSpacing(8, 0),
                       const quill.VerticalSpacing(0, 4),

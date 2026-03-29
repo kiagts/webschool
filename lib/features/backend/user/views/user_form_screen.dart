@@ -66,7 +66,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate('user_form').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: controller.firstLoading.value
@@ -214,7 +214,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                                 onTap: () => controller.updateEmail(context: context),
                                 builder: (isHovered) => Text(
                                   AppHelper.translate('update_email').toTitleCase(),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                     color: Colors.white,
@@ -255,7 +255,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                                 onTap: () => controller.updatePassword(context: context),
                                 builder: (isHovered) => Text(
                                   AppHelper.translate('update_password').toTitleCase(),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                     color: Colors.white,
@@ -274,7 +274,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               child: Text(
                                 '* ${AppHelper.translate('is_required').toSentenceCase()}',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w500,
                                   fontStyle: FontStyle.italic,
@@ -303,7 +303,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                                     const SizedBox(width: 5),
                                     Text(
                                       AppHelper.translate('save').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
                                         color: Colors.white,
@@ -387,7 +387,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
     backgroundColor: Theme.of(context).cardColor,
     showCheckmark: false,
     selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-    labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+    labelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
       fontWeight: FontWeight.w500,
       fontSize: 13,
       color: selected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
@@ -403,7 +403,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
     name: 'gender',
     hint: Text(
       AppHelper.translate('select_gender').toSentenceCase(),
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
     ),
     decoration: AppDecoration.customInputDecoration(
       context,
@@ -487,7 +487,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
             ),
             Text(
               AppHelper.translate('parent_detail').toTitleCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
             ),
             const SizedBox(width: kSpacing),
             Checkbox(
@@ -496,7 +496,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
             ),
             Text(
               AppHelper.translate('guardian_detail').toTitleCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
             ),
           ],
         ),
@@ -515,7 +515,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
               ),
               Text(
                 AppHelper.translate('enable_remote_admission').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
               ),
             ],
           ),
@@ -573,7 +573,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
       children: [
         Text(
           AppHelper.translate('$labelPrefix Admission').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         if (institutionController.schoolSetting.value?.type == 'university') ...[
           DropdownSearchFieldWidget<FacultyModel>(

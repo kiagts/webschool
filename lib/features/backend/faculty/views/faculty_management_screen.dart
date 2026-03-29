@@ -87,7 +87,7 @@ class _FacultyManagementScreenState extends State<FacultyManagementScreen> {
                   child: Center(
                     child: Text(
                       AppHelper.translate('no_faculties_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 )
@@ -127,7 +127,7 @@ class _FacultyManagementScreenState extends State<FacultyManagementScreen> {
                 ? Center(
                     child: Text(
                       AppHelper.translate('no_faculties_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   )
                 : SingleChildScrollView(
@@ -166,7 +166,7 @@ class _FacultyManagementScreenState extends State<FacultyManagementScreen> {
 
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
     return Wrap(
       spacing: kSpacing,
       children: [
@@ -233,11 +233,11 @@ class _FacultyManagementScreenState extends State<FacultyManagementScreen> {
                     children: [
                       Text(
                         faculty.name ?? '',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                       ),
                       Text(
                         faculty.adminIds.isNotEmpty ? controller.admins.where((admin) => faculty.adminIds.contains(admin.id)).map((admin) => admin.name ?? 'Unknown').join(' | ') : AppHelper.translate('no_admins'),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w500,
                           fontSize: 11,
                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),

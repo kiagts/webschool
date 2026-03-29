@@ -7,6 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+
+// --- TAMBAHAN IMPORT MARKDOWN ---
+import 'package:markdown_quill/markdown_quill.dart';
+import 'package:markdown/markdown.dart' as md;
+// --------------------------------
+
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/question/question_group_model.dart';
 import 'package:skulhub/models/question/question_model.dart';
@@ -75,6 +81,40 @@ class QuestionFormController extends GetxController {
 
   final WordSearchSafety wordSearch = WordSearchSafety();
   // ------------------------------------------------------------
+
+  // --- INLINE EDITING STATE FOR MCQ & EXPLANATION ---
+  final RxString editingOptionId = ''.obs;
+  final RxBool isEditingExplanation = false.obs;
+
+  void toggleEditOption(String id) {
+    if (editingOptionId.value == id) {
+      editingOptionId.value = ''; // Close edit mode
+    } else {
+      editingOptionId.value = id; // Open edit mode
+    }
+  }
+
+  void toggleEditExplanation() {
+    isEditingExplanation.value = !isEditingExplanation.value;
+  }
+  // ------------------------------------------------------------
+
+  // --- CONVERTER MARKDOWN ---
+  late MarkdownToDelta _mdToDelta;
+  late DeltaToMarkdown _deltaToMd;
+
+  @override
+  void onInit() {
+    super.onInit();
+
+    // Inisialisasi Converter saat controller dibuat
+    final mdDocument = md.Document(
+      encodeHtml: false,
+      extensionSet: md.ExtensionSet.gitHubFlavored,
+    );
+    _mdToDelta = MarkdownToDelta(markdownDocument: mdDocument);
+    _deltaToMd = DeltaToMarkdown();
+  }
 
   @override
   void onReady() {
@@ -209,7 +249,41 @@ class QuestionFormController extends GetxController {
         savingContent.value = false;
         return;
       }
-      questionContent.add({'type': 'text', 'data': AppHelper.jsonEncodeHelper(quillController.document.toDelta().toJson())});
+
+      // --- FIX AGGRESSIVE ESCAPING ---
+      final delta = quillController.document.toDelta();
+      String newMarkdown = _deltaToMd.convert(delta);
+
+      // Kembalikan semua karakter yang secara paksa di-escape oleh library
+      newMarkdown = newMarkdown
+          .replaceAll(r'\\', r'\')
+          .replaceAll(r'\{', r'{')
+          .replaceAll(r'\}', r'}')
+          .replaceAll(r'\-', r'-')
+          .replaceAll(r'\<', r'<')
+          .replaceAll(r'\>', r'>')
+          .replaceAll(r'\.', r'.')
+          .replaceAll(r'\_', r'_')
+          .replaceAll(r'\*', r'*')
+          .replaceAll(r'\+', r'+')
+          .replaceAll(r'\=', r'=')
+          .replaceAll(r'\!', r'!');
+
+      // Pembersihan spasi
+      newMarkdown = newMarkdown.replaceAllMapped(
+        RegExp(r'^( +|\t+)(?=\S)', multiLine: true),
+        (match) {
+          int spaceCount = match.group(1)!.replaceAll('\t', '    ').length;
+          return '&nbsp;' * spaceCount;
+        },
+      );
+      newMarkdown = newMarkdown.replaceAllMapped(RegExp(r'(\S)[ \t]*$', multiLine: true), (match) => '${match.group(1)}  ');
+      newMarkdown = newMarkdown.replaceAll(RegExp(r'\n{3,}'), '\n\n&nbsp;\n\n');
+
+      // Simpan sebagai text berisi string Markdown bersih
+      questionContent.add({'type': 'text', 'data': newMarkdown});
+      // ---------------------------------
+
       quillController.document = Document();
       entryType.value = null;
     } else if (entryType.value == 'image') {
@@ -283,6 +357,10 @@ class QuestionFormController extends GetxController {
     }
 
     isLoading.value = true;
+
+    // Reset Editing Mode to force blur before save
+    editingOptionId.value = '';
+    isEditingExplanation.value = false;
 
     if (questionType.value == QuestionType.mcqSingleAnswer || questionType.value == QuestionType.mcqMultipleAnswer) {
       mcqOptions.assignAll(
@@ -457,7 +535,7 @@ class QuestionFormController extends GetxController {
   Future<String> uploadImage() async {
     String fileName = DateTime.now().millisecondsSinceEpoch.toString();
     String extension = '.jpg';
-    String uploadPath = 'question/$fileName$extension';
+    String uploadPath = '${dbRefs.schoolId.value}/question/$fileName$extension';
     TaskSnapshot? uploadTask = await StorageService.uploadFile(file: fileImage.value!, path: uploadPath, contentType: 'image/jpeg');
     if (uploadTask != null) {
       return await uploadTask.ref.getDownloadURL();

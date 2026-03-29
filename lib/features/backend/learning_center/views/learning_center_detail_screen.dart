@@ -119,7 +119,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(AppHelper.translate('filter').toTitleCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
+              Text(AppHelper.translate('filter').toTitleCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
               SizedBox(height: 16),
               ListTile(
                 leading: Icon(EvaIcons.funnelOutline),
@@ -171,10 +171,10 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(post.contentData!.title, style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w600, fontSize: 14)),
+              Text(post.contentData!.title, style: Theme.of(context).textTheme.bodySmall!.copyWith(fontWeight: FontWeight.w600, fontSize: 13)),
               if (post.contentData!.startDate != null && post.contentData!.dueDate != null) ...[
-                Text('${AppHelper.translate('start_at')}: ${DateFormat('dd/MM/yyyy HH:mm a').format(post.contentData!.startDate!.toDate())}', style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
-                Text('${AppHelper.translate('end_at')}: ${DateFormat('dd/MM/yyyy HH:mm a').format(post.contentData!.dueDate!.toDate())}', style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                Text('${AppHelper.translate('start_at')}: ${DateFormat('dd/MM/yyyy HH:mm a').format(post.contentData!.startDate!.toDate())}', style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                Text('${AppHelper.translate('end_at')}: ${DateFormat('dd/MM/yyyy HH:mm a').format(post.contentData!.dueDate!.toDate())}', style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
               ],
               Padding(
                 padding: const EdgeInsets.only(top: 8.0),
@@ -192,8 +192,8 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(post.contentData!.title, style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
-              Text('${AppHelper.translate('type')}: ${post.contentData!.contentType?.toUpperCase() ?? 'UNKNOWN'}', style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+              Text(post.contentData!.title, style: Theme.of(context).textTheme.bodySmall!.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text('${AppHelper.translate('type')}: ${post.contentData!.contentType?.toUpperCase() ?? 'UNKNOWN'}', style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
               ElevatedButton(
                 onPressed: () async {
                   if (post.contentData!.url != null && await canLaunchUrl(Uri.parse(post.contentData!.url!))) {
@@ -273,14 +273,14 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
                         children: [
                           Text(
                             '${AppHelper.translate('replying_to')} ${author?.name ?? ''}',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8), fontSize: 13),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8), fontSize: 13),
                           ),
                           SizedBox(width: 8),
                           TextButton(
                             onPressed: () => _controller.replyTo.value = null,
                             child: Text(
                               AppHelper.translate('cancel'),
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.primary, fontSize: 13, fontWeight: FontWeight.w600),
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.primary, fontSize: 13, fontWeight: FontWeight.w600),
                             ),
                           ),
                         ],
@@ -346,7 +346,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
               Expanded(
                 child: Text(
                   _controller.learningCenter.value?.name ?? AppHelper.translate('learning_center'),
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
+                  style: Theme.of(context).textTheme.bodySmall!.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -418,7 +418,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
               ? LoadingAnimationWidget()
               : _controller.learningCenter.value == null
               ? Center(
-                  child: Text(AppHelper.translate('learning_center_not_found'), style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                  child: Text(AppHelper.translate('learning_center_not_found'), style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
                 )
               : Column(
                   children: [

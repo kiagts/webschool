@@ -246,25 +246,25 @@ class TaskSubmissionController extends GetxController {
       builder: (BuildContext dialogContext) => AlertDialog(
         title: Text(
           'Confirm Deletion',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         content: Text(
           'Are you sure you want to delete all submissions for this task?',
-          style: Theme.of(context).textTheme.bodyMedium,
+          style: Theme.of(context).textTheme.bodySmall,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(
               'Cancel',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
             ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(
               'Delete',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.red),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.red),
             ),
           ),
         ],

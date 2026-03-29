@@ -208,7 +208,7 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
               // const SizedBox(height: 16),
               // Text(
               //   'Pembayaran aman dengan enkripsi end-to-end',
-              //   style: Theme.of(context).textTheme.bodyMedium,
+              //   style: Theme.of(context).textTheme.bodySmall,
               //   textAlign: TextAlign.center,
               // ),
               //
@@ -223,7 +223,7 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
               //       builder: (isHovered) {
               //         return Text(
               //           _isProcessing ? 'Memproses...' : 'Bayar ${controller.formattedAmount}',
-              //           style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w500),
+              //           style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w500),
               //         );
               //       },
               //     ),
@@ -244,7 +244,7 @@ class _StripePaymentScreenState extends State<StripePaymentScreen> {
                     builder: (isHovered) {
                       return Text(
                         'Bayar ${controller.formattedAmount}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w500),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w500),
                       );
                     },
                   ),

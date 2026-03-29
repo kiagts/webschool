@@ -119,7 +119,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
         const SizedBox(height: 8),
         Text(
           'Manage your institution\'s profile, contact details, and social media links.',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
           ),
         ),
@@ -459,7 +459,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
         const SizedBox(height: 12),
         Text(
           AppHelper.translate('logo').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
             fontWeight: FontWeight.w600,
             color: Colors.grey[700],
           ),

@@ -334,7 +334,7 @@ class _SubjectiveQuestionExamPlayerState extends State<SubjectiveQuestionExamPla
                   const SizedBox(width: 8),
                   Text(
                     "Upload Image",
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
                   ),
                 ],
               );

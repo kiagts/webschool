@@ -63,7 +63,7 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
       builder: (ctx) => AlertDialog(
         title: Text(
           AppHelper.translate('quiz_assignment').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
         ),
         content: ConstrainedBox(
           constraints: BoxConstraints(minWidth: 400),
@@ -184,13 +184,13 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
         children: [
           Text(
             AppHelper.translate('class_assignment').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
           ),
           DynamicButton(
             onTap: () => showClassSelectionDialog(context),
             builder: (isHovered) => Text(
               AppHelper.translate('add_class').toTitleCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Colors.white,
                 fontSize: 13,
                 fontWeight: FontWeight.w400,
@@ -228,7 +228,7 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
                             final classModel = controller.classes.firstWhereOrNull((c) => c.id == entry.key);
                             return Text(
                               classModel?.name ?? '...',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 fontWeight: FontWeight.w600,
                                 color: classModel == null ? Theme.of(context).colorScheme.error : null,
                               ),
@@ -285,7 +285,7 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
                     SizedBox(height: kSpacing / 2),
                     Text(
                       '${AppHelper.translate('schedule').toTitleCase()}: ${AppHelper.dateFormat(timestamp: entry.value['startTime'], format: 'dd MMM yyyy, hh:mm a')} - ${AppHelper.dateFormat(timestamp: entry.value['endTime'], format: 'dd MMM yyyy, hh:mm a')}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                     ),
                   ],
                 ),
@@ -305,14 +305,14 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
           Obx(
             () => Text(
               '${AppHelper.translate('questions_added').toTitleCase()}: ${controller.quizQuestions.length}',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
             ),
           ),
           DynamicButton(
             onTap: navigateToQuestionManagement,
             builder: (isHovered) => Text(
               AppHelper.translate('manage_questions').toTitleCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Colors.white,
                 fontSize: 13,
                 fontWeight: FontWeight.w400,
@@ -336,7 +336,7 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate(widget.activity == null ? 'add_quiz' : 'edit_quiz').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: SingleChildScrollView(
@@ -479,7 +479,7 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
                           ),
                           Text(
                             AppHelper.translate('randomize_questions').toSentenceCase(),
-                            style: Theme.of(context).textTheme.bodyMedium,
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
                       ),
@@ -498,7 +498,7 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
                           ),
                           Text(
                             AppHelper.translate('enable_suspicious_protection').toSentenceCase(),
-                            style: Theme.of(context).textTheme.bodyMedium,
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
                       ),
@@ -536,7 +536,7 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
                           ),
                           Text(
                             AppHelper.translate('enable_question_timer').toSentenceCase(),
-                            style: Theme.of(context).textTheme.bodyMedium,
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
                       ),
@@ -556,7 +556,7 @@ class _QuizFormScreenState extends State<QuizFormScreen> {
                               SizedBox(width: 5),
                               Text(
                                 AppHelper.translate('save').toTitleCase(),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                   color: Colors.white,

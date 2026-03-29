@@ -53,7 +53,7 @@ class _PostFormScreenState extends State<PostFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate(widget.postId == null ? 'add_post' : 'edit_post').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: formController.firstLoading.value
@@ -75,7 +75,7 @@ class _PostFormScreenState extends State<PostFormScreen> {
                       TextField(
                         controller: formController.titleController,
                         decoration: AppDecoration.customInputDecoration(context, labelText: AppHelper.translate('title').toTitleCase(), hintText: AppHelper.translate('enter_title').toTitleCase()),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
                       ),
                       SizedBox(height: kSpacing),
                       CustomTagEditor(
@@ -108,7 +108,7 @@ class _PostFormScreenState extends State<PostFormScreen> {
       () => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(AppHelper.translate('topic').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
+          Text(AppHelper.translate('topic').toSentenceCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w700)),
           SizedBox(height: 8),
           SizedBox(
             height: 40,
@@ -126,7 +126,7 @@ class _PostFormScreenState extends State<PostFormScreen> {
                       ),
                       label: Text(
                         topic.name,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: formController.selectedTopicId.value == topic.id ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                         ),
                       ),

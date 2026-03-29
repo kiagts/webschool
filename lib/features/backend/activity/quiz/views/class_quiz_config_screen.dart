@@ -66,7 +66,7 @@ class _ClassQuizConfigScreenState extends State<ClassQuizConfigScreen> {
       appBar: AppBar(
         title: Text(
           '${AppHelper.translate(widget.initialStartTime == null ? 'configure_class' : 'edit_class_config')} ${widget.classroom.name ?? ''}',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
         ),
       ),
       body: SingleChildScrollView(
@@ -149,7 +149,7 @@ class _ClassQuizConfigScreenState extends State<ClassQuizConfigScreen> {
                             SizedBox(width: 5),
                             Text(
                               AppHelper.translate('save').toTitleCase(),
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
                                 color: Colors.white,

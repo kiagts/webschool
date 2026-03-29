@@ -106,7 +106,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                     children: [
                       Text(
                         AppHelper.translate('section_${sectionIndex + 1}').toTitleCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       if (controller.sections.length > 1)
                         DynamicButton(
@@ -118,7 +118,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                               SizedBox(width: 5),
                               Text(
                                 AppHelper.translate('delete_section').toTitleCase(),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                   color: Colors.white,
@@ -247,7 +247,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                               children: [
                                 Text(
                                   AppHelper.translate('block_${blockIndex + 1}').toTitleCase(),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                                 ),
                                 if (section.blocks!.isNotEmpty)
                                   DynamicButton(
@@ -259,7 +259,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                                         SizedBox(width: 5),
                                         Text(
                                           AppHelper.translate('delete_block').toTitleCase(),
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
                                             color: Colors.white,
@@ -335,7 +335,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                     onTap: () => controller.addBlock(sectionIndex),
                     builder: (isHovered) => Text(
                       AppHelper.translate('add_block').toTitleCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: Colors.white,
@@ -357,7 +357,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
               onTap: controller.addSection,
               builder: (isHovered) => Text(
                 AppHelper.translate('add_section').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: Colors.white,
@@ -376,7 +376,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 '* ${AppHelper.translate('is_required')}',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                   fontStyle: FontStyle.italic,
@@ -398,7 +398,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                     SizedBox(width: 5),
                     Text(
                       AppHelper.translate('save').toTitleCase(),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: Colors.white,
@@ -422,7 +422,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
     children: [
       Text(
         label,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
       ),
       const SizedBox(height: kSpacing),
       Center(

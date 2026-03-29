@@ -394,7 +394,7 @@ class _PaypalPaymentStatusScreenState extends State<PaypalPaymentStatusScreen> {
       children: [
         Text(
           label,
-          style: TextStyle(color: Colors.grey[600], fontSize: 14),
+          style: TextStyle(color: Colors.grey[600], fontSize: 13),
         ),
         Expanded(
           child: Text(
@@ -402,9 +402,9 @@ class _PaypalPaymentStatusScreenState extends State<PaypalPaymentStatusScreen> {
             textAlign: TextAlign.right,
             style: TextStyle(
               fontWeight: FontWeight.w600,
-              fontSize: 14,
+              fontSize: 13,
               fontFamily: isMono ? 'Monospace' : null,
-              color: Theme.of(context).textTheme.bodyMedium?.color,
+              color: Theme.of(context).textTheme.bodySmall?.color,
             ),
           ),
         ),

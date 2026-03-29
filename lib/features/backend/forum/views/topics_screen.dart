@@ -55,7 +55,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
         ),
         title: Text(
           AppHelper.translate('topics').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
         ),
         actions: [
           Padding(
@@ -81,7 +81,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
           return Center(
             child: Text(
               AppHelper.translate('no_topics_found').toSentenceCase(),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           );
         }
@@ -104,7 +104,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
               ),
               title: Text(
                 topic.name,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
               ),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,14 +112,14 @@ class _TopicsScreenState extends State<TopicsScreen> {
                   const SizedBox(height: 4),
                   Text(
                     topic.description,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
                   Text(
                     '${AppHelper.translate('moderators').toSentenceCase()}: ${topic.moderatorIds.length}',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontSize: 13,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -149,7 +149,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                     value: 'edit',
                     child: Text(
                       AppHelper.translate('edit'),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
@@ -158,7 +158,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                     value: 'assign_moderators',
                     child: Text(
                       AppHelper.translate('assign_moderators'),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
@@ -167,7 +167,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                     value: 'delete',
                     child: Text(
                       AppHelper.translate('delete'),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.error,
                       ),
                     ),
@@ -214,7 +214,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                             children: [
                               Text(
                                 isEdit ? AppHelper.translate('edit_topic').toSentenceCase() : AppHelper.translate('add_topic').toSentenceCase(),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
                                   color: Theme.of(context).colorScheme.onSurface,
@@ -253,7 +253,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                                         ),
                                         title: Text(
                                           AppHelper.translate('camera').toSentenceCase(),
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                             color: Theme.of(context).colorScheme.onSurface,
                                           ),
                                         ),
@@ -276,7 +276,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                                         ),
                                         title: Text(
                                           AppHelper.translate('gallery').toSentenceCase(),
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                             color: Theme.of(context).colorScheme.onSurface,
                                           ),
                                         ),
@@ -308,7 +308,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                               labelText: AppHelper.translate('topic_name').toSentenceCase(),
                             ),
 
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                             validator: FormBuilderValidators.required(
                               errorText: AppHelper.translate('required'),
                             ),
@@ -323,7 +323,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                               labelText: AppHelper.translate('description').toSentenceCase(),
                             ),
 
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
 
                             maxLines: 4,
                           ),
@@ -337,13 +337,13 @@ class _TopicsScreenState extends State<TopicsScreen> {
                               labelText: AppHelper.translate('status').toSentenceCase(),
                             ),
 
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                             items: ['active', 'inactive'].map((value) {
                               return DropdownMenuItem<String>(
                                 value: value,
                                 child: Text(
                                   value.capitalizeFirst!,
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                                 ),
                               );
                             }).toList(),
@@ -362,7 +362,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                                 borderRadius: BorderRadius.circular(4),
                                 builder: (isHovered) => Text(
                                   AppHelper.translate('cancel'),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: isHovered ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurface, fontSize: 13),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: isHovered ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurface, fontSize: 13),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -412,7 +412,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                                 borderRadius: BorderRadius.circular(4),
                                 builder: (isHovered) => Text(
                                   isEdit ? AppHelper.translate('update') : AppHelper.translate('add'),
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                     fontSize: 13,
                                     color: isHovered ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.onPrimary,
                                   ),
@@ -449,7 +449,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
           backgroundColor: Theme.of(context).cardColor,
           title: Text(
             AppHelper.translate('assign_moderators').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 15,
               fontWeight: FontWeight.bold,
               color: Theme.of(context).colorScheme.onSurface,
@@ -474,12 +474,12 @@ class _TopicsScreenState extends State<TopicsScreen> {
                       ),
                     ),
 
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
 
                     // decoration: InputDecoration(
                     //   labelText: AppHelper.translate('search_teachers'),
                     //   hintText: AppHelper.translate('search_teachers'),
-                    //   hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    //   hintStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
                     //     color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.6),
                     //   ),
                     //   prefixIcon: Icon(
@@ -499,7 +499,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
                     //     borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2),
                     //   ),
                     // ),
-                    // style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    // style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     //   color: Theme.of(context).colorScheme.onSurface,
                     // ),
                     onChanged: (value) {
@@ -515,8 +515,8 @@ class _TopicsScreenState extends State<TopicsScreen> {
                     if (filteredTeachers.isEmpty) {
                       return Text(
                         AppHelper.translate('no_teachers_found'),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontSize: 14,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontSize: 13,
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       );
@@ -527,8 +527,8 @@ class _TopicsScreenState extends State<TopicsScreen> {
                         return CheckboxListTile(
                           title: Text(
                             '${teacher.name}',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontSize: 14,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              fontSize: 13,
                               color: Theme.of(context).colorScheme.onSurface,
                             ),
                           ),
@@ -558,7 +558,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
               borderRadius: BorderRadius.circular(4),
               builder: (isHovered) => Text(
                 AppHelper.translate('cancel'),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: isHovered ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurface,
                 ),
               ),
@@ -574,7 +574,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
               borderRadius: BorderRadius.circular(4),
               builder: (isHovered) => Text(
                 AppHelper.translate('save'),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: isHovered ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.onPrimary,
                 ),
               ),
@@ -596,7 +596,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
           backgroundColor: Theme.of(context).colorScheme.surface,
           title: Text(
             AppHelper.translate('delete_topic'),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: Theme.of(context).colorScheme.onSurface,
@@ -604,8 +604,8 @@ class _TopicsScreenState extends State<TopicsScreen> {
           ),
           content: Text(
             AppHelper.translate('confirm_delete_topic', args: [topic.name]),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontSize: 14,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontSize: 13,
               color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
@@ -617,7 +617,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
               borderRadius: BorderRadius.circular(4),
               builder: (isHovered) => Text(
                 AppHelper.translate('cancel'),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: isHovered ? Theme.of(context).colorScheme.onSurfaceVariant : Theme.of(context).colorScheme.onSurface,
                 ),
               ),
@@ -633,7 +633,7 @@ class _TopicsScreenState extends State<TopicsScreen> {
               borderRadius: BorderRadius.circular(4),
               builder: (isHovered) => Text(
                 AppHelper.translate('delete'),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: isHovered ? Theme.of(context).colorScheme.onErrorContainer : Theme.of(context).colorScheme.onError,
                 ),
               ),

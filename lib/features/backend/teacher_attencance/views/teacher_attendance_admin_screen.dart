@@ -167,7 +167,7 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
                                       });
                                     },
                               selectedColor: Theme.of(context).colorScheme.primary,
-                              labelStyle: TextStyle(color: isSelected ? Colors.white : Theme.of(context).textTheme.bodyMedium?.color, fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal),
+                              labelStyle: TextStyle(color: isSelected ? Colors.white : Theme.of(context).textTheme.bodySmall?.color, fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal),
                               backgroundColor: isDark ? Colors.grey[800] : Colors.grey[100],
                               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -514,7 +514,7 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
               icon: Icon(Icons.calendar_today, size: 14, color: Theme.of(context).colorScheme.primary),
               label: Text(
                 DateFormat('d MMM yyyy').format(controller.selectedDate.value),
-                style: TextStyle(color: Theme.of(context).textTheme.bodyMedium?.color, fontSize: 13),
+                style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 13),
               ),
             ),
           ),
@@ -642,7 +642,7 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
         shape: Border.all(color: Colors.transparent),
         title: Text(
           teacherName,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 8.0),

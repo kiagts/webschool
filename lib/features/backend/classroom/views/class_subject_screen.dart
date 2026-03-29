@@ -103,7 +103,7 @@ class _ClassSubjectScreenState extends State<ClassSubjectScreen> {
       appBar: AppBar(
         title: Text(
           AppHelper.translate('subjects').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         centerTitle: true,
         backgroundColor: Colors.transparent,

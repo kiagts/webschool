@@ -128,7 +128,7 @@ class _LearningCenterJoinScreenState extends State<LearningCenterJoinScreen> {
         ),
         title: Text(
           AppHelper.translate('join_learning_center').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
       ),
@@ -139,7 +139,7 @@ class _LearningCenterJoinScreenState extends State<LearningCenterJoinScreen> {
             ? Center(
                 child: Text(
                   AppHelper.translate('no_public_learning_centers_found').toSentenceCase(),
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                  style: Theme.of(context).textTheme.bodySmall!.copyWith(
                     fontSize: 13,
                     color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                   ),
@@ -173,13 +173,13 @@ class _LearningCenterJoinScreenState extends State<LearningCenterJoinScreen> {
                                 ),
                           title: Text(
                             learningCenter.name,
-                            style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall!.copyWith(
                               fontSize: ResponsiveBuilder.isDesktop(context) ? 16 : 14,
                             ),
                           ),
                           subtitle: Text(
                             learningCenter.visibility?.toUpperCase() ?? AppHelper.translate('unknown').toSentenceCase(),
-                            style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall!.copyWith(
                               fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 12,
                               color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                             ),
@@ -190,8 +190,8 @@ class _LearningCenterJoinScreenState extends State<LearningCenterJoinScreen> {
                             onTap: _controller.isJoining.value || isJoined ? null : () => _controller.joinLearningCenter(learningCenter.id!, context),
                             builder: (isHovered) => Text(
                               isJoined ? AppHelper.translate('joined').toTitleCase() : AppHelper.translate('join').toTitleCase(),
-                              style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                                fontSize: 14,
+                              style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                                fontSize: 13,
                                 color: Colors.white,
                               ),
                             ),

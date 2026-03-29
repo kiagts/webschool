@@ -103,7 +103,7 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> {
                       color: theme.scaffoldBackgroundColor,
                       border: Border.all(color: theme.dividerColor.withOpacity(0.1)),
                     ),
-                    child: Icon(EvaIcons.arrowBack, size: 22, color: theme.textTheme.bodyMedium?.color),
+                    child: Icon(EvaIcons.arrowBack, size: 22, color: theme.textTheme.bodySmall?.color),
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -458,7 +458,7 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> {
                     children: [
                       Text(
                         program.name,
-                        style: theme.textTheme.bodyMedium?.copyWith(
+                        style: theme.textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w600,
                           height: 1.25,
                           color: theme.textTheme.bodyLarge?.color,
@@ -549,7 +549,7 @@ class _ClassStudyProgramState extends State<ClassStudyProgram> {
           const SizedBox(height: 16),
           Text(
             "Belum ada $lessonTitle",
-            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: theme.textTheme.bodyMedium?.color),
+            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: theme.textTheme.bodySmall?.color),
           ),
           const SizedBox(height: 6),
           Text(

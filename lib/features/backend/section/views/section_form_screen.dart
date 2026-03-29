@@ -51,7 +51,7 @@ class _SectionFormScreenState extends State<SectionFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate('section_form').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: controller.firstLoading.value
@@ -215,7 +215,7 @@ class _SectionFormScreenState extends State<SectionFormScreen> {
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               child: Text(
                                 '* ${AppHelper.translate('is_required')}',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w500,
                                   fontStyle: FontStyle.italic,
@@ -240,7 +240,7 @@ class _SectionFormScreenState extends State<SectionFormScreen> {
                                     SizedBox(width: 5),
                                     Text(
                                       AppHelper.translate('save').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
                                         color: Colors.white,

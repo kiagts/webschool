@@ -100,7 +100,7 @@ class _ContactScreenState extends State<ContactScreen> with SingleTickerProvider
                       Text(
                         AppHelper.translate('contact_us').toUpperCase(),
                         style: const TextStyle(
-                          fontSize: 14,
+                          fontSize: 13,
                           fontWeight: FontWeight.bold,
                           color: kSecondaryColor,
                           letterSpacing: 2.0,
@@ -279,7 +279,7 @@ class _ContactScreenState extends State<ContactScreen> with SingleTickerProvider
       style: const TextStyle(fontSize: 15, color: Colors.black87),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+        labelStyle: TextStyle(color: Colors.grey.shade600, fontSize: 13),
         alignLabelWithHint: maxLines > 1,
         filled: true,
         fillColor: const Color(0xFFF9FAFB),
@@ -326,7 +326,7 @@ class _ContactScreenState extends State<ContactScreen> with SingleTickerProvider
               if (subText != null && subText.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: Text(subText, style: TextStyle(fontSize: 14, color: Colors.grey.shade600, height: 1.4)),
+                  child: Text(subText, style: TextStyle(fontSize: 13, color: Colors.grey.shade600, height: 1.4)),
                 ),
             ],
           ),

@@ -346,7 +346,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 dateStr,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
-                  fontSize: 14,
+                  fontSize: 13,
                 ),
               ),
               if (timeStr.isNotEmpty)
@@ -489,7 +489,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   style: TextStyle(
                     color: Color(0xFF11998e),
                     fontWeight: FontWeight.bold,
-                    fontSize: 14,
+                    fontSize: 13,
                   ),
                 ),
               ],

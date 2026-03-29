@@ -43,7 +43,7 @@ class PaginationWidget extends StatelessWidget {
               children: [
                 Text(
                   AppHelper.translate('per_page').toSentenceCase(),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 13),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 13),
                 ),
                 const SizedBox(width: 8),
                 _buildPerPageSelector(context),
@@ -60,7 +60,7 @@ class PaginationWidget extends StatelessWidget {
       onPressed: currentPage.value > 1 ? () => onFetchPosts(sortBy: selectedSort, page: currentPage.value - 1) : null,
       label: Text(
         AppHelper.translate('prev').toSentenceCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: currentPage.value > 1 ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13, fontWeight: FontWeight.w600),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: currentPage.value > 1 ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13, fontWeight: FontWeight.w600),
       ),
       icon: Icon(Icons.arrow_left, size: 16, color: currentPage.value > 1 ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
     );
@@ -71,7 +71,7 @@ class PaginationWidget extends StatelessWidget {
       onPressed: currentPage.value < totalPages.value ? () => onFetchPosts(sortBy: selectedSort, page: currentPage.value + 1) : null,
       label: Text(
         AppHelper.translate('next').toSentenceCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: currentPage.value < totalPages.value ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13, fontWeight: FontWeight.w600),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: currentPage.value < totalPages.value ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13, fontWeight: FontWeight.w600),
       ),
       iconAlignment: IconAlignment.end,
       icon: Icon(Icons.arrow_right, size: 16, color: currentPage.value < totalPages.value ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
@@ -91,7 +91,7 @@ class PaginationWidget extends StatelessWidget {
     if (startPage > 1) {
       pageButtons.add(_buildPageButton(1, context));
       if (startPage > 2) {
-        pageButtons.add(const Text('...', style: TextStyle(fontSize: 14)));
+        pageButtons.add(const Text('...', style: TextStyle(fontSize: 13)));
       }
     }
 
@@ -101,7 +101,7 @@ class PaginationWidget extends StatelessWidget {
 
     if (endPage < totalPages.value) {
       if (endPage < totalPages.value - 1) {
-        pageButtons.add(const Text('...', style: TextStyle(fontSize: 14)));
+        pageButtons.add(const Text('...', style: TextStyle(fontSize: 13)));
       }
       pageButtons.add(_buildPageButton(totalPages.value, context));
     }
@@ -130,7 +130,7 @@ class PaginationWidget extends StatelessWidget {
             borderRadius: BorderRadius.circular(kBorderRadius),
           ),
           child: FittedBox(
-            child: Text(page.toString(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: currentPage.value == page ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 13)),
+            child: Text(page.toString(), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: currentPage.value == page ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 13)),
           ),
         ),
       ),
@@ -157,7 +157,7 @@ class PaginationWidget extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Obx(() => Text(pageSize.value.toString(), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)))),
+            Obx(() => Text(pageSize.value.toString(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)))),
             const SizedBox(width: 4),
             Icon(Icons.arrow_drop_down, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
           ],

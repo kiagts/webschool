@@ -63,7 +63,7 @@ class _CustomTagEditorState extends State<CustomTagEditor> {
           delimiters: [',', ' '],
           hasAddButton: false,
           resetTextOnSubmitted: true,
-          textStyle: Theme.of(context).textTheme.bodyMedium,
+          textStyle: Theme.of(context).textTheme.bodySmall,
           inputDecoration: AppDecoration.customInputDecoration(
             context,
             hintText: _tags.length < widget.maxTags ? 'Enter tags' : 'Tag limit reached',
@@ -99,7 +99,7 @@ class _CustomTagEditorState extends State<CustomTagEditor> {
         backgroundColor: Theme.of(context).colorScheme.primary,
         side: BorderSide.none,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kBorderRadius)),
-        label: Text(tag, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white, fontSize: 12)),
+        label: Text(tag, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white, fontSize: 12)),
         deleteIcon: const Icon(Icons.close, size: 18, color: Colors.white),
         onDeleted: () => _removeTag(tag),
       ),

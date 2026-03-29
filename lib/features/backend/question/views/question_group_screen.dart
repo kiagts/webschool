@@ -81,7 +81,7 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: Text(
             AppHelper.translate('filter_by_teacher').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 16,
               fontWeight: FontWeight.bold,
             ),
@@ -103,7 +103,7 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
               onPressed: () => Navigator.pop(dialogContext),
               child: Text(
                 AppHelper.translate('close').toSentenceCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -119,7 +119,7 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
       appBar: AppBar(
         title: Text(
           AppHelper.translate('question_group').toTitleCase(),
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
       body: Obx(
@@ -150,7 +150,7 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
                                           SizedBox(width: 4),
                                           Text(
                                             AppHelper.translate('teacher_filter').toTitleCase(),
-                                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
+                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.white),
                                           ),
                                         ],
                                       ],
@@ -185,7 +185,7 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
                                       SizedBox(width: 4),
                                       Text(
                                         AppHelper.translate('add_new').toTitleCase(),
-                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.white),
                                       ),
                                     ],
                                   ],
@@ -220,12 +220,12 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
                                       child: ListTile(
                                         title: Text(
                                           group.title ?? '',
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
                                         ),
                                         subtitle: isAdmin
                                             ? Text(
                                                 controller.teachers.firstWhereOrNull((element) => element.id == group.authorId)?.name ?? AppHelper.translate('unknown'),
-                                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.grey.shade600),
+                                                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.grey.shade600),
                                               )
                                             : null,
                                         trailing: Row(
@@ -294,7 +294,7 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
                                                   const SizedBox(width: 4),
                                                   Text(
                                                     controller.isLoading.value ? AppHelper.translate('loading').toSentenceCase() : AppHelper.translate('load_more').toSentenceCase(),
-                                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                                       color: Colors.white,
                                                       fontSize: 13,
                                                     ),
@@ -362,8 +362,8 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
             child: Center(
               child: Text(
                 AppHelper.translate('question_group').toTitleCase(),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontSize: 14,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 13,
                 ),
               ),
             ),
@@ -396,7 +396,7 @@ class _QuestionGroupScreenState extends State<QuestionGroupScreen> {
                     ? const CircularProgressIndicator(color: Colors.white)
                     : Text(
                         AppHelper.translate('save').toTitleCase(),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
                           color: isHovered ? Colors.white70 : Colors.white,

@@ -117,7 +117,7 @@ class _HeaderState extends State<Header> {
 
         // Base Style for Text
         final textStyle = TextStyle(
-          fontSize: 14,
+          fontSize: 13,
           fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
           color: isActive ? Colors.white : kTextColor.withOpacity(0.7),
         );
@@ -150,7 +150,7 @@ class _HeaderState extends State<Header> {
                         Text(
                           sub.title,
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 13,
                             color: sub.isActive ? kPrimaryColor : kTextColor,
                             fontWeight: sub.isActive ? FontWeight.bold : FontWeight.normal,
                           ),
@@ -245,7 +245,7 @@ class _HeaderState extends State<Header> {
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
-                  fontSize: 14,
+                  fontSize: 13,
                   letterSpacing: 0.5,
                 ),
               ),

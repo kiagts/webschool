@@ -47,7 +47,7 @@ class _DepartmentFormScreenState extends State<DepartmentFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate('department_form').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: SingleChildScrollView(
@@ -112,7 +112,7 @@ class _DepartmentFormScreenState extends State<DepartmentFormScreen> {
                                       padding: const EdgeInsets.only(left: kSpacing / 2),
                                       child: Text(
                                         AppHelper.translate('add_admin').toSentenceCase(),
-                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.white),
                                       ),
                                     ),
                                 ],
@@ -177,7 +177,7 @@ class _DepartmentFormScreenState extends State<DepartmentFormScreen> {
                           SizedBox(width: 5),
                           Text(
                             AppHelper.translate('save').toTitleCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
                               color: Colors.white,

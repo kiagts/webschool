@@ -102,7 +102,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                   child: Center(
                     child: Text(
                       AppHelper.translate('no_users_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 )
@@ -141,7 +141,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                 ? Center(
                     child: Text(
                       AppHelper.translate('no_users_found').toSentenceCase(),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   )
                 : Column(
@@ -187,7 +187,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
         backgroundColor: Theme.of(context).cardColor,
         showCheckmark: false,
         selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
-        labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        labelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
           fontWeight: FontWeight.w500,
           fontSize: 13,
           color: _selectedFilter.value == value ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
@@ -228,7 +228,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
 
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodyMedium;
+    TextStyle? body = Theme.of(context).textTheme.bodySmall;
     return Wrap(
       spacing: kSpacing,
       children: [
@@ -336,7 +336,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                     Text(
                       user.name ?? AppHelper.translate('unknown'),
 
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -360,7 +360,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                           const SizedBox(width: 4),
                           Text(
                             AppHelper.translate(user.role ?? '').toSentenceCase(),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w400, color: user.status == UserStatus.active ? Colors.green : Colors.red, fontSize: 11),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w400, color: user.status == UserStatus.active ? Colors.green : Colors.red, fontSize: 11),
                           ),
                         ],
                       ),
@@ -457,7 +457,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           children: [
             Text(
               'Page ${controller.currentPage.value} of ${controller.totalPages.value} (${controller.totalItems.value})',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 13),
             ),
 
             Row(

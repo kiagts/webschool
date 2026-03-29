@@ -108,7 +108,7 @@ class _XenditPaymentScreenState extends State<XenditPaymentScreen> {
         appBar: AppBar(
           title: Text(
             'Pembayaran Xendit',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 15,
               fontWeight: FontWeight.bold,
             ),

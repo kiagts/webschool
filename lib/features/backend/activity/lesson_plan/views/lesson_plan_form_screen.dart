@@ -106,7 +106,7 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
           const SizedBox(height: kSpacing),
           Text(
             AppHelper.translate('enter_topic_prompt').toSentenceCase(),
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 8),
           TextFormField(
@@ -215,7 +215,7 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
     children: [
       Text(
         AppHelper.translate('assigned_classes').toSentenceCase(),
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
           fontSize: 13,
           fontWeight: FontWeight.w700,
         ),
@@ -249,7 +249,7 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
                           ),
                           label: Text(
                             c.name ?? 'Unknown Class',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                             ),
                           ),
@@ -304,7 +304,7 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
         children: [
           Text(
             '${AppHelper.translate('procedure').toTitleCase()}*',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),
@@ -320,7 +320,7 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
                   SizedBox(width: 5),
                   Text(
                     AppHelper.translate('add_step').toTitleCase(),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
@@ -354,7 +354,7 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
                     children: [
                       Text(
                         '${AppHelper.translate('step').toTitleCase()} ${index + 1}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -414,7 +414,7 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
         appBar: AppBar(
           title: Text(
             AppHelper.translate(widget.activity == null ? 'add_lesson_plan' : 'edit_lesson_plan').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
         ),
         body: Stack(
@@ -522,7 +522,7 @@ class _LessonPlanFormScreenState extends State<LessonPlanFormScreen> {
                                         SizedBox(width: 5),
                                         Text(
                                           AppHelper.translate('save').toTitleCase(),
-                                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
                                             color: Colors.white,

@@ -67,14 +67,14 @@ Widget buildStatCard(StatCardData data, int index, BuildContext context) {
                     const SizedBox(width: 10),
                     Text(
                       data.value,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 26, fontWeight: FontWeight.w600, color: Colors.white),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 26, fontWeight: FontWeight.w600, color: Colors.white),
                     ),
                   ],
                 ),
                 const SizedBox(height: 4),
                 Text(
                   data.description,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -121,13 +121,13 @@ Widget buildCarousel(List<NoticeBoardModel> noticeboards, CarouselSliderControll
       contentPadding: EdgeInsets.zero,
       title: Text(
         noticeboards[index].title ?? '',
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
         noticeboards[index].description ?? '',
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13, color: Colors.white),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.white),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

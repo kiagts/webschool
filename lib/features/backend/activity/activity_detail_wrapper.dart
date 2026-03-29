@@ -174,7 +174,7 @@ class _ActivityDetailWrapperState extends State<ActivityDetailWrapper> {
   }
 
   Widget emptyData() => Center(
-    child: Text(AppHelper.translate('data_not_exist').toSentenceCase(), style: Theme.of(context).textTheme.bodyMedium),
+    child: Text(AppHelper.translate('data_not_exist').toSentenceCase(), style: Theme.of(context).textTheme.bodySmall),
   );
 
   Widget buildActivity() {

@@ -44,7 +44,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
         children: [
           Text(
             AppHelper.translate('today_slots').toTitleCase(),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: 18),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700, fontSize: 18),
           ),
           controller.isSlotsLoading.value
               ? Column(
@@ -97,7 +97,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
           padding: const EdgeInsets.only(bottom: 8.0),
           child: Text(
             DateFormat('EEEE, MMMM dd, yyyy').format(controller.today),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 12),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 12),
           ),
         ),
         SingleChildScrollView(
@@ -121,14 +121,14 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                       padding: const EdgeInsets.all(8.0),
                       child: Text(
                         'Time',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                       ),
                     ),
                     Padding(
                       padding: const EdgeInsets.all(8.0),
                       child: Text(
                         'Subject & Status',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],
@@ -242,7 +242,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                         padding: const EdgeInsets.all(8.0),
                         child: Text(
                           '${timeRange.startTime.format(context)} - ${timeRange.endTime.format(context)}',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
                         ),
                       ),
                       Padding(
@@ -254,7 +254,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                             children: [
                               Text(
                                 slot?.subject ?? 'No Class',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -589,7 +589,7 @@ class _ClassSlotWidgetState extends State<ClassSlotWidget> {
     return Text(
       widget.data.status,
       maxLines: 1,
-      style: Theme.of(context).textTheme.bodyMedium,
+      style: Theme.of(context).textTheme.bodySmall,
       overflow: TextOverflow.ellipsis,
     );
   }
@@ -598,7 +598,7 @@ class _ClassSlotWidgetState extends State<ClassSlotWidget> {
     return Text(
       widget.data.subject,
       maxLines: 1,
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
       overflow: TextOverflow.ellipsis,
     );
   }

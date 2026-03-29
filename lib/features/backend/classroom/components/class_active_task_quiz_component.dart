@@ -611,7 +611,7 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
                         activity.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, height: 1.3),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, height: 1.3),
                       ),
                       const SizedBox(height: 8),
 

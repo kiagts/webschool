@@ -497,7 +497,7 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
             child: Text(
               isToday ? AppHelper.translate('today').toSentenceCase() : DateFormat('dd MMM').format(parsedDate),
               style: TextStyle(
-                color: isToday ? Colors.white : Theme.of(context).textTheme.bodyMedium?.color,
+                color: isToday ? Colors.white : Theme.of(context).textTheme.bodySmall?.color,
                 fontWeight: FontWeight.bold,
                 fontSize: 12,
               ),
@@ -525,7 +525,7 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
               controller.getClassroomName(classroomId),
               style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 14,
+                fontSize: 13,
                 color: Theme.of(context).primaryColor,
                 letterSpacing: 0.5,
               ),
@@ -723,7 +723,7 @@ class _SoftStatChip extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             "$value",
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color),
           ),
         ],
       ),
@@ -757,7 +757,7 @@ class _StatCardLarge extends StatelessWidget {
           ),
           Text(
             title,
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: color.withOpacity(0.7)),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color.withOpacity(0.7)),
           ),
         ],
       ),
@@ -807,7 +807,7 @@ class _MiniStat extends StatelessWidget {
       children: [
         Text(
           "$count",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Theme.of(context).textTheme.bodyMedium?.color),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Theme.of(context).textTheme.bodySmall?.color),
         ),
         const SizedBox(height: 2),
         Row(
@@ -1073,7 +1073,7 @@ class _SelectionTile extends StatelessWidget {
                   : Text(
                       title.isNotEmpty ? title[0] : '?',
                       style: TextStyle(
-                        color: selected ? Colors.white : Theme.of(context).textTheme.bodyMedium?.color,
+                        color: selected ? Colors.white : Theme.of(context).textTheme.bodySmall?.color,
                         fontWeight: FontWeight.w500,
                       ),
                     ),

@@ -169,7 +169,7 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
         const SizedBox(height: 8),
         Text(
           'Configure payment gateways and methods for your application.',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
         ),
       ],
     );
@@ -199,7 +199,7 @@ class _PaymentGatewaySettingScreenState extends State<PaymentGatewaySettingScree
                   filled: true,
                   fillColor: Theme.of(context).cardColor,
                 ),
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
       ),
@@ -374,7 +374,7 @@ class _GatewayCard extends StatelessWidget {
                               children: [
                                 Text(
                                   'Test / Sandbox Mode',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
                                 ),
                                 Text(
                                   'Enable this to test payments without real charges.',

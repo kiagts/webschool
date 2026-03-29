@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
+import 'package:markdown/markdown.dart' as md;
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:get/get.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
@@ -43,7 +45,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
         appBar: AppBar(
           title: Text(
             'Import Questions',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
           ),
           actions: [
             if (controller.importedQuestions.isNotEmpty)
@@ -287,6 +289,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                                     showSearchButton: false,
                                                     showRedo: false,
                                                     showUndo: false,
+                                                    // customButtons sudah dihapus sepenuhnya
                                                   ),
                                                 ),
                                               ),
@@ -301,16 +304,17 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                                   config: quill.QuillEditorConfig(
                                                     autoFocus: true,
                                                     padding: EdgeInsets.zero,
+
                                                     customStyles: quill.DefaultStyles(
                                                       paragraph: quill.DefaultTextBlockStyle(
-                                                        Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, letterSpacing: 0.1),
+                                                        Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, letterSpacing: 0.1),
                                                         const quill.HorizontalSpacing(0, 0),
                                                         const quill.VerticalSpacing(8, 0),
                                                         const quill.VerticalSpacing(0, 0),
                                                         null,
                                                       ),
                                                       placeHolder: quill.DefaultTextBlockStyle(
-                                                        Theme.of(context).textTheme.bodyMedium!.copyWith(
+                                                        Theme.of(context).textTheme.bodySmall!.copyWith(
                                                           fontSize: 13,
                                                           letterSpacing: 0.1,
                                                           color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
@@ -320,13 +324,8 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                                         const quill.VerticalSpacing(0, 0),
                                                         null,
                                                       ),
-                                                      italic: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                                                        fontSize: 13,
-                                                        letterSpacing: 0.1,
-                                                        fontStyle: FontStyle.italic,
-                                                      ),
                                                       lists: quill.DefaultListBlockStyle(
-                                                        Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 13, letterSpacing: 0.1),
+                                                        Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, letterSpacing: 0.1),
                                                         const quill.HorizontalSpacing(0, 0),
                                                         const quill.VerticalSpacing(8, 0),
                                                         const quill.VerticalSpacing(0, 4),
@@ -376,7 +375,14 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                               child: MarkdownBody(
                                                 data: rawText.trim(),
                                                 styleSheet: MarkdownStyleSheet(
-                                                  p: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+                                                  p: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
+                                                ),
+                                                builders: {
+                                                  'latex': LatexElementBuilder(),
+                                                },
+                                                extensionSet: md.ExtensionSet(
+                                                  [LatexBlockSyntax()],
+                                                  [LatexInlineSyntax()],
                                                 ),
                                               ),
                                             ),
@@ -419,17 +425,26 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                                     style: TextStyle(
                                                       fontWeight: FontWeight.bold,
                                                       color: isCorrect ? Colors.green.shade700 : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                                      fontSize: 14,
+                                                      fontSize: 13,
                                                     ),
                                                   ),
                                                   const SizedBox(width: 12),
                                                   Expanded(
-                                                    child: Text(
-                                                      opt.text ?? '',
-                                                      style: TextStyle(
-                                                        color: isCorrect ? Colors.green.shade900 : Theme.of(context).colorScheme.onSurface,
-                                                        fontSize: 14,
-                                                        height: 1.4,
+                                                    child: MarkdownBody(
+                                                      data: opt.text ?? '',
+                                                      styleSheet: MarkdownStyleSheet(
+                                                        p: TextStyle(
+                                                          color: isCorrect ? Colors.green.shade900 : Theme.of(context).colorScheme.onSurface,
+                                                          fontSize: 13,
+                                                          height: 1.4,
+                                                        ),
+                                                      ),
+                                                      builders: {
+                                                        'latex': LatexElementBuilder(),
+                                                      },
+                                                      extensionSet: md.ExtensionSet(
+                                                        [LatexBlockSyntax()],
+                                                        [LatexInlineSyntax()],
                                                       ),
                                                     ),
                                                   ),

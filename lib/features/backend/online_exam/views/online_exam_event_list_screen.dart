@@ -184,7 +184,7 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
             const SizedBox(height: 12),
             Text(
               'No exam events found',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
               ),
             ),
@@ -441,7 +441,7 @@ class _OnlineExamEventListScreenState extends State<OnlineExamEventListScreen> {
                 const SizedBox(width: 8),
                 Text(
                   controller.isLoading.value ? 'Loading...' : 'Load More',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.primary, fontSize: 13, fontWeight: FontWeight.w600),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.primary, fontSize: 13, fontWeight: FontWeight.w600),
                 ),
               ],
             ),

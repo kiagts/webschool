@@ -452,7 +452,7 @@ class QuizTakingController extends GetxController with WidgetsBindingObserver {
                   SizedBox(height: 5),
                   Text(
                     'You did suspicious activity in this quiz. If you repeat this activity again, your data will be submitted automatically or you will be disqualified',
-                    style: TextStyle(fontSize: 14),
+                    style: TextStyle(fontSize: 13),
                     textAlign: TextAlign.center,
                   ),
                   SizedBox(height: 15),

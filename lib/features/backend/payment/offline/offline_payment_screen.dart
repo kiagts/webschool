@@ -204,7 +204,7 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
                   Text(
                     "Generate the official receipt below. Please ensure details are correct before downloading.",
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                    style: TextStyle(color: Colors.grey[600], fontSize: 13),
                   ),
 
                   const SizedBox(height: 32),
@@ -232,7 +232,7 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
                     child: Text(
                       "Payer Details",
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight: FontWeight.bold,
                         color: isDark ? Colors.grey[300] : Colors.grey[800],
                       ),

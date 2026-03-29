@@ -160,6 +160,7 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
   }
 
   // Handle saving content
+  // Handle saving content
   Future<void> saveContent(String entryType) async {
     if (widget.controller.savingContent.value) return;
 
@@ -173,6 +174,10 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
           .replaceAll(r'\\', r'\')
           .replaceAll(r'\{', r'{')
           .replaceAll(r'\}', r'}')
+          .replaceAll(r'\(', r'(') // <-- TAMBAHAN: Perbaiki kurung biasa buka
+          .replaceAll(r'\)', r')') // <-- TAMBAHAN: Perbaiki kurung biasa tutup
+          .replaceAll(r'\[', r'[') // <-- TAMBAHAN: Perbaiki kurung siku buka
+          .replaceAll(r'\]', r']') // <-- TAMBAHAN: Perbaiki kurung siku tutup
           .replaceAll(r'\-', r'-')
           .replaceAll(r'\<', r'<')
           .replaceAll(r'\>', r'>')
@@ -244,12 +249,22 @@ class _QuestionTextAreaState extends State<QuestionTextArea> {
           quillController.document = quill.Document.fromJson(jsonContent);
         } catch (e) {
           // Jika gagal di-decode, berarti ini teks Markdown biasa yang kebetulan ada kurung siku
-          final quillDelta = _mdToDelta.convert(rawData);
+          // --- PROTEKSI LATEX ---
+          String protectedText = rawData.replaceAllMapped(
+            RegExp(r'(\$\$[\s\S]*?\$\$|\$[\s\S]*?\$)', multiLine: true),
+            (match) => match.group(1)!.replaceAll(r'\', r'\\'),
+          );
+          final quillDelta = _mdToDelta.convert(protectedText);
           quillController.document = quill.Document.fromDelta(quillDelta);
         }
       } else {
         // Jika format Markdown (format baru)
-        final quillDelta = _mdToDelta.convert(rawData);
+        // --- PROTEKSI LATEX ---
+        String protectedText = rawData.replaceAllMapped(
+          RegExp(r'(\$\$[\s\S]*?\$\$|\$[\s\S]*?\$)', multiLine: true),
+          (match) => match.group(1)!.replaceAll(r'\', r'\\'),
+        );
+        final quillDelta = _mdToDelta.convert(protectedText);
         quillController.document = quill.Document.fromDelta(quillDelta);
       }
 

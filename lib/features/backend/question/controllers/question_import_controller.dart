@@ -309,11 +309,20 @@ class QuestionImportController extends GetxController {
     debugPrint('\n[DEBUG START EDITING]');
     debugPrint('1. RAW TEKS DARI MODEL:\n$rawText');
 
-    // Ubah markdown ke Delta biasa. Rumus LaTeX akan dibiarkan sebagai teks normal.
-    final quillDelta = _mdToDelta.convert(rawText);
+    // --- PROTEKSI LATEX ---
+    // Gandakan backslash khusus di dalam tag LaTeX ($...$ atau $$...$$)
+    // agar parser Markdown tidak membuang backslash sebelum tanda baca seperti \;
+    String protectedText = rawText.replaceAllMapped(
+      RegExp(r'(\$\$[\s\S]*?\$\$|\$[\s\S]*?\$)', multiLine: true),
+      (match) {
+        return match.group(1)!.replaceAll(r'\', r'\\');
+      },
+    );
+
+    // Gunakan text yang sudah diproteksi
+    final quillDelta = _mdToDelta.convert(protectedText);
 
     // --- DEBUG DELTA ---
-    // Kita print bentuk JSON-nya agar kelihatan apakah backslash (\) hilang di tahap ini
     debugPrint('2. HASIL CONVERT KE DELTA (JSON):\n${jsonEncode(quillDelta.toJson())}');
     debugPrint('-----------------------\n');
 
@@ -331,14 +340,22 @@ class QuestionImportController extends GetxController {
     final delta = activeQuillController!.document.toDelta();
 
     // Ubah Delta kembali ke Markdown biasa.
-    String newMarkdown = _deltaToMd.convert(delta);
+    String rawMarkdown = _deltaToMd.convert(delta);
+
+    // --- DEBUG SAVE START ---
+    debugPrint('\n[DEBUG SAVE EDITING]');
+    debugPrint('1. RAW MARKDOWN DARI DELTA:\n$rawMarkdown');
 
     // --- FIX AGGRESSIVE ESCAPING DARI MARKDOWN_QUILL ---
     // Kembalikan semua karakter yang secara paksa di-escape oleh library
-    newMarkdown = newMarkdown
-        .replaceAll(r'\\', r'\') // Perbaiki double backslash (\\sqrt jadi \sqrt)
+    String newMarkdown = rawMarkdown
+        .replaceAll(r'\\', r'\') // Perbaiki double backslash (\sqrt jadi \sqrt)
         .replaceAll(r'\{', r'{') // Perbaiki kurung kurawal
         .replaceAll(r'\}', r'}')
+        .replaceAll(r'\(', r'(') // <-- TAMBAHAN: Perbaiki kurung biasa buka
+        .replaceAll(r'\)', r')') // <-- TAMBAHAN: Perbaiki kurung biasa tutup
+        .replaceAll(r'\[', r'[') // <-- TAMBAHAN: Perbaiki kurung siku buka
+        .replaceAll(r'\]', r']') // <-- TAMBAHAN: Perbaiki kurung siku tutup
         .replaceAll(r'\-', r'-') // Perbaiki tanda minus
         .replaceAll(r'\<', r'<') // Perbaiki tanda kurang dari
         .replaceAll(r'\>', r'>') // Perbaiki tanda lebih dari
@@ -360,6 +377,10 @@ class QuestionImportController extends GetxController {
     newMarkdown = newMarkdown.replaceAllMapped(RegExp(r'(\S)[ \t]*$', multiLine: true), (match) => '${match.group(1)}  ');
     newMarkdown = newMarkdown.replaceAll(RegExp(r'\n{3,}'), '\n\n&nbsp;\n\n');
     // --- Selesai Pembersihan ---
+
+    // --- DEBUG HASIL CLEANUP ---
+    debugPrint('2. HASIL SETELAH CLEANUP:\n$newMarkdown');
+    debugPrint('-----------------------\n');
 
     final index = editingIndex.value!;
     final q = importedQuestions[index];

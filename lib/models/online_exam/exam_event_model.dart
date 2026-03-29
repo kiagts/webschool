@@ -18,9 +18,10 @@ class ExamEventModel {
   final String status;
 
   // Daftar SEMUA kelas yang berpartisipasi dalam event ini
-  // Berguna untuk filter di sisi siswa:
-  // "Tampilkan Event yang targetClassIds-nya mengandung ID kelasku"
   final List<String> targetClassIds;
+
+  // [TAMBAHAN] Menyimpan konfigurasi dinamis template cetak kartu ujian
+  final Map<String, dynamic>? cardTemplate;
 
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -36,6 +37,7 @@ class ExamEventModel {
     required this.endDate,
     required this.status,
     required this.targetClassIds,
+    this.cardTemplate,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -57,6 +59,7 @@ class ExamEventModel {
     DateTime? endDate,
     String? status,
     List<String>? targetClassIds,
+    Map<String, dynamic>? cardTemplate,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -71,8 +74,9 @@ class ExamEventModel {
       endDate: endDate ?? this.endDate,
       status: status ?? this.status,
       targetClassIds: targetClassIds ?? this.targetClassIds,
+      cardTemplate: cardTemplate ?? this.cardTemplate,
       createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt, // Biasanya di-overwrite saat save
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
@@ -88,6 +92,7 @@ class ExamEventModel {
       'endDate': Timestamp.fromDate(endDate),
       'status': status,
       'targetClassIds': targetClassIds,
+      'cardTemplate': cardTemplate,
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': Timestamp.fromDate(updatedAt),
     };
@@ -105,6 +110,7 @@ class ExamEventModel {
       endDate: (map['endDate'] as Timestamp).toDate(),
       status: map['status'] ?? 'DRAFT',
       targetClassIds: List<String>.from(map['targetClassIds'] ?? []),
+      cardTemplate: map['cardTemplate'] as Map<String, dynamic>?,
       createdAt: (map['createdAt'] as Timestamp).toDate(),
       updatedAt: (map['updatedAt'] as Timestamp).toDate(),
     );

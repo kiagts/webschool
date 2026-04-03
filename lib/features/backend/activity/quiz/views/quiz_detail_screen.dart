@@ -348,7 +348,7 @@ class _QuizDetailScreenState extends State<QuizDetailScreen> {
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                 height: 1.6,
-                fontSize: 15,
+                fontSize: 13,
               ),
             ),
           ),

@@ -49,8 +49,8 @@ class OnlineExamEventDetailController extends GetxController {
   final RxMap<String, ClassroomModel> classroomsMap = <String, ClassroomModel>{}.obs;
 
   // Filters
-  final availableSubjects = RxList<String>(['All Subjects']);
-  final selectedSubjectFilter = RxString('All Subjects');
+  final availableSubjects = RxList<String>(['Semua Mata Pelajaran']);
+  final selectedSubjectFilter = RxString('Semua Mata Pelajaran');
 
   // Student specific
   final RxList<String> studentClassIds = <String>[].obs;
@@ -108,7 +108,7 @@ class OnlineExamEventDetailController extends GetxController {
 
       // Setup Subject Filter
       final uniqueSubjects = fetchedExams.map((e) => getSubjectName(e.subjectId)).toSet().toList();
-      availableSubjects.assignAll(['All Subjects', ...uniqueSubjects]);
+      availableSubjects.assignAll(['Semua Mata Pelajaran', ...uniqueSubjects]);
 
       applyFilters();
     } catch (e) {
@@ -116,6 +116,66 @@ class OnlineExamEventDetailController extends GetxController {
     } finally {
       isLoading.value = false;
     }
+  }
+
+  // ==========================================
+  // UI HELPERS (Jadwal & Teks)
+  // ==========================================
+
+  /// Mendapatkan rentang jam ujian
+  String getExamTimeRangeText(OnlineExamModel exam) {
+    final relevantClasses = getRelevantClassIds(exam);
+    if (relevantClasses.isEmpty || exam.classSchedules.isEmpty) return "Belum diatur";
+
+    DateTime? earliestStart;
+    DateTime? latestEnd;
+
+    for (var classId in relevantClasses) {
+      final schedule = exam.classSchedules[classId];
+      if (schedule != null) {
+        if (earliestStart == null || schedule.start.isBefore(earliestStart)) {
+          earliestStart = schedule.start;
+        }
+        if (latestEnd == null || schedule.end.isAfter(latestEnd)) {
+          latestEnd = schedule.end;
+        }
+      }
+    }
+
+    if (earliestStart != null && latestEnd != null) {
+      return "${DateFormat('HH:mm').format(earliestStart)} - ${DateFormat('HH:mm').format(latestEnd)}";
+    }
+
+    return "Waktu tidak valid";
+  }
+
+  /// Mendapatkan format tanggal ujian (Menampilkan tgl/bulan saja untuk UI ringkas)
+  String getExamDateText(OnlineExamModel exam) {
+    final relevantClasses = getRelevantClassIds(exam);
+    if (relevantClasses.isEmpty || exam.classSchedules.isEmpty) return "-";
+
+    DateTime? earliestStart;
+    DateTime? latestEnd;
+
+    for (var classId in relevantClasses) {
+      final schedule = exam.classSchedules[classId];
+      if (schedule != null) {
+        if (earliestStart == null || schedule.start.isBefore(earliestStart)) {
+          earliestStart = schedule.start;
+        }
+        if (latestEnd == null || schedule.end.isAfter(latestEnd)) {
+          latestEnd = schedule.end;
+        }
+      }
+    }
+
+    if (earliestStart != null) {
+      if (latestEnd != null && earliestStart.day != latestEnd.day) {
+        return "${DateFormat('dd MMM').format(earliestStart)} - ${DateFormat('dd MMM').format(latestEnd)}";
+      }
+      return DateFormat('dd MMM yyyy').format(earliestStart);
+    }
+    return "-";
   }
 
   // ==========================================
@@ -143,17 +203,13 @@ class OnlineExamEventDetailController extends GetxController {
     isPrinting.value = true;
 
     try {
-      // 1. Simpan Template ke Firestore (Update Event)
       await dbRefs.onlineExamEventRef.doc(eventId).update({
         'cardTemplate': templateData,
       });
-      // Update local state
       event.value = event.value?.copyWith(cardTemplate: templateData);
-
-      // 2. Mulai proses Print PDF
       await _generatePdf(context, classId, pageFormat, templateData);
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Failed to save template or print: $e');
+      if (context.mounted) AppSnackbar.error(context, 'Gagal menyimpan template atau mencetak: $e');
       isPrinting.value = false;
     }
   }
@@ -165,7 +221,6 @@ class OnlineExamEventDetailController extends GetxController {
     Map<String, dynamic> templateData,
   ) async {
     try {
-      // Dapatkan Data Sekolah dari General Setting (termasuk logo)
       String schoolName = "NAMA INSTITUSI / SEKOLAH";
       pw.ImageProvider? schoolLogoProvider;
 
@@ -195,7 +250,6 @@ class OnlineExamEventDetailController extends GetxController {
         }
       }
 
-      // Mengurutkan class berdasarkan code untuk cetakan PDF
       targetClasses.sort((a, b) => (a.code ?? '').toString().compareTo((b.code ?? '').toString()));
 
       List<pw.Widget> allCards = [];
@@ -203,7 +257,6 @@ class OnlineExamEventDetailController extends GetxController {
       for (var classroom in targetClasses) {
         final students = await getStudentsForClass(classroom.id ?? '');
         for (var student in students) {
-          // Download avatar
           pw.ImageProvider? avatarImage;
           if (student.image != null && student.image!.isNotEmpty) {
             try {
@@ -227,19 +280,18 @@ class OnlineExamEventDetailController extends GetxController {
       }
 
       if (allCards.isEmpty) {
-        if (context.mounted) AppSnackbar.error(context, 'No students found to print.');
+        if (context.mounted) AppSnackbar.error(context, 'Tidak ada siswa yang ditemukan untuk dicetak.');
         isPrinting.value = false;
         return;
       }
 
-      // Pastikan Margin cukup kecil agar Wrap muat 2 kartu menyamping
       const int cardsPerPage = 8;
       for (var i = 0; i < allCards.length; i += cardsPerPage) {
         final chunk = allCards.skip(i).take(cardsPerPage).toList();
         doc.addPage(
           pw.Page(
             pageFormat: pageFormat,
-            margin: const pw.EdgeInsets.all(16), // Margin diperkecil jadi 16
+            margin: const pw.EdgeInsets.all(16),
             build: (pw.Context context) {
               return pw.Wrap(
                 spacing: 12,
@@ -252,18 +304,18 @@ class OnlineExamEventDetailController extends GetxController {
       }
 
       await Printing.layoutPdf(
-        format: pageFormat, // <- Penambahan format untuk memperbaiki bug cetak ke Legal OS
+        format: pageFormat,
         onLayout: (PdfPageFormat format) async => doc.save(),
         name: 'Kartu_Ujian_${eventName.replaceAll(' ', '_')}',
       );
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Failed to generate PDF: $e');
+      if (context.mounted) AppSnackbar.error(context, 'Gagal membuat PDF: $e');
     } finally {
       isPrinting.value = false;
     }
   }
 
-  // DESAIN LAYOUT
+  // DESAIN LAYOUT PDF
   pw.Widget _buildExamCardPdf({
     required UserModel student,
     required String className,
@@ -272,7 +324,6 @@ class OnlineExamEventDetailController extends GetxController {
     required pw.ImageProvider? avatarImage,
     required Map<String, dynamic> templateData,
   }) {
-    // Formatting Tanggal Lahir
     String ttl = "-";
 
     if (student.birthdate != null) {
@@ -281,15 +332,14 @@ class OnlineExamEventDetailController extends GetxController {
     }
 
     return pw.Container(
-      width: 260, // Lebar dikurangi agar PASTI muat 2 per baris di A4
-      height: 190, // Tinggi ditambah agar TTD dan foto ada ruang dan tidak terpotong
+      width: 260,
+      height: 190,
       decoration: pw.BoxDecoration(
         border: pw.Border.all(color: PdfColors.black, width: 1.5),
       ),
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
-          // ================= HEADER =================
           pw.Container(
             padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: const pw.BoxDecoration(
@@ -332,15 +382,12 @@ class OnlineExamEventDetailController extends GetxController {
               ],
             ),
           ),
-
-          // ================= BODY =================
           pw.Expanded(
             child: pw.Padding(
               padding: const pw.EdgeInsets.all(8),
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  // --- Identitas (Font Diperkecil jadi 8) ---
                   _buildDataRow("No. Peserta", student.regId ?? student.regId ?? '-'),
                   pw.SizedBox(height: 3),
                   _buildDataRow("Nama", student.name ?? '-'),
@@ -348,15 +395,11 @@ class OnlineExamEventDetailController extends GetxController {
                   _buildDataRow("TTL", ttl),
                   pw.SizedBox(height: 3),
                   _buildDataRow("Ruang", className),
-
                   pw.Spacer(),
-
-                  // --- Bagian Bawah: Foto & TTD ---
                   pw.Row(
                     crossAxisAlignment: pw.CrossAxisAlignment.end,
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     children: [
-                      // KIRI: Kotak Foto
                       pw.Container(
                         width: 45,
                         height: 60,
@@ -371,14 +414,12 @@ class OnlineExamEventDetailController extends GetxController {
                                 textAlign: pw.TextAlign.center,
                               ),
                       ),
-
-                      // KANAN: TTD Dinamis (Font Diperkecil jadi 8)
                       pw.Column(
                         crossAxisAlignment: pw.CrossAxisAlignment.center,
                         children: [
                           pw.Text(templateData['issuePlaceDate'] ?? '', style: const pw.TextStyle(fontSize: 8)),
                           pw.Text(templateData['signerRole'] ?? '', style: const pw.TextStyle(fontSize: 8)),
-                          pw.SizedBox(height: 25), // Jarak untuk ttd
+                          pw.SizedBox(height: 25),
                           pw.Text(
                             templateData['signerName'] ?? '',
                             style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, decoration: pw.TextDecoration.underline),
@@ -403,13 +444,13 @@ class OnlineExamEventDetailController extends GetxController {
       children: [
         pw.Container(
           width: 50,
-          child: pw.Text(label, style: const pw.TextStyle(fontSize: 8)), // Ukuran font diperkecil
+          child: pw.Text(label, style: const pw.TextStyle(fontSize: 8)),
         ),
         pw.Text(' : ', style: const pw.TextStyle(fontSize: 8)),
         pw.Expanded(
           child: pw.Text(
             value,
-            style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold), // Ukuran font diperkecil
+            style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
             maxLines: 1,
             overflow: pw.TextOverflow.clip,
           ),
@@ -429,9 +470,12 @@ class OnlineExamEventDetailController extends GetxController {
 
   void applyFilters() {
     List<OnlineExamModel> filtered = _allExams;
-    if (selectedSubjectFilter.value != 'All Subjects') {
+    if (selectedSubjectFilter.value != 'Semua Mata Pelajaran') {
       filtered = _allExams.where((e) => getSubjectName(e.subjectId) == selectedSubjectFilter.value).toList();
     }
+
+    // --- URUTKAN BERDASARKAN EXAM CODE/TITLE ---
+    filtered.sort((a, b) => (a.title).compareTo(b.title));
 
     activeExams.clear();
     upcomingExams.clear();
@@ -524,8 +568,17 @@ class OnlineExamEventDetailController extends GetxController {
   }
 
   String getSubjectName(String subjectId) => subjectsMap[subjectId]?.name ?? subjectId;
+
+  // --- MENGGUNAKAN NAMA KELAS DAN DIURUTKAN A-Z ---
   String getClassNames(List<String> classIds) {
-    if (classIds.isEmpty) return 'Unassigned';
-    return classIds.map((id) => classroomsMap[id]?.name ?? 'Unknown Class').join(', ');
+    if (classIds.isEmpty) return 'Belum dialokasikan';
+
+    // Mapping ke nama kelas
+    List<String> classNames = classIds.map((id) => classroomsMap[id]?.name ?? 'Kelas').toList();
+
+    // Sort alphabet
+    classNames.sort((a, b) => a.compareTo(b));
+
+    return classNames.join(', ');
   }
 }

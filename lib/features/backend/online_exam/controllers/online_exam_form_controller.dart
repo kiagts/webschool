@@ -139,7 +139,12 @@ class OnlineExamFormController extends GetxController {
   Future<void> _fetchTeachers() async {
     try {
       final result = await UserService.getUserByType('teacher');
-      teachers.assignAll(result.map((u) => {'id': u.id, 'name': u.name}).toList());
+      final fetchedTeachers = result.map((u) => {'id': u.id, 'name': u.name}).toList();
+
+      // [NEW] Urutkan guru secara alfabetis (A-Z) mengabaikan huruf besar/kecil
+      fetchedTeachers.sort((a, b) => (a['name'] as String).toLowerCase().compareTo((b['name'] as String).toLowerCase()));
+
+      teachers.assignAll(fetchedTeachers);
     } catch (e) {
       debugPrint("Err teachers: $e");
     }

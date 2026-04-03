@@ -303,7 +303,7 @@ class _FeatureComponentState extends State<FeatureComponent> with TickerProvider
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 15, // Readable size
+                  fontSize: 13, // Readable size
                   fontWeight: FontWeight.w500, // Medium weight
                   color: Colors.grey.shade700, // Deeper grey for contrast
                   height: 1.5, // Comfortable reading height

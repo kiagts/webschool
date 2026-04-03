@@ -532,10 +532,19 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     DateTime tempStart = schedule.start;
     DateTime tempEnd = schedule.end;
 
+    // [NEW] Variabel untuk menampung query pencarian
+    String searchQuery = '';
+
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
+          // [NEW] Filter guru berdasarkan text pencarian
+          final filteredTeachers = controller.teachers.where((t) {
+            final name = (t['name'] as String).toLowerCase();
+            return name.contains(searchQuery.toLowerCase());
+          }).toList();
+
           return AlertDialog(
             backgroundColor: Theme.of(context).cardColor,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -581,23 +590,52 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                       style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                     ),
                     const SizedBox(height: 8),
+
+                    // [NEW] Search Field untuk Guru
+                    TextField(
+                      decoration: InputDecoration(
+                        hintText: 'Search teacher...',
+                        prefixIcon: const Icon(EvaIcons.searchOutline, size: 20),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: Theme.of(context).dividerColor),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(color: Theme.of(context).primaryColor),
+                        ),
+                      ),
+                      onChanged: (val) {
+                        setState(() {
+                          searchQuery = val;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 8),
+
+                    // List Guru yang sudah difilter
                     Container(
                       constraints: const BoxConstraints(maxHeight: 200),
                       decoration: BoxDecoration(
                         border: Border.all(color: Theme.of(context).dividerColor),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: controller.teachers.isEmpty
+                      child: filteredTeachers.isEmpty
                           ? Padding(
                               padding: const EdgeInsets.all(16),
-                              child: Text("No teachers found.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+                              child: Text(controller.teachers.isEmpty ? "No teachers found." : "No teachers match your search.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
                             )
                           : ListView.separated(
                               shrinkWrap: true,
-                              itemCount: controller.teachers.length,
+                              itemCount: filteredTeachers.length,
                               separatorBuilder: (_, __) => Divider(height: 1, indent: 16, color: Theme.of(context).dividerColor),
                               itemBuilder: (ctx, index) {
-                                final teacher = controller.teachers[index];
+                                final teacher = filteredTeachers[index];
                                 final isSelected = currentProctors.contains(teacher['id']);
                                 return CheckboxListTile(
                                   value: isSelected,
@@ -607,10 +645,11 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                                   title: Text(teacher['name'], style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
                                   onChanged: (val) {
                                     setState(() {
-                                      if (val == true)
+                                      if (val == true) {
                                         currentProctors.add(teacher['id']);
-                                      else
+                                      } else {
                                         currentProctors.remove(teacher['id']);
+                                      }
                                     });
                                   },
                                 );

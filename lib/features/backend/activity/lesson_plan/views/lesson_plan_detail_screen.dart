@@ -290,7 +290,7 @@ class _LessonPlanDetailScreenState extends State<LessonPlanDetailScreen> {
                             child: Text(
                               obj,
                               style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 15,
+                                fontSize: 13,
                                 height: 1.5,
                                 color: theme.colorScheme.onSurface.withOpacity(0.9),
                               ),
@@ -361,7 +361,7 @@ class _LessonPlanDetailScreenState extends State<LessonPlanDetailScreen> {
                 content,
                 style: theme.textTheme.bodySmall?.copyWith(
                   height: 1.6,
-                  fontSize: 15,
+                  fontSize: 13,
                   color: theme.colorScheme.onSurface.withOpacity(0.8),
                 ),
               ),

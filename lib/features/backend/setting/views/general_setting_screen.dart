@@ -97,7 +97,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
                     ],
                     const SizedBox(height: 40),
                     _buildFooterAction(),
-                    SafeArea(top: false, child: SizedBox()),
+                    const SafeArea(top: false, child: SizedBox()),
                   ],
                 ),
               ),
@@ -135,9 +135,27 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
       icon: Remix.building_4_fill,
       children: [
         Center(
-          child: _buildImageField(
-            controller.logoController,
-            controller.logoImage,
+          child: Wrap(
+            spacing: 32, // Horizontal spacing between the logos
+            runSpacing: 24, // Vertical spacing if the text logo is pushed to the next line
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _buildImageField(
+                controller.logoController,
+                controller.logoImage,
+                label: AppHelper.translate('logo').toTitleCase(),
+                isCircular: true,
+              ),
+              _buildImageField(
+                controller.textLogoController,
+                controller.textLogoImage,
+                label: 'Text Logo',
+                isCircular: false,
+                width: 200,
+                height: 100,
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 24),
@@ -194,7 +212,6 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
           onChanged: (val) => controller.selectedRunningYear.value = val,
           validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
         ),
-        // [ADDED] Semester Dropdown
         const SizedBox(height: 16),
         FormBuilderDropdown<String>(
           name: 'semester',
@@ -242,21 +259,21 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
         ),
 
         // [ADDED] Allow Student View Mark Checkbox
-        FormBuilderCheckbox(
-          name: 'allow_student_view_mark',
-          title: Text(
-            AppHelper.translate('allow_student_view_marks') == 'allow_student_view_marks' ? 'Allow Students to View Marks' : AppHelper.translate('allow_student_view_marks').toTitleCase(),
-            style: AppDecoration.inputTextStyle(context)?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          subtitle: Text(
-            "Enable this to allow students to view their exam marks/grades from their portal.",
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
-          ),
-          decoration: const InputDecoration(border: InputBorder.none),
-          initialValue: controller.allowStudentViewMark.value,
-          onChanged: (val) => controller.allowStudentViewMark.value = val ?? false,
-          activeColor: Theme.of(context).primaryColor,
-        ),
+        // FormBuilderCheckbox(
+        //   name: 'allow_student_view_mark',
+        //   title: Text(
+        //     AppHelper.translate('allow_student_view_marks') == 'allow_student_view_marks' ? 'Allow Students to View Marks' : AppHelper.translate('allow_student_view_marks').toTitleCase(),
+        //     style: AppDecoration.inputTextStyle(context)?.copyWith(fontWeight: FontWeight.w600),
+        //   ),
+        //   subtitle: Text(
+        //     "Enable this to allow students to view their exam marks/grades from their portal.",
+        //     style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
+        //   ),
+        //   decoration: const InputDecoration(border: InputBorder.none),
+        //   initialValue: controller.allowStudentViewMark.value,
+        //   onChanged: (val) => controller.allowStudentViewMark.value = val ?? false,
+        //   activeColor: Theme.of(context).primaryColor,
+        // ),
       ],
     );
   }
@@ -411,7 +428,14 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
     );
   }
 
-  Widget _buildImageField(TextEditingController urlController, Rx<XFile?> fileImage) {
+  Widget _buildImageField(
+    TextEditingController urlController,
+    Rx<XFile?> fileImage, {
+    required String label,
+    bool isCircular = true,
+    double width = 140,
+    double height = 140,
+  }) {
     return Column(
       children: [
         Stack(
@@ -419,7 +443,8 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
           children: [
             Container(
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
+                shape: isCircular ? BoxShape.circle : BoxShape.rectangle,
+                borderRadius: isCircular ? null : BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withOpacity(0.1),
@@ -429,13 +454,16 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
                 ],
                 border: Border.all(color: Colors.white, width: 4),
               ),
-              child: ImageFieldWidget(
-                imageUrl: urlController.text,
-                fileImage: fileImage.value,
-                width: 140,
-                height: 140,
-                borderRadius: 140,
-                onTap: () => _showImagePicker(context, fileImage),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(isCircular ? 140 : 16),
+                child: ImageFieldWidget(
+                  imageUrl: urlController.text,
+                  fileImage: fileImage.value,
+                  width: width,
+                  height: height,
+                  borderRadius: isCircular ? 140 : 16,
+                  onTap: () => _showImagePicker(context, fileImage),
+                ),
               ),
             ),
             Positioned(
@@ -458,7 +486,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
         ),
         const SizedBox(height: 12),
         Text(
-          AppHelper.translate('logo').toTitleCase(),
+          label,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             fontWeight: FontWeight.w600,
             color: Colors.grey[700],

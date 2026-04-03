@@ -144,7 +144,7 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                       InkWell(
                         onTap: () => context.go(AppUrl.home),
                         child: ImageWidget(
-                          imageUrl: schoolSettingController.schoolSetting.value?.logo ?? '',
+                          imageUrl: (schoolSettingController.schoolSetting.value?.textLogo != null && schoolSettingController.schoolSetting.value!.textLogo!.isNotEmpty) ? schoolSettingController.schoolSetting.value!.textLogo! : (schoolSettingController.schoolSetting.value?.logo ?? ''),
                           height: 40, // Compact Logo
                         ),
                       ),

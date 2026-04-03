@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:screenshot/screenshot.dart';
+import 'package:intl/intl.dart';
 
 // --- TAMBAHAN IMPORT UNTUK PRINT & PDF ---
 import 'package:pdf/pdf.dart';
@@ -22,6 +23,7 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../controllers/exam_monitor_controller.dart';
 import 'exam_result_statistic_screen.dart';
 import 'exam_result_validation_screen.dart';
@@ -57,18 +59,16 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
     final doc = pw.Document();
     final classNames = controller.monitoredClasses.map((c) => c.name ?? 'Unknown Class').join(', ');
 
-    // Dapatkan data tanggal saat ini
     final currentDate = AppHelper.dateFormat(timestamp: Timestamp.now(), format: 'dd MMM yyyy, HH:mm');
 
     doc.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(32), // Margin diperkecil agar lebih aman
+        margin: const pw.EdgeInsets.all(32),
         build: (pw.Context context) {
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.center,
             children: [
-              // --- HEADER ---
               pw.Text('EXAM TOKEN CREDENTIALS', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, letterSpacing: 2)),
               pw.SizedBox(height: 12),
               pw.Container(
@@ -94,7 +94,6 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
 
               pw.SizedBox(height: 24),
 
-              // --- TOKENS (TOP & BOTTOM) ---
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.center,
                 children: [
@@ -102,7 +101,6 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
 
                   pw.SizedBox(height: 24),
 
-                  // --- GARIS PANDUAN LIPATAN ---
                   pw.Container(
                     width: 300,
                     child: pw.Row(
@@ -130,7 +128,6 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
 
               pw.Spacer(),
 
-              // --- FOOTER (String Token dipindahkan ke sini) ---
               pw.Divider(color: PdfColors.grey300),
               pw.SizedBox(height: 8),
               pw.Row(
@@ -157,20 +154,20 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
     final bool hasToken = token != null && token.isNotEmpty;
 
     return pw.Container(
-      padding: const pw.EdgeInsets.all(24), // Padding box diperbesar
+      padding: const pw.EdgeInsets.all(24),
       decoration: pw.BoxDecoration(
         border: pw.Border.all(color: PdfColors.grey400, width: 1.5),
         borderRadius: const pw.BorderRadius.all(pw.Radius.circular(16)),
       ),
       child: pw.Column(
-        mainAxisSize: pw.MainAxisSize.min, // Agar membungkus ketat kontennya
+        mainAxisSize: pw.MainAxisSize.min,
         children: [
           pw.Text(label, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, letterSpacing: 2.0)),
           pw.SizedBox(height: 20),
           if (hasToken)
             pw.Container(
-              height: 140, // QR CODE DIPERBESAR (sebelumnya 120)
-              width: 140, // QR CODE DIPERBESAR
+              height: 140,
+              width: 140,
               child: pw.BarcodeWidget(
                 barcode: pw.Barcode.qrCode(),
                 data: token!,
@@ -187,7 +184,6 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                 style: pw.TextStyle(fontSize: 18, color: PdfColors.red, fontWeight: pw.FontWeight.bold),
               ),
             ),
-          // String teks dihapus dari sini agar fokus ke QR saja
         ],
       ),
     );
@@ -693,7 +689,7 @@ class _ClassMonitorTab extends StatelessWidget {
                         ),
                       ),
                       SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
                         sliver: filteredStudents.isEmpty
                             ? SliverToBoxAdapter(
                                 child: Padding(
@@ -738,6 +734,7 @@ class _ClassMonitorTab extends StatelessWidget {
                                         context,
                                         student: student,
                                         liveData: liveData,
+                                        exam: examValue,
                                         status: displayStatus,
                                         answeredCount: answeredCount,
                                         totalCount: totalCount,
@@ -777,7 +774,7 @@ class _ClassMonitorTab extends StatelessWidget {
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         child: Row(
           children: cards.asMap().entries.map((entry) {
             return Padding(
@@ -843,10 +840,12 @@ class _ClassMonitorTab extends StatelessWidget {
     );
   }
 
+  // --- REDESIGNED COMPACT CARD ---
   Widget _buildStudentMonitorCard(
     BuildContext context, {
     required UserModel student,
     required ExamResultModel? liveData,
+    required OnlineExamModel? exam,
     required ExamResultStatus status,
     required int answeredCount,
     required int totalCount,
@@ -856,19 +855,12 @@ class _ClassMonitorTab extends StatelessWidget {
     Color statusColor;
     IconData statusIcon;
     String statusText;
-    final isMobile = ResponsiveBuilder.isMobile(context);
     final bool isFinished = (status == ExamResultStatus.submitted || status == ExamResultStatus.auto_submitted);
 
     double progressPercentage = totalCount > 0 ? (answeredCount / totalCount) : 0.0;
-    Color progressColor;
 
-    if (isFinished || progressPercentage >= 1.0) {
-      progressColor = pastelGreen;
-    } else if (progressPercentage > 0.0) {
-      progressColor = Colors.blue.shade400;
-    } else {
-      progressColor = Colors.grey.shade300;
-    }
+    // Safety check limit
+    if (progressPercentage > 1.0) progressPercentage = 1.0;
 
     if (isPaused) {
       statusColor = Colors.orange.shade400;
@@ -910,14 +902,70 @@ class _ClassMonitorTab extends StatelessWidget {
       }
     }
 
+    // --- Helper Method Progress Bar ---
+    Widget buildProgressBar() {
+      List<Color> gradientColors;
+      if (isFinished || progressPercentage >= 1.0) {
+        gradientColors = [pastelGreen.withOpacity(0.6), pastelGreen];
+      } else if (progressPercentage > 0.0) {
+        gradientColors = [Colors.blue.shade300, Colors.blue.shade500];
+      } else {
+        gradientColors = [Theme.of(context).dividerColor.withOpacity(0.08), Theme.of(context).dividerColor.withOpacity(0.12)];
+      }
+
+      return Container(
+        height: 4, // Dipertipis dari 8 menjadi 4
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: Theme.of(context).dividerColor.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(2),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return Align(
+              alignment: Alignment.centerLeft,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 500),
+                curve: Curves.easeOutQuint,
+                width: constraints.maxWidth * progressPercentage,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(2),
+                  gradient: LinearGradient(
+                    colors: gradientColors,
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                  ),
+                  boxShadow: progressPercentage > 0
+                      ? [
+                          BoxShadow(
+                            color: gradientColors.last.withOpacity(0.3),
+                            blurRadius: 4,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : [],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    bool isSuspiciousEnabled = exam?.enableSuspiciousProtection ?? false;
+    int suspiciousAttempts = liveData?.suspiciousAttempts ?? 0;
+    bool showCheatingWarning = isSuspiciousEnabled && suspiciousAttempts > 0;
+
+    bool needsGradingOrValidation = isFinished && liveData != null && (!liveData.isGraded || !liveData.isValidated);
+
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 16,
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 10,
             offset: const Offset(0, 4),
           ),
         ],
@@ -927,152 +975,254 @@ class _ClassMonitorTab extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 20, vertical: isMobile ? 14 : 16),
+            padding: const EdgeInsets.all(14),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  radius: isMobile ? 20 : 24,
-                  backgroundColor: statusColor.withOpacity(0.08),
-                  child: Icon(statusIcon, color: statusColor, size: isMobile ? 20 : 24),
+                // --- KIRI: Avatar, Score, & Badge Kelulusan ---
+                Column(
+                  children: [
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: statusColor.withOpacity(0.12),
+                      child: Icon(statusIcon, color: statusColor, size: 22),
+                    ),
+                    if (isFinished && liveData != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: liveData.passingStatus == ExamPassingStatus.passed ? pastelGreen.withOpacity(0.1) : Colors.red.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: liveData.passingStatus == ExamPassingStatus.passed ? pastelGreen.withOpacity(0.3) : Colors.red.withOpacity(0.3),
+                          ),
+                        ),
+                        child: Text(
+                          liveData.markPercentage.toStringAsFixed(1), // Hanya Skor
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: liveData.passingStatus == ExamPassingStatus.passed ? pastelGreenText : Colors.red.shade600,
+                          ),
+                        ),
+                      ),
+                      // BADGE KELULUSAN
+                      if (liveData.passingStatus != ExamPassingStatus.pending) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: liveData.passingStatus == ExamPassingStatus.passed ? pastelGreen.withOpacity(0.1) : Colors.red.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            AppHelper.translate(examPassingStatusRequest(liveData.passingStatus)?.toTitleCase() ?? ''),
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.5,
+                              color: liveData.passingStatus == ExamPassingStatus.passed ? pastelGreenText : Colors.red.shade600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ],
                 ),
-                SizedBox(width: isMobile ? 12 : 16),
+                const SizedBox(width: 12),
+
+                // --- KANAN: Detail Content ---
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Baris 1: Nama dan Tombol Aksi
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
                             child: Text(
                               student.name ?? AppHelper.translate('unknown_student'),
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: isMobile ? 14 : 16, color: Colors.black87),
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: Colors.black87),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.only(left: 8.0),
-                            child: IconButton(
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                              alignment: Alignment.topRight,
-                              icon: Icon(EvaIcons.moreVerticalOutline, color: Theme.of(context).disabledColor, size: 20),
-                              onPressed: () {
-                                if (liveData == null) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(AppHelper.translate('student_not_started'), style: const TextStyle(fontWeight: FontWeight.w500)),
-                                      behavior: SnackBarBehavior.floating,
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                    ),
-                                  );
-                                  return;
-                                }
-                                _showStudentActionsBottomSheet(context, student, liveData);
-                              },
-                            ),
+                          IconButton(
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                            icon: Icon(EvaIcons.moreVerticalOutline, color: Theme.of(context).disabledColor, size: 20),
+                            onPressed: () {
+                              if (liveData == null) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(AppHelper.translate('student_not_started'), style: const TextStyle(fontWeight: FontWeight.w500)),
+                                    behavior: SnackBarBehavior.floating,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                );
+                                return;
+                              }
+                              _showStudentActionsBottomSheet(context, student, liveData);
+                            },
                           ),
                         ],
                       ),
-                      SizedBox(height: isMobile ? 6 : 8),
-                      Row(
+
+                      const SizedBox(height: 4),
+
+                      // Baris 2: Badge Status & Warning Validasi
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
                               color: statusColor.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(6),
+                              borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               statusText,
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: statusColor),
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Text(
-                            AppHelper.translate('answered_count', args: [answeredCount.toString(), totalCount.toString()]),
-                            style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
-                          ),
-                        ],
-                      ),
-                      if (isFinished && liveData != null) ...[
-                        SizedBox(height: isMobile ? 10 : 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
+
+                          // BADGE WARNING BELUM DINILAI / VALIDASI
+                          if (needsGradingOrValidation) ...[
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: pastelGreen.withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                AppHelper.translate('score', args: [liveData.markPercentage.toStringAsFixed(1)]),
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: pastelGreenText),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: liveData.isGraded ? Colors.blue.withOpacity(0.1) : Colors.orange.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(6),
+                                color: Colors.orange.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: Colors.orange.withOpacity(0.3)),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(liveData.isGraded ? EvaIcons.checkmarkCircle2Outline : EvaIcons.clockOutline, size: 12, color: liveData.isGraded ? Colors.blue.shade400 : Colors.orange.shade400),
+                                  Icon(EvaIcons.alertCircleOutline, size: 12, color: Colors.orange.shade700),
                                   const SizedBox(width: 4),
                                   Text(
-                                    liveData.isGraded ? AppHelper.translate('graded') : AppHelper.translate('ungraded'),
-                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: liveData.isGraded ? Colors.blue.shade600 : Colors.orange.shade600),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: liveData.isValidated ? Colors.purple.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(liveData.isValidated ? EvaIcons.shieldOutline : EvaIcons.shieldOutline, size: 12, color: liveData.isValidated ? Colors.purple.shade400 : Colors.grey.shade500),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    liveData.isValidated ? AppHelper.translate('validated') : AppHelper.translate('pending_validation'),
-                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: liveData.isValidated ? Colors.purple.shade500 : Colors.grey.shade600),
+                                    "Menunggu Validasi",
+                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.orange.shade700),
                                   ),
                                 ],
                               ),
                             ),
                           ],
-                        ),
-                      ] else if (status != ExamResultStatus.pending) ...[
-                        SizedBox(height: isMobile ? 10 : 12),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: LinearProgressIndicator(
-                            value: progressPercentage,
-                            minHeight: 6,
-                            backgroundColor: Theme.of(context).dividerColor.withOpacity(0.08),
-                            valueColor: AlwaysStoppedAnimation<Color>(progressColor),
+                        ],
+                      ),
+
+                      // Baris Tambahan: Info Waktu di Bawah Status
+                      if (liveData != null && status != ExamResultStatus.pending && liveData.startAt != null) ...[
+                        const SizedBox(height: 8),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              // 1. START TIME (Muncul jika bukan pending)
+                              Icon(EvaIcons.clockOutline, size: 14, color: Theme.of(context).disabledColor),
+                              const SizedBox(width: 4),
+                              Text(
+                                "${AppHelper.translate('start').toSentenceCase()} ${DateFormat('HH:mm').format(liveData.startAt!.toDate())}",
+                                style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600),
+                              ),
+
+                              // 2. END TIME & DURATION (Hanya muncul jika sudah submitted/auto_submitted)
+                              if (status == ExamResultStatus.submitted || status == ExamResultStatus.auto_submitted) ...[
+                                if (liveData.finishAt != null) ...[
+                                  const SizedBox(width: 8),
+                                  Icon(EvaIcons.arrowForwardOutline, size: 14, color: Theme.of(context).disabledColor),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    "${AppHelper.translate('finish').toSentenceCase()} ${DateFormat('HH:mm').format(liveData.finishAt!.toDate())}",
+                                    style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600),
+                                  ),
+                                ],
+                                const SizedBox(width: 12),
+                                Icon(Remix.timer_line, size: 14, color: Theme.of(context).disabledColor),
+                                const SizedBox(width: 4),
+                                Text(
+                                  "${(liveData.timeSpentSeconds / 60).floor()}m",
+                                  style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ],
+
+                      const SizedBox(height: 8),
+
+                      // Baris 3: Progress Teks
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            "Progress",
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
+                          ),
+                          // Format Terjawab (10 lebih besar dari 30)
+                          RichText(
+                            text: TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: '$answeredCount',
+                                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: statusColor),
+                                ),
+                                TextSpan(
+                                  text: '/$totalCount',
+                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      // Baris 4: Progress Bar Modern (Gradient & Rounded)
+                      buildProgressBar(),
+
+                      // Baris 5: Warning Flag Kecurangan
+                      if (showCheatingWarning)
+                        Container(
+                          margin: const EdgeInsets.only(top: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade50,
+                            border: Border.all(color: Colors.red.shade100),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(EvaIcons.alertTriangleOutline, size: 14, color: Colors.red.shade700),
+                              const SizedBox(width: 6),
+                              Text(
+                                "Indikasi Kecurangan: $suspiciousAttempts Kali",
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.red.shade700),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
               ],
             ),
           ),
+
+          // Pesan Proktor (Jika Ada)
           if (proctorMessage.isNotEmpty)
             Container(
               width: double.infinity,
-              padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 20, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
               decoration: BoxDecoration(
                 color: Colors.orange.withOpacity(0.05),
                 borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(20), bottomRight: Radius.circular(20)),
@@ -1080,8 +1230,8 @@ class _ClassMonitorTab extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Icon(EvaIcons.alertTriangleOutline, size: 16, color: Colors.orange.shade700),
-                  const SizedBox(width: 10),
+                  Icon(EvaIcons.messageCircleOutline, size: 16, color: Colors.orange.shade700),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       proctorMessage,

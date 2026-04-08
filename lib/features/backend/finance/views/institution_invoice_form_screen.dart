@@ -177,7 +177,7 @@ class _InstitutionInvoiceFormScreenState extends State<InstitutionInvoiceFormScr
                                   name: 'currency',
                                   initialValue: controller.currency.value,
                                   decoration: AppDecoration.customInputDecoration(context, labelText: 'Currency*'),
-                                  items: ['IDR', 'USD'].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                                  items: ['IDR', 'USD', 'NGN'].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                                   onChanged: (v) => controller.currency.value = v ?? 'IDR',
                                 ),
                               ),

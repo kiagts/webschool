@@ -40,14 +40,22 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyCwrZ3YBsL1BaCJNVL_YP1SdyOyVxFOO5E',
-    appId: '1:912384941457:web:004663431bc415730dce30',
-    messagingSenderId: '912384941457',
-    projectId: 'mediasekolah-1dfe4',
-    authDomain: 'mediasekolah-1dfe4.firebaseapp.com',
-    databaseURL: 'https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app',
-    storageBucket: 'mediasekolah-1dfe4.appspot.com',
-    measurementId: 'G-D3HJYEFX03',
+    // apiKey: 'AIzaSyCwrZ3YBsL1BaCJNVL_YP1SdyOyVxFOO5E',
+    // appId: '1:912384941457:web:004663431bc415730dce30',
+    // messagingSenderId: '912384941457',
+    // projectId: 'mediasekolah-1dfe4',
+    // authDomain: 'mediasekolah-1dfe4.firebaseapp.com',
+    // databaseURL: 'https://mediasekolah-1dfe4-default-rtdb.asia-southeast1.firebasedatabase.app',
+    // storageBucket: 'mediasekolah-1dfe4.appspot.com',
+    // measurementId: 'G-D3HJYEFX03',
+    apiKey: "AIzaSyATm7btiCZ7-XtZDiwpjBLwJZHuI0s4BDQ",
+    authDomain: "edtechng-ddfb6.firebaseapp.com",
+    databaseURL: "https://edtechng-ddfb6-default-rtdb.firebaseio.com",
+    projectId: "edtechng-ddfb6",
+    storageBucket: "edtechng-ddfb6.firebasestorage.app",
+    messagingSenderId: "199874111403",
+    appId: "1:199874111403:web:15f8fa38c1aead98b454ee",
+    measurementId: "G-8NVRWWW2NF",
   );
 
   static const FirebaseOptions android = FirebaseOptions(

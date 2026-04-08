@@ -1,4 +1,5 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -46,6 +47,7 @@ class ExamPlayerScreen extends StatefulWidget {
 
 class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBindingObserver {
   late final ExamPlayerController controller;
+  DateTime? _lastViolationTime;
 
   // STATE UNTUK FLOATING MESSAGE
   final RxBool _isMessageMinimized = false.obs;
@@ -88,11 +90,34 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    if (state == AppLifecycleState.inactive || state == AppLifecycleState.detached) return;
 
-    final isBackground = state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
+    if (state == AppLifecycleState.detached) return;
 
-    if (isBackground) {
+    bool lostFocus = false;
+
+    if (kIsWeb) {
+      if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+        lostFocus = true;
+      }
+    } else {
+      if (state == AppLifecycleState.inactive || state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+        lostFocus = true;
+      }
+    }
+
+    if (lostFocus) {
+      // --- DEBOUNCE: PREVENT DOUBLE COUNTING ---
+      final now = DateTime.now();
+      if (_lastViolationTime != null && now.difference(_lastViolationTime!).inSeconds < 2) {
+        // It has been less than 2 seconds since the last trigger.
+        // Ignore this duplicate event (e.g., the 'paused' state that fires right after 'inactive').
+        return;
+      }
+
+      // Update the timestamp to right now
+      _lastViolationTime = now;
+      // ------------------------------------------
+
       if (controller.exam.value?.enableSuspiciousProtection ?? false) {
         showCheatingNotification();
       }

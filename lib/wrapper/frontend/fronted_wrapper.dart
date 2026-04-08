@@ -2,6 +2,8 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -25,16 +27,38 @@ class FrontedWrapper extends StatefulWidget {
   State<FrontedWrapper> createState() => _FrontedWrapperState();
 }
 
-class _FrontedWrapperState extends State<FrontedWrapper> {
+// Added SingleTickerProviderStateMixin for the animation controller
+class _FrontedWrapperState extends State<FrontedWrapper> with SingleTickerProviderStateMixin {
   final InstitutionSettingController schoolSettingController = Get.find<InstitutionSettingController>();
   Rxn<UserModel> user = Get.find<UserController>().userData;
   final RxBool _isLoading = false.obs;
   String? _previousPath;
 
+  // Animation variables
+  late AnimationController _animationController;
+  late Animation<double> _scaleAnimation;
+
   @override
   void initState() {
     super.initState();
     _previousPath = widget.state.uri.path;
+
+    // --- SETUP PULSE ANIMATION ---
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat(reverse: true); // Repeats back and forth continuously
+
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.15).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    // Don't forget to dispose of the controller to prevent memory leaks!
+    _animationController.dispose();
+    super.dispose();
   }
 
   @override
@@ -54,12 +78,51 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
   int _getSelectedIndex() {
     final path = widget.state.uri.path;
     if (path == AppUrl.home) return 0;
-    // Index 1 covers the 'Article'/'News' section
     if (path.startsWith(AppUrl.article)) return 1;
     if (path == AppUrl.feature) return 2;
     if (path == AppUrl.about) return 3;
     if (path == AppUrl.contact) return 4;
     return 0;
+  }
+
+  // --- WHATSAPP LAUNCHER LOGIC ---
+  Future<void> _launchWhatsApp() async {
+    final phone = schoolSettingController.schoolSetting.value?.phone ?? '';
+    if (phone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Phone number is not available')),
+      );
+      return;
+    }
+
+    final cleanPhone = phone.replaceAll(RegExp(r'\D'), '');
+    final url = Uri.parse('https://wa.me/$cleanPhone');
+
+    if (await canLaunchUrl(url)) {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    } else {
+      debugPrint('Could not launch WhatsApp for $cleanPhone');
+    }
+  }
+
+  // --- ANIMATED WHATSAPP FAB ---
+  Widget _buildWhatsAppFAB() {
+    return ScaleTransition(
+      scale: _scaleAnimation, // Wraps the FAB in our bouncing animation
+      child: FloatingActionButton(
+        onPressed: _launchWhatsApp,
+        backgroundColor: const Color(0xFF25D366),
+        elevation: 4,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(50),
+        ),
+        child: const Icon(
+          Remix.whatsapp_fill, // Using the real WhatsApp icon now!
+          color: Colors.white,
+          size: 30,
+        ),
+      ),
+    );
   }
 
   @override
@@ -74,14 +137,14 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
   Widget _buildDesktop(BuildContext context, BoxConstraints constraints) {
     return Scaffold(
       backgroundColor: Colors.white,
+      floatingActionButton: _buildWhatsAppFAB(),
       body: Obx(
         () => CustomScrollView(
           slivers: [
-            // 1. Ultra-Compact Top Bar
             SliverAppBar(
               automaticallyImplyLeading: false,
               elevation: 0,
-              toolbarHeight: 32, // Reduced height
+              toolbarHeight: 32,
               pinned: false,
               backgroundColor: kPrimaryColor,
               flexibleSpace: FlexibleSpaceBar(
@@ -93,7 +156,6 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // Contact Info (Left)
                       Row(
                         children: [
                           const Icon(EvaIcons.phoneCall, color: Colors.white70, size: 14),
@@ -111,9 +173,8 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                           ),
                         ],
                       ),
-                      // Language (Right)
                       Transform.scale(
-                        scale: 0.85, // Compact Language Button
+                        scale: 0.85,
                         child: const LanguageButton(),
                       ),
                     ],
@@ -121,17 +182,14 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                 ),
               ),
             ),
-
-            // 2. Compact Professional Navbar
             SliverAppBar(
               pinned: true,
               floating: false,
               automaticallyImplyLeading: false,
               backgroundColor: Colors.white,
               elevation: 0,
-              // Subtle border bottom instead of shadow for a clean look
               shape: Border(bottom: BorderSide(color: Colors.grey.withOpacity(0.15), width: 1)),
-              toolbarHeight: 65, // Standard Professional Height
+              toolbarHeight: 65,
               flexibleSpace: FlexibleSpaceBar(
                 background: Container(
                   padding: EdgeInsets.symmetric(
@@ -140,35 +198,27 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                   alignment: Alignment.center,
                   child: Row(
                     children: [
-                      // Logo
                       InkWell(
                         onTap: () => context.go(AppUrl.home),
                         child: ImageWidget(
                           imageUrl: (schoolSettingController.schoolSetting.value?.textLogo != null && schoolSettingController.schoolSetting.value!.textLogo!.isNotEmpty) ? schoolSettingController.schoolSetting.value!.textLogo! : (schoolSettingController.schoolSetting.value?.logo ?? ''),
-                          height: 40, // Compact Logo
+                          height: 40,
                         ),
                       ),
-
                       const Spacer(),
-
-                      // Navigation Links (Clean Text)
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           _buildDesktopNavItem(context, 'Home', AppUrl.home, 0),
                           _buildDesktopNavItem(context, 'Feature', AppUrl.feature, 2),
-                          // Placed 'Article' strictly AFTER 'Feature'
                           _buildDesktopNavItem(context, 'Article', AppUrl.article, 1),
                           _buildDesktopNavItem(context, 'About', AppUrl.about, 3),
                           _buildDesktopNavItem(context, 'Contact', AppUrl.contact, 4),
                         ],
                       ),
-
                       const SizedBox(width: 32),
-
-                      // Action Button (Standard & Professional)
                       SizedBox(
-                        height: 38, // Compact Button Height
+                        height: 38,
                         child: ElevatedButton(
                           onPressed: () => context.go(AppUrl.dashboard),
                           style: ElevatedButton.styleFrom(
@@ -177,7 +227,7 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                             elevation: 0,
                             padding: const EdgeInsets.symmetric(horizontal: 24),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6), // Professional slight round
+                              borderRadius: BorderRadius.circular(6),
                             ),
                           ),
                           child: Text(
@@ -195,11 +245,7 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                 ),
               ),
             ),
-
-            // 3. Content
             if (_isLoading.value) SliverFillRemaining(child: LoadingAnimationWidget()) else SliverToBoxAdapter(child: widget.child),
-
-            // 4. Footer
             SliverToBoxAdapter(child: const Footer()),
           ],
         ),
@@ -212,17 +258,17 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
     final color = isActive ? kPrimaryColor : Colors.grey.shade700;
 
     return Padding(
-      padding: const EdgeInsets.only(left: 32), // Clean spacing
+      padding: const EdgeInsets.only(left: 32),
       child: InkWell(
         onTap: () => context.go(route),
-        overlayColor: MaterialStateProperty.all(Colors.transparent),
+        overlayColor: WidgetStateProperty.all(Colors.transparent),
         child: AnimatedDefaultTextStyle(
           duration: const Duration(milliseconds: 200),
           style: TextStyle(
             fontSize: 13,
             fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
             color: color,
-            fontFamily: 'Roboto', // Or your app font
+            fontFamily: 'Roboto',
           ),
           child: Text(
             AppHelper.translate(titleKey.toLowerCase()).toTitleCase(),
@@ -237,6 +283,7 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
     return Scaffold(
       backgroundColor: Colors.white,
       drawer: _buildMobileDrawer(context),
+      floatingActionButton: _buildWhatsAppFAB(),
       body: Obx(
         () => CustomScrollView(
           slivers: [
@@ -261,9 +308,7 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
                 ),
               ],
             ),
-
             if (_isLoading.value) SliverFillRemaining(child: LoadingAnimationWidget()) else SliverToBoxAdapter(child: widget.child),
-
             SliverToBoxAdapter(child: const Footer()),
           ],
         ),
@@ -308,7 +353,6 @@ class _FrontedWrapperState extends State<FrontedWrapper> {
               children: [
                 _buildDrawerItem(context, 'Home', AppUrl.home, 0, EvaIcons.homeOutline),
                 _buildDrawerItem(context, 'Feature', AppUrl.feature, 2, EvaIcons.starOutline),
-                // Placed 'Article' strictly AFTER 'Feature'
                 _buildDrawerItem(context, 'Article', AppUrl.article, 1, EvaIcons.bookOpenOutline),
                 _buildDrawerItem(context, 'About', AppUrl.about, 3, EvaIcons.infoOutline),
                 _buildDrawerItem(context, 'Contact', AppUrl.contact, 4, EvaIcons.phoneOutline),

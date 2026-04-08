@@ -697,31 +697,33 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
   }
 
   Widget _buildAuthorCard(Timestamp createdAt) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              discussionController.author.value?.name ?? 'Unknown',
-              style: body.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.bodyLarge?.color),
-            ),
-            const SizedBox(height: 2),
-            Text('Asked ${formatDate(createdAt)}', style: body.copyWith(fontSize: 11, color: textMuted)),
-          ],
-        ),
-        const SizedBox(width: 12),
-        ImageWidget(
-          bgColor: AppHelper.getBgImageColor(discussionController.author.value?.id),
-          initial: AppHelper.getInitials(discussionController.author.value?.name),
-          imageUrl: discussionController.author.value?.image ?? '',
-          width: 40,
-          height: 40,
-          borderRadius: 20,
-        ),
-      ],
+    return Obx(
+      () => Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                discussionController.author.value?.name ?? 'Unknown',
+                style: body.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.bodyLarge?.color),
+              ),
+              const SizedBox(height: 2),
+              Text('Asked ${formatDate(createdAt)}', style: body.copyWith(fontSize: 11, color: textMuted)),
+            ],
+          ),
+          const SizedBox(width: 12),
+          ImageWidget(
+            bgColor: AppHelper.getBgImageColor(discussionController.author.value?.id),
+            initial: AppHelper.getInitials(discussionController.author.value?.name),
+            imageUrl: discussionController.author.value?.image ?? '',
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+          ),
+        ],
+      ),
     );
   }
 

@@ -1,22 +1,28 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/features/backend/online_exam/views/exam_monitor_screen.dart';
+import 'package:skulhub/features/backend/online_exam/views/exam_result_statistic_screen.dart';
+import 'package:skulhub/features/backend/online_exam/views/exam_result_validation_screen.dart';
 import 'package:universal_platform/universal_platform.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../controllers/online_exam_detail_controller.dart';
+
+const Color pastelGreen = Color(0xFF81C784);
 
 class OnlineExamDetailScreen extends StatefulWidget {
   final String examId;
@@ -43,9 +49,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
     super.dispose();
   }
 
-  // ==========================================
-  // LOGIKA PLATFORM CHECKER
-  // ==========================================
   bool _isPlatformSupported(List<String> supportedPlatforms) {
     if (supportedPlatforms.isEmpty) return true;
 
@@ -61,9 +64,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
     return false;
   }
 
-  // ==========================================
-  // SCANNER & MANUAL ENTRY LOGIC
-  // ==========================================
   void _openBarcodeScanner(BuildContext context, String classroomId, {String? examResultId}) async {
     final MobileScannerController scannerController = MobileScannerController(
       detectionSpeed: DetectionSpeed.noDuplicates,
@@ -238,10 +238,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
     );
   }
 
-  // ==========================================
-  // WIDGET UI COMPONENTS
-  // ==========================================
-
   BoxDecoration _softCardDecoration(BuildContext context) {
     return BoxDecoration(
       color: Theme.of(context).cardColor,
@@ -295,7 +291,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Soft Subject Tag
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
@@ -322,14 +317,12 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                           Text(exam.description!, style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13, height: 1.5)),
                         ],
 
-                        // GRID INFOMASI SINGKAT
                         ResponsiveBuilder(
                           mobileBuilder: (context, constraints) => _buildDetailsGrid(context, 2),
                           tabletBuilder: (context, constraints) => _buildDetailsGrid(context, 4),
                           desktopBuilder: (context, constraints) => _buildDetailsGrid(context, 4),
                         ),
 
-                        // --- NEW: INTEGRATED ACTION AREA ---
                         Align(
                           alignment: Alignment.centerRight,
                           child: controller.isStudent ? _buildStudentActionArea(context) : _buildTeacherAction(context),
@@ -338,9 +331,15 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                     ),
                   ).animate().fade(duration: 400.ms).slideY(begin: 0.05, curve: Curves.easeOutQuart),
 
+                  // --- 2. KARTU STATISTICS (UNTUK TEACHER/ADMIN) ---
+                  if (!controller.isStudent) ...[
+                    const SizedBox(height: 24),
+                    _buildTeacherStatistics(context).animate().fade(delay: 50.ms, duration: 400.ms).slideY(begin: 0.05, curve: Curves.easeOutQuart),
+                  ],
+
                   const SizedBox(height: 24),
 
-                  // --- 2. KARTU RULES & SECURITY ---
+                  // --- 3. KARTU RULES & SECURITY ---
                   Padding(
                     padding: const EdgeInsets.only(left: 8, bottom: 12),
                     child: Text('Security & Rules', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
@@ -353,11 +352,8 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildSecurityRule(context, EvaIcons.cameraOutline, 'Proctoring Required', 'Scan the QR Code or enter the token to begin.', AppTheme.blue),
-
                         if (exam.enableSuspiciousProtection) _buildSecurityRule(context, EvaIcons.shieldOutline, 'Anti-Cheat Enabled', 'App switching is monitored. Disqualification occurs after ${exam.suspiciousTolerance} warnings.', Colors.orange),
-
                         if (exam.disableScreenCapture) _buildSecurityRule(context, EvaIcons.videoOffOutline, 'Screen Capture Disabled', 'Taking screenshots or screen recording is blocked and strictly prohibited.', AppTheme.red),
-
                         if (exam.isRandomQuestion) _buildSecurityRule(context, EvaIcons.shuffle2Outline, 'Randomized Questions', 'The question order is randomized to prevent cheating.', Colors.purple),
 
                         Padding(
@@ -365,7 +361,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                           child: Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.2)),
                         ),
 
-                        // Supported Platforms
                         const Text('Supported Platforms', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                         const SizedBox(height: 16),
                         Wrap(
@@ -379,7 +374,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
 
                   const SizedBox(height: 24),
 
-                  // --- 3. KARTU HISTORY/ATTEMPTS ---
+                  // --- 4. KARTU HISTORY/ATTEMPTS (STUDENT ONLY) ---
                   if (controller.isStudent) ...[
                     Padding(
                       padding: const EdgeInsets.only(left: 8, bottom: 12),
@@ -420,6 +415,9 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                       }),
                   ],
 
+                  // --- 5. LEADERBOARD SECTION ---
+                  const SizedBox(height: 32),
+                  _buildLeaderboardSection(context),
                   const SizedBox(height: 40),
                 ],
               ),
@@ -430,7 +428,580 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
     );
   }
 
-  // --- KOMPONEN BANTUAN UI ---
+  // ==========================================
+  // LEADERBOARD & PODIUM WIDGETS
+  // ==========================================
+  Widget _buildLeaderboardSection(BuildContext context) {
+    return Obx(() {
+      if (controller.isLeaderboardLoading.value) {
+        return Container(
+          decoration: _softCardDecoration(context),
+          padding: const EdgeInsets.all(32),
+          child: const Center(child: CircularProgressIndicator()),
+        );
+      }
+
+      final allItems = controller.leaderboard;
+      if (allItems.isEmpty) {
+        return const SizedBox.shrink();
+      }
+
+      final currentUser = controller.userController.userData.value;
+
+      // Separate Top 3 (Podium) and 4-10 (List)
+      final podiumItems = allItems.take(3).toList();
+      final restOfTop10 = allItems.skip(3).take(7).toList();
+
+      // Check if student is outside top 10
+      LeaderboardItem? myItemOutsideTop10;
+      if (controller.isStudent) {
+        final myIndex = allItems.indexWhere((i) => i.student.id == currentUser?.id);
+        if (myIndex >= 10) {
+          myItemOutsideTop10 = allItems[myIndex];
+        }
+      }
+
+      return Container(
+        decoration: _softCardDecoration(context),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(EvaIcons.awardOutline, color: Colors.orange.shade500),
+                const SizedBox(width: 8),
+                Text(
+                  'Top Performers',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+
+            // --- 1. PODIUM (Top 3) ---
+            _buildPodium(context, podiumItems),
+            const SizedBox(height: 16),
+
+            // --- 2. REST OF TOP 10 ---
+            if (restOfTop10.isNotEmpty)
+              ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: restOfTop10.length,
+                separatorBuilder: (context, index) => Divider(color: Theme.of(context).dividerColor.withOpacity(0.1), height: 1),
+                itemBuilder: (context, index) {
+                  return _buildLeaderboardRow(context, restOfTop10[index]);
+                },
+              ),
+
+            // --- 3. MY SPECIFIC RANK (If outside Top 10) ---
+            if (myItemOutsideTop10 != null) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Center(
+                  child: Text('• • •', style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 24, letterSpacing: 4)),
+                ),
+              ),
+              _buildLeaderboardRow(context, myItemOutsideTop10),
+            ],
+
+            // --- 4. SHOW FULL LIST BUTTON (Teacher/Admin Only) ---
+            if (!controller.isStudent && allItems.length > 10) ...[
+              SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.3),
+                  ),
+                  onPressed: () => _showFullLeaderboardBottomSheet(context, allItems),
+                  child: const Text('Show Full Leaderboard', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ).animate().fade(delay: 400.ms).slideY(begin: 0.05);
+    });
+  }
+
+  // --- PODIUM BUILDER ---
+  Widget _buildPodium(BuildContext context, List<LeaderboardItem> top3) {
+    if (top3.isEmpty) return const SizedBox.shrink();
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (top3.length > 1) Expanded(child: _buildPodiumStep(context, top3[1], 120, Colors.grey.shade400, '2')),
+        if (top3.isNotEmpty) Expanded(child: _buildPodiumStep(context, top3[0], 150, Colors.amber.shade400, '1')),
+        if (top3.length > 2) Expanded(child: _buildPodiumStep(context, top3[2], 100, Colors.brown.shade400, '3')),
+      ],
+    );
+  }
+
+  Widget _buildPodiumStep(BuildContext context, LeaderboardItem item, double height, Color medalColor, String rankText) {
+    final currentUser = controller.userController.userData.value;
+    final bool isMe = item.student.id == currentUser?.id;
+    final bool hideScore = controller.isStudent && !isMe;
+    final String displayName = isMe ? "You" : (item.student.name?.split(' ').first ?? 'Unknown');
+    final double avatarSize = rankText == '1' ? 48 : 40;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: controller.isStudent ? null : () => _showTeacherActionForStudent(context, item),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              // Avatar
+              ImageWidget(
+                width: avatarSize,
+                height: avatarSize,
+                imageUrl: item.student.image ?? '',
+                borderRadius: avatarSize / 2,
+                bgColor: AppHelper.getBgImageColor(item.student.id),
+                initial: AppHelper.getInitials(displayName),
+                initialFontSize: rankText == '1' ? 20 : 16,
+              ),
+              const SizedBox(height: 8),
+
+              // Name
+              Text(
+                displayName,
+                style: TextStyle(fontWeight: isMe ? FontWeight.w900 : FontWeight.w600, fontSize: 13),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+
+              // Class Name
+              Text(
+                controller.getClassName(item.result.classroomId),
+                style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+
+              const SizedBox(height: 4),
+
+              // Score
+              if (!hideScore)
+                Text(
+                  item.result.markPercentage.toStringAsFixed(0),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Theme.of(context).primaryColor),
+                )
+              else
+                Icon(EvaIcons.lockOutline, size: 12, color: Theme.of(context).disabledColor),
+
+              const SizedBox(height: 8),
+
+              // Podium Block
+              Container(
+                height: height,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [medalColor.withOpacity(0.4), medalColor.withOpacity(0.1)],
+                  ),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                  border: Border.all(color: medalColor.withOpacity(0.5), width: 1.5),
+                ),
+                child: Center(
+                  child: Text(
+                    rankText,
+                    style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: medalColor.withOpacity(0.5)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- LIST ROW BUILDER ---
+  Widget _buildLeaderboardRow(BuildContext context, LeaderboardItem item) {
+    final currentUser = controller.userController.userData.value;
+    final bool isMe = item.student.id == currentUser?.id;
+    final bool hideScore = controller.isStudent && !isMe;
+    final String displayName = isMe ? "You" : (item.student.name ?? 'Unknown Student');
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: controller.isStudent ? null : () => _showTeacherActionForStudent(context, item),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+          decoration: isMe
+              ? BoxDecoration(
+                  color: Theme.of(context).primaryColor.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.3)),
+                )
+              : null,
+          child: Row(
+            children: [
+              SizedBox(
+                width: 32,
+                child: Center(
+                  child: Text(
+                    '${item.rank}',
+                    style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).disabledColor, fontSize: 14),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              ImageWidget(
+                width: 32,
+                height: 32,
+                imageUrl: item.student.image ?? '',
+                borderRadius: 16,
+                bgColor: AppHelper.getBgImageColor(item.student.id),
+                initial: AppHelper.getInitials(displayName),
+                initialFontSize: 12,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      displayName,
+                      style: TextStyle(fontWeight: isMe ? FontWeight.bold : FontWeight.w600, color: isMe ? Theme.of(context).primaryColor : null),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      controller.getClassName(item.result.classroomId),
+                      style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              if (hideScore)
+                Row(
+                  children: [
+                    Icon(EvaIcons.lockOutline, size: 14, color: Theme.of(context).disabledColor),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Hidden',
+                      style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                )
+              else
+                Row(
+                  children: [
+                    Text(
+                      item.result.markPercentage.toStringAsFixed(0),
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: isMe ? Theme.of(context).primaryColor : null),
+                    ),
+                    if (!controller.isStudent) ...[
+                      const SizedBox(width: 8),
+                      Icon(EvaIcons.arrowIosForwardOutline, size: 16, color: Theme.of(context).disabledColor.withOpacity(0.5)),
+                    ],
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- TEACHER ACTIONS ---
+  void _showTeacherActionForStudent(BuildContext context, LeaderboardItem item) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) {
+        final timeMins = (item.result.timeSpentSeconds / 60).floor();
+        final timeSecs = item.result.timeSpentSeconds % 60;
+        final hasViolations = item.result.suspiciousAttempts > 0;
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 24),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).dividerColor.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+                Text(item.student.name ?? 'Unknown Student', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(
+                  'Performance Details',
+                  style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600, fontSize: 13),
+                ),
+                const SizedBox(height: 24),
+
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.3),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                  ),
+                  child: Column(
+                    children: [
+                      _buildDetailRow(context, 'Final Score', '${item.result.markPercentage.toStringAsFixed(1)}', EvaIcons.percentOutline, Theme.of(context).primaryColor),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                      ),
+                      _buildDetailRow(context, 'Time Spent', '${timeMins}m ${timeSecs}s', EvaIcons.clockOutline, Colors.orange.shade600),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                      ),
+                      _buildDetailRow(context, 'Suspicious Attempts', '${item.result.suspiciousAttempts}', EvaIcons.shieldOutline, hasViolations ? Colors.red.shade600 : pastelGreen),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                      foregroundColor: Theme.of(context).primaryColor,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      elevation: 0,
+                    ),
+                    icon: const Icon(EvaIcons.pieChartOutline),
+                    label: const Text('View Full Statistics', style: TextStyle(fontWeight: FontWeight.bold)),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      AppRoutes.pushGlobalScreen(
+                        child: ExamResultStatisticScreen(result: item.result, student: item.student),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildDetailRow(BuildContext context, String label, String value, IconData icon, Color color) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, size: 16, color: color),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          label,
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
+        ),
+        const Spacer(),
+        Text(
+          value,
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: color),
+        ),
+      ],
+    );
+  }
+
+  void _showFullLeaderboardBottomSheet(BuildContext context, List<LeaderboardItem> items) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.7,
+          minChildSize: 0.5,
+          maxChildSize: 0.95,
+          expand: false,
+          builder: (context, scrollController) {
+            return Column(
+              children: [
+                Container(
+                  margin: const EdgeInsets.only(top: 12, bottom: 8),
+                  height: 4,
+                  width: 40,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).dividerColor.withOpacity(0.3),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Text("Full Leaderboard", style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                ),
+                Expanded(
+                  child: ListView.separated(
+                    controller: scrollController,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    itemCount: items.length,
+                    separatorBuilder: (context, index) => Divider(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                    itemBuilder: (context, index) {
+                      return _buildLeaderboardRow(context, items[index]);
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // ==========================================
+  // EXISTING WIDGETS
+  // ==========================================
+
+  Widget _buildTeacherStatistics(BuildContext context) {
+    return Obx(() {
+      if (controller.isStatsLoading.value) {
+        return Container(
+          decoration: _softCardDecoration(context),
+          padding: const EdgeInsets.all(32),
+          child: const Center(child: CircularProgressIndicator()),
+        );
+      }
+
+      if (controller.totalStudents.value == 0) {
+        return const SizedBox.shrink();
+      }
+
+      final total = controller.totalStudents.value;
+      final submitted = controller.submittedCount.value;
+      final working = controller.workingCount.value;
+      final missing = controller.missingCount.value;
+
+      final submittedPct = total > 0 ? (submitted / total) * 100 : 0.0;
+
+      return Container(
+        decoration: _softCardDecoration(context),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Live Statistics Overview',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(color: pastelGreen.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                  child: Text(
+                    '${submittedPct.toStringAsFixed(1)}% Done',
+                    style: const TextStyle(color: pastelGreen, fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: total > 0 ? (submitted / total) : 0,
+                minHeight: 8,
+                backgroundColor: Theme.of(context).dividerColor.withOpacity(0.1),
+                color: pastelGreen,
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            ResponsiveBuilder(
+              mobileBuilder: (context, constraints) => _buildStatsRow(context, total, submitted, working, missing, 2),
+              tabletBuilder: (context, constraints) => _buildStatsRow(context, total, submitted, working, missing, 4),
+              desktopBuilder: (context, constraints) => _buildStatsRow(context, total, submitted, working, missing, 4),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildStatsRow(BuildContext context, int total, int submitted, int working, int missing, int crossAxisCount) {
+    return StaggeredGrid.count(
+      crossAxisCount: crossAxisCount,
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      children: [
+        _buildStatBox(context, 'Total', total.toString(), EvaIcons.peopleOutline, Theme.of(context).primaryColor),
+        _buildStatBox(context, 'Submitted', submitted.toString(), EvaIcons.checkmarkCircle2Outline, pastelGreen),
+        _buildStatBox(context, 'Working', working.toString(), EvaIcons.edit2Outline, Colors.blue.shade400),
+        _buildStatBox(context, 'Missing', missing.toString(), EvaIcons.clockOutline, Colors.grey.shade500),
+      ],
+    );
+  }
+
+  Widget _buildStatBox(BuildContext context, String label, String value, IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.15)),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(fontSize: 11, color: color.withOpacity(0.8), fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            value,
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: color),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildDetailsGrid(BuildContext context, int crossAxisCount) {
     final exam = controller.exam.value!;
@@ -634,9 +1205,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
     );
   }
 
-  // ==========================================
-  // WIDGET BANTUAN UNTUK INFORMASI STATUS
-  // ==========================================
   Widget _buildInfoBox(IconData icon, Color color, String message) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
@@ -646,7 +1214,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
         border: Border.all(color: color.withOpacity(0.2)),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min, // COMPACT ALIGNMENT
+        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, color: color, size: 20),
           const SizedBox(width: 12),
@@ -661,9 +1229,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
     );
   }
 
-  // ==========================================
-  // ACTION AREA COMPACT DENGAN FUTUREBUILDER
-  // ==========================================
   Widget _buildStudentActionArea(BuildContext context) {
     final activeResult = controller.activeResult;
     final exam = controller.exam.value!;
@@ -689,7 +1254,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
             icon: const Icon(EvaIcons.keypadOutline, size: 20),
             label: const Text('Token (Continue)', style: TextStyle(fontWeight: FontWeight.bold)),
             onPressed: () async {
-              // Validates time limits first, then opens token dialog
               final isValid = await controller.validateExamAvailability(context, activeResult.classroomId);
               if (isValid && context.mounted) {
                 _openManualEntry(context, activeResult.classroomId, examResultId: activeResult.id);
@@ -698,7 +1262,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.orange.shade600, // Keeps the visual hint that it's an in-progress exam
+              backgroundColor: Colors.orange.shade600,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -707,7 +1271,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
             icon: const Icon(Icons.qr_code_scanner, size: 20),
             label: const Text('Scan QR (Continue)', style: TextStyle(fontWeight: FontWeight.bold)),
             onPressed: () async {
-              // Validates time limits first, then opens QR scanner
               final isValid = await controller.validateExamAvailability(context, activeResult.classroomId);
               if (isValid && context.mounted) {
                 _openBarcodeScanner(context, activeResult.classroomId, examResultId: activeResult.id);
@@ -727,10 +1290,10 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
         future: _timeFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return SizedBox(
+            return const SizedBox(
               height: 20,
               width: 20,
-              child: const CircularProgressIndicator(),
+              child: CircularProgressIndicator(),
             );
           }
 
@@ -760,7 +1323,6 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
             return _buildInfoBox(EvaIcons.closeCircleOutline, Colors.grey.shade600, "This exam has ended.");
           }
 
-          // USING WRAP INSTEAD OF EXPANDED FOR COMPACT PROFESSIONAL BUTTONS
           return Wrap(
             spacing: 12,
             runSpacing: 12,

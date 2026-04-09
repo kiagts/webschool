@@ -50,14 +50,13 @@ class OnlineExamFormController extends GetxController {
   final customClassSchedules = RxMap<String, ExamTimeWindow>({});
   final customClassProctors = RxMap<String, List<String>>({});
 
-  // --- NEW: Questions Configuration ---
+  // Questions Configuration
   final numberOfQuestionsController = TextEditingController();
   final examQuestions = RxList<dynamic>([]);
 
   // Helper: Get Sorted Class IDs for UI Display (A-Z)
   List<String> get sortedSelectedClassIds {
     final selectedObjects = availableClasses.where((c) => selectedClassIds.contains(c['id'])).toList();
-    // Assuming availableClasses is already sorted A-Z during fetch, but we sort again to be safe
     selectedObjects.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
     return selectedObjects.map((c) => c['id'] as String).toList();
   }
@@ -117,7 +116,6 @@ class OnlineExamFormController extends GetxController {
   }
 
   // --- Fetch Data Methods ---
-
   Future<void> _fetchParentEvent() async {
     final doc = await dbRefs.onlineExamEventRef.doc(eventId).get();
     if (doc.exists) {
@@ -141,7 +139,6 @@ class OnlineExamFormController extends GetxController {
       final result = await UserService.getUserByType('teacher');
       final fetchedTeachers = result.map((u) => {'id': u.id, 'name': u.name}).toList();
 
-      // [NEW] Urutkan guru secara alfabetis (A-Z) mengabaikan huruf besar/kecil
       fetchedTeachers.sort((a, b) => (a['name'] as String).toLowerCase().compareTo((b['name'] as String).toLowerCase()));
 
       teachers.assignAll(fetchedTeachers);
@@ -162,7 +159,6 @@ class OnlineExamFormController extends GetxController {
         return {'id': doc.id, 'name': data['name'] ?? 'Unknown Class'};
       }).toList();
 
-      // Sort Alphabetically
       classes.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
       availableClasses.assignAll(classes);
     } catch (e) {
@@ -182,8 +178,6 @@ class OnlineExamFormController extends GetxController {
       customClassSchedules.assignAll(exam.classSchedules);
       customClassProctors.assignAll(exam.classProctors);
 
-      // --- NEW: Load Questions Data ---
-      // Ensure your OnlineExamModel has the 'numberOfQuestions' field
       numberOfQuestionsController.text = exam.numberOfQuestions?.toString() ?? '';
       if (exam.questions != null) {
         examQuestions.assignAll(exam.questions!);
@@ -212,7 +206,6 @@ class OnlineExamFormController extends GetxController {
   }
 
   // --- Logic Helpers ---
-
   void generateToken(String fieldName) {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final rnd = Random();
@@ -226,7 +219,6 @@ class OnlineExamFormController extends GetxController {
   }
 
   // --- STATE MODIFICATION METHODS (called by UI) ---
-
   void updateClassConfig(String classId, ExamTimeWindow schedule, List<String>? proctors) {
     customClassSchedules[classId] = schedule;
     if (proctors != null && proctors.isNotEmpty) {
@@ -245,7 +237,6 @@ class OnlineExamFormController extends GetxController {
     if (customClassSchedules.containsKey(classId)) {
       return customClassSchedules[classId]!;
     }
-    // Fallback to global form values
     final globalStart = formKey.currentState?.fields['startDate']?.value as DateTime?;
     final globalEnd = formKey.currentState?.fields['endDate']?.value as DateTime?;
     return ExamTimeWindow(start: globalStart ?? DateTime.now(), end: globalEnd ?? DateTime.now());
@@ -253,6 +244,21 @@ class OnlineExamFormController extends GetxController {
 
   List<String> getClassProctors(String classId) {
     return customClassProctors[classId] ?? [];
+  }
+
+  // --- NEW: Sinkronisasi Global Date Picker dengan semua class schedule ---
+  void onGlobalScheduleChanged() {
+    Future.microtask(() {
+      final start = formKey.currentState?.fields['startDate']?.value as DateTime?;
+      final end = formKey.currentState?.fields['endDate']?.value as DateTime?;
+
+      if (start != null && end != null) {
+        // Timpa dan perbarui jadwal semua kelas yang sudah diceklis
+        for (var classId in selectedClassIds) {
+          customClassSchedules[classId] = ExamTimeWindow(start: start, end: end);
+        }
+      }
+    });
   }
 
   // --- SAVE ---
@@ -295,7 +301,6 @@ class OnlineExamFormController extends GetxController {
         }
       }
 
-      // --- NEW: Aggregate and deduplicate proctor IDs ---
       Set<String> uniqueProctorIds = {};
       for (var proctors in finalProctors.values) {
         uniqueProctorIds.addAll(proctors);
@@ -313,7 +318,7 @@ class OnlineExamFormController extends GetxController {
         subjectId: selectedSubject.value!,
         teacherId: 'CURRENT_USER_ID', // Replace with Actual ID
         classProctors: finalProctors,
-        proctorIds: uniqueProctorIds.toList(), // <-- Updated: Assign the deduplicated list here
+        proctorIds: uniqueProctorIds.toList(),
         startToken: formData['startToken'],
         endToken: formData['endToken'],
         submissionAllowedInLastMinutes: int.tryParse(formData['submissionAllowedInLastMinutes'].toString()),

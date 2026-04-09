@@ -7,7 +7,7 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/features/backend/activity/quiz/views/quiz_question_management_screen.dart'; // [NEW] Import for Question Screen
+import 'package:skulhub/features/backend/activity/quiz/views/quiz_question_management_screen.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
@@ -178,7 +178,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
 
           const SizedBox(height: 24),
 
-          // [NEW] 2. Questions Configuration
+          // 2. Questions Configuration
           _buildQuestionsSection(isMobile),
 
           const SizedBox(height: 24),
@@ -229,7 +229,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                                 isDense: true,
                                 contentPadding: EdgeInsets.zero,
                               ),
-
                               onChanged: (val) => controller.isSuspicionProtectionEnabled.value = val ?? false,
                             ),
                             Obx(
@@ -273,13 +272,20 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   children: [
                     StaggeredGridTile.fit(
                       crossAxisCellCount: isMobile ? 1 : 6,
-                      child: _buildDatePicker(name: 'startDate', label: 'Default Start Date'),
+                      child: _buildDatePicker(
+                        name: 'startDate',
+                        label: 'Default Start Date',
+                        onChanged: (val) => controller.onGlobalScheduleChanged(), // <-- TRIGGER SYNC
+                      ),
                     ),
                     StaggeredGridTile.fit(
                       crossAxisCellCount: isMobile ? 1 : 6,
-                      child: _buildDatePicker(name: 'endDate', label: 'Default End Date'),
+                      child: _buildDatePicker(
+                        name: 'endDate',
+                        label: 'Default End Date',
+                        onChanged: (val) => controller.onGlobalScheduleChanged(), // <-- TRIGGER SYNC
+                      ),
                     ),
-                    // Duration Field (Added based on previous controller needs, usually scheduling includes duration)
                     StaggeredGridTile.fit(
                       crossAxisCellCount: isMobile ? 1 : 6,
                       child: _buildTextField(
@@ -365,7 +371,9 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                                 children: [
                                   Icon(EvaIcons.clockOutline, size: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                                   const SizedBox(width: 4),
-                                  Text(subtitleText, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7))),
+                                  Expanded(
+                                    child: Text(subtitleText, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7))),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 2),
@@ -403,7 +411,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     );
   }
 
-  // --- NEW: Questions Section Helper ---
   Widget _buildQuestionsSection(bool isMobile) {
     return _buildShadowContainer(
       child: Column(
@@ -416,7 +423,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
             mainAxisSpacing: 16,
             crossAxisSpacing: 16,
             children: [
-              // 1. Number of Questions Limit
               StaggeredGridTile.fit(
                 crossAxisCellCount: isMobile ? 1 : 6,
                 child: Column(
@@ -424,10 +430,9 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   children: [
                     _labelWidget('Number of Questions to Show'),
                     const SizedBox(height: 8),
-                    // Using FormBuilderTextField directly to attach the specific controller we added
                     FormBuilderTextField(
                       name: 'numberOfQuestions',
-                      controller: controller.numberOfQuestionsController, // Link to controller
+                      controller: controller.numberOfQuestionsController,
                       keyboardType: TextInputType.number,
                       style: AppDecoration.inputTextStyle(context),
                       decoration: _cleanInputDecoration(hint: 'e.g. 10'),
@@ -439,8 +444,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   ],
                 ),
               ),
-
-              // 2. Randomize Switch
               StaggeredGridTile.fit(
                 crossAxisCellCount: isMobile ? 1 : 6,
                 child: Padding(
@@ -456,8 +459,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   ),
                 ),
               ),
-
-              // 3. Manage Questions Button & Counter
               StaggeredGridTile.fit(
                 crossAxisCellCount: 12,
                 child: Container(
@@ -524,22 +525,17 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     );
   }
 
-  // --- DIALOG & UI HELPERS (Unchanged) ---
-
   void _showConfigDialog(BuildContext context, String classId, String className) {
     ExamTimeWindow schedule = controller.getClassScheduleOrGlobal(classId);
     List<String> currentProctors = List.from(controller.getClassProctors(classId));
     DateTime tempStart = schedule.start;
     DateTime tempEnd = schedule.end;
-
-    // [NEW] Variabel untuk menampung query pencarian
     String searchQuery = '';
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
-          // [NEW] Filter guru berdasarkan text pencarian
           final filteredTeachers = controller.teachers.where((t) {
             final name = (t['name'] as String).toLowerCase();
             return name.contains(searchQuery.toLowerCase());
@@ -590,8 +586,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                       style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                     ),
                     const SizedBox(height: 8),
-
-                    // [NEW] Search Field untuk Guru
                     TextField(
                       decoration: InputDecoration(
                         hintText: 'Search teacher...',
@@ -617,8 +611,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                       },
                     ),
                     const SizedBox(height: 8),
-
-                    // List Guru yang sudah difilter
                     Container(
                       constraints: const BoxConstraints(maxHeight: 200),
                       decoration: BoxDecoration(
@@ -727,8 +719,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     return DateTime(date.year, date.month, date.day, time.hour, time.minute);
   }
 
-  // --- WIDGET BUILDERS ---
-
   Widget _buildShadowContainer({required Widget child}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
@@ -817,7 +807,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     );
   }
 
-  Widget _buildDatePicker({required String name, required String label}) {
+  // --- NEW: Added onChanged parameter ---
+  Widget _buildDatePicker({required String name, required String label, void Function(DateTime?)? onChanged}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -826,15 +817,14 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
         FormBuilderDateTimePicker(
           name: name,
           inputType: InputType.both,
-          format: DateFormat(
-            "dd MMM yyyy HH:mm",
-          ),
+          format: DateFormat("dd MMM yyyy HH:mm"),
           style: AppDecoration.inputTextStyle(context),
           decoration: _cleanInputDecoration(
             hint: 'Pick Date',
             suffixIcon: Icon(EvaIcons.calendarOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
           ),
           validator: FormBuilderValidators.required(),
+          onChanged: onChanged, // <-- Terhubung dengan controller.onGlobalScheduleChanged
         ),
       ],
     );
@@ -852,9 +842,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
   }
 
   InputDecoration _cleanInputDecoration({String? hint, Widget? suffixIcon, String? suffixText, bool isCompact = false}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fillColor = isDark ? Theme.of(context).colorScheme.surface : const Color(0xFFF9F9F9);
-
     return AppDecoration.customInputDecoration(
       context,
       hintText: hint,

@@ -205,7 +205,9 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
       body: Obx(() {
         if (discussionController.post.value != null && discussionController.post.value!.tags.isNotEmpty) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            discussionController.addWatchedTags(discussionController.post.value!.tags, context);
+            if (mounted) {
+              discussionController.addWatchedTags(discussionController.post.value!.tags, context);
+            }
           });
         }
 

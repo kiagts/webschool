@@ -8,10 +8,20 @@ import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
+import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
-import 'package:skulhub/utils/services/app_service.dart'; // Import AppService
+import 'package:skulhub/utils/services/app_service.dart';
+import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+
+// --- Helper Class for Leaderboard ---
+class LeaderboardItem {
+  final UserModel student;
+  final ExamResultModel result;
+  int rank; // NEW: Added rank property
+  LeaderboardItem({required this.student, required this.result, this.rank = 0});
+}
 
 class OnlineExamDetailController extends GetxController {
   final String examId;
@@ -33,6 +43,17 @@ class OnlineExamDetailController extends GetxController {
   final myRelevantClassIds = <String>[].obs;
   final examResults = <ExamResultModel>[].obs;
   final isFetchingResults = true.obs;
+
+  // Statistics States
+  final isStatsLoading = false.obs;
+  final totalStudents = 0.obs;
+  final submittedCount = 0.obs;
+  final workingCount = 0.obs;
+  final missingCount = 0.obs;
+
+  // Leaderboard States
+  final isLeaderboardLoading = false.obs;
+  final leaderboard = <LeaderboardItem>[].obs;
 
   bool get isStudent => userController.userData.value?.role == 'student';
 
@@ -64,8 +85,6 @@ class OnlineExamDetailController extends GetxController {
 
       final currentUser = userController.userData.value;
 
-      print(currentUser);
-
       if (currentUser != null) {
         if (isStudent) {
           final myClasses = await AcademyService.getStudentClassroom(currentUser.id ?? '');
@@ -90,8 +109,6 @@ class OnlineExamDetailController extends GetxController {
             monitoredClasses = examData.assignedClassIds;
           } else {
             bool isSpecificClassProctor = false;
-
-            print('teacher id: ${currentUser.id}');
             examData.classProctors.forEach((classId, proctors) {
               if (proctors.contains(currentUser.id) && examData.assignedClassIds.contains(classId)) {
                 monitoredClasses.add(classId);
@@ -111,8 +128,12 @@ class OnlineExamDetailController extends GetxController {
                 classroomsMap[c.id] = ClassroomModel.fromFirestore(c);
               }
             }
+
+            _loadExamStatistics(); // Lazy load stats for teachers
           }
         }
+
+        _loadLeaderboard(); // Lazy load leaderboard
       }
     } catch (e) {
       debugPrint("Error loading exam details: $e");
@@ -122,35 +143,140 @@ class OnlineExamDetailController extends GetxController {
     }
   }
 
-  String getSubjectName() {
-    return subject.value?.name ?? exam.value?.subjectId ?? 'Unknown Subject';
+  Future<void> _loadLeaderboard() async {
+    final currentExam = exam.value;
+    if (currentExam == null) return;
+
+    try {
+      isLeaderboardLoading.value = true;
+
+      final allClassIds = currentExam.assignedClassIds;
+      if (allClassIds.isEmpty) return;
+
+      List<UserModel> allStudents = [];
+      for (String classId in allClassIds) {
+        final students = await UserService.getStudentByClass(classId);
+        allStudents.addAll(students);
+      }
+
+      final resultsSnapshot = await dbRefs.examResultsRef.where('examId', isEqualTo: examId).get();
+      final results = resultsSnapshot.docs.map((e) => ExamResultModel.fromFirestore(e)).toList();
+
+      List<LeaderboardItem> items = [];
+
+      for (var student in allStudents) {
+        final result = results.firstWhereOrNull((r) => r.studentId == student.id && (r.status == ExamResultStatus.submitted || r.status == ExamResultStatus.auto_submitted));
+
+        if (result != null) {
+          items.add(LeaderboardItem(student: student, result: result));
+        }
+      }
+
+      // TIE-BREAKER SORTING LOGIC
+      items.sort((a, b) {
+        int scoreCompare = b.result.markPercentage.compareTo(a.result.markPercentage);
+        if (scoreCompare != 0) return scoreCompare;
+
+        int suspCompare = a.result.suspiciousAttempts.compareTo(b.result.suspiciousAttempts);
+        if (suspCompare != 0) return suspCompare;
+
+        int durationSecs = currentExam.durationMinutes * 60;
+        int allowedEarlySecs = (currentExam.submissionAllowedInLastMinutes ?? currentExam.durationMinutes) * 60;
+        int minTimeRequiredSecs = durationSecs - allowedEarlySecs;
+        if (minTimeRequiredSecs < 0) minTimeRequiredSecs = 0;
+
+        bool isA_ValidTime = a.result.timeSpentSeconds >= minTimeRequiredSecs;
+        bool isB_ValidTime = b.result.timeSpentSeconds >= minTimeRequiredSecs;
+
+        if (isA_ValidTime && !isB_ValidTime) return -1;
+        if (!isA_ValidTime && isB_ValidTime) return 1;
+
+        if (isA_ValidTime && isB_ValidTime) {
+          return a.result.timeSpentSeconds.compareTo(b.result.timeSpentSeconds);
+        }
+
+        return b.result.timeSpentSeconds.compareTo(a.result.timeSpentSeconds);
+      });
+
+      // --- ASSIGN ACTUAL RANK ---
+      for (int i = 0; i < items.length; i++) {
+        items[i].rank = i + 1;
+      }
+
+      leaderboard.assignAll(items);
+    } catch (e) {
+      debugPrint("Error loading leaderboard: $e");
+    } finally {
+      isLeaderboardLoading.value = false;
+    }
   }
 
-  String getClassName(String classId) {
-    return classroomsMap[classId]?.name ?? 'Unknown Class';
+  Future<void> _loadExamStatistics() async {
+    try {
+      isStatsLoading.value = true;
+      List<UserModel> allStudents = [];
+
+      for (String classId in myRelevantClassIds) {
+        final students = await UserService.getStudentByClass(classId);
+        allStudents.addAll(students);
+      }
+
+      if (allStudents.isEmpty) {
+        totalStudents.value = 0;
+        return;
+      }
+
+      final resultsSnapshot = await dbRefs.examResultsRef.where('examId', isEqualTo: examId).get();
+      final results = resultsSnapshot.docs.map((e) => ExamResultModel.fromFirestore(e)).toList();
+      final resultByStudentMap = {for (var r in results) r.studentId: r};
+
+      int submitted = 0;
+      int working = 0;
+      int missing = 0;
+
+      for (var student in allStudents) {
+        final liveData = resultByStudentMap[student.id];
+
+        if (liveData == null || liveData.status == ExamResultStatus.pending) {
+          missing++;
+        } else if (liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted) {
+          submitted++;
+        } else if (liveData.status == ExamResultStatus.working || liveData.isPaused || liveData.status == ExamResultStatus.paused || liveData.status == ExamResultStatus.disconnected) {
+          working++;
+        } else {
+          missing++;
+        }
+      }
+
+      totalStudents.value = allStudents.length;
+      submittedCount.value = submitted;
+      workingCount.value = working;
+      missingCount.value = missing;
+    } catch (e) {
+      debugPrint("Error loading exam statistics: $e");
+    } finally {
+      isStatsLoading.value = false;
+    }
   }
 
-  // ==========================================
-  // VALIDASI KETERSEDIAAN JADWAL (BARU)
-  // ==========================================
+  String getSubjectName() => subject.value?.name ?? exam.value?.subjectId ?? 'Unknown Subject';
+  String getClassName(String classId) => classroomsMap[classId]?.name ?? 'Unknown Class';
+
   Future<bool> validateExamAvailability(BuildContext context, String classroomId) async {
     final currentExam = exam.value;
     if (currentExam == null) return false;
 
-    // 1. Validasi Batas Attempts (hanya untuk mulai ujian baru)
     if (activeResult == null && examResults.length >= currentExam.maxAttempts) {
       AppSnackbar.error(context, 'Maximum attempts reached.');
       return false;
     }
 
-    // 2. Validasi Ketersediaan Jadwal Kelas
     final schedule = currentExam.classSchedules[classroomId];
     if (schedule == null) {
       AppSnackbar.error(context, 'No schedule found for your class.');
       return false;
     }
 
-    // Mengambil waktu dari internet untuk mencegah manipulasi jam HP
     final now = await AppService.getInternetTime() ?? DateTime.now();
 
     if (now.isBefore(schedule.start)) {
@@ -163,12 +289,9 @@ class OnlineExamDetailController extends GetxController {
       return false;
     }
 
-    return true; // Lolos semua validasi
+    return true;
   }
 
-  // ==========================================
-  // START & CONTINUE EXAM LOGIC
-  // ==========================================
   void verifyBarcodeAndStartExam(BuildContext context, String scannedCode, String classroomId, {String? examResultId}) {
     final validToken = exam.value?.startToken;
 
@@ -180,9 +303,8 @@ class OnlineExamDetailController extends GetxController {
           examResultId: examResultId,
           classroomId: classroomId,
           examEventId: exam.value?.examEventId ?? '',
-          // Add the callback here
           onExamSubmitted: (result) {
-            _loadExamDetails(); // Refresh the detail screen data
+            _loadExamDetails();
           },
         ),
       );

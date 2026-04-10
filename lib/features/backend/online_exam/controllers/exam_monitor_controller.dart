@@ -12,6 +12,7 @@ import 'package:skulhub/models/question/question_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
@@ -27,7 +28,9 @@ class ExamMonitorController extends GetxController {
   final isLoading = true.obs;
   final errorMessage = ''.obs;
   final exam = Rxn<OnlineExamModel>();
+
   final isExporting = false.obs;
+  final isResyncing = false.obs;
 
   final selectedFilter = AppHelper.translate('total').obs;
   final monitoredClasses = <ClassroomModel>[].obs;
@@ -140,8 +143,11 @@ class ExamMonitorController extends GetxController {
 
   Future<void> toggleStudentPause(BuildContext context, ExamResultModel result, {String? pauseMessage}) async {
     try {
+      // MENGGUNAKAN WAKTU INTERNET UNTUK AKURASI DURASI
+      final now = await AppService.getInternetTime() ?? DateTime.now();
+
       if (result.isPaused) {
-        final newEndAt = DateTime.now().add(Duration(seconds: result.remainingSeconds));
+        final newEndAt = now.add(Duration(seconds: result.remainingSeconds));
         await dbRefs.examResultsRef.doc(result.id).update({
           'isPaused': false,
           'endAt': Timestamp.fromDate(newEndAt),
@@ -152,7 +158,7 @@ class ExamMonitorController extends GetxController {
       } else {
         int remaining = 0;
         if (result.endAt != null) {
-          remaining = result.endAt!.toDate().difference(DateTime.now()).inSeconds;
+          remaining = result.endAt!.toDate().difference(now).inSeconds;
           if (remaining < 0) remaining = 0;
         }
         await dbRefs.examResultsRef.doc(result.id).update({
@@ -203,6 +209,152 @@ class ExamMonitorController extends GetxController {
       _showSnackBar(context, AppHelper.translate('exam_reset_success'));
     } catch (e) {
       _showSnackBar(context, AppHelper.translate('exam_reset_failed', args: [e.toString()]), isError: true);
+    }
+  }
+
+  Future<void> resyncStudentScore(BuildContext context, String resultId, {bool showSnack = true}) async {
+    try {
+      final resultDoc = await dbRefs.examResultsRef.doc(resultId).get();
+      if (!resultDoc.exists) return;
+
+      final examResult = ExamResultModel.fromFirestore(resultDoc);
+      final listAnswer = examResult.answers.toList();
+
+      final listQuestion = await FirebaseService.getItemsByListId<QuestionModel>(
+        collectionRef: dbRefs.questionRef,
+        listIds: examResult.questions.map((e) => e.toString()).toList(),
+        fromFirestore: (doc) => QuestionModel.fromFirestore(doc),
+      );
+
+      final questionMap = {for (var q in listQuestion) q.id!: q};
+
+      double maxTotalMark = 0;
+      double totalMark = 0;
+
+      for (final questionId in examResult.questions) {
+        final answer = listAnswer.firstWhereOrNull((element) => element.questionId == questionId);
+        final question = questionMap[questionId];
+
+        if (question == null || question.mark == null) continue;
+
+        maxTotalMark += question.mark!;
+
+        if (answer != null) {
+          answer.maxMark = question.mark!;
+
+          if (question.questionType == QuestionType.mcqSingleAnswer) {
+            final questionAnswerList = [...(question.mcqAnswers ?? [])];
+            final userAnswerList = [...(answer.mcqAnswer)];
+            if (userAnswerList.length != 1 || questionAnswerList.length != 1) {
+              answer.mark = 0;
+              answer.isCorrect = false;
+            } else if (questionAnswerList.first == userAnswerList.first) {
+              totalMark += question.mark!;
+              answer.mark = question.mark!;
+              answer.isCorrect = true;
+            } else {
+              answer.mark = 0;
+              answer.isCorrect = false;
+            }
+          } else if (question.questionType == QuestionType.mcqMultipleAnswer) {
+            if ((question.mcqAnswers ?? []).isEmpty || (question.mcqOptions ?? []).isEmpty) {
+              answer.mark = 0;
+              answer.isCorrect = false;
+            } else {
+              final correctAnswers = [...(question.mcqAnswers ?? [])];
+              final userAnswers = [...(answer.mcqAnswer)];
+
+              int correctCount = 0;
+              for (var ua in userAnswers) {
+                if (correctAnswers.contains(ua)) {
+                  correctCount++;
+                }
+              }
+              double percentage = correctCount / correctAnswers.length;
+              if (percentage > 1.0) percentage = 1.0;
+
+              answer.mark = (percentage * question.mark!).clamp(0.0, question.mark!);
+              totalMark += answer.mark;
+              answer.isCorrect = (answer.mark == question.mark!);
+            }
+          } else if (question.questionType == QuestionType.crossWord) {
+            final questionAnswerList = (question.crosswordAnswers ?? []).map((e) => e.toString().trim().toLowerCase()).toList();
+            final userAnswerList = (answer.crosswordAnswer).map((e) => e.toString().trim().toLowerCase()).toList();
+
+            if (questionAnswerList.isEmpty) {
+              answer.mark = 0;
+              answer.isCorrect = false;
+            } else {
+              int correctCount = 0;
+              int totalCrosswordAnswers = questionAnswerList.length;
+
+              for (var ua in userAnswerList) {
+                if (ua.isNotEmpty && questionAnswerList.contains(ua)) {
+                  correctCount++;
+                }
+              }
+
+              double percentage = correctCount / totalCrosswordAnswers;
+              if (percentage > 1.0) percentage = 1.0;
+
+              answer.mark = percentage * question.mark!;
+              totalMark += answer.mark;
+              answer.isCorrect = (answer.mark == question.mark!);
+            }
+          } else if (question.questionType == QuestionType.subjective) {
+            if (question.subjectiveAutoValidate ?? false) {
+              if ((question.subjectivePossibleAnswers ?? []).isEmpty) {
+                answer.mark = 0;
+                answer.isCorrect = false;
+              } else {
+                final userAnswerText = answer.subjectiveAnswer.trim().toLowerCase();
+                final possibleAnswers = question.subjectivePossibleAnswers!.map((e) => e.trim().toLowerCase()).toList();
+
+                final isCorrect = possibleAnswers.contains(userAnswerText);
+                answer.mark = isCorrect ? question.mark! : 0;
+                answer.isCorrect = isCorrect;
+                totalMark += answer.mark;
+              }
+            }
+          }
+        }
+      }
+
+      final markPercentage = (maxTotalMark == 0) ? 0 : (totalMark / maxTotalMark) * 100;
+      final passingStatus = markPercentage >= (examResult.passingGrade) ? ExamPassingStatus.passed : ExamPassingStatus.failed;
+
+      await dbRefs.examResultsRef.doc(resultId).update({
+        'answers': listAnswer.map((e) => e.toMap()).toList(),
+        'totalMark': totalMark,
+        'maxMark': maxTotalMark,
+        'markPercentage': double.tryParse('$markPercentage') ?? 0,
+        'passingStatus': examPassingStatusRequest(passingStatus),
+      });
+
+      if (showSnack) _showSnackBar(context, 'Berhasil melakukan sinkronisasi nilai.');
+    } catch (e) {
+      if (showSnack) _showSnackBar(context, 'Gagal sinkronisasi: $e', isError: true);
+    }
+  }
+
+  Future<void> bulkResyncClassScores(BuildContext context, String classId) async {
+    if (isResyncing.value) return;
+    isResyncing.value = true;
+
+    try {
+      final resultsSnapshot = await dbRefs.examResultsRef.where('examId', isEqualTo: examId).where('classroomId', isEqualTo: classId).get();
+
+      int count = 0;
+      for (var doc in resultsSnapshot.docs) {
+        await resyncStudentScore(context, doc.id, showSnack: false);
+        count++;
+      }
+
+      _showSnackBar(context, 'Berhasil sinkronisasi ulang nilai untuk $count siswa.');
+    } catch (e) {
+      _showSnackBar(context, 'Gagal sinkronisasi massal: $e', isError: true);
+    } finally {
+      isResyncing.value = false;
     }
   }
 
@@ -370,171 +522,203 @@ class ExamMonitorController extends GetxController {
     cell.cellStyle = style;
   }
 
-  Future<void> exportClassToExcel(BuildContext context, String classId) async {
+  // Fungsi Helper untuk membersihkan nama sheet (Excel punya limit 31 karakter & dilarang simbol tertentu)
+  String _sanitizeSheetName(String name) {
+    String clean = name.replaceAll(RegExp(r'[\\/?*\[\]:]'), '');
+    if (clean.length > 30) return clean.substring(0, 30);
+    return clean;
+  }
+
+  Future<void> exportToExcel(BuildContext context, {String? specificClassId, bool exportAll = false}) async {
     if (isExporting.value) return;
     isExporting.value = true;
 
     try {
-      final classroom = monitoredClasses.firstWhereOrNull((c) => c.id == classId);
       final currentExam = exam.value;
+      if (currentExam == null) throw Exception("Ujian tidak ditemukan");
 
-      if (classroom == null || currentExam == null) {
-        throw Exception(AppHelper.translate('class_exam_not_found'));
+      List<ClassroomModel> classesToExport = [];
+      if (exportAll) {
+        classesToExport = monitoredClasses;
+      } else if (specificClassId != null) {
+        final target = monitoredClasses.firstWhereOrNull((c) => c.id == specificClassId);
+        if (target != null) classesToExport.add(target);
       }
 
-      final students = await getStudentsForClass(classId);
-      final resultsSnapshot = await dbRefs.examResultsRef.where('examId', isEqualTo: examId).where('classroomId', isEqualTo: classId).get();
-
-      final results = resultsSnapshot.docs.map((doc) => ExamResultModel.fromFirestore(doc)).toList();
-      final resultByStudentMap = {for (var result in results) result.studentId: result};
+      if (classesToExport.isEmpty) throw Exception("Tidak ada kelas untuk di-export");
 
       final excel = excel_package.Excel.createExcel();
-      final String sheetName = AppHelper.translate('exam_report');
-      excel.rename(excel.getDefaultSheet()!, sheetName);
-      final excel_package.Sheet sheet = excel[sheetName];
+      String? defaultSheet = excel.getDefaultSheet();
 
-      final borderSideSubtle = excel_package.Border(
-        borderStyle: excel_package.BorderStyle.Thin,
-        borderColorHex: excel_package.ExcelColor.fromHexString('FFD6D6D6'),
-      );
+      for (var classroom in classesToExport) {
+        String sheetName = _sanitizeSheetName(classroom.name ?? 'Kelas');
+        excel_package.Sheet sheet = excel[sheetName];
 
-      final baseStyle = excel_package.CellStyle(
-        fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri),
-        fontSize: 10,
-        verticalAlign: excel_package.VerticalAlign.Center,
-        horizontalAlign: excel_package.HorizontalAlign.Center,
-        leftBorder: borderSideSubtle,
-        rightBorder: borderSideSubtle,
-        topBorder: borderSideSubtle,
-        bottomBorder: borderSideSubtle,
-      );
+        // --- STYLING AREA ---
+        final borderSide = excel_package.Border(
+          borderStyle: excel_package.BorderStyle.Thin,
+          borderColorHex: excel_package.ExcelColor.fromHexString('FFD6D6D6'),
+        );
 
-      final headerStyle = baseStyle.copyWith(
-        fontSizeVal: 11,
-        boldVal: true,
-        fontColorHexVal: excel_package.ExcelColor.white,
-        backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FF1565C0'),
-      );
+        final mainTitleStyle = excel_package.CellStyle(
+          bold: true,
+          fontSize: 16,
+          fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri),
+          horizontalAlign: excel_package.HorizontalAlign.Center,
+          verticalAlign: excel_package.VerticalAlign.Center,
+          backgroundColorHex: excel_package.ExcelColor.fromHexString('FFF5F5F5'),
+        );
 
-      final titleStyle = excel_package.CellStyle(
-        fontSize: 13,
-        bold: true,
-        fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri),
-        horizontalAlign: excel_package.HorizontalAlign.Left,
-        verticalAlign: excel_package.VerticalAlign.Center,
-      );
+        final infoStyle = excel_package.CellStyle(
+          fontSize: 11,
+          fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri),
+          horizontalAlign: excel_package.HorizontalAlign.Center,
+          verticalAlign: excel_package.VerticalAlign.Center,
+        );
 
-      final nameStyle = baseStyle.copyWith(horizontalAlignVal: excel_package.HorizontalAlign.Left);
+        final baseStyle = excel_package.CellStyle(
+          fontSize: 10,
+          verticalAlign: excel_package.VerticalAlign.Center,
+          horizontalAlign: excel_package.HorizontalAlign.Center,
+          leftBorder: borderSide,
+          rightBorder: borderSide,
+          topBorder: borderSide,
+          bottomBorder: borderSide,
+          textWrapping: excel_package.TextWrapping.WrapText,
+        );
 
-      List<String> columns = [
-        AppHelper.translate('col_no'),
-        AppHelper.translate('col_student_name'),
-        AppHelper.translate('col_status'),
-        AppHelper.translate('col_answered'),
-        AppHelper.translate('col_mark'),
-        AppHelper.translate('col_start_time'),
-        AppHelper.translate('col_finish_time'),
-        AppHelper.translate('col_duration'),
-        AppHelper.translate('col_validated'),
-        AppHelper.translate('col_proctor_message'),
-      ];
-      int colCount = columns.length;
+        final headerTableStyle = baseStyle.copyWith(
+          fontSizeVal: 11,
+          boldVal: true,
+          fontColorHexVal: excel_package.ExcelColor.white,
+          backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FF1A237E'),
+        );
 
-      sheet.merge(excel_package.CellIndex.indexByString("A1"), excel_package.CellIndex.indexByColumnRow(columnIndex: colCount - 1, rowIndex: 0));
-      var titleCell = sheet.cell(excel_package.CellIndex.indexByString("A1"));
-      titleCell.value = excel_package.TextCellValue((currentExam.title).toUpperCase());
-      titleCell.cellStyle = titleStyle;
-      sheet.setRowHeight(0, 30.0);
+        // Style khusus untuk Highlight Merah (Status Belum Mulai / Pending)
+        final alertStyle = baseStyle.copyWith(
+          boldVal: true,
+          fontColorHexVal: excel_package.ExcelColor.white,
+          backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FFD32F2F'), // Merah Solid
+        );
 
-      sheet.merge(excel_package.CellIndex.indexByString("A2"), excel_package.CellIndex.indexByColumnRow(columnIndex: colCount - 1, rowIndex: 1));
-      var classCell = sheet.cell(excel_package.CellIndex.indexByString("A2"));
-      classCell.value = excel_package.TextCellValue(AppHelper.translate('classroom_label', args: [classroom.name ?? '', DateTime.now().toString().substring(0, 16)]));
-      classCell.cellStyle = titleStyle.copyWith(fontSizeVal: 11, boldVal: false);
-      sheet.setRowHeight(1, 20.0);
-      sheet.setRowHeight(2, 10.0);
+        // --- DATA PREPARATION ---
+        final students = await getStudentsForClass(classroom.id ?? '');
+        final resultsSnapshot = await dbRefs.examResultsRef.where('examId', isEqualTo: examId).where('classroomId', isEqualTo: classroom.id).get();
 
-      int headerRowIndex = 3;
-      sheet.setRowHeight(headerRowIndex, 25.0);
-      for (var i = 0; i < columns.length; i++) {
-        _setCell(sheet, i, headerRowIndex, columns[i], headerStyle);
-      }
+        final results = resultsSnapshot.docs.map((doc) => ExamResultModel.fromFirestore(doc)).toList();
+        final resultByStudentMap = {for (var result in results) result.studentId: result};
 
-      int currentRowIndex = headerRowIndex + 1;
-      int studentCount = 1;
+        List<String> columns = [
+          AppHelper.translate('col_no').toTitleCase(),
+          AppHelper.translate('col_student_name').toTitleCase(),
+          AppHelper.translate('col_status').toTitleCase(),
+          AppHelper.translate('col_suspicious').toTitleCase(), // Pastikan key ini sudah ada di file terjemahan Anda
+          AppHelper.translate('col_answered').toTitleCase(),
+          AppHelper.translate('col_mark').toTitleCase(),
+          AppHelper.translate('col_start_time').toTitleCase(),
+          AppHelper.translate('col_finish_time').toTitleCase(),
+          AppHelper.translate('col_duration').toTitleCase(),
+          AppHelper.translate('col_validated').toTitleCase(),
+          AppHelper.translate('col_proctor_message').toTitleCase(),
+        ];
 
-      for (var student in students) {
-        sheet.setRowHeight(currentRowIndex, 22.0);
-        final result = resultByStudentMap[student.id];
+        // --- DRAW PROFESSIONAL HEADER ---
+        sheet.merge(excel_package.CellIndex.indexByString("A1"), excel_package.CellIndex.indexByColumnRow(columnIndex: columns.length - 1, rowIndex: 0));
+        var cellA1 = sheet.cell(excel_package.CellIndex.indexByString("A1"));
+        cellA1.value = excel_package.TextCellValue("LAPORAN HASIL UJIAN ONLINE");
+        cellA1.cellStyle = mainTitleStyle;
+        sheet.setRowHeight(0, 40);
 
-        if (result == null) {
-          _setCell(sheet, 0, currentRowIndex, studentCount, baseStyle);
-          _setCell(sheet, 1, currentRowIndex, student.name ?? '-', nameStyle);
-          _setCell(sheet, 2, currentRowIndex, AppHelper.translate('not_started'), baseStyle);
-          for (int c = 3; c < columns.length; c++) {
-            _setCell(sheet, c, currentRowIndex, '-', baseStyle);
-          }
-        } else {
-          String statusText = AppHelper.translate('status_${result.status.name}');
-          String answered = '${result.answeredCount}/${result.totalQuestionsCount}';
-          String mark = result.markPercentage.toStringAsFixed(1);
-          String start = result.startAt != null ? result.startAt!.toDate().toString().substring(0, 16) : '-';
-          String finish = result.finishAt != null ? result.finishAt!.toDate().toString().substring(0, 16) : '-';
-          String duration = (result.timeSpentSeconds / 60).toStringAsFixed(0);
-          String validated = result.isValidated ? AppHelper.translate('lbl_yes') : AppHelper.translate('lbl_no');
-          String proctorMsg = result.proctorMessage.isNotEmpty ? result.proctorMessage : '-';
+        sheet.merge(excel_package.CellIndex.indexByString("A2"), excel_package.CellIndex.indexByColumnRow(columnIndex: columns.length - 1, rowIndex: 1));
+        var cellA2 = sheet.cell(excel_package.CellIndex.indexByString("A2"));
+        cellA2.value = excel_package.TextCellValue("${currentExam.title} | Kelas: ${classroom.name}");
+        cellA2.cellStyle = infoStyle.copyWith(boldVal: true);
+        sheet.setRowHeight(1, 25);
 
-          _setCell(sheet, 0, currentRowIndex, studentCount, baseStyle);
-          _setCell(sheet, 1, currentRowIndex, student.name ?? '-', nameStyle);
-          _setCell(sheet, 2, currentRowIndex, statusText.toUpperCase(), baseStyle);
-          _setCell(sheet, 3, currentRowIndex, answered, baseStyle);
-          _setCell(sheet, 4, currentRowIndex, mark, baseStyle);
-          _setCell(sheet, 5, currentRowIndex, start, baseStyle);
-          _setCell(sheet, 6, currentRowIndex, finish, baseStyle);
-          _setCell(sheet, 7, currentRowIndex, duration, baseStyle);
-          _setCell(sheet, 8, currentRowIndex, validated, baseStyle);
-          _setCell(sheet, 9, currentRowIndex, proctorMsg, nameStyle);
+        sheet.merge(excel_package.CellIndex.indexByString("A3"), excel_package.CellIndex.indexByColumnRow(columnIndex: columns.length - 1, rowIndex: 2));
+        var cellA3 = sheet.cell(excel_package.CellIndex.indexByString("A3"));
+        String timestamp = DateTime.now().toString().substring(0, 16);
+        cellA3.value = excel_package.TextCellValue("Dicetak pada: $timestamp");
+        cellA3.cellStyle = infoStyle.copyWith(fontSizeVal: 9, fontColorHexVal: excel_package.ExcelColor.fromHexString('FF757575'));
+        sheet.setRowHeight(2, 20);
+
+        sheet.setRowHeight(3, 15); // Spasi
+
+        int headerRow = 4;
+        sheet.setRowHeight(headerRow, 30);
+        for (var i = 0; i < columns.length; i++) {
+          _setCell(sheet, i, headerRow, columns[i], headerTableStyle);
         }
 
-        currentRowIndex++;
-        studentCount++;
+        // --- DRAW TABLE BODY ---
+        int currentRow = headerRow + 1;
+        int no = 1;
+
+        for (var student in students) {
+          final result = resultByStudentMap[student.id];
+
+          _setCell(sheet, 0, currentRow, no, baseStyle);
+          _setCell(sheet, 1, currentRow, student.name ?? '-', baseStyle.copyWith(horizontalAlignVal: excel_package.HorizontalAlign.Left));
+
+          if (result == null) {
+            // Highlight Merah jika data result kosong (Belum Mulai)
+            _setCell(sheet, 2, currentRow, "BELUM MULAI", alertStyle);
+            _setCell(sheet, 3, currentRow, "-", baseStyle);
+            for (int c = 4; c < columns.length; c++) _setCell(sheet, c, currentRow, "-", baseStyle);
+          } else {
+            String statusText = result.status.name.toUpperCase();
+            bool isPending = statusText == 'PENDING';
+
+            // Gunakan alertStyle jika statusnya PENDING, selain itu pakai baseStyle biasa
+            _setCell(sheet, 2, currentRow, statusText, isPending ? alertStyle : baseStyle);
+
+            _setCell(sheet, 3, currentRow, "${result.suspiciousAttempts ?? 0} Kali", baseStyle);
+            _setCell(sheet, 4, currentRow, '${result.answeredCount}/${result.totalQuestionsCount}', baseStyle);
+            _setCell(sheet, 5, currentRow, result.markPercentage.toStringAsFixed(1), baseStyle.copyWith(boldVal: true));
+            _setCell(sheet, 6, currentRow, result.startAt != null ? result.startAt!.toDate().toString().substring(11, 16) : '-', baseStyle);
+            _setCell(sheet, 7, currentRow, result.finishAt != null ? result.finishAt!.toDate().toString().substring(11, 16) : '-', baseStyle);
+            _setCell(sheet, 8, currentRow, "${(result.timeSpentSeconds / 60).toStringAsFixed(0)} m", baseStyle);
+            _setCell(sheet, 9, currentRow, result.isValidated ? "YA" : "TIDAK", baseStyle);
+            _setCell(sheet, 10, currentRow, result.proctorMessage.isNotEmpty ? result.proctorMessage : "-", baseStyle.copyWith(horizontalAlignVal: excel_package.HorizontalAlign.Left));
+          }
+          currentRow++;
+          no++;
+        }
+
+        // --- COLUMN WIDTH ADJUSTMENTS ---
+        sheet.setColumnWidth(0, 6.0);
+        sheet.setColumnWidth(1, 35.0);
+        sheet.setColumnWidth(2, 20.0);
+        sheet.setColumnWidth(3, 18.0);
+        sheet.setColumnWidth(4, 12.0);
+        sheet.setColumnWidth(5, 10.0);
+        sheet.setColumnWidth(6, 12.0);
+        sheet.setColumnWidth(7, 12.0);
+        sheet.setColumnWidth(8, 10.0);
+        sheet.setColumnWidth(9, 10.0);
+        sheet.setColumnWidth(10, 45.0);
       }
 
-      sheet.setColumnWidth(0, 8.0);
-      sheet.setColumnWidth(1, 35.0);
-      for (var i = 2; i < columns.length; i++) {
-        sheet.setColumnAutoFit(i);
+      if (defaultSheet != null && excel.sheets.length > 1) {
+        excel.delete(defaultSheet);
       }
-      sheet.setColumnWidth(5, 18.0);
-      sheet.setColumnWidth(6, 18.0);
-      sheet.setColumnWidth(9, 45.0);
 
-      String safeClassName = classroom.name?.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_') ?? 'Class';
-      String fileName = '${DateTime.now().millisecondsSinceEpoch}_${safeClassName}_ExamReport';
+      String suffix = exportAll ? "Semua_Kelas" : (specificClassId ?? "Report");
+      String fileName = 'Laporan_Ujian_${currentExam.title.replaceAll(' ', '_')}_$suffix';
+
       var fileBytes = excel.save();
-
-      if (fileBytes == null) throw Exception(AppHelper.translate('excel_encoding_failed'));
-
-      Uint8List uint8list = Uint8List.fromList(fileBytes);
-
-      if (kIsWeb) {
+      if (fileBytes != null) {
         await FileSaver.instance.saveFile(
           name: fileName,
-          bytes: uint8list,
-          fileExtension: 'xlsx',
-          mimeType: MimeType.microsoftExcel,
-        );
-      } else {
-        await FileSaver.instance.saveAs(
-          name: fileName,
-          bytes: uint8list,
+          bytes: Uint8List.fromList(fileBytes),
           fileExtension: 'xlsx',
           mimeType: MimeType.microsoftExcel,
         );
       }
 
-      _showSnackBar(context, AppHelper.translate('export_success'));
+      _showSnackBar(context, "Export Berhasil!");
     } catch (e) {
-      _showSnackBar(context, AppHelper.translate('export_failed', args: [e.toString()]), isError: true);
+      _showSnackBar(context, "Export Gagal: $e", isError: true);
     } finally {
       isExporting.value = false;
     }

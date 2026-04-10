@@ -1283,6 +1283,7 @@
   "classroom_label": "Classroom: {} | Exported: {}",
   "col_no": "No",
   "col_student_name": "Student Name",
+  "col_suspicious": "Suspicious Attempts",
   "col_status": "Status",
   "col_answered": "Answered",
   "col_mark": "Mark (%)",

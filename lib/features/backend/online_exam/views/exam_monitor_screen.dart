@@ -24,6 +24,8 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:skulhub/utils/services/app_service.dart';
+
 import '../controllers/exam_monitor_controller.dart';
 import 'exam_result_statistic_screen.dart';
 import 'exam_result_validation_screen.dart';
@@ -170,7 +172,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
               width: 140,
               child: pw.BarcodeWidget(
                 barcode: pw.Barcode.qrCode(),
-                data: token!,
+                data: token,
                 color: PdfColors.black,
               ),
             )
@@ -420,13 +422,15 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
         tooltip: AppHelper.translate('show_tokens'),
         onPressed: () => _showTokenDialog(context, exam),
       ),
+
+      // Tombol Bulk Resync Data Nilai Kelas
       Builder(
         builder: (builderContext) {
           return Obx(() {
             return IconButton(
-              icon: controller.isExporting.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(EvaIcons.downloadOutline),
-              tooltip: AppHelper.translate('export_to_excel'),
-              onPressed: controller.isExporting.value
+              icon: controller.isResyncing.value ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(EvaIcons.syncOutline),
+              tooltip: "Resync All Scores",
+              onPressed: controller.isResyncing.value
                   ? null
                   : () {
                       String targetClassId;
@@ -437,7 +441,123 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                       } else {
                         targetClassId = controller.monitoredClasses.first.id ?? '';
                       }
-                      controller.exportClassToExcel(context, targetClassId);
+
+                      // Karena _showCustomActionDialog ada di _ClassMonitorTab,
+                      // di sini kita gunakan showDialog standar dari Flutter
+                      showDialog(
+                        context: context,
+                        builder: (dialogContext) => Dialog(
+                          insetPadding: const EdgeInsets.all(16),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 600),
+                            child: Padding(
+                              padding: const EdgeInsets.all(24.0),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), shape: BoxShape.circle),
+                                        child: const Icon(EvaIcons.syncOutline, color: Colors.blue),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      const Expanded(
+                                        child: Text('Resynchronize Class', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 16),
+                                  const Text('Are you sure you want to recalculate scores for all students in this class based on the latest answer key?'),
+                                  const SizedBox(height: 28),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(AppHelper.translate('cancel'))),
+                                      const SizedBox(width: 8),
+                                      ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: Colors.blue,
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                        ),
+                                        onPressed: () {
+                                          Navigator.pop(dialogContext);
+                                          controller.bulkResyncClassScores(context, targetClassId);
+                                        },
+                                        child: const Text(
+                                          'Resync Scores',
+                                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+            );
+          });
+        },
+      ),
+
+      Builder(
+        builder: (builderContext) {
+          return Obx(() {
+            return IconButton(
+              icon: controller.isExporting.value ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(EvaIcons.downloadOutline),
+              tooltip: AppHelper.translate('export_to_excel'),
+              onPressed: controller.isExporting.value
+                  ? null
+                  : () {
+                      // Ambil ID kelas aktif dari TabController
+                      String activeClassId;
+                      if (controller.monitoredClasses.length > 1) {
+                        final tabController = DefaultTabController.maybeOf(context);
+                        int index = tabController?.index ?? 0;
+                        activeClassId = controller.monitoredClasses[index].id ?? '';
+                      } else {
+                        activeClassId = controller.monitoredClasses.first.id ?? '';
+                      }
+
+                      // Tampilkan Dialog Pilihan
+                      showDialog(
+                        context: context,
+                        builder: (context) => AlertDialog(
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                          title: const Text("Export ke Excel", style: TextStyle(fontWeight: FontWeight.bold)),
+                          content: const Text("Pilih cakupan data yang ingin di-export:"),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(context),
+                              child: const Text("Batal"),
+                            ),
+                            // Pilihan 1: Hanya kelas yang sedang dibuka
+                            ElevatedButton(
+                              onPressed: () {
+                                Navigator.pop(context);
+                                controller.exportToExcel(context, specificClassId: activeClassId);
+                              },
+                              child: const Text("Kelas Aktif"),
+                            ),
+                            // Pilihan 2: Semua kelas dalam satu file (Beda Sheet)
+                            if (controller.monitoredClasses.length > 1)
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700),
+                                onPressed: () {
+                                  Navigator.pop(context);
+                                  controller.exportToExcel(context, exportAll: true);
+                                },
+                                child: const Text("Semua Kelas", style: TextStyle(color: Colors.white)),
+                              ),
+                          ],
+                        ),
+                      );
                     },
             );
           });
@@ -840,7 +960,6 @@ class _ClassMonitorTab extends StatelessWidget {
     );
   }
 
-  // --- REDESIGNED COMPACT CARD ---
   Widget _buildStudentMonitorCard(
     BuildContext context, {
     required UserModel student,
@@ -859,7 +978,6 @@ class _ClassMonitorTab extends StatelessWidget {
 
     double progressPercentage = totalCount > 0 ? (answeredCount / totalCount) : 0.0;
 
-    // Safety check limit
     if (progressPercentage > 1.0) progressPercentage = 1.0;
 
     if (isPaused) {
@@ -902,7 +1020,6 @@ class _ClassMonitorTab extends StatelessWidget {
       }
     }
 
-    // --- Helper Method Progress Bar ---
     Widget buildProgressBar() {
       List<Color> gradientColors;
       if (isFinished || progressPercentage >= 1.0) {
@@ -914,7 +1031,7 @@ class _ClassMonitorTab extends StatelessWidget {
       }
 
       return Container(
-        height: 4, // Dipertipis dari 8 menjadi 4
+        height: 4,
         width: double.infinity,
         decoration: BoxDecoration(
           color: Theme.of(context).dividerColor.withOpacity(0.08),
@@ -979,7 +1096,6 @@ class _ClassMonitorTab extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // --- KIRI: Avatar, Score, & Badge Kelulusan ---
                 Column(
                   children: [
                     CircleAvatar(
@@ -999,7 +1115,7 @@ class _ClassMonitorTab extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          liveData.markPercentage.toStringAsFixed(1), // Hanya Skor
+                          liveData.markPercentage.toStringAsFixed(1),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
@@ -1007,7 +1123,6 @@ class _ClassMonitorTab extends StatelessWidget {
                           ),
                         ),
                       ),
-                      // BADGE KELULUSAN
                       if (liveData.passingStatus != ExamPassingStatus.pending) ...[
                         const SizedBox(height: 6),
                         Container(
@@ -1031,13 +1146,10 @@ class _ClassMonitorTab extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(width: 12),
-
-                // --- KANAN: Detail Content ---
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Baris 1: Nama dan Tombol Aksi
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
@@ -1070,10 +1182,7 @@ class _ClassMonitorTab extends StatelessWidget {
                           ),
                         ],
                       ),
-
                       const SizedBox(height: 4),
-
-                      // Baris 2: Badge Status & Warning Validasi
                       Wrap(
                         crossAxisAlignment: WrapCrossAlignment.center,
                         spacing: 8,
@@ -1090,8 +1199,6 @@ class _ClassMonitorTab extends StatelessWidget {
                               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor),
                             ),
                           ),
-
-                          // BADGE WARNING BELUM DINILAI / VALIDASI
                           if (needsGradingOrValidation) ...[
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -1115,23 +1222,18 @@ class _ClassMonitorTab extends StatelessWidget {
                           ],
                         ],
                       ),
-
-                      // Baris Tambahan: Info Waktu di Bawah Status
                       if (liveData != null && status != ExamResultStatus.pending && liveData.startAt != null) ...[
                         const SizedBox(height: 8),
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
                             children: [
-                              // 1. START TIME (Muncul jika bukan pending)
                               Icon(EvaIcons.clockOutline, size: 14, color: Theme.of(context).disabledColor),
                               const SizedBox(width: 4),
                               Text(
                                 "${AppHelper.translate('start').toSentenceCase()} ${DateFormat('HH:mm').format(liveData.startAt!.toDate())}",
                                 style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600),
                               ),
-
-                              // 2. END TIME & DURATION (Hanya muncul jika sudah submitted/auto_submitted)
                               if (status == ExamResultStatus.submitted || status == ExamResultStatus.auto_submitted) ...[
                                 if (liveData.finishAt != null) ...[
                                   const SizedBox(width: 8),
@@ -1154,10 +1256,7 @@ class _ClassMonitorTab extends StatelessWidget {
                           ),
                         ),
                       ],
-
                       const SizedBox(height: 8),
-
-                      // Baris 3: Progress Teks
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -1166,7 +1265,6 @@ class _ClassMonitorTab extends StatelessWidget {
                             "Progress",
                             style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
                           ),
-                          // Format Terjawab (10 lebih besar dari 30)
                           RichText(
                             text: TextSpan(
                               children: [
@@ -1183,13 +1281,8 @@ class _ClassMonitorTab extends StatelessWidget {
                           ),
                         ],
                       ),
-
                       const SizedBox(height: 8),
-
-                      // Baris 4: Progress Bar Modern (Gradient & Rounded)
                       buildProgressBar(),
-
-                      // Baris 5: Warning Flag Kecurangan
                       if (showCheatingWarning)
                         Container(
                           margin: const EdgeInsets.only(top: 12),
@@ -1217,8 +1310,6 @@ class _ClassMonitorTab extends StatelessWidget {
               ],
             ),
           ),
-
-          // Pesan Proktor (Jika Ada)
           if (proctorMessage.isNotEmpty)
             Container(
               width: double.infinity,
@@ -1247,6 +1338,8 @@ class _ClassMonitorTab extends StatelessWidget {
   }
 
   void _showStudentActionsBottomSheet(BuildContext context, UserModel student, ExamResultModel liveData) {
+    final timeFuture = AppService.getInternetTime();
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -1255,161 +1348,223 @@ class _ClassMonitorTab extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (bottomSheetContext) {
-        final isFinished = liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted;
-        final theme = Theme.of(context);
+        return FutureBuilder<DateTime?>(
+          future: timeFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return SafeArea(
+                child: Container(
+                  height: 250,
+                  alignment: Alignment.center,
+                  child: const CircularProgressIndicator(),
+                ),
+              );
+            }
 
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 24),
-                    decoration: BoxDecoration(
-                      color: theme.dividerColor.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(10),
+            final now = snapshot.data ?? DateTime.now();
+            final isFinished = liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted;
+            final theme = Theme.of(context);
+
+            final currentUserRole = Get.find<UserController>().userData.value?.role;
+            final isAdmin = currentUserRole == 'admin' || currentUserRole == 'adminDepartment';
+
+            final schedule = controller.exam.value?.classSchedules[liveData.classroomId];
+            final bool isScheduleEnded = schedule != null && now.isAfter(schedule.end);
+
+            final bool blockDestructiveActions = isScheduleEnded && !isAdmin;
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 24),
+                        decoration: BoxDecoration(
+                          color: theme.dividerColor.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                Text(
-                  AppHelper.translate('manage_exam'),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.disabledColor,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  student.name ?? AppHelper.translate('unknown_student'),
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 32),
+                    Text(
+                      AppHelper.translate('manage_exam'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.disabledColor,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      student.name ?? AppHelper.translate('unknown_student'),
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
 
-                _buildBottomSheetActionCard(
-                  context: context,
-                  icon: EvaIcons.messageCircleOutline,
-                  color: Colors.blue.shade500,
-                  title: AppHelper.translate('send_message'),
-                  subtitle: AppHelper.translate('send_message_desc'),
-                  onTap: () {
-                    context.pop();
-                    _showDirectMessageDialog(context, liveData);
-                  },
+                    if (blockDestructiveActions) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(EvaIcons.lockOutline, size: 14, color: Colors.red.shade700),
+                            const SizedBox(width: 6),
+                            Text(
+                              "Waktu ujian kelas ini telah berakhir",
+                              style: TextStyle(fontSize: 11, color: Colors.red.shade700, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 24),
+
+                    _buildBottomSheetActionCard(
+                      context: context,
+                      icon: EvaIcons.messageCircleOutline,
+                      color: Colors.blue.shade500,
+                      title: AppHelper.translate('send_message'),
+                      subtitle: AppHelper.translate('send_message_desc'),
+                      onTap: () {
+                        context.pop();
+                        _showDirectMessageDialog(context, liveData);
+                      },
+                    ),
+
+                    if (!isFinished) ...[
+                      const SizedBox(height: 12),
+                      _buildBottomSheetActionCard(
+                        context: context,
+                        icon: liveData.isPaused ? EvaIcons.playCircleOutline : EvaIcons.pauseCircleOutline,
+                        color: Colors.orange.shade500,
+                        title: liveData.isPaused ? AppHelper.translate('resume_exam') : AppHelper.translate('pause_exam'),
+                        subtitle: liveData.isPaused ? AppHelper.translate('resume_exam_desc') : AppHelper.translate('pause_exam_desc'),
+                        onTap: () {
+                          context.pop();
+                          if (liveData.isPaused) {
+                            controller.toggleStudentPause(context, liveData);
+                          } else {
+                            _showPauseDialog(context, liveData);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      _buildBottomSheetActionCard(
+                        context: context,
+                        icon: EvaIcons.checkmarkCircle2Outline,
+                        color: pastelGreen,
+                        title: AppHelper.translate('mark_as_done'),
+                        subtitle: AppHelper.translate('mark_as_done_desc'),
+                        onTap: () {
+                          context.pop();
+                          _showMarkAsDoneConfirmation(context, liveData);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      _buildBottomSheetActionCard(
+                        context: context,
+                        icon: EvaIcons.stopCircleOutline,
+                        color: Colors.red.shade500,
+                        title: AppHelper.translate('suspend_exam'),
+                        subtitle: AppHelper.translate('suspend_exam_desc'),
+                        isDestructive: true,
+                        onTap: () {
+                          context.pop();
+                          _showSuspendConfirmation(context, liveData);
+                        },
+                      ),
+                    ],
+
+                    if (!blockDestructiveActions) ...[
+                      const SizedBox(height: 12),
+                      _buildBottomSheetActionCard(
+                        context: context,
+                        icon: EvaIcons.refreshOutline,
+                        color: Colors.purple.shade400,
+                        title: AppHelper.translate('reset_exam'),
+                        subtitle: AppHelper.translate('reset_exam_desc'),
+                        onTap: () {
+                          context.pop();
+                          _showResetConfirmation(context, liveData);
+                        },
+                      ),
+                    ],
+
+                    if (isFinished) ...[
+                      const SizedBox(height: 12),
+                      _buildBottomSheetActionCard(
+                        context: context,
+                        icon: EvaIcons.pieChartOutline,
+                        color: Colors.blueAccent.shade400,
+                        title: AppHelper.translate('view_statistics'),
+                        subtitle: AppHelper.translate('view_statistics_desc'),
+                        onTap: () {
+                          context.pop();
+                          AppRoutes.pushGlobalScreen(
+                            child: ExamResultStatisticScreen(result: liveData, student: student),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      _buildBottomSheetActionCard(
+                        context: context,
+                        icon: EvaIcons.edit2Outline,
+                        color: Colors.teal.shade500,
+                        title: AppHelper.translate('validate_result'),
+                        subtitle: AppHelper.translate('validate_result_desc'),
+                        onTap: () {
+                          context.pop();
+                          AppRoutes.pushGlobalScreen(
+                            child: ExamResultValidationScreen(result: liveData, student: student),
+                          );
+                        },
+                      ),
+
+                      const SizedBox(height: 12),
+                      _buildBottomSheetActionCard(
+                        context: context,
+                        icon: EvaIcons.syncOutline,
+                        color: Colors.orangeAccent.shade400,
+                        title: "Resynchronize Score",
+                        subtitle: "Recalculate score using latest answer key",
+                        onTap: () {
+                          context.pop();
+                          controller.resyncStudentScore(context, liveData.id);
+                        },
+                      ),
+
+                      if (!blockDestructiveActions) ...[
+                        const SizedBox(height: 12),
+                        _buildBottomSheetActionCard(
+                          context: context,
+                          icon: EvaIcons.trash2Outline,
+                          color: Colors.redAccent.shade400,
+                          title: AppHelper.translate('delete_exam'),
+                          subtitle: AppHelper.translate('delete_exam_desc'),
+                          isDestructive: true,
+                          onTap: () {
+                            context.pop();
+                            _showDeleteConfirmation(context, liveData);
+                          },
+                        ),
+                      ],
+                    ],
+                  ],
                 ),
-
-                if (!isFinished) ...[
-                  const SizedBox(height: 12),
-                  _buildBottomSheetActionCard(
-                    context: context,
-                    icon: liveData.isPaused ? EvaIcons.playCircleOutline : EvaIcons.pauseCircleOutline,
-                    color: Colors.orange.shade500,
-                    title: liveData.isPaused ? AppHelper.translate('resume_exam') : AppHelper.translate('pause_exam'),
-                    subtitle: liveData.isPaused ? AppHelper.translate('resume_exam_desc') : AppHelper.translate('pause_exam_desc'),
-                    onTap: () {
-                      context.pop();
-                      if (liveData.isPaused) {
-                        controller.toggleStudentPause(context, liveData);
-                      } else {
-                        _showPauseDialog(context, liveData);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  _buildBottomSheetActionCard(
-                    context: context,
-                    icon: EvaIcons.checkmarkCircle2Outline,
-                    color: pastelGreen,
-                    title: AppHelper.translate('mark_as_done'),
-                    subtitle: AppHelper.translate('mark_as_done_desc'),
-                    onTap: () {
-                      context.pop();
-                      _showMarkAsDoneConfirmation(context, liveData);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  _buildBottomSheetActionCard(
-                    context: context,
-                    icon: EvaIcons.stopCircleOutline,
-                    color: Colors.red.shade500,
-                    title: AppHelper.translate('suspend_exam'),
-                    subtitle: AppHelper.translate('suspend_exam_desc'),
-                    isDestructive: true,
-                    onTap: () {
-                      context.pop();
-                      _showSuspendConfirmation(context, liveData);
-                    },
-                  ),
-                ],
-
-                const SizedBox(height: 12),
-                _buildBottomSheetActionCard(
-                  context: context,
-                  icon: EvaIcons.refreshOutline,
-                  color: Colors.purple.shade400,
-                  title: AppHelper.translate('reset_exam'),
-                  subtitle: AppHelper.translate('reset_exam_desc'),
-                  onTap: () {
-                    context.pop();
-                    _showResetConfirmation(context, liveData);
-                  },
-                ),
-
-                if (isFinished) ...[
-                  const SizedBox(height: 12),
-                  _buildBottomSheetActionCard(
-                    context: context,
-                    icon: EvaIcons.pieChartOutline,
-                    color: Colors.blueAccent.shade400,
-                    title: AppHelper.translate('view_statistics'),
-                    subtitle: AppHelper.translate('view_statistics_desc'),
-                    onTap: () {
-                      context.pop();
-                      AppRoutes.pushGlobalScreen(
-                        child: ExamResultStatisticScreen(result: liveData, student: student),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  _buildBottomSheetActionCard(
-                    context: context,
-                    icon: EvaIcons.edit2Outline,
-                    color: Colors.teal.shade500,
-                    title: AppHelper.translate('validate_result'),
-                    subtitle: AppHelper.translate('validate_result_desc'),
-                    onTap: () {
-                      context.pop();
-                      AppRoutes.pushGlobalScreen(
-                        child: ExamResultValidationScreen(result: liveData, student: student),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  _buildBottomSheetActionCard(
-                    context: context,
-                    icon: EvaIcons.trash2Outline,
-                    color: Colors.redAccent.shade400,
-                    title: AppHelper.translate('delete_exam'),
-                    subtitle: AppHelper.translate('delete_exam_desc'),
-                    isDestructive: true,
-                    onTap: () {
-                      context.pop();
-                      _showDeleteConfirmation(context, liveData);
-                    },
-                  ),
-                ],
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -1502,7 +1657,9 @@ class _ClassMonitorTab extends StatelessWidget {
                   children: [
                     icon,
                     const SizedBox(width: 12),
-                    Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    Expanded(
+                      child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),

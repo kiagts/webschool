@@ -1283,6 +1283,7 @@
   "classroom_label": "Kelas: {} | Diekspor: {}",
   "col_no": "No",
   "col_student_name": "Nama Siswa",
+  "col_suspicious": "Indikasi Kecurangan",
   "col_status": "Status",
   "col_answered": "Dijawab",
   "col_mark": "Nilai (%)",

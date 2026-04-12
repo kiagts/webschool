@@ -1,8 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
-// --- TAMBAHAN IMPORT UNTUK PRINT & PDF ---
+// --- IMPORT UNTUK PRINT & PDF ---
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -10,6 +11,10 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/models/setting/institution_setting_model.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+
+// --- IMPORT UNTUK EXCEL ---
+import 'package:excel/excel.dart' as excel_package;
+import 'package:file_saver/file_saver.dart';
 // -----------------------------------------
 
 import 'package:skulhub/controller/user_controller.dart';
@@ -34,6 +39,7 @@ class OnlineExamEventDetailController extends GetxController {
 
   final isLoading = RxBool(true);
   final isPrinting = RxBool(false);
+  final isExporting = RxBool(false);
 
   // Data State
   final Rxn<ExamEventModel> event = Rxn<ExamEventModel>();
@@ -122,7 +128,6 @@ class OnlineExamEventDetailController extends GetxController {
   // UI HELPERS (Jadwal & Teks)
   // ==========================================
 
-  /// Mendapatkan rentang jam ujian
   String getExamTimeRangeText(OnlineExamModel exam) {
     final relevantClasses = getRelevantClassIds(exam);
     if (relevantClasses.isEmpty || exam.classSchedules.isEmpty) return "Belum diatur";
@@ -133,12 +138,8 @@ class OnlineExamEventDetailController extends GetxController {
     for (var classId in relevantClasses) {
       final schedule = exam.classSchedules[classId];
       if (schedule != null) {
-        if (earliestStart == null || schedule.start.isBefore(earliestStart)) {
-          earliestStart = schedule.start;
-        }
-        if (latestEnd == null || schedule.end.isAfter(latestEnd)) {
-          latestEnd = schedule.end;
-        }
+        if (earliestStart == null || schedule.start.isBefore(earliestStart)) earliestStart = schedule.start;
+        if (latestEnd == null || schedule.end.isAfter(latestEnd)) latestEnd = schedule.end;
       }
     }
 
@@ -149,7 +150,6 @@ class OnlineExamEventDetailController extends GetxController {
     return "Waktu tidak valid";
   }
 
-  /// Mendapatkan format tanggal ujian (Menampilkan tgl/bulan saja untuk UI ringkas)
   String getExamDateText(OnlineExamModel exam) {
     final relevantClasses = getRelevantClassIds(exam);
     if (relevantClasses.isEmpty || exam.classSchedules.isEmpty) return "-";
@@ -160,12 +160,8 @@ class OnlineExamEventDetailController extends GetxController {
     for (var classId in relevantClasses) {
       final schedule = exam.classSchedules[classId];
       if (schedule != null) {
-        if (earliestStart == null || schedule.start.isBefore(earliestStart)) {
-          earliestStart = schedule.start;
-        }
-        if (latestEnd == null || schedule.end.isAfter(latestEnd)) {
-          latestEnd = schedule.end;
-        }
+        if (earliestStart == null || schedule.start.isBefore(earliestStart)) earliestStart = schedule.start;
+        if (latestEnd == null || schedule.end.isAfter(latestEnd)) latestEnd = schedule.end;
       }
     }
 
@@ -293,11 +289,7 @@ class OnlineExamEventDetailController extends GetxController {
             pageFormat: pageFormat,
             margin: const pw.EdgeInsets.all(16),
             build: (pw.Context context) {
-              return pw.Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: chunk,
-              );
+              return pw.Wrap(spacing: 12, runSpacing: 12, children: chunk);
             },
           ),
         );
@@ -315,7 +307,6 @@ class OnlineExamEventDetailController extends GetxController {
     }
   }
 
-  // DESAIN LAYOUT PDF
   pw.Widget _buildExamCardPdf({
     required UserModel student,
     required String className,
@@ -460,6 +451,204 @@ class OnlineExamEventDetailController extends GetxController {
   }
 
   // ==========================================
+  // EXPORT SEMUA NILAI EVENT KE EXCEL
+  // ==========================================
+
+  void _setCell(excel_package.Sheet sheet, int colIndex, int rowIndex, dynamic value, excel_package.CellStyle style) {
+    var cell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex, rowIndex: rowIndex));
+    if (value is String) {
+      cell.value = excel_package.TextCellValue(value);
+    } else if (value is int) {
+      cell.value = excel_package.IntCellValue(value);
+    } else if (value is double) {
+      cell.value = excel_package.DoubleCellValue(value);
+    }
+    cell.cellStyle = style;
+  }
+
+  Future<void> exportAllResultsToExcel(BuildContext context) async {
+    if (isExporting.value) return;
+    isExporting.value = true;
+
+    try {
+      final currentEvent = event.value;
+      if (currentEvent == null) throw Exception("Event tidak ditemukan");
+
+      if (_allExams.isEmpty) throw Exception("Tidak ada data ujian untuk direkap pada event ini.");
+
+      final excel = excel_package.Excel.createExcel();
+      String? defaultSheet = excel.getDefaultSheet();
+
+      // 1. Kumpulkan semua ID kelas yang terlibat
+      final Set<String> allInvolvedClassIds = {};
+      for (var exam in _allExams) {
+        allInvolvedClassIds.addAll(exam.assignedClassIds);
+      }
+
+      if (allInvolvedClassIds.isEmpty) throw Exception("Tidak ada kelas yang terhubung dengan event ini.");
+
+      // 2. Ubah Set ID menjadi List Objek Kelas agar bisa di-sort
+      List<ClassroomModel> sortedClasses = [];
+      for (var classId in allInvolvedClassIds) {
+        final classroom = classroomsMap[classId];
+        if (classroom != null) {
+          sortedClasses.add(classroom);
+        }
+      }
+
+      // Urutkan List kelas berdasarkan nama secara Ascending (A, B, C...)
+      sortedClasses.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+
+      // 3. Loop per Kelas yang sudah diurutkan
+      for (var classroom in sortedClasses) {
+        String classId = classroom.id ?? '';
+
+        String sheetName = classroom.name?.replaceAll(RegExp(r'[\\/?*\[\]:]'), '') ?? 'Kelas';
+        if (sheetName.length > 30) sheetName = sheetName.substring(0, 30);
+
+        excel_package.Sheet sheet = excel[sheetName];
+
+        // --- STYLING ---
+        final borderSide = excel_package.Border(
+          borderStyle: excel_package.BorderStyle.Thin,
+          borderColorHex: excel_package.ExcelColor.fromHexString('FFD6D6D6'),
+        );
+        final baseStyle = excel_package.CellStyle(
+          fontSize: 10,
+          fontFamily: excel_package.getFontFamily(excel_package.FontFamily.Calibri),
+          verticalAlign: excel_package.VerticalAlign.Center,
+          horizontalAlign: excel_package.HorizontalAlign.Center,
+          leftBorder: borderSide,
+          rightBorder: borderSide,
+          topBorder: borderSide,
+          bottomBorder: borderSide,
+        );
+        final headerStyle = baseStyle.copyWith(
+          fontSizeVal: 11,
+          boldVal: true,
+          fontColorHexVal: excel_package.ExcelColor.white,
+          backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FF1A237E'),
+        );
+        final titleStyle = excel_package.CellStyle(
+          fontSize: 14,
+          bold: true,
+          horizontalAlign: excel_package.HorizontalAlign.Left,
+        );
+
+        // Style Background Merah untuk nilai yang kosong / tidak hadir
+        final missingStyle = baseStyle.copyWith(
+          fontColorHexVal: excel_package.ExcelColor.white,
+          backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FFD32F2F'), // Merah
+          boldVal: true,
+        );
+
+        final students = await getStudentsForClass(classId);
+        final classExams = _allExams.where((e) => e.assignedClassIds.contains(classId)).toList();
+
+        classExams.sort((a, b) => a.title.compareTo(b.title));
+
+        final resultsSnap = await dbRefs.examResultsRef.where('classroomId', isEqualTo: classId).get();
+
+        final studentResultsMap = <String, Map<String, dynamic>>{};
+        for (var doc in resultsSnap.docs) {
+          final data = doc.data() as Map<String, dynamic>;
+          final sId = data['studentId'] as String?;
+          final eId = data['examId'] as String?;
+          if (sId != null && eId != null) {
+            studentResultsMap.putIfAbsent(sId, () => {});
+            studentResultsMap[sId]![eId] = data;
+          }
+        }
+
+        sheet.merge(excel_package.CellIndex.indexByString("A1"), excel_package.CellIndex.indexByColumnRow(columnIndex: classExams.length + 2, rowIndex: 0));
+        sheet.cell(excel_package.CellIndex.indexByString("A1")).value = excel_package.TextCellValue("REKAP NILAI EVENT: ${(currentEvent.title).toUpperCase()}");
+        sheet.cell(excel_package.CellIndex.indexByString("A1")).cellStyle = titleStyle;
+
+        sheet.merge(excel_package.CellIndex.indexByString("A2"), excel_package.CellIndex.indexByColumnRow(columnIndex: classExams.length + 2, rowIndex: 1));
+        sheet.cell(excel_package.CellIndex.indexByString("A2")).value = excel_package.TextCellValue("Kelas: ${classroom.name}");
+        sheet.cell(excel_package.CellIndex.indexByString("A2")).cellStyle = titleStyle.copyWith(fontSizeVal: 11, boldVal: false);
+
+        sheet.setRowHeight(0, 30);
+        sheet.setRowHeight(1, 20);
+        sheet.setRowHeight(2, 10);
+
+        List<String> columns = ['No', 'Nama Siswa'];
+        for (var exam in classExams) {
+          columns.add(exam.title);
+        }
+        columns.add('RATA-RATA');
+
+        int headerRow = 3;
+        sheet.setRowHeight(headerRow, 25);
+        for (var i = 0; i < columns.length; i++) {
+          _setCell(sheet, i, headerRow, columns[i], headerStyle);
+        }
+
+        int currentRow = headerRow + 1;
+        int no = 1;
+        for (var student in students) {
+          _setCell(sheet, 0, currentRow, no, baseStyle);
+          _setCell(sheet, 1, currentRow, student.name ?? '-', baseStyle.copyWith(horizontalAlignVal: excel_package.HorizontalAlign.Left));
+
+          double totalScore = 0;
+          int examTaken = 0;
+
+          for (int cIndex = 0; cIndex < classExams.length; cIndex++) {
+            final exam = classExams[cIndex];
+            final resultData = studentResultsMap[student.id]?.cast<String, dynamic>()[exam.id];
+
+            int colPos = 2 + cIndex;
+
+            if (resultData != null) {
+              // Jika ada nilainya, pakai baseStyle biasa
+              double score = double.tryParse('${resultData['markPercentage']}') ?? 0.0;
+              totalScore += score;
+              examTaken++;
+
+              _setCell(sheet, colPos, currentRow, double.parse(score.toStringAsFixed(1)), baseStyle);
+            } else {
+              // Jika kosong, gunakan missingStyle (Background Merah)
+              _setCell(sheet, colPos, currentRow, "-", missingStyle);
+            }
+          }
+
+          double avg = examTaken > 0 ? (totalScore / classExams.length) : 0.0;
+          _setCell(sheet, classExams.length + 2, currentRow, double.parse(avg.toStringAsFixed(1)), baseStyle.copyWith(boldVal: true));
+
+          currentRow++;
+          no++;
+        }
+
+        sheet.setColumnWidth(0, 5.0);
+        sheet.setColumnWidth(1, 35.0);
+        for (var i = 2; i < columns.length; i++) {
+          sheet.setColumnWidth(i, 20.0);
+        }
+      }
+
+      if (defaultSheet != null && excel.sheets.length > 1) {
+        excel.delete(defaultSheet);
+      }
+
+      String fileName = 'Rekap_Nilai_${currentEvent.title.replaceAll(' ', '_')}';
+      var fileBytes = excel.save();
+      if (fileBytes != null) {
+        if (kIsWeb) {
+          await FileSaver.instance.saveFile(name: fileName, bytes: Uint8List.fromList(fileBytes), fileExtension: 'xlsx', mimeType: MimeType.microsoftExcel);
+        } else {
+          await FileSaver.instance.saveAs(name: fileName, bytes: Uint8List.fromList(fileBytes), fileExtension: 'xlsx', mimeType: MimeType.microsoftExcel);
+        }
+      }
+
+      AppSnackbar.success(context, "Rekap nilai Event berhasil di-export!");
+    } catch (e) {
+      AppSnackbar.error(context, "Export Gagal: $e");
+    } finally {
+      isExporting.value = false;
+    }
+  }
+
+  // ==========================================
   // FILTERING & STATUS LOGIC
   // ==========================================
 
@@ -474,7 +663,6 @@ class OnlineExamEventDetailController extends GetxController {
       filtered = _allExams.where((e) => getSubjectName(e.subjectId) == selectedSubjectFilter.value).toList();
     }
 
-    // --- URUTKAN BERDASARKAN EXAM CODE/TITLE ---
     filtered.sort((a, b) => (a.title).compareTo(b.title));
 
     activeExams.clear();
@@ -569,16 +757,10 @@ class OnlineExamEventDetailController extends GetxController {
 
   String getSubjectName(String subjectId) => subjectsMap[subjectId]?.name ?? subjectId;
 
-  // --- MENGGUNAKAN NAMA KELAS DAN DIURUTKAN A-Z ---
   String getClassNames(List<String> classIds) {
     if (classIds.isEmpty) return 'Belum dialokasikan';
-
-    // Mapping ke nama kelas
     List<String> classNames = classIds.map((id) => classroomsMap[id]?.name ?? 'Kelas').toList();
-
-    // Sort alphabet
     classNames.sort((a, b) => a.compareTo(b));
-
     return classNames.join(', ');
   }
 }

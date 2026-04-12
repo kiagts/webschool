@@ -476,7 +476,6 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                   backgroundColor: Theme.of(context).cardColor,
                   elevation: 0,
                   scrolledUnderElevation: 0,
-                  // Title akan muncul jika discroll
                   title: innerBoxIsScrolled ? Text(event.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)) : const Text("Detail Ujian", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   actions: [
                     Obx(() {
@@ -489,54 +488,72 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            PopupMenuButton<String>(
-                              icon: Icon(EvaIcons.moreVerticalOutline, color: Theme.of(context).colorScheme.onSurface),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                              color: Theme.of(context).cardColor,
-                              onSelected: (value) {
-                                if (value == 'filter') {
-                                  _showSubjectFilterBottomSheet(context);
-                                } else if (value == 'detail') {
-                                  _showEventInfoBottomSheet(context, event);
-                                } else if (value == 'print') {
-                                  _showPrintCardsDialog(context);
-                                }
-                              },
-                              itemBuilder: (context) => [
-                                PopupMenuItem(
-                                  value: 'filter',
-                                  child: Row(
-                                    children: [
-                                      Icon(EvaIcons.funnelOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                                      const SizedBox(width: 12),
-                                      const Text("Filter Mata Pelajaran", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                                    ],
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: 'detail',
-                                  child: Row(
-                                    children: [
-                                      Icon(EvaIcons.infoOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                                      const SizedBox(width: 12),
-                                      const Text("Detail Ujian Online", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                                    ],
-                                  ),
-                                ),
-                                if (isAdmin)
-                                  PopupMenuItem(
-                                    value: 'print',
-                                    child: Row(
-                                      children: [
-                                        Icon(EvaIcons.printerOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                                        const SizedBox(width: 12),
-                                        const Text("Cetak Kartu Peserta", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                            controller.isExporting.value
+                                ? const Padding(
+                                    padding: EdgeInsets.all(12),
+                                    child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                                  )
+                                : PopupMenuButton<String>(
+                                    icon: Icon(EvaIcons.moreVerticalOutline, color: Theme.of(context).colorScheme.onSurface),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                    color: Theme.of(context).cardColor,
+                                    onSelected: (value) {
+                                      if (value == 'filter') {
+                                        _showSubjectFilterBottomSheet(context);
+                                      } else if (value == 'detail') {
+                                        _showEventInfoBottomSheet(context, event);
+                                      } else if (value == 'print') {
+                                        _showPrintCardsDialog(context);
+                                      } else if (value == 'export') {
+                                        controller.exportAllResultsToExcel(context);
+                                      }
+                                    },
+                                    itemBuilder: (context) => [
+                                      PopupMenuItem(
+                                        value: 'filter',
+                                        child: Row(
+                                          children: [
+                                            Icon(EvaIcons.funnelOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                                            const SizedBox(width: 12),
+                                            const Text("Filter Mata Pelajaran", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                                          ],
+                                        ),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'detail',
+                                        child: Row(
+                                          children: [
+                                            Icon(EvaIcons.infoOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                                            const SizedBox(width: 12),
+                                            const Text("Detail Ujian Online", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                                          ],
+                                        ),
+                                      ),
+                                      if (isAdmin) ...[
+                                        PopupMenuItem(
+                                          value: 'print',
+                                          child: Row(
+                                            children: [
+                                              Icon(EvaIcons.printerOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                                              const SizedBox(width: 12),
+                                              const Text("Cetak Kartu Peserta", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                                            ],
+                                          ),
+                                        ),
+                                        PopupMenuItem(
+                                          value: 'export',
+                                          child: Row(
+                                            children: [
+                                              Icon(EvaIcons.downloadOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                                              const SizedBox(width: 12),
+                                              const Text("Rekap Semua Nilai", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                                            ],
+                                          ),
+                                        ),
                                       ],
-                                    ),
+                                    ],
                                   ),
-                              ],
-                            ),
-                            if (hasFilter)
+                            if (hasFilter && !controller.isExporting.value)
                               Positioned(
                                 top: 12,
                                 right: 12,
@@ -557,11 +574,10 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                   ],
                 ),
 
-                // --- KONTEN HEADER MINIMALIS (HANYA JUDUL) ---
                 SliverToBoxAdapter(
                   child: Container(
                     color: Colors.transparent,
-                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 16), // Padding bawah disesuaikan agar dekat dengan TabBar
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
                     child: Text(
                       event.title,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, height: 1.3),
@@ -569,7 +585,6 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                   ),
                 ),
 
-                // --- STICKY TAB BAR ---
                 SliverAppBar(
                   pinned: true,
                   primary: false,
@@ -613,7 +628,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
             },
 
             body: TabBarView(
-              physics: const NeverScrollableScrollPhysics(), // NONAKTIFKAN SCROLL/SWIPE DI TAB VIEW
+              physics: const NeverScrollableScrollPhysics(),
               children: [
                 _ExamTabContent(exams: controller.activeExams, controller: controller, emptyMsg: "Tidak ada ujian yang aktif hari ini."),
                 _ExamTabContent(exams: controller.upcomingExams, controller: controller, emptyMsg: "Tidak ada ujian yang akan datang."),
@@ -690,7 +705,6 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
     final dayFormat = DateFormat('dd');
     final timeFormat = DateFormat('HH:mm');
 
-    // Mengambil rentang waktu awal dan akhir dari jadwal kelas
     DateTime? earliestStart;
     DateTime? latestEnd;
     for (var classId in relevantClassIds) {
@@ -701,7 +715,6 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
       }
     }
 
-    // Fallback jika tidak ada jadwal
     earliestStart ??= DateTime.now();
     latestEnd ??= earliestStart.add(Duration(minutes: exam.durationMinutes));
 
@@ -737,7 +750,6 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // --- 1. KIRI: BLOK TANGGAL & WAKTU FULL HEIGHT ---
                   Container(
                     width: 90,
                     decoration: BoxDecoration(
@@ -748,7 +760,6 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        // Start
                         Text(
                           monthFormat.format(earliestStart).toUpperCase(),
                           style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: accentColor, letterSpacing: 1),
@@ -763,13 +774,11 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentColor),
                         ),
 
-                        // Arrow
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Icon(EvaIcons.arrowDownwardOutline, size: 16, color: onSurfaceColor.withOpacity(0.2)),
                         ),
 
-                        // End
                         Text(
                           monthFormat.format(latestEnd).toUpperCase(),
                           style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.redAccent, letterSpacing: 1),
@@ -787,7 +796,6 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                     ),
                   ),
 
-                  // --- 2. KANAN: KONTEN UTAMA ---
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -814,7 +822,6 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                           ),
                           const SizedBox(height: 12),
 
-                          // Nama Kelas
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -831,7 +838,6 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                             ],
                           ),
                           const SizedBox(height: 12),
-                          // Jumlah Soal & Durasi (Kini Berdekatan)
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -842,7 +848,6 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                                 style: TextStyle(fontSize: 12, color: onSurfaceColor.withOpacity(0.6), fontWeight: FontWeight.w500),
                               ),
 
-                              // Divider kecil antara Soal dan Durasi
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 8),
                                 child: Text("•", style: TextStyle(fontSize: 12, color: onSurfaceColor.withOpacity(0.3))),
@@ -861,7 +866,6 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                     ),
                   ),
 
-                  // --- 3. Chevron Kanan (Hanya Desktop) ---
                   if (!ResponsiveBuilder.isMobile(context))
                     Padding(
                       padding: const EdgeInsets.only(right: 16),

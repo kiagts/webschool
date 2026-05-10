@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -12,11 +11,10 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 
 import '../controllers/online_exam_list_controller.dart';
 import 'online_exam_form_screen.dart';
-// import 'online_exam_form_screen.dart'; // Import your Exam Form screen here
 
 class OnlineExamListScreen extends StatefulWidget {
   final String eventId;
-  final String? eventTitle; // Optional: to display in AppBar
+  final String? eventTitle;
 
   const OnlineExamListScreen({super.key, required this.eventId, this.eventTitle});
 
@@ -32,7 +30,6 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
   @override
   void initState() {
     super.initState();
-    // Use tag to allow multiple instances (if user opens multiple events)
     controller = Get.put(
       OnlineExamListController(context: context, eventId: widget.eventId),
       tag: 'exam_list_${widget.eventId}',
@@ -59,19 +56,19 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor, // Background scaffold yang soft
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Exams List',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 17, fontWeight: FontWeight.w700),
             ),
             if (widget.eventTitle != null)
               Text(
                 widget.eventTitle!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
               ),
           ],
         ),
@@ -81,6 +78,10 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
           icon: const Icon(EvaIcons.arrowBackOutline),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(color: Theme.of(context).dividerColor.withOpacity(0.05), height: 1), // Border sangat subtle
         ),
       ),
       body: ResponsiveBuilder(
@@ -94,7 +95,7 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
     return Column(
       children: [
         Padding(
-          padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: isMobile ? kSpacing : desktopContentPadding),
+          padding: EdgeInsets.symmetric(vertical: 10, horizontal: isMobile ? 16 : desktopContentPadding),
           child: Row(
             children: [
               Expanded(child: _searchWidget()),
@@ -112,7 +113,7 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
               return _emptyState();
             }
             return SingleChildScrollView(
-              padding: EdgeInsets.symmetric(horizontal: isMobile ? kSpacing : desktopContentPadding, vertical: kSpacing),
+              padding: EdgeInsets.only(left: isMobile ? 16 : desktopContentPadding, right: isMobile ? 16 : desktopContentPadding, bottom: 40),
               child: _gridList(isMobile),
             );
           }),
@@ -126,13 +127,23 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(EvaIcons.fileTextOutline, size: 48, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.2)),
-          const SizedBox(height: 12),
-          Text(
-            'No exams created yet',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Theme.of(context).primaryColor.withOpacity(0.04),
+              shape: BoxShape.circle,
             ),
+            child: Icon(EvaIcons.inboxOutline, size: 48, color: Theme.of(context).primaryColor.withOpacity(0.5)),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'No Exams Found',
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: Theme.of(context).colorScheme.onSurface),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Create your first exam to get started',
+            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
           ),
         ],
       ),
@@ -140,26 +151,35 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
   }
 
   Widget _searchWidget() {
-    return TextField(
-      controller: _searchTextController,
-      onChanged: _onSearchTextChanged,
-      style: AppDecoration.inputTextStyle(context),
-      decoration: InputDecoration(
-        hintText: 'Search exams...',
-        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 13),
-        border: InputBorder.none,
-        contentPadding: const EdgeInsets.only(top: 4),
-        prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-        suffixIcon: _searchTextController.text.isNotEmpty
-            ? IconButton(
-                icon: Icon(EvaIcons.closeCircle, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-                onPressed: () {
-                  _searchTextController.clear();
-                  controller.searchQuery.value = '';
-                  controller.updateDisplayItems();
-                },
-              )
-            : null,
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)), // Subtle border
+        boxShadow: Theme.of(context).brightness == Brightness.light ? [BoxShadow(color: Theme.of(context).primaryColor.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 2))] : [],
+      ),
+      child: TextField(
+        controller: _searchTextController,
+        onChanged: _onSearchTextChanged,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        decoration: InputDecoration(
+          hintText: 'Search exams...',
+          hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 13, fontWeight: FontWeight.normal),
+          border: InputBorder.none,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+          suffixIcon: _searchTextController.text.isNotEmpty
+              ? IconButton(
+                  icon: Icon(EvaIcons.closeCircle, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                  onPressed: () {
+                    _searchTextController.clear();
+                    controller.searchQuery.value = '';
+                    controller.updateDisplayItems();
+                  },
+                )
+              : null,
+        ),
       ),
     );
   }
@@ -170,14 +190,16 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
         final result = await AppRoutes.pushGlobalScreen(child: OnlineExamFormScreen(eventId: widget.eventId));
         if (result == true) controller.fetchExams();
       },
+      backgroundColor: Theme.of(context).primaryColor,
       builder: (_) => Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(EvaIcons.plus, color: Colors.white, size: 18),
           if (!isMobile) ...[
             const SizedBox(width: 8),
             const Text(
               'Add Exam',
-              style: TextStyle(color: Colors.white, fontSize: 13),
+              style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ],
         ],
@@ -188,105 +210,140 @@ class _OnlineExamListScreenState extends State<OnlineExamListScreen> {
   Widget _gridList(bool isMobile) {
     return StaggeredGrid.count(
       crossAxisCount: isMobile ? 1 : 3,
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
+      mainAxisSpacing: 16, // Jarak diperbesar sedikit agar lebih bernapas
+      crossAxisSpacing: 16,
       children: controller.displayExams.map((exam) {
         return _buildExamCard(exam);
       }).toList(),
     );
   }
 
-  Widget _buildExamCard(exam) {
-    // Note: Using 'dynamic' for exam in loop for brevity, but it is OnlineExamModel
+  Widget _buildExamCard(dynamic exam) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3)),
-        boxShadow: [
-          BoxShadow(
-            color: Theme.of(context).shadowColor.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(isDark ? 0.2 : 0.08)), // Sangat halus
+        boxShadow: isDark
+            ? []
+            : [
+                BoxShadow(
+                  color: Theme.of(context).primaryColor.withOpacity(0.03), // Shadow soft pastel
+                  blurRadius: 20,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
+                // Soft Category Badge
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.blue.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(4),
+                    color: Theme.of(context).primaryColor.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    exam.category,
-                    style: const TextStyle(fontSize: 10, color: Colors.blue, fontWeight: FontWeight.bold),
+                    exam.category.toString().toUpperCase(),
+                    style: TextStyle(fontSize: 9, letterSpacing: 0.8, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w800),
                   ),
                 ),
-                PopupMenuButton<String>(
-                  padding: EdgeInsets.zero,
-                  icon: Icon(Icons.more_horiz, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-                  onSelected: (val) async {
-                    if (val == 'delete') controller.deleteExam(exam.id);
-                    if (val == 'edit') {
-                      final result = await AppRoutes.pushGlobalScreen(
-                        child: OnlineExamFormScreen(eventId: widget.eventId, examId: exam.id),
-                      );
-                      if (result == true) controller.fetchExams();
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Delete', style: TextStyle(color: Colors.red)),
+                // Flat modern PopupMenu
+                Theme(
+                  data: Theme.of(context).copyWith(
+                    popupMenuTheme: PopupMenuThemeData(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      elevation: 4,
                     ),
-                  ],
+                  ),
+                  child: PopupMenuButton<String>(
+                    padding: EdgeInsets.zero,
+                    icon: Icon(EvaIcons.moreHorizontalOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                    onSelected: (val) async {
+                      if (val == 'delete') controller.deleteExam(exam.id);
+                      if (val == 'edit') {
+                        final result = await AppRoutes.pushGlobalScreen(
+                          child: OnlineExamFormScreen(eventId: widget.eventId, examId: exam.id),
+                        );
+                        if (result == true) controller.fetchExams();
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Row(
+                          children: [
+                            Icon(EvaIcons.edit2Outline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                            const SizedBox(width: 12),
+                            const Text('Edit', style: TextStyle(fontSize: 13)),
+                          ],
+                        ),
+                      ),
+                      PopupMenuDivider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.08)),
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(EvaIcons.trash2Outline, size: 16, color: Colors.red),
+                            SizedBox(width: 12),
+                            Text('Delete', style: TextStyle(color: Colors.red, fontSize: 13)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Text(
               exam.title,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Theme.of(context).colorScheme.onSurface, height: 1.3),
             ),
-            if (exam.code != null)
+            if (exam.code != null && exam.code.toString().isNotEmpty) ...[
+              const SizedBox(height: 4),
               Text(
                 'Code: ${exam.code}',
-                style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
               ),
-            const SizedBox(height: 12),
-            Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.5)),
-            const SizedBox(height: 12),
+            ],
+            const SizedBox(height: 16),
+            Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.08)), // Subtle divider
+            const SizedBox(height: 16),
             Row(
               children: [
-                Icon(EvaIcons.clockOutline, size: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-                const SizedBox(width: 4),
-                Text(
-                  '${exam.durationMinutes} mins',
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                ),
-                const Spacer(),
-                Icon(EvaIcons.peopleOutline, size: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-                const SizedBox(width: 4),
-                Text(
-                  '${exam.assignedClassIds.length} Classes',
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                ),
+                _buildInfoChip(context, EvaIcons.clockOutline, '${exam.durationMinutes} m'),
+                const SizedBox(width: 12),
+                _buildInfoChip(context, EvaIcons.inboxOutline, '${exam.assignedClassIds.length} Classes'),
               ],
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildInfoChip(BuildContext context, IconData icon, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+        ),
+      ],
     );
   }
 }

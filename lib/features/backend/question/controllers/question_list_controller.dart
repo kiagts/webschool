@@ -10,10 +10,15 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/user_service.dart';
-import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../views/question_form_screen.dart';
+
+class FolderNode {
+  final QuestionGroupModel group;
+  final int depth;
+  FolderNode(this.group, this.depth);
+}
 
 class QuestionListController extends GetxController {
   final BuildContext context;
@@ -21,18 +26,26 @@ class QuestionListController extends GetxController {
 
   UserModel? get user => Get.find<UserController>().userData.value;
   final dbRefs = Get.find<FirestoreReferences>();
+
+  // --- Folder System State ---
+  List<QuestionGroupModel> allFetchedGroups = [];
+  final currentGroups = RxList<QuestionGroupModel>([]);
+  final breadcrumbs = RxList<QuestionGroupModel>([]);
+  String? get currentParentId => breadcrumbs.isEmpty ? null : breadcrumbs.last.id;
+
+  // --- Question System State ---
   final items = RxList<QuestionModel>([]);
   final displayItems = RxList<QuestionModel>([]);
-  final selectedQuestionGroup = Rxn<QuestionGroupModel>();
   final teachers = RxList<UserModel>([]);
   final selectedTeacher = Rxn<UserModel>();
+
   final isLoading = RxBool(false);
   final totalItems = RxInt(0);
   final currentPage = 1.obs;
   final hasMorePages = RxBool(false);
   int pageSize = 20;
-  final searchQuery = ''.obs; // Reactive variable for search query
-  String _lastSearchQuery = ''; // Track last search query to detect changes
+  final searchQuery = ''.obs;
+  String _lastSearchQuery = '';
 
   // --- Bulk Selection State ---
   final selectedQuestions = <String>{}.obs;
@@ -40,114 +53,185 @@ class QuestionListController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    // Listen for search query changes to reset pagination
     searchQuery.listen((query) {
       if (query != _lastSearchQuery) {
         _lastSearchQuery = query;
         currentPage.value = 1;
-        displayItems.clear(); // Clear displayItems when search query changes
+        displayItems.clear();
         updateDisplayItems();
       }
     });
     getData();
   }
 
-  // Fetch all questions for the selected group
+  // ---> MENCEGAH DOUBLE CLICK & BUG BREADCRUMB <---
+  void enterGroup(QuestionGroupModel group) {
+    if (isLoading.value) return;
+    if (breadcrumbs.isNotEmpty && breadcrumbs.last.id == group.id) return;
+
+    breadcrumbs.add(group);
+    refreshData();
+  }
+
+  void goToBreadcrumb(int index) {
+    if (isLoading.value) return;
+
+    if (index == -1) {
+      if (breadcrumbs.isEmpty) return;
+      breadcrumbs.clear();
+    } else {
+      if (index >= breadcrumbs.length - 1) return;
+      breadcrumbs.value = breadcrumbs.sublist(0, index + 1);
+    }
+    refreshData();
+  }
+
+  bool goBack() {
+    if (isLoading.value) return false;
+
+    if (breadcrumbs.isNotEmpty) {
+      breadcrumbs.removeLast();
+      refreshData();
+      return true;
+    }
+    return false;
+  }
+
   Future<void> getData() async {
-    if (isLoading.value || selectedQuestionGroup.value == null) return;
-    isLoading.value = true;
-    selectedQuestions.clear(); // Clear selection on new fetch
+    if (isLoading.value) return;
+
+    Future.microtask(() => isLoading.value = true);
+    selectedQuestions.clear();
 
     try {
-      Query query = dbRefs.questionRef;
+      // 1. QUERY FOLDER DENGAN SERVER-SIDE FILTERING (HEMAT BANDWIDTH)
+      Future<List<QuestionGroupModel>> fetchGroups() async {
+        Query groupQuery = dbRefs.questionGroupRef;
 
-      // Filter by selected question group
-      query = query.where('group_id', isEqualTo: selectedQuestionGroup.value!.id);
+        if (user?.role == 'admin' && selectedTeacher.value != null) {
+          groupQuery = groupQuery.where('author_id', isEqualTo: selectedTeacher.value!.id);
+        } else if (user?.role == 'teacher') {
+          groupQuery = groupQuery.where('author_id', isEqualTo: user?.id);
+        }
 
-      // Apply teacher filter for admins
-      if (user?.role == 'admin' && selectedTeacher.value != null) {
-        query = query.where('author_id', isEqualTo: selectedTeacher.value!.id);
-      } else if (user?.role == 'teacher') {
-        query = query.where('author_id', isEqualTo: user?.id);
+        // Minta Firestore HANYA mengirimkan folder yang ada di direktori saat ini
+        if (currentParentId != null) {
+          groupQuery = groupQuery.where('parent_id', isEqualTo: currentParentId);
+        }
+
+        final snap = await groupQuery.get();
+        List<QuestionGroupModel> fetchedGroups = snap.docs.map((doc) => QuestionGroupModel.fromFirestore(doc)).toList();
+
+        // Local filtering hanya untuk Root (menjaga kompabilitas jika ada data lama tanpa parent_id)
+        if (currentParentId == null) {
+          fetchedGroups = fetchedGroups.where((g) => g.parentId == null || g.parentId!.isEmpty).toList();
+        }
+
+        fetchedGroups.sort((a, b) => (a.title ?? '').toLowerCase().compareTo((b.title ?? '').toLowerCase()));
+        return fetchedGroups;
       }
 
-      QuerySnapshot querySnapshot = await query.get();
-      items.assignAll(querySnapshot.docs.map<QuestionModel>((doc) => QuestionModel.fromFirestore(doc)).toList());
-      // Sort items by createdAt in descending order
-      items.sort((a, b) {
-        final aTime = a.createdAt?.millisecondsSinceEpoch ?? 0;
-        final bTime = b.createdAt?.millisecondsSinceEpoch ?? 0;
-        return bTime.compareTo(aTime); // Descending order
-      });
+      // 2. QUERY QUESTION
+      Future<List<QuestionModel>> fetchQuestions() async {
+        Query questionQuery = dbRefs.questionRef;
+
+        if (currentParentId == null) {
+          questionQuery = questionQuery.where('group_id', isNull: true);
+        } else {
+          questionQuery = questionQuery.where('group_id', isEqualTo: currentParentId);
+        }
+
+        if (user?.role == 'admin' && selectedTeacher.value != null) {
+          questionQuery = questionQuery.where('author_id', isEqualTo: selectedTeacher.value!.id);
+        } else if (user?.role == 'teacher') {
+          questionQuery = questionQuery.where('author_id', isEqualTo: user?.id);
+        }
+
+        final snap = await questionQuery.get();
+        List<QuestionModel> fetchedQuestions = snap.docs.map<QuestionModel>((doc) => QuestionModel.fromFirestore(doc)).toList();
+
+        fetchedQuestions.sort((a, b) {
+          final aTime = a.createdAt?.millisecondsSinceEpoch ?? 0;
+          final bTime = b.createdAt?.millisecondsSinceEpoch ?? 0;
+          return bTime.compareTo(aTime);
+        });
+
+        return fetchedQuestions;
+      }
+
+      // EKSEKUSI PARALEL AGAR CEPAT
+      final results = await Future.wait([fetchGroups(), fetchQuestions()]);
+
+      allFetchedGroups = results[0] as List<QuestionGroupModel>;
+      items.assignAll(results[1] as List<QuestionModel>);
       totalItems.value = items.length;
 
-      // Update displayed items for client-side pagination
       await updateDisplayItems();
     } catch (e) {
-      debugPrint('Error fetching questions: $e');
+      debugPrint('Error fetching contents: $e');
     } finally {
       isLoading.value = false;
-      update(); // Trigger GetX rebuild
+      update();
     }
   }
 
-  // Update displayed items based on search and pagination
   Future<void> updateDisplayItems() async {
     List<QuestionModel> filteredItems = items;
     if (searchQuery.value.trim().isNotEmpty) {
       final query = searchQuery.value.trim().toLowerCase();
+
       filteredItems = items.where((item) {
+        if ((item.prompt ?? '').toLowerCase().contains(query)) return true;
         final questionContent = item.questionContent ?? [];
         for (var content in questionContent) {
           if (content is Map<String, dynamic> && content['type'] == 'text') {
             final data = content['data'] as String? ?? '';
-            if (data.toLowerCase().contains(query)) {
-              return true;
-            }
+            if (data.toLowerCase().contains(query)) return true;
           }
         }
         return false;
       }).toList();
+
+      currentGroups.value = allFetchedGroups.where((g) {
+        return (g.title ?? '').toLowerCase().contains(query);
+      }).toList();
+    } else {
+      currentGroups.value = allFetchedGroups;
     }
 
-    // Apply client-side pagination
     final startIndex = (currentPage.value - 1) * pageSize;
     final endIndex = startIndex + pageSize;
     final newItems = filteredItems.take(endIndex).skip(startIndex).toList();
 
-    // Append new items for infinite pagination, replace only on first page or search query change
     if (currentPage.value == 1) {
-      displayItems.assignAll(newItems); // Replace items on first page
+      displayItems.assignAll(newItems);
     } else {
-      displayItems.addAll(newItems); // Append items for infinite pagination
+      displayItems.addAll(newItems);
     }
     hasMorePages.value = endIndex < filteredItems.length;
 
-    // Get unique teacher IDs from displayItems, excluding null or empty IDs
     List<String> teacherIds = displayItems.map((item) => item.authorId ?? 'xxx').where((id) => id.isNotEmpty && id != 'xxx').toSet().toList();
-
     if (teacherIds.isNotEmpty) {
       final existingTeacherIds = teachers.map((teacher) => teacher.id).toSet();
       final newTeacherIds = teacherIds.where((id) => !existingTeacherIds.contains(id)).toList();
       if (newTeacherIds.isNotEmpty) {
         final newTeachers = await UserService.getUserByListId(newTeacherIds);
-        teachers.addAll(newTeachers); // Append new teachers
+        teachers.addAll(newTeachers);
       }
     }
-
-    update(); // Trigger GetX rebuild
+    update();
   }
 
-  // Refresh data when group or teacher changes
   Future<void> refreshData() async {
     currentPage.value = 1;
     items.clear();
     displayItems.clear();
     teachers.clear();
+    currentGroups.clear();
+    allFetchedGroups.clear();
     await getData();
   }
 
-  // Load more items for infinite pagination
   void loadMore() {
     if (hasMorePages.value) {
       currentPage.value++;
@@ -155,58 +239,246 @@ class QuestionListController extends GetxController {
     }
   }
 
-  // --- Bulk Selection ---
-  void toggleSelection(String id) {
-    if (selectedQuestions.contains(id)) {
-      selectedQuestions.remove(id);
-    } else {
-      selectedQuestions.add(id);
+  Future<void> createGroup(String title) async {
+    if (title.isEmpty || user?.id == null) return;
+    try {
+      final newGroup = QuestionGroupModel(
+        id: dbRefs.questionGroupRef.doc().id,
+        parentId: currentParentId,
+        authorId: user!.id,
+        authorisedUsers: [],
+        title: title,
+        createdAt: Timestamp.now(),
+      );
+
+      await dbRefs.questionGroupRef.doc(newGroup.id).set(newGroup.toFirestore());
+      allFetchedGroups.insert(0, newGroup);
+      updateDisplayItems();
+    } catch (e) {
+      debugPrint("Error creating group: $e");
     }
+  }
+
+  Future<void> updateGroup(String groupId, String newTitle) async {
+    if (newTitle.isEmpty) return;
+    try {
+      int index = allFetchedGroups.indexWhere((g) => g.id == groupId);
+      if (index != -1) {
+        final oldGroup = allFetchedGroups[index];
+        allFetchedGroups[index] = QuestionGroupModel(id: oldGroup.id, parentId: oldGroup.parentId, authorId: oldGroup.authorId, authorisedUsers: oldGroup.authorisedUsers, title: newTitle, description: oldGroup.description, order: oldGroup.order, createdAt: oldGroup.createdAt);
+        updateDisplayItems();
+      }
+      await dbRefs.questionGroupRef.doc(groupId).update({'title': newTitle});
+    } catch (e) {
+      debugPrint("Error updating group: $e");
+    }
+  }
+
+  Future<void> confirmDeleteGroup(QuestionGroupModel group) async {
+    isLoading.value = true;
+    try {
+      final qSnap = await dbRefs.questionRef.where('group_id', isEqualTo: group.id).get();
+      final fSnap = await dbRefs.questionGroupRef.where('parent_id', isEqualTo: group.id).get();
+
+      int questionCount = qSnap.docs.length;
+      int folderCount = fSnap.docs.length;
+
+      isLoading.value = false;
+
+      String contentMessage = "Are you sure you want to delete the folder '${group.title}'?";
+      if (questionCount > 0 || folderCount > 0) {
+        contentMessage += "\n\nThis folder contains:";
+        if (folderCount > 0) contentMessage += "\n• $folderCount sub-folders";
+        if (questionCount > 0) contentMessage += "\n• $questionCount questions";
+        contentMessage += "\n\nDeleting this folder will ALSO permanently delete all contents inside it.";
+      }
+
+      showDialog(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          backgroundColor: Theme.of(context).cardColor,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text("Delete Folder", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          content: Text(contentMessage, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: Text(
+                "Cancel",
+                style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.bold),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(dialogCtx);
+
+                isLoading.value = true;
+                try {
+                  final batch = FirebaseFirestore.instance.batch();
+                  batch.delete(dbRefs.questionGroupRef.doc(group.id));
+                  for (var qDoc in qSnap.docs) batch.delete(qDoc.reference);
+                  for (var fDoc in fSnap.docs) batch.delete(fDoc.reference);
+
+                  await batch.commit();
+
+                  allFetchedGroups.removeWhere((g) => g.id == group.id);
+                  updateDisplayItems();
+                  AppSnackbar.success(context, 'Folder and its contents deleted successfully.');
+                } catch (e) {
+                  debugPrint("Error executing batch delete: $e");
+                  AppSnackbar.error(context, 'Failed to delete folder.');
+                } finally {
+                  isLoading.value = false;
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.redAccent,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              child: const Text(
+                "Delete",
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      isLoading.value = false;
+      debugPrint("Error checking group contents: $e");
+      AppSnackbar.error(context, "An error occurred while preparing to delete.");
+    }
+  }
+
+  Future<void> moveGroup(String groupId, String? newParentId) async {
+    try {
+      allFetchedGroups.removeWhere((g) => g.id == groupId);
+      updateDisplayItems();
+      await dbRefs.questionGroupRef.doc(groupId).update({'parent_id': newParentId});
+    } catch (e) {
+      debugPrint("Error moving group: $e");
+      refreshData();
+    }
+  }
+
+  Future<List<FolderNode>> getAllPotentialParents([String? currentGroupId]) async {
+    try {
+      // Untuk menu "Move" kita memang butuh load semua grup, tapi ini hanya berjalan SAAT menu move diklik, bukan saat load awal.
+      Query query = dbRefs.questionGroupRef;
+      if (user?.role == 'teacher') {
+        query = query.where('author_id', isEqualTo: user?.id);
+      }
+
+      final snap = await query.get();
+      List<QuestionGroupModel> allGroups = snap.docs.map((doc) => QuestionGroupModel.fromFirestore(doc)).toList();
+
+      Map<String?, List<QuestionGroupModel>> childrenMap = {};
+      for (var g in allGroups) {
+        childrenMap.putIfAbsent(g.parentId, () => []).add(g);
+      }
+
+      List<FolderNode> result = [];
+      void traverse(String? parentId, int depth) {
+        final children = childrenMap[parentId] ?? [];
+        children.sort((a, b) => (a.title ?? '').toLowerCase().compareTo((b.title ?? '').toLowerCase()));
+        for (var child in children) {
+          if (currentGroupId != null && child.id == currentGroupId) continue;
+          result.add(FolderNode(child, depth));
+          traverse(child.id, depth + 1);
+        }
+      }
+
+      traverse(null, 0);
+      return result;
+    } catch (e) {
+      debugPrint("Error fetching potential parents: $e");
+      return [];
+    }
+  }
+
+  Future<void> moveQuestion(String questionId, String? newGroupId) async {
+    try {
+      items.removeWhere((q) => q.id == questionId);
+      totalItems.value = items.length;
+      await updateDisplayItems();
+
+      await dbRefs.questionRef.doc(questionId).update({'group_id': newGroupId});
+      AppSnackbar.success(context, 'Question moved successfully.');
+    } catch (e) {
+      debugPrint("Error moving question: $e");
+      refreshData();
+    }
+  }
+
+  void toggleSelection(String id) {
+    if (selectedQuestions.contains(id))
+      selectedQuestions.remove(id);
+    else
+      selectedQuestions.add(id);
   }
 
   void toggleSelectAll() {
-    if (selectedQuestions.length == displayItems.length) {
+    if (selectedQuestions.length == displayItems.length)
       selectedQuestions.clear();
-    } else {
+    else
       selectedQuestions.addAll(displayItems.map((e) => e.id));
-    }
   }
 
-  // Delete Multiple items locally & in DB
   Future<void> deleteBulk() async {
     if (selectedQuestions.isEmpty) return;
-    AppDialog.show(
+
+    showDialog(
       context: context,
-      title: AppHelper.translate('delete_confirmation').toSentenceCase(),
-      content: 'Are you sure you want to delete ${selectedQuestions.length} selected questions?',
-      onConfirm: () async {
-        isLoading.value = true;
-        try {
-          final batch = FirebaseFirestore.instance.batch();
-          for (String id in selectedQuestions) {
-            batch.delete(dbRefs.questionRef.doc(id));
-          }
-          await batch.commit();
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(AppHelper.translate('delete_confirmation').toSentenceCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        content: Text('Are you sure you want to delete ${selectedQuestions.length} selected questions?', style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: Text(
+              "Cancel",
+              style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.bold),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(dialogCtx);
+              isLoading.value = true;
+              try {
+                final batch = FirebaseFirestore.instance.batch();
+                for (String id in selectedQuestions) {
+                  batch.delete(dbRefs.questionRef.doc(id));
+                }
+                await batch.commit();
 
-          // Client-Side Remove for Speed
-          items.removeWhere((q) => selectedQuestions.contains(q.id));
-          selectedQuestions.clear();
-          totalItems.value = items.length;
+                items.removeWhere((q) => selectedQuestions.contains(q.id));
+                selectedQuestions.clear();
+                totalItems.value = items.length;
 
-          // Re-apply display items logic locally
-          await updateDisplayItems();
-          AppSnackbar.success(context, 'Questions deleted successfully.');
-        } catch (e) {
-          debugPrint(e.toString());
-          AppSnackbar.error(context, 'Failed to delete questions: $e');
-        } finally {
-          isLoading.value = false;
-        }
-      },
+                await updateDisplayItems();
+                AppSnackbar.success(context, 'Questions deleted successfully.');
+              } catch (e) {
+                AppSnackbar.error(context, 'Failed to delete questions: $e');
+              } finally {
+                isLoading.value = false;
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text(
+              "Delete",
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  // Edit a question with Client-Side update
   void edit(QuestionModel item) async {
     final result = await AppRoutes.pushGlobalScreen(
       child: QuestionFormScreen(question: item),
@@ -214,43 +486,56 @@ class QuestionListController extends GetxController {
 
     if (result != null) {
       if (result is QuestionModel) {
-        // Fast Client-Side Replace
         int index = items.indexWhere((q) => q.id == item.id);
         if (index != -1) {
           items[index] = result;
-          await updateDisplayItems(); // Refresh view instantly
+          await updateDisplayItems();
         } else {
           await refreshData();
         }
       } else {
-        // Fallback
         await refreshData();
       }
     }
   }
 
-  // Delete a single question with Client-Side update
   void delete(QuestionModel item) async {
-    AppDialog.show(
+    showDialog(
       context: context,
-      title: AppHelper.translate('delete_confirmation').toSentenceCase(),
-      content: AppHelper.translate('delete_item_confirmation').toSentenceCase(),
-      onConfirm: () async {
-        await deleteData(data: item);
-
-        // Fast Client-Side Remove
-        items.removeWhere((q) => q.id == item.id);
-        selectedQuestions.remove(item.id);
-        totalItems.value = items.length;
-        await updateDisplayItems();
-
-        AppSnackbar.success(context, 'Question deleted successfully.');
-      },
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(AppHelper.translate('delete_confirmation').toSentenceCase(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        content: Text(AppHelper.translate('delete_item_confirmation').toSentenceCase(), style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: Text(
+              "Cancel",
+              style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.bold),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(dialogCtx);
+              await dbRefs.questionRef.doc(item.id).delete();
+              items.removeWhere((q) => q.id == item.id);
+              selectedQuestions.remove(item.id);
+              totalItems.value = items.length;
+              await updateDisplayItems();
+              AppSnackbar.success(context, 'Question deleted successfully.');
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text(
+              "Delete",
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
     );
-  }
-
-  // Delete a question from Firestore
-  Future<void> deleteData({required QuestionModel data}) async {
-    await dbRefs.questionRef.doc(data.id).delete();
   }
 }

@@ -14,10 +14,7 @@ class QuestionModel {
   List<String>? mcqAnswers;
   int? crosswordGrid;
   List<String>? crosswordAnswers;
-
-  // CHANGED: Store a list of encoded JSON strings, one for each variation
   List<String>? crosswordLayouts;
-
   List<String>? subjectivePossibleAnswers;
   bool? subjectiveAutoValidate;
   bool? subjectiveAllowFileUpload;
@@ -38,7 +35,7 @@ class QuestionModel {
     this.mcqAnswers,
     this.crosswordGrid,
     this.crosswordAnswers,
-    this.crosswordLayouts, // Updated
+    this.crosswordLayouts,
     this.subjectivePossibleAnswers,
     this.subjectiveAutoValidate,
     this.subjectiveAllowFileUpload,
@@ -65,10 +62,7 @@ class QuestionModel {
       mcqOptions: data['mcq_options'] is List ? (data['mcq_options'] as List).map((e) => McqOptionModel.fromMap(e as Map<String, dynamic>)).toList() : [],
       mcqAnswers: data['mcq_answers'] is List ? List<String>.from(data['mcq_answers'].map((e) => e as String? ?? '')) : [],
       crosswordAnswers: data['crossword_answers'] is List ? List<String>.from(data['crossword_answers'].map((e) => e as String? ?? '')) : [],
-
-      // Load List<String> from Firestore
       crosswordLayouts: data['crossword_layouts'] is List ? List<String>.from(data['crossword_layouts'].map((e) => e.toString())) : [],
-
       subjectivePossibleAnswers: data['subjective_possible_answers'] is List ? List<String>.from(data['subjective_possible_answers'].map((e) => e as String? ?? '')) : [],
       subjectiveAutoValidate: data['subjective_auto_validate'] is bool ? data['subjective_auto_validate'] as bool : false,
       subjectiveAllowFileUpload: data['subjective_allow_file_upload'] is bool ? data['subjective_allow_file_upload'] as bool : false,
@@ -93,7 +87,7 @@ class QuestionModel {
       'mcq_answers': mcqAnswers,
       'crossword_grid': crosswordGrid,
       'crossword_answers': crosswordAnswers,
-      'crossword_layouts': crosswordLayouts, // Save List<String>
+      'crossword_layouts': crosswordLayouts,
       'subjective_possible_answers': subjectivePossibleAnswers,
       'subjective_auto_validate': subjectiveAutoValidate,
       'subjective_allow_file_upload': subjectiveAllowFileUpload,
@@ -102,7 +96,10 @@ class QuestionModel {
       'created_at': createdAt ?? FieldValue.serverTimestamp(),
       'explanation': explanation,
     };
-    jsonMap.removeWhere((key, value) => value == null);
+
+    // PERUBAHAN DI SINI: Pengecualian untuk 'group_id' agar nilai null tetap tersimpan
+    jsonMap.removeWhere((key, value) => value == null && key != 'group_id');
+
     return jsonMap;
   }
 
@@ -117,7 +114,7 @@ class QuestionModel {
     List<String>? mcqAnswers,
     int? crosswordGrid,
     List<String>? crosswordAnswers,
-    List<String>? crosswordLayouts, // Updated
+    List<String>? crosswordLayouts,
     List<String>? subjectivePossibleAnswers,
     bool? subjectiveAutoValidate,
     bool? subjectiveAllowFileUpload,
@@ -203,7 +200,6 @@ class McqOptionModel {
     return jsonMap;
   }
 
-  // Tambahkan method copyWith di sini
   McqOptionModel copyWith({
     String? id,
     String? text,

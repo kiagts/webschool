@@ -13,23 +13,35 @@ class QuizQuestionManagementController extends GetxController {
   final BuildContext context;
   final dbRefs = Get.find<FirestoreReferences>();
   final UserModel? user = Get.find<UserController>().userData.value;
+
+  // --- Added Questions State ---
   final RxList<String> addedQuestionIds = <String>[].obs;
   final RxList<QuestionModel> addedQuestions = <QuestionModel>[].obs;
+  final RxList<QuestionModel> displayAddedQuestions = <QuestionModel>[].obs;
+  final RxInt totalAddedItems = 0.obs;
+
+  // --- Folder Navigation State (Drive-style) ---
+  final breadcrumbs = RxList<QuestionGroupModel>([]);
+  String? get currentParentId => breadcrumbs.isEmpty ? null : breadcrumbs.last.id;
+  List<QuestionGroupModel> allFetchedGroups = [];
+  final currentGroups = RxList<QuestionGroupModel>([]);
+
+  // --- Available Questions State ---
   final RxList<QuestionModel> availableQuestions = <QuestionModel>[].obs;
   final RxList<QuestionModel> displayQuestions = <QuestionModel>[].obs;
-  final RxList<QuestionModel> displayAddedQuestions = <QuestionModel>[].obs;
-  final Rxn<QuestionGroupModel> selectedQuestionGroup = Rxn<QuestionGroupModel>();
-  final RxList<QuestionGroupModel> questionGroups = <QuestionGroupModel>[].obs;
-  final RxList<UserModel> teachers = <UserModel>[].obs;
+  final RxList<QuestionGroupModel> allReferencedGroups = <QuestionGroupModel>[].obs;
+
   final RxBool isLoading = false.obs;
   final RxInt totalItems = 0.obs;
-  final RxInt totalAddedItems = 0.obs;
+
   final RxInt currentPage = 1.obs;
   final RxInt currentAddedPage = 1.obs;
   final RxBool hasMorePages = false.obs;
   final RxBool hasMoreAddedPages = false.obs;
+
   final int pageSize = 20;
   final int addedPageSize = 30;
+
   final RxString searchQuery = ''.obs;
   String _lastSearchQuery = '';
 
@@ -49,112 +61,137 @@ class QuizQuestionManagementController extends GetxController {
   }
 
   void initializeQuestions(List<dynamic> questionIds) {
-    addedQuestionIds.assignAll(
-      questionIds.whereType<String>().toList(),
-    );
-    _fetchAddedQuestions();
+    addedQuestionIds.assignAll(questionIds.whereType<String>().toList());
+    _fetchAllDataFirstTime();
   }
 
-  Future<void> _fetchAddedQuestions() async {
-    addedQuestions.clear();
-    questionGroups.clear();
-    isLoading.value = true;
+  Future<void> _fetchAllDataFirstTime() async {
+    if (isLoading.value) return;
+    Future.microtask(() => isLoading.value = true);
 
     try {
-      if (addedQuestionIds.isNotEmpty) {
-        addedQuestions.assignAll(
-          await FirebaseService.getItemsByListId<QuestionModel>(
-            collectionRef: dbRefs.questionRef,
-            listIds: addedQuestionIds,
-            fromFirestore: (doc) => QuestionModel.fromFirestore(doc),
-          ),
-        );
-      }
-      totalAddedItems.value = addedQuestions.length;
-      await updateDisplayAddedQuestions();
-
-      // Fetch question groups based on added questions
-      List<String> groupIds = addedQuestions.map((question) => question.groupId ?? '').where((id) => id.isNotEmpty).toSet().toList();
-      if (groupIds.isNotEmpty) {
-        final existingGroupIds = questionGroups.map((group) => group.id).toSet();
-        final newGroupIds = groupIds.where((id) => !existingGroupIds.contains(id)).toList();
-        if (newGroupIds.isNotEmpty) {
-          final newGroups = await FirebaseService.getItemsByListId<QuestionGroupModel>(
-            collectionRef: dbRefs.questionGroupRef,
-            listIds: newGroupIds,
-            fromFirestore: (doc) => QuestionGroupModel.fromFirestore(doc),
-          );
-          questionGroups.addAll(newGroups);
-        }
-      }
+      await Future.wait([
+        _taskFetchAddedQuestions(),
+        _taskLoadDirectoryContents(),
+      ]);
     } catch (e) {
-      debugPrint('Error fetching question groups: $e');
+      debugPrint('Error during initial fetch: $e');
     } finally {
       isLoading.value = false;
       update();
     }
   }
 
-  Future<void> fetchAvailableQuestions() async {
-    if (isLoading.value || selectedQuestionGroup.value == null) return;
+  // --- Folder Navigation Logic ---
+  void enterGroup(QuestionGroupModel group) {
+    if (isLoading.value) return;
+    if (breadcrumbs.isNotEmpty && breadcrumbs.last.id == group.id) return;
+    breadcrumbs.add(group);
+    refreshDirectory();
+  }
+
+  void goToBreadcrumb(int index) {
+    if (isLoading.value) return;
+    if (index == -1) {
+      if (breadcrumbs.isEmpty) return;
+      breadcrumbs.clear();
+    } else {
+      if (index >= breadcrumbs.length - 1) return;
+      breadcrumbs.value = breadcrumbs.sublist(0, index + 1);
+    }
+    refreshDirectory();
+  }
+
+  Future<void> refreshDirectory() async {
+    if (isLoading.value) return;
     isLoading.value = true;
 
+    currentPage.value = 1;
+    availableQuestions.clear();
+    displayQuestions.clear();
+    currentGroups.clear();
+    allFetchedGroups.clear();
+
     try {
-      Query query = dbRefs.questionRef;
-      query = query.where('group_id', isEqualTo: selectedQuestionGroup.value!.id);
-      if (user?.role == 'teacher') {
-        query = query.where('author_id', isEqualTo: user?.id);
+      await _taskLoadDirectoryContents();
+    } finally {
+      isLoading.value = false;
+      update();
+    }
+  }
+
+  Future<void> _taskLoadDirectoryContents() async {
+    Future<List<QuestionGroupModel>> fetchGroups() async {
+      Query groupQuery = dbRefs.questionGroupRef;
+      if (user?.role == 'teacher') groupQuery = groupQuery.where('author_id', isEqualTo: user?.id);
+
+      if (currentParentId != null) {
+        groupQuery = groupQuery.where('parent_id', isEqualTo: currentParentId);
       }
 
-      QuerySnapshot querySnapshot = await query.get();
-      availableQuestions.assignAll(querySnapshot.docs.map<QuestionModel>((doc) => QuestionModel.fromFirestore(doc)).toList());
-      availableQuestions.sort((a, b) {
+      final snap = await groupQuery.get();
+      List<QuestionGroupModel> fetchedGroups = snap.docs.map((doc) => QuestionGroupModel.fromFirestore(doc)).toList();
+
+      if (currentParentId == null) {
+        fetchedGroups = fetchedGroups.where((g) => g.parentId == null || g.parentId!.isEmpty).toList();
+      }
+      fetchedGroups.sort((a, b) => (a.title ?? '').toLowerCase().compareTo((b.title ?? '').toLowerCase()));
+      return fetchedGroups;
+    }
+
+    Future<List<QuestionModel>> fetchQuestions() async {
+      Query questionQuery = dbRefs.questionRef;
+      if (user?.role == 'teacher') questionQuery = questionQuery.where('author_id', isEqualTo: user?.id);
+
+      if (currentParentId == null) {
+        questionQuery = questionQuery.where('group_id', isNull: true);
+      } else {
+        questionQuery = questionQuery.where('group_id', isEqualTo: currentParentId);
+      }
+
+      final snap = await questionQuery.get();
+      List<QuestionModel> fetchedQuestions = snap.docs.map<QuestionModel>((doc) => QuestionModel.fromFirestore(doc)).toList();
+
+      fetchedQuestions.sort((a, b) {
         final aTime = a.createdAt?.millisecondsSinceEpoch ?? 0;
         final bTime = b.createdAt?.millisecondsSinceEpoch ?? 0;
         return bTime.compareTo(aTime);
       });
-      totalItems.value = availableQuestions.length;
-      await updateDisplayQuestions();
-      isLoading.value = false;
-
-      // Fetch teachers
-      List<String> teacherIds = availableQuestions.map((item) => item.authorId ?? '').where((id) => id.isNotEmpty).toSet().toList();
-      if (teacherIds.isNotEmpty) {
-        final existingTeacherIds = teachers.map((teacher) => teacher.id).toSet();
-        final newTeacherIds = teacherIds.where((id) => !existingTeacherIds.contains(id)).toList();
-        if (newTeacherIds.isNotEmpty) {
-          final newTeachers = await FirebaseService.getItemsByListId<UserModel>(
-            collectionRef: dbRefs.userRef,
-            listIds: newTeacherIds,
-            fromFirestore: (doc) => UserModel.fromFirestore(doc),
-          );
-          teachers.addAll(newTeachers);
-        }
-      }
-    } catch (e) {
-      debugPrint('Error fetching questions or subjects: $e');
-    } finally {
-      isLoading.value = false;
-      update();
+      return fetchedQuestions;
     }
+
+    final results = await Future.wait([fetchGroups(), fetchQuestions()]);
+
+    allFetchedGroups = results[0] as List<QuestionGroupModel>;
+    availableQuestions.assignAll(results[1] as List<QuestionModel>);
+    totalItems.value = availableQuestions.length;
+
+    updateDisplayQuestions();
   }
 
-  Future<void> updateDisplayQuestions() async {
+  void updateDisplayQuestions() {
     List<QuestionModel> filteredQuestions = availableQuestions;
+
     if (searchQuery.value.trim().isNotEmpty) {
       final query = searchQuery.value.trim().toLowerCase();
+
       filteredQuestions = availableQuestions.where((item) {
+        if ((item.prompt ?? '').toLowerCase().contains(query)) return true;
         final questionContent = item.questionContent ?? [];
         for (var content in questionContent) {
           if (content is Map<String, dynamic> && content['type'] == 'text') {
             final data = content['data'] as String? ?? '';
-            if (data.toLowerCase().contains(query)) {
-              return true;
-            }
+            if (data.toLowerCase().contains(query)) return true;
           }
         }
         return false;
       }).toList();
+
+      currentGroups.value = allFetchedGroups.where((g) {
+        return (g.title ?? '').toLowerCase().contains(query);
+      }).toList();
+    } else {
+      currentGroups.value = allFetchedGroups;
     }
 
     final startIndex = (currentPage.value - 1) * pageSize;
@@ -167,11 +204,40 @@ class QuizQuestionManagementController extends GetxController {
       displayQuestions.addAll(newItems);
     }
     hasMorePages.value = endIndex < filteredQuestions.length;
-
-    update();
   }
 
-  Future<void> updateDisplayAddedQuestions() async {
+  Future<void> _taskFetchAddedQuestions() async {
+    addedQuestions.clear();
+    allReferencedGroups.clear();
+
+    if (addedQuestionIds.isNotEmpty) {
+      addedQuestions.assignAll(
+        await FirebaseService.getItemsByListId<QuestionModel>(
+          collectionRef: dbRefs.questionRef,
+          listIds: addedQuestionIds,
+          fromFirestore: (doc) => QuestionModel.fromFirestore(doc),
+        ),
+      );
+    }
+    totalAddedItems.value = addedQuestions.length;
+    updateDisplayAddedQuestions();
+
+    List<String> groupIds = addedQuestions.map((question) => question.groupId ?? '').where((id) => id.isNotEmpty).toSet().toList();
+    if (groupIds.isNotEmpty) {
+      final existingGroupIds = allReferencedGroups.map((group) => group.id).toSet();
+      final newGroupIds = groupIds.where((id) => !existingGroupIds.contains(id)).toList();
+      if (newGroupIds.isNotEmpty) {
+        final newGroups = await FirebaseService.getItemsByListId<QuestionGroupModel>(
+          collectionRef: dbRefs.questionGroupRef,
+          listIds: newGroupIds,
+          fromFirestore: (doc) => QuestionGroupModel.fromFirestore(doc),
+        );
+        allReferencedGroups.addAll(newGroups);
+      }
+    }
+  }
+
+  void updateDisplayAddedQuestions() {
     final startIndex = (currentAddedPage.value - 1) * addedPageSize;
     final endIndex = startIndex + addedPageSize;
     final newItems = addedQuestions.take(endIndex).skip(startIndex).toList();
@@ -182,8 +248,6 @@ class QuizQuestionManagementController extends GetxController {
       displayAddedQuestions.addAll(newItems);
     }
     hasMoreAddedPages.value = endIndex < addedQuestions.length;
-
-    update();
   }
 
   void loadMore() {
@@ -200,15 +264,23 @@ class QuizQuestionManagementController extends GetxController {
     }
   }
 
+  void toggleQuestionSelection(QuestionModel question) {
+    if (addedQuestionIds.contains(question.id)) {
+      removeQuestion(question.id);
+    } else {
+      addQuestion(question);
+    }
+  }
+
   void addQuestion(QuestionModel question) {
     if (!addedQuestionIds.contains(question.id)) {
       addedQuestionIds.add(question.id);
       addedQuestions.add(question);
       totalAddedItems.value = addedQuestions.length;
       updateDisplayAddedQuestions();
-      // Fetch question group if not already loaded
-      if (question.groupId != null && !questionGroups.any((group) => group.id == question.groupId)) {
-        _fetchQuestionGroup(question.groupId!);
+
+      if (question.groupId != null && !allReferencedGroups.any((group) => group.id == question.groupId)) {
+        _fetchMissingQuestionGroup(question.groupId!);
       }
     }
   }
@@ -220,25 +292,14 @@ class QuizQuestionManagementController extends GetxController {
     updateDisplayAddedQuestions();
   }
 
-  Future<void> _fetchQuestionGroup(String groupId) async {
+  Future<void> _fetchMissingQuestionGroup(String groupId) async {
     try {
       DocumentSnapshot doc = await dbRefs.questionGroupRef.doc(groupId).get();
       if (doc.exists) {
-        questionGroups.add(QuestionGroupModel.fromFirestore(doc));
+        allReferencedGroups.add(QuestionGroupModel.fromFirestore(doc));
       }
     } catch (e) {
-      debugPrint('Error fetching question group $groupId: $e');
+      debugPrint('Error fetching missing question group: $e');
     }
-  }
-
-  Future<void> refreshData() async {
-    currentPage.value = 1;
-    currentAddedPage.value = 1;
-    availableQuestions.clear();
-    displayQuestions.clear();
-    displayAddedQuestions.clear();
-    teachers.clear();
-    await fetchAvailableQuestions();
-    await _fetchAddedQuestions();
   }
 }

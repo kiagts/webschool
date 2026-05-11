@@ -47,8 +47,13 @@ class QuestionListController extends GetxController {
   final searchQuery = ''.obs;
   String _lastSearchQuery = '';
 
-  // --- Bulk Selection State ---
   final selectedQuestions = <String>{}.obs;
+
+  // --- GRID COLUMN TOGGLE STATE SEPARATED ---
+  final RxInt folderMobileCols = 2.obs; // Default 2 di Mobile (Bisa di-toggle jadi 1)
+  final RxInt folderDesktopCols = 4.obs; // Default 4 di Desktop (Bisa di-toggle jadi 6)
+  final RxInt questionDesktopCols = 2.obs; // Default 2 di Desktop (Bisa di-toggle jadi 3)
+  // Catatan: Question Mobile selalu 1 kolom, tidak perlu variabel state
 
   @override
   void onInit() {
@@ -64,7 +69,20 @@ class QuestionListController extends GetxController {
     getData();
   }
 
-  // ---> MENCEGAH DOUBLE CLICK & BUG BREADCRUMB <---
+  void toggleFolderColumns(bool isMobile) {
+    if (isMobile) {
+      folderMobileCols.value = folderMobileCols.value == 2 ? 1 : 2;
+    } else {
+      folderDesktopCols.value = folderDesktopCols.value == 4 ? 6 : 4;
+    }
+  }
+
+  void toggleQuestionColumns(bool isMobile) {
+    if (!isMobile) {
+      questionDesktopCols.value = questionDesktopCols.value == 2 ? 3 : 2;
+    }
+  }
+
   void enterGroup(QuestionGroupModel group) {
     if (isLoading.value) return;
     if (breadcrumbs.isNotEmpty && breadcrumbs.last.id == group.id) return;
@@ -97,14 +115,13 @@ class QuestionListController extends GetxController {
     return false;
   }
 
-  Future<void> getData() async {
-    if (isLoading.value) return;
+  Future<void> getData({bool force = false}) async {
+    if (isLoading.value && !force) return;
 
-    Future.microtask(() => isLoading.value = true);
+    isLoading.value = true;
     selectedQuestions.clear();
 
     try {
-      // 1. QUERY FOLDER DENGAN SERVER-SIDE FILTERING (HEMAT BANDWIDTH)
       Future<List<QuestionGroupModel>> fetchGroups() async {
         Query groupQuery = dbRefs.questionGroupRef;
 
@@ -114,7 +131,6 @@ class QuestionListController extends GetxController {
           groupQuery = groupQuery.where('author_id', isEqualTo: user?.id);
         }
 
-        // Minta Firestore HANYA mengirimkan folder yang ada di direktori saat ini
         if (currentParentId != null) {
           groupQuery = groupQuery.where('parent_id', isEqualTo: currentParentId);
         }
@@ -122,7 +138,6 @@ class QuestionListController extends GetxController {
         final snap = await groupQuery.get();
         List<QuestionGroupModel> fetchedGroups = snap.docs.map((doc) => QuestionGroupModel.fromFirestore(doc)).toList();
 
-        // Local filtering hanya untuk Root (menjaga kompabilitas jika ada data lama tanpa parent_id)
         if (currentParentId == null) {
           fetchedGroups = fetchedGroups.where((g) => g.parentId == null || g.parentId!.isEmpty).toList();
         }
@@ -131,7 +146,6 @@ class QuestionListController extends GetxController {
         return fetchedGroups;
       }
 
-      // 2. QUERY QUESTION
       Future<List<QuestionModel>> fetchQuestions() async {
         Query questionQuery = dbRefs.questionRef;
 
@@ -159,7 +173,6 @@ class QuestionListController extends GetxController {
         return fetchedQuestions;
       }
 
-      // EKSEKUSI PARALEL AGAR CEPAT
       final results = await Future.wait([fetchGroups(), fetchQuestions()]);
 
       allFetchedGroups = results[0] as List<QuestionGroupModel>;
@@ -223,19 +236,75 @@ class QuestionListController extends GetxController {
   }
 
   Future<void> refreshData() async {
+    isLoading.value = true;
     currentPage.value = 1;
     items.clear();
     displayItems.clear();
     teachers.clear();
     currentGroups.clear();
     allFetchedGroups.clear();
-    await getData();
+    await getData(force: true);
   }
 
   void loadMore() {
     if (hasMorePages.value) {
       currentPage.value++;
       updateDisplayItems();
+    }
+  }
+
+  Future<void> migrateGroupAuthorNames() async {
+    if (isLoading.value) return;
+    isLoading.value = true;
+
+    try {
+      final snap = await dbRefs.questionGroupRef.get();
+      final groups = snap.docs;
+
+      Set<String> uniqueAuthorIds = {};
+      for (var doc in groups) {
+        final data = doc.data() as Map<String, dynamic>;
+        if (data['author_id'] != null && data['author_id'].toString().isNotEmpty) {
+          uniqueAuthorIds.add(data['author_id']);
+        }
+      }
+
+      Map<String, String> authorNamesMap = {};
+      if (uniqueAuthorIds.isNotEmpty) {
+        final users = await UserService.getUserByListId(uniqueAuthorIds.toList());
+        for (var u in users) {
+          authorNamesMap[u.id!] = u.name ?? 'Unknown';
+        }
+      }
+
+      final batch = FirebaseFirestore.instance.batch();
+      int updatedCount = 0;
+
+      for (var doc in groups) {
+        final data = doc.data() as Map<String, dynamic>;
+        final authorId = data['author_id'];
+        final currentName = data['author_name'];
+
+        if (authorId != null && authorNamesMap.containsKey(authorId)) {
+          if (currentName != authorNamesMap[authorId]) {
+            batch.update(doc.reference, {'author_name': authorNamesMap[authorId]});
+            updatedCount++;
+          }
+        }
+      }
+
+      if (updatedCount > 0) {
+        await batch.commit();
+        AppSnackbar.success(context, 'Success! $updatedCount folders have been updated with author names.');
+        await refreshData();
+      } else {
+        AppSnackbar.success(context, 'All folders are already up to date.');
+      }
+    } catch (e) {
+      debugPrint("Migration Error: $e");
+      AppSnackbar.error(context, 'Failed to run migration: $e');
+    } finally {
+      isLoading.value = false;
     }
   }
 
@@ -246,6 +315,7 @@ class QuestionListController extends GetxController {
         id: dbRefs.questionGroupRef.doc().id,
         parentId: currentParentId,
         authorId: user!.id,
+        authorName: user!.name,
         authorisedUsers: [],
         title: title,
         createdAt: Timestamp.now(),
@@ -265,7 +335,17 @@ class QuestionListController extends GetxController {
       int index = allFetchedGroups.indexWhere((g) => g.id == groupId);
       if (index != -1) {
         final oldGroup = allFetchedGroups[index];
-        allFetchedGroups[index] = QuestionGroupModel(id: oldGroup.id, parentId: oldGroup.parentId, authorId: oldGroup.authorId, authorisedUsers: oldGroup.authorisedUsers, title: newTitle, description: oldGroup.description, order: oldGroup.order, createdAt: oldGroup.createdAt);
+        allFetchedGroups[index] = QuestionGroupModel(
+          id: oldGroup.id,
+          parentId: oldGroup.parentId,
+          authorId: oldGroup.authorId,
+          authorName: oldGroup.authorName,
+          authorisedUsers: oldGroup.authorisedUsers,
+          title: newTitle,
+          description: oldGroup.description,
+          order: oldGroup.order,
+          createdAt: oldGroup.createdAt,
+        );
         updateDisplayItems();
       }
       await dbRefs.questionGroupRef.doc(groupId).update({'title': newTitle});
@@ -363,7 +443,6 @@ class QuestionListController extends GetxController {
 
   Future<List<FolderNode>> getAllPotentialParents([String? currentGroupId]) async {
     try {
-      // Untuk menu "Move" kita memang butuh load semua grup, tapi ini hanya berjalan SAAT menu move diklik, bukan saat load awal.
       Query query = dbRefs.questionGroupRef;
       if (user?.role == 'teacher') {
         query = query.where('author_id', isEqualTo: user?.id);
@@ -411,17 +490,19 @@ class QuestionListController extends GetxController {
   }
 
   void toggleSelection(String id) {
-    if (selectedQuestions.contains(id))
+    if (selectedQuestions.contains(id)) {
       selectedQuestions.remove(id);
-    else
+    } else {
       selectedQuestions.add(id);
+    }
   }
 
   void toggleSelectAll() {
-    if (selectedQuestions.length == displayItems.length)
+    if (selectedQuestions.length == displayItems.length) {
       selectedQuestions.clear();
-    else
+    } else {
       selectedQuestions.addAll(displayItems.map((e) => e.id));
+    }
   }
 
   Future<void> deleteBulk() async {

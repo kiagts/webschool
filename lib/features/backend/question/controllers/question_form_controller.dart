@@ -25,6 +25,13 @@ import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:word_search_safety/word_search_safety.dart';
 
+// Class untuk menampung data kedalaman/hierarki folder
+class QuestionFormFolderNode {
+  final QuestionGroupModel group;
+  final int depth;
+  QuestionFormFolderNode(this.group, this.depth);
+}
+
 class QuestionFormController extends GetxController {
   final QuestionModel? question;
   final BuildContext context;
@@ -106,8 +113,6 @@ class QuestionFormController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-
-    // Inisialisasi Converter saat controller dibuat
     final mdDocument = md.Document(
       encodeHtml: false,
       extensionSet: md.ExtensionSet.gitHubFlavored,
@@ -119,15 +124,47 @@ class QuestionFormController extends GetxController {
   @override
   void onReady() {
     initValueEditForm();
-
-    // 1. Critical Changes (Words/Size) -> Wipe everything and start fresh
     ever(crossWordGrid, (_) => resetAndRegenerate());
     ever(crossWordAnswer, (_) => resetAndRegenerate());
-
-    // 2. Incremental Changes (Quantity) -> Only add/remove, don't wipe existing
     ever(numVariations, (_) => ensureVariationCount());
-
     super.onReady();
+  }
+
+  // ---> FUNGSI BARU: Ambil Hirarki Folder untuk Dropdown <---
+  Future<List<QuestionFormFolderNode>> getAllPotentialParents() async {
+    try {
+      Query query = dbRefs.questionGroupRef;
+
+      // Ambil folder milik author/teacher yang terpilih, atau milik user yang sedang login
+      String targetAuthorId = selectedTeacher.value?.id ?? user?.id ?? 'xxx';
+      if (user?.role == 'teacher' || targetAuthorId != 'xxx') {
+        query = query.where('author_id', isEqualTo: targetAuthorId);
+      }
+
+      final snap = await query.get();
+      List<QuestionGroupModel> allGroups = snap.docs.map((doc) => QuestionGroupModel.fromFirestore(doc)).toList();
+
+      Map<String?, List<QuestionGroupModel>> childrenMap = {};
+      for (var g in allGroups) {
+        childrenMap.putIfAbsent(g.parentId, () => []).add(g);
+      }
+
+      List<QuestionFormFolderNode> result = [];
+      void traverse(String? parentId, int depth) {
+        final children = childrenMap[parentId] ?? [];
+        children.sort((a, b) => (a.title ?? '').toLowerCase().compareTo((b.title ?? '').toLowerCase()));
+        for (var child in children) {
+          result.add(QuestionFormFolderNode(child, depth));
+          traverse(child.id, depth + 1); // Rekursi untuk mencari child
+        }
+      }
+
+      traverse(null, 0);
+      return result;
+    } catch (e) {
+      debugPrint("Error fetching potential parents: $e");
+      return [];
+    }
   }
 
   void _clearPreviewData() {
@@ -137,18 +174,12 @@ class QuestionFormController extends GetxController {
     currentVariationIndex.value = 0;
   }
 
-  // Called when Inputs change (Size or Words)
   Future<void> resetAndRegenerate() async {
     if (_isLoadingData) return;
-
-    // Clear everything because the old grids are now invalid
     _clearPreviewData();
-
-    // Generate fresh batch
     await ensureVariationCount();
   }
 
-  // Called when numVariations changes OR by resetAndRegenerate
   Future<void> ensureVariationCount() async {
     if (_isLoadingData) return;
     if (crossWordAnswer.isEmpty) {
@@ -159,28 +190,20 @@ class QuestionFormController extends GetxController {
     int currentCount = previewGrids.length;
     int targetCount = numVariations.value;
 
-    // CASE A: We have too many (User reduced variations)
-    // Just remove the extras from the end.
     if (currentCount > targetCount) {
       previewGrids.removeRange(targetCount, currentCount);
       solvedLocationsList.removeRange(targetCount, currentCount);
       notFoundWordsList.removeRange(targetCount, currentCount);
 
-      // Adjust index if we were looking at a deleted variation
       if (currentVariationIndex.value >= targetCount) {
         currentVariationIndex.value = targetCount > 0 ? targetCount - 1 : 0;
       }
       return;
     }
 
-    // CASE B: We have enough (Do nothing)
     if (currentCount == targetCount) return;
 
-    // CASE C: We need more (User increased variations)
-    // Generate ONLY the missing amount
     isGenerating.value = true;
-
-    // Small delay only if we are actually generating
     await Future.delayed(const Duration(milliseconds: 50));
 
     int requestedSize = crossWordGrid.value.toInt();
@@ -199,7 +222,6 @@ class QuestionFormController extends GetxController {
       ]),
     );
 
-    // Loop from current count up to target
     for (int i = currentCount; i < targetCount; i++) {
       List<String> inputWords = List.from(crossWordAnswer)..shuffle();
       final WSNewPuzzle newPuzzle = wordSearch.newPuzzle(inputWords, ws);
@@ -214,7 +236,6 @@ class QuestionFormController extends GetxController {
           solvedLocationsList.add(solved.found ?? []);
           notFoundWordsList.add(newPuzzle.errors ?? []);
         } else {
-          // Fallback for invalid size generated (rare but safe to handle)
           _addEmptyFallback();
         }
       } else {
@@ -222,7 +243,6 @@ class QuestionFormController extends GetxController {
       }
     }
 
-    // Final safety check: if we somehow ended up with 0 grids (all failed), add one empty
     if (previewGrids.isEmpty && targetCount > 0) {
       _addEmptyFallback();
     }
@@ -236,8 +256,6 @@ class QuestionFormController extends GetxController {
     notFoundWordsList.add(crossWordAnswer.toList());
   }
 
-  // --- SAVING AND LOADING (Standard) ---
-
   Future<void> saveContent() async {
     if (savingContent.value) return;
 
@@ -250,11 +268,9 @@ class QuestionFormController extends GetxController {
         return;
       }
 
-      // --- FIX AGGRESSIVE ESCAPING ---
       final delta = quillController.document.toDelta();
       String newMarkdown = _deltaToMd.convert(delta);
 
-      // Kembalikan semua karakter yang secara paksa di-escape oleh library
       newMarkdown = newMarkdown
           .replaceAll(r'\\', r'\')
           .replaceAll(r'\{', r'{')
@@ -269,7 +285,6 @@ class QuestionFormController extends GetxController {
           .replaceAll(r'\=', r'=')
           .replaceAll(r'\!', r'!');
 
-      // Pembersihan spasi
       newMarkdown = newMarkdown.replaceAllMapped(
         RegExp(r'^( +|\t+)(?=\S)', multiLine: true),
         (match) {
@@ -280,9 +295,7 @@ class QuestionFormController extends GetxController {
       newMarkdown = newMarkdown.replaceAllMapped(RegExp(r'(\S)[ \t]*$', multiLine: true), (match) => '${match.group(1)}  ');
       newMarkdown = newMarkdown.replaceAll(RegExp(r'\n{3,}'), '\n\n&nbsp;\n\n');
 
-      // Simpan sebagai text berisi string Markdown bersih
       questionContent.add({'type': 'text', 'data': newMarkdown});
-      // ---------------------------------
 
       quillController.document = Document();
       entryType.value = null;
@@ -358,7 +371,6 @@ class QuestionFormController extends GetxController {
 
     isLoading.value = true;
 
-    // Reset Editing Mode to force blur before save
     editingOptionId.value = '';
     isEditingExplanation.value = false;
 

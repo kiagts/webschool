@@ -78,7 +78,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
     return Scaffold(
       backgroundColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).cardColor,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: isAuthorized && ResponsiveBuilder.isMobile(context) ? _floatingButton() : null,
+      floatingActionButton: isAuthorized && !ResponsiveBuilder.isDesktop(context) ? _floatingButton() : null,
       body: isAuthorized
           ? ResponsiveBuilder(
               mobileBuilder: (context, constraints) => _buildMobileLayout(),

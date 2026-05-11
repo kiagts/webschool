@@ -32,6 +32,7 @@ class OnlineExamModel {
   final bool enableSuspiciousProtection;
   final int suspiciousTolerance;
   final bool disableScreenCapture;
+  final bool kioskMode; // <-- TAMBAHAN KIOSK MODE
   final List<String> supportedPlatforms;
 
   // Token & Submission Rules
@@ -62,6 +63,7 @@ class OnlineExamModel {
     this.enableSuspiciousProtection = true,
     this.suspiciousTolerance = 3,
     this.disableScreenCapture = false,
+    this.kioskMode = false, // <-- DEFAULT FALSE
     this.supportedPlatforms = const ['Web', 'Android', 'iOS', 'Windows'],
     this.startToken,
     this.endToken,
@@ -89,6 +91,7 @@ class OnlineExamModel {
     bool? enableSuspiciousProtection,
     int? suspiciousTolerance,
     bool? disableScreenCapture,
+    bool? kioskMode, // <-- TAMBAHAN COPYWITH
     List<String>? supportedPlatforms,
     String? startToken,
     String? endToken,
@@ -105,8 +108,8 @@ class OnlineExamModel {
       academicYear: academicYear ?? this.academicYear,
       semester: semester ?? this.semester,
       category: category ?? this.category,
-      subjectId: this.subjectId,
-      teacherId: this.teacherId,
+      subjectId: this.subjectId, // Tetap menggunakan yang ada karena required tapi tidak ada di param
+      teacherId: this.teacherId, // Tetap menggunakan yang ada karena required tapi tidak ada di param
       proctorIds: proctorIds ?? this.proctorIds,
       classProctors: classProctors ?? this.classProctors,
       classSchedules: classSchedules ?? this.classSchedules,
@@ -117,6 +120,7 @@ class OnlineExamModel {
       enableSuspiciousProtection: enableSuspiciousProtection ?? this.enableSuspiciousProtection,
       suspiciousTolerance: suspiciousTolerance ?? this.suspiciousTolerance,
       disableScreenCapture: disableScreenCapture ?? this.disableScreenCapture,
+      kioskMode: kioskMode ?? this.kioskMode, // <-- MAPPING COPYWITH
       supportedPlatforms: supportedPlatforms ?? this.supportedPlatforms,
       startToken: startToken ?? this.startToken,
       endToken: endToken ?? this.endToken,
@@ -139,7 +143,7 @@ class OnlineExamModel {
       'subjectId': subjectId,
       'teacherId': teacherId,
       'proctorIds': proctorIds,
-      'classProctors': classProctors, // Simpan Map<String, List<String>>
+      'classProctors': classProctors,
       'classSchedules': classSchedules.map((key, value) => MapEntry(key, value.toFirestore())),
       'assignedClassIds': classSchedules.keys.toList(),
       'durationMinutes': durationMinutes,
@@ -149,6 +153,7 @@ class OnlineExamModel {
       'enableSuspiciousProtection': enableSuspiciousProtection,
       'suspiciousTolerance': suspiciousTolerance,
       'disableScreenCapture': disableScreenCapture,
+      'kiosk_mode': kioskMode, // <-- MAPPING KE FIRESTORE
       'supportedPlatforms': supportedPlatforms,
       'startToken': startToken,
       'endToken': endToken,
@@ -203,6 +208,7 @@ class OnlineExamModel {
       enableSuspiciousProtection: map['enableSuspiciousProtection'] ?? false,
       suspiciousTolerance: map['suspiciousTolerance'] ?? 3,
       disableScreenCapture: map['disableScreenCapture'] ?? false,
+      kioskMode: map['kiosk_mode'] ?? false, // <-- MAPPING DARI FIRESTORE
       supportedPlatforms: List<String>.from(map['supportedPlatforms'] ?? ['Web', 'Android', 'iOS', 'Windows']),
       startToken: map['startToken'],
       endToken: map['endToken'],

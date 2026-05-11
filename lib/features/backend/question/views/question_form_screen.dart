@@ -1,3 +1,4 @@
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
@@ -20,6 +21,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/tag_chip_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart'; // Ditambahkan untuk loading dialog
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -73,17 +75,17 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
         body: SingleChildScrollView(
           padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing),
           child: Container(
-            padding: EdgeInsets.symmetric(vertical: kSpacing),
+            padding: const EdgeInsets.symmetric(vertical: kSpacing),
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(kBorderRadius),
             ),
             child: Padding(
-              padding: EdgeInsets.all(kSpacing),
+              padding: const EdgeInsets.all(kSpacing),
               child: Column(
                 children: [
                   questionField(),
-                  SizedBox(height: kSpacing),
+                  const SizedBox(height: kSpacing),
                   Wrap(
                     runSpacing: kSpacing * 2,
                     children: [
@@ -165,9 +167,9 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                         ),
                       ),
 
-                      // --- WIDGET EXPLANATION BARU DENGAN DUKUNGAN MARKDOWN/LATEX ---
+                      // --- WIDGET EXPLANATION ---
                       FractionallySizedBox(
-                        widthFactor: 1, // Dibuat full width agar markdown terbaca jelas
+                        widthFactor: 1,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                           child: Obx(() {
@@ -227,7 +229,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                       ),
                     ],
                   ),
-                  SizedBox(height: kSpacing * 2),
+                  const SizedBox(height: kSpacing * 2),
                   Align(
                     alignment: Alignment.bottomRight,
                     child: Padding(
@@ -275,19 +277,149 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
     itemAsString: (UserModel? item) => item?.name ?? '',
     onChanged: (item) {
       formController.selectedTeacher.value = item;
+      // Kosongkan folder saat ganti guru agar list foldernya menyesuaikan dengan guru tsb
+      formController.questionGroup.value = null;
     },
     compareFn: (i, s) => i?.id == s?.id,
   );
 
-  Widget _groupField() => DropdownSearchFieldWidget<QuestionGroupModel>(
-    labelText: '${AppHelper.translate('group').toTitleCase()}*',
-    hintText: AppHelper.translate('select_group').toSentenceCase(),
-    selectedValue: formController.questionGroup.value,
-    asyncItems: (filter) async => QuestionHelper.getQuestionGroupList(formController.selectedTeacher.value?.id ?? user!.id!),
-    itemAsString: (QuestionGroupModel item) => item.title ?? '',
-    onChanged: (item) => formController.questionGroup.value = item,
-    compareFn: (i, s) => i.id == s.id,
-  );
+  // ---> PENGGANTIAN DROPDOWN MENJADI TOMBOL HIERARKI FOLDER <---
+  Widget _groupField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${AppHelper.translate('group').toTitleCase()}*',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600),
+        ),
+        const SizedBox(height: 8),
+        InkWell(
+          onTap: () => _showGroupSelectorDialog(context),
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: Theme.of(context).canvasColor,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.5)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Obx(
+                    () => Text(
+                      formController.questionGroup.value?.title ?? AppHelper.translate('select_group').toSentenceCase(),
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: formController.questionGroup.value == null ? Colors.grey.shade500 : Theme.of(context).colorScheme.onSurface,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                Icon(EvaIcons.folderOutline, size: 20, color: Colors.grey.shade500),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // --- DIALOG PEMILIHAN FOLDER BERHIERARKI ---
+  void _showGroupSelectorDialog(BuildContext context) async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => const Center(child: LoadingAnimationWidget()),
+    );
+
+    final potentialParents = await formController.getAllPotentialParents();
+
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pop(); // Tutup loading
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text("Select Folder", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        contentPadding: const EdgeInsets.only(top: 16, bottom: 8),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            children: [
+              InkWell(
+                onTap: () {
+                  formController.questionGroup.value = null; // Memilih root
+                  Navigator.pop(dialogCtx);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  child: Row(
+                    children: [
+                      Icon(EvaIcons.homeOutline, color: Theme.of(context).colorScheme.primary, size: 22),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text("Root (Home)", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                          Text("Main directory", style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (potentialParents.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  child: Text("No folders available", style: TextStyle(color: Colors.grey, fontSize: 12)),
+                ),
+              ...potentialParents.map(
+                (node) => InkWell(
+                  onTap: () {
+                    formController.questionGroup.value = node.group;
+                    Navigator.pop(dialogCtx);
+                  },
+                  child: Padding(
+                    padding: EdgeInsets.only(left: 24.0 + (node.depth * 24.0), right: 24, top: 12, bottom: 12),
+                    child: Row(
+                      children: [
+                        if (node.depth > 0) ...[Icon(EvaIcons.cornerDownRightOutline, color: Colors.grey.withOpacity(0.5), size: 18), const SizedBox(width: 8)],
+                        const Icon(EvaIcons.folderOutline, color: Color(0xFFFFB020), size: 20),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            node.group.title ?? 'Untitled',
+                            style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w500),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: Text("Cancel", style: TextStyle(color: Colors.grey.shade600)),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _typeField() => DropdownSearchFieldWidget<QuestionType>(
     labelText: '${AppHelper.translate('type').toTitleCase()}*',
@@ -317,7 +449,6 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
     ],
   );
 
-  // --- WIDGET MCQ OPTION BARU DENGAN DUKUNGAN MARKDOWN/LATEX ---
   Widget mcqOptionField() => Obx(
     () => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -401,7 +532,6 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
             String id = AppHelper.generateRandomString(10);
             formController.mcqOptionsText[id] = TextEditingController();
             formController.mcqOptions.add(McqOptionModel(id: id, text: ''));
-            // Langsung buka mode edit untuk opsi baru
             formController.toggleEditOption(id);
           },
           backgroundColor: Theme.of(context).colorScheme.primary,
@@ -452,7 +582,6 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
         ),
         const SizedBox(height: 20),
 
-        // --- Variations Selector ---
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -521,10 +650,8 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
           ),
         ),
 
-        // --- PREVIEW SECTION START ---
         const SizedBox(height: 30),
         if (formController.crossWordAnswer.isNotEmpty) ...[
-          // Header with Regenerate Button
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -538,25 +665,16 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                 ),
             ],
           ),
-
           const SizedBox(height: 10),
-
-          // Loading State
           if (formController.isGenerating.value)
             const Center(
               child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()),
             ),
-
           if (!formController.isGenerating.value && formController.previewGrids.isNotEmpty) ...[
-            // Responsive Grid Layout
             LayoutBuilder(
               builder: (context, constraints) {
-                // Determine layout based on device width
-                // Mobile: Full width (1 column)
-                // Desktop: Side by side (2 columns)
                 final bool isMobile = ResponsiveBuilder.isMobile(context) || constraints.maxWidth < 600;
                 final double spacing = 20.0;
-                // If desktop, width is half minus spacing. If mobile, full width.
                 final double itemWidth = isMobile ? constraints.maxWidth : (constraints.maxWidth - spacing) / 2;
 
                 return Wrap(
@@ -580,13 +698,11 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
             ),
           ],
         ],
-        // --- PREVIEW SECTION END ---
       ],
     ),
   );
 
   Widget _buildSinglePreviewGrid(int index, double width) {
-    // Safety check
     if (index >= formController.previewGrids.length) return const SizedBox();
     if (index >= formController.notFoundWordsList.length) return const SizedBox();
 
@@ -603,7 +719,6 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Warning for Missing Words
           if (missing.isNotEmpty)
             Container(
               margin: const EdgeInsets.only(bottom: 10),
@@ -638,8 +753,6 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                 ],
               ),
             ),
-
-          // The Grid
           if (currentGrid.isEmpty)
             const Padding(
               padding: EdgeInsets.all(20),
@@ -648,8 +761,6 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
           else
             LayoutBuilder(
               builder: (BuildContext context, BoxConstraints constraints) {
-                // Ensure the grid fits within the container (width provided by parent Wrap)
-                // We use the full available width inside this container
                 double gridSize = constraints.maxWidth;
                 int numBoxPerRow = formController.crossWordGrid.value.toInt();
                 final double space = gridSize / numBoxPerRow;
@@ -657,18 +768,16 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
 
                 return SizedBox(
                   width: gridSize,
-                  height: gridSize, // Keep it square
+                  height: gridSize,
                   child: Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                    ),
+                    decoration: BoxDecoration(color: Theme.of(context).cardColor),
                     child: CustomPaint(
                       painter: CrosswordPreviewPainter(
                         letters: currentGrid,
                         solvedLocations: formController.solvedLocationsList[index],
                         spacing: spacing,
                         textStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontSize: (space * 0.6).clamp(10, 20), // Dynamic font size based on cell size
+                          fontSize: (space * 0.6).clamp(10, 20),
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -772,15 +881,12 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
             return CheckboxListTile(
               contentPadding: const EdgeInsets.all(0),
               controlAffinity: ListTileControlAffinity.leading,
-
-              // Tampilkan markdown latex ringan di dropdown jawaban benar
               title: MarkdownBody(
                 data: formController.mcqOptionsText[element.id]?.text ?? '',
                 styleSheet: MarkdownStyleSheet(p: Theme.of(context).textTheme.bodySmall),
                 builders: {'latex': LatexElementBuilder()},
                 extensionSet: md.ExtensionSet([LatexBlockSyntax()], [LatexInlineSyntax()]),
               ),
-
               value: formController.mcqBestAnswer.contains(element.id),
               selected: formController.mcqBestAnswer.contains(element.id),
               onChanged: (value) {
@@ -814,13 +920,13 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
 
 class CrosswordPreviewPainter extends CustomPainter {
   final List<List<String>> letters;
-  final List<WSLocation> solvedLocations; // Receive solved locations
+  final List<WSLocation> solvedLocations;
   final Offset spacing;
   final TextStyle? textStyle;
 
   CrosswordPreviewPainter({
     required this.letters,
-    required this.solvedLocations, // Add to constructor
+    required this.solvedLocations,
     required this.spacing,
     this.textStyle,
   });
@@ -836,11 +942,9 @@ class CrosswordPreviewPainter extends CustomPainter {
       ..color = Colors.green.withOpacity(0.3)
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke
-      ..strokeWidth = spacing.dx * 0.6; // Width relative to cell size
+      ..strokeWidth = spacing.dx * 0.6;
 
-    // 1. Draw Highlights (Auto Paint)
     for (var location in solvedLocations) {
-      // Calculate coordinates
       int startX = location.x;
       int startY = location.y;
       int endX = startX;
@@ -878,21 +982,17 @@ class CrosswordPreviewPainter extends CustomPainter {
           break;
       }
 
-      // Convert grid coordinates to pixel center coordinates
       final p1 = Offset((startX * spacing.dx) + (spacing.dx / 2), (startY * spacing.dy) + (spacing.dy / 2));
       final p2 = Offset((endX * spacing.dx) + (spacing.dx / 2), (endY * spacing.dy) + (spacing.dy / 2));
 
       canvas.drawLine(p1, p2, paintHighlight);
     }
 
-    // 2. Draw Grid and Letters
     for (int y = 0; y < letters.length; y++) {
       for (int x = 0; x < letters[y].length; x++) {
-        // Draw Border
         final rect = Rect.fromLTWH(x * spacing.dx, y * spacing.dy, spacing.dx, spacing.dy);
         canvas.drawRect(rect, paintLine);
 
-        // Draw Letter
         String char = letters[y][x];
         if (char.isNotEmpty) {
           final textSpan = TextSpan(

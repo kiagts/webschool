@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kiosk_mode/kiosk_mode.dart';
 import 'package:loading_overlay/loading_overlay.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -22,6 +23,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:universal_platform/universal_platform.dart';
 
 import '../controllers/exam_player_controller.dart';
 
@@ -84,6 +86,10 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
 
     WidgetsBinding.instance.removeObserver(this);
     Get.delete<ExamPlayerController>(tag: widget.examResultId ?? widget.examId);
+    // --- PASTIKAN KIOSK MODE DIMATIKAN SAAT LAYAR DI-DISPOSE ---
+    if (UniversalPlatform.isAndroid || UniversalPlatform.isIOS) {
+      stopKioskMode().catchError((e) => debugPrint('Error stopping kiosk mode on dispose: $e'));
+    }
     super.dispose();
   }
 

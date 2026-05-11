@@ -106,6 +106,7 @@ class OnlineExamFormController extends GetxController {
       'enableSuspiciousProtection': true,
       'suspiciousTolerance': '3',
       'disableScreenCapture': false,
+      'kioskMode': false, // <-- Inisialisasi Default
       'supportedPlatforms': ['Web', 'Android', 'iOS', 'Windows'],
       'startDate': parentEvent.value?.startDate,
       'endDate': parentEvent.value?.endDate,
@@ -197,6 +198,7 @@ class OnlineExamFormController extends GetxController {
         'enableSuspiciousProtection': exam.enableSuspiciousProtection,
         'suspiciousTolerance': exam.suspiciousTolerance.toString(),
         'disableScreenCapture': exam.disableScreenCapture,
+        'kioskMode': exam.kioskMode, // <-- Load Kiosk Mode dari Firestore
         'supportedPlatforms': exam.supportedPlatforms,
         'startToken': exam.startToken,
         'endToken': exam.endToken,
@@ -246,14 +248,12 @@ class OnlineExamFormController extends GetxController {
     return customClassProctors[classId] ?? [];
   }
 
-  // --- NEW: Sinkronisasi Global Date Picker dengan semua class schedule ---
   void onGlobalScheduleChanged() {
     Future.microtask(() {
       final start = formKey.currentState?.fields['startDate']?.value as DateTime?;
       final end = formKey.currentState?.fields['endDate']?.value as DateTime?;
 
       if (start != null && end != null) {
-        // Timpa dan perbarui jadwal semua kelas yang sudah diceklis
         for (var classId in selectedClassIds) {
           customClassSchedules[classId] = ExamTimeWindow(start: start, end: end);
         }
@@ -330,6 +330,7 @@ class OnlineExamFormController extends GetxController {
         enableSuspiciousProtection: formData['enableSuspiciousProtection'] ?? false,
         suspiciousTolerance: int.tryParse(formData['suspiciousTolerance'].toString()) ?? 3,
         disableScreenCapture: formData['disableScreenCapture'] ?? false,
+        kioskMode: formData['kioskMode'] ?? false, // <-- Mapping data form ke Model
         supportedPlatforms: List<String>.from(formData['supportedPlatforms'] ?? []),
         numberOfQuestions: int.tryParse(numberOfQuestionsController.text),
         questions: examQuestions.toList(),

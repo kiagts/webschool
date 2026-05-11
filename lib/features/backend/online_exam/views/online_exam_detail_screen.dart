@@ -8,7 +8,6 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/features/backend/online_exam/views/exam_monitor_screen.dart';
 import 'package:skulhub/features/backend/online_exam/views/exam_result_statistic_screen.dart';
-import 'package:skulhub/features/backend/online_exam/views/exam_result_validation_screen.dart';
 import 'package:universal_platform/universal_platform.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';

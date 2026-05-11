@@ -15,6 +15,13 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
+// Class untuk menampung data kedalaman/hierarki folder
+class AiQuestionCreationFolderNode {
+  final QuestionGroupModel group;
+  final int depth;
+  AiQuestionCreationFolderNode(this.group, this.depth);
+}
+
 class AiQuestionCreationController extends GetxController {
   final UserController userController = Get.find<UserController>();
   final FirestoreReferences _firestoreRef = Get.find<FirestoreReferences>();
@@ -59,7 +66,6 @@ class AiQuestionCreationController extends GetxController {
     if (userController.userData.value?.role == 'admin') {
       fetchTeachers();
     }
-    fetchQuestionGroups();
   }
 
   void _initializeMarkdownConverter() {
@@ -109,20 +115,40 @@ class AiQuestionCreationController extends GetxController {
     }
   }
 
-  Future<void> fetchQuestionGroups() async {
-    isLoading.value = true;
+  // ---> FUNGSI BARU: Ambil Hirarki Folder untuk Dialog Picker <---
+  Future<List<AiQuestionCreationFolderNode>> getAllPotentialParents() async {
     try {
       Query query = _firestoreRef.questionGroupRef;
-      if (userController.userData.value?.role != 'admin') {
-        query = query.where('author_id', isEqualTo: userController.userData.value?.id);
+
+      // Ambil folder milik author/teacher yang terpilih, atau milik user yang sedang login
+      String targetAuthorId = selectedTeacher.value?.id ?? userController.userData.value?.id ?? 'xxx';
+      if (userController.userData.value?.role == 'teacher' || targetAuthorId != 'xxx') {
+        query = query.where('author_id', isEqualTo: targetAuthorId);
       }
-      final groupSnapshot = await query.get();
-      questionGroups.assignAll(groupSnapshot.docs.map((doc) => QuestionGroupModel.fromFirestore(doc)).toList());
+
+      final snap = await query.get();
+      List<QuestionGroupModel> allGroups = snap.docs.map((doc) => QuestionGroupModel.fromFirestore(doc)).toList();
+
+      Map<String?, List<QuestionGroupModel>> childrenMap = {};
+      for (var g in allGroups) {
+        childrenMap.putIfAbsent(g.parentId, () => []).add(g);
+      }
+
+      List<AiQuestionCreationFolderNode> result = [];
+      void traverse(String? parentId, int depth) {
+        final children = childrenMap[parentId] ?? [];
+        children.sort((a, b) => (a.title ?? '').toLowerCase().compareTo((b.title ?? '').toLowerCase()));
+        for (var child in children) {
+          result.add(AiQuestionCreationFolderNode(child, depth));
+          traverse(child.id, depth + 1); // Rekursi untuk mencari child
+        }
+      }
+
+      traverse(null, 0);
+      return result;
     } catch (e) {
-      errorMessage.value = '${AppHelper.translate('error_fetching_groups')}: $e';
-      debugPrint('Error fetching question groups: $e');
-    } finally {
-      isLoading.value = false;
+      debugPrint("Error fetching potential parents: $e");
+      return [];
     }
   }
 
@@ -157,7 +183,6 @@ class AiQuestionCreationController extends GetxController {
     }
     mcqBestAnswers[questionId]!.refresh();
 
-    // Update model so it stays in sync
     final index = generatedQuestions.indexWhere((q) => q.id == questionId);
     if (index != -1) {
       generatedQuestions[index] = question.copyWith(mcqAnswers: mcqBestAnswers[questionId]!.toList());
@@ -167,7 +192,6 @@ class AiQuestionCreationController extends GetxController {
   // --- Inline Edit Logic ---
   void toggleEditMode(String questionId) {
     if (editingQuestionIds.contains(questionId)) {
-      // SAVE EDIT: Update the generatedQuestions model from the current controller values
       final index = generatedQuestions.indexWhere((q) => q.id == questionId);
       if (index != -1) {
         final q = generatedQuestions[index];
@@ -194,9 +218,8 @@ class AiQuestionCreationController extends GetxController {
           mark: double.tryParse(markControllers[questionId]!.text) ?? q.mark ?? 1.0,
         );
       }
-      editingQuestionIds.remove(questionId); // Close Edit Mode
+      editingQuestionIds.remove(questionId);
     } else {
-      // ENTER EDIT MODE
       editingQuestionIds.add(questionId);
     }
     generatedQuestions.refresh();
@@ -408,7 +431,6 @@ class AiQuestionCreationController extends GetxController {
     progress.value = 0;
     errorMessage.value = '';
 
-    // Clear state
     editingQuestionIds.clear();
     generatedQuestions.clear();
     contentControllers.clear();
@@ -446,7 +468,6 @@ class AiQuestionCreationController extends GetxController {
         generatedQuestions.add(skeleton);
         questionGeneratingStatus[tempId] = true.obs;
 
-        // Init Empty Controllers
         contentControllers[tempId] = TextEditingController(text: defaultMarkdown);
         optionControllers[tempId] = [];
         markControllers[tempId] = TextEditingController(text: '1');
@@ -483,7 +504,6 @@ class AiQuestionCreationController extends GetxController {
       return;
     }
 
-    // Auto-save any open edit modes before saving to Firestore
     for (var qId in editingQuestionIds.toList()) {
       toggleEditMode(qId);
     }
@@ -502,7 +522,6 @@ class AiQuestionCreationController extends GetxController {
         }
 
         List questionContent = question.questionContent!;
-        // Bypass mdToDelta to preserve raw Markdown & LaTeX
         if (questionContent.first['type'] == 'markdown') {
           final markdownContent = questionContent.first['data'] as String;
           questionContent = [

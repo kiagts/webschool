@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart' as firestore;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kiosk_mode/kiosk_mode.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
@@ -13,6 +14,7 @@ import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:universal_platform/universal_platform.dart';
 
 class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   final String examId;
@@ -87,6 +89,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     examResultSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     pageController.dispose();
+    _stopKioskModeIfNeeded();
     super.onClose();
   }
 
@@ -95,6 +98,15 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.detached) return;
     if (state == AppLifecycleState.paused && (exam.value?.enableSuspiciousProtection ?? false) && !warningDialogOpen.value) {
       showSuspiciousActivityDialog();
+    }
+  }
+
+  void _stopKioskModeIfNeeded() {
+    // --- MENGGUNAKAN UNIVERSAL PLATFORM ---
+    if (UniversalPlatform.isAndroid || UniversalPlatform.isIOS) {
+      if (exam.value?.kioskMode == true) {
+        stopKioskMode().catchError((e) => debugPrint('Error stopping kiosk mode: $e'));
+      }
     }
   }
 
@@ -117,6 +129,17 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       }
 
       exam.value = OnlineExamModel.fromFirestore(examDoc);
+
+      // --- START KIOSK MODE JIKA DIAKTIFKAN ---
+      if (UniversalPlatform.isAndroid || UniversalPlatform.isIOS) {
+        if (exam.value?.kioskMode == true) {
+          try {
+            await startKioskMode();
+          } catch (e) {
+            debugPrint('Failed to start Kiosk Mode: $e');
+          }
+        }
+      }
 
       final now = await AppService.getInternetTime() ?? DateTime.now();
 

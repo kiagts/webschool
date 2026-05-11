@@ -2,7 +2,6 @@ import 'dart:ui'; // Required for ImageFilter
 
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:flutter_sticky_header/flutter_sticky_header.dart';
 import 'package:get/get.dart';
@@ -80,7 +79,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: ResponsiveBuilder(
         mobileBuilder: mobileBuilder,
-        tabletBuilder: tabletBuilder,
+
         desktopBuilder: desktopBuilder,
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
@@ -227,8 +226,6 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
       ],
     );
   }
-
-  Widget tabletBuilder(BuildContext context, BoxConstraints constrain) => desktopBuilder(context, constrain);
 
   // --- WIDGETS ---
 

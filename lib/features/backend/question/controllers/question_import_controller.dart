@@ -18,6 +18,13 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
+// Class untuk menampung data kedalaman/hierarki folder
+class QuestionImportFolderNode {
+  final QuestionGroupModel group;
+  final int depth;
+  QuestionImportFolderNode(this.group, this.depth);
+}
+
 class QuestionImportController extends GetxController {
   final UserController userController = Get.find<UserController>();
   final FirestoreReferences _firestoreRef = Get.find<FirestoreReferences>();
@@ -58,6 +65,43 @@ class QuestionImportController extends GetxController {
     csvTextController.dispose();
     activeQuillController?.dispose();
     super.onClose();
+  }
+
+  // ---> FUNGSI BARU: Ambil Hirarki Folder untuk Dialog Picker <---
+  Future<List<QuestionImportFolderNode>> getAllPotentialParents() async {
+    try {
+      Query query = _firestoreRef.questionGroupRef;
+
+      // Ambil folder milik author/teacher yang terpilih, atau milik user yang sedang login
+      String targetAuthorId = selectedTeacher.value?.id ?? userController.userData.value?.id ?? 'xxx';
+      if (userController.userData.value?.role == 'teacher' || targetAuthorId != 'xxx') {
+        query = query.where('author_id', isEqualTo: targetAuthorId);
+      }
+
+      final snap = await query.get();
+      List<QuestionGroupModel> allGroups = snap.docs.map((doc) => QuestionGroupModel.fromFirestore(doc)).toList();
+
+      Map<String?, List<QuestionGroupModel>> childrenMap = {};
+      for (var g in allGroups) {
+        childrenMap.putIfAbsent(g.parentId, () => []).add(g);
+      }
+
+      List<QuestionImportFolderNode> result = [];
+      void traverse(String? parentId, int depth) {
+        final children = childrenMap[parentId] ?? [];
+        children.sort((a, b) => (a.title ?? '').toLowerCase().compareTo((b.title ?? '').toLowerCase()));
+        for (var child in children) {
+          result.add(QuestionImportFolderNode(child, depth));
+          traverse(child.id, depth + 1); // Rekursi untuk mencari child
+        }
+      }
+
+      traverse(null, 0);
+      return result;
+    } catch (e) {
+      debugPrint("Error fetching potential parents: $e");
+      return [];
+    }
   }
 
   Future<void> downloadTemplate(BuildContext context) async {
@@ -305,13 +349,6 @@ class QuestionImportController extends GetxController {
       rawText = q.questionContent!.first['data'] as String;
     }
 
-    // --- DEBUG START ---
-    debugPrint('\n[DEBUG START EDITING]');
-    debugPrint('1. RAW TEKS DARI MODEL:\n$rawText');
-
-    // --- PROTEKSI LATEX ---
-    // Gandakan backslash khusus di dalam tag LaTeX ($...$ atau $$...$$)
-    // agar parser Markdown tidak membuang backslash sebelum tanda baca seperti \;
     String protectedText = rawText.replaceAllMapped(
       RegExp(r'(\$\$[\s\S]*?\$\$|\$[\s\S]*?\$)', multiLine: true),
       (match) {
@@ -319,12 +356,7 @@ class QuestionImportController extends GetxController {
       },
     );
 
-    // Gunakan text yang sudah diproteksi
     final quillDelta = _mdToDelta.convert(protectedText);
-
-    // --- DEBUG DELTA ---
-    debugPrint('2. HASIL CONVERT KE DELTA (JSON):\n${jsonEncode(quillDelta.toJson())}');
-    debugPrint('-----------------------\n');
 
     activeQuillController = quill.QuillController(
       document: quill.Document.fromDelta(quillDelta),
@@ -338,35 +370,26 @@ class QuestionImportController extends GetxController {
     if (editingIndex.value == null || activeQuillController == null) return;
 
     final delta = activeQuillController!.document.toDelta();
-
-    // Ubah Delta kembali ke Markdown biasa.
     String rawMarkdown = _deltaToMd.convert(delta);
 
-    // --- DEBUG SAVE START ---
-    debugPrint('\n[DEBUG SAVE EDITING]');
-    debugPrint('1. RAW MARKDOWN DARI DELTA:\n$rawMarkdown');
-
-    // --- FIX AGGRESSIVE ESCAPING DARI MARKDOWN_QUILL ---
-    // Kembalikan semua karakter yang secara paksa di-escape oleh library
     String newMarkdown = rawMarkdown
-        .replaceAll(r'\\', r'\') // Perbaiki double backslash (\sqrt jadi \sqrt)
-        .replaceAll(r'\{', r'{') // Perbaiki kurung kurawal
+        .replaceAll(r'\\', r'\')
+        .replaceAll(r'\{', r'{')
         .replaceAll(r'\}', r'}')
-        .replaceAll(r'\(', r'(') // <-- TAMBAHAN: Perbaiki kurung biasa buka
-        .replaceAll(r'\)', r')') // <-- TAMBAHAN: Perbaiki kurung biasa tutup
-        .replaceAll(r'\[', r'[') // <-- TAMBAHAN: Perbaiki kurung siku buka
-        .replaceAll(r'\]', r']') // <-- TAMBAHAN: Perbaiki kurung siku tutup
-        .replaceAll(r'\-', r'-') // Perbaiki tanda minus
-        .replaceAll(r'\<', r'<') // Perbaiki tanda kurang dari
-        .replaceAll(r'\>', r'>') // Perbaiki tanda lebih dari
-        .replaceAll(r'\.', r'.') // Perbaiki titik
-        .replaceAll(r'\_', r'_') // Perbaiki underscore
-        .replaceAll(r'\*', r'*') // Perbaiki bintang (asterisk)
-        .replaceAll(r'\+', r'+') // Perbaiki tanda plus
-        .replaceAll(r'\=', r'=') // Perbaiki sama dengan
-        .replaceAll(r'\!', r'!'); // Perbaiki tanda seru
+        .replaceAll(r'\(', r'(')
+        .replaceAll(r'\)', r')')
+        .replaceAll(r'\[', r'[')
+        .replaceAll(r'\]', r']')
+        .replaceAll(r'\-', r'-')
+        .replaceAll(r'\<', r'<')
+        .replaceAll(r'\>', r'>')
+        .replaceAll(r'\.', r'.')
+        .replaceAll(r'\_', r'_')
+        .replaceAll(r'\*', r'*')
+        .replaceAll(r'\+', r'+')
+        .replaceAll(r'\=', r'=')
+        .replaceAll(r'\!', r'!');
 
-    // --- Pembersihan Spasi & Indentasi ---
     newMarkdown = newMarkdown.replaceAllMapped(
       RegExp(r'^( +|\t+)(?=\S)', multiLine: true),
       (match) {
@@ -376,11 +399,6 @@ class QuestionImportController extends GetxController {
     );
     newMarkdown = newMarkdown.replaceAllMapped(RegExp(r'(\S)[ \t]*$', multiLine: true), (match) => '${match.group(1)}  ');
     newMarkdown = newMarkdown.replaceAll(RegExp(r'\n{3,}'), '\n\n&nbsp;\n\n');
-    // --- Selesai Pembersihan ---
-
-    // --- DEBUG HASIL CLEANUP ---
-    debugPrint('2. HASIL SETELAH CLEANUP:\n$newMarkdown');
-    debugPrint('-----------------------\n');
 
     final index = editingIndex.value!;
     final q = importedQuestions[index];
@@ -415,7 +433,6 @@ class QuestionImportController extends GetxController {
       return;
     }
 
-    // Ensure we don't save while someone is actively editing a question inline
     if (editingIndex.value != null) {
       AppSnackbar.error(context, 'Please save or cancel your active edits first.');
       return;
@@ -431,7 +448,6 @@ class QuestionImportController extends GetxController {
         final ref = _firestoreRef.questionRef.doc();
 
         List questionContent = question.questionContent!;
-        // --- FIX BUG PENYIMPANAN ---
         if (questionContent.first['type'] == 'markdown') {
           final markdownContent = questionContent.first['data'] as String;
           questionContent = [

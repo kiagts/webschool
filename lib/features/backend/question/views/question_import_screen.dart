@@ -1,3 +1,4 @@
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
@@ -36,6 +37,99 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
   void dispose() {
     Get.delete<QuestionImportController>();
     super.dispose();
+  }
+
+  // --- DIALOG PEMILIHAN FOLDER BERHIERARKI ---
+  void _showGroupSelectorDialog(BuildContext context) async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => const Center(child: LoadingAnimationWidget()),
+    );
+
+    final potentialParents = await controller.getAllPotentialParents();
+
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pop(); // Tutup loading
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text("Select Folder", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        contentPadding: const EdgeInsets.only(top: 16, bottom: 8),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            children: [
+              InkWell(
+                onTap: () {
+                  controller.selectedQuestionGroup.value = null; // Memilih root jika diizinkan (pada import wajib pilih folder, tapi kita kasih opsi root jika logic Anda mendukung)
+                  Navigator.pop(dialogCtx);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  child: Row(
+                    children: [
+                      Icon(EvaIcons.homeOutline, color: Theme.of(context).colorScheme.primary, size: 22),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text("Root (Home)", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                          Text("Main directory", style: TextStyle(fontSize: 11, color: Colors.grey)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (potentialParents.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  child: Text("No folders available", style: TextStyle(color: Colors.grey, fontSize: 12)),
+                ),
+              ...potentialParents.map(
+                (node) => InkWell(
+                  onTap: () {
+                    controller.selectedQuestionGroup.value = node.group;
+                    Navigator.pop(dialogCtx);
+                  },
+                  child: Padding(
+                    padding: EdgeInsets.only(left: 24.0 + (node.depth * 24.0), right: 24, top: 12, bottom: 12),
+                    child: Row(
+                      children: [
+                        if (node.depth > 0) ...[Icon(EvaIcons.cornerDownRightOutline, color: Colors.grey.withOpacity(0.5), size: 18), const SizedBox(width: 8)],
+                        const Icon(EvaIcons.folderOutline, color: Color(0xFFFFB020), size: 20),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            node.group.title ?? 'Untitled',
+                            style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w500),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: Text("Cancel", style: TextStyle(color: Colors.grey.shade600)),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -82,6 +176,7 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                           itemAsString: (UserModel? item) => item?.name ?? '',
                           onChanged: (item) {
                             controller.selectedTeacher.value = item;
+                            // Kosongkan group saat ganti guru agar hierarkinya menyesuaikan
                             controller.selectedQuestionGroup.value = null;
                           },
                           compareFn: (i, s) => i?.id == s?.id,
@@ -89,14 +184,47 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                         const SizedBox(height: 16),
                       ],
 
-                      DropdownSearchFieldWidget<QuestionGroupModel>(
-                        labelText: '${AppHelper.translate('group').toTitleCase()}*',
-                        hintText: AppHelper.translate('select_group').toSentenceCase(),
-                        selectedValue: controller.selectedQuestionGroup.value,
-                        asyncItems: (filter) async => QuestionHelper.getQuestionGroupList(controller.selectedTeacher.value?.id ?? user!.id!),
-                        itemAsString: (QuestionGroupModel item) => item.title ?? '',
-                        onChanged: (item) => controller.selectedQuestionGroup.value = item,
-                        compareFn: (i, s) => i.id == s.id,
+                      // ---> PENGGANTIAN DROPDOWN MENJADI TOMBOL HIERARKI FOLDER <---
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${AppHelper.translate('group').toTitleCase()}*',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600),
+                          ),
+                          const SizedBox(height: 8),
+                          InkWell(
+                            onTap: () => _showGroupSelectorDialog(context),
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).canvasColor,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.5)),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Obx(
+                                      () => Text(
+                                        controller.selectedQuestionGroup.value?.title ?? AppHelper.translate('select_group').toSentenceCase(),
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          color: controller.selectedQuestionGroup.value == null ? Colors.grey.shade500 : Theme.of(context).colorScheme.onSurface,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(EvaIcons.folderOutline, size: 20, color: Colors.grey.shade500),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
 
                       const SizedBox(height: 30),
@@ -289,7 +417,6 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                                     showSearchButton: false,
                                                     showRedo: false,
                                                     showUndo: false,
-                                                    // customButtons sudah dihapus sepenuhnya
                                                   ),
                                                 ),
                                               ),
@@ -304,7 +431,6 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                                   config: quill.QuillEditorConfig(
                                                     autoFocus: true,
                                                     padding: EdgeInsets.zero,
-
                                                     customStyles: quill.DefaultStyles(
                                                       paragraph: quill.DefaultTextBlockStyle(
                                                         Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13, letterSpacing: 0.1),
@@ -404,7 +530,6 @@ class _QuestionImportScreenState extends State<QuestionImportScreen> {
                                             var opt = entry.value;
                                             bool isCorrect = q.mcqAnswers?.contains(opt.id) ?? false;
 
-                                            // 65 is 'A' in ASCII. 0 -> A, 1 -> B, 2 -> C, etc.
                                             String letter = String.fromCharCode(65 + index);
 
                                             return Container(

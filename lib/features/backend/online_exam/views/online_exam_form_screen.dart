@@ -63,7 +63,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          // Border AppBar sangat subtle
           child: Container(color: Theme.of(context).dividerColor.withOpacity(0.08), height: 1),
         ),
       ),
@@ -198,7 +197,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                     StaggeredGridTile.fit(crossAxisCellCount: isMobile ? 1 : 6, child: _buildTokenField('startToken', 'Start Token')),
                     StaggeredGridTile.fit(crossAxisCellCount: isMobile ? 1 : 6, child: _buildTokenField('endToken', 'End Token')),
                     StaggeredGridTile.fit(
-                      crossAxisCellCount: isMobile ? 1 : 6,
+                      crossAxisCellCount: isMobile ? 1 : 12,
                       child: _buildTextField(
                         name: 'submissionAllowedInLastMinutes',
                         label: 'Allowed Submit Time',
@@ -207,6 +206,8 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                         suffixText: "Mins",
                       ),
                     ),
+
+                    // --- KIOSK MODE SWITCH ---
                     StaggeredGridTile.fit(
                       crossAxisCellCount: isMobile ? 1 : 6,
                       child: Container(
@@ -214,7 +215,37 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                         decoration: BoxDecoration(
                           color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
                           borderRadius: BorderRadius.circular(10),
-                          // Border subtle untuk kotak Anti-Cheating
+                          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                        ),
+                        child: FormBuilderSwitch(
+                          name: 'kioskMode',
+                          title: Text(
+                            'Kiosk Mode',
+                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
+                          ),
+                          subtitle: Text(
+                            'Lock device to prevent switching apps',
+                            style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                          ),
+                          decoration: const InputDecoration(
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                          activeColor: Theme.of(context).primaryColor,
+                        ),
+                      ),
+                    ),
+
+                    // --- ANTI-CHEATING SWITCH ---
+                    StaggeredGridTile.fit(
+                      crossAxisCellCount: isMobile ? 1 : 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
+                          borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
                         ),
                         child: Column(
@@ -224,6 +255,10 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                               title: Text(
                                 'Anti-Cheating',
                                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
+                              ),
+                              subtitle: Text(
+                                'Detect suspicious activities',
+                                style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                               ),
                               decoration: const InputDecoration(
                                 border: InputBorder.none,
@@ -242,7 +277,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                                         padding: const EdgeInsets.only(top: 8),
                                         child: FormBuilderTextField(
                                           name: 'suspiciousTolerance',
-                                          decoration: _cleanInputDecoration(hint: 'Tolerance (e.g. 3)', isCompact: true),
+                                          decoration: _cleanInputDecoration(hint: 'Tolerance limit (e.g. 3)', isCompact: true),
                                           keyboardType: TextInputType.number,
                                         ),
                                       )
@@ -309,7 +344,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                   decoration: BoxDecoration(
                     color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
                     borderRadius: BorderRadius.circular(10),
-                    // Mengurangi opasitas border menjadi 0.1
                     border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
                   ),
                   child: Scrollbar(
@@ -346,7 +380,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                       decoration: BoxDecoration(
                         color: Theme.of(context).dividerColor.withOpacity(0.05),
                         borderRadius: BorderRadius.circular(10),
-                        // Soft border
                         border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1), style: BorderStyle.solid),
                       ),
                       child: Center(
@@ -371,7 +404,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                         decoration: BoxDecoration(
                           color: isCustom ? Theme.of(context).primaryColor.withOpacity(0.02) : Theme.of(context).scaffoldBackgroundColor.withOpacity(0.3),
                           borderRadius: BorderRadius.circular(10),
-                          // Border sangat tipis (0.1 / 0.08)
                           border: Border.all(color: isCustom ? Theme.of(context).primaryColor.withOpacity(0.15) : Theme.of(context).dividerColor.withOpacity(0.08)),
                         ),
                         child: ListTile(
@@ -422,7 +454,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                               decoration: BoxDecoration(
                                 color: Theme.of(context).cardColor,
                                 borderRadius: BorderRadius.circular(8),
-                                // Menghapus border untuk button icon, cukup gunakan shadow super tipis atau flat
                                 border: Border.all(color: Colors.transparent),
                               ),
                               child: Icon(EvaIcons.settings2Outline, size: 18, color: Theme.of(context).iconTheme.color?.withOpacity(0.5)),
@@ -492,15 +523,13 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                 ),
               ),
 
-              // --- COMPACT & BORDERLESS QUESTION POOL CARD ---
               StaggeredGridTile.fit(
                 crossAxisCellCount: 12,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor.withOpacity(0.04), // Soft pastel feel
+                    color: Theme.of(context).primaryColor.withOpacity(0.04),
                     borderRadius: BorderRadius.circular(10),
-                    // Border dihapus, diganti dengan flat design murni yang mengandalkan warna latar
                     border: Border.all(color: Colors.transparent),
                   ),
                   child: Row(
@@ -640,7 +669,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                         ),
                       ],
                     ),
-                    Divider(height: 32, color: Theme.of(context).dividerColor.withOpacity(0.1)), // Divider yang sangat halus
+                    Divider(height: 32, color: Theme.of(context).dividerColor.withOpacity(0.1)),
                     _labelWidget("Assigned Proctors"),
                     const SizedBox(height: 12),
                     TextField(
@@ -657,7 +686,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.2)), // Focus outline ditipiskan
+                          borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.2)),
                         ),
                       ),
                       style: const TextStyle(fontSize: 13),
@@ -671,7 +700,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                     Container(
                       constraints: const BoxConstraints(maxHeight: 180),
                       decoration: BoxDecoration(
-                        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)), // Sangat tipis
+                        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: filteredTeachers.isEmpty
@@ -726,7 +755,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                 style: FilledButton.styleFrom(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   backgroundColor: Theme.of(context).primaryColor,
-                  elevation: 0, // Flat design
+                  elevation: 0,
                 ),
                 onPressed: () {
                   controller.updateClassConfig(classId, ExamTimeWindow(start: tempStart, end: tempEnd), currentProctors);
@@ -750,7 +779,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
         decoration: BoxDecoration(
           color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)), // Subtled border
+          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -794,13 +823,12 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
-        // Sangat subtle border: hanya 0.1 untuk mode terang, dan sedikit lebih terlihat di dark mode
         border: Border.all(color: Theme.of(context).dividerColor.withOpacity(isDark ? 0.2 : 0.08)),
         boxShadow: isDark
             ? []
             : [
                 BoxShadow(
-                  color: Theme.of(context).primaryColor.withOpacity(0.015), // Shadow super soft
+                  color: Theme.of(context).primaryColor.withOpacity(0.015),
                   blurRadius: 20,
                   offset: const Offset(0, 4),
                 ),
@@ -909,13 +937,12 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
         fontSize: 10,
         letterSpacing: 0.8,
         fontWeight: FontWeight.w700,
-        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), // Label warnanya dibuat lebih soft
+        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
       ),
     );
   }
 
   InputDecoration _cleanInputDecoration({String? hint, Widget? suffixIcon, String? suffixText, bool isCompact = false}) {
-    // Override border dari AppDecoration jika memungkinkan, atau minimal pastikan inputnya flat
     return AppDecoration.customInputDecoration(
       context,
       hintText: hint,
@@ -923,11 +950,10 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
     ).copyWith(
       isDense: true,
       filled: true,
-      fillColor: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5), // Menggunakan fill color alih-alih border yang tegas
+      fillColor: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
       contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: isCompact ? 12 : 16),
       suffixText: suffixText,
       suffixStyle: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-      // Memaksa border menjadi sangat tipis jika customInputDecoration masih me-return outline yang keras
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.08)),
@@ -948,7 +974,6 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        // Border atas pada bottom bar sangat halus
         border: Border(top: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.08))),
         boxShadow: Theme.of(context).brightness == Brightness.light ? [BoxShadow(color: Colors.black.withOpacity(0.01), blurRadius: 10, offset: const Offset(0, -4))] : [],
       ),
@@ -972,7 +997,7 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
               onPressed: controller.isSaving.value ? null : () => controller.saveData(),
               style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(context).primaryColor,
-                elevation: 0, // Dibuat flat
+                elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),

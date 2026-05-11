@@ -3,7 +3,7 @@ description: "A Modern Education Platform SAAS"
 
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 1.0.11+18
+version: 1.0.12+19
 
 environment:
   sdk: ^3.11.3
@@ -129,6 +129,7 @@ dependencies:
   flutter_animate: ^4.5.2
   image: ^4.8.0
   no_screenshot: ^1.1.0
+  kiosk_mode: ^0.8.0
   
 dependency_overrides:
   intl: ^0.20.2  # Forces intl to 0.20.2, overriding all other constraints

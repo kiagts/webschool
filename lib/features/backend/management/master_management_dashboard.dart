@@ -49,10 +49,11 @@ class MasterManagementDashboard extends StatelessWidget {
 
   Widget _buildMobile(BuildContext context) {
     return CustomScrollView(
+      physics: const BouncingScrollPhysics(),
       slivers: [
         const MobileSliverAppbar(),
         ..._buildGroupedContent(context, padding: kSpacing),
-        const SliverToBoxAdapter(child: SizedBox(height: 120)),
+        const SliverToBoxAdapter(child: SizedBox(height: 100)),
       ],
     );
   }
@@ -66,15 +67,23 @@ class MasterManagementDashboard extends StatelessWidget {
             padding: const EdgeInsets.only(top: kSpacing),
             child: Container(
               clipBehavior: Clip.antiAlias,
-              padding: EdgeInsets.all(kSpacing),
+              padding: const EdgeInsets.symmetric(horizontal: kSpacing),
               decoration: BoxDecoration(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                 color: Theme.of(context).cardColor,
-                border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.02),
+                    blurRadius: 10,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
               ),
               child: CustomScrollView(
+                physics: const BouncingScrollPhysics(),
                 slivers: [
-                  ..._buildGroupedContent(context, padding: kSpacing * 1.5),
+                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                  ..._buildGroupedContent(context, padding: kSpacing),
                   const SliverToBoxAdapter(child: SizedBox(height: kSpacing * 4)),
                 ],
               ),
@@ -86,24 +95,36 @@ class MasterManagementDashboard extends StatelessWidget {
   }
 
   List<Widget> _buildGroupedContent(BuildContext context, {required double padding}) {
+    // Menggunakan warna primary, atau Anda bisa men-set warna spesifik seperti Color(0xFFE56A63)
+    // jika ingin nuansa pastel red/pink yang lebih soft di seluruh theme
+    final Color primaryColor = Theme.of(context).primaryColor;
     List<Widget> slivers = [];
 
-    for (var category in _managementCategories) {
+    for (var i = 0; i < _managementCategories.length; i++) {
+      var category = _managementCategories[i];
+
       slivers.add(
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(padding, 24, padding, 16),
+          padding: EdgeInsets.fromLTRB(padding, i == 0 ? 16 : 28, padding, 12),
           sliver: SliverToBoxAdapter(
             child: Row(
               children: [
-                Icon(category.icon, color: category.themeColor.withOpacity(0.7), size: 20),
-                const SizedBox(width: 12),
+                Container(
+                  width: 4,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: primaryColor,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Text(
                   category.title.toUpperCase(),
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.3,
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    fontSize: 11,
+                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
                   ),
                 ),
               ],
@@ -119,17 +140,18 @@ class MasterManagementDashboard extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final double width = constraints.maxWidth;
-                // Update: 6 kolom untuk Desktop, 3 untuk Mobile
-                final int columnCount = ResponsiveBuilder.isDesktop(context) ? 6 : 3;
-                final double itemWidth = (width - (16 * (columnCount - 1))) / columnCount;
+                final int columnCount = ResponsiveBuilder.isDesktop(context) ? 7 : 3;
+                // Compact spacing
+                const double spacing = 12.0;
+                final double itemWidth = (width - (spacing * (columnCount - 1))) / columnCount;
 
                 return Wrap(
-                  spacing: 16,
-                  runSpacing: 16,
+                  spacing: spacing,
+                  runSpacing: spacing,
                   children: category.items.map((item) {
                     return SizedBox(
                       width: itemWidth,
-                      child: _buildModernMenuCard(context, item, category),
+                      child: InteractiveMenuCard(item: item),
                     );
                   }).toList(),
                 );
@@ -142,68 +164,125 @@ class MasterManagementDashboard extends StatelessWidget {
 
     return slivers;
   }
+}
 
-  Widget _buildModernMenuCard(BuildContext context, MenuItem item, MenuCategory category) {
-    return Material(
-      color: Colors.transparent, // Clean, borderless
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        hoverColor: category.themeColor.withOpacity(0.05),
-        splashColor: category.themeColor.withOpacity(0.1),
-        onTap: () {
-          AppRoutes.pushGlobalScreen(
-            child: item.targetScreen,
-            type: TransitionType.slideFromRight,
-          );
+// --- Interactive Card Widget ---
+class InteractiveMenuCard extends StatefulWidget {
+  final MenuItem item;
+
+  const InteractiveMenuCard({super.key, required this.item});
+
+  @override
+  State<InteractiveMenuCard> createState() => _InteractiveMenuCardState();
+}
+
+class _InteractiveMenuCardState extends State<InteractiveMenuCard> {
+  bool _isHovered = false;
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    // Base color untuk accent
+    final Color primaryColor = Theme.of(context).primaryColor;
+
+    // Scale transformation logic
+    double scale = 1.0;
+    if (_isPressed) {
+      scale = 0.94; // Shrink saat di-tap
+    } else if (_isHovered) {
+      scale = 1.03; // Enlarge sedikit saat di-hover (desktop)
+    }
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) {
+          setState(() => _isPressed = false);
+          _navigate();
         },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Icon wrapped in a rounded container with low opacity
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: category.themeColor.withOpacity(0.08), // Low opacity
-                  borderRadius: BorderRadius.circular(16), // Modern rounded
+        onTapCancel: () => setState(() => _isPressed = false),
+        child: AnimatedScale(
+          scale: scale,
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeInOut,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            decoration: BoxDecoration(
+              color: _isHovered ? Theme.of(context).cardColor : Theme.of(context).cardColor.withOpacity(0.8),
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [
+                BoxShadow(
+                  color: _isHovered ? primaryColor.withOpacity(0.08) : Theme.of(context).colorScheme.shadow.withOpacity(0.02),
+                  blurRadius: _isHovered ? 12 : 6,
+                  offset: Offset(0, _isHovered ? 4 : 2),
                 ),
-                child: Icon(
-                  item.icon,
-                  size: 26,
-                  color: category.themeColor,
-                ),
+              ],
+              border: Border.all(
+                color: _isHovered ? primaryColor.withOpacity(0.3) : Colors.transparent, // Clean look tanpa border tegas
+                width: 1,
               ),
-              const SizedBox(height: 16),
-              Text(
-                AppHelper.translate(item.key).toTitleCase(),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 11,
-                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                  height: 1.3,
-                ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8), // Lebih compact
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.all(10), // Ikon background lebih kecil
+                    decoration: BoxDecoration(
+                      color: _isHovered ? primaryColor.withOpacity(0.15) : primaryColor.withOpacity(0.08), // Soft pastel background
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      widget.item.icon,
+                      size: 22, // Ukuran ikon diperkecil agar compact
+                      color: primaryColor,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    AppHelper.translate(widget.item.key).toTitleCase(),
+                    textAlign: TextAlign.center,
+                    softWrap: true,
+                    //maxLines: 2,
+                    //overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 10, // Ukuran font disesuaikan
+                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                      height: 1.4,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  void _navigate() {
+    AppRoutes.pushGlobalScreen(
+      child: widget.item.targetScreen,
+      type: TransitionType.slideFromRight,
+    );
+  }
 }
 
-// --- Data Models ---
+// --- Data Models (Tetap Sama) ---
 class MenuCategory {
   final String title;
   final IconData icon;
-  final Color themeColor;
   final List<MenuItem> items;
 
   MenuCategory({
     required this.title,
     required this.icon,
-    required this.themeColor,
     required this.items,
   });
 }
@@ -220,12 +299,12 @@ class MenuItem {
   });
 }
 
-// --- Data Kategori dengan Perubahan Nama & Prioritas ---
+// --- Data Kategori (Tetap Sama) ---
 final List<MenuCategory> _managementCategories = [
+  // ... (Data kategori di sini tetap menggunakan list yang sama persis seperti kode asli Anda)
   MenuCategory(
-    title: 'User & Assignment', // Update Nama
+    title: 'User & Assignment',
     icon: EvaIcons.personOutline,
-    themeColor: const Color(0xFFE867A5), // Soft Pink
     items: [
       MenuItem(key: 'user_management', icon: EvaIcons.personDoneOutline, targetScreen: const UserManagementScreen()),
       MenuItem(key: 'teaching_assignment', icon: EvaIcons.briefcaseOutline, targetScreen: const TeachingAssignmentManagementScreen()),
@@ -236,7 +315,6 @@ final List<MenuCategory> _managementCategories = [
   MenuCategory(
     title: 'Academic Setup',
     icon: EvaIcons.bookOpenOutline,
-    themeColor: const Color(0xFFE56A63), // Soft Red
     items: [
       MenuItem(key: 'faculty', icon: EvaIcons.gridOutline, targetScreen: const FacultyManagementScreen()),
       MenuItem(key: 'department', icon: EvaIcons.layersOutline, targetScreen: const DepartmentManagementScreen()),
@@ -250,7 +328,6 @@ final List<MenuCategory> _managementCategories = [
   MenuCategory(
     title: 'Online Exam',
     icon: EvaIcons.edit2Outline,
-    themeColor: const Color(0xFF6366F1), // Soft Indigo
     items: [
       MenuItem(key: 'online_exam_management', icon: EvaIcons.monitorOutline, targetScreen: const OnlineExamEventListScreen()),
     ],
@@ -258,7 +335,6 @@ final List<MenuCategory> _managementCategories = [
   MenuCategory(
     title: 'Finance Management',
     icon: EvaIcons.creditCardOutline,
-    themeColor: const Color(0xFF10B981), // Soft Emerald Green
     items: [
       MenuItem(key: 'institution_invoices', icon: EvaIcons.fileTextOutline, targetScreen: const InstitutionInvoiceManagementScreen()),
       MenuItem(key: 'transaction_payments', icon: EvaIcons.swapOutline, targetScreen: const PaymentTransactionScreen()),
@@ -267,18 +343,14 @@ final List<MenuCategory> _managementCategories = [
   MenuCategory(
     title: 'School Operations',
     icon: EvaIcons.settings2Outline,
-    themeColor: const Color(0xFF9C6ADE), // Soft Purple
     items: [
       MenuItem(key: 'timetable', icon: EvaIcons.clockOutline, targetScreen: const ScheduleManagementScreen()),
       MenuItem(key: 'community', icon: EvaIcons.peopleOutline, targetScreen: const LearningCenterManagementScreen()),
-      // TODO: Replace with actual Institution Attendance Screen when ready
       MenuItem(
         key: 'institution_attendance',
-        icon: EvaIcons.clipboardOutline,
+        icon: EvaIcons.checkmarkSquare2Outline,
         targetScreen: const Scaffold(
-          body: Center(
-            child: Text('TODO: Institution Attendance Screen'),
-          ),
+          body: Center(child: Text('TODO: Institution Attendance Screen')),
         ),
       ),
     ],
@@ -286,7 +358,6 @@ final List<MenuCategory> _managementCategories = [
   MenuCategory(
     title: 'Content Management',
     icon: EvaIcons.fileTextOutline,
-    themeColor: const Color(0xFF5A9CFE), // Soft Blue
     items: [
       MenuItem(key: 'event', icon: EvaIcons.calendarOutline, targetScreen: const EventManagementScreen()),
       MenuItem(key: 'noticeboard', icon: EvaIcons.clipboardOutline, targetScreen: const NoticeboardManagementScreen()),
@@ -296,7 +367,6 @@ final List<MenuCategory> _managementCategories = [
   MenuCategory(
     title: 'Frontend Setting',
     icon: EvaIcons.browserOutline,
-    themeColor: const Color(0xFF42CBA5), // Soft Teal
     items: [
       MenuItem(key: 'home_page', icon: EvaIcons.homeOutline, targetScreen: const HomeSettingScreen()),
       MenuItem(key: 'feature_page', icon: EvaIcons.starOutline, targetScreen: const FeatureSettingScreen()),

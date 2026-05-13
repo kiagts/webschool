@@ -107,7 +107,7 @@ class StudentAdmissionFormController extends GetxController {
   Future<List<SectionModel>> fetchSections() async {
     Query query = dbRefs.sectionRef;
     if (selectedTrackMajor.value != null) query = query.where('track_major_id', isEqualTo: selectedTrackMajor.value!.id);
-    if (selectedStudyYear.value != null) query = query.where('study_year_id', isEqualTo: selectedStudyYear.value!.id);
+    //if (selectedStudyYear.value != null) query = query.where('study_year_id', isEqualTo: selectedStudyYear.value!.id);
     if (setting.schoolSetting.value?.type == 'university') {
       if (selectedFaculty.value != null) query = query.where('faculty_id', isEqualTo: selectedFaculty.value!.id);
       if (selectedDepartment.value != null) query = query.where('department_id', isEqualTo: selectedDepartment.value!.id);
@@ -277,9 +277,10 @@ class StudentAdmissionFormController extends GetxController {
             id: dbRefs.studentAdmissionRef.doc().id,
             userId: student.id,
             classroomId: selectedClassroom.value!.id,
+            className: selectedClassroom.value!.name,
             runningYear: currentYear,
             name: student.name,
-            searchIndex: AppHelper.searchIndexGenerator(student.name ?? ''),
+            searchIndex: AppHelper.searchIndexGenerator('${student.name} ${selectedClassroom.value!.name}'),
             admissionStatus: StudentAdmissionModel.studentAdmissionStatusString(StudentAdmissionStatus.active),
             facultyId: setting.schoolSetting.value?.type == 'university' ? selectedFaculty.value?.id : null,
             departmentId: setting.schoolSetting.value?.type == 'university' ? selectedDepartment.value?.id : null,

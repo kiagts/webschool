@@ -1,18 +1,20 @@
+import 'dart:async';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
-import 'package:skulhub/config/themes/app_decoration.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/models/finance/institution_invoice_model.dart';
 import 'package:skulhub/models/finance/transaction_model.dart';
-import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/features/backend/finance/controllers/payment_transaction_controller.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:badges/badges.dart' as badges;
 
+import '../../../../models/user/user_model.dart';
 import '../components/transaction_detail_modal.dart';
 
 class PaymentTransactionScreen extends StatefulWidget {
@@ -25,6 +27,7 @@ class PaymentTransactionScreen extends StatefulWidget {
 class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
   late final PaymentTransactionController controller;
   late final TextEditingController _searchController;
+  Timer? _debounceTimer;
 
   @override
   void initState() {
@@ -33,8 +36,16 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
     _searchController = TextEditingController();
   }
 
+  void _onSearchTextChanged(String text) {
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 500), () {
+      controller.handleSearch(text);
+    });
+  }
+
   @override
   void dispose() {
+    _debounceTimer?.cancel();
     _searchController.dispose();
     Get.delete<PaymentTransactionController>();
     super.dispose();
@@ -42,238 +53,308 @@ class _PaymentTransactionScreenState extends State<PaymentTransactionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        _buildHeaderActions(context, controller),
-        Obx(() {
-          // 1. Initial Loading
-          if (controller.isLoading.value) {
-            return const SizedBox(height: 220, child: Center(child: LoadingAnimationWidget()));
-          }
+    return ResponsiveBuilder(
+      mobileBuilder: (context, constraints) => _buildMobileLayout(),
+      desktopBuilder: (context, constraints) => _buildDesktopLayout(),
+    );
+  }
 
-          // 2. Empty State
-          if (controller.transactions.isEmpty) {
-            return SizedBox(
-              height: 220,
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(EvaIcons.fileTextOutline, size: 60, color: Colors.grey[300]),
-                    const SizedBox(height: 16),
-                    const Text("No transactions found"),
-                  ],
-                ),
+  // --- MOBILE LAYOUT ---
+  Widget _buildMobileLayout() {
+    return Scaffold(
+      backgroundColor: Theme.of(context).cardColor,
+      appBar: AppBar(
+        title: const Text("Payment Transactions", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        elevation: 0,
+        backgroundColor: Theme.of(context).cardColor,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        centerTitle: true,
+      ),
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(child: _searchWidget()),
+                  const SizedBox(width: 8),
+                  _topMenu(isMobile: true),
+                ],
               ),
-            );
-          }
+            ),
+          ),
+          SliverToBoxAdapter(child: _buildMainContent()),
+        ],
+      ),
+    );
+  }
 
-          // 3. List with Load More Button
-          Widget child = ListView.separated(
-            padding: const EdgeInsets.all(kSpacing),
-            shrinkWrap: true,
-            physics: ResponsiveBuilder.isDesktop(context) ? const AlwaysScrollableScrollPhysics() : const NeverScrollableScrollPhysics(),
-            itemCount: controller.transactions.length + 1,
-            separatorBuilder: (c, i) => const SizedBox(height: 16),
-            itemBuilder: (context, index) {
-              if (index == controller.transactions.length) {
-                if (controller.hasMore.value) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Obx(
-                      () => Center(
-                        child: DynamicButton(
-                          onTap: controller.loadNextPage,
-                          isLoading: controller.isFetchingMore.value,
-                          builder: (isHovered) => const Text(
-                            "Load More",
-                            style: TextStyle(color: Colors.white, fontSize: 13),
-                          ),
+  // --- DESKTOP LAYOUT ---
+  Widget _buildDesktopLayout() {
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: const Text("Payment Transactions", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        elevation: 0,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200), // Max Width Constraints
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(kSpacing, 0, kSpacing, kSpacing),
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 24, offset: const Offset(0, -4)),
+                ],
+              ),
+              child: Column(
+                children: [
+                  // Desktop Header
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "Transactions Overview",
+                              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              "Monitor and verify student payments",
+                              style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
+                            ),
+                          ],
                         ),
-                      ),
+                        Row(
+                          children: [
+                            SizedBox(width: 260, child: _searchWidget()),
+                            const SizedBox(width: 16),
+                            _topMenu(),
+                          ],
+                        ),
+                      ],
                     ),
-                  );
-                } else {
-                  return const SizedBox(height: 20);
-                }
-              }
+                  ),
+                  Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.3)),
 
-              final tx = controller.transactions[index];
-              final user = controller.userMap[tx.userId];
-              final invoice = tx.invoiceId != null ? controller.invoiceMap[tx.invoiceId] : null;
+                  // Main Content
+                  Expanded(child: _buildMainContent(isDesktop: true)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-              return _TransactionCard(
-                transaction: tx,
-                user: user,
-                invoice: invoice,
-                onApprove: () => controller.processTransaction(context, tx.id, tx.schoolId, true),
-                onReject: () => controller.processTransaction(context, tx.id, tx.schoolId, false),
-                // Directly pass the controller method which now matches the expected signature
-                onVerify: () => controller.verifyTransaction(context, tx),
-              );
-            },
-          );
+  // --- MODERN SEARCH WIDGET ---
+  Widget _searchWidget() => SizedBox(
+    height: 40,
+    child: TextField(
+      controller: _searchController,
+      onChanged: _onSearchTextChanged,
+      style: const TextStyle(fontSize: 13),
+      decoration: InputDecoration(
+        hintText: 'Search Order ID...',
+        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 13),
+        prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+        filled: true,
+        fillColor: Theme.of(context).scaffoldBackgroundColor,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.5)),
+        ),
+        suffixIcon: _searchController.text.isNotEmpty
+            ? IconButton(
+                icon: Icon(EvaIcons.closeCircle, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                onPressed: () {
+                  _searchController.clear();
+                  controller.handleSearch('');
+                },
+              )
+            : null,
+      ),
+    ),
+  );
 
-          if (ResponsiveBuilder.isDesktop(context)) {
-            return Expanded(child: child);
-          } else {
-            return SafeArea(
-              top: false,
-              child: child,
-            );
-          }
-        }),
+  // --- TOP MENU BUTTONS & FILTER ---
+  Widget _topMenu({bool isMobile = false}) {
+    Color primary = Theme.of(context).colorScheme.primary;
+
+    return Wrap(
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Obx(
+          () => PopupMenuButton<String>(
+            elevation: 4,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            initialValue: controller.selectedStatus.value,
+            onSelected: controller.onStatusChanged,
+            itemBuilder: (_) => [
+              _buildPopupMenuItem('All', 'All Status', isActive: controller.selectedStatus.value == 'All'),
+              _buildPopupMenuItem('pending', 'Pending', isActive: controller.selectedStatus.value == 'pending'),
+              _buildPopupMenuItem('succeeded', 'Succeeded', isActive: controller.selectedStatus.value == 'succeeded'),
+              _buildPopupMenuItem('failed', 'Failed', isActive: controller.selectedStatus.value == 'failed'),
+            ],
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.5)),
+              ),
+              child: badges.Badge(
+                showBadge: controller.selectedStatus.value != 'All',
+                position: badges.BadgePosition.topEnd(top: -2, end: -2),
+                badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: primary, padding: const EdgeInsets.all(4)),
+                child: Icon(EvaIcons.funnelOutline, size: 20, color: Theme.of(context).textTheme.bodySmall?.color),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildHeaderActions(BuildContext context, PaymentTransactionController controller) {
-    return Container(
-      padding: const EdgeInsets.all(kSpacing),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor)),
-      ),
+  PopupMenuItem<String> _buildPopupMenuItem(String value, String label, {bool isActive = false}) {
+    return PopupMenuItem(
+      value: value,
       child: Row(
         children: [
-          Expanded(
-            child: TextField(
-              controller: _searchController,
-              onSubmitted: (value) => controller.handleSearch(value),
-              decoration: AppDecoration.customInputDecoration(
-                context,
-                suffixIcon: IconButton(
-                  icon: const Icon(EvaIcons.searchOutline),
-                  color: Colors.grey,
-                  onPressed: () => controller.handleSearch(_searchController.text),
-                ),
-                hintText: 'Search Order ID ...',
-                bgColor: Theme.of(context).cardColor,
-                borderRadius: 25,
-              ),
-            ),
+          Icon(Remix.check_line, size: 18, color: isActive ? Theme.of(context).colorScheme.primary : Colors.transparent),
+          const SizedBox(width: 10),
+          Text(
+            label,
+            style: TextStyle(fontSize: 13, fontWeight: isActive ? FontWeight.w600 : FontWeight.normal, color: isActive ? Theme.of(context).colorScheme.primary : null),
           ),
-          const SizedBox(width: 12),
-          Obx(
-            () => PopupMenuButton<String>(
-              initialValue: controller.selectedStatus.value,
-              onSelected: controller.onStatusChanged,
-              child: Container(
-                height: 45,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+        ],
+      ),
+    );
+  }
+
+  // --- MAIN CONTENT AREA (FLAT LIST) ---
+  Widget _buildMainContent({bool isDesktop = false}) {
+    return Obx(() {
+      if (controller.isLoading.value) {
+        return const Center(child: LoadingAnimationWidget());
+      }
+
+      if (controller.transactions.isEmpty) {
+        return Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(height: 40),
+              Container(
+                padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(kBorderRadius),
+                  color: Theme.of(context).primaryColor.withOpacity(0.05),
+                  shape: BoxShape.circle,
                 ),
-                child: Row(
-                  children: [
-                    Icon(EvaIcons.funnelOutline, size: 18, color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 8),
-                    Text(
-                      controller.selectedStatus.value == 'All' ? 'Status: All' : controller.selectedStatus.value.toUpperCase(),
-                      style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
-                    ),
-                  ],
+                child: Icon(EvaIcons.swapOutline, size: 48, color: Theme.of(context).primaryColor.withOpacity(0.5)),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                "No transactions found",
+                style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+              ),
+            ],
+          ),
+        );
+      }
+
+      return SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(kSpacing, isDesktop ? 24 : 0, kSpacing, 100),
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: controller.transactions.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final tx = controller.transactions[index];
+                return _buildCompactTransactionRow(tx);
+              },
+            ),
+            const SizedBox(height: 24),
+
+            // INFINITE PAGINATION LOAD MORE BUTTON
+            if (controller.hasMore.value)
+              Center(
+                child: DynamicButton(
+                  onTap: controller.isFetchingMore.value ? null : () => controller.loadNextPage(),
+                  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                  hoverColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                  builder: (isHovered) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (controller.isFetchingMore.value)
+                        SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).primaryColor),
+                        )
+                      else
+                        Icon(EvaIcons.arrowDownwardOutline, size: 16, color: Theme.of(context).primaryColor),
+                      const SizedBox(width: 8),
+                      Text(
+                        controller.isFetchingMore.value ? "Loading..." : "Load More",
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              itemBuilder: (context) => [
-                const PopupMenuItem(value: 'All', child: Text('All Status')),
-                const PopupMenuItem(value: 'pending', child: Text('Pending')),
-                const PopupMenuItem(value: 'succeeded', child: Text('Succeeded')),
-                const PopupMenuItem(value: 'failed', child: Text('Failed')),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TransactionCard extends StatelessWidget {
-  final TransactionModel transaction;
-  final UserModel? user;
-  final InstitutionInvoiceModel? invoice;
-  final VoidCallback onApprove;
-  final VoidCallback onReject;
-  final Future<TransactionModel?> Function() onVerify;
-
-  const _TransactionCard({
-    required this.transaction,
-    this.user,
-    this.invoice,
-    required this.onApprove,
-    required this.onReject,
-    required this.onVerify,
-  });
-
-  void _showDetails(BuildContext context) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => TransactionDetailModal(
-        transaction: transaction,
-        user: user,
-        invoice: invoice,
-        onApprove: onApprove,
-        onReject: onReject,
-        onVerify: onVerify,
-      ),
-    );
+          ],
+        ),
+      );
+    });
   }
 
-  // NEW: Helper method to show confirmation dialog
-  void _showConfirmationDialog(BuildContext context, {required bool isApprove}) {
-    final action = isApprove ? "Approve" : "Reject";
-    final color = isApprove ? Colors.green : Colors.red;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text("Confirm $action"),
-        content: Text("Are you sure you want to ${action.toLowerCase()} this transaction?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              "Cancel",
-              style: TextStyle(color: Theme.of(context).hintColor),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: color,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              Navigator.pop(ctx); // Close dialog
-              if (isApprove) {
-                onApprove();
-              } else {
-                onReject();
-              }
-            },
-            child: Text(action),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  // --- COMPACT TRANSACTION ROW ---
+  Widget _buildCompactTransactionRow(TransactionModel transaction) {
+    final user = controller.userMap[transaction.userId];
     final isPendingManual = transaction.status == TransactionStatus.pending && (transaction.gateway == 'bank_transfer' || transaction.gateway == 'manual' || transaction.gateway == 'manual_bank_transfer');
 
     Color statusColor;
     switch (transaction.status) {
       case TransactionStatus.succeeded:
-        statusColor = Colors.green;
+        statusColor = const Color(0xFF00C48C);
         break;
       case TransactionStatus.pending:
         statusColor = Colors.orange;
         break;
       case TransactionStatus.failed:
-        statusColor = Colors.red;
+        statusColor = Colors.redAccent;
         break;
       default:
         statusColor = Colors.grey;
@@ -281,188 +362,293 @@ class _TransactionCard extends StatelessWidget {
 
     final gatewayName = transaction.gateway.replaceAll('_', ' ').split(' ').map((str) => str.toUpperCase()).join(' ');
 
-    return InkWell(
-      onTap: () => _showDetails(context),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-          border: Border.all(color: Theme.of(context).dividerColor),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // --- ID & Date ---
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Icon(EvaIcons.hashOutline, size: 16, color: Theme.of(context).hintColor),
-                      const SizedBox(width: 4),
-                      Text(
-                        transaction.referenceId ?? transaction.id,
-                        style: TextStyle(
-                          fontFamily: 'Monospace',
-                          fontWeight: FontWeight.w600,
-                          color: Theme.of(context).textTheme.bodySmall?.color,
-                        ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: isPendingManual ? Colors.orange.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.08)), // Highlight border if needs review
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Avatar
+          ImageWidget(
+            imageUrl: user?.image,
+            width: 44,
+            height: 44,
+            borderRadius: 44,
+            bgColor: AppHelper.getBgImageColor(user?.id),
+            initial: AppHelper.getInitials(user?.name ?? "?"),
+          ),
+          const SizedBox(width: 14),
+
+          // Main Info
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        user?.name ?? "Unknown User",
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ],
-                  ),
-                  Text(
-                    DateFormat('dd MMM yyyy, HH:mm').format(transaction.createdAt.toDate()),
-                    style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
-                  ),
-                ],
-              ),
-            ),
-
-            Divider(height: 1, color: Theme.of(context).dividerColor),
-
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // --- Avatar ---
-                  CircleAvatar(
-                    radius: 20,
-                    backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
-                    backgroundImage: (user?.image != null && user!.image!.isNotEmpty) ? NetworkImage(user!.image!) : null,
-                    child: (user?.image == null || user!.image!.isEmpty)
-                        ? Text(
-                            (user?.name ?? "?")[0].toUpperCase(),
-                            style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold),
-                          )
-                        : null,
-                  ),
-                  const SizedBox(width: 12),
-
-                  // --- User Details ---
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user?.name ?? "Unknown User",
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                        ),
-                        Text(
-                          user?.email ?? user?.phone ?? "No contact info",
-                          style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
-                        ),
-                        if (isPendingManual)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6.0),
-                            child: Row(
-                              children: [
-                                Icon(Icons.info_outline, size: 12, color: Colors.orange[800]),
-                                const SizedBox(width: 4),
-                                Text(
-                                  "Needs Review",
-                                  style: TextStyle(fontSize: 11, color: Colors.orange[800], fontWeight: FontWeight.bold),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
                     ),
-                  ),
-
-                  // --- Financials & Gateway ---
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        AppHelper.formatCurrency(transaction.amount, transaction.currency),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: transaction.type == TransactionType.income ? Colors.green : Colors.red,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        gatewayName,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Theme.of(context).hintColor,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
+                    if (isPendingManual) ...[
+                      const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: statusColor.withOpacity(0.1),
+                          color: Colors.orange.withOpacity(0.1),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: Text(
-                          transaction.status.name.toUpperCase(),
-                          style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.w700),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.info_outline, size: 10, color: Colors.orange[800]),
+                            const SizedBox(width: 4),
+                            Text(
+                              "Needs Review",
+                              style: TextStyle(fontSize: 9, color: Colors.orange[800], fontWeight: FontWeight.bold),
+                            ),
+                          ],
                         ),
                       ),
                     ],
-                  ),
-                ],
-              ),
-            ),
+                  ],
+                ),
+                const SizedBox(height: 4),
 
-            // --- Footer ---
-            Divider(height: 1, color: Theme.of(context).dividerColor),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton.icon(
-                    onPressed: () => _showDetails(context),
-                    icon: const Icon(EvaIcons.eyeOutline, size: 16),
-                    label: const Text("View Details"),
-                  ),
-
-                  if (isPendingManual) ...[
-                    const SizedBox(width: 8),
-                    Container(width: 1, height: 20, color: Theme.of(context).dividerColor),
-                    const SizedBox(width: 8),
-
-                    // REJECT BUTTON
-                    TextButton(
-                      // UPDATED: Now calls _showConfirmationDialog
-                      onPressed: () => _showConfirmationDialog(context, isApprove: false),
-                      child: const Text("Reject", style: TextStyle(color: Colors.red, fontSize: 13)),
+                // Amount & Reference
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      AppHelper.formatCurrency(transaction.amount, transaction.currency),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        color: transaction.type == TransactionType.income ? const Color(0xFF00C48C) : Colors.redAccent,
+                        letterSpacing: -0.3,
+                      ),
                     ),
                     const SizedBox(width: 8),
-
-                    // APPROVE BUTTON
-                    ElevatedButton(
-                      // UPDATED: Now calls _showConfirmationDialog
-                      onPressed: () => _showConfirmationDialog(context, isApprove: true),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.04),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
                       ),
-                      child: const Text("Approve", style: TextStyle(fontSize: 13, color: Colors.white)),
+                      child: Text(
+                        transaction.referenceId ?? transaction.id,
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, fontFamily: 'Monospace', color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                      ),
                     ),
                   ],
-                ],
-              ),
+                ),
+
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    // Gateway Pill
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).primaryColor.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Remix.bank_card_line, size: 12, color: Theme.of(context).primaryColor),
+                          const SizedBox(width: 4),
+                          Text(
+                            gatewayName,
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Date Pill
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Remix.time_line, size: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                        const SizedBox(width: 4),
+                        Text(
+                          DateFormat('dd MMM yyyy, HH:mm').format(transaction.createdAt.toDate()),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+
+          // Right Info (Status & Action)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: statusColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  transaction.status.name.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    color: statusColor,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Soft Action Menu
+              Theme(
+                data: Theme.of(context).copyWith(
+                  popupMenuTheme: PopupMenuThemeData(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 4,
+                  ),
+                ),
+                child: PopupMenuButton<String>(
+                  icon: Icon(EvaIcons.moreHorizontalOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                  offset: const Offset(0, 30),
+                  onSelected: (value) async {
+                    if (value == 'view') {
+                      _showDetails(context, transaction, user);
+                    } else if (value == 'approve') {
+                      _showConfirmationDialog(context, transaction, isApprove: true);
+                    } else if (value == 'reject') {
+                      _showConfirmationDialog(context, transaction, isApprove: false);
+                    }
+                  },
+                  itemBuilder: (context) {
+                    List<PopupMenuEntry<String>> items = [
+                      PopupMenuItem(
+                        value: 'view',
+                        child: Row(
+                          children: [
+                            const Icon(EvaIcons.eyeOutline, size: 18, color: Colors.blueAccent),
+                            const SizedBox(width: 10),
+                            const Text('View Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                    ];
+
+                    if (isPendingManual) {
+                      items.addAll([
+                        // Soft Divider
+                        PopupMenuItem<String>(
+                          enabled: false,
+                          height: 10,
+                          padding: EdgeInsets.zero,
+                          child: Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
+                        ),
+                        PopupMenuItem(
+                          value: 'approve',
+                          child: Row(
+                            children: [
+                              const Icon(Remix.check_line, size: 18, color: Colors.green),
+                              const SizedBox(width: 10),
+                              const Text(
+                                'Approve',
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.green),
+                              ),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'reject',
+                          child: Row(
+                            children: [
+                              const Icon(Remix.close_line, size: 18, color: Colors.redAccent),
+                              const SizedBox(width: 10),
+                              const Text(
+                                'Reject',
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.redAccent),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ]);
+                    }
+                    return items;
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // ACTIONS & MODALS
+  // ---------------------------------------------------------------------------
+
+  void _showDetails(BuildContext context, TransactionModel transaction, UserModel? user) {
+    final invoice = transaction.invoiceId != null ? controller.invoiceMap[transaction.invoiceId] : null;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => TransactionDetailModal(
+        transaction: transaction,
+        user: user,
+        invoice: invoice,
+        onApprove: () => controller.processTransaction(context, transaction.id, transaction.schoolId, true),
+        onReject: () => controller.processTransaction(context, transaction.id, transaction.schoolId, false),
+        onVerify: () => controller.verifyTransaction(context, transaction),
+      ),
+    );
+  }
+
+  void _showConfirmationDialog(BuildContext context, TransactionModel transaction, {required bool isApprove}) {
+    final action = isApprove ? "Approve" : "Reject";
+    final color = isApprove ? Colors.green : Colors.red;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text("Confirm $action"),
+        content: Text("Are you sure you want to ${action.toLowerCase()} this transaction?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text("Cancel", style: TextStyle(color: Theme.of(context).hintColor)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: color,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              controller.processTransaction(context, transaction.id, transaction.schoolId, isApprove);
+            },
+            child: Text(action),
+          ),
+        ],
       ),
     );
   }

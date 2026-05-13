@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/config/themes/app_decoration.dart';
-// Ensure kSpacing/kBorderRadius are here
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/article/article_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
@@ -34,34 +34,21 @@ class _ArticleManagementScreenState extends State<ArticleManagementScreen> {
   Timer? _debounceTimer;
   UserModel? user = Get.find<UserController>().userData.value;
 
-  // Fallback constant if not in app_constants
-  static const double _defaultSpacing = 16.0;
-
   @override
   void initState() {
     super.initState();
     _searchTextController = TextEditingController();
     controller = Get.put(ArticleListController(context: context));
 
-    // Initialize search text if controller has existing query
     if (controller.searchController.text.isNotEmpty) {
       _searchTextController.text = controller.searchController.text;
     }
-
-    _searchTextController.addListener(() {
-      if (_searchTextController.text.isEmpty || _searchTextController.text.length >= 3) {
-        _onSearchTextChanged(_searchTextController.text);
-      }
-    });
   }
 
   void _onSearchTextChanged(String text) {
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 500), () {
-      controller.searchController.text = text;
-      // Trigger search in controller if it listens to its own controller,
-      // otherwise manually trigger refresh or filter
-      controller.refreshData();
+      controller.searchQuery.value = text;
     });
   }
 
@@ -87,174 +74,314 @@ class _ArticleManagementScreenState extends State<ArticleManagementScreen> {
   @override
   Widget build(BuildContext context) {
     return ResponsiveBuilder(
-      mobileBuilder: (context, constraints) => mobileBuilder(),
-      desktopBuilder: (context, constraints) => desktopBuilder(),
+      mobileBuilder: (context, constraints) => _buildMobileLayout(),
+      desktopBuilder: (context, constraints) => _buildDesktopLayout(),
     );
   }
 
-  Widget mobileBuilder() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(_defaultSpacing),
-          child: Column(
-            spacing: 12,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  // --- MOBILE LAYOUT ---
+  Widget _buildMobileLayout() {
+    return Scaffold(
+      backgroundColor: Theme.of(context).cardColor,
+      appBar: AppBar(
+        title: Text(
+          AppHelper.translate('articles').toTitleCase(),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        elevation: 0,
+        backgroundColor: Theme.of(context).cardColor,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        centerTitle: true,
+      ),
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: 12),
+              child: Row(
                 children: [
                   Expanded(child: searchWidget()),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   topMenu(isMobile: true),
                 ],
               ),
-            ],
+            ),
           ),
-        ),
-        Expanded(
-          child: _buildBodyContent(),
-        ),
-      ],
+          SliverToBoxAdapter(child: _buildMainContent()),
+        ],
+      ),
     );
   }
 
-  Widget desktopBuilder() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(_defaultSpacing),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              SizedBox(width: 280, child: searchWidget()),
-              topMenu(),
-            ],
+  // --- DESKTOP LAYOUT ---
+  Widget _buildDesktopLayout() {
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: Text(
+          AppHelper.translate('articles').toTitleCase(),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        elevation: 0,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(kSpacing, 0, kSpacing, kSpacing),
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 24, offset: const Offset(0, -4)),
+                ],
+              ),
+              child: Column(
+                children: [
+                  // Desktop Header
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              AppHelper.translate('articles_overview').toTitleCase(),
+                              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              AppHelper.translate('manage_articles').toSentenceCase(),
+                              style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
+                            ),
+                          ],
+                        ),
+                        Row(
+                          children: [
+                            SizedBox(width: 260, child: searchWidget()),
+                            const SizedBox(width: 16),
+                            topMenu(),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.3)),
+
+                  // Main Content
+                  Expanded(child: _buildMainContent(isDesktop: true)),
+                ],
+              ),
+            ),
           ),
         ),
-        Expanded(
-          child: _buildBodyContent(),
-        ),
-      ],
+      ),
     );
   }
 
-  // -----------------------------------------------------------------
-  // Widgets recreated to match EventManagementScreen style
-  // -----------------------------------------------------------------
-
+  // --- MODERN SEARCH WIDGET ---
   Widget searchWidget() => SizedBox(
-    height: 38,
+    height: 40,
     child: TextField(
       controller: _searchTextController,
-      style: AppDecoration.inputTextStyle(context),
-      decoration: AppDecoration.customInputDecoration(
-        context,
-        bgColor: Theme.of(context).canvasColor,
-        hintText: AppHelper.translate('search_articles').toSentenceCase(),
-        borderRadius: 30,
-        prefixIcon: Icon(EvaIcons.searchOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+      onChanged: _onSearchTextChanged,
+      style: const TextStyle(fontSize: 13),
+      decoration: InputDecoration(
+        hintText: AppHelper.translate('search_here').toSentenceCase(),
+        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 13),
+        prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+        filled: true,
+        fillColor: Theme.of(context).scaffoldBackgroundColor,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.5)),
+        ),
         suffixIcon: _searchTextController.text.isNotEmpty
             ? IconButton(
+                icon: Icon(EvaIcons.closeCircle, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
                 onPressed: () {
                   _searchTextController.clear();
-                  controller.searchController.clear();
-                  controller.refreshData();
-                  setState(() {});
+                  controller.searchQuery.value = '';
+                  controller.refreshData(reset: true);
                 },
-                icon: Icon(EvaIcons.close, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
               )
-            : null,
+            : IconButton(
+                onPressed: () {
+                  controller.refreshData();
+                },
+                icon: Icon(EvaIcons.refreshOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+              ),
       ),
     ),
   );
 
+  // --- TOP MENU BUTTONS ---
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
     TextStyle? body = Theme.of(context).textTheme.bodySmall;
 
     return Wrap(
-      spacing: _defaultSpacing,
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center, // Alignment tengah
       children: [
-        DynamicButton(
-          onTap: () async {
-            await AppRoutes.pushGlobalScreen(child: const ArticleFormScreen());
-            controller.refreshData();
-          },
-          builder: (isHovered) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(EvaIcons.plus, color: Colors.white),
-              if (!isMobile) ...[
-                const SizedBox(width: 4),
-                Text(
-                  AppHelper.translate('new_article').toTitleCase(),
-                  style: body?.copyWith(color: Colors.white, fontSize: 13),
-                ),
+        if (user?.role == 'admin')
+          DynamicButton(
+            onTap: () async {
+              await AppRoutes.pushGlobalScreen(child: const ArticleFormScreen());
+              controller.refreshData();
+            },
+            backgroundColor: primary,
+            hoverColor: primary.withOpacity(0.8),
+            borderRadius: BorderRadius.circular(12),
+            minimumSize: const Size(45, 45), // MinSize Proporsional (45, 45)
+            builder: (isHovered) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(EvaIcons.plus, color: Colors.white, size: 18),
+                if (!isMobile) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    AppHelper.translate('new_article').toTitleCase(),
+                    style: body?.copyWith(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-          backgroundColor: primary,
-          hoverColor: primary.withOpacity(0.8),
-        ),
-        // Add more menu items here if needed (e.g. Filter)
-        // Kept simple as per Article requirements
       ],
     );
   }
 
-  Widget _buildBodyContent() {
+  // --- MAIN CONTENT AREA ---
+  Widget _buildMainContent({bool isDesktop = false}) {
     return Obx(() {
       if (controller.firstLoading.value) {
-        return const LoadingAnimationWidget();
+        return const Center(child: LoadingAnimationWidget());
       }
 
-      if (controller.filteredItems.isEmpty) {
+      if (controller.displayItems.isEmpty) {
         return Center(
-          child: Text(
-            controller.searchController.text.isEmpty ? AppHelper.translate('no_articles_yet') : AppHelper.translate('no_results_found'),
-            style: Theme.of(context).textTheme.bodySmall,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(height: 40),
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).primaryColor.withOpacity(0.05),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(EvaIcons.bookOpenOutline, size: 48, color: Theme.of(context).primaryColor.withOpacity(0.5)),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                AppHelper.translate('no_articles_found').toSentenceCase(),
+                style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+              ),
+            ],
           ),
         );
       }
 
-      return RefreshIndicator(
-        onRefresh: controller.refreshData,
-        child: MasonryGridView.count(
-          padding: const EdgeInsets.symmetric(horizontal: _defaultSpacing, vertical: 8),
-          crossAxisCount: _crossAxisCount(context),
-          mainAxisSpacing: 16,
-          crossAxisSpacing: 16,
-          itemCount: controller.filteredItems.length,
-          itemBuilder: (ctx, idx) {
-            final article = controller.filteredItems[idx];
-            return _ArticleCard(
-              article: article,
-              onEdit: () async {
-                await AppRoutes.pushGlobalScreen(
-                  child: ArticleFormScreen(articleId: article.id),
-                );
-                controller.refreshData();
-              },
-              onDelete: () {
-                AppDialog.show(
-                  context: context,
-                  title: AppHelper.translate('delete_confirmation').toSentenceCase(),
-                  content: AppHelper.translate('delete_item_confirmation').toSentenceCase(),
-                  confirmText: AppHelper.translate('yes').toSentenceCase(),
-                  cancelText: AppHelper.translate('cancel').toSentenceCase(),
-                  onConfirm: () async {
-                    final success = await controller.deleteData(
-                      article: article,
-                      context: context,
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(kSpacing, 16, kSpacing, 100),
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          children: [
+            // Grid Article
+            MasonryGridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              crossAxisCount: _crossAxisCount(context),
+              mainAxisSpacing: 16,
+              crossAxisSpacing: 16,
+              itemCount: controller.displayItems.length,
+              itemBuilder: (ctx, idx) {
+                final article = controller.displayItems[idx];
+                return _ArticleCard(
+                  article: article,
+                  onEdit: () async {
+                    await AppRoutes.pushGlobalScreen(
+                      child: ArticleFormScreen(articleId: article.id),
                     );
-                    if (success) controller.refreshData();
+                    controller.refreshData();
+                  },
+                  onDelete: () {
+                    AppDialog.show(
+                      context: context,
+                      title: AppHelper.translate('delete_confirmation').toSentenceCase(),
+                      content: AppHelper.translate('delete_item_confirmation').toSentenceCase(),
+                      confirmText: AppHelper.translate('yes').toSentenceCase(),
+                      cancelText: AppHelper.translate('cancel').toSentenceCase(),
+                      onConfirm: () async {
+                        final success = await controller.deleteData(
+                          article: article,
+                          context: context,
+                        );
+                        // Data akan hilang dari observasi state secara otomatis tanpa perlu refresh jika success
+                      },
+                    );
                   },
                 );
               },
-            );
-          },
+            ),
+
+            const SizedBox(height: 32),
+
+            // INFINITE PAGINATION LOAD MORE BUTTON
+            if (controller.hasMorePages.value)
+              Center(
+                child: DynamicButton(
+                  onTap: controller.isLoading.value
+                      ? null
+                      : () {
+                          SchedulerBinding.instance.addPostFrameCallback((_) {
+                            controller.loadMore();
+                          });
+                        },
+                  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                  hoverColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                  builder: (isHovered) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (controller.isLoading.value)
+                        SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).primaryColor),
+                        )
+                      else
+                        Icon(EvaIcons.arrowDownwardOutline, size: 16, color: Theme.of(context).primaryColor),
+                      const SizedBox(width: 8),
+                      Text(
+                        controller.isLoading.value ? "Loading..." : "Load More",
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ),
       );
     });
@@ -262,7 +389,7 @@ class _ArticleManagementScreenState extends State<ArticleManagementScreen> {
 }
 
 // -----------------------------------------------------------------
-// Article Card (Preserved from original file to maintain rich preview)
+// Article Card Wrapper (Dipertahankan tampilannya)
 // -----------------------------------------------------------------
 class _ArticleCard extends StatelessWidget {
   final ArticleModel article;
@@ -277,57 +404,64 @@ class _ArticleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomCardWidget(
-      color: Colors.white,
-      borderRadius: 12,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 12,
-        children: [
-          Text(
-            article.title,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          buildContent(article),
-          if ((article.tags).where((e) => e != '' && e != ' ').isNotEmpty)
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: article.tags
-                  .map(
-                    (tag) => Text(
-                      tag,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                      ),
-                    ),
-                  )
-                  .toList(),
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+      ),
+      child: CustomCardWidget(
+        color: Colors.transparent,
+        borderRadius: 16,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            Text(
+              article.title,
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
-          Row(
-            children: [
-              Text(
-                article.publishedAt != null ? AppHelper.dateFormat(timestamp: article.publishedAt!, format: 'dd MMM yyyy') : AppHelper.translate('draft'),
-                style: const TextStyle(fontSize: 11, color: Colors.grey),
+            buildContent(article),
+            if ((article.tags).where((e) => e != '' && e != ' ').isNotEmpty)
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: article.tags
+                    .map(
+                      (tag) => Text(
+                        tag,
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                        ),
+                      ),
+                    )
+                    .toList(),
               ),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(EvaIcons.editOutline, size: 18),
-                tooltip: AppHelper.translate('edit'),
-                onPressed: onEdit,
-              ),
-              IconButton(
-                icon: const Icon(EvaIcons.trashOutline, size: 18),
-                tooltip: AppHelper.translate('delete'),
-                onPressed: onDelete,
-              ),
-            ],
-          ),
-        ],
+            Row(
+              children: [
+                Text(
+                  article.publishedAt != null ? AppHelper.dateFormat(timestamp: article.publishedAt!, format: 'dd MMM yyyy') : AppHelper.translate('draft'),
+                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(EvaIcons.editOutline, size: 18),
+                  tooltip: AppHelper.translate('edit'),
+                  onPressed: onEdit,
+                ),
+                IconButton(
+                  icon: const Icon(EvaIcons.trashOutline, size: 18, color: Colors.redAccent),
+                  tooltip: AppHelper.translate('delete'),
+                  onPressed: onDelete,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -46,32 +46,102 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
   @override
   Widget build(BuildContext context) {
     return ResponsiveBuilder(
-      mobileBuilder: (context, constraints) {
-        return mobileBuilder();
-      },
-      desktopBuilder: (context, constraints) {
-        return desktopBuilder();
-      },
+      mobileBuilder: (context, constraints) => _buildMobileLayout(),
+      desktopBuilder: (context, constraints) => _buildDesktopLayout(),
     );
   }
 
-  Widget mobileBuilder() {
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(kSpacing),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          form(),
-          SafeArea(top: false, child: SizedBox()),
-        ],
+  // --- MOBILE LAYOUT ---
+  Widget _buildMobileLayout() {
+    return Scaffold(
+      backgroundColor: Theme.of(context).cardColor,
+      appBar: AppBar(
+        title: Text(
+          AppHelper.translate('feature_setting').toTitleCase(),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        elevation: 0,
+        backgroundColor: Theme.of(context).cardColor,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        centerTitle: true,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(kSpacing),
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            form(),
+            const SafeArea(top: false, child: SizedBox(height: 40)),
+          ],
+        ),
       ),
     );
   }
 
-  Widget desktopBuilder() {
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(kSpacing * 2),
-      child: form(),
+  // --- DESKTOP LAYOUT ---
+  Widget _buildDesktopLayout() {
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: Text(
+          AppHelper.translate('feature_setting').toTitleCase(),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        elevation: 0,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(kSpacing, 0, kSpacing, kSpacing),
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 24, offset: const Offset(0, -4)),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppHelper.translate('feature_setting_overview').toTitleCase(),
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          AppHelper.translate('manage_feature_page_content').toSentenceCase(),
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.3)),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      physics: const BouncingScrollPhysics(),
+                      child: form(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -92,262 +162,285 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
               AppHelper.translate('header_image').toTitleCase(),
             ),
           ),
-
           ...controller.sections.asMap().entries.map((entry) {
             final sectionIndex = entry.key;
             final section = entry.value;
             return StaggeredGridTile.fit(
               crossAxisCellCount: 2,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        AppHelper.translate('section_${sectionIndex + 1}').toTitleCase(),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      if (controller.sections.length > 1)
-                        DynamicButton(
-                          onTap: () => controller.removeSection(sectionIndex),
-                          builder: (isHovered) => Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Remix.delete_bin_line, color: Colors.white, size: 16),
-                              SizedBox(width: 5),
-                              Text(
-                                AppHelper.translate('delete_section').toTitleCase(),
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                          backgroundColor: Colors.red,
-                          hoverColor: Colors.red.withOpacity(0.8),
-                          padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 12),
-                          borderRadius: BorderRadius.circular(5),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          AppHelper.translate('section_${sectionIndex + 1}').toTitleCase(),
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: kSpacing * 2),
-                  FormBuilderDropdown(
-                    name: 'section_type_$sectionIndex',
-                    initialValue: controller.sectionTypeControllers[sectionIndex].text,
-                    decoration: AppDecoration.customInputDecoration(
-                      context,
-                      labelText: '${AppHelper.translate('section_type').toTitleCase()}*',
-                      hintText: AppHelper.translate('section_type').toTitleCase(),
-                    ),
-                    items: ['flyer', 'carousel_card']
-                        .map(
-                          (type) => DropdownMenuItem(
-                            value: type,
-                            child: Text(AppHelper.translate(type).toTitleCase()),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) => controller.sectionTypeControllers[sectionIndex].text = value ?? 'flyer',
-                    style: AppDecoration.inputTextStyle(context),
-                    validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                  ),
-                  const SizedBox(height: kSpacing * 2),
-                  FormBuilderTextField(
-                    name: 'section_title_$sectionIndex',
-                    controller: controller.sectionTitleControllers[sectionIndex],
-                    decoration: AppDecoration.customInputDecoration(
-                      context,
-                      labelText: '${AppHelper.translate('section_title').toTitleCase()}*',
-                      hintText: AppHelper.translate('section_title').toTitleCase(),
-                    ),
-                    style: AppDecoration.inputTextStyle(context),
-                    validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                  ),
-                  const SizedBox(height: kSpacing * 2),
-                  FormBuilderTextField(
-                    name: 'section_subtitle_$sectionIndex',
-                    controller: controller.sectionSubtitleControllers[sectionIndex],
-                    decoration: AppDecoration.customInputDecoration(
-                      context,
-                      labelText: '${AppHelper.translate('section_subtitle').toTitleCase()}*',
-                      hintText: AppHelper.translate('section_subtitle').toTitleCase(),
-                    ),
-                    style: AppDecoration.inputTextStyle(context),
-                    validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                  ),
-                  const SizedBox(height: kSpacing * 2),
-                  FormBuilderTextField(
-                    name: 'section_description_$sectionIndex',
-                    controller: controller.sectionDescriptionControllers[sectionIndex],
-                    decoration: AppDecoration.customInputDecoration(
-                      context,
-                      labelText: AppHelper.translate('section_description').toTitleCase(),
-                      hintText: AppHelper.translate('section_description').toTitleCase(),
-                    ),
-                    style: AppDecoration.inputTextStyle(context),
-                    maxLines: 5,
-                  ),
-                  const SizedBox(height: kSpacing * 2),
-                  FormBuilderTextField(
-                    name: 'section_background_color_$sectionIndex',
-                    controller: controller.sectionBackgroundColorControllers[sectionIndex],
-                    decoration: AppDecoration.customInputDecoration(
-                      context,
-                      labelText: AppHelper.translate('section_background_color').toTitleCase(),
-                      hintText: '#FFFFFF',
-                    ),
-                    style: AppDecoration.inputTextStyle(context),
-                    validator: FormBuilderValidators.match(
-                      RegExp(r'^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$'),
-                      errorText: AppHelper.translate('invalid_color_format'),
-                    ),
-                  ),
-                  const SizedBox(height: kSpacing * 2),
-                  FormBuilderTextField(
-                    name: 'section_stroke_color_$sectionIndex',
-                    controller: controller.sectionStrokeColorControllers[sectionIndex],
-                    decoration: AppDecoration.customInputDecoration(
-                      context,
-                      labelText: AppHelper.translate('section_stroke_color').toTitleCase(),
-                      hintText: '#000000',
-                    ),
-                    style: AppDecoration.inputTextStyle(context),
-                    validator: FormBuilderValidators.match(
-                      RegExp(r'^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$'),
-                      errorText: AppHelper.translate('invalid_color_format'),
-                    ),
-                  ),
-                  const SizedBox(height: kSpacing * 2),
-                  FormBuilderTextField(
-                    name: 'section_stroke_width_$sectionIndex',
-                    controller: controller.sectionStrokeWidthControllers[sectionIndex],
-                    decoration: AppDecoration.customInputDecoration(
-                      context,
-                      labelText: AppHelper.translate('section_stroke_width').toTitleCase(),
-                      hintText: '0',
-                    ),
-                    style: AppDecoration.inputTextStyle(context),
-                    validator: FormBuilderValidators.compose([
-                      FormBuilderValidators.numeric(),
-                      FormBuilderValidators.min(0),
-                    ]),
-                  ),
-                  const SizedBox(height: kSpacing * 2),
-
-                  ...section.blocks?.asMap().entries.map((blockEntry) {
-                        final blockIndex = blockEntry.key;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        if (controller.sections.length > 1)
+                          DynamicButton(
+                            onTap: () => controller.removeSection(sectionIndex),
+                            builder: (isHovered) => Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
+                                const Icon(Remix.delete_bin_line, color: Colors.white, size: 16),
+                                const SizedBox(width: 6),
                                 Text(
-                                  AppHelper.translate('block_${blockIndex + 1}').toTitleCase(),
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                                ),
-                                if (section.blocks!.isNotEmpty)
-                                  DynamicButton(
-                                    onTap: () => controller.removeBlock(sectionIndex, blockIndex),
-                                    builder: (isHovered) => Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Remix.delete_bin_line, color: Colors.white, size: 16),
-                                        SizedBox(width: 5),
-                                        Text(
-                                          AppHelper.translate('delete_block').toTitleCase(),
-                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    backgroundColor: Colors.red,
-                                    hoverColor: Colors.red.withOpacity(0.8),
-                                    padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 12),
-                                    borderRadius: BorderRadius.circular(5),
+                                  AppHelper.translate('delete_section').toTitleCase(),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
                                   ),
+                                ),
                               ],
                             ),
-                            const SizedBox(height: kSpacing),
-                            FormBuilderTextField(
-                              name: 'block_title_${sectionIndex}_$blockIndex',
-                              controller: controller.blockTitleControllers[sectionIndex][blockIndex],
-                              decoration: AppDecoration.customInputDecoration(
-                                context,
-                                labelText: '${AppHelper.translate('block_title').toTitleCase()}*',
-                                hintText: AppHelper.translate('block_title').toTitleCase(),
-                              ),
-                              style: AppDecoration.inputTextStyle(context),
-                              validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                            backgroundColor: Colors.redAccent,
+                            hoverColor: Colors.redAccent.withOpacity(0.8),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: kSpacing * 2),
+                    FormBuilderDropdown(
+                      name: 'section_type_$sectionIndex',
+                      initialValue: controller.sectionTypeControllers[sectionIndex].text,
+                      decoration: AppDecoration.customInputDecoration(
+                        context,
+                        labelText: '${AppHelper.translate('section_type').toTitleCase()}*',
+                        hintText: AppHelper.translate('section_type').toTitleCase(),
+                      ),
+                      items: ['flyer', 'carousel_card']
+                          .map(
+                            (type) => DropdownMenuItem(
+                              value: type,
+                              child: Text(AppHelper.translate(type).toTitleCase()),
                             ),
-                            const SizedBox(height: kSpacing * 2),
-                            FormBuilderTextField(
-                              name: 'block_description_${sectionIndex}_$blockIndex',
-                              controller: controller.blockDescriptionControllers[sectionIndex][blockIndex],
-                              decoration: AppDecoration.customInputDecoration(
-                                context,
-                                labelText: '${AppHelper.translate('block_description').toTitleCase()}*',
-                                hintText: AppHelper.translate('block_description').toTitleCase(),
-                              ),
-                              style: AppDecoration.inputTextStyle(context),
-                              maxLines: section.sectionType == 'flyer' ? 3 : 2,
-                              validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                            ),
-                            const SizedBox(height: kSpacing * 2),
-                            _buildImageField(
-                              'block_image_${sectionIndex}_$blockIndex',
-                              controller.blockImageControllers[sectionIndex][blockIndex],
-                              controller.blockImages[sectionIndex][blockIndex],
-                              AppHelper.translate('block_image').toTitleCase(),
-                            ),
-                            const SizedBox(height: kSpacing * 2),
-                            FormBuilderDropdown(
-                              name: 'block_image_shape_${sectionIndex}_$blockIndex',
-                              initialValue: controller.blockImageShapeControllers[sectionIndex][blockIndex].text,
-                              decoration: AppDecoration.customInputDecoration(
-                                context,
-                                labelText: AppHelper.translate('block_image_shape').toTitleCase(),
-                                hintText: AppHelper.translate('block_image_shape').toTitleCase(),
-                              ),
-                              items: ImageShape.values
-                                  .map(
-                                    (shape) => DropdownMenuItem(
-                                      value: BlockItem.imageShapeString(shape),
-                                      child: Text(shape.toString().split('.').last.toTitleCase()),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (value) => controller.blockImageShapeControllers[sectionIndex][blockIndex].text = value ?? BlockItem.imageShapeString(ImageShape.none)!,
-                              style: AppDecoration.inputTextStyle(context),
-                            ),
-                            const SizedBox(height: kSpacing * 2),
-                          ],
-                        );
-                      }).toList() ??
-                      [],
-                  DynamicButton(
-                    onTap: () => controller.addBlock(sectionIndex),
-                    builder: (isHovered) => Text(
-                      AppHelper.translate('add_block').toTitleCase(),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                          )
+                          .toList(),
+                      onChanged: (value) => controller.sectionTypeControllers[sectionIndex].text = value ?? 'flyer',
+                      style: AppDecoration.inputTextStyle(context),
+                      validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                    ),
+                    const SizedBox(height: kSpacing * 2),
+                    FormBuilderTextField(
+                      name: 'section_title_$sectionIndex',
+                      controller: controller.sectionTitleControllers[sectionIndex],
+                      decoration: AppDecoration.customInputDecoration(
+                        context,
+                        labelText: '${AppHelper.translate('section_title').toTitleCase()}*',
+                        hintText: AppHelper.translate('section_title').toTitleCase(),
+                      ),
+                      style: AppDecoration.inputTextStyle(context),
+                      validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                    ),
+                    const SizedBox(height: kSpacing * 2),
+                    FormBuilderTextField(
+                      name: 'section_subtitle_$sectionIndex',
+                      controller: controller.sectionSubtitleControllers[sectionIndex],
+                      decoration: AppDecoration.customInputDecoration(
+                        context,
+                        labelText: '${AppHelper.translate('section_subtitle').toTitleCase()}*',
+                        hintText: AppHelper.translate('section_subtitle').toTitleCase(),
+                      ),
+                      style: AppDecoration.inputTextStyle(context),
+                      validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                    ),
+                    const SizedBox(height: kSpacing * 2),
+                    FormBuilderTextField(
+                      name: 'section_description_$sectionIndex',
+                      controller: controller.sectionDescriptionControllers[sectionIndex],
+                      decoration: AppDecoration.customInputDecoration(
+                        context,
+                        labelText: AppHelper.translate('section_description').toTitleCase(),
+                        hintText: AppHelper.translate('section_description').toTitleCase(),
+                      ),
+                      style: AppDecoration.inputTextStyle(context),
+                      maxLines: 5,
+                    ),
+                    const SizedBox(height: kSpacing * 2),
+                    FormBuilderTextField(
+                      name: 'section_background_color_$sectionIndex',
+                      controller: controller.sectionBackgroundColorControllers[sectionIndex],
+                      decoration: AppDecoration.customInputDecoration(
+                        context,
+                        labelText: AppHelper.translate('section_background_color').toTitleCase(),
+                        hintText: '#FFFFFF',
+                      ),
+                      style: AppDecoration.inputTextStyle(context),
+                      validator: FormBuilderValidators.match(
+                        RegExp(r'^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$'),
+                        errorText: AppHelper.translate('invalid_color_format'),
                       ),
                     ),
-                    backgroundColor: Colors.blue,
-                    hoverColor: Colors.blue.withOpacity(0.8),
-                    padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  const SizedBox(height: kSpacing * 2),
-                ],
+                    const SizedBox(height: kSpacing * 2),
+                    FormBuilderTextField(
+                      name: 'section_stroke_color_$sectionIndex',
+                      controller: controller.sectionStrokeColorControllers[sectionIndex],
+                      decoration: AppDecoration.customInputDecoration(
+                        context,
+                        labelText: AppHelper.translate('section_stroke_color').toTitleCase(),
+                        hintText: '#000000',
+                      ),
+                      style: AppDecoration.inputTextStyle(context),
+                      validator: FormBuilderValidators.match(
+                        RegExp(r'^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$'),
+                        errorText: AppHelper.translate('invalid_color_format'),
+                      ),
+                    ),
+                    const SizedBox(height: kSpacing * 2),
+                    FormBuilderTextField(
+                      name: 'section_stroke_width_$sectionIndex',
+                      controller: controller.sectionStrokeWidthControllers[sectionIndex],
+                      decoration: AppDecoration.customInputDecoration(
+                        context,
+                        labelText: AppHelper.translate('section_stroke_width').toTitleCase(),
+                        hintText: '0',
+                      ),
+                      style: AppDecoration.inputTextStyle(context),
+                      validator: FormBuilderValidators.compose([
+                        FormBuilderValidators.numeric(),
+                        FormBuilderValidators.min(0),
+                      ]),
+                    ),
+                    const SizedBox(height: kSpacing * 3),
+
+                    // BLOCKS
+                    ...section.blocks?.asMap().entries.map((blockEntry) {
+                          final blockIndex = blockEntry.key;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: kSpacing * 2),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).cardColor,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      AppHelper.translate('block_${blockIndex + 1}').toTitleCase(),
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                                    ),
+                                    if (section.blocks!.isNotEmpty)
+                                      DynamicButton(
+                                        onTap: () => controller.removeBlock(sectionIndex, blockIndex),
+                                        builder: (isHovered) => Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Remix.delete_bin_line, color: Colors.white, size: 14),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              AppHelper.translate('delete_block').toTitleCase(),
+                                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        backgroundColor: Colors.redAccent,
+                                        hoverColor: Colors.redAccent.withOpacity(0.8),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: kSpacing),
+                                FormBuilderTextField(
+                                  name: 'block_title_${sectionIndex}_$blockIndex',
+                                  controller: controller.blockTitleControllers[sectionIndex][blockIndex],
+                                  decoration: AppDecoration.customInputDecoration(
+                                    context,
+                                    labelText: '${AppHelper.translate('block_title').toTitleCase()}*',
+                                    hintText: AppHelper.translate('block_title').toTitleCase(),
+                                  ),
+                                  style: AppDecoration.inputTextStyle(context),
+                                  validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                                ),
+                                const SizedBox(height: kSpacing * 2),
+                                FormBuilderTextField(
+                                  name: 'block_description_${sectionIndex}_$blockIndex',
+                                  controller: controller.blockDescriptionControllers[sectionIndex][blockIndex],
+                                  decoration: AppDecoration.customInputDecoration(
+                                    context,
+                                    labelText: '${AppHelper.translate('block_description').toTitleCase()}*',
+                                    hintText: AppHelper.translate('block_description').toTitleCase(),
+                                  ),
+                                  style: AppDecoration.inputTextStyle(context),
+                                  maxLines: section.sectionType == 'flyer' ? 3 : 2,
+                                  validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+                                ),
+                                const SizedBox(height: kSpacing * 2),
+                                _buildImageField(
+                                  'block_image_${sectionIndex}_$blockIndex',
+                                  controller.blockImageControllers[sectionIndex][blockIndex],
+                                  controller.blockImages[sectionIndex][blockIndex],
+                                  AppHelper.translate('block_image').toTitleCase(),
+                                ),
+                                const SizedBox(height: kSpacing * 2),
+                                FormBuilderDropdown(
+                                  name: 'block_image_shape_${sectionIndex}_$blockIndex',
+                                  initialValue: controller.blockImageShapeControllers[sectionIndex][blockIndex].text,
+                                  decoration: AppDecoration.customInputDecoration(
+                                    context,
+                                    labelText: AppHelper.translate('block_image_shape').toTitleCase(),
+                                    hintText: AppHelper.translate('block_image_shape').toTitleCase(),
+                                  ),
+                                  items: ImageShape.values
+                                      .map(
+                                        (shape) => DropdownMenuItem(
+                                          value: BlockItem.imageShapeString(shape),
+                                          child: Text(shape.toString().split('.').last.toTitleCase()),
+                                        ),
+                                      )
+                                      .toList(),
+                                  onChanged: (value) => controller.blockImageShapeControllers[sectionIndex][blockIndex].text = value ?? BlockItem.imageShapeString(ImageShape.none)!,
+                                  style: AppDecoration.inputTextStyle(context),
+                                ),
+                                const SizedBox(height: kSpacing * 2),
+                              ],
+                            ),
+                          );
+                        }).toList() ??
+                        [],
+                    DynamicButton(
+                      onTap: () => controller.addBlock(sectionIndex),
+                      builder: (isHovered) => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Remix.add_line, color: Colors.white, size: 16),
+                          const SizedBox(width: 6),
+                          Text(
+                            AppHelper.translate('add_block').toTitleCase(),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                      backgroundColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                      hoverColor: Theme.of(context).primaryColor,
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ],
+                ),
               ),
             );
           }),
@@ -355,21 +448,28 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
             crossAxisCellCount: 2,
             child: DynamicButton(
               onTap: controller.addSection,
-              builder: (isHovered) => Text(
-                AppHelper.translate('add_section').toTitleCase(),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
+              builder: (isHovered) => Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Remix.add_box_line, color: Colors.white),
+                  const SizedBox(width: 8),
+                  Text(
+                    AppHelper.translate('add_section').toTitleCase(),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
               ),
-              backgroundColor: Colors.green,
-              hoverColor: Colors.green.withOpacity(0.8),
-              padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-              borderRadius: BorderRadius.circular(5),
+              backgroundColor: Theme.of(context).primaryColor,
+              hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              borderRadius: BorderRadius.circular(12),
             ),
           ),
-
           StaggeredGridTile.fit(
             crossAxisCellCount: 2,
             child: Padding(
@@ -380,6 +480,7 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                   fontStyle: FontStyle.italic,
+                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                 ),
               ),
             ),
@@ -387,20 +488,20 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
           StaggeredGridTile.fit(
             crossAxisCellCount: 2,
             child: Align(
-              alignment: Alignment.topRight,
+              alignment: Alignment.centerRight,
               child: DynamicButton(
                 isLoading: controller.isSaving.value,
                 onTap: () => controller.save(context: context),
                 builder: (isHovered) => Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Remix.save_line, color: Colors.white),
-                    SizedBox(width: 5),
+                    const Icon(Remix.save_line, color: Colors.white),
+                    const SizedBox(width: 6),
                     Text(
                       AppHelper.translate('save').toTitleCase(),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
                         color: Colors.white,
                       ),
                     ),
@@ -408,8 +509,8 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
                 ),
                 backgroundColor: Theme.of(context).primaryColor,
                 hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                borderRadius: BorderRadius.circular(5),
+                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
           ),
@@ -429,9 +530,9 @@ class _FeatureSettingScreenState extends State<FeatureSettingScreen> {
         child: ImageFieldWidget(
           imageUrl: urlController.text,
           fileImage: fileImage.value,
-          width: 100,
-          height: 100,
-          borderRadius: 5,
+          width: 120,
+          height: 120,
+          borderRadius: 12,
           onTap: () => AppModal.show(
             context: context,
             builder: (ctx) => ImagePickerSheet(

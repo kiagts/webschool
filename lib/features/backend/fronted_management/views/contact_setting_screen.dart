@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -43,32 +42,102 @@ class _ContactSettingScreenState extends State<ContactSettingScreen> {
   @override
   Widget build(BuildContext context) {
     return ResponsiveBuilder(
-      mobileBuilder: (context, constraints) {
-        return mobileBuilder();
-      },
-      desktopBuilder: (context, constraints) {
-        return desktopBuilder();
-      },
+      mobileBuilder: (context, constraints) => _buildMobileLayout(),
+      desktopBuilder: (context, constraints) => _buildDesktopLayout(),
     );
   }
 
-  Widget mobileBuilder() {
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(kSpacing),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          form(),
-          SafeArea(top: false, child: SizedBox()),
-        ],
+  // --- MOBILE LAYOUT ---
+  Widget _buildMobileLayout() {
+    return Scaffold(
+      backgroundColor: Theme.of(context).cardColor,
+      appBar: AppBar(
+        title: Text(
+          AppHelper.translate('contact_setting').toTitleCase(),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        elevation: 0,
+        backgroundColor: Theme.of(context).cardColor,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        centerTitle: true,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(kSpacing),
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            form(),
+            const SafeArea(top: false, child: SizedBox(height: 40)),
+          ],
+        ),
       ),
     );
   }
 
-  Widget desktopBuilder() {
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(kSpacing * 2),
-      child: form(),
+  // --- DESKTOP LAYOUT ---
+  Widget _buildDesktopLayout() {
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: Text(
+          AppHelper.translate('contact_setting').toTitleCase(),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        elevation: 0,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(kSpacing, 0, kSpacing, kSpacing),
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 24, offset: const Offset(0, -4)),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppHelper.translate('contact_setting_overview').toTitleCase(),
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          AppHelper.translate('manage_contact_page_content').toSentenceCase(),
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.3)),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      physics: const BouncingScrollPhysics(),
+                      child: form(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -89,20 +158,20 @@ class _ContactSettingScreenState extends State<ContactSettingScreen> {
         StaggeredGridTile.fit(
           crossAxisCellCount: 2,
           child: Align(
-            alignment: Alignment.topRight,
+            alignment: Alignment.centerRight,
             child: DynamicButton(
               isLoading: controller.isSaving.value,
               onTap: () => controller.save(context: context),
               builder: (isHovered) => Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Remix.save_line, color: Colors.white),
-                  SizedBox(width: 5),
+                  const Icon(Remix.save_line, color: Colors.white),
+                  const SizedBox(width: 6),
                   Text(
                     AppHelper.translate('save').toTitleCase(),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
                   ),
@@ -110,8 +179,8 @@ class _ContactSettingScreenState extends State<ContactSettingScreen> {
               ),
               backgroundColor: Theme.of(context).primaryColor,
               hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-              padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-              borderRadius: BorderRadius.circular(5),
+              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+              borderRadius: BorderRadius.circular(12),
             ),
           ),
         ),
@@ -131,9 +200,9 @@ class _ContactSettingScreenState extends State<ContactSettingScreen> {
         child: ImageFieldWidget(
           imageUrl: urlController.text,
           fileImage: fileImage.value,
-          width: 100,
-          height: 100,
-          borderRadius: 5,
+          width: 120,
+          height: 120,
+          borderRadius: 12,
           onTap: () => AppModal.show(
             context: context,
             builder: (ctx) => ImagePickerSheet(

@@ -52,7 +52,7 @@ class MasterManagementDashboard extends StatelessWidget {
       slivers: [
         const MobileSliverAppbar(),
         ..._buildGroupedContent(context, padding: kSpacing),
-        const SliverToBoxAdapter(child: SizedBox(height: kSpacing * 4)),
+        const SliverToBoxAdapter(child: SizedBox(height: 120)),
       ],
     );
   }
@@ -247,15 +247,6 @@ final List<MenuCategory> _managementCategories = [
       MenuItem(key: 'subject', icon: EvaIcons.bookmarkOutline, targetScreen: const SubjectManagementScreen()),
     ],
   ),
-  // MenuCategory(
-  //   title: 'Learning Management',
-  //   icon: EvaIcons.monitorOutline,
-  //   themeColor: const Color(0xFFFFB03A), // Soft Orange
-  //   items: [
-  //     MenuItem(key: 'study_program', icon: EvaIcons.fileTextOutline, targetScreen: const StudyProgramListScreen()),
-  //     MenuItem(key: 'question_bank', icon: EvaIcons.questionMarkCircleOutline, targetScreen: const QuestionListScreen()),
-  //   ],
-  // ),
   MenuCategory(
     title: 'Online Exam',
     icon: EvaIcons.edit2Outline,
@@ -280,6 +271,16 @@ final List<MenuCategory> _managementCategories = [
     items: [
       MenuItem(key: 'timetable', icon: EvaIcons.clockOutline, targetScreen: const ScheduleManagementScreen()),
       MenuItem(key: 'community', icon: EvaIcons.peopleOutline, targetScreen: const LearningCenterManagementScreen()),
+      // TODO: Replace with actual Institution Attendance Screen when ready
+      MenuItem(
+        key: 'institution_attendance',
+        icon: EvaIcons.clipboardOutline,
+        targetScreen: const Scaffold(
+          body: Center(
+            child: Text('TODO: Institution Attendance Screen'),
+          ),
+        ),
+      ),
     ],
   ),
   MenuCategory(

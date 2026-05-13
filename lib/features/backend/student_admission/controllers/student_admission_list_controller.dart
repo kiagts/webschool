@@ -19,34 +19,33 @@ class StudentAdmissionListController extends GetxController {
   final BuildContext context;
   StudentAdmissionListController({required this.context});
 
-  final selectedClassroom = Rxn<ClassroomModel>();
   final dbRefs = Get.find<FirestoreReferences>();
+  final displayItems = RxList<StudentAdmissionModel>([]);
+
+  // Filters
+  final selectedClassroom = Rxn<ClassroomModel>();
   final runningYears = RxList<String>([]);
   final selectedRunningYear = Rxn<String>();
   final selectedAdmissionStatus = Rxn<String>();
-  final searchQuery = ''.obs; // Reactive variable for search query
-  String _lastSearchQuery = ''; // Track last search query to detect changes
-
-  final displayItems = RxList<StudentAdmissionModel>([]);
-  final classrooms = RxList<ClassroomModel>([]);
-  final students = RxList<UserModel>([]);
-  DocumentSnapshot? _lastDocument; // For server-side pagination
+  final searchQuery = ''.obs;
 
   // Statistics
-  final totalStudentsInClassroom = RxInt(0);
-  final activeStudents = RxInt(0);
-  final terminatedStudents = RxInt(0);
-  final graduatedStudents = RxInt(0);
+  final totalAdmissions = RxInt(0);
 
-  int pageSize = 20; // Match QuestionListController
+  // Pagination Database-Level
+  DocumentSnapshot? _lastDocument;
+  int pageSize = 20;
   final currentPage = 1.obs;
   final hasMorePages = RxBool(false);
+
+  // State
   final firstLoading = RxBool(true);
   final isLoading = RxBool(false);
   final exporting = RxBool(false);
 
-  final selectedAdmissions = <String>[].obs; // <-- NEW
-  final isBulkDeleting = false.obs; // <-- NEW
+  // Bulk Actions
+  final selectedAdmissions = <String>[].obs;
+  final isBulkDeleting = false.obs;
 
   InstitutionSettingController setting = Get.find();
 
@@ -55,18 +54,12 @@ class StudentAdmissionListController extends GetxController {
     super.onInit();
     _generateRunningYears();
     selectedRunningYear.value = setting.schoolSetting.value?.runningYear ?? _getDefaultRunningYear();
-    // Listen for search query changes to reset pagination
+
     searchQuery.listen((query) {
-      if (query != _lastSearchQuery) {
-        _lastSearchQuery = query;
-        currentPage.value = 1;
-        _lastDocument = null;
-        displayItems.clear();
-        firstLoading.value = true;
-        getData();
-      }
+      refreshData(reset: false);
     });
-    getData();
+
+    refreshData(reset: false);
   }
 
   void _generateRunningYears() {
@@ -83,12 +76,10 @@ class StudentAdmissionListController extends GetxController {
     return '$currentYear-${currentYear + 1}';
   }
 
-  Future<void> getData() async {
-    if (isLoading.value) return;
-    isLoading.value = true;
-
+  // --- BACKGROUND STATISTIC CALCULATOR ---
+  Future<void> fetchFilteredStatistics() async {
     try {
-      Query query = dbRefs.studentAdmissionRef.orderBy('user_id');
+      Query query = dbRefs.studentAdmissionRef;
       if (selectedRunningYear.value != null) {
         query = query.where('running_year', isEqualTo: selectedRunningYear.value);
       }
@@ -102,145 +93,157 @@ class StudentAdmissionListController extends GetxController {
         query = query.where('search_index', arrayContains: searchQuery.value.trim().toLowerCase());
       }
 
-      // Apply server-side pagination
+      final countSnap = await query.count().get();
+      totalAdmissions.value = countSnap.count ?? 0;
+    } catch (e) {
+      debugPrint('Error fetching stats: $e');
+    }
+  }
+
+  // --- SERVER-SIDE INFINITE PAGINATION ---
+  Future<void> getData({bool isLoadMore = false}) async {
+    if (isLoading.value) return;
+    isLoading.value = true;
+
+    try {
+      if (!isLoadMore) {
+        displayItems.clear();
+        _lastDocument = null;
+        currentPage.value = 1;
+      }
+
+      Query query = dbRefs.studentAdmissionRef;
+
+      if (selectedRunningYear.value != null) {
+        query = query.where('running_year', isEqualTo: selectedRunningYear.value);
+      }
+      if (selectedClassroom.value?.id != null) {
+        query = query.where('classroom_id', isEqualTo: selectedClassroom.value?.id);
+      }
+      if (selectedAdmissionStatus.value != null) {
+        query = query.where('admission_status', isEqualTo: selectedAdmissionStatus.value);
+      }
+      if (searchQuery.value.trim().isNotEmpty) {
+        query = query.where('search_index', arrayContains: searchQuery.value.trim().toLowerCase());
+      } else {
+        query = query.orderBy('name');
+      }
+
       query = query.limit(pageSize);
-      if (_lastDocument != null) {
+
+      if (isLoadMore && _lastDocument != null) {
         query = query.startAfterDocument(_lastDocument!);
       }
 
-      // Fetch statistics
-      await _fetchStatistics();
-
-      // Fetch paginated data
       QuerySnapshot querySnapshot = await query.get();
-      debugPrint('Fetched ${querySnapshot.docs.length} student admissions');
 
-      List<StudentAdmissionModel> newItems = querySnapshot.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).toList();
-      _lastDocument = querySnapshot.docs.isNotEmpty ? querySnapshot.docs.last : null;
-      hasMorePages.value = querySnapshot.docs.length == pageSize;
+      if (querySnapshot.docs.isNotEmpty) {
+        _lastDocument = querySnapshot.docs.last;
+        hasMorePages.value = querySnapshot.docs.length == pageSize;
 
-      // Fetch related data for current page
-      List<String> studentIds = newItems.map((item) => item.userId ?? 'xxx').where((id) => id.isNotEmpty && id != 'xxx').toSet().toList();
-      List<String> classroomIds = newItems.map((item) => item.classroomId ?? 'xxx').where((id) => id.isNotEmpty && id != 'xxx').toSet().toList();
+        List<StudentAdmissionModel> fetchedItems = querySnapshot.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).toList();
 
-      List<UserModel> newStudents = [];
-      List<ClassroomModel> newClassrooms = [];
-      if (studentIds.isNotEmpty) {
-        final existingStudentIds = students.map((student) => student.id).toSet();
-        final newStudentIds = studentIds.where((id) => !existingStudentIds.contains(id)).toList();
-        if (newStudentIds.isNotEmpty) {
-          newStudents = await UserService.getUserByListId(newStudentIds);
-          students.addAll(newStudents);
+        // Check for Self-Healing
+        bool needsMigration = fetchedItems.any((item) => item.name == null || item.className == null || item.searchIndex == null || item.searchIndex!.isEmpty);
+        if (needsMigration) {
+          await _runDenormalizationBatch(fetchedItems);
         }
-      }
 
-      // Check and update name and searchIndex
-      await _updateNamesAndSearchIndex(newItems, newStudents);
-      // Update display items (replace for numbered pagination)
-      displayItems.assignAll(newItems);
-
-      firstLoading.value = false;
-      isLoading.value = false;
-
-      if (classroomIds.isNotEmpty) {
-        final existingClassroomIds = classrooms.map((classroom) => classroom.id).toSet();
-        final newClassroomIds = classroomIds.where((id) => !existingClassroomIds.contains(id)).toList();
-        if (newClassroomIds.isNotEmpty) {
-          newClassrooms = await AcademyService.getClassroomByListId(newClassroomIds);
-          classrooms.addAll(newClassrooms);
-        }
+        displayItems.addAll(fetchedItems); // APPEND DATA
+      } else {
+        hasMorePages.value = false;
       }
     } catch (e) {
       debugPrint('Error fetching data: $e');
-      firstLoading.value = false;
-      isLoading.value = false;
       if (context.mounted) {
         AppSnackbar.error(context, AppHelper.translate('error_fetching_data').toSentenceCase());
       }
+    } finally {
+      firstLoading.value = false;
+      isLoading.value = false;
     }
   }
 
-  Future<void> _updateNamesAndSearchIndex(List<StudentAdmissionModel> items, List<UserModel> newStudents) async {
-    WriteBatch batch = FirebaseFirestore.instance.batch();
-    bool hasUpdates = false;
+  // --- BATCH PROCESS: SELF-HEALING DENORMALIZATION ---
+  Future<void> _runDenormalizationBatch(List<StudentAdmissionModel> currentList) async {
+    final studentIds = currentList.where((p) => p.name == null).map((p) => p.userId ?? '').where((id) => id.isNotEmpty).toSet().toList();
+    final classIds = currentList.where((p) => p.className == null).map((p) => p.classroomId ?? '').where((id) => id.isNotEmpty).toSet().toList();
 
-    for (var item in items) {
-      final student = newStudents.firstWhereOrNull((s) => s.id == item.userId) ?? students.firstWhereOrNull((s) => s.id == item.userId);
-      if (student != null && (item.name != student.name || item.searchIndex == null || item.searchIndex!.isEmpty)) {
-        final updatedAdmission = item.copyWith(
-          name: student.name,
-          searchIndex: AppHelper.searchIndexGenerator(student.name ?? ''),
-        );
-        batch.update(dbRefs.studentAdmissionRef.doc(item.id), updatedAdmission.toFirestore(exceptNull: true));
-        hasUpdates = true;
+    List<UserModel> fetchedStudents = studentIds.isNotEmpty ? await UserService.getUserByListId(studentIds) : [];
+    Map<String, String> studentMap = {for (var s in fetchedStudents) s.id!: s.name ?? 'Unknown Student'};
+
+    List<ClassroomModel> fetchedClasses = classIds.isNotEmpty ? await AcademyService.getClassroomByListId(classIds) : [];
+    Map<String, String> classMap = {for (var c in fetchedClasses) c.id!: c.name ?? 'Unknown Class'};
+
+    var batch = FirebaseFirestore.instance.batch();
+    int count = 0;
+
+    for (int i = 0; i < currentList.length; i++) {
+      var p = currentList[i];
+      bool changed = false;
+
+      String newName = p.name ?? studentMap[p.userId] ?? 'Unknown Student';
+      String newClass = p.className ?? classMap[p.classroomId] ?? 'Unknown Class';
+
+      if (p.name == null || p.className == null) changed = true;
+
+      List<String> newIndex = _generateSearchIndex('$newName $newClass ${p.runningYear} ${p.admissionStatus}');
+      if (p.searchIndex == null || p.searchIndex!.isEmpty) changed = true;
+
+      if (changed) {
+        currentList[i] = p.copyWith(name: newName, className: newClass, searchIndex: newIndex);
+        batch.update(dbRefs.studentAdmissionRef.doc(p.id), {
+          'name': newName,
+          'className': newClass,
+          'search_index': newIndex,
+        });
+        count++;
+      }
+
+      if (count >= 400) {
+        await batch.commit();
+        batch = FirebaseFirestore.instance.batch();
+        count = 0;
       }
     }
+    if (count > 0) await batch.commit();
+  }
 
-    if (hasUpdates) {
-      try {
-        await batch.commit();
-        debugPrint('Batch updated names and searchIndex for student admissions');
-      } catch (e) {
-        debugPrint('Error during batch update: $e');
-        if (context.mounted) {
-          AppSnackbar.error(context, AppHelper.translate('error_updating_names').toSentenceCase());
+  List<String> _generateSearchIndex(String text) {
+    final Set<String> index = {};
+    final words = text.toLowerCase().split(RegExp(r'\s+'));
+    for (var word in words) {
+      word = word.replaceAll(RegExp(r'[^a-z0-9]'), '');
+      if (word.isEmpty) continue;
+      index.add(word);
+      if (word.length >= 3) {
+        for (int i = 3; i <= word.length; i++) {
+          index.add(word.substring(0, i));
         }
       }
     }
-  }
-
-  Future<void> _fetchStatistics() async {
-    Query baseQuery = dbRefs.studentAdmissionRef;
-    if (selectedRunningYear.value != null) {
-      baseQuery = baseQuery.where('running_year', isEqualTo: selectedRunningYear.value);
-    }
-    if (selectedClassroom.value?.id != null) {
-      baseQuery = baseQuery.where('classroom_id', isEqualTo: selectedClassroom.value?.id);
-    }
-    if (selectedAdmissionStatus.value != null) {
-      baseQuery = baseQuery.where('admission_status', isEqualTo: selectedAdmissionStatus.value);
-    }
-    if (searchQuery.value.trim().isNotEmpty) {
-      baseQuery = baseQuery.where('search_index', arrayContains: searchQuery.value.trim().toLowerCase());
-    }
-
-    QuerySnapshot totalSnapshot = await baseQuery.get();
-    totalStudentsInClassroom.value = totalSnapshot.size;
-
-    debugPrint('Stats: Total=${totalStudentsInClassroom.value}, Active=${activeStudents.value}, Terminated=${terminatedStudents.value}, Graduated=${graduatedStudents.value}');
+    return index.toList();
   }
 
   Future<void> refreshData({bool reset = false}) async {
-    isLoading.value = false;
     firstLoading.value = true;
-    currentPage.value = 1;
-    _lastDocument = null;
-    displayItems.clear();
-    students.clear();
-    classrooms.clear();
     if (reset) searchQuery.value = '';
-    await getData();
+    fetchFilteredStatistics();
+    await getData(isLoadMore: false);
   }
 
-  void nextPage() {
-    if (hasMorePages.value) {
+  void loadMore() {
+    if (hasMorePages.value && !isLoading.value) {
       currentPage.value++;
-      getData();
-    }
-  }
-
-  void previousPage() {
-    if (currentPage.value > 1) {
-      currentPage.value--;
-      _lastDocument = null; // Reset to fetch from start
-      displayItems.clear();
-      getData();
+      getData(isLoadMore: true);
     }
   }
 
   Future<bool> deleteData({required StudentAdmissionModel data, required BuildContext context}) async {
     try {
       await dbRefs.studentAdmissionRef.doc(data.id).delete();
+      displayItems.removeWhere((item) => item.id == data.id);
+      totalAdmissions.value--;
       return true;
     } catch (e) {
       debugPrint('Error deleting student admission: $e');
@@ -260,9 +263,7 @@ class StudentAdmissionListController extends GetxController {
         AppSnackbar.success(context, AppHelper.translate('student_terminated_successfully').toSentenceCase());
       }
     } catch (e) {
-      if (context.mounted) {
-        AppSnackbar.error(context, '$e');
-      }
+      if (context.mounted) AppSnackbar.error(context, '$e');
     } finally {
       isLoading.value = false;
     }
@@ -277,9 +278,7 @@ class StudentAdmissionListController extends GetxController {
         AppSnackbar.success(context, AppHelper.translate('student_activated_successfully').toSentenceCase());
       }
     } catch (e) {
-      if (context.mounted) {
-        AppSnackbar.error(context, '$e');
-      }
+      if (context.mounted) AppSnackbar.error(context, '$e');
     } finally {
       isLoading.value = false;
     }
@@ -290,34 +289,15 @@ class StudentAdmissionListController extends GetxController {
     exporting.value = true;
 
     try {
-      // Build query with filters but without pagination
-      Query query = dbRefs.studentAdmissionRef.orderBy('user_id');
-      if (selectedRunningYear.value != null) {
-        query = query.where('running_year', isEqualTo: selectedRunningYear.value);
-      }
-      if (selectedClassroom.value?.id != null) {
-        query = query.where('classroom_id', isEqualTo: selectedClassroom.value?.id);
-      }
-      if (selectedAdmissionStatus.value != null) {
-        query = query.where('admission_status', isEqualTo: selectedAdmissionStatus.value);
-      }
-      if (searchQuery.value.trim().isNotEmpty) {
-        query = query.where('search_index', arrayContains: searchQuery.value.trim().toLowerCase());
-      }
+      Query query = dbRefs.studentAdmissionRef.orderBy('name');
+      if (selectedRunningYear.value != null) query = query.where('running_year', isEqualTo: selectedRunningYear.value);
+      if (selectedClassroom.value?.id != null) query = query.where('classroom_id', isEqualTo: selectedClassroom.value?.id);
+      if (selectedAdmissionStatus.value != null) query = query.where('admission_status', isEqualTo: selectedAdmissionStatus.value);
+      if (searchQuery.value.trim().isNotEmpty) query = query.where('search_index', arrayContains: searchQuery.value.trim().toLowerCase());
 
-      // Fetch all filtered admissions
       QuerySnapshot querySnapshot = await query.get();
       List<StudentAdmissionModel> tempAdmissions = querySnapshot.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).toList();
-      debugPrint('Fetched ${tempAdmissions.length} student admissions for export');
 
-      // Fetch related classroom data
-      List<String> classroomIds = tempAdmissions.map((item) => item.classroomId ?? 'xxx').where((id) => id.isNotEmpty && id != 'xxx').toSet().toList();
-      List<ClassroomModel> tempClassrooms = [];
-      if (classroomIds.isNotEmpty) {
-        tempClassrooms = await AcademyService.getClassroomByListId(classroomIds);
-      }
-
-      // Create Excel file
       var excel = Excel.createExcel();
       Sheet sheet = excel[excel.getDefaultSheet()!];
 
@@ -329,75 +309,45 @@ class StudentAdmissionListController extends GetxController {
       ];
       for (var i = 0; i < headers.length; i++) {
         var cell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0));
-        cell.cellStyle = CellStyle(
-          backgroundColorHex: ExcelColor.fromHexString('#D2D2D2'),
-          fontSize: 10,
-          bold: true,
-        );
+        cell.cellStyle = CellStyle(backgroundColorHex: ExcelColor.fromHexString('#D2D2D2'), fontSize: 10, bold: true);
         cell.value = TextCellValue(headers[i]);
       }
 
       int rowIndex = 1;
       for (var item in tempAdmissions) {
-        ClassroomModel? classroom = tempClassrooms.firstWhereOrNull((c) => c.id == item.classroomId);
         List<String> rowData = [
-          item.name ?? '',
-          classroom?.name ?? '',
+          item.name ?? 'Unknown Student',
+          item.className ?? 'Unknown Class',
           item.runningYear ?? '',
           AppHelper.translate(item.admissionStatus ?? ''),
         ];
         sheet.appendRow(rowData.map((data) => TextCellValue(data)).toList());
-
         for (var i = 0; i < rowData.length; i++) {
-          var cell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: rowIndex));
-          cell.cellStyle = CellStyle(fontSize: 10);
+          sheet.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: rowIndex)).cellStyle = CellStyle(fontSize: 10);
         }
         rowIndex++;
       }
 
-      for (var i = 0; i < headers.length; i++) {
-        sheet.setColumnAutoFit(i);
-      }
+      for (var i = 0; i < headers.length; i++) sheet.setColumnAutoFit(i);
 
-      String fileNamePrefix = 'Student_Admissions';
-      String fileName = '$fileNamePrefix${selectedClassroom.value?.name ?? ''}_${DateTime.now().millisecondsSinceEpoch}';
+      String fileName = 'Student_Admissions_${DateTime.now().millisecondsSinceEpoch}';
       var fileBytes = excel.encode();
 
       if (fileBytes == null) {
-        if (context.mounted) {
-          AppSnackbar.error(context, AppHelper.translate('excel_encoding_failed').toSentenceCase());
-        }
+        if (context.mounted) AppSnackbar.error(context, AppHelper.translate('excel_encoding_failed').toSentenceCase());
         return;
       }
 
-      // Convert List<int> to Uint8List
       Uint8List uint8list = Uint8List.fromList(fileBytes);
-
       if (kIsWeb) {
-        await FileSaver.instance.saveFile(
-          name: 'student_admission',
-          bytes: uint8list,
-          fileExtension: 'csv',
-          mimeType: MimeType.microsoftExcel,
-        );
+        await FileSaver.instance.saveFile(name: fileName, bytes: uint8list, fileExtension: 'csv', mimeType: MimeType.microsoftExcel);
       } else {
-        final saveAs = await FileSaver.instance.saveAs(
-          name: 'student_admission',
-          bytes: uint8list,
-          fileExtension: 'xlsx',
-          mimeType: MimeType.microsoftExcel,
-        );
-
-        if (saveAs == null) return;
+        await FileSaver.instance.saveAs(name: fileName, bytes: uint8list, fileExtension: 'xlsx', mimeType: MimeType.microsoftExcel);
       }
 
-      if (context.mounted) {
-        AppSnackbar.success(context, AppHelper.translate('exported_excel').toSentenceCase());
-      }
+      if (context.mounted) AppSnackbar.success(context, AppHelper.translate('exported_excel').toSentenceCase());
     } catch (e) {
-      if (context.mounted) {
-        AppSnackbar.error(context, '$e');
-      }
+      if (context.mounted) AppSnackbar.error(context, '$e');
     } finally {
       exporting.value = false;
     }
@@ -413,16 +363,12 @@ class StudentAdmissionListController extends GetxController {
 
   void toggleSelectAll(bool selectAll) {
     if (selectAll) {
-      selectedAdmissions.assignAll(
-        displayItems.map((e) => e.id!).toList(),
-      );
+      selectedAdmissions.assignAll(displayItems.map((e) => e.id!).toList());
     } else {
       selectedAdmissions.clear();
     }
   }
 
-  // ──────────────────────────────────────────────────────
-  //  Bulk delete (already present – keep it)
   Future<void> bulkDeleteSelected(BuildContext context) async {
     if (selectedAdmissions.isEmpty || isBulkDeleting.value) return;
 
@@ -437,19 +383,14 @@ class StudentAdmissionListController extends GetxController {
       await batch.commit();
 
       if (context.mounted) {
-        AppSnackbar.success(
-          context,
-          AppHelper.translate('admissions_deleted_successfully', args: [selectedAdmissions.length.toString()]).toSentenceCase(),
-        );
+        AppSnackbar.success(context, AppHelper.translate('admissions_deleted_successfully', args: [selectedAdmissions.length.toString()]).toSentenceCase());
       }
 
       selectedAdmissions.clear();
       await refreshData();
     } catch (e) {
       debugPrint('Bulk delete error: $e');
-      if (context.mounted) {
-        AppSnackbar.error(context, '$e');
-      }
+      if (context.mounted) AppSnackbar.error(context, '$e');
     } finally {
       isBulkDeleting.value = false;
     }

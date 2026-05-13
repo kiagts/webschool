@@ -1,6 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/models/learning_center/learning_center_model.dart';
@@ -8,6 +6,7 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 
 class LearningCenterListController extends GetxController {
   final BuildContext context;
@@ -48,13 +47,15 @@ class LearningCenterListController extends GetxController {
         query = query.where('search_index', arrayContains: searchText.text.trim().toLowerCase());
       }
 
-      // Fetch total count
-      QuerySnapshot totalSnapshot = await query.get();
-      totalItems.value = totalSnapshot.size;
+      // Fetch total count (Hanya di halaman pertama untuk efisiensi jika memungkinkan, tapi kita biarkan untuk keakuratan)
+      if (currentPage.value == 1) {
+        QuerySnapshot totalSnapshot = await query.get();
+        totalItems.value = totalSnapshot.size;
+      }
 
       // Apply server-side pagination
       Query paginatedQuery = query.limit(pageSize);
-      if (lastDocument != null) {
+      if (lastDocument != null && currentPage.value > 1) {
         paginatedQuery = paginatedQuery.startAfterDocument(lastDocument!);
       }
 
@@ -62,18 +63,30 @@ class LearningCenterListController extends GetxController {
       debugPrint('Fetched ${querySnapshot.docs.length} learning centers');
 
       if (querySnapshot.docs.isNotEmpty) {
-        documents.assignAll(querySnapshot.docs);
+        if (currentPage.value == 1) {
+          documents.assignAll(querySnapshot.docs);
+        } else {
+          documents.addAll(querySnapshot.docs);
+        }
         lastDocument = querySnapshot.docs.last;
         hasMorePages.value = querySnapshot.docs.length == pageSize;
       } else {
-        documents.clear();
-        lastDocument = null;
+        if (currentPage.value == 1) {
+          documents.clear();
+          lastDocument = null;
+        }
         hasMorePages.value = false;
       }
 
       List<LearningCenter> newItems = querySnapshot.docs.map((doc) => LearningCenter.fromFirestore(doc)).toList();
-      items.assignAll(newItems);
-      displayItems.assignAll(newItems);
+
+      if (currentPage.value == 1) {
+        items.assignAll(newItems);
+        displayItems.assignAll(newItems);
+      } else {
+        items.addAll(newItems);
+        displayItems.addAll(newItems);
+      }
     } catch (e) {
       debugPrint('Error fetching data: $e');
       if (context.mounted) {
@@ -93,23 +106,15 @@ class LearningCenterListController extends GetxController {
     documents.clear();
     items.clear();
     displayItems.clear();
-    searchText.clear();
-    selectedVisibility.value = null;
+    // Jika tidak ingin mereset filter saat refresh, komen 2 baris di bawah:
+    // searchText.clear();
+    // selectedVisibility.value = null;
     await getData();
   }
 
-  void nextPage() {
-    if (hasMorePages.value) {
+  void loadMore() {
+    if (hasMorePages.value && !isLoading.value) {
       currentPage.value++;
-      getData();
-    }
-  }
-
-  void previousPage() {
-    if (currentPage.value > 1) {
-      currentPage.value--;
-      lastDocument = null;
-      displayItems.clear();
       getData();
     }
   }

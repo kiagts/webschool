@@ -5,7 +5,6 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/online_exam/exam_event_model.dart'; // Make sure this path exists
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
-import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
@@ -18,12 +17,18 @@ class OnlineExamEventListController extends GetxController {
 
   final items = RxList<ExamEventModel>([]);
   final displayItems = RxList<ExamEventModel>([]);
+
+  // States
   final isLoading = RxBool(false);
+  final firstLoading = RxBool(true); // <-- Ditambahkan untuk initial loading state
+
   final totalItems = RxInt(0);
   final currentPage = 1.obs;
   final hasMorePages = RxBool(false);
   int pageSize = 20;
+
   final searchQuery = ''.obs;
+  String _lastSearchQuery = '';
 
   @override
   void onInit() {
@@ -46,21 +51,29 @@ class OnlineExamEventListController extends GetxController {
       QuerySnapshot querySnapshot = await query.get();
 
       items.assignAll(querySnapshot.docs.map<ExamEventModel>((doc) => ExamEventModel.fromSnapshot(doc)).toList());
-
       totalItems.value = items.length;
 
-      await updateDisplayItems();
+      updateDisplayItems();
     } catch (e) {
       debugPrint('Error fetching exam events: $e');
-      AppSnackbar.error(context, 'Failed to fetch exam events');
+      if (context.mounted) {
+        AppSnackbar.error(context, 'Failed to fetch exam events');
+      }
     } finally {
+      firstLoading.value = false; // <-- Matikan skeleton/spinner pertama
       isLoading.value = false;
       update();
     }
   }
 
   // Update displayed items based on search and pagination
-  Future<void> updateDisplayItems() async {
+  void updateDisplayItems() {
+    // Reset pagination jika query pencarian berubah
+    if (_lastSearchQuery != searchQuery.value) {
+      currentPage.value = 1;
+      _lastSearchQuery = searchQuery.value;
+    }
+
     List<ExamEventModel> filteredItems = items;
     if (searchQuery.value.trim().isNotEmpty) {
       final query = searchQuery.value.trim().toLowerCase();
@@ -73,17 +86,11 @@ class OnlineExamEventListController extends GetxController {
     }
 
     // Apply client-side pagination
-    final startIndex = (currentPage.value - 1) * pageSize;
-    final endIndex = startIndex + pageSize;
+    final int itemsToShow = currentPage.value * pageSize;
+    final newDisplayList = filteredItems.take(itemsToShow).toList();
 
-    // Safety check for empty lists
-    if (startIndex >= filteredItems.length) {
-      displayItems.clear();
-      hasMorePages.value = false;
-    } else {
-      displayItems.assignAll(filteredItems.take(endIndex).skip(startIndex).toList());
-      hasMorePages.value = endIndex < filteredItems.length;
-    }
+    hasMorePages.value = itemsToShow < filteredItems.length;
+    displayItems.assignAll(newDisplayList);
 
     update();
   }
@@ -121,7 +128,9 @@ class OnlineExamEventListController extends GetxController {
 
           if (associatedCount > 0) {
             isLoading.value = false;
-            AppSnackbar.error(context, 'Cannot delete Event. It contains active exams/questions. Please delete the exams inside it first.');
+            if (context.mounted) {
+              AppSnackbar.error(context, 'Cannot delete Event. It contains active exams/questions. Please delete the exams inside it first.');
+            }
             return;
           }
 
@@ -132,17 +141,22 @@ class OnlineExamEventListController extends GetxController {
           isLoading.value = false;
           await refreshData();
 
-          AppSnackbar.success(context, 'Exam Event deleted successfully.');
+          if (context.mounted) {
+            AppSnackbar.success(context, 'Exam Event deleted successfully.');
+          }
         } catch (e) {
           isLoading.value = false;
           debugPrint('Error deleting event: $e');
-          AppSnackbar.error(context, 'Failed to delete event: $e');
+          if (context.mounted) {
+            AppSnackbar.error(context, 'Failed to delete event: $e');
+          }
         }
       },
     );
   }
 
   Future<void> refreshData() async {
+    firstLoading.value = true;
     currentPage.value = 1;
     items.clear();
     displayItems.clear();

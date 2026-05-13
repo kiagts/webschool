@@ -10,7 +10,6 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:universal_platform/universal_platform.dart';
 
 class EventManagementController extends GetxController {
   final BuildContext context;
@@ -59,12 +58,14 @@ class EventManagementController extends GetxController {
         query = query.where('search_index', arrayContains: searchQuery.value.trim().toLowerCase());
       }
 
-      // Fetch statistics
-      await _fetchStatistics();
+      // Fetch statistics (Hanya pada halaman pertama untuk efisiensi)
+      if (currentPage.value == 1) {
+        await _fetchStatistics(query);
+      }
 
       // Apply server-side pagination
       query = query.limit(pageSize);
-      if (_lastDocument != null) {
+      if (_lastDocument != null && currentPage.value > 1) {
         query = query.startAfterDocument(_lastDocument!);
       }
 
@@ -72,35 +73,36 @@ class EventManagementController extends GetxController {
       debugPrint('Fetched ${querySnapshot.docs.length} events');
 
       List<EventModel> newItems = querySnapshot.docs.map((doc) => EventModel.fromFirestore(doc)).toList();
-      _lastDocument = querySnapshot.docs.isNotEmpty ? querySnapshot.docs.last : null;
-      hasMorePages.value = querySnapshot.docs.length == pageSize;
 
-      displayItems.assignAll(newItems);
+      if (querySnapshot.docs.isNotEmpty) {
+        _lastDocument = querySnapshot.docs.last;
+        hasMorePages.value = querySnapshot.docs.length == pageSize;
+      } else {
+        if (currentPage.value == 1) _lastDocument = null;
+        hasMorePages.value = false;
+      }
 
-      firstLoading.value = false;
-      isLoading.value = false;
+      // Infinite Pagination: AddAll jika bukan halaman 1
+      if (currentPage.value == 1) {
+        displayItems.assignAll(newItems);
+      } else {
+        displayItems.addAll(newItems);
+      }
     } catch (e) {
       debugPrint('Error fetching events: $e');
-      firstLoading.value = false;
-      isLoading.value = false;
       if (context.mounted) {
         AppSnackbar.error(context, AppHelper.translate('error_fetching_events').toSentenceCase());
       }
+    } finally {
+      firstLoading.value = false;
+      isLoading.value = false;
     }
   }
 
-  Future<void> _fetchStatistics() async {
-    Query baseQuery = dbRefs.eventRef;
-    if (selectedStatus.value != null) {
-      baseQuery = baseQuery.where('status', isEqualTo: selectedStatus.value);
-    }
-    if (searchQuery.value.trim().isNotEmpty) {
-      baseQuery = baseQuery.where('search_index', arrayContains: searchQuery.value.trim().toLowerCase());
-    }
-
+  Future<void> _fetchStatistics(Query baseQuery) async {
+    // Menghapus orderBy dan limit untuk mendapatkan total size
     QuerySnapshot totalSnapshot = await baseQuery.get();
     totalEvents.value = totalSnapshot.size;
-
     debugPrint('Stats: Total Events=${totalEvents.value}');
   }
 
@@ -121,8 +123,8 @@ class EventManagementController extends GetxController {
   }
 
   Future<void> refreshData({bool reset = false}) async {
-    isLoading.value = false;
     firstLoading.value = true;
+    isLoading.value = false;
     currentPage.value = 1;
     _lastDocument = null;
     displayItems.clear();
@@ -130,18 +132,10 @@ class EventManagementController extends GetxController {
     await getData();
   }
 
-  void nextPage() {
-    if (hasMorePages.value) {
+  // Dipanggil saat tombol "Load More" ditekan
+  void loadMore() {
+    if (hasMorePages.value && !isLoading.value) {
       currentPage.value++;
-      getData();
-    }
-  }
-
-  void previousPage() {
-    if (currentPage.value > 1) {
-      currentPage.value--;
-      _lastDocument = null;
-      displayItems.clear();
       getData();
     }
   }

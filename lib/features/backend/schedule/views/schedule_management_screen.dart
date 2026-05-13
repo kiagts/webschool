@@ -6,7 +6,6 @@ import 'package:get/get.dart';
 import 'package:loading_overlay/loading_overlay.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/schedule/views/schedule_settings_screen.dart';
 import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -41,39 +40,22 @@ class _ScheduleManagementScreenState extends State<ScheduleManagementScreen> wit
     super.dispose();
   }
 
-  void _resetZoom() {
-    final animationController = AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
-
-    final animation =
-        Matrix4Tween(
-          begin: _transformationController.value,
-          end: Matrix4.identity(),
-        ).animate(
-          CurvedAnimation(
-            parent: animationController,
-            curve: Curves.easeOut,
-          ),
-        );
-
-    animation.addListener(() {
-      _transformationController.value = animation.value;
-    });
-
-    animationController.forward().whenComplete(() {
-      animationController.dispose();
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    return ResponsiveBuilder(
-      mobileBuilder: (context, constraints) {
-        return SizedBox(
-          height: MediaQuery.of(context).size.height * 0.7,
-          child: _buildScaffold(context, isMobile: true),
-        );
-      },
-      desktopBuilder: (context, constraints) => _buildScaffold(context, isMobile: false),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text("Timetable", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        elevation: 0,
+        backgroundColor: Theme.of(context).cardColor,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        centerTitle: true,
+      ),
+      body: ResponsiveBuilder(
+        mobileBuilder: (context, constraints) {
+          return _buildScaffold(context, isMobile: true);
+        },
+        desktopBuilder: (context, constraints) => _buildScaffold(context, isMobile: false),
+      ),
     );
   }
 

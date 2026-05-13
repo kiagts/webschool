@@ -340,6 +340,26 @@ class FirestoreReferences extends GetxController {
     return _firestore.collection('school/${schoolId.value}/daily_attendance/$dateId/records');
   }
 
+  // --- NEW: ATTENDANCE REFERENCES ---
+  // Referensi untuk Master Aturan Absensi (Single Document)
+  DocumentReference get attendanceRuleRef {
+    _checkInitialization();
+    // Kita simpan di subcollection 'settings' dengan doc id 'attendance_rule'
+    return _getSchoolRef().collection('settings').doc('attendance_rule');
+  }
+
+  // Referensi untuk Special Cases (Libur, Pulang Cepat, dll)
+  CollectionReference get attendanceSpecialCasesRef => _getSubcollectionRef('attendance_special_cases');
+
+  // Referensi untuk Custom Attendance / Event
+  CollectionReference get customAttendancesRef => _getSubcollectionRef('custom_attendances');
+
+  // Dynamic reference untuk record absensi pada suatu event/custom attendance
+  CollectionReference customAttendanceRecordsRef({required String sessionId}) {
+    _checkInitialization();
+    return _firestore.collection('school/${schoolId.value}/custom_attendances/$sessionId/records');
+  }
+
   // Dynamic References
   CollectionReference chatMessagesRef({required String roomId}) {
     _checkInitialization();

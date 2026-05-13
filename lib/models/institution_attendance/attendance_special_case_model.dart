@@ -48,9 +48,6 @@ class AttendanceSpecialCaseModel {
   /// Whether normal daily attendance is still allowed.
   final bool allowDailyAttendance;
 
-  /// Whether this special case supports event attendance (like an event day).
-  final bool allowEventAttendance;
-
   const AttendanceSpecialCaseModel({
     required this.id,
     required this.type,
@@ -65,7 +62,6 @@ class AttendanceSpecialCaseModel {
     this.createdAt,
     this.updatedAt,
     this.allowDailyAttendance = true,
-    this.allowEventAttendance = false,
   });
 
   // ---------- Firestore Serialization ----------
@@ -86,7 +82,6 @@ class AttendanceSpecialCaseModel {
       createdAt: data['created_at'],
       updatedAt: data['updated_at'],
       allowDailyAttendance: data['allow_daily_attendance'] ?? true,
-      allowEventAttendance: data['allow_event_attendance'] ?? false,
     );
   }
 
@@ -104,7 +99,6 @@ class AttendanceSpecialCaseModel {
       'created_at': createdAt,
       'updated_at': updatedAt,
       'allow_daily_attendance': allowDailyAttendance,
-      'allow_event_attendance': allowEventAttendance,
     };
     if (exceptNull) map.removeWhere((_, v) => v == null);
     return map;

@@ -1,7 +1,10 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart'; // Added GetX import
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart'; // Added controller import
+import 'package:skulhub/features/backend/institution_attendance/views/institution_attendance_management_screen.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -40,6 +43,7 @@ class MasterManagementDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).colorScheme.surface,
+      // Wrapped ResponsiveBuilder with Obx for reactivity
       body: ResponsiveBuilder(
         mobileBuilder: (context, constraints) => _buildMobile(context),
         desktopBuilder: (context, constraints) => _buildDesktop(context),
@@ -95,13 +99,26 @@ class MasterManagementDashboard extends StatelessWidget {
   }
 
   List<Widget> _buildGroupedContent(BuildContext context, {required double padding}) {
-    // Menggunakan warna primary, atau Anda bisa men-set warna spesifik seperti Color(0xFFE56A63)
-    // jika ingin nuansa pastel red/pink yang lebih soft di seluruh theme
     final Color primaryColor = Theme.of(context).primaryColor;
     List<Widget> slivers = [];
 
+    // Fetch the controller and check the institution type
+    final settingController = Get.find<InstitutionSettingController>();
+    final isSchool = (settingController.schoolSetting.value?.type ?? 'school') == 'school';
+
     for (var i = 0; i < _managementCategories.length; i++) {
       var category = _managementCategories[i];
+
+      // Filter out faculty and department if it's a school
+      final filteredItems = category.items.where((item) {
+        if (isSchool && (item.key == 'faculty' || item.key == 'department')) {
+          return false;
+        }
+        return true;
+      }).toList();
+
+      // Skip the category entirely if all items inside it are filtered out
+      if (filteredItems.isEmpty) continue;
 
       slivers.add(
         SliverPadding(
@@ -148,7 +165,8 @@ class MasterManagementDashboard extends StatelessWidget {
                 return Wrap(
                   spacing: spacing,
                   runSpacing: spacing,
-                  children: category.items.map((item) {
+                  // Use the filteredItems list instead of category.items
+                  children: filteredItems.map((item) {
                     return SizedBox(
                       width: itemWidth,
                       child: InteractiveMenuCard(item: item),
@@ -274,7 +292,7 @@ class _InteractiveMenuCardState extends State<InteractiveMenuCard> {
   }
 }
 
-// --- Data Models (Tetap Sama) ---
+// --- Data Models ---
 class MenuCategory {
   final String title;
   final IconData icon;
@@ -299,14 +317,13 @@ class MenuItem {
   });
 }
 
-// --- Data Kategori (Tetap Sama) ---
+// --- Data Kategori ---
 final List<MenuCategory> _managementCategories = [
-  // ... (Data kategori di sini tetap menggunakan list yang sama persis seperti kode asli Anda)
   MenuCategory(
     title: 'User & Assignment',
     icon: EvaIcons.personOutline,
     items: [
-      MenuItem(key: 'user_management', icon: EvaIcons.personDoneOutline, targetScreen: const UserManagementScreen()),
+      MenuItem(key: 'user_management', icon: EvaIcons.peopleOutline, targetScreen: const UserManagementScreen()),
       MenuItem(key: 'teaching_assignment', icon: EvaIcons.briefcaseOutline, targetScreen: const TeachingAssignmentManagementScreen()),
       MenuItem(key: 'student_admission', icon: EvaIcons.folderAddOutline, targetScreen: const StudentAdmissionManagementScreen()),
       MenuItem(key: 'graduation', icon: EvaIcons.awardOutline, targetScreen: const GraduationManagementScreen()),
@@ -349,9 +366,7 @@ final List<MenuCategory> _managementCategories = [
       MenuItem(
         key: 'institution_attendance',
         icon: EvaIcons.checkmarkSquare2Outline,
-        targetScreen: const Scaffold(
-          body: Center(child: Text('TODO: Institution Attendance Screen')),
-        ),
+        targetScreen: InstitutionAttendanceManagementScreen(),
       ),
     ],
   ),

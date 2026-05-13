@@ -25,6 +25,7 @@ import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:universal_platform/universal_platform.dart';
 
+import '../../../../shared_components/backend/widget/static_watermark_painter.dart';
 import '../controllers/exam_player_controller.dart';
 
 class ExamPlayerScreen extends StatefulWidget {
@@ -530,18 +531,8 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
             borderRadius: BorderRadius.circular(30),
             onTap: () => _isMessageMinimized.value = false,
             child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(EvaIcons.messageCircleOutline, color: Colors.white, size: 20),
-                  SizedBox(width: 8),
-                  Text(
-                    "Pesan Pengawas",
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                ],
-              ),
+              padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              child: Icon(EvaIcons.messageCircleOutline, color: Colors.white, size: 20),
             ),
           ),
         ),
@@ -1129,6 +1120,26 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                             vertical: kSpacing,
                           ),
                           child: _buildQuestionArea(),
+                        ),
+
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            // Wajib: agar tidak memblokir klik/scroll soal
+                            child: Builder(
+                              builder: (context) {
+                                final user = Get.find<UserController>().userData.value;
+                                // Anda bisa menyesuaikan format teksnya di sini
+                                final watermarkText = "${user?.regId ?? 'ID'} - ${user?.name?.toUpperCase() ?? 'STUDENT'}";
+
+                                return CustomPaint(
+                                  painter: StaticWatermarkPainter(
+                                    text: watermarkText,
+                                    isDark: isDark,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
                         ),
 
                         // FLOATING MESSAGE

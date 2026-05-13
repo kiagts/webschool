@@ -29,14 +29,13 @@ class _NavItemData {
   });
 }
 
-// --- COLOR PALETTE (Modern Soft Theme) ---
-const Color _primarySoft = Color(0xFFEEF2FF); // Soft Indigo Background
-const Color _primaryColor = Color(0xFF6366F1); // Modern Indigo
-const Color _textActive = Color(0xFF4338CA); // Darker Indigo for text
-const Color _textInactive = Color(0xFF64748B); // Slate Gray
-const Color _iconInactive = Color(0xFF94A3B8); // Light Slate Gray
+// --- COLOR PALETTE ---
+const Color _primarySoft = Color(0xFFEEF2FF);
+const Color _primaryColor = Color(0xFF6366F1);
+const Color _textActive = Color(0xFF4338CA);
+const Color _textInactive = Color(0xFF64748B);
+const Color _iconInactive = Color(0xFF94A3B8);
 
-// --- SIDEBAR WIDGET ---
 class Sidebar extends StatelessWidget {
   final String currentLocation;
   final bool insideDrawer;
@@ -49,14 +48,13 @@ class Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Sync active dropdown states on build based purely on the route
     c.syncWithRoute(currentLocation);
 
     return Container(
       width: 280,
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        border: insideDrawer ? null : Border.all(color: Colors.grey.withOpacity(0.08)),
+        border: insideDrawer ? null : Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
         borderRadius: BorderRadius.circular(kBorderRadius),
         boxShadow: insideDrawer
             ? []
@@ -71,21 +69,16 @@ class Sidebar extends StatelessWidget {
       child: SafeArea(
         child: Column(
           children: [
-            // Header Area
             Padding(
               padding: const EdgeInsets.all(kSpacing),
               child: const SidebarHeader(),
             ),
-
-            // Soft Divider
             Container(
               height: 1,
               margin: const EdgeInsets.symmetric(horizontal: 24),
               color: Colors.grey.withOpacity(0.1),
             ),
             const SizedBox(height: 16),
-
-            // Scrollable Menu
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -96,7 +89,6 @@ class Sidebar extends StatelessWidget {
                   final isStudent = role == 'student';
                   final isParent = role == 'parent';
 
-                  // --- COUNT LOGIC (Learning Center) ---
                   int notifCount = 0;
                   if (Get.isRegistered<LearningCenterController>()) {
                     final lc = Get.find<LearningCenterController>();
@@ -106,7 +98,6 @@ class Sidebar extends StatelessWidget {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // --- GENERAL SECTION ---
                       _buildSectionLabel("GENERAL"),
                       _buildAnimatedNavItem(
                         context: context,
@@ -133,7 +124,6 @@ class Sidebar extends StatelessWidget {
                         item: _NavItemData(icon: EvaIcons.messageSquareOutline, label: "forum", route: AppUrl.forum),
                       ),
 
-                      // --- ACADEMIC SECTION ---
                       if (!isParent) ...[
                         const SizedBox(height: 16),
                         _buildSectionLabel("ACADEMICS"),
@@ -156,7 +146,20 @@ class Sidebar extends StatelessWidget {
                         _buildStudentMarksDropdown(context),
                       ],
 
-                      // --- FINANCE & SUPPORT SECTION ---
+                      // --- SECTION LEARNING: SEKARANG LANGSUNG MENU (FLAT) ---
+                      if (isAdmin || isTeacher) ...[
+                        const SizedBox(height: 16),
+                        _buildSectionLabel("LEARNING"),
+                        _buildAnimatedNavItem(
+                          context: context,
+                          item: _NavItemData(icon: EvaIcons.fileTextOutline, label: "study_program", route: AppUrl.studyProgram),
+                        ),
+                        _buildAnimatedNavItem(
+                          context: context,
+                          item: _NavItemData(icon: EvaIcons.questionMarkCircleOutline, label: "question_bank", route: AppUrl.questionBank),
+                        ),
+                      ],
+
                       const SizedBox(height: 16),
                       _buildSectionLabel("FINANCE & SUPPORT"),
 
@@ -171,11 +174,10 @@ class Sidebar extends StatelessWidget {
                         item: _NavItemData(icon: EvaIcons.questionMarkCircleOutline, label: "support", route: AppUrl.support),
                       ),
 
-                      // --- MANAGEMENT SECTION ---
-                      if (isAdmin || isTeacher) ...[
+                      if (isAdmin) ...[
                         const SizedBox(height: 16),
                         _buildSectionLabel("MANAGEMENT"),
-                        _buildAdminDropdown(context, isAdmin, isTeacher),
+                        _buildAdminDropdown(context),
                       ],
 
                       const SizedBox(height: 40),
@@ -203,7 +205,7 @@ class Sidebar extends StatelessWidget {
       child: Text(
         text,
         style: const TextStyle(
-          color: Color(0xFF94A3B8), // Soft slate
+          color: Color(0xFF94A3B8),
           fontSize: 11,
           fontWeight: FontWeight.w700,
           letterSpacing: 1.2,
@@ -212,12 +214,10 @@ class Sidebar extends StatelessWidget {
     );
   }
 
-  // --- Animated Nav Item ---
   Widget _buildAnimatedNavItem({
     required BuildContext context,
     required _NavItemData item,
   }) {
-    // Pure route-based selection logic. No index needed.
     bool isSelected = currentLocation.startsWith(item.route);
 
     return Container(
@@ -238,11 +238,7 @@ class Sidebar extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(
-                  item.icon,
-                  color: isSelected ? _primaryColor : _iconInactive,
-                  size: 20,
-                ),
+                Icon(item.icon, color: isSelected ? _primaryColor : _iconInactive, size: 20),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(
@@ -263,11 +259,7 @@ class Sidebar extends StatelessWidget {
                     ),
                     child: Text(
                       (item.totalNotif! > 99) ? '99+' : item.totalNotif.toString(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                     ),
                   ),
               ],
@@ -278,7 +270,6 @@ class Sidebar extends StatelessWidget {
     );
   }
 
-  // --- Attendance Dropdown ---
   Widget _buildAttendanceDropdown(BuildContext context) {
     final userData = user.value;
     final isAdmin = userData?.role == 'admin';
@@ -320,7 +311,6 @@ class Sidebar extends StatelessWidget {
     );
   }
 
-  // --- Student Marks Dropdown ---
   Widget _buildStudentMarksDropdown(BuildContext context) {
     final userData = user.value;
     final isAdmin = userData?.role == 'admin';
@@ -358,8 +348,7 @@ class Sidebar extends StatelessWidget {
     );
   }
 
-  // --- Admin Dropdown ---
-  Widget _buildAdminDropdown(BuildContext context, bool isAdmin, bool isTeacher) {
+  Widget _buildAdminDropdown(BuildContext context) {
     return Column(
       children: [
         _buildDropdownHeader(
@@ -381,15 +370,8 @@ class Sidebar extends StatelessWidget {
                     ),
                     child: Column(
                       children: [
-                        _buildSubMenuItem(context, "learning_management", EvaIcons.archiveOutline, AppUrl.learningManagement),
-                        if (isAdmin) ...[
-                          _buildSubMenuItem(context, "online_exam_management", EvaIcons.monitorOutline, AppUrl.onlineExamManagement),
-                          _buildSubMenuItem(context, "academy_management", EvaIcons.briefcaseOutline, AppUrl.academyManagement),
-                          _buildSubMenuItem(context, "content_management", EvaIcons.layersOutline, AppUrl.contentManagement),
-                          _buildSubMenuItem(context, "finance_management", EvaIcons.creditCardOutline, AppUrl.financeManagement),
-                          _buildSubMenuItem(context, "fronted_management", EvaIcons.browserOutline, AppUrl.frontedSetting),
-                          _buildSubMenuItem(context, "school_setting", EvaIcons.settingsOutline, AppUrl.setting),
-                        ],
+                        _buildSubMenuItem(context, "master_management", EvaIcons.gridOutline, AppUrl.masterManagement),
+                        _buildSubMenuItem(context, "school_setting", EvaIcons.settingsOutline, AppUrl.setting),
                       ],
                     ),
                   )
@@ -400,7 +382,6 @@ class Sidebar extends StatelessWidget {
     );
   }
 
-  // --- Reusable Dropdown Header ---
   Widget _buildDropdownHeader({
     required String label,
     required IconData icon,
@@ -420,11 +401,7 @@ class Sidebar extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(
-                icon,
-                size: 20,
-                color: isExpanded ? _primaryColor : _iconInactive,
-              ),
+              Icon(icon, size: 20, color: isExpanded ? _primaryColor : _iconInactive),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(
@@ -436,11 +413,7 @@ class Sidebar extends StatelessWidget {
                   ),
                 ),
               ),
-              Icon(
-                isExpanded ? EvaIcons.chevronUp : EvaIcons.chevronDown,
-                color: _iconInactive,
-                size: 20,
-              ),
+              Icon(isExpanded ? EvaIcons.chevronUp : EvaIcons.chevronDown, color: _iconInactive, size: 20),
             ],
           ),
         ),
@@ -490,7 +463,6 @@ class Sidebar extends StatelessWidget {
 
 // --- CONTROLLER ---
 class SidebarController extends GetxController {
-  // We completely removed 'selectedIndex' because route matching is safer for dynamic lists!
   var isAdminExpanded = false.obs;
   var isAttendanceExpanded = false.obs;
   var isStudentMarksExpanded = false.obs;
@@ -505,7 +477,6 @@ class SidebarController extends GetxController {
   void toggleAttendance() => isAttendanceExpanded.value = !isAttendanceExpanded.value;
   void toggleStudentMarks() => isStudentMarksExpanded.value = !isStudentMarksExpanded.value;
 
-  // This function now ONLY handles expanding dropdown categories based on the current URL.
   void syncWithRoute(String location) {
     if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendanceTeacherReport) || location.startsWith(AppUrl.subjectAttendanceStudentReport) || location.startsWith(AppUrl.manageTeacherAttendance)) {
       isAttendanceExpanded.value = true;
@@ -516,12 +487,7 @@ class SidebarController extends GetxController {
     }
 
     final adminRoutes = [
-      AppUrl.learningManagement,
-      AppUrl.onlineExamManagement,
-      AppUrl.academyManagement,
-      AppUrl.contentManagement,
-      AppUrl.financeManagement,
-      AppUrl.frontedSetting,
+      AppUrl.masterManagement,
       AppUrl.setting,
     ];
 

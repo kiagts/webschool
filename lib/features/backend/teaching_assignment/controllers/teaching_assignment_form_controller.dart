@@ -58,6 +58,23 @@ class TeachingAssignmentFormController extends GetxController {
     weeklyMeetingTX.text = '0';
   }
 
+  // --- N-GRAM SEARCH INDEX GENERATOR (Min 3 Huruf) ---
+  List<String> _generateSearchIndex(String text) {
+    final Set<String> index = {};
+    final words = text.toLowerCase().split(RegExp(r'\s+'));
+    for (var word in words) {
+      word = word.replaceAll(RegExp(r'[^a-z0-9]'), '');
+      if (word.isEmpty) continue;
+      index.add(word);
+      if (word.length >= 3) {
+        for (int i = 3; i <= word.length; i++) {
+          index.add(word.substring(0, i));
+        }
+      }
+    }
+    return index.toList();
+  }
+
   void save({required BuildContext context}) async {
     if (isLoading.value) return;
 
@@ -72,8 +89,11 @@ class TeachingAssignmentFormController extends GetxController {
       return;
     }
 
-    // MODE SPECIFIC VALIDATION & SAVING
     isLoading.value = true;
+
+    // Ambil base info untuk denormalisasi
+    String tName = selectedTeacher.value?.name ?? 'Unknown Teacher';
+    String sName = selectedSubject.value?.name ?? 'Unknown Subject';
 
     // --- ADD MODE (Multiple Classrooms) ---
     if (ta == null) {
@@ -100,6 +120,9 @@ class TeachingAssignmentFormController extends GetxController {
       for (var classroom in selectedClassrooms) {
         DocumentReference ref = dbRefs.teachingAssignmentRef.doc(); // Generate new ID
 
+        String cName = classroom.name ?? 'Unknown Class';
+        List<String> sIndex = _generateSearchIndex('$tName $sName $cName');
+
         TeachingAssignmentModel data = TeachingAssignmentModel(
           id: ref.id,
           teacherId: selectedTeacher.value?.id,
@@ -107,8 +130,11 @@ class TeachingAssignmentFormController extends GetxController {
           classroomId: classroom.id,
           runningYear: setting.schoolSetting.value?.runningYear,
           weeklyMeetings: int.tryParse(weeklyMeetingTX.text) ?? 0,
-          name: selectedTeacher.value?.name,
-          searchIndex: AppHelper.searchIndexGenerator(selectedTeacher.value?.name ?? ''),
+          name: tName, // Mempertahankan name sebagai kompatibilitas jika dibutuhkan
+          teacherName: tName, // Denormalisasi Teacher
+          subjectName: sName, // Denormalisasi Subject
+          className: cName, // Denormalisasi Class
+          searchIndex: sIndex, // Menyimpan Search Index Baru
         );
 
         await ref.set(data.toFirestore());
@@ -127,6 +153,9 @@ class TeachingAssignmentFormController extends GetxController {
         return;
       }
 
+      String cName = selectedClassroom.value?.name ?? 'Unknown Class';
+      List<String> sIndex = _generateSearchIndex('$tName $sName $cName');
+
       DocumentReference ref = dbRefs.teachingAssignmentRef.doc(ta?.id);
 
       TeachingAssignmentModel data = TeachingAssignmentModel(
@@ -136,8 +165,11 @@ class TeachingAssignmentFormController extends GetxController {
         classroomId: selectedClassroom.value?.id,
         runningYear: setting.schoolSetting.value?.runningYear,
         weeklyMeetings: int.tryParse(weeklyMeetingTX.text) ?? 0,
-        name: selectedTeacher.value?.name,
-        searchIndex: AppHelper.searchIndexGenerator(selectedTeacher.value?.name ?? ''),
+        name: tName, // Mempertahankan name sebagai kompatibilitas jika dibutuhkan
+        teacherName: tName, // Denormalisasi Teacher
+        subjectName: sName, // Denormalisasi Subject
+        className: cName, // Denormalisasi Class
+        searchIndex: sIndex, // Menyimpan Search Index Baru
       );
 
       // Validate duplicate only if critical fields changed

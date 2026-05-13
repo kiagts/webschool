@@ -15,26 +15,47 @@ class UserListController extends GetxController {
 
   final dbRefs = Get.find<FirestoreReferences>();
   final items = RxList<UserModel>([]);
-  final documents = RxList<DocumentSnapshot>([]);
 
-  // Pagination and state
-  int pageSize = 25; // Fixed page size
+  // State Statistik
+  final totalTeachers = 0.obs;
+  final totalStudents = 0.obs;
+  final totalParents = 0.obs;
+
+  // Pagination Database-Level
+  DocumentSnapshot? _lastDocument; // Menyimpan dokumen terakhir untuk titik mulai halaman berikutnya
+  int pageSize = 20;
   final currentPage = 1.obs;
   final hasMorePages = false.obs;
   final firstLoading = true.obs;
   final isLoading = false.obs;
-  final totalItems = 0.obs;
-  final totalPages = 1.obs; // Added for pagination
-  final searchText = TextEditingController();
 
-  final selectedUsers = <String>[].obs; // <-- NEW
-  final isBulkDeleting = false.obs; // <-- NEW
-  final maxSelection = 20; // <-- NEW
+  final searchText = TextEditingController();
+  final selectedUsers = <String>[].obs;
+  final isBulkDeleting = false.obs;
+  final maxSelection = 20;
 
   @override
   void onInit() {
     super.onInit();
+    fetchStatistics();
     getData();
+  }
+
+  // --- MENGAMBIL STATISTIK DENGAN AGGREGATE QUERY (SANGAT MURAH & CEPAT) ---
+  Future<void> fetchStatistics() async {
+    try {
+      final schoolId = dbRefs.schoolId.value;
+
+      final teacherSnap = await dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'teacher').count().get();
+      final studentSnap = await dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'student').count().get();
+      final parentSnap = await dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'parent').count().get();
+
+      totalTeachers.value = teacherSnap.count ?? 0;
+      totalStudents.value = studentSnap.count ?? 0;
+      totalParents.value = parentSnap.count ?? 0;
+    } catch (e) {
+      debugPrint('Error fetching stats: $e');
+    }
   }
 
   void updateFilter(String newFilter) {
@@ -44,57 +65,58 @@ class UserListController extends GetxController {
     }
   }
 
-  Future<void> getData() async {
+  // --- SERVER-SIDE INFINITE PAGINATION ---
+  Future<void> getData({bool isLoadMore = false}) async {
     if (isLoading.value) return;
     isLoading.value = true;
 
     try {
-      Query query = dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value).orderBy('name'); // Order by name for consistent pagination
+      // Jika ini refresh atau pencarian baru, bersihkan data lama
+      if (!isLoadMore) {
+        items.clear();
+        _lastDocument = null;
+        currentPage.value = 1;
+      }
+
+      Query query = dbRefs.userRef.where('schoolId', isEqualTo: dbRefs.schoolId.value);
+
       if (filter.value != 'all') {
         query = query.where('role', isEqualTo: filter.value);
       }
-      if (searchText.text.isNotEmpty) {
+
+      if (searchText.text.trim().isNotEmpty) {
         query = query.where('search_index', arrayContains: searchText.text.toLowerCase().trim());
-      }
-
-      // Fetch total count for pagination
-      QuerySnapshot totalSnapshot = await query.get();
-      totalItems.value = totalSnapshot.size;
-      totalPages.value = (totalItems.value / pageSize).ceil(); // Calculate total pages
-
-      // Paginated query
-      Query paginatedQuery = query.limit(pageSize);
-      if (currentPage.value > 1 && documents.isNotEmpty) {
-        debugPrint('Page ${currentPage.value}: Starting after document with name=${documents.last.get('name')}');
-        paginatedQuery = paginatedQuery.startAfterDocument(documents.last);
       } else {
-        debugPrint('Page ${currentPage.value}: Fetching first page');
+        // Hanya di-order jika tidak sedang arrayContains untuk mencegah isu Composite Index Firestore
+        query = query.orderBy('name');
       }
 
-      QuerySnapshot querySnapshot = await paginatedQuery.get();
-      debugPrint('Page ${currentPage.value}: Fetched ${querySnapshot.docs.length} documents');
+      query = query.limit(pageSize);
+
+      // Mulai dari dokumen terakhir jika ini adalah Load More
+      if (isLoadMore && _lastDocument != null) {
+        query = query.startAfterDocument(_lastDocument!);
+      }
+
+      QuerySnapshot querySnapshot = await query.get();
 
       if (querySnapshot.docs.isNotEmpty) {
-        documents.assignAll(querySnapshot.docs);
-        hasMorePages.value = querySnapshot.docs.length == pageSize && (currentPage.value * pageSize < totalItems.value);
-        debugPrint('Has more pages: ${hasMorePages.value}, Total: ${totalItems.value}');
-      } else {
-        documents.clear();
-        hasMorePages.value = false;
-        debugPrint('No documents found for page ${currentPage.value}');
-      }
+        _lastDocument = querySnapshot.docs.last; // Simpan cursor terakhir
+        hasMorePages.value = querySnapshot.docs.length == pageSize;
 
-      List<UserModel> tmpData = [];
-      for (var document in querySnapshot.docs) {
-        UserModel data = UserModel.fromFirestore(document);
-        if (data.role != 'admin') {
-          tmpData.add(data);
+        List<UserModel> tmpData = [];
+        for (var document in querySnapshot.docs) {
+          UserModel data = UserModel.fromFirestore(document);
+          if (data.role != 'admin') {
+            tmpData.add(data);
+          }
         }
-        debugPrint('Item: name=${data.name}, role=${data.role}');
-      }
 
-      items.assignAll(tmpData);
-      debugPrint('Items after fetch: ${items.length}');
+        // APPEND DATA, BUKAN REPLACE
+        items.addAll(tmpData);
+      } else {
+        hasMorePages.value = false;
+      }
     } catch (e) {
       debugPrint('Error fetching data: $e');
       if (context.mounted) {
@@ -108,28 +130,15 @@ class UserListController extends GetxController {
 
   Future<void> refreshData() async {
     firstLoading.value = true;
-    isLoading.value = false;
-    currentPage.value = 1;
-    documents.clear();
-    await getData();
+    clearSelection();
+    fetchStatistics(); // Update statistik saat direfresh
+    await getData(isLoadMore: false);
   }
 
-  void nextPage() {
-    if (hasMorePages.value) {
+  void loadMore() {
+    if (hasMorePages.value && !isLoading.value) {
       currentPage.value++;
-      debugPrint('Navigating to next page: ${currentPage.value}');
-      getData();
-    } else {
-      debugPrint('No more pages to navigate');
-    }
-  }
-
-  void previousPage() {
-    if (currentPage.value > 1) {
-      currentPage.value--;
-      debugPrint('Navigating to previous page: ${currentPage.value}');
-      documents.clear(); // Reset to start from beginning
-      getData();
+      getData(isLoadMore: true);
     }
   }
 
@@ -148,6 +157,12 @@ class UserListController extends GetxController {
       if ((data.image ?? '') != '') {
         await FirebaseStorage.instance.refFromURL(data.image!).delete();
       }
+
+      // Kurangi statistik secara lokal agar UI cepat update
+      if (data.role == 'teacher') totalTeachers.value--;
+      if (data.role == 'student') totalStudents.value--;
+      if (data.role == 'parent') totalParents.value--;
+
       return true;
     } catch (e) {
       debugPrint('Error deleting user: $e');
@@ -158,7 +173,6 @@ class UserListController extends GetxController {
     }
   }
 
-  //  Selection helpers (add after deleteData)
   void toggleSelection(String userId) {
     if (selectedUsers.contains(userId)) {
       selectedUsers.remove(userId);
@@ -169,8 +183,6 @@ class UserListController extends GetxController {
 
   void clearSelection() => selectedUsers.clear();
 
-  // ──────────────────────────────────────────────────────
-  //  Bulk delete (add at the end of the file)
   Future<void> bulkDeleteSelected(BuildContext ctx) async {
     if (selectedUsers.isEmpty || isBulkDeleting.value) return;
 
@@ -178,22 +190,17 @@ class UserListController extends GetxController {
     try {
       final batch = FirebaseFirestore.instance.batch();
 
-      // 1. Check for active admissions (same logic as single delete)
       for (final uid in selectedUsers) {
         final admissionSnap = await dbRefs.studentAdmissionRef.where('user_id', isEqualTo: uid).limit(1).get();
         if (admissionSnap.docs.isNotEmpty) {
           if (ctx.mounted) {
-            AppSnackbar.error(
-              ctx,
-              AppHelper.translate('bulk_delete_admission_error').toSentenceCase(),
-            );
+            AppSnackbar.error(ctx, AppHelper.translate('bulk_delete_admission_error').toSentenceCase());
           }
           isBulkDeleting.value = false;
           return;
         }
       }
 
-      // 2. Delete users + images
       for (final uid in selectedUsers) {
         final userRef = dbRefs.userRef.doc(uid);
         final userSnap = await userRef.get();
@@ -211,13 +218,9 @@ class UserListController extends GetxController {
       await batch.commit();
 
       if (ctx.mounted) {
-        AppSnackbar.success(
-          ctx,
-          AppHelper.translate('bulk_delete_success', args: [selectedUsers.length.toString()]).toSentenceCase(),
-        );
+        AppSnackbar.success(ctx, AppHelper.translate('bulk_delete_success', args: [selectedUsers.length.toString()]).toSentenceCase());
       }
 
-      clearSelection();
       await refreshData();
     } catch (e) {
       debugPrint('Bulk delete error: $e');

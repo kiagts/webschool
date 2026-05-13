@@ -11,6 +11,7 @@ class StudentAdmissionModel {
   String? admissionStatus;
   String? note;
   String? name;
+  String? className; // --- FIELD DENORMALISASI ---
   List<String>? searchIndex;
   String? facultyId;
   String? departmentId;
@@ -27,6 +28,7 @@ class StudentAdmissionModel {
     this.admissionStatus,
     this.note,
     this.name,
+    this.className,
     this.searchIndex,
     this.facultyId,
     this.departmentId,
@@ -46,6 +48,7 @@ class StudentAdmissionModel {
       admissionStatus: data['admission_status'] as String? ?? studentAdmissionStatusString(StudentAdmissionStatus.active),
       note: data['note'] as String?,
       name: data['name'] as String?,
+      className: data['className'] as String?,
       searchIndex: (data['search_index'] as List<dynamic>?)?.cast<String>(),
       facultyId: data['faculty_id'] as String?,
       departmentId: data['department_id'] as String?,
@@ -65,6 +68,7 @@ class StudentAdmissionModel {
       'admission_status': admissionStatus,
       'note': note,
       'name': name,
+      'className': className,
       'search_index': searchIndex,
       'faculty_id': facultyId,
       'department_id': departmentId,
@@ -97,6 +101,7 @@ class StudentAdmissionModel {
     String? admissionStatus,
     String? note,
     String? name,
+    String? className,
     List<String>? searchIndex,
     String? facultyId,
     String? departmentId,
@@ -113,6 +118,7 @@ class StudentAdmissionModel {
       admissionStatus: admissionStatus ?? this.admissionStatus,
       note: note ?? this.note,
       name: name ?? this.name,
+      className: className ?? this.className,
       searchIndex: searchIndex ?? this.searchIndex,
       facultyId: facultyId ?? this.facultyId,
       departmentId: departmentId ?? this.departmentId,

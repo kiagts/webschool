@@ -1,19 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:skulhub/features/backend/academy_management/academy_management_screen.dart';
+
 import 'package:skulhub/features/backend/activity/activity_detail_wrapper.dart';
 import 'package:skulhub/features/backend/billing_payments/views/billing_payment_detail_screen.dart';
 import 'package:skulhub/features/backend/billing_payments/views/billing_payment_screen.dart';
 import 'package:skulhub/features/backend/classroom/views/classroom_screen.dart';
-import 'package:skulhub/features/backend/content_management/views/content_management_screen.dart';
 import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/features/backend/event/views/event_screen.dart';
-import 'package:skulhub/features/backend/finance/views/finance_management_screen.dart';
+import 'package:skulhub/features/backend/management/master_management_dashboard.dart';
 import 'package:skulhub/features/backend/online_exam/views/exam_monitor_screen.dart';
 import 'package:skulhub/features/backend/online_exam/views/online_exam_detail_screen.dart';
 import 'package:skulhub/features/backend/online_exam/views/online_exam_event_detail_screen.dart';
-import 'package:skulhub/features/backend/online_exam/views/online_exam_event_list_screen.dart';
 import 'package:skulhub/features/backend/online_exam/views/online_exam_event_view_screen.dart';
 import 'package:skulhub/features/backend/payment/bank_transfer/bank_transfer_payment_status_screen.dart';
 import 'package:skulhub/features/backend/payment/midtrans/midtrans_cancel_screen.dart';
@@ -28,11 +26,10 @@ import 'package:skulhub/features/backend/forum/views/forum_detail_screen.dart';
 import 'package:skulhub/features/backend/forum/views/forum_screen.dart';
 import 'package:skulhub/features/backend/forum/views/my_post_screen.dart';
 import 'package:skulhub/features/backend/forum/views/tag_post_screen.dart';
-import 'package:skulhub/features/backend/fronted_management/views/frontend_management_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_detail_screen.dart';
 import 'package:skulhub/features/backend/learning_center/views/learning_center_screen.dart';
-import 'package:skulhub/features/backend/learning_management/learning_management_screen.dart';
 import 'package:skulhub/features/backend/payment/xendit/xendit_payment_status_screen.dart';
+import 'package:skulhub/features/backend/question/views/question_list_screen.dart';
 import 'package:skulhub/features/backend/setting/views/setting_management_screen.dart';
 import 'package:skulhub/features/backend/student_marks/views/student_marks_management_screen.dart';
 import 'package:skulhub/features/backend/student_marks/views/student_marks_report_screen.dart';
@@ -84,7 +81,7 @@ class AppRoutes {
           pageBuilder: (context, state) => buildPageWithTransition(
             const FuturisticSplashScreen(),
             state,
-            type: TransitionType.fade, // Smooth fade in
+            type: TransitionType.fade,
           ),
         ),
       //Back End
@@ -113,10 +110,11 @@ class AppRoutes {
             pageBuilder: (context, state) => buildPageWithTransition(
               const DashboardWrapper(),
               state,
-              type: TransitionType.fade, // <--- Key: Fade in to hide lag
-              duration: const Duration(milliseconds: 600), // Slower fade masks loading
+              type: TransitionType.fade,
+              duration: const Duration(milliseconds: 600),
             ),
           ),
+
           // Event
           GoRoute(
             path: AppUrl.event,
@@ -214,6 +212,7 @@ class AppRoutes {
               ),
             ],
           ),
+
           GoRoute(
             path: AppUrl.billing,
             pageBuilder: (context, state) => buildPageWithTransition(
@@ -244,22 +243,7 @@ class AppRoutes {
             ),
           ),
 
-          // Study Program
-          GoRoute(
-            path: AppUrl.learningManagement,
-            pageBuilder: (context, state) => buildPageWithTransition(
-              const LearningManagementScreen(),
-              state,
-            ),
-          ),
-
-          GoRoute(
-            path: AppUrl.onlineExamManagement,
-            pageBuilder: (context, state) => buildPageWithTransition(
-              const OnlineExamEventListScreen(),
-              state,
-            ),
-          ),
+          // Online Exam
           GoRoute(
             path: AppUrl.onlineExamEvent,
             pageBuilder: (context, state) => buildPageWithTransition(
@@ -350,19 +334,11 @@ class AppRoutes {
             ),
           ),
 
-          // Academy Management
+          // --- MASTER MANAGEMENT DASHBOARD ---
           GoRoute(
-            path: AppUrl.academyManagement,
+            path: AppUrl.masterManagement,
             pageBuilder: (context, state) => buildPageWithTransition(
-              const AcademyManagementScreen(),
-              state,
-            ),
-          ),
-
-          GoRoute(
-            path: AppUrl.financeManagement,
-            pageBuilder: (context, state) => buildPageWithTransition(
-              const FinanceManagementScreen(),
+              const MasterManagementDashboard(),
               state,
             ),
           ),
@@ -376,29 +352,18 @@ class AppRoutes {
             ),
           ),
 
-          // Frontend Management
-          GoRoute(
-            path: AppUrl.frontedSetting,
-            pageBuilder: (context, state) => buildPageWithTransition(
-              const FrontendManagementScreen(),
-              state,
-            ),
-          ),
-
-          // Content Management
-          GoRoute(
-            path: AppUrl.contentManagement,
-            pageBuilder: (context, state) => buildPageWithTransition(
-              const ContentManagementScreen(),
-              state,
-            ),
-          ),
-
           // Study Program List
           GoRoute(
             path: AppUrl.studyProgram,
             pageBuilder: (context, state) => buildPageWithTransition(
               const StudyProgramListScreen(),
+              state,
+            ),
+          ),
+          GoRoute(
+            path: AppUrl.questionBank,
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const QuestionListScreen(),
               state,
             ),
           ),
@@ -457,7 +422,6 @@ class AppRoutes {
               child: FrontedWrapper(state: state, child: child),
             );
           },
-
           routes: [
             GoRoute(
               path: AppUrl.home,
@@ -550,11 +514,9 @@ class AppRoutes {
       GoRoute(
         path: '/payment-status/paypal',
         builder: (context, state) {
-          // Extract parameters from the URL
           final params = state.uri.queryParameters;
           return GlobalWrapper(
             child: PaypalPaymentStatusScreen(
-              // PayPal adds 'token' (OrderId) and 'PayerID' automatically
               orderId: params['order_id'],
             ),
           );
@@ -573,7 +535,6 @@ class AppRoutes {
         },
       ),
 
-      // Midtrans Routes
       GoRoute(
         path: '/payment-status/midtrans',
         builder: (context, state) {
@@ -611,12 +572,11 @@ class AppRoutes {
       ),
       GoRoute(
         path: '/payment-cancel/paystack',
-        builder: (context, state) => const PaystackCancelScreen(), // Implement similar to others
+        builder: (context, state) => const PaystackCancelScreen(),
       ),
     ],
   );
 
-  /// 🔹 Helper untuk bikin custom page dengan animasi di GoRoute
   static CustomTransitionPage buildPageWithTransition(
     Widget child,
     GoRouterState state, {
@@ -652,7 +612,6 @@ class AppRoutes {
     );
   }
 
-  /// 🔹 push manual ke navigator biasa
   static Future<T?> pushScreen<T>({
     required BuildContext context,
     required Widget child,
@@ -664,7 +623,6 @@ class AppRoutes {
     );
   }
 
-  /// 🔹 push ke root navigator (global)
   static Future<T?> pushGlobalScreen<T>({
     required Widget child,
     TransitionType type = TransitionType.slideFromBottom,

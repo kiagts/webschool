@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Model for StudyProgram as a learning template.
-/// This serves as a master template that can be assigned to multiple classes via [assignedClassIds].
 class StudyProgram {
   final String id;
   final String userId;
@@ -10,7 +9,13 @@ class StudyProgram {
   final String academicYear;
   final String? syllabusUrl;
   final String? image;
-  final String? briefDescription; // Added briefDescription field
+  final String? briefDescription;
+
+  // --- FIELD DENORMALISASI & PENCARIAN ---
+  final String? authorName;
+  final String? subjectName;
+  final List<String>? searchIndex;
+
   final List<String> objectives;
   final List<String> assignedClassIds;
   final Timestamp createdAt;
@@ -25,7 +30,10 @@ class StudyProgram {
     required this.academicYear,
     this.syllabusUrl,
     this.image,
-    this.briefDescription, // Added to constructor
+    this.briefDescription,
+    this.authorName, // Tambahan
+    this.subjectName, // Tambahan
+    this.searchIndex, // Tambahan
     this.objectives = const [],
     this.assignedClassIds = const [],
     required this.createdAt,
@@ -42,7 +50,10 @@ class StudyProgram {
       'academicYear': academicYear,
       'syllabusUrl': syllabusUrl,
       'image': image,
-      'briefDescription': briefDescription, // Added to Firestore map
+      'briefDescription': briefDescription,
+      'authorName': authorName, // Tambahan
+      'subjectName': subjectName, // Tambahan
+      'searchIndex': searchIndex, // Tambahan
       'objectives': objectives,
       'assignedClassIds': assignedClassIds,
       'createdAt': createdAt,
@@ -62,7 +73,10 @@ class StudyProgram {
       academicYear: data['academicYear'] as String? ?? '',
       syllabusUrl: data['syllabusUrl'] as String?,
       image: data['image'] as String?,
-      briefDescription: data['briefDescription'] as String?, // Added to fromFirestore
+      briefDescription: data['briefDescription'] as String?,
+      authorName: data['authorName'] as String?, // Tambahan
+      subjectName: data['subjectName'] as String?, // Tambahan
+      searchIndex: data['searchIndex'] != null ? List<String>.from(data['searchIndex']) : null, // Tambahan
       objectives: List<String>.from(data['objectives'] ?? []),
       assignedClassIds: List<String>.from(data['assignedClassIds'] ?? []),
       createdAt: data['createdAt'] as Timestamp? ?? Timestamp.now(),
@@ -79,7 +93,10 @@ class StudyProgram {
     String? academicYear,
     String? syllabusUrl,
     String? image,
-    String? briefDescription, // Added to copyWith
+    String? briefDescription,
+    String? authorName, // Tambahan
+    String? subjectName, // Tambahan
+    List<String>? searchIndex, // Tambahan
     List<String>? objectives,
     List<String>? assignedClassIds,
     Timestamp? createdAt,
@@ -94,7 +111,10 @@ class StudyProgram {
       academicYear: academicYear ?? this.academicYear,
       syllabusUrl: syllabusUrl ?? this.syllabusUrl,
       image: image ?? this.image,
-      briefDescription: briefDescription ?? this.briefDescription, // Added to copyWith
+      briefDescription: briefDescription ?? this.briefDescription,
+      authorName: authorName ?? this.authorName, // Tambahan
+      subjectName: subjectName ?? this.subjectName, // Tambahan
+      searchIndex: searchIndex ?? this.searchIndex, // Tambahan
       objectives: objectives ?? this.objectives,
       assignedClassIds: assignedClassIds ?? this.assignedClassIds,
       createdAt: createdAt ?? this.createdAt,
@@ -104,8 +124,8 @@ class StudyProgram {
   }
 
   @override
-  bool operator ==(Object other) => identical(this, other) || other is StudyProgram && runtimeType == other.runtimeType && id == other.id && userId == other.userId && subjectId == other.subjectId && name == other.name && academicYear == other.academicYear;
+  bool operator ==(Object other) => identical(this, other) || other is StudyProgram && runtimeType == other.runtimeType && id == other.id;
 
   @override
-  int get hashCode => id.hashCode ^ userId.hashCode ^ subjectId.hashCode ^ name.hashCode ^ academicYear.hashCode;
+  int get hashCode => id.hashCode;
 }

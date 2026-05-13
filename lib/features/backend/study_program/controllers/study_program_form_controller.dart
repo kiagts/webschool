@@ -232,7 +232,10 @@ class StudyProgramFormController extends GetxController {
       final studyProgram = StudyProgram(
         id: spId ?? firestoreRefs.studyProgramRef.doc().id,
         userId: selectedTeacher.value?.id ?? '',
+        authorName: selectedTeacher.value?.name,
         subjectId: selectedSubject.value?.id ?? '',
+        subjectName: selectedSubject.value?.name,
+        searchIndex: AppHelper.searchIndexGenerator(titleController.text),
         name: titleController.text,
         briefDescription: briefDescriptionController.text,
         academicYear: selectedRunningYear.value ?? settingController.schoolSetting.value?.runningYear ?? _getDefaultRunningYear(),

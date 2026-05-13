@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -15,52 +14,31 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
-class TeachingAssignmentGroup {
-  final UserModel? teacher;
-  final String teacherName;
-  final List<TeachingAssignmentModel> assignments;
-  final int totalWeeklyHours; // Added field
-
-  TeachingAssignmentGroup({
-    this.teacher,
-    required this.teacherName,
-    required this.assignments,
-    required this.totalWeeklyHours,
-  });
-}
-
 class TeachingAssignmentListController extends GetxController {
   final BuildContext context;
   TeachingAssignmentListController({required this.context});
 
   final dbRefs = Get.find<FirestoreReferences>();
 
-  // Data Stores
+  // Flat List Item
   final items = RxList<TeachingAssignmentModel>([]);
-  final subjects = RxList<SubjectModel>([]);
-  final classrooms = RxList<ClassroomModel>([]);
-  final teachers = RxList<UserModel>([]);
 
-  // Grouping & Display
-  final groupedItems = RxList<TeachingAssignmentGroup>([]);
-  final displayGroups = RxList<TeachingAssignmentGroup>([]);
-
-  // Filters
+  // Filter Selections
   final selectedClassroom = Rxn<ClassroomModel>();
   final selectedTeacher = Rxn<UserModel>();
   final selectedSubject = Rxn<SubjectModel>();
   final searchQuery = ''.obs;
 
-  // State
+  // State & Pagination Database-Level
   final isLoading = RxBool(false);
   final firstLoading = RxBool(true);
-
-  // Client-Side Pagination
-  final currentPage = 1.obs;
-  final pageSize = 10;
+  DocumentSnapshot? _lastDocument;
+  int pageSize = 20;
   final hasMorePages = RxBool(false);
+  final currentPage = 1.obs;
+
+  // Dynamic Statistics (Cukup Total Row)
   final totalAssignments = RxInt(0);
-  final totalGroups = RxInt(0);
 
   Rxn<UserModel> user = Get.find<UserController>().userData;
   final InstitutionSettingController setting = Get.find();
@@ -71,13 +49,12 @@ class TeachingAssignmentListController extends GetxController {
     searchQuery.listen((_) {
       refreshData();
     });
-    getData();
+    // Langsung muat data dan statistik saat pertama kali
+    refreshData();
   }
 
-  Future<void> getData() async {
-    if (isLoading.value) return;
-    isLoading.value = true;
-
+  // --- BACKGROUND STATISTIC CALCULATOR (Cepat & Murah) ---
+  Future<void> fetchFilteredStatistics() async {
     try {
       Query query = dbRefs.teachingAssignmentRef.where('running_year', isEqualTo: setting.schoolSetting.value?.runningYear);
 
@@ -94,15 +71,68 @@ class TeachingAssignmentListController extends GetxController {
         query = query.where('search_index', arrayContains: searchQuery.value.trim().toLowerCase());
       }
 
+      // Hanya menghitung jumlah dokumen tanpa mengambil isinya
+      final countSnap = await query.count().get();
+      totalAssignments.value = countSnap.count ?? 0;
+    } catch (e) {
+      debugPrint('Error fetching filtered stats: $e');
+    }
+  }
+
+  // --- SERVER-SIDE INFINITE PAGINATION FOR UI ---
+  Future<void> getData({bool isLoadMore = false}) async {
+    if (isLoading.value) return;
+    isLoading.value = true;
+
+    try {
+      if (!isLoadMore) {
+        items.clear();
+        _lastDocument = null;
+        currentPage.value = 1;
+      }
+
+      Query query = dbRefs.teachingAssignmentRef.where('running_year', isEqualTo: setting.schoolSetting.value?.runningYear);
+
+      if (selectedTeacher.value?.id != null) {
+        query = query.where('teacher_id', isEqualTo: selectedTeacher.value?.id);
+      }
+      if (selectedClassroom.value?.id != null) {
+        query = query.where('classroom_id', isEqualTo: selectedClassroom.value?.id);
+      }
+      if (selectedSubject.value?.id != null) {
+        query = query.where('subject_id', isEqualTo: selectedSubject.value?.id);
+      }
+
+      if (searchQuery.value.trim().isNotEmpty) {
+        query = query.where('search_index', arrayContains: searchQuery.value.trim().toLowerCase());
+      } else {
+        query = query.orderBy('name'); // name diset ke nama guru saat denormalisasi
+      }
+
+      query = query.limit(pageSize);
+
+      if (isLoadMore && _lastDocument != null) {
+        query = query.startAfterDocument(_lastDocument!);
+      }
+
       QuerySnapshot querySnapshot = await query.get();
-      List<TeachingAssignmentModel> allFetchedItems = querySnapshot.docs.map((doc) => TeachingAssignmentModel.fromFirestore(doc)).toList();
 
-      totalAssignments.value = allFetchedItems.length;
+      if (querySnapshot.docs.isNotEmpty) {
+        _lastDocument = querySnapshot.docs.last;
+        hasMorePages.value = querySnapshot.docs.length == pageSize;
 
-      await _fetchRelatedData(allFetchedItems);
-      await _updateNamesAndSearchIndex(allFetchedItems);
-      _groupAndSortData(allFetchedItems);
-      _updatePagination();
+        List<TeachingAssignmentModel> fetchedItems = querySnapshot.docs.map((doc) => TeachingAssignmentModel.fromFirestore(doc)).toList();
+
+        // Self-healing check
+        bool needsMigration = fetchedItems.any((item) => item.teacherName == null || item.subjectName == null || item.className == null || item.searchIndex == null || item.searchIndex!.isEmpty);
+        if (needsMigration) {
+          await _runDenormalizationBatch(fetchedItems);
+        }
+
+        items.addAll(fetchedItems); // APPEND DATA MURNI
+      } else {
+        hasMorePages.value = false;
+      }
     } catch (e) {
       debugPrint('Error fetching data: $e');
       if (context.mounted) {
@@ -114,157 +144,98 @@ class TeachingAssignmentListController extends GetxController {
     }
   }
 
-  Future<void> _fetchRelatedData(List<TeachingAssignmentModel> assignments) async {
-    List<String> teacherIds = assignments.map((item) => item.teacherId ?? '').where((id) => id.isNotEmpty).toSet().toList();
-    List<String> subjectIds = assignments.map((item) => item.subjectId ?? '').where((id) => id.isNotEmpty).toSet().toList();
-    List<String> classroomIds = assignments.map((item) => item.classroomId ?? '').where((id) => id.isNotEmpty).toSet().toList();
+  Future<void> _runDenormalizationBatch(List<TeachingAssignmentModel> currentList) async {
+    final teacherIdsToFetch = currentList.where((p) => p.teacherName == null).map((p) => p.teacherId ?? '').where((id) => id.isNotEmpty).toSet().toList();
+    final subjectIdsToFetch = currentList.where((p) => p.subjectName == null).map((p) => p.subjectId ?? '').where((id) => id.isNotEmpty).toSet().toList();
+    final classIdsToFetch = currentList.where((p) => p.className == null).map((p) => p.classroomId ?? '').where((id) => id.isNotEmpty).toSet().toList();
 
-    final existingTeacherIds = teachers.map((e) => e.id).toSet();
-    final newTeacherIds = teacherIds.where((id) => !existingTeacherIds.contains(id)).toList();
-    if (newTeacherIds.isNotEmpty) {
-      teachers.addAll(await UserService.getUserByListId(newTeacherIds));
-    }
+    List<UserModel> fetchedTeachers = teacherIdsToFetch.isNotEmpty ? await UserService.getUserByListId(teacherIdsToFetch) : [];
+    Map<String, String> teacherMap = {for (var t in fetchedTeachers) t.id!: t.name ?? 'Unknown Teacher'};
 
-    final existingSubjectIds = subjects.map((e) => e.id).toSet();
-    final newSubjectIds = subjectIds.where((id) => !existingSubjectIds.contains(id)).toList();
-    if (newSubjectIds.isNotEmpty) {
-      subjects.addAll(await AcademyService.getSubjectByListId(newSubjectIds));
-    }
+    List<SubjectModel> fetchedSubjects = subjectIdsToFetch.isNotEmpty ? await AcademyService.getSubjectByListId(subjectIdsToFetch) : [];
+    Map<String, String> subjectMap = {for (var s in fetchedSubjects) s.id!: s.name ?? 'Unknown Subject'};
 
-    final existingClassroomIds = classrooms.map((e) => e.id).toSet();
-    final newClassroomIds = classroomIds.where((id) => !existingClassroomIds.contains(id)).toList();
-    if (newClassroomIds.isNotEmpty) {
-      classrooms.addAll(await AcademyService.getClassroomByListId(newClassroomIds));
-    }
-  }
+    List<ClassroomModel> fetchedClasses = classIdsToFetch.isNotEmpty ? await AcademyService.getClassroomByListId(classIdsToFetch) : [];
+    Map<String, String> classMap = {for (var c in fetchedClasses) c.id!: c.name ?? 'Unknown Class'};
 
-  void _groupAndSortData(List<TeachingAssignmentModel> assignments) {
-    Map<String, List<TeachingAssignmentModel>> grouped = {};
+    var batch = FirebaseFirestore.instance.batch();
+    int count = 0;
 
-    for (var assignment in assignments) {
-      final tId = assignment.teacherId ?? 'unknown';
-      if (!grouped.containsKey(tId)) {
-        grouped[tId] = [];
-      }
-      grouped[tId]!.add(assignment);
-    }
+    for (int i = 0; i < currentList.length; i++) {
+      var p = currentList[i];
+      bool changed = false;
 
-    List<TeachingAssignmentGroup> groups = grouped.entries.map((entry) {
-      final teacherId = entry.key;
-      final teacher = teachers.firstWhereOrNull((t) => t.id == teacherId);
-      final teacherName = teacher?.name ?? AppHelper.translate('unknown_teacher');
+      String newTeacher = p.teacherName ?? teacherMap[p.teacherId] ?? 'Unknown Teacher';
+      String newSubject = p.subjectName ?? subjectMap[p.subjectId] ?? 'Unknown Subject';
+      String newClass = p.className ?? classMap[p.classroomId] ?? 'Unknown Class';
 
-      // Calculate Total Hours
-      int totalHours = 0;
-      for (var assignment in entry.value) {
-        totalHours += (assignment.weeklyMeetings ?? 0);
-      }
+      if (p.teacherName == null || p.subjectName == null || p.className == null) changed = true;
 
-      // Sort assignments by Classroom Name
-      List<TeachingAssignmentModel> sortedAssignments = List.from(entry.value);
-      sortedAssignments.sort((a, b) {
-        final classA = classrooms.firstWhereOrNull((c) => c.id == a.classroomId);
-        final classB = classrooms.firstWhereOrNull((c) => c.id == b.classroomId);
-        final nameA = (classA?.name ?? '').toLowerCase();
-        final nameB = (classB?.name ?? '').toLowerCase();
-        return nameA.compareTo(nameB);
-      });
+      List<String> newIndex = _generateSearchIndex('$newTeacher $newSubject $newClass');
+      if (p.searchIndex == null || p.searchIndex!.isEmpty) changed = true;
 
-      return TeachingAssignmentGroup(
-        teacher: teacher,
-        teacherName: teacherName,
-        assignments: sortedAssignments,
-        totalWeeklyHours: totalHours,
-      );
-    }).toList();
-
-    groups.sort((a, b) => a.teacherName.toLowerCase().compareTo(b.teacherName.toLowerCase()));
-
-    groupedItems.assignAll(groups);
-    totalGroups.value = groups.length;
-  }
-
-  void _updatePagination() {
-    int start = (currentPage.value - 1) * pageSize;
-    int end = start + pageSize;
-
-    if (start >= groupedItems.length) {
-      start = 0;
-      end = pageSize;
-      currentPage.value = 1;
-    }
-
-    if (end > groupedItems.length) {
-      end = groupedItems.length;
-    }
-
-    displayGroups.assignAll(groupedItems.sublist(start, end));
-    hasMorePages.value = end < groupedItems.length;
-  }
-
-  Future<void> _updateNamesAndSearchIndex(List<TeachingAssignmentModel> items) async {
-    WriteBatch batch = FirebaseFirestore.instance.batch();
-    bool hasUpdates = false;
-
-    for (var item in items) {
-      final teacher = teachers.firstWhereOrNull((t) => t.id == item.teacherId);
-      if (teacher != null && (item.name != teacher.name || item.searchIndex == null || item.searchIndex!.isEmpty)) {
-        final updatedAssignment = item.copyWith(
-          name: teacher.name,
-          searchIndex: AppHelper.searchIndexGenerator(teacher.name ?? ''),
+      if (changed) {
+        currentList[i] = p.copyWith(
+          teacherName: newTeacher,
+          subjectName: newSubject,
+          className: newClass,
+          name: newTeacher,
+          searchIndex: newIndex,
         );
-        batch.update(dbRefs.teachingAssignmentRef.doc(item.id), updatedAssignment.toFirestore(exceptNull: true));
-        hasUpdates = true;
-      }
-    }
 
-    if (hasUpdates) {
-      try {
+        batch.update(dbRefs.teachingAssignmentRef.doc(p.id), {
+          'teacherName': newTeacher,
+          'subjectName': newSubject,
+          'className': newClass,
+          'name': newTeacher,
+          'search_index': newIndex,
+        });
+        count++;
+      }
+
+      if (count >= 400) {
         await batch.commit();
-      } catch (e) {
-        debugPrint('Error during batch update: $e');
+        batch = FirebaseFirestore.instance.batch();
+        count = 0;
       }
     }
+    if (count > 0) await batch.commit();
+  }
+
+  List<String> _generateSearchIndex(String text) {
+    final Set<String> index = {};
+    final words = text.toLowerCase().split(RegExp(r'\s+'));
+    for (var word in words) {
+      word = word.replaceAll(RegExp(r'[^a-z0-9]'), '');
+      if (word.isEmpty) continue;
+      index.add(word);
+      if (word.length >= 3) {
+        for (int i = 3; i <= word.length; i++) {
+          index.add(word.substring(0, i));
+        }
+      }
+    }
+    return index.toList();
   }
 
   Future<void> refreshData() async {
     firstLoading.value = true;
-    currentPage.value = 1;
-    displayGroups.clear();
-    groupedItems.clear();
-    await getData();
+    fetchFilteredStatistics();
+    await getData(isLoadMore: false);
   }
 
-  void nextPage() {
-    if (hasMorePages.value) {
+  void loadMore() {
+    if (hasMorePages.value && !isLoading.value) {
       currentPage.value++;
-      _updatePagination();
-    }
-  }
-
-  void previousPage() {
-    if (currentPage.value > 1) {
-      currentPage.value--;
-      _updatePagination();
+      getData(isLoadMore: true);
     }
   }
 
   Future<bool> deleteData({required TeachingAssignmentModel data, required BuildContext context}) async {
     try {
       await dbRefs.teachingAssignmentRef.doc(data.id).delete();
-
-      final teacherId = data.teacherId ?? 'unknown';
-      final groupIndex = groupedItems.indexWhere((g) => (g.teacher?.id ?? 'unknown') == teacherId);
-
-      if (groupIndex != -1) {
-        groupedItems[groupIndex].assignments.removeWhere((a) => a.id == data.id);
-        if (groupedItems[groupIndex].assignments.isEmpty) {
-          groupedItems.removeAt(groupIndex);
-          totalGroups.value = groupedItems.length;
-        }
-        totalAssignments.value--;
-        _updatePagination();
-      }
+      items.removeWhere((item) => item.id == data.id); // Update UI
+      totalAssignments.value--; // Update Statistik
       return true;
     } catch (e) {
       debugPrint('Error deleting teaching assignment: $e');

@@ -53,7 +53,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     QuickMenuItem(id: 'student_marks', translationKey: 'student_marks', icon: EvaIcons.awardOutline, color: const Color(0xFFFFA000), route: AppUrl.studentMarksManagement),
 
     // Management
-    QuickMenuItem(id: 'learning_management', translationKey: 'learning_management', icon: EvaIcons.archiveOutline, color: const Color(0xFF5B8DEF), route: AppUrl.learningManagement),
+    QuickMenuItem(id: 'master_management', translationKey: 'master_management', icon: EvaIcons.gridOutline, color: const Color(0xFF5B8DEF), route: AppUrl.masterManagement),
   ];
 
   @override

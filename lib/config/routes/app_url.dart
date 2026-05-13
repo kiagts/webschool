@@ -18,13 +18,13 @@ class AppUrl {
   static const community = '/community';
   static const billing = '/billing';
   static const studyProgram = '/study-program';
-  static const learningManagement = '/learning-management';
-  static const academyManagement = '/academy-management';
+  static const questionBank = '/question-bank';
+
+  // --- MASTER DASHBOARD ---
+  static const masterManagement = '/master-management';
+  // ------------------------
+
   static const setting = '/setting';
-  static const frontedSetting = '/fronted-setting';
-  static const contentManagement = '/content-management';
-  static const financeManagement = '/finance-management';
-  static const onlineExamManagement = '/online-exam-management';
   static const onlineExamEvent = '/online-exam-event';
   static const teacherAttendance = '/teacher-attendance';
   static const manageTeacherAttendance = '/manage-teacher-attendance';

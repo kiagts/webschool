@@ -331,6 +331,15 @@ class FirestoreReferences extends GetxController {
   CollectionReference get onlineExamRef => _getSubcollectionRef('online_exam');
   CollectionReference get examResultsRef => _getSubcollectionRef('exam_results');
 
+  // Parent collection for daily attendance summaries
+  CollectionReference get dailyAttendanceRef => _getSubcollectionRef('daily_attendance');
+
+  // Dynamic reference for the records subcollection of a specific day
+  CollectionReference dailyAttendanceRecordsRef({required String dateId}) {
+    _checkInitialization();
+    return _firestore.collection('school/${schoolId.value}/daily_attendance/$dateId/records');
+  }
+
   // Dynamic References
   CollectionReference chatMessagesRef({required String roomId}) {
     _checkInitialization();

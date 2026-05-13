@@ -9,7 +9,6 @@ import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skulhub/config/routes/app_url.dart';
-import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 // NOTE: Please verify the paths below are correct for your project structure
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
@@ -53,12 +52,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     QuickMenuItem(id: 'subject_attendance_teacher_report', translationKey: 'subject_attendance_teacher_report', icon: EvaIcons.clipboardOutline, color: const Color(0xFF56CCF2), route: AppUrl.subjectAttendanceTeacherReport),
     QuickMenuItem(id: 'subject_attendance_student_report', translationKey: 'subject_attendance_student_report', icon: EvaIcons.fileTextOutline, color: const Color(0xFF2D9CDB), route: AppUrl.subjectAttendanceStudentReport),
     QuickMenuItem(id: 'student_marks', translationKey: 'student_marks', icon: EvaIcons.awardOutline, color: const Color(0xFF9B51E0), route: AppUrl.studentMarksManagement),
-    QuickMenuItem(id: 'learning_management', translationKey: 'learning_management', icon: EvaIcons.archiveOutline, color: const Color(0xFF5B8DEF), route: AppUrl.learningManagement),
-    QuickMenuItem(id: 'online_exam_management', translationKey: 'online_exam_management', icon: EvaIcons.monitorOutline, color: const Color(0xFFFFA000), route: AppUrl.onlineExamManagement),
-    QuickMenuItem(id: 'academy_management', translationKey: 'academy_management', icon: EvaIcons.briefcaseOutline, color: const Color(0xFF32C596), route: AppUrl.academyManagement),
-    QuickMenuItem(id: 'content_management', translationKey: 'content_management', icon: EvaIcons.layersOutline, color: const Color(0xFF8B5CF6), route: AppUrl.contentManagement),
-    QuickMenuItem(id: 'finance_management', translationKey: 'finance_management', icon: EvaIcons.creditCardOutline, color: const Color(0xFFFF6B6B), route: AppUrl.financeManagement),
-    QuickMenuItem(id: 'fronted_management', translationKey: 'fronted_management', icon: EvaIcons.browserOutline, color: const Color(0xFFE91E63), route: AppUrl.frontedSetting),
+    QuickMenuItem(id: 'master_management', translationKey: 'master_management', icon: EvaIcons.gridOutline, color: const Color(0xFF5B8DEF), route: AppUrl.masterManagement),
     QuickMenuItem(id: 'school_setting', translationKey: 'school_setting', icon: EvaIcons.settingsOutline, color: const Color(0xFF607D8B), route: AppUrl.setting),
   ];
 

@@ -19,14 +19,15 @@ class StudyProgramListController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final items = RxList<StudyProgram>([]);
   final displayItems = RxList<StudyProgram>([]);
-  final authors = RxList<UserModel>([]); // Store user data
-  final subjects = RxList<SubjectModel>([]); // Store subject data
+
   final isLoading = RxBool(false);
   final totalItems = RxInt(0);
   final currentPage = 1.obs;
   final hasMorePages = RxBool(false);
   int pageSize = 20;
-  final searchQuery = ''.obs; // Reactive variable for search query
+
+  final searchQuery = ''.obs;
+  String _lastSearchQuery = '';
 
   @override
   void onInit() {
@@ -34,7 +35,6 @@ class StudyProgramListController extends GetxController {
     getData();
   }
 
-  // Fetch all study programs
   Future<void> getData() async {
     if (isLoading.value) return;
     isLoading.value = true;
@@ -48,92 +48,136 @@ class StudyProgramListController extends GetxController {
       }
 
       QuerySnapshot querySnapshot = await query.get();
+      List<StudyProgram> fetchedItems = querySnapshot.docs.map<StudyProgram>((doc) => StudyProgram.fromFirestore(doc)).toList();
 
-      items.assignAll(querySnapshot.docs.map<StudyProgram>((doc) => StudyProgram.fromFirestore(doc)).toList());
+      // --- PROSES MIGRASI DENORMALISASI & SEARCH INDEX ---
+      bool needsMigration = fetchedItems.any((item) => item.authorName == null || item.subjectName == null || item.searchIndex == null || (item.searchIndex ?? []).isEmpty);
 
-      // Sort items by name in ascending order
+      if (needsMigration) {
+        await _runDenormalizationBatch(fetchedItems);
+      }
+
+      items.assignAll(fetchedItems);
       items.sort((a, b) => a.name.compareTo(b.name));
-
       totalItems.value = items.length;
 
-      // Update displayed items and fetch users and subjects for the initial page
-      await updateDisplayItems();
+      updateDisplayItems();
     } catch (e) {
       debugPrint('Error fetching study programs: $e');
     } finally {
       isLoading.value = false;
-      update(); // Trigger GetX rebuild
+      update();
     }
   }
 
-  // Update displayed items based on search and pagination
-  Future<void> updateDisplayItems() async {
+  // --- BATCH PROCESS UNTUK DENORMALISASI (Self-Healing) ---
+  Future<void> _runDenormalizationBatch(List<StudyProgram> currentList) async {
+    final userIdsToFetch = currentList.where((p) => p.authorName == null).map((p) => p.userId).toSet().toList();
+    final subjectIdsToFetch = currentList.where((p) => p.subjectName == null).map((p) => p.subjectId).toSet().toList();
+
+    List<UserModel> fetchedUsers = [];
+    if (userIdsToFetch.isNotEmpty) {
+      fetchedUsers = await UserService.getUserByListId(userIdsToFetch.cast<String>());
+    }
+    Map<String, String> userMap = {for (var u in fetchedUsers) u.id!: u.name ?? 'Unknown User'};
+
+    List<SubjectModel> fetchedSubjects = [];
+    if (subjectIdsToFetch.isNotEmpty) {
+      fetchedSubjects = await AcademyService.getSubjectByListId(subjectIdsToFetch.cast<String>());
+    }
+    Map<String, String> subjectMap = {for (var s in fetchedSubjects) s.id!: s.name ?? 'Unknown Subject'};
+
+    var batch = FirebaseFirestore.instance.batch();
+    int count = 0;
+
+    for (int i = 0; i < currentList.length; i++) {
+      var p = currentList[i];
+      bool changed = false;
+
+      String newAuthor = p.authorName ?? userMap[p.userId] ?? 'Unknown User';
+      String newSubject = p.subjectName ?? subjectMap[p.subjectId] ?? 'Unknown Subject';
+
+      if (p.authorName == null || p.subjectName == null) changed = true;
+
+      List<String> newIndex = _generateSearchIndex('${p.name} ${p.academicYear} $newAuthor $newSubject');
+      if (p.searchIndex == null || p.searchIndex!.isEmpty) changed = true;
+
+      if (changed) {
+        currentList[i] = p.copyWith(authorName: newAuthor, subjectName: newSubject, searchIndex: newIndex);
+
+        batch.update(dbRefs.studyProgramRef.doc(p.id), {
+          'authorName': newAuthor,
+          'subjectName': newSubject,
+          'searchIndex': newIndex,
+        });
+        count++;
+      }
+
+      if (count >= 400) {
+        await batch.commit();
+        batch = FirebaseFirestore.instance.batch();
+        count = 0;
+      }
+    }
+
+    if (count > 0) {
+      await batch.commit();
+    }
+  }
+
+  List<String> _generateSearchIndex(String text) {
+    final Set<String> index = {};
+    final words = text.toLowerCase().split(RegExp(r'\s+'));
+
+    for (var word in words) {
+      word = word.replaceAll(RegExp(r'[^a-z0-9]'), '');
+      if (word.isEmpty) continue;
+
+      index.add(word);
+      if (word.length >= 3) {
+        for (int i = 3; i <= word.length; i++) {
+          index.add(word.substring(0, i));
+        }
+      }
+    }
+    return index.toList();
+  }
+
+  // --- UPDATE DATA LOKAL SECARA INSTAN ---
+  void updateDisplayItems() {
+    if (_lastSearchQuery != searchQuery.value) {
+      currentPage.value = 1;
+      _lastSearchQuery = searchQuery.value;
+    }
+
     List<StudyProgram> filteredItems = items;
+
     if (searchQuery.value.trim().isNotEmpty) {
       final query = searchQuery.value.trim().toLowerCase();
       filteredItems = items.where((item) {
-        final name = item.name.toLowerCase();
-        final academicYear = item.academicYear.toLowerCase();
-        return name.contains(query) || academicYear.contains(query);
+        return item.searchIndex?.contains(query) ?? false;
       }).toList();
     }
 
-    // Apply client-side pagination
-    final startIndex = (currentPage.value - 1) * pageSize;
-    final endIndex = startIndex + pageSize;
-    displayItems.assignAll(filteredItems.take(endIndex).skip(startIndex).toList());
-    hasMorePages.value = endIndex < filteredItems.length;
+    final int itemsToShow = currentPage.value * pageSize;
+    final newDisplayList = filteredItems.take(itemsToShow).toList();
 
-    // Fetch users and subjects for the current page
-    await fetchUsersForDisplayItems();
-    await fetchSubjectsForDisplayItems();
+    hasMorePages.value = itemsToShow < filteredItems.length;
 
-    update(); // Trigger GetX rebuild
+    displayItems.assignAll(newDisplayList);
+    update();
   }
 
-  // Fetch users for the currently displayed study programs
-  Future<void> fetchUsersForDisplayItems() async {
-    // Get existing author IDs
-    final existingAuthorIds = authors.map((author) => author.id).toSet();
-    // Only fetch userIds that are not already in authors
-    final userIds = displayItems.map((program) => program.userId).toSet().where((id) => !existingAuthorIds.contains(id)).toList();
-    if (userIds.isNotEmpty) {
-      final newUsers = await UserService.getUserByListId(userIds);
-      authors.addAll(newUsers); // Add new users to the authors list
-    }
-  }
-
-  // Fetch subjects for the currently displayed study programs
-  Future<void> fetchSubjectsForDisplayItems() async {
-    // Get existing subject IDs
-    final existingSubjectIds = subjects.map((subject) => subject.id).toSet();
-    // Only fetch subjectIds that are not already in subjects
-    final subjectIds = displayItems.map((program) => program.subjectId).toSet().where((id) => !existingSubjectIds.contains(id)).toList();
-    if (subjectIds.isNotEmpty) {
-      final newSubjects = await AcademyService.getSubjectByListId(subjectIds);
-      subjects.addAll(newSubjects); // Add new subjects to the subjects list
-    }
-  }
-
-  // Check for associated data (modules, learning units, activities)
   Future<Map<String, dynamic>> checkAssociatedData(String studyProgramId) async {
     try {
-      // Fetch modules
       final moduleSnapshot = await dbRefs.learningModuleRef.where('studyProgramId', isEqualTo: studyProgramId).get();
-      final modules = moduleSnapshot.docs;
-
-      // Fetch learning units
       final learningUnitSnapshot = await dbRefs.learningUnitRef.where('studyProgramId', isEqualTo: studyProgramId).get();
-      final learningUnits = learningUnitSnapshot.docs;
-
-      // Fetch activities
       final activitySnapshot = await dbRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).get();
-      final activities = activitySnapshot.docs;
 
       return {
-        'modules': modules,
-        'learningUnits': learningUnits,
-        'activities': activities,
+        'modules': moduleSnapshot.docs,
+        'learningUnits': learningUnitSnapshot.docs,
+        'activities': activitySnapshot.docs,
       };
     } catch (e) {
       debugPrint('Error checking associated data: $e');
@@ -141,9 +185,7 @@ class StudyProgramListController extends GetxController {
     }
   }
 
-  // Delete study program with double confirmation
   Future<void> deleteStudyProgram(String studyProgramId, BuildContext context) async {
-    // First confirmation dialog
     AppDialog.show(
       context: context,
       title: 'Confirm Deletion',
@@ -151,7 +193,6 @@ class StudyProgramListController extends GetxController {
       confirmText: 'Yes',
       cancelText: 'No',
       onConfirm: () async {
-        // Check associated data
         final associatedData = await checkAssociatedData(studyProgramId);
 
         final modules = associatedData['modules'] as List<QueryDocumentSnapshot>;
@@ -159,12 +200,10 @@ class StudyProgramListController extends GetxController {
         final activities = associatedData['activities'] as List<QueryDocumentSnapshot>;
 
         if (activities.isNotEmpty) {
-          // Show error if activities exist
           AppSnackbar.error(context, 'Cannot delete study program because it has active activities.');
           return;
         }
 
-        // Second confirmation dialog if only modules and learning units exist
         AppDialog.show(
           context: context,
           title: 'Final Confirmation',
@@ -174,29 +213,15 @@ class StudyProgramListController extends GetxController {
           onConfirm: () async {
             try {
               isLoading.value = true;
-
-              // Perform deletion using a batch operation
               final batch = FirebaseFirestore.instance.batch();
 
-              // Delete study program
               batch.delete(dbRefs.studyProgramRef.doc(studyProgramId));
-
-              // Delete associated modules
-              for (var module in modules) {
-                batch.delete(dbRefs.learningModuleRef.doc(module.id));
-              }
-
-              // Delete associated learning units
-              for (var unit in learningUnits) {
-                batch.delete(dbRefs.learningUnitRef.doc(unit.id));
-              }
+              for (var module in modules) batch.delete(dbRefs.learningModuleRef.doc(module.id));
+              for (var unit in learningUnits) batch.delete(dbRefs.learningUnitRef.doc(unit.id));
 
               await batch.commit();
-
-              // Refresh data after deletion
               isLoading.value = false;
               await refreshData();
-
               AppSnackbar.success(context, 'Study program and associated data deleted successfully.');
             } catch (e) {
               debugPrint('Error deleting study program: $e');
@@ -210,17 +235,13 @@ class StudyProgramListController extends GetxController {
     );
   }
 
-  // Refresh data
   Future<void> refreshData() async {
     currentPage.value = 1;
     items.clear();
     displayItems.clear();
-    authors.clear(); // Clear authors list on refresh
-    subjects.clear(); // Clear subjects list on refresh
     await getData();
   }
 
-  // Load more items for infinite pagination
   void loadMore() {
     if (hasMorePages.value) {
       currentPage.value++;

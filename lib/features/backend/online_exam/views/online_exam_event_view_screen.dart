@@ -256,10 +256,10 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
           const SizedBox(height: kSpacing),
           Expanded(
             child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: kSpacing),
               decoration: BoxDecoration(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                 color: Theme.of(context).cardColor,
+                border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withOpacity(0.02),

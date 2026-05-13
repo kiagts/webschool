@@ -8,6 +8,12 @@ class TeachingAssignmentModel {
   String? runningYear;
   int? weeklyMeetings;
   String? name;
+
+  // --- FIELD DENORMALISASI ---
+  String? teacherName;
+  String? subjectName;
+  String? className;
+
   List<String>? searchIndex;
 
   TeachingAssignmentModel({
@@ -18,6 +24,9 @@ class TeachingAssignmentModel {
     this.runningYear,
     this.weeklyMeetings,
     this.name,
+    this.teacherName,
+    this.subjectName,
+    this.className,
     this.searchIndex,
   });
 
@@ -32,6 +41,9 @@ class TeachingAssignmentModel {
       runningYear: data['running_year']?.toString() ?? '',
       weeklyMeetings: int.tryParse('${data['weekly_meetings']}'),
       name: data['name']?.toString(),
+      teacherName: data['teacherName']?.toString(),
+      subjectName: data['subjectName']?.toString(),
+      className: data['className']?.toString(),
       searchIndex: (data['search_index'] is List) ? List<String>.from((data['search_index'] as List).where((e) => e != null).map((e) => e.toString())) : [],
     );
   }
@@ -45,6 +57,9 @@ class TeachingAssignmentModel {
       'running_year': runningYear,
       'weekly_meetings': weeklyMeetings,
       'name': name,
+      'teacherName': teacherName,
+      'subjectName': subjectName,
+      'className': className,
       'search_index': searchIndex,
     };
     if (exceptNull) {
@@ -61,6 +76,9 @@ class TeachingAssignmentModel {
     String? runningYear,
     int? weeklyMeetings,
     String? name,
+    String? teacherName,
+    String? subjectName,
+    String? className,
     List<String>? searchIndex,
   }) {
     return TeachingAssignmentModel(
@@ -71,6 +89,9 @@ class TeachingAssignmentModel {
       runningYear: runningYear ?? this.runningYear,
       weeklyMeetings: weeklyMeetings ?? this.weeklyMeetings,
       name: name ?? this.name,
+      teacherName: teacherName ?? this.teacherName,
+      subjectName: subjectName ?? this.subjectName,
+      className: className ?? this.className,
       searchIndex: searchIndex ?? this.searchIndex,
     );
   }

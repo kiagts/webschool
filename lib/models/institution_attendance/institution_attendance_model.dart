@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Defines attendance configuration for an institution.
-/// Supports different rules for teachers and students.
 class InstitutionAttendanceModel {
   final String id;
   final String institutionId;
@@ -10,7 +9,6 @@ class InstitutionAttendanceModel {
   final AttendanceRule teacherRule;
   final AttendanceRule studentRule;
 
-  /// When the record was created/updated.
   final Timestamp? createdAt;
   final Timestamp? updatedAt;
 
@@ -22,8 +20,6 @@ class InstitutionAttendanceModel {
     this.createdAt,
     this.updatedAt,
   });
-
-  // ---------- Firestore Serialization ----------
 
   factory InstitutionAttendanceModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
@@ -51,28 +47,48 @@ class InstitutionAttendanceModel {
   }
 }
 
-/// Attendance rule configuration for a user group (teacher/student)
-class AttendanceRule {
-  /// List of workdays, e.g. ["monday", "tuesday", "wednesday", "thursday", "friday"]
-  final List<String> workdays;
-
-  /// Standard check-in/out times, format: "HH:mm"
+/// Pengaturan spesifik untuk satu hari
+class DailyTimeRule {
+  final bool isActive;
   final String startTime;
   final String endTime;
 
-  /// Tolerances in minutes.
+  DailyTimeRule({
+    this.isActive = false,
+    this.startTime = '07:00',
+    this.endTime = '15:00',
+  });
+
+  factory DailyTimeRule.fromMap(Map<String, dynamic>? data) {
+    if (data == null) return DailyTimeRule();
+    return DailyTimeRule(
+      isActive: data['is_active'] ?? false,
+      startTime: data['start_time'] ?? '07:00',
+      endTime: data['end_time'] ?? '15:00',
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+    'is_active': isActive,
+    'start_time': startTime,
+    'end_time': endTime,
+  };
+}
+
+/// Attendance rule configuration for a user group (teacher/student)
+class AttendanceRule {
+  /// Map of daily rules, key: "monday", "tuesday", etc.
+  final Map<String, DailyTimeRule> dailyRules;
+
+  /// Tolerances in minutes (Global untuk semua hari).
   final int checkInEarlyTolerance;
   final int checkInLateTolerance;
   final int checkOutEarlyTolerance;
   final int checkOutLateTolerance;
-
-  /// Whether weekend attendance can be allowed manually.
   final bool allowWeekendOverride;
 
   AttendanceRule({
-    required this.workdays,
-    required this.startTime,
-    required this.endTime,
+    required this.dailyRules,
     this.checkInEarlyTolerance = 10,
     this.checkInLateTolerance = 10,
     this.checkOutEarlyTolerance = 10,
@@ -81,10 +97,21 @@ class AttendanceRule {
   });
 
   factory AttendanceRule.fromMap(Map<String, dynamic> data) {
+    final Map<String, dynamic> rawDaily = data['daily_rules'] ?? {};
+    final parsedDaily = <String, DailyTimeRule>{};
+
+    final days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+    for (var day in days) {
+      // Default Senin - Jumat aktif, Sabtu Minggu libur jika data kosong
+      if (!rawDaily.containsKey(day)) {
+        parsedDaily[day] = DailyTimeRule(isActive: (day != 'saturday' && day != 'sunday'), startTime: '07:00', endTime: '15:00');
+      } else {
+        parsedDaily[day] = DailyTimeRule.fromMap(rawDaily[day]);
+      }
+    }
+
     return AttendanceRule(
-      workdays: (data['workdays'] as List?)?.map((e) => e.toString()).toList() ?? ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'],
-      startTime: data['start_time'] ?? '07:30',
-      endTime: data['end_time'] ?? '15:00',
+      dailyRules: parsedDaily,
       checkInEarlyTolerance: data['checkin_early_tolerance'] ?? 10,
       checkInLateTolerance: data['checkin_late_tolerance'] ?? 10,
       checkOutEarlyTolerance: data['checkout_early_tolerance'] ?? 10,
@@ -94,10 +121,11 @@ class AttendanceRule {
   }
 
   Map<String, dynamic> toMap() {
+    final dailyRulesMap = <String, dynamic>{};
+    dailyRules.forEach((key, value) => dailyRulesMap[key] = value.toMap());
+
     return {
-      'workdays': workdays,
-      'start_time': startTime,
-      'end_time': endTime,
+      'daily_rules': dailyRulesMap,
       'checkin_early_tolerance': checkInEarlyTolerance,
       'checkin_late_tolerance': checkInLateTolerance,
       'checkout_early_tolerance': checkOutEarlyTolerance,
@@ -107,14 +135,20 @@ class AttendanceRule {
   }
 
   // ---------- Helper Methods ----------
-
-  bool isWorkday(String dayName) => workdays.contains(dayName.toLowerCase());
+  bool isWorkday(String dayName) {
+    return dailyRules[dayName.toLowerCase()]?.isActive ?? false;
+  }
 
   bool isWeekend(String dayName) => !isWorkday(dayName);
 
   bool canCheckInOn(DateTime date) {
     final weekdayName = _weekdayName(date.weekday);
     return isWorkday(weekdayName);
+  }
+
+  DailyTimeRule? getRuleForDate(DateTime date) {
+    final weekdayName = _weekdayName(date.weekday);
+    return dailyRules[weekdayName];
   }
 
   String _weekdayName(int weekday) {

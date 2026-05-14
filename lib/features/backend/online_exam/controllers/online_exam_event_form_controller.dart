@@ -8,6 +8,11 @@ import 'package:skulhub/models/online_exam/exam_event_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
+import '../../../../utils/services/academy_service.dart';
+
+// TODO: Pastikan Anda menambahkan import AcademyService sesuai path di project Anda
+// import 'package:skulhub/features/backend/.../academy_service.dart';
+
 class OnlineExamEventFormController extends GetxController {
   final BuildContext context;
   final String? eventId;
@@ -48,7 +53,7 @@ class OnlineExamEventFormController extends GetxController {
       // 1. Generate Running Years (Sync)
       _generateRunningYears();
 
-      // 2. Fetch Classes (Async)
+      // 2. Fetch Classes (Async) menggunakan AcademyService
       await _fetchClasses();
 
       if (eventId != null) {
@@ -81,14 +86,16 @@ class OnlineExamEventFormController extends GetxController {
     return '$currentYear-${currentYear + 1}';
   }
 
+  // --- LOGIKA FETCH CLASSES DIPERBARUI ---
   Future<void> _fetchClasses() async {
     try {
-      final snapshot = await dbRefs.classroomRef.get();
-      final classes = snapshot.docs.map((doc) {
-        final data = doc.data() as Map<String, dynamic>;
+      // Menggunakan AcademyService agar hanya kelas dari tahun ajaran aktif yang terambil
+      final classModels = await AcademyService.getClassroom();
+
+      final classes = classModels.map((cls) {
         return {
-          'id': doc.id,
-          'name': data['name'] ?? 'Unknown Class',
+          'id': cls.id,
+          'name': cls.name ?? 'Unknown Class', // Sesuaikan properti name jika di ClassroomModel berbeda
         };
       }).toList();
 
@@ -111,7 +118,6 @@ class OnlineExamEventFormController extends GetxController {
       selectedStatus.value = event.status;
 
       // Populate initialValues for FormBuilder fields
-      // This ensures data is ready when the FormBuilder widget renders
       initialValues = {
         'title': event.title,
         'description': event.description,

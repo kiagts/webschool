@@ -1,9 +1,11 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 
 import '../controllers/attendance_setting_controller.dart';
 
@@ -16,7 +18,17 @@ class InstitutionAttendanceSettingScreen extends StatefulWidget {
 
 class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendanceSettingScreen> {
   late AttendanceSettingController controller;
-  final List<String> days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+
+  // Kamus terjemahan hari untuk UI
+  final Map<String, String> dayNames = {
+    'monday': 'Senin',
+    'tuesday': 'Selasa',
+    'wednesday': 'Rabu',
+    'thursday': 'Kamis',
+    'friday': 'Jumat',
+    'saturday': 'Sabtu',
+    'sunday': 'Minggu',
+  };
 
   @override
   void initState() {
@@ -30,100 +42,182 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
     super.dispose();
   }
 
+  Future<void> _pickTime(BuildContext context, TextEditingController ctrl) async {
+    TimeOfDay initialTime = TimeOfDay.now();
+    if (ctrl.text.isNotEmpty && ctrl.text.contains(':')) {
+      final parts = ctrl.text.split(':');
+      if (parts.length == 2) {
+        initialTime = TimeOfDay(hour: int.tryParse(parts[0]) ?? 0, minute: int.tryParse(parts[1]) ?? 0);
+      }
+    }
+
+    final TimeOfDay? picked = await showTimePicker(
+      context: context,
+      initialTime: initialTime,
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: Theme.of(context).colorScheme.copyWith(
+              primary: Theme.of(context).primaryColor,
+              onPrimary: Colors.white,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      ctrl.text = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+      setState(() {});
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
+
     return Scaffold(
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Attendance Rules & Settings", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text("Attendance Rules & Settings", style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
         elevation: 0,
-        backgroundColor: Theme.of(context).cardColor,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        centerTitle: true,
         actions: [
-          Obx(
-            () => Padding(
-              padding: const EdgeInsets.only(right: 16.0, top: 8, bottom: 8),
-              child: DynamicButton(
-                onTap: controller.isSaving.value ? null : () => controller.saveRule(),
-                backgroundColor: Theme.of(context).primaryColor,
-                borderRadius: BorderRadius.circular(8),
-                isLoading: controller.isSaving.value,
-                builder: (isHovered) => const Text(
-                  "Save Changes",
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+          if (isDesktop)
+            Obx(
+              () => Padding(
+                padding: const EdgeInsets.only(right: 16.0, top: 8, bottom: 8),
+                child: DynamicButton(
+                  onTap: controller.isSaving.value ? null : () => controller.saveRule(),
+                  backgroundColor: Theme.of(context).primaryColor,
+                  borderRadius: BorderRadius.circular(10),
+                  isLoading: controller.isSaving.value,
+                  builder: (isHovered) => const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12.0),
+                    child: Text(
+                      "Simpan",
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
+      floatingActionButton: !isDesktop
+          ? Obx(
+              () => FloatingActionButton.extended(
+                onPressed: controller.isSaving.value ? null : () => controller.saveRule(),
+                backgroundColor: Theme.of(context).primaryColor,
+                elevation: 4,
+                label: controller.isSaving.value
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    : const Row(
+                        children: [
+                          Icon(EvaIcons.saveOutline, size: 18, color: Colors.white),
+                          SizedBox(width: 8),
+                          Text(
+                            "Simpan",
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
+                        ],
+                      ),
+              ),
+            )
+          : null,
       body: Obx(() {
         if (controller.isLoading.value) return const Center(child: LoadingAnimationWidget());
 
-        return ListView(
-          padding: const EdgeInsets.all(kSpacing),
-          children: [
-            _buildSection(title: "Student Rules", isTeacher: false),
-            const SizedBox(height: 24),
-            _buildSection(title: "Teacher & Staff Rules", isTeacher: true),
-          ],
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1200),
+            child: ListView(
+              padding: const EdgeInsets.all(kSpacing),
+              physics: const BouncingScrollPhysics(),
+              children: [
+                _buildSection(title: "Jadwal Absensi Siswa", description: "Atur jadwal jam masuk dan pulang per hari.", isTeacher: false),
+                const SizedBox(height: 16),
+                _buildSection(title: "Jadwal Guru & Staf", description: "Atur kehadiran khusus untuk staf pengajar.", isTeacher: true),
+                const SizedBox(height: 80),
+              ],
+            ),
+          ),
         );
       }),
     );
   }
 
-  Widget _buildSection({required String title, required bool isTeacher}) {
+  Widget _buildSection({required String title, required String description, required bool isTeacher}) {
+    final Map<String, DaySetting> schedules = isTeacher ? controller.teacherSchedules : controller.studentSchedules;
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.01), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(isTeacher ? EvaIcons.briefcaseOutline : EvaIcons.bookOpenOutline, color: Theme.of(context).primaryColor),
-              const SizedBox(width: 8),
-              Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).primaryColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  isTeacher ? EvaIcons.briefcaseOutline : EvaIcons.bookOpenOutline,
+                  color: Theme.of(context).primaryColor,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                    Text(description, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                  ],
+                ),
+              ),
             ],
           ),
-          const Divider(height: 32),
 
-          const Text("Active Workdays", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: days.map((day) {
-              return Obx(() {
-                final isSelected = (isTeacher ? controller.teacherWorkdays : controller.studentWorkdays).contains(day);
-                return FilterChip(
-                  label: Text(day.capitalizeFirst!),
-                  selected: isSelected,
-                  selectedColor: Theme.of(context).primaryColor.withOpacity(0.2),
-                  checkmarkColor: Theme.of(context).primaryColor,
-                  onSelected: (val) => controller.toggleWorkday(day, isTeacher),
-                );
-              });
-            }).toList(),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
           ),
 
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Expanded(child: _buildTextField("Start Time (HH:mm)", isTeacher ? controller.teacherStartTime : controller.studentStartTime)),
-              const SizedBox(width: 16),
-              Expanded(child: _buildTextField("End Time (HH:mm)", isTeacher ? controller.teacherEndTime : controller.studentEndTime)),
-            ],
+          // Daftar Jadwal Harian
+          ...controller.days.map((day) {
+            final daySetting = schedules[day]!;
+            return _buildDailyScheduleRow(dayNames[day]!, daySetting);
+          }),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
           ),
-          const SizedBox(height: 16),
+
+          // Toleransi
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _buildTextField("Early Tolerance (mins)", isTeacher ? controller.teacherCheckInEarlyTolerance : controller.studentCheckInEarlyTolerance)),
+              Expanded(child: _buildNumberField("Toleransi Masuk (Menit)", isTeacher ? controller.teacherCheckInEarlyTolerance : controller.studentCheckInEarlyTolerance)),
               const SizedBox(width: 16),
-              Expanded(child: _buildTextField("Late Tolerance (mins)", isTeacher ? controller.teacherCheckInLateTolerance : controller.studentCheckInLateTolerance)),
+              Expanded(child: _buildNumberField("Toleransi Telat (Menit)", isTeacher ? controller.teacherCheckInLateTolerance : controller.studentCheckInLateTolerance)),
             ],
           ),
         ],
@@ -131,26 +225,152 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
     );
   }
 
-  Widget _buildTextField(String label, TextEditingController ctrl) {
+  // --- BARIS JADWAL HARIAN ---
+  Widget _buildDailyScheduleRow(String dayName, DaySetting setting) {
+    return Obx(() {
+      final bool isActive = setting.isActive.value;
+
+      return Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: isActive ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).dividerColor.withOpacity(0.03),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: isActive ? Theme.of(context).primaryColor.withOpacity(0.2) : Theme.of(context).dividerColor.withOpacity(0.1)),
+        ),
+        child: Row(
+          children: [
+            // --- SWITCH YG LEBIH SOFT & COMPACT ---
+            SizedBox(
+              height: 24,
+              child: Transform.scale(
+                scale: 0.75,
+                child: Switch(
+                  value: isActive,
+                  padding: EdgeInsets.zero,
+                  onChanged: (val) => setting.isActive.value = val,
+                  activeColor: Colors.white,
+                  activeTrackColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                  inactiveThumbColor: Colors.white,
+                  inactiveTrackColor: Theme.of(context).dividerColor.withOpacity(0.15),
+
+                  // --- TAMBAHAN UNTUK MENGHILANGKAN BORDER KASAR ---
+                  trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+
+                  // ------------------------------------------------
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  splashRadius: 0,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            // Nama Hari
+            SizedBox(
+              width: 55,
+              child: Text(
+                dayName,
+                style: TextStyle(
+                  fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
+                  fontSize: 12,
+                  color: isActive ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
+                ),
+              ),
+            ),
+
+            // Kolom Waktu (Jika Aktif)
+            Expanded(
+              child: isActive
+                  ? Row(
+                      children: [
+                        Expanded(child: _buildTimeTrigger(setting.startTime)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Text("-", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                        ),
+                        Expanded(child: _buildTimeTrigger(setting.endTime)),
+                      ],
+                    )
+                  : Align(
+                      alignment: Alignment.centerRight,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                        child: const Text(
+                          "LIBUR",
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.red),
+                        ),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  // --- TRIGGER TIME PICKER COMPACT ---
+  Widget _buildTimeTrigger(TextEditingController ctrl) {
+    return InkWell(
+      onTap: () => _pickTime(context, ctrl),
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.15)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(ctrl.text.isEmpty ? "--:--" : ctrl.text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+            const SizedBox(width: 6),
+            Icon(EvaIcons.clockOutline, size: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNumberField(String label, TextEditingController ctrl) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
+        Text(
+          label,
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+        ),
         const SizedBox(height: 6),
         TextField(
           controller: ctrl,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           decoration: InputDecoration(
             isDense: true,
             filled: true,
-            fillColor: Theme.of(context).cardColor,
+            fillColor: Theme.of(context).scaffoldBackgroundColor,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
             ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.5)),
+            ),
+            suffixIcon: Padding(
+              padding: const EdgeInsets.all(10.0),
+              child: Text(
+                "min",
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3), fontWeight: FontWeight.bold, fontSize: 10),
+              ),
+            ),
+            suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
           ),
         ),
       ],

@@ -231,6 +231,17 @@ class _DynamicQrAttendanceScreenState extends State<DynamicQrAttendanceScreen> {
               boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 10))],
             ),
             child: Obx(() {
+              if (controller.isSyncingTime.value) {
+                return const Center(
+                  child: Column(
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(height: 16),
+                      Text("Menyinkronkan jam dengan satelit..."),
+                    ],
+                  ),
+                );
+              }
               return QrImageView(
                 data: controller.qrDataString.value,
                 version: QrVersions.auto,

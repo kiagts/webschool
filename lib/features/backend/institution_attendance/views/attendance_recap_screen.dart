@@ -59,88 +59,86 @@ class _AttendanceRecapScreenState extends State<AttendanceRecapScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Theme.of(context).cardColor,
+      isScrollControlled: true, // Memungkinkan bottom sheet menyesuaikan isi
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) {
-        if (!isToday) {
-          return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(EvaIcons.infoOutline, size: 56, color: Colors.orange.withOpacity(0.8)),
-                  const SizedBox(height: 16),
-                  const Text("Hanya Tersedia Hari Ini", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Text(
-                    "Alat absensi operasional hanya dapat diakses pada tanggal hari ini.",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                  ),
-                  const SizedBox(height: 24),
-                ],
-              ),
-            ),
-          );
-        }
-
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text("Pilih Metode Absensi", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                Text("Gunakan salah satu cara di bawah ini untuk mendata kehadiran.", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
-                const SizedBox(height: 24),
+          child: SingleChildScrollView(
+            // FIX: Mengatasi RenderFlex Overflow
+            physics: const BouncingScrollPhysics(),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: !isToday
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(EvaIcons.infoOutline, size: 56, color: Colors.orange.withOpacity(0.8)),
+                        const SizedBox(height: 16),
+                        const Text("Hanya Tersedia Hari Ini", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        Text(
+                          "Alat absensi operasional hanya dapat diakses pada tanggal hari ini.",
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                        ),
+                        const SizedBox(height: 24),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text("Pilih Metode Absensi", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 4),
+                        Text("Gunakan salah satu cara di bawah ini untuk mendata kehadiran.", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
+                        const SizedBox(height: 24),
 
-                _buildBottomSheetOption(
-                  icon: Icons.qr_code_scanner,
-                  color: Theme.of(context).primaryColor,
-                  title: "Stasiun Scanner (Kamera/Barcode)",
-                  subtitle: "Admin memindai ID Card atau Barcode Siswa",
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    final sessionTitle = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value)?.title;
-                    AppRoutes.pushGlobalScreen(
-                      child: BarcodeAttendanceScreen(
-                        eventId: controller.selectedSessionId.value,
-                        eventTitle: sessionTitle,
-                      ),
-                    ).then((_) => controller.changeSession(controller.selectedSessionId.value));
-                  },
-                ),
-                const SizedBox(height: 12),
-                _buildBottomSheetOption(
-                  icon: EvaIcons.monitorOutline,
-                  color: Colors.teal,
-                  title: "Kiosk QR Code (Siswa Scan)",
-                  subtitle: "Buka layar penuh QR Code. Siswa memindai dari HP mereka",
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    final sessionTitle = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value)?.title;
-                    AppRoutes.pushGlobalScreen(
-                      child: DynamicQrAttendanceScreen(
-                        eventId: controller.selectedSessionId.value,
-                        eventTitle: sessionTitle,
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 12),
-                _buildBottomSheetOption(
-                  icon: EvaIcons.hardDriveOutline,
-                  color: Colors.purple,
-                  title: "Sinkronisasi Fingerprint",
-                  subtitle: "Tarik data terbaru dari mesin ZKTeco / Biometrik",
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    Get.snackbar("Sync Fingerprint", "Proses sinkronisasi berjalan di latar belakang...", backgroundColor: Theme.of(context).cardColor);
-                  },
-                ),
-              ],
+                        _buildBottomSheetOption(
+                          icon: Icons.qr_code_scanner,
+                          color: Theme.of(context).primaryColor,
+                          title: "Stasiun Scanner (Kamera/Barcode)",
+                          subtitle: "Admin memindai ID Card atau Barcode Siswa",
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            final sessionTitle = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value)?.title;
+                            AppRoutes.pushGlobalScreen(
+                              child: BarcodeAttendanceScreen(
+                                eventId: controller.selectedSessionId.value,
+                                eventTitle: sessionTitle,
+                              ),
+                            ).then((_) => controller.changeSession(controller.selectedSessionId.value));
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        _buildBottomSheetOption(
+                          icon: EvaIcons.monitorOutline,
+                          color: Colors.teal,
+                          title: "Kiosk QR Code (Siswa Scan)",
+                          subtitle: "Buka layar penuh QR Code. Siswa memindai dari HP",
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            final sessionTitle = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value)?.title;
+                            AppRoutes.pushGlobalScreen(
+                              child: DynamicQrAttendanceScreen(
+                                eventId: controller.selectedSessionId.value,
+                                eventTitle: sessionTitle,
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        _buildBottomSheetOption(
+                          icon: EvaIcons.hardDriveOutline,
+                          color: Colors.purple,
+                          title: "Sinkronisasi Fingerprint",
+                          subtitle: "Tarik data terbaru dari mesin ZKTeco / Biometrik",
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            Get.snackbar("Sync Fingerprint", "Proses sinkronisasi berjalan di latar belakang...", backgroundColor: Theme.of(context).cardColor);
+                          },
+                        ),
+                      ],
+                    ),
             ),
           ),
         );
@@ -157,7 +155,7 @@ class _AttendanceRecapScreenState extends State<AttendanceRecapScreen> {
         decoration: BoxDecoration(
           color: color.withOpacity(0.05),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withOpacity(0.1)),
+          border: Border.all(color: color.withOpacity(0.05)),
         ),
         child: Row(
           children: [
@@ -196,6 +194,7 @@ class _AttendanceRecapScreenState extends State<AttendanceRecapScreen> {
         centerTitle: true,
       ),
       body: Obx(() {
+        // HANYA MUNCUL SAAT LOAD AWAL HALAMAN (BUKAN SAAT GANTI TAB)
         if (controller.isLoading.value) return const Center(child: LoadingAnimationWidget());
 
         return Center(
@@ -210,19 +209,18 @@ class _AttendanceRecapScreenState extends State<AttendanceRecapScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // --- 1. HEADER TANGGAL & ALAT ABSEN ---
+                        // --- 1. HEADER TANGGAL & ALAT ABSEN (MODERN) ---
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             InkWell(
                               onTap: () => _pickDate(context),
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(16),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                 decoration: BoxDecoration(
                                   color: Theme.of(context).primaryColor.withOpacity(0.05),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.2)),
+                                  borderRadius: BorderRadius.circular(16),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -239,68 +237,64 @@ class _AttendanceRecapScreenState extends State<AttendanceRecapScreen> {
                                 ),
                               ),
                             ),
-                            ElevatedButton.icon(
-                              onPressed: _showMethodsBottomSheet,
-                              icon: const Icon(EvaIcons.gridOutline, size: 18),
-                              label: const Text("Alat Absen", style: TextStyle(fontWeight: FontWeight.bold)),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Theme.of(context).primaryColor,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+
+                            // TOMBOL MODERN: ALAT ABSEN
+                            InkWell(
+                              onTap: _showMethodsBottomSheet,
+                              borderRadius: BorderRadius.circular(16),
+                              child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).primaryColor,
+                                  borderRadius: BorderRadius.circular(16),
+                                  boxShadow: [BoxShadow(color: Theme.of(context).primaryColor.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
+                                ),
+                                child: const Row(
+                                  children: [
+                                    Icon(EvaIcons.gridOutline, size: 18, color: Colors.white),
+                                    SizedBox(width: 8),
+                                    Text(
+                                      "Alat Absen",
+                                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 24),
 
-                        // --- 2. STATISTIK ---
+                        // --- 2. STATISTIK COMPACT ---
                         _buildStatsGrid(),
                         const SizedBox(height: 32),
 
-                        // --- 3. JADWAL SESI & EVENT ---
+                        // --- 3. JADWAL SESI & EVENT (MODERN TAB) ---
                         if (controller.availableSessions.length > 1) ...[
                           const Text("Jadwal Sesi & Event", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                           const SizedBox(height: 12),
                           SizedBox(
-                            height: 45,
+                            height: 40,
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
                               itemCount: controller.availableSessions.length,
-                              separatorBuilder: (context, index) => const SizedBox(width: 12),
+                              separatorBuilder: (context, index) => const SizedBox(width: 10),
                               itemBuilder: (context, index) {
                                 final session = controller.availableSessions[index];
                                 final isSelected = controller.selectedSessionId.value == session.id;
 
-                                return ChoiceChip(
-                                  label: Text(
-                                    session.title,
-                                    style: TextStyle(fontWeight: FontWeight.w600, color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface),
-                                  ),
-                                  selected: isSelected,
-                                  onSelected: (selected) {
-                                    if (selected) controller.changeSession(session.id);
-                                  },
-                                  selectedColor: Theme.of(context).primaryColor,
-                                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.3),
-                                  side: BorderSide(color: isSelected ? Theme.of(context).primaryColor : Colors.transparent),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                  showCheckmark: false,
-                                );
+                                return _buildModernTab(session, isSelected);
                               },
                             ),
                           ),
                           const SizedBox(height: 24),
                         ],
 
-                        // --- 4. FILTER STATUS (SEMUA / SUDAH / BELUM) ---
+                        // --- 4. FILTER STATUS ---
                         Row(
                           children: [
                             const Text("Daftar Siswa", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                             const Spacer(),
-                            // Toggle Filter Compact
                             Container(
                               padding: const EdgeInsets.all(4),
                               decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(12)),
@@ -321,10 +315,18 @@ class _AttendanceRecapScreenState extends State<AttendanceRecapScreen> {
                   ),
                 ),
 
-                // --- 5. DAFTAR SISWA & STATUS ---
+                // --- 5. DAFTAR SISWA & STATUS (DENGAN SILENT LOADING) ---
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: kSpacing),
-                  sliver: controller.filteredStudentRecords.isEmpty
+                  sliver: controller.isFetchingRecords.value
+                      // LOADING KHUSUS LIST SAAT GANTI TAB
+                      ? const SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.all(40.0),
+                            child: Center(child: CircularProgressIndicator()),
+                          ),
+                        )
+                      : controller.filteredStudentRecords.isEmpty
                       ? SliverToBoxAdapter(
                           child: Center(
                             child: Padding(
@@ -358,6 +360,31 @@ class _AttendanceRecapScreenState extends State<AttendanceRecapScreen> {
     );
   }
 
+  // --- WIDGET MODERN TAB SESI ---
+  Widget _buildModernTab(AttendanceSessionItem session, bool isSelected) {
+    return GestureDetector(
+      onTap: () => controller.changeSession(session.id),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(20), // Bentuk Pill modern
+          boxShadow: isSelected ? [BoxShadow(color: Theme.of(context).primaryColor.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 4))] : [],
+        ),
+        child: Text(
+          session.title,
+          style: TextStyle(
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+            color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+  }
+
   // --- WIDGET TOMBOL FILTER ---
   Widget _buildFilterBtn(String title, String mode) {
     final isSelected = controller.filterMode.value == mode;
@@ -383,7 +410,7 @@ class _AttendanceRecapScreenState extends State<AttendanceRecapScreen> {
   Widget _buildStatsGrid() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final double spacing = 16.0;
+        final double spacing = 12.0; // DIBUAT LEBIH COMPACT (Semula 16)
         final int crossAxisCount = ResponsiveBuilder.isMobile(context) ? 3 : 4;
         final width = (constraints.maxWidth - (spacing * (crossAxisCount - 1))) / crossAxisCount;
 
@@ -404,30 +431,30 @@ class _AttendanceRecapScreenState extends State<AttendanceRecapScreen> {
   Widget _buildStatBox(double width, String label, int value, IconData icon, Color color) {
     return Container(
       width: width,
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12), // DIBUAT LEBIH COMPACT
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.01), blurRadius: 10, offset: const Offset(0, 4))],
+        borderRadius: BorderRadius.circular(16), // Ujung lebih membulat
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.03)),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 8, offset: const Offset(0, 4))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, color: color, size: 20),
+            padding: const EdgeInsets.all(6), // Padding icon lebih kecil
+            decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+            child: Icon(icon, color: color, size: 18),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Text(
             value.toString(),
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurface),
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurface),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             label,
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
           ),
         ],
       ),

@@ -5,13 +5,14 @@ import 'package:intl/intl.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
+import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
 class AttendanceSessionItem {
-  final String? id; // null = Harian, String = Event ID
+  final String? id;
   final String title;
-  final String type; // 'daily' atau 'event'
+  final String type;
 
   AttendanceSessionItem({this.id, required this.title, required this.type});
 }
@@ -24,17 +25,16 @@ class AttendanceRecapController extends GetxController {
   final InstitutionSettingController settingController = Get.find<InstitutionSettingController>();
 
   final isLoading = true.obs;
+  final isFetchingRecords = false.obs; // STATE BARU UNTUK SILENT LOADING
+
   final selectedDate = DateTime.now().obs;
 
-  // --- STATE SESI ---
   final availableSessions = RxList<AttendanceSessionItem>([]);
   final selectedSessionId = RxnString();
 
-  // --- STATE DATA & FILTER ---
   final studentRecords = RxList<Map<String, dynamic>>([]);
-  final filterMode = 'all'.obs; // 'all', 'attended', 'absent'
+  final filterMode = 'all'.obs;
 
-  // --- STATISTIK ---
   final totalStudents = 0.obs;
   final presentCount = 0.obs;
   final lateCount = 0.obs;
@@ -52,8 +52,9 @@ class AttendanceRecapController extends GetxController {
   }
 
   void changeSession(String? sessionId) {
+    if (selectedSessionId.value == sessionId) return; // Cegah reload jika tap sesi yang sama
     selectedSessionId.value = sessionId;
-    filterMode.value = 'all'; // Reset filter tiap ganti sesi
+    filterMode.value = 'all';
     _fetchRecordsOnly();
   }
 
@@ -61,14 +62,13 @@ class AttendanceRecapController extends GetxController {
     filterMode.value = mode;
   }
 
-  // --- GETTER UNTUK LIST YANG DIFILTER SECARA INSTAN ---
   List<Map<String, dynamic>> get filteredStudentRecords {
     if (filterMode.value == 'attended') {
       return studentRecords.where((r) => r['status'] == 'present' || r['status'] == 'late').toList();
     } else if (filterMode.value == 'absent') {
       return studentRecords.where((r) => r['status'] == 'absent').toList();
     }
-    return studentRecords; // default 'all'
+    return studentRecords;
   }
 
   Future<void> _fetchSessionsAndRecords() async {
@@ -77,7 +77,15 @@ class AttendanceRecapController extends GetxController {
       final startOfDay = Timestamp.fromDate(DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day));
       final endOfDay = Timestamp.fromDate(DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day, 23, 59, 59));
 
-      List<AttendanceSessionItem> sessions = [AttendanceSessionItem(id: null, title: 'Absensi Harian Rutin', type: 'daily')];
+      String dailyTitle = 'Absensi Harian Rutin';
+      final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
+
+      if (specialSnap.docs.isNotEmpty) {
+        final specialCase = AttendanceSpecialCaseModel.fromFirestore(specialSnap.docs.first);
+        dailyTitle = 'Harian: ${specialCase.title ?? 'Aturan Khusus'}';
+      }
+
+      List<AttendanceSessionItem> sessions = [AttendanceSessionItem(id: null, title: dailyTitle, type: 'daily')];
 
       final eventSnap = await dbRefs.customAttendancesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
 
@@ -93,25 +101,22 @@ class AttendanceRecapController extends GetxController {
       await _fetchRecordsOnly();
     } catch (e) {
       debugPrint("Error fetching sessions: $e");
-      isLoading.value = false;
+    } finally {
+      isLoading.value = false; // Matikan loading utama
     }
   }
 
   Future<void> _fetchRecordsOnly() async {
-    isLoading.value = true;
+    // Hanya memicu loading list siswa secara silent
+    isFetchingRecords.value = true;
     try {
       final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
       final dateId = DateFormat('dd-MM-yyyy').format(selectedDate.value);
 
-      // 1. Ambil Siswa Aktif (Hanya yang admission_status == 'active')
-      QuerySnapshot admissionSnap = await dbRefs.studentAdmissionRef
-          .where('running_year', isEqualTo: runningYear)
-          .where('admission_status', isEqualTo: 'active') //Pilih yang active
-          .get();
+      QuerySnapshot admissionSnap = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get();
 
       List<StudentAdmissionModel> activeStudents = admissionSnap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).where((student) => student.userId != null && student.userId!.isNotEmpty).toList();
 
-      // 2. Ambil Record Absensi
       QuerySnapshot recordsSnap;
       if (selectedSessionId.value == null) {
         recordsSnap = await dbRefs.dailyAttendanceRecordsRef(dateId: dateId).get();
@@ -125,7 +130,6 @@ class AttendanceRecapController extends GetxController {
         recordsMap[record.id] = record;
       }
 
-      // 3. Gabungkan Data
       List<Map<String, dynamic>> combinedList = [];
       int tempPresent = 0;
       int tempLate = 0;
@@ -168,7 +172,9 @@ class AttendanceRecapController extends GetxController {
     } catch (e) {
       debugPrint("Error fetching records: $e");
     } finally {
-      isLoading.value = false;
+      // Tambahkan jeda visual agar transisinya terasa lebih natural
+      await Future.delayed(const Duration(milliseconds: 300));
+      isFetchingRecords.value = false;
     }
   }
 }

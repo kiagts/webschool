@@ -12,6 +12,7 @@ import 'package:skulhub/models/institution_attendance/custom_attendance_session_
 import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/services/app_service.dart'; // Import AppService
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 class BarcodeAttendanceController extends GetxController {
@@ -47,6 +48,9 @@ class BarcodeAttendanceController extends GetxController {
   DateTime? _lastScannedTime;
   late final String _queueStorageKey;
 
+  // --- VARIABEL SINKRONISASI WAKTU INTERNET ---
+  Duration _timeOffset = Duration.zero;
+
   @override
   void onInit() {
     super.onInit();
@@ -70,13 +74,19 @@ class BarcodeAttendanceController extends GetxController {
     super.onClose();
   }
 
+  // Waktu Nyata Anti-Cheat
+  DateTime get _trueNow => DateTime.now().add(_timeOffset);
+
   Future<void> _initializeSystem() async {
     isInitializingData.value = true;
+
+    // Sinkronisasi Waktu Internet di Awal
+    await _syncInternetTime();
 
     await Future.wait([
       _loadUnsyncedQueue(),
       _loadActiveStudentsToCache(),
-      _loadAttendanceRules(), // MEMUAT ATURAN WAKTU & TOLERANSI
+      _loadAttendanceRules(),
     ]);
 
     isInitializingData.value = false;
@@ -87,6 +97,13 @@ class BarcodeAttendanceController extends GetxController {
     });
   }
 
+  Future<void> _syncInternetTime() async {
+    DateTime? internetTime = await AppService.getInternetTime();
+    if (internetTime != null) {
+      _timeOffset = internetTime.difference(DateTime.now());
+    }
+  }
+
   void toggleMode(bool isCamera) => isCameraMode.value = isCamera;
 
   // =========================================================================
@@ -95,20 +112,17 @@ class BarcodeAttendanceController extends GetxController {
   Future<void> _loadAttendanceRules() async {
     try {
       if (eventId != null) {
-        // Jika mode Event, muat aturan dari Custom Attendance
         final doc = await dbRefs.customAttendancesRef.doc(eventId).get();
         if (doc.exists) {
           eventRules = CustomAttendanceSessionModel.fromFirestore(doc);
         }
       } else {
-        // Jika mode Harian, muat aturan global
         final ruleDoc = await dbRefs.attendanceRuleRef.get();
         if (ruleDoc.exists) {
           dailyRules = InstitutionAttendanceModel.fromFirestore(ruleDoc);
         }
 
-        // Cek apakah hari ini ada aturan Special Case (Libur/Pulang Cepat)
-        final today = DateTime.now();
+        final today = _trueNow;
         final startOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day));
         final endOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day, 23, 59, 59));
 
@@ -124,56 +138,63 @@ class BarcodeAttendanceController extends GetxController {
   }
 
   // =========================================================================
-  // 2. LOGIKA EVALUASI WAKTU (PENENTUAN STATUS)
+  // 2. LOGIKA EVALUASI WAKTU (DENGAN SPECIAL CASE OVERRIDE)
   // =========================================================================
   DateTime _parseTime(String timeStr) {
     final parts = timeStr.split(':');
-    final now = DateTime.now();
+    final now = _trueNow;
     return DateTime(now.year, now.month, now.day, int.parse(parts[0]), int.parse(parts[1]));
   }
 
   String _evaluateAttendanceStatus(DateTime scanTime) {
     // A. EVALUASI MODE EVENT CUSTOM
     if (eventId != null && eventRules != null) {
-      if (eventRules!.isClosed) return 'closed'; // Acara sudah ditutup
+      if (eventRules!.isClosed) return 'closed';
 
       final start = _parseTime(eventRules!.startTime);
       final end = _parseTime(eventRules!.endTime);
 
       if (scanTime.isBefore(start.subtract(const Duration(minutes: 30)))) return 'too_early';
       if (scanTime.isAfter(end)) return 'closed';
-
-      // Jika datang di atas waktu mulai, anggap telat
       if (scanTime.isAfter(start)) return 'late';
       return 'present';
     }
 
     // B. EVALUASI MODE HARIAN
-    if (dailyRules == null) return 'present'; // Fallback jika belum diatur
+    if (dailyRules == null) return 'present';
 
-    // Cek Special Case (Libur)
+    // 1. Cek Special Case (Libur)
     if (todaySpecialCase != null) {
       if (todaySpecialCase!.isHoliday && !todaySpecialCase!.allowDailyAttendance) {
         return 'holiday';
       }
     }
 
+    // 2. Ambil Aturan Jadwal Harian
     final rule = dailyRules!.studentRule.getRuleForDate(scanTime);
-    if (rule == null || !rule.isActive) {
+
+    // Cek Libur Akhir Pekan (Kecuali di-override Special Case)
+    if ((rule == null || !rule.isActive) && todaySpecialCase == null) {
       if (!dailyRules!.studentRule.allowWeekendOverride) return 'weekend';
     }
 
-    final start = _parseTime(rule?.startTime ?? '07:00');
+    // 3. Tentukan Jam Masuk (Gunakan Override jika ada)
+    DateTime startTime = _parseTime(rule?.startTime ?? '07:00');
+
+    if (todaySpecialCase != null && todaySpecialCase!.startAt != null) {
+      startTime = todaySpecialCase!.startAt!.toDate();
+    }
+
     final earlyTol = Duration(minutes: dailyRules!.studentRule.checkInEarlyTolerance);
     final lateTol = Duration(minutes: dailyRules!.studentRule.checkInLateTolerance);
 
-    // Kalkulasi Status
-    if (scanTime.isBefore(start.subtract(earlyTol))) {
-      return 'too_early'; // Datang terlalu pagi, mesin belum buka
-    } else if (scanTime.isAfter(start.add(lateTol))) {
-      return 'late'; // Lewat batas toleransi terlambat
+    // 4. Kalkulasi Status
+    if (scanTime.isBefore(startTime.subtract(earlyTol))) {
+      return 'too_early';
+    } else if (scanTime.isAfter(startTime.add(lateTol))) {
+      return 'late';
     } else {
-      return 'present'; // Tepat Waktu
+      return 'present';
     }
   }
 
@@ -184,7 +205,7 @@ class BarcodeAttendanceController extends GetxController {
     final cleanedCode = code.trim();
     if (cleanedCode.isEmpty) return;
 
-    final now = DateTime.now();
+    final now = _trueNow; // Gunakan waktu internet yang sudah divalidasi
     if (_lastScannedCode == cleanedCode && _lastScannedTime != null) {
       if (now.difference(_lastScannedTime!).inSeconds < 3) return;
     }
@@ -205,33 +226,33 @@ class BarcodeAttendanceController extends GetxController {
       return;
     }
 
-    // 2. Evaluasi Waktu Absen dengan Aturan
+    // 2. Evaluasi Waktu Absen
     final status = _evaluateAttendanceStatus(now);
 
-    // 3. Tangani penolakan scan (Terlalu pagi / Hari Libur)
+    // 3. Tangani penolakan scan
     if (status == 'too_early') {
-      if (context.mounted) AppSnackbar.warning(context, "Sesi absensi belum dibuka.");
+      if (context.mounted) AppSnackbar.warning(context, "Mesin absen belum dibuka.");
       _addFailedRecordToUI(cleanedCode, "Terlalu Cepat (Ditolak)");
       return;
     }
     if (status == 'holiday' || status == 'weekend') {
-      if (context.mounted) AppSnackbar.warning(context, "Hari libur, absensi ditutup.");
+      if (context.mounted) AppSnackbar.warning(context, "Hari ini libur, absensi ditutup.");
       _addFailedRecordToUI(cleanedCode, "Hari Libur (Ditolak)");
       return;
     }
     if (status == 'closed') {
-      if (context.mounted) AppSnackbar.error(context, "Sesi acara telah berakhir/ditutup.");
+      if (context.mounted) AppSnackbar.error(context, "Sesi absensi telah ditutup.");
       _addFailedRecordToUI(cleanedCode, "Sesi Ditutup");
       return;
     }
 
-    // 4. Proses Rekam Sukses (Present / Late)
+    // 4. Proses Rekam Sukses (Hadir / Terlambat)
     final newRecord = AttendanceRecordModel(
       id: studentData['id']!,
       studentName: studentData['name']!,
       barcode: cleanedCode,
-      checkInTime: Timestamp.now(),
-      status: status, // Status akan berisi 'present' atau 'late' sesuai kalkulasi
+      checkInTime: Timestamp.fromDate(now), // Pastikan menyimpan Jam Asli Internet
+      status: status,
       scannedBy: 'Station Scanner',
     );
 
@@ -243,7 +264,6 @@ class BarcodeAttendanceController extends GetxController {
 
   // =========================================================================
   // FUNGSI LAINNYA (QUEUE, CACHE, FIRESTORE SYNC)
-  // (Sama seperti iterasi sebelumnya, saya ringkas agar fokus pada perubahan)
   // =========================================================================
 
   void _addRecordToLocalQueue(AttendanceRecordModel record) {
@@ -253,8 +273,8 @@ class BarcodeAttendanceController extends GetxController {
     }
     Map<String, dynamic> queuePayload = {
       'record_data': recordJson,
-      'target_date': DateFormat('dd-MM-yyyy').format(DateTime.now()),
-      'saved_at_ms': DateTime.now().millisecondsSinceEpoch,
+      'target_date': DateFormat('dd-MM-yyyy').format(_trueNow),
+      'saved_at_ms': _trueNow.millisecondsSinceEpoch,
     };
     unsyncedQueue[record.id] = queuePayload;
     _saveQueueToLocal();
@@ -350,7 +370,13 @@ class BarcodeAttendanceController extends GetxController {
   Future<void> _loadActiveStudentsToCache() async {
     try {
       final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
-      QuerySnapshot admissionSnap = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).get();
+
+      // FILTER SISWA AKTIF SAJA
+      QuerySnapshot admissionSnap = await dbRefs.studentAdmissionRef
+          .where('running_year', isEqualTo: runningYear)
+          .where('admission_status', isEqualTo: 'active') // <-- UPDATE INI
+          .get();
+
       for (var doc in admissionSnap.docs) {
         StudentAdmissionModel admission = StudentAdmissionModel.fromFirestore(doc);
         if ((admission.userId ?? '').isNotEmpty) {

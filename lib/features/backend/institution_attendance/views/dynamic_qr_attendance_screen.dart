@@ -185,43 +185,12 @@ class _DynamicQrAttendanceScreenState extends State<DynamicQrAttendanceScreen> {
               ),
             );
           }),
-          const SizedBox(height: 16),
-
-          // --- TIMER UI ---
-          SizedBox(
-            width: isMobile ? 200 : 280,
-            child: Obx(() {
-              final secondsLeft = controller.countdown.value;
-              final progress = secondsLeft / 10.0;
-
-              return Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text("Memperbarui kode...", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 11)),
-                      Text(
-                        "${secondsLeft}s",
-                        style: TextStyle(color: Theme.of(context).primaryColor, fontSize: 12, fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      backgroundColor: Theme.of(context).dividerColor.withOpacity(0.1),
-                      valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
-                      minHeight: 6,
-                    ),
-                  ),
-                ],
-              );
-            }),
+          const SizedBox(height: 8),
+          Text(
+            "Arahkan kamera HP Anda ke QR Code ini",
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13),
           ),
-
-          // --- END TIMER UI ---
           SizedBox(height: isMobile ? 20 : 32),
           Container(
             padding: EdgeInsets.all(isMobile ? 12 : 16),
@@ -231,22 +200,42 @@ class _DynamicQrAttendanceScreenState extends State<DynamicQrAttendanceScreen> {
               boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 20, offset: const Offset(0, 10))],
             ),
             child: Obx(() {
+              // Jika controller sedang melakukan fetch time server (loading awal)
               if (controller.isSyncingTime.value) {
                 return const Center(
-                  child: Column(
-                    children: [
-                      CircularProgressIndicator(),
-                      SizedBox(height: 16),
-                      Text("Menyinkronkan jam dengan satelit..."),
-                    ],
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 40.0),
+                    child: Column(
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 16),
+                        Text("Menyinkronkan jam...", style: TextStyle(color: Colors.black54, fontSize: 12)),
+                      ],
+                    ),
                   ),
                 );
               }
-              return QrImageView(
-                data: controller.qrDataString.value,
-                version: QrVersions.auto,
-                size: isMobile ? 200.0 : 280.0,
-                foregroundColor: Colors.black87,
+
+              // Jika sudah selesai loading, tampilkan QR beserta Timer samar di bawahnya
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  QrImageView(
+                    data: controller.qrDataString.value,
+                    version: QrVersions.auto,
+                    size: isMobile ? 200.0 : 280.0,
+                    foregroundColor: Colors.black87,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    "Diperbarui dalam ${controller.countdown.value}s",
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black38, // Warna samar agar tidak mencolok
+                    ),
+                  ),
+                ],
               );
             }),
           ),

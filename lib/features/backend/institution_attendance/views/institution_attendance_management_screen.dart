@@ -4,12 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart'; // Tambahkan ini untuk snackbar placeholder
 
 // --- Import Target Screens ---
+import 'attendance_device_setting_screen.dart';
 import 'custom_attendance_list_screen.dart';
 import 'institution_attendance_setting_screen.dart';
 import 'special_case_list_screen.dart';
-//import 'custom_attendance_list_screen.dart';
 
 class InstitutionAttendanceManagementScreen extends StatelessWidget {
   const InstitutionAttendanceManagementScreen({super.key});
@@ -114,7 +115,7 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          "Kelola aturan jam masuk, hari libur, dan absensi acara khusus institusi.",
+          "Kelola aturan jam masuk, hari libur, metode absensi, dan acara khusus institusi.",
           style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
         ),
       ],
@@ -129,18 +130,25 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
         'subtitle': 'Atur jam masuk, jam pulang, dan toleransi keterlambatan',
         'icon': EvaIcons.settings2Outline,
         'color': Theme.of(context).primaryColor,
-        // MENGGUNAKAN pushGlobalScreen
         'onTap': () => AppRoutes.pushGlobalScreen(
           child: const InstitutionAttendanceSettingScreen(),
-          type: TransitionType.slideFromRight, // Opsional: Animasi transisi yang biasa Anda gunakan
+          type: TransitionType.slideFromRight,
         ),
+      },
+      {
+        'title': 'Metode & Perangkat', // TAMBAHAN MENU BARU
+        'subtitle': 'Atur pemindai barcode, fingerprint, geofencing lokasi, dan absensi wajah',
+        'icon': EvaIcons.smartphoneOutline, // Ikon device
+        'color': Colors.teal,
+        'onTap': () {
+          AppRoutes.pushGlobalScreen(child: const AttendanceDeviceSettingScreen(), type: TransitionType.slideFromRight);
+        },
       },
       {
         'title': 'Special Cases & Libur',
         'subtitle': 'Kelola hari libur nasional atau pengecualian jam masuk',
         'icon': EvaIcons.calendarOutline,
         'color': Colors.orange,
-        // MENGGUNAKAN pushGlobalScreen
         'onTap': () => AppRoutes.pushGlobalScreen(
           child: const SpecialCaseListScreen(),
           type: TransitionType.slideFromRight,
@@ -151,7 +159,6 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
         'subtitle': 'Buat sesi absensi custom untuk acara, seminar, atau ekskul',
         'icon': EvaIcons.starOutline,
         'color': Colors.blue,
-        // MENGGUNAKAN pushGlobalScreen
         'onTap': () {
           return AppRoutes.pushGlobalScreen(child: const CustomAttendanceListScreen(), type: TransitionType.slideFromRight);
         },
@@ -171,7 +178,9 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final double width = constraints.maxWidth;
-        const int columnCount = 3;
+        // Saya buat 2 kolom agar 4 menu terlihat balance (2 atas, 2 bawah) jika lebarnya cukup.
+        // Jika Anda ingin tetap 3, bisa ganti columnCount = 3.
+        final int columnCount = width > 800 ? 3 : 2;
         const double spacing = 16.0;
         final double itemWidth = (width - (spacing * (columnCount - 1))) / columnCount;
 

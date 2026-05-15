@@ -1,5 +1,6 @@
 // admin_dashboard_screen.dart
 
+import 'dart:async'; // Ditambahkan untuk Stream Jam Live
 import 'package:easy_sticky_header/easy_sticky_header.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -18,12 +19,14 @@ import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import '../../../institution_attendance/components/scanner_launcher_bottom_sheet.dart';
 import '../../announcement_tile_component.dart';
 import 'package:intl/intl.dart';
 
 // Date Picker Import
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
 
+import '../components/today_attendance_overview_card.dart';
 import '../controllers/admin_dashboard_controller.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -122,6 +125,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // 1. LIVE CLOCK & SCANNER BUTTON
+                  _buildOperationalHeader(context),
+                  const SizedBox(height: 24),
+
+                  // 2. TODAY ATTENDANCE OVERVIEW CARD
+                  const TodayAttendanceOverviewCard(),
+                  const SizedBox(height: 24),
+
                   _buildSummaryGrid(crossAxisCount: 2),
                   const SizedBox(height: 30),
                   AnnouncementTilePage(),
@@ -159,6 +170,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // 1. LIVE CLOCK & SCANNER BUTTON
+                _buildOperationalHeader(context),
+                const SizedBox(height: 24),
+
+                // 2. TODAY ATTENDANCE OVERVIEW CARD
+                const TodayAttendanceOverviewCard(),
+                const SizedBox(height: 24),
+
                 _buildSummaryGrid(crossAxisCount: 4),
                 const SizedBox(height: 30),
                 AnnouncementTilePage(),
@@ -214,6 +233,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // 1. LIVE CLOCK & SCANNER BUTTON
+                _buildOperationalHeader(context),
+                const SizedBox(height: 24),
+
+                // 2. TODAY ATTENDANCE OVERVIEW CARD
+                const TodayAttendanceOverviewCard(),
+                const SizedBox(height: 24),
+
                 _buildSummaryGrid(crossAxisCount: 4),
                 const SizedBox(height: 40),
                 AnnouncementTilePage(),
@@ -257,6 +284,120 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ],
     );
   }
+
+  // ====================================================================
+  // --- KOMPONEN: OPERATIONAL HEADER (LIVE CLOCK + SCANNER) ---
+  // ====================================================================
+  Widget _buildOperationalHeader(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Theme.of(context).primaryColor, Theme.of(context).primaryColor.withOpacity(0.8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Theme.of(context).primaryColor.withOpacity(0.3),
+            blurRadius: 15,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ResponsiveBuilder(
+        mobileBuilder: (context, constraints) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildLiveClockContent(),
+              const SizedBox(height: 20),
+              _buildScannerLauncherButton(isExpanded: true),
+            ],
+          );
+        },
+        tabletBuilder: (context, constraints) => _buildOperationalHeaderDesktop(),
+        desktopBuilder: (context, constraints) => _buildOperationalHeaderDesktop(),
+      ),
+    );
+  }
+
+  Widget _buildOperationalHeaderDesktop() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        _buildLiveClockContent(),
+        _buildScannerLauncherButton(isExpanded: false),
+      ],
+    );
+  }
+
+  Widget _buildLiveClockContent() {
+    return StreamBuilder(
+      stream: Stream.periodic(const Duration(seconds: 1)),
+      builder: (context, snapshot) {
+        final now = DateTime.now();
+        final timeString = DateFormat('HH:mm:ss').format(now);
+        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(now);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              "Waktu Sistem Saat Ini",
+              style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.5),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                const Icon(EvaIcons.clockOutline, color: Colors.white, size: 24),
+                const SizedBox(width: 8),
+                Text(
+                  timeString,
+                  style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: 2),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              dateString,
+              style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 14, fontWeight: FontWeight.w500),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildScannerLauncherButton({required bool isExpanded}) {
+    return SizedBox(
+      width: isExpanded ? double.infinity : null,
+      child: ElevatedButton.icon(
+        onPressed: () {
+          // Memanggil ScannerLauncher dari bottom sheet file
+          ScannerLauncher.showOptions(context);
+        },
+        icon: const Icon(Icons.qr_code_scanner, color: Colors.black87),
+        label: const Text(
+          "Buka Stasiun Absensi",
+          style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 15),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black87,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      ),
+    );
+  }
+  // ====================================================================
 
   // --- Quick Menu Components ---
 
@@ -1191,7 +1332,6 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
             ),
           Divider(color: Theme.of(context).dividerColor, thickness: 0.5, height: 24),
           Expanded(
-            // PASS THE LIMIT HERE
             child: isEditing ? _buildReorderableList(limit) : _buildAllGrid(),
           ),
         ],
@@ -1237,10 +1377,8 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
     );
   }
 
-  // ACCEPT THE LIMIT AS A PARAMETER
   Widget _buildReorderableList(int limit) {
     return ReorderableListView.builder(
-      // 1. Disable the default drag handles provided by Flutter
       buildDefaultDragHandles: false,
       itemCount: localMenus.length,
       onReorder: (oldIndex, newIndex) {
@@ -1253,8 +1391,6 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
       },
       itemBuilder: (context, index) {
         final item = localMenus[index];
-
-        // USE THE PASSED LIMIT DIRECTLY
         final isInQuickMenu = index < limit;
 
         return Container(
@@ -1284,11 +1420,10 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
                   ),
                 const SizedBox(width: 15),
 
-                // 2. Wrap your specific custom drag icon with ReorderableDragStartListener
                 ReorderableDragStartListener(
-                  index: index, // Must pass the index so Flutter knows which item to drag
+                  index: index,
                   child: MouseRegion(
-                    cursor: SystemMouseCursors.grab, // Shows a hand cursor on web/desktop
+                    cursor: SystemMouseCursors.grab,
                     child: Icon(EvaIcons.menu, color: Theme.of(context).iconTheme.color?.withOpacity(0.4) ?? Colors.grey),
                   ),
                 ),

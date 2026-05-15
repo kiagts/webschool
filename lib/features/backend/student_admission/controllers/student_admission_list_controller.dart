@@ -34,7 +34,7 @@ class StudentAdmissionListController extends GetxController {
 
   // Pagination Database-Level
   DocumentSnapshot? _lastDocument;
-  int pageSize = 20;
+  int pageSize = 25;
   final currentPage = 1.obs;
   final hasMorePages = RxBool(false);
 

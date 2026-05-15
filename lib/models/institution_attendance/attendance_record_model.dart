@@ -2,15 +2,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AttendanceRecordModel {
   final String id; // Student ID
-  final String studentName; // Denormalized to avoid extra DB reads
+  final String studentName;
   final String? barcode;
   final Timestamp? checkInTime;
   final Timestamp? checkOutTime;
-
-  /// e.g., 'present', 'late', 'absent'
-  /// (Determined by combining the checkInTime with your `InstitutionAttendanceModel` tolerances)
   final String status;
-  final String? scannedBy; // Admin or device ID that performed the scan
+  final String? scannedBy;
+
+  // --- FIELD UNTUK MENYIMPAN PAYLOAD QR (ENCRYPTED BASE64) ---
+  final String? scannedPayload;
 
   AttendanceRecordModel({
     required this.id,
@@ -20,6 +20,7 @@ class AttendanceRecordModel {
     this.checkOutTime,
     required this.status,
     this.scannedBy,
+    this.scannedPayload,
   });
 
   factory AttendanceRecordModel.fromFirestore(DocumentSnapshot doc) {
@@ -32,6 +33,7 @@ class AttendanceRecordModel {
       checkOutTime: data['check_out_time'],
       status: data['status'] ?? 'absent',
       scannedBy: data['scanned_by'],
+      scannedPayload: data['scanned_payload'], // Ambil dari Firestore
     );
   }
 
@@ -43,6 +45,7 @@ class AttendanceRecordModel {
       'check_out_time': checkOutTime,
       'status': status,
       'scanned_by': scannedBy,
+      'scanned_payload': scannedPayload, // Simpan ke Firestore
     };
     if (exceptNull) map.removeWhere((_, v) => v == null);
     return map;

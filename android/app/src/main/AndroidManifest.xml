@@ -71,6 +71,9 @@
         android:resizeableActivity="true"
         >
 
+        <meta-data android:name="com.google.android.geo.API_KEY"
+            android:value="AIzaSyAmlC_Q0Xy866p4N4YnlzdKE7K7YJ-hBXU"/>
+
         <!-- ================== MAIN ACTIVITY ================== -->
         <activity
             android:name=".MainActivity"

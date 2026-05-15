@@ -35,7 +35,16 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
     super.dispose();
   }
 
+  // --- BOTTOM SHEET DIPERBARUI MENJADI LIST DENGAN SOFT DIVIDER ---
   void _showClassroomBottomSheet(List<String> classIds) {
+    // Urutkan kelas berdasarkan nama agar rapi
+    final sortedClassIds = List<String>.from(classIds)
+      ..sort((a, b) {
+        final nameA = controller.classMap[a] ?? 'Kelas $a';
+        final nameB = controller.classMap[b] ?? 'Kelas $b';
+        return nameA.compareTo(nameB);
+      });
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Theme.of(context).cardColor,
@@ -60,42 +69,56 @@ class _SpecialCaseListScreenState extends State<SpecialCaseListScreen> {
                   children: [
                     const Text("Daftar Kelas Target", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     IconButton(
-                      icon: const Icon(EvaIcons.close),
+                      icon: const Icon(EvaIcons.close), // Ikon close yang lebih soft
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
                 ),
-                const Divider(),
+                const SizedBox(height: 8),
+                // Soft Divider di bawah judul
+                Divider(color: Theme.of(context).dividerColor.withOpacity(0.05), height: 1, thickness: 1),
                 const SizedBox(height: 12),
-                if (classIds.isEmpty)
+
+                if (sortedClassIds.isEmpty)
                   Text("Tidak ada kelas spesifik yang dipilih.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)))
                 else
                   Expanded(
-                    child: SingleChildScrollView(
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 10,
-                        children: classIds.map((id) {
-                          // Mengambil nama kelas dari map yang ada di controller
-                          final className = controller.classMap[id] ?? 'Kelas $id';
-                          return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).primaryColor.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.2)),
-                            ),
-                            child: Text(
-                              className,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: Theme.of(context).primaryColor,
-                              ),
-                            ),
-                          );
-                        }).toList(),
+                    child: ListView.separated(
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: sortedClassIds.length,
+                      separatorBuilder: (context, index) => Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        // Soft Divider antar item list
+                        child: Divider(color: Theme.of(context).dividerColor.withOpacity(0.05), height: 1, thickness: 1),
                       ),
+                      itemBuilder: (context, index) {
+                        final id = sortedClassIds[index];
+                        final className = controller.classMap[id] ?? 'Kelas $id';
+
+                        return Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                          child: Row(
+                            children: [
+                              // Ikon buku dengan background warna utama yang soft
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).primaryColor.withOpacity(0.1),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(EvaIcons.bookOpenOutline, size: 18, color: Theme.of(context).primaryColor),
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Text(
+                                  className,
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                   ),
               ],

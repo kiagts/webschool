@@ -5,6 +5,7 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../../../../models/institution_attendance/custom_attendance_session_model.dart';
+import '../../../../utils/services/academy_service.dart';
 
 class CustomAttendanceController extends GetxController {
   final BuildContext context;
@@ -17,10 +18,26 @@ class CustomAttendanceController extends GetxController {
   final isLoading = false.obs;
   final searchText = TextEditingController();
 
+  // Map untuk menyimpan ID Kelas -> Nama Kelas
+  final classMap = <String, String>{}.obs;
+
   @override
   void onInit() {
     super.onInit();
+    fetchClasses();
     fetchEvents();
+  }
+
+  // --- MENGAMBIL DATA KELAS ---
+  Future<void> fetchClasses() async {
+    try {
+      final classes = await AcademyService.getClassroom();
+      for (var cls in classes) {
+        classMap[cls.id ?? ''] = cls.name ?? '-';
+      }
+    } catch (e) {
+      debugPrint('Error fetching classes: $e');
+    }
   }
 
   Future<void> fetchEvents() async {
@@ -28,15 +45,7 @@ class CustomAttendanceController extends GetxController {
     isLoading.value = true;
 
     try {
-      // Query ke koleksi custom_attendances
       Query query = dbRefs.customAttendancesRef.orderBy('date', descending: true);
-
-      // Logika pencarian sederhana (jika diperlukan)
-      if (searchText.text.trim().isNotEmpty) {
-        // Firestore search biasanya butuh index atau array-contains
-        // Di sini kita ambil semua dulu atau filter client-side untuk demo
-      }
-
       final snapshot = await query.get();
       items.value = snapshot.docs.map((doc) => CustomAttendanceSessionModel.fromFirestore(doc)).toList();
     } catch (e) {

@@ -24,6 +24,12 @@ class CustomAttendanceSessionModel {
   /// Status apakah sesi absensi acara ini masih dibuka atau sudah ditutup
   final bool isClosed;
 
+  // --- 4 PARAMETER TOLERANSI KHUSUS EVENT (Dalam Menit) ---
+  final int? checkInEarlyTolerance;
+  final int? checkInLateTolerance;
+  final int? checkOutEarlyTolerance;
+  final int? checkOutLateTolerance;
+
   final Timestamp? createdAt;
   final Timestamp? updatedAt;
 
@@ -39,6 +45,10 @@ class CustomAttendanceSessionModel {
     this.totalExpected = 0,
     this.presentCount = 0,
     this.isClosed = false,
+    this.checkInEarlyTolerance,
+    this.checkInLateTolerance,
+    this.checkOutEarlyTolerance,
+    this.checkOutLateTolerance,
     this.createdAt,
     this.updatedAt,
   });
@@ -57,6 +67,10 @@ class CustomAttendanceSessionModel {
       totalExpected: data['total_expected'] ?? 0,
       presentCount: data['present_count'] ?? 0,
       isClosed: data['is_closed'] ?? false,
+      checkInEarlyTolerance: data['check_in_early_tolerance'],
+      checkInLateTolerance: data['check_in_late_tolerance'],
+      checkOutEarlyTolerance: data['check_out_early_tolerance'],
+      checkOutLateTolerance: data['check_out_late_tolerance'],
       createdAt: data['created_at'],
       updatedAt: data['updated_at'],
     );
@@ -74,6 +88,10 @@ class CustomAttendanceSessionModel {
       'total_expected': totalExpected,
       'present_count': presentCount,
       'is_closed': isClosed,
+      'check_in_early_tolerance': checkInEarlyTolerance,
+      'check_in_late_tolerance': checkInLateTolerance,
+      'check_out_early_tolerance': checkOutEarlyTolerance,
+      'check_out_late_tolerance': checkOutLateTolerance,
       'created_at': createdAt,
       'updated_at': updatedAt,
     };

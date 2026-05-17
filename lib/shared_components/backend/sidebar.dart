@@ -297,6 +297,7 @@ class Sidebar extends StatelessWidget {
                     ),
                     child: Column(
                       children: [
+                        if (isAdmin || isTeacher) _buildSubMenuItem(context, "institution_attendance_report", EvaIcons.pieChartOutline, AppUrl.institutionAttendanceReport),
                         if (isAdmin || (isTeacher && canManage)) _buildSubMenuItem(context, "manage_teacher_attendance", EvaIcons.peopleOutline, AppUrl.manageTeacherAttendance),
                         if (isTeacher) _buildSubMenuItem(context, "teacher_attendance", EvaIcons.personDoneOutline, AppUrl.teacherAttendance),
                         if (isAdmin || isTeacher) _buildSubMenuItem(context, "subject_attendance_teacher_report", EvaIcons.bookOutline, AppUrl.subjectAttendanceTeacherReport),
@@ -478,7 +479,8 @@ class SidebarController extends GetxController {
   void toggleStudentMarks() => isStudentMarksExpanded.value = !isStudentMarksExpanded.value;
 
   void syncWithRoute(String location) {
-    if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendanceTeacherReport) || location.startsWith(AppUrl.subjectAttendanceStudentReport) || location.startsWith(AppUrl.manageTeacherAttendance)) {
+    // <--- TAMBAHKAN AppUrl.institutionAttendanceReport DI SINI --->
+    if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendanceTeacherReport) || location.startsWith(AppUrl.subjectAttendanceStudentReport) || location.startsWith(AppUrl.manageTeacherAttendance) || location.startsWith(AppUrl.institutionAttendanceReport)) {
       isAttendanceExpanded.value = true;
     }
 

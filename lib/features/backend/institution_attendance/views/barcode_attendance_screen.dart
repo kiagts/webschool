@@ -51,107 +51,174 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
       backgroundColor: Theme.of(context).cardColor,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (context) => GetBuilder<BarcodeAttendanceController>(
-        tag: widget.eventId ?? 'daily_attendance',
-        builder: (ctrl) {
-          final items = ctrl.unsyncedQueue.entries.toList();
+      builder: (context) => Obx(() {
+        final items = controller.unsyncedQueue.entries.toList();
 
-          return Container(
-            padding: const EdgeInsets.all(24),
-            constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text("Antrean Offline", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                        Text("${items.length} data belum terkirim", style: TextStyle(fontSize: 12, color: Colors.grey)),
-                      ],
+        return Container(
+          padding: const EdgeInsets.all(24),
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text("Antrean Offline", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      Text("${items.length} data belum terkirim ke cloud", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    ],
+                  ),
+                  IconButton(icon: const Icon(EvaIcons.close), onPressed: () => Navigator.pop(context)),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: DynamicButton(
+                      onTap: controller.isSyncing.value ? null : () => controller.syncPendingData(showNotification: true),
+                      backgroundColor: Theme.of(context).primaryColor,
+                      borderRadius: BorderRadius.circular(16),
+                      builder: (_) => Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(14.0),
+                          child: controller.isSyncing.value
+                              ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5))
+                              : const Text(
+                                  "Sync Sekarang",
+                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                                ),
+                        ),
+                      ),
                     ),
-                    IconButton(icon: const Icon(EvaIcons.close), onPressed: () => Navigator.pop(context)),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DynamicButton(
-                        onTap: ctrl.isSyncing.value ? null : () => ctrl.syncPendingData(showNotification: true),
-                        backgroundColor: Theme.of(context).primaryColor,
-                        borderRadius: BorderRadius.circular(12),
-                        builder: (_) => Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(12.0),
-                            child: ctrl.isSyncing.value
-                                ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                : const Text(
-                                    "Sync Sekarang",
-                                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                                  ),
+                  ),
+                  const SizedBox(width: 12),
+                  DynamicButton(
+                    onTap: items.isEmpty
+                        ? null
+                        : () => AppDialog.show(
+                            context: context,
+                            title: "Hapus Semua Antrean?",
+                            content: "Data absensi yang belum disinkron akan hilang permanen.",
+                            confirmText: "Hapus Semua",
+                            onConfirm: () => controller.clearAllQueue(),
                           ),
-                        ),
-                      ),
+                    backgroundColor: Colors.red.withOpacity(0.05),
+                    borderRadius: BorderRadius.circular(16),
+                    builder: (_) => const Padding(
+                      padding: EdgeInsets.all(14.0),
+                      child: Icon(EvaIcons.trash2Outline, color: Colors.redAccent),
                     ),
-                    const SizedBox(width: 12),
-                    DynamicButton(
-                      onTap: items.isEmpty
-                          ? null
-                          : () => AppDialog.show(
-                              context: context,
-                              title: "Hapus Semua Antrean?",
-                              content: "Data absensi yang belum disinkron akan hilang permanen.",
-                              confirmText: "Hapus Semua",
-                              onConfirm: () => ctrl.clearAllQueue(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+
+              Expanded(
+                child: items.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(EvaIcons.cloudUploadOutline, size: 48, color: Colors.grey.withOpacity(0.3)),
+                            const SizedBox(height: 12),
+                            const Text("Semua data telah tersinkron", style: TextStyle(color: Colors.grey)),
+                          ],
+                        ),
+                      )
+                    : ListView.separated(
+                        physics: const BouncingScrollPhysics(),
+                        itemCount: items.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final studentId = items[index].key;
+                          final data = items[index].value['record_data'];
+
+                          final className = controller.studentCache[studentId]?['class_name'] ?? '-';
+                          final isCheckOutQueue = data.containsKey('check_out_time');
+
+                          final rawStatus = isCheckOutQueue ? data['check_out_status'] : data['check_in_status'];
+
+                          Color statusColor = Colors.green;
+                          String statusQueueText = "Hadir Tepat";
+
+                          if (rawStatus == 'late') {
+                            statusQueueText = "Terlambat";
+                            statusColor = Colors.redAccent;
+                          } else if (rawStatus == 'early') {
+                            statusQueueText = "Pulang Cepat";
+                            statusColor = Colors.orange;
+                          } else if (rawStatus == 'late_checkout') {
+                            statusQueueText = "Terlambat Pulang";
+                            statusColor = Colors.purple;
+                          } else if (isCheckOutQueue) {
+                            statusQueueText = "Pulang Tepat";
+                          }
+
+                          return Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: statusColor.withOpacity(0.03),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: statusColor.withOpacity(0.1)),
                             ),
-                      backgroundColor: Colors.red.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      builder: (_) => const Padding(
-                        padding: EdgeInsets.all(12.0),
-                        child: Icon(EvaIcons.trash2Outline, color: Colors.red),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(color: statusColor.withOpacity(0.1), shape: BoxShape.circle),
+                                  child: Icon(isCheckOutQueue ? EvaIcons.logOutOutline : EvaIcons.logInOutline, color: statusColor, size: 16),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(data['student_name'] ?? 'Unknown', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                                      const SizedBox(height: 4),
+                                      Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                            decoration: BoxDecoration(color: Colors.grey.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                                            child: Text(
+                                              className,
+                                              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.grey),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            statusQueueText,
+                                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: statusColor),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(EvaIcons.trashOutline, size: 18, color: Colors.redAccent),
+                                  onPressed: () => controller.removeFromQueue(studentId),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                const Divider(),
-                Expanded(
-                  child: items.isEmpty
-                      ? const Center(child: Text("Antrean kosong"))
-                      : ListView.separated(
-                          physics: const BouncingScrollPhysics(),
-                          itemCount: items.length,
-                          separatorBuilder: (_, __) => Divider(color: Theme.of(context).dividerColor.withOpacity(0.05)),
-                          itemBuilder: (context, index) {
-                            final studentId = items[index].key;
-                            final data = items[index].value['record_data'];
-                            return ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(data['student_name'] ?? 'Unknown', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                              subtitle: Text("ID: ${data['barcode']}", style: const TextStyle(fontSize: 11)),
-                              trailing: IconButton(
-                                icon: const Icon(EvaIcons.trashOutline, size: 18, color: Colors.grey),
-                                onPressed: () => ctrl.removeFromQueue(studentId),
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+            ],
+          ),
+        );
+      }),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final isDesktop = ResponsiveBuilder.isDesktop(context);
-    final headerTitle = widget.eventId != null ? "Scanner: ${widget.eventTitle}" : "Scanner Absensi Harian";
+    final headerTitle = widget.eventId != null && widget.eventId!.isNotEmpty ? "Scanner: ${widget.eventTitle}" : "Scanner Absensi Harian";
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -162,7 +229,6 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
         actions: [
-          // --- INDIKATOR OFFLINE/SYNC MANAGER ---
           Obx(() {
             final pendingCount = controller.pendingSyncCount.value;
             if (pendingCount == 0 && !controller.isSyncing.value) return const SizedBox.shrink();
@@ -194,15 +260,26 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
             );
           }),
 
-          Obx(
-            () => controller.isCameraMode.value
-                ? IconButton(
+          Obx(() {
+            if (controller.isCameraMode.value) {
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.cameraswitch_outlined),
+                    onPressed: () => cameraController.switchCamera(),
+                    tooltip: "Ganti Kamera (Depan/Belakang)",
+                  ),
+                  IconButton(
                     icon: const Icon(EvaIcons.flashOutline),
                     onPressed: () => cameraController.toggleTorch(),
                     tooltip: "Nyalakan Flash",
-                  )
-                : const SizedBox.shrink(),
-          ),
+                  ),
+                ],
+              );
+            }
+            return const SizedBox.shrink();
+          }),
           const SizedBox(width: 8),
         ],
       ),
@@ -240,7 +317,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
           flex: 4,
           child: Column(
             children: [
-              _buildModeToggle(),
+              _buildTypeToggle(),
               const SizedBox(height: 16),
               Expanded(child: _buildScannerArea()),
             ],
@@ -255,56 +332,73 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
   Widget _buildMobileLayout() {
     return Column(
       children: [
-        _buildModeToggle(),
+        _buildTypeToggle(),
         const SizedBox(height: 16),
-        SizedBox(height: MediaQuery.of(context).size.height * 0.4, child: _buildScannerArea()),
-        const SizedBox(height: 16),
+        SizedBox(height: MediaQuery.of(context).size.height * 0.45, child: _buildScannerArea()),
+        const SizedBox(height: 24),
         Expanded(child: _buildLogArea()),
       ],
     );
   }
 
-  Widget _buildModeToggle() {
+  Widget _buildTypeToggle() {
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: Obx(
-        () => Row(
+      child: Obx(() {
+        final isOut = controller.isCheckOutMode.value;
+        return Row(
           children: [
             Expanded(
-              child: _buildToggleButton(title: "Kamera Device", icon: EvaIcons.cameraOutline, isSelected: controller.isCameraMode.value, onTap: () => controller.toggleMode(true)),
+              child: _buildToggleButton(
+                title: "Absen Masuk",
+                icon: EvaIcons.logInOutline,
+                isSelected: !isOut,
+                activeColor: Colors.green,
+                onTap: () => controller.toggleCheckOutMode(false),
+              ),
             ),
             Expanded(
-              child: _buildToggleButton(title: "External Scanner", icon: EvaIcons.hardDriveOutline, isSelected: !controller.isCameraMode.value, onTap: () => controller.toggleMode(false)),
+              child: _buildToggleButton(
+                title: "Absen Pulang",
+                icon: EvaIcons.logOutOutline,
+                isSelected: isOut,
+                activeColor: Colors.orange,
+                onTap: () => controller.toggleCheckOutMode(true),
+              ),
             ),
           ],
-        ),
-      ),
+        );
+      }),
     );
   }
 
-  Widget _buildToggleButton({required String title, required IconData icon, required bool isSelected, required VoidCallback onTap}) {
+  Widget _buildToggleButton({required String title, required IconData icon, required bool isSelected, required Color activeColor, required VoidCallback onTap}) {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
           color: isSelected ? Theme.of(context).cardColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: isSelected ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8, offset: const Offset(0, 2))] : [],
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: isSelected ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))] : [],
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 16, color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+            Icon(icon, size: 18, color: isSelected ? activeColor : Theme.of(context).disabledColor),
             const SizedBox(width: 8),
             Text(
               title,
-              style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.w600, color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+              style: TextStyle(
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                color: isSelected ? Theme.of(context).colorScheme.onSurface : Theme.of(context).disabledColor,
+                fontSize: 13,
+              ),
             ),
           ],
         ),
@@ -318,159 +412,306 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 20, offset: const Offset(0, 8))],
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Obx(() {
-        if (controller.isCameraMode.value) {
-          return Stack(
-            children: [
-              MobileScanner(
-                controller: cameraController,
-                onDetect: (capture) {
-                  final List<Barcode> barcodes = capture.barcodes;
-                  if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
-                    controller.processBarcode(barcodes.first.rawValue!);
-                  }
-                },
-              ),
-              Center(
-                child: Container(
-                  width: 250,
-                  height: 250,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.8), width: 3),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Center(
-                    child: Text(
-                      'Arahkan Barcode ke sini',
-                      style: TextStyle(color: Colors.white.withOpacity(0.8), fontWeight: FontWeight.bold, backgroundColor: Colors.black45),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        } else {
-          return Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.2),
+              border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.05))),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Icon(EvaIcons.hardDriveOutline, size: 64, color: Theme.of(context).primaryColor.withOpacity(0.5)),
-                const SizedBox(height: 16),
-                const Text("Sistem Siap Menerima Input Scanner", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                const SizedBox(height: 8),
-                Text(
-                  "Pastikan kursor berada di kotak bawah ini sebelum mulai memindai.",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), shape: BoxShape.circle),
+                      child: Obx(() => Icon(controller.isCameraMode.value ? EvaIcons.cameraOutline : Icons.usb_rounded, color: Theme.of(context).primaryColor, size: 18)),
+                    ),
+                    const SizedBox(width: 12),
+                    Obx(() => Text(controller.isCameraMode.value ? "Mode Kamera" : "Mode USB Scanner", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13))),
+                  ],
                 ),
-                const SizedBox(height: 24),
-                TextField(
-                  controller: controller.externalScannerController,
-                  focusNode: controller.externalScannerFocus,
-                  autofocus: true,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: 2),
-                  decoration: InputDecoration(
-                    hintText: "Klik disini jika scanner tidak merespon",
-                    filled: true,
-                    fillColor: Theme.of(context).scaffoldBackgroundColor,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 20),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: Theme.of(context).primaryColor, width: 2),
-                    ),
+                Obx(
+                  () => Switch(
+                    value: controller.isCameraMode.value,
+                    onChanged: (val) => controller.toggleMode(val),
+                    activeColor: Theme.of(context).primaryColor,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  onSubmitted: (value) => controller.processBarcode(value),
                 ),
               ],
             ),
-          );
-        }
-      }),
+          ),
+
+          Expanded(
+            child: Obx(() {
+              if (controller.isCameraMode.value) {
+                return Stack(
+                  children: [
+                    MobileScanner(
+                      controller: cameraController,
+                      onDetect: (capture) {
+                        final List<Barcode> barcodes = capture.barcodes;
+                        if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
+                          controller.processBarcode(barcodes.first.rawValue!);
+                        }
+                      },
+                    ),
+                    Center(
+                      child: Obx(
+                        () => Container(
+                          width: 220,
+                          height: 220,
+                          decoration: BoxDecoration(
+                            border: Border.all(color: controller.isCheckOutMode.value ? Colors.orange.withOpacity(0.8) : Colors.green.withOpacity(0.8), width: 3),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              } else {
+                return Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.qr_code_scanner_rounded, size: 64, color: Theme.of(context).primaryColor.withOpacity(0.3)),
+                      const SizedBox(height: 16),
+                      Text(
+                        "Pastikan kursor berada di kotak ini sebelum memindai ID Card.",
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                      ),
+                      const SizedBox(height: 24),
+                      TextField(
+                        controller: controller.externalScannerController,
+                        focusNode: controller.externalScannerFocus,
+                        autofocus: true,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, letterSpacing: 2),
+                        decoration: InputDecoration(
+                          hintText: "Fokuskan ketikan di sini...",
+                          hintStyle: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13, letterSpacing: 0),
+                          filled: true,
+                          fillColor: Theme.of(context).dividerColor.withOpacity(0.05),
+                          contentPadding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3), width: 1.5),
+                          ),
+                        ),
+                        onSubmitted: (value) => controller.processBarcode(value),
+                      ),
+                    ],
+                  ),
+                );
+              }
+            }),
+          ),
+        ],
+      ),
     );
   }
 
+  // --- LOG AREA: DENGAN TEKS INFORMASI YANG CERDAS BERDASARKAN SEARCH ---
   Widget _buildLogArea() {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+            padding: const EdgeInsets.only(left: 20, right: 20, top: 16, bottom: 8),
             child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                  child: const Icon(EvaIcons.listOutline, size: 18, color: Colors.orange),
-                ),
-                const SizedBox(width: 12),
-                const Text("Riwayat Pemindaian", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Icon(EvaIcons.clockOutline, size: 18, color: Theme.of(context).primaryColor),
+                const SizedBox(width: 8),
+                const Text("Riwayat Pemindaian", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                const Spacer(),
+                Obx(() {
+                  final isSearching = controller.searchQuery.value.isNotEmpty;
+                  final total = controller.isCheckOutMode.value ? controller.recentCheckOutScans.length : controller.recentCheckInScans.length;
+                  final showing = controller.filteredScans.length;
+
+                  if (isSearching) {
+                    return Text("$showing hasil pencarian", style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor));
+                  } else {
+                    return Text("20 terbaru (Total: $total)", style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor));
+                  }
+                }),
               ],
             ),
           ),
-          Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.1)),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: TextField(
+              onChanged: (val) => controller.searchQuery.value = val,
+              decoration: InputDecoration(
+                hintText: "Cari nama siswa...",
+                hintStyle: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
+                prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).disabledColor),
+                isDense: true,
+                filled: true,
+                fillColor: Theme.of(context).scaffoldBackgroundColor,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3)),
+                ),
+              ),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+          ),
+
           Expanded(
             child: Obx(() {
-              if (controller.recentScans.isEmpty) {
+              final isCheckOutTab = controller.isCheckOutMode.value;
+              final scansList = controller.filteredScans;
+
+              if (scansList.isEmpty) {
                 return Center(
-                  child: Text("Belum ada data yang dipindai.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 12)),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(EvaIcons.inboxOutline, size: 40, color: Theme.of(context).disabledColor.withOpacity(0.3)),
+                      const SizedBox(height: 12),
+                      Text("Tidak ada data ditemukan.", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
+                    ],
+                  ),
                 );
               }
 
               return ListView.separated(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.all(12),
-                itemCount: controller.recentScans.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                itemCount: scansList.length,
+                separatorBuilder: (context, index) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
-                  final record = controller.recentScans[index];
-                  final isSuccess = record.status == 'present';
+                  return Obx(() {
+                    if (index >= scansList.length) return const SizedBox.shrink();
 
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: isSuccess ? Colors.green.withOpacity(0.05) : Colors.red.withOpacity(0.05),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: isSuccess ? Colors.green.withOpacity(0.2) : Colors.red.withOpacity(0.2)),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(color: isSuccess ? Colors.green.withOpacity(0.1) : Colors.red.withOpacity(0.1), shape: BoxShape.circle),
-                          child: Icon(isSuccess ? EvaIcons.checkmarkCircle2Outline : EvaIcons.closeCircleOutline, color: isSuccess ? Colors.green : Colors.red, size: 20),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    final record = scansList[index];
+
+                    final queueData = controller.unsyncedQueue[record.id];
+                    final isUnsynced = queueData != null;
+
+                    final timeToShow = isCheckOutTab ? record.checkOutTime : record.checkInTime;
+
+                    final rawStatus = isUnsynced ? (isCheckOutTab ? queueData['record_data']['check_out_status'] : queueData['record_data']['check_in_status']) : (isCheckOutTab ? record.checkOutStatus : record.checkInStatus);
+
+                    String statusText = isCheckOutTab ? "Pulang Tepat" : "Hadir Tepat";
+                    Color statusColor = Colors.green;
+
+                    if (rawStatus == 'late') {
+                      statusText = "Terlambat Masuk";
+                      statusColor = Colors.redAccent;
+                    } else if (rawStatus == 'early') {
+                      statusText = "Pulang Cepat";
+                      statusColor = Colors.orange;
+                    } else if (rawStatus == 'late_checkout') {
+                      statusText = "Terlambat Pulang";
+                      statusColor = Colors.purple;
+                    } else if (widget.eventId != null) {
+                      statusText = "Event Valid";
+                      statusColor = Colors.blue;
+                    }
+
+                    final className = controller.studentCache[record.id]?['class_name'] ?? '-';
+
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: statusColor.withOpacity(0.03),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: statusColor.withOpacity(0.1)),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(color: statusColor.withOpacity(0.1), shape: BoxShape.circle),
+                            child: Icon(isCheckOutTab ? EvaIcons.logOutOutline : EvaIcons.logInOutline, color: statusColor, size: 16),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  record.studentName,
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(color: Colors.grey.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                                      child: Text(
+                                        className,
+                                        style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.grey),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      statusText,
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: statusColor),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text(record.studentName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                              const SizedBox(height: 2),
-                              Text("ID: ${record.barcode ?? '-'}", style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                              Text(timeToShow != null ? DateFormat('HH:mm:ss').format(timeToShow.toDate()) : '--:--', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  Icon(isUnsynced ? EvaIcons.wifiOffOutline : EvaIcons.cloudUploadOutline, size: 10, color: isUnsynced ? Colors.orange : Colors.green),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    isUnsynced ? "Offline" : "Tersinkron",
+                                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: isUnsynced ? Colors.orange.shade700 : Colors.green.shade700),
+                                  ),
+                                ],
+                              ),
                             ],
                           ),
-                        ),
-                        Text(record.checkInTime != null ? DateFormat('HH:mm:ss').format(record.checkInTime!.toDate()) : '--:--', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11)),
-                      ],
-                    ),
-                  );
+                        ],
+                      ),
+                    );
+                  });
                 },
               );
             }),

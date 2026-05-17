@@ -26,6 +26,9 @@ class AppUrl {
 
   static const setting = '/setting';
   static const onlineExamEvent = '/online-exam-event';
+
+  // --- ATTENDANCE ---
+  static const institutionAttendanceReport = '/institution-attendance-report';
   static const teacherAttendance = '/teacher-attendance';
   static const manageTeacherAttendance = '/manage-teacher-attendance';
   static const teacherAttendanceReport = '/teacher-attendance-report';

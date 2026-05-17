@@ -211,14 +211,74 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
             child: Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
           ),
 
-          // Toleransi
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: _buildNumberField("Toleransi Masuk (Menit)", isTeacher ? controller.teacherCheckInEarlyTolerance : controller.studentCheckInEarlyTolerance)),
-              const SizedBox(width: 16),
-              Expanded(child: _buildNumberField("Toleransi Telat (Menit)", isTeacher ? controller.teacherCheckInLateTolerance : controller.studentCheckInLateTolerance)),
-            ],
+          // --- TOLERANSI CHECK-IN (MASUK) ---
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.blue.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.blue.withOpacity(0.1)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(EvaIcons.logInOutline, size: 16, color: Colors.blue),
+                    SizedBox(width: 8),
+                    Text(
+                      "Toleransi Absen Masuk",
+                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontSize: 13),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _buildNumberField("Buka Mesin Awal", isTeacher ? controller.teacherCheckInEarlyTolerance : controller.studentCheckInEarlyTolerance)),
+                    const SizedBox(width: 16),
+                    Expanded(child: _buildNumberField("Batas Terlambat", isTeacher ? controller.teacherCheckInLateTolerance : controller.studentCheckInLateTolerance)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          // --- TOLERANSI CHECK-OUT (PULANG) ---
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.orange.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.orange.withOpacity(0.1)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(EvaIcons.logOutOutline, size: 16, color: Colors.orange),
+                    SizedBox(width: 8),
+                    Text(
+                      "Toleransi Absen Pulang",
+                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange, fontSize: 13),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _buildNumberField("Batas Pulang Cepat", isTeacher ? controller.teacherCheckOutEarlyTolerance : controller.studentCheckOutEarlyTolerance)),
+                    const SizedBox(width: 16),
+                    Expanded(child: _buildNumberField("Batas Akhir Mesin", isTeacher ? controller.teacherCheckOutLateTolerance : controller.studentCheckOutLateTolerance)),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -253,11 +313,7 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
                   activeTrackColor: Theme.of(context).primaryColor.withOpacity(0.8),
                   inactiveThumbColor: Colors.white,
                   inactiveTrackColor: Theme.of(context).dividerColor.withOpacity(0.15),
-
-                  // --- TAMBAHAN UNTUK MENGHILANGKAN BORDER KASAR ---
                   trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-
-                  // ------------------------------------------------
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   splashRadius: 0,
                 ),
@@ -339,6 +395,8 @@ class _InstitutionAttendanceSettingScreenState extends State<InstitutionAttendan
         Text(
           label,
           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: 6),
         TextField(

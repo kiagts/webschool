@@ -5,32 +5,45 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:encrypt/encrypt.dart' as enc;
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
+import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
+import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
+import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
+import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
-
-// Import AppService untuk mendapatkan waktu internet
 import 'package:skulhub/utils/services/app_service.dart';
 
 class DynamicQrAttendanceController extends GetxController {
-  final String? sessionId; // null = Harian (termasuk Special Cases), String = Custom Event
+  final String? sessionId;
   final String? sessionTitle;
 
   DynamicQrAttendanceController({this.sessionId, this.sessionTitle});
 
   final dbRefs = Get.find<FirestoreReferences>();
+  final InstitutionSettingController settingController = Get.find<InstitutionSettingController>();
 
   // --- STATE ---
   final isCheckOutMode = false.obs;
   final qrDataString = ''.obs;
   final countdown = 10.obs;
 
-  final recentScans = RxList<AttendanceRecordModel>([]);
+  // --- RIWAYAT UI YANG DIPISAH & PENCARIAN ---
+  final searchQuery = ''.obs;
+  final recentCheckInScans = RxList<AttendanceRecordModel>([]);
+  final recentCheckOutScans = RxList<AttendanceRecordModel>([]);
+
+  final kioskStatusMessage = ''.obs;
+  final Map<String, Map<String, String>> studentCache = {};
+
+  InstitutionAttendanceModel? dailyRules;
+  AttendanceSpecialCaseModel? todaySpecialCase;
+  CustomAttendanceSessionModel? eventRules;
 
   StreamSubscription<QuerySnapshot>? _recordSubscription;
   Timer? _countdownTimer;
   bool _isFirstLoad = true;
 
-  // --- VARIABEL SINKRONISASI WAKTU ---
   Duration _timeOffset = Duration.zero;
   final isSyncingTime = true.obs;
 
@@ -47,29 +60,74 @@ class DynamicQrAttendanceController extends GetxController {
     super.onClose();
   }
 
-  // --- INISIALISASI (SINKRONISASI JAM) ---
+  // --- MENGAMBIL LIST BERDASARKAN MODE (MASUK/PULANG) ---
+  List<AttendanceRecordModel> get filteredScans {
+    final list = isCheckOutMode.value ? recentCheckOutScans : recentCheckInScans;
+    if (searchQuery.value.isEmpty) {
+      return list.take(20).toList();
+    }
+    return list.where((record) => record.studentName.toLowerCase().contains(searchQuery.value.toLowerCase())).toList();
+  }
+
+  DateTime get _trueNow => DateTime.now().add(_timeOffset);
+
   Future<void> _initializeSystem() async {
     isSyncingTime.value = true;
-
-    // 1. Dapatkan jam asli dari Internet
     DateTime? internetTime = await AppService.getInternetTime();
-
     if (internetTime != null) {
-      // 2. Hitung selisih jam internet dengan jam lokal device Kiosk
       _timeOffset = internetTime.difference(DateTime.now());
     }
 
-    isSyncingTime.value = false;
+    await Future.wait([
+      _loadAttendanceRules(),
+      _loadActiveStudentsToCache(),
+    ]);
 
-    // 3. Mulai jalankan mesin QR
+    isSyncingTime.value = false;
     _generateQrData();
     _startCountdownTimer();
     _listenToRealtimeScans();
   }
 
-  // Fungsi untuk mendapatkan "Waktu Nyata" saat ini tanpa hit API berulang kali
-  DateTime get _trueNow {
-    return DateTime.now().add(_timeOffset);
+  Future<void> _loadAttendanceRules() async {
+    try {
+      if (sessionId != null) {
+        final doc = await dbRefs.customAttendancesRef.doc(sessionId).get();
+        if (doc.exists) eventRules = CustomAttendanceSessionModel.fromFirestore(doc);
+      } else {
+        final ruleDoc = await dbRefs.attendanceRuleRef.get();
+        if (ruleDoc.exists) dailyRules = InstitutionAttendanceModel.fromFirestore(ruleDoc);
+
+        final today = _trueNow;
+        final startOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day));
+        final endOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day, 23, 59, 59));
+
+        final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
+        if (specialSnap.docs.isNotEmpty) todaySpecialCase = AttendanceSpecialCaseModel.fromFirestore(specialSnap.docs.first);
+      }
+    } catch (e) {
+      debugPrint("Error loading rules: $e");
+    }
+  }
+
+  Future<void> _loadActiveStudentsToCache() async {
+    try {
+      final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
+      QuerySnapshot admissionSnap = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get();
+
+      for (var doc in admissionSnap.docs) {
+        StudentAdmissionModel admission = StudentAdmissionModel.fromFirestore(doc);
+        if ((admission.userId ?? '').isNotEmpty) {
+          studentCache[admission.userId!] = {
+            'id': admission.userId!,
+            'name': admission.name ?? 'Unknown Student',
+            'class_name': admission.className ?? '-',
+          };
+        }
+      }
+    } catch (e) {
+      debugPrint("Error: $e");
+    }
   }
 
   void toggleMode(bool isCheckOut) {
@@ -92,30 +150,91 @@ class DynamicQrAttendanceController extends GetxController {
     });
   }
 
-  // --- MEMBUAT PAYLOAD QR CODE (AES-256 ENCRYPTED) DENGAN TRUE TIME ---
+  DateTime _parseTime(String timeStr) {
+    final parts = timeStr.split(':');
+    final now = _trueNow;
+    return DateTime(now.year, now.month, now.day, int.parse(parts[0]), int.parse(parts[1]));
+  }
+
+  String? _evaluateGlobalKioskStatus(DateTime now, bool isOut) {
+    if (sessionId != null) {
+      if (eventRules == null) return "Memuat aturan acara...";
+      if (eventRules!.isClosed) return "Sesi acara telah ditutup secara manual.";
+
+      final start = _parseTime(eventRules!.startTime);
+      final end = _parseTime(eventRules!.endTime);
+
+      if (!isOut) {
+        int earlyTol = eventRules!.checkInEarlyTolerance ?? 60;
+        int lateTol = eventRules!.checkInLateTolerance ?? 15;
+        if (now.isBefore(start.subtract(Duration(minutes: earlyTol)))) return "Sesi absen masuk belum dibuka.";
+        if (now.isAfter(start.add(Duration(minutes: lateTol)))) return "Batas waktu absensi masuk telah berakhir.";
+      } else {
+        int earlyTol = eventRules!.checkOutEarlyTolerance ?? 30;
+        int lateTol = eventRules!.checkOutLateTolerance ?? 60;
+        if (now.isBefore(end.subtract(Duration(minutes: earlyTol)))) return "Sesi absen pulang belum dibuka.";
+        if (now.isAfter(end.add(Duration(minutes: lateTol)))) return "Batas waktu absensi pulang telah berakhir.";
+      }
+      return null;
+    }
+
+    if (dailyRules == null) return "Memuat aturan harian...";
+
+    bool isHoliday = todaySpecialCase != null && todaySpecialCase!.isHoliday && !todaySpecialCase!.allowDailyAttendance;
+    if (isHoliday) return "Hari ini libur. Kiosk Absensi dikunci.";
+
+    final rule = dailyRules!.studentRule.getRuleForDate(now);
+    if ((rule == null || !rule.isActive) && todaySpecialCase == null) {
+      if (!dailyRules!.studentRule.allowWeekendOverride) return "Jadwal absensi tutup (Akhir pekan).";
+    }
+
+    DateTime startTime = _parseTime(rule?.startTime ?? '07:00');
+    DateTime endTime = _parseTime(rule?.endTime ?? '15:00');
+
+    if (todaySpecialCase?.startAt != null) startTime = todaySpecialCase!.startAt!.toDate();
+    if (todaySpecialCase?.endAt != null) endTime = todaySpecialCase!.endAt!.toDate();
+
+    if (!isOut) {
+      int earlyTol = todaySpecialCase?.checkInEarlyTolerance ?? dailyRules!.studentRule.checkInEarlyTolerance;
+      int lateTol = todaySpecialCase?.checkInLateTolerance ?? dailyRules!.studentRule.checkInLateTolerance;
+
+      if (now.isBefore(startTime.subtract(Duration(minutes: earlyTol)))) return "Sesi absen masuk belum dibuka.";
+      if (now.isAfter(startTime.add(Duration(minutes: lateTol)))) return "Batas waktu absensi masuk telah berakhir.";
+    } else {
+      int earlyTol = todaySpecialCase?.checkOutEarlyTolerance ?? dailyRules!.studentRule.checkOutEarlyTolerance;
+      int lateTol = todaySpecialCase?.checkOutLateTolerance ?? dailyRules!.studentRule.checkOutLateTolerance;
+
+      if (now.isBefore(endTime.subtract(Duration(minutes: earlyTol)))) return "Sesi absen pulang belum dibuka.";
+      if (now.isAfter(endTime.add(Duration(minutes: lateTol)))) return "Batas waktu absensi pulang telah berakhir.";
+    }
+    return null;
+  }
+
   void _generateQrData() {
-    // Jika masih sinkronisasi waktu, jangan buat QR dulu
     if (isSyncingTime.value) return;
 
-    final schoolId = dbRefs.schoolId.value ?? 'default';
-
-    // MENGGUNAKAN TRUE NOW (Waktu Internet yang sudah dikalkulasi)
     final now = _trueNow;
+    final statusMsg = _evaluateGlobalKioskStatus(now, isCheckOutMode.value);
 
+    if (statusMsg != null) {
+      kioskStatusMessage.value = statusMsg;
+      qrDataString.value = '';
+      return;
+    }
+
+    kioskStatusMessage.value = '';
+    final schoolId = dbRefs.schoolId.value ?? 'default';
     final dateStr = DateFormat('dd-MM-yyyy').format(now);
     final timeStr = DateFormat('HH:mm:ss').format(now);
     final session = sessionId ?? 'daily';
     final mode = isCheckOutMode.value ? 'checkout' : 'checkin';
-
     final plainText = '$schoolId|$dateStr|$session|$mode|$timeStr';
 
     try {
       final key = enc.Key.fromUtf8(encryptionKey);
       final iv = enc.IV.fromUtf8(encryptionKey.substring(0, 16));
-
       final encrypter = enc.Encrypter(enc.AES(key, mode: enc.AESMode.cbc));
       final encrypted = encrypter.encrypt(plainText, iv: iv);
-
       qrDataString.value = encrypted.base64;
     } catch (e) {
       debugPrint("Gagal mengenkripsi QR Data: $e");
@@ -123,39 +242,32 @@ class DynamicQrAttendanceController extends GetxController {
     }
   }
 
-  // --- MENDENGARKAN SCAN REAL-TIME DARI HP SISWA ---
+  // --- MEMISAHKAN DATA MASUK DAN PULANG DARI FIRESTORE ---
   void _listenToRealtimeScans() {
-    // Kita gunakan waktu lokal tablet untuk mencari dokumen hari ini (tidak masalah karena nama dokumen hanya tanggal)
     final dateStr = DateFormat('dd-MM-yyyy').format(DateTime.now());
 
     CollectionReference recordsRef;
     if (sessionId != null) {
-      // Ini Custom Event
       recordsRef = dbRefs.customAttendanceRecordsRef(sessionId: sessionId!);
     } else {
-      // Ini Daily Attendance (Termasuk Special Cases)
       recordsRef = dbRefs.dailyAttendanceRecordsRef(dateId: dateStr);
     }
 
     _recordSubscription = recordsRef.snapshots().listen((snapshot) {
-      List<AttendanceRecordModel> currentRecords = [];
+      List<AttendanceRecordModel> checkIns = [];
+      List<AttendanceRecordModel> checkOuts = [];
 
       for (var doc in snapshot.docs) {
-        currentRecords.add(AttendanceRecordModel.fromFirestore(doc));
+        final record = AttendanceRecordModel.fromFirestore(doc);
+        if (record.checkInTime != null) checkIns.add(record);
+        if (record.checkOutTime != null) checkOuts.add(record);
       }
 
-      currentRecords.sort((a, b) {
-        Timestamp? timeA = isCheckOutMode.value ? (a.checkOutTime ?? a.checkInTime) : a.checkInTime;
-        Timestamp? timeB = isCheckOutMode.value ? (b.checkOutTime ?? b.checkInTime) : b.checkInTime;
+      checkIns.sort((a, b) => b.checkInTime!.compareTo(a.checkInTime!));
+      checkOuts.sort((a, b) => b.checkOutTime!.compareTo(a.checkOutTime!));
 
-        if (timeA == null && timeB == null) return 0;
-        if (timeA == null) return 1;
-        if (timeB == null) return -1;
-
-        return timeB.compareTo(timeA);
-      });
-
-      recentScans.assignAll(currentRecords.take(20).toList());
+      recentCheckInScans.assignAll(checkIns);
+      recentCheckOutScans.assignAll(checkOuts);
 
       if (!_isFirstLoad && !isSyncingTime.value) {
         _generateQrData();
@@ -163,24 +275,5 @@ class DynamicQrAttendanceController extends GetxController {
       }
       _isFirstLoad = false;
     });
-  }
-
-  String getGreetingMessage(AttendanceRecordModel record) {
-    final firstName = record.studentName.split(' ').first;
-
-    if (isCheckOutMode.value) {
-      if (record.checkOutTime != null) {
-        return "Terima kasih $firstName, absen pulang sukses!";
-      }
-      return "Menunggu absen pulang $firstName...";
-    } else {
-      if (record.status == 'present') {
-        return "Halo $firstName! Anda absen tepat waktu.";
-      } else if (record.status == 'late') {
-        return "Maaf $firstName, Anda terlambat hari ini.";
-      } else {
-        return "Kehadiran $firstName tercatat.";
-      }
-    }
   }
 }

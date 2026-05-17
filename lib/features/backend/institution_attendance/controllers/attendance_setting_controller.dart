@@ -4,8 +4,7 @@ import 'package:get/get.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
-// Sesuaikan path ke model Anda
-import '../../../../models/institution_attendance/institution_attendance_model.dart';
+import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
 
 class DaySetting {
   final RxBool isActive;
@@ -27,11 +26,17 @@ class AttendanceSettingController extends GetxController {
 
   final ruleData = Rxn<InstitutionAttendanceModel>();
 
-  // Toleransi (Tetap Global)
+  // --- 4 Toleransi Untuk Siswa ---
   final studentCheckInEarlyTolerance = TextEditingController();
   final studentCheckInLateTolerance = TextEditingController();
+  final studentCheckOutEarlyTolerance = TextEditingController();
+  final studentCheckOutLateTolerance = TextEditingController();
+
+  // --- 4 Toleransi Untuk Guru ---
   final teacherCheckInEarlyTolerance = TextEditingController();
   final teacherCheckInLateTolerance = TextEditingController();
+  final teacherCheckOutEarlyTolerance = TextEditingController();
+  final teacherCheckOutLateTolerance = TextEditingController();
 
   // Pengaturan per hari
   final studentSchedules = <String, DaySetting>{};
@@ -54,6 +59,14 @@ class AttendanceSettingController extends GetxController {
       studentSchedules[day]?.dispose();
       teacherSchedules[day]?.dispose();
     }
+    studentCheckInEarlyTolerance.dispose();
+    studentCheckInLateTolerance.dispose();
+    studentCheckOutEarlyTolerance.dispose();
+    studentCheckOutLateTolerance.dispose();
+    teacherCheckInEarlyTolerance.dispose();
+    teacherCheckInLateTolerance.dispose();
+    teacherCheckOutEarlyTolerance.dispose();
+    teacherCheckOutLateTolerance.dispose();
     super.onClose();
   }
 
@@ -103,11 +116,17 @@ class AttendanceSettingController extends GetxController {
     final sRule = ruleData.value!.studentRule;
     final tRule = ruleData.value!.teacherRule;
 
-    // Populasikan Toleransi
+    // Populasikan 4 Toleransi Siswa
     studentCheckInEarlyTolerance.text = sRule.checkInEarlyTolerance.toString();
     studentCheckInLateTolerance.text = sRule.checkInLateTolerance.toString();
+    studentCheckOutEarlyTolerance.text = sRule.checkOutEarlyTolerance.toString();
+    studentCheckOutLateTolerance.text = sRule.checkOutLateTolerance.toString();
+
+    // Populasikan 4 Toleransi Guru
     teacherCheckInEarlyTolerance.text = tRule.checkInEarlyTolerance.toString();
     teacherCheckInLateTolerance.text = tRule.checkInLateTolerance.toString();
+    teacherCheckOutEarlyTolerance.text = tRule.checkOutEarlyTolerance.toString();
+    teacherCheckOutLateTolerance.text = tRule.checkOutLateTolerance.toString();
 
     // Populasikan Jadwal Harian
     for (var day in days) {
@@ -147,13 +166,17 @@ class AttendanceSettingController extends GetxController {
         institutionId: dbRefs.schoolId.value ?? '',
         teacherRule: AttendanceRule(
           dailyRules: tRulesMap,
-          checkInEarlyTolerance: int.tryParse(teacherCheckInEarlyTolerance.text) ?? 10,
-          checkInLateTolerance: int.tryParse(teacherCheckInLateTolerance.text) ?? 10,
+          checkInEarlyTolerance: int.tryParse(teacherCheckInEarlyTolerance.text) ?? 60,
+          checkInLateTolerance: int.tryParse(teacherCheckInLateTolerance.text) ?? 15,
+          checkOutEarlyTolerance: int.tryParse(teacherCheckOutEarlyTolerance.text) ?? 30,
+          checkOutLateTolerance: int.tryParse(teacherCheckOutLateTolerance.text) ?? 60,
         ),
         studentRule: AttendanceRule(
           dailyRules: sRulesMap,
-          checkInEarlyTolerance: int.tryParse(studentCheckInEarlyTolerance.text) ?? 10,
-          checkInLateTolerance: int.tryParse(studentCheckInLateTolerance.text) ?? 10,
+          checkInEarlyTolerance: int.tryParse(studentCheckInEarlyTolerance.text) ?? 60,
+          checkInLateTolerance: int.tryParse(studentCheckInLateTolerance.text) ?? 15,
+          checkOutEarlyTolerance: int.tryParse(studentCheckOutEarlyTolerance.text) ?? 30,
+          checkOutLateTolerance: int.tryParse(studentCheckOutLateTolerance.text) ?? 60,
         ),
         updatedAt: Timestamp.now(),
       );

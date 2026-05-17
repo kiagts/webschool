@@ -16,10 +16,11 @@ class UserListController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final items = RxList<UserModel>([]);
 
-  // State Statistik
+  // --- State Statistik (Ditambahkan totalStaff) ---
   final totalTeachers = 0.obs;
   final totalStudents = 0.obs;
   final totalParents = 0.obs;
+  final totalStaff = 0.obs; // 🔹 Tambahan untuk staf (TU, dll)
 
   // Pagination Database-Level
   DocumentSnapshot? _lastDocument; // Menyimpan dokumen terakhir untuk titik mulai halaman berikutnya
@@ -49,10 +50,13 @@ class UserListController extends GetxController {
       final teacherSnap = await dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'teacher').count().get();
       final studentSnap = await dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'student').count().get();
       final parentSnap = await dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'parent').count().get();
+      // 🔹 Tambahan agregasi untuk staf
+      final staffSnap = await dbRefs.userRef.where('schoolId', isEqualTo: schoolId).where('role', isEqualTo: 'staff').count().get();
 
       totalTeachers.value = teacherSnap.count ?? 0;
       totalStudents.value = studentSnap.count ?? 0;
       totalParents.value = parentSnap.count ?? 0;
+      totalStaff.value = staffSnap.count ?? 0; // 🔹 Simpan total staf
     } catch (e) {
       debugPrint('Error fetching stats: $e');
     }
@@ -107,6 +111,7 @@ class UserListController extends GetxController {
         List<UserModel> tmpData = [];
         for (var document in querySnapshot.docs) {
           UserModel data = UserModel.fromFirestore(document);
+          // Jangan tampilkan Super Admin sistem
           if (data.role != 'admin') {
             tmpData.add(data);
           }
@@ -162,6 +167,7 @@ class UserListController extends GetxController {
       if (data.role == 'teacher') totalTeachers.value--;
       if (data.role == 'student') totalStudents.value--;
       if (data.role == 'parent') totalParents.value--;
+      if (data.role == 'staff') totalStaff.value--; // 🔹 Tambahan staf
 
       return true;
     } catch (e) {

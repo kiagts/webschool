@@ -19,7 +19,6 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
   @override
   void initState() {
     super.initState();
-    // Mengoperasikan BuildContext dari widget ke dalam controller
     controller = Get.put(StudentQrScannerController(context: context));
   }
 
@@ -97,20 +96,44 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
             ),
           ),
 
-          // 4. OVERLAY LOADING
+          // 4. OVERLAY LOADING (Saat Inisialisasi Profil / Memproses Absen)
           Obx(() {
-            if (controller.isProcessing.value) {
+            if (controller.isInitializing.value) {
               return Container(
-                color: Colors.black.withOpacity(0.7),
+                color: Colors.black.withOpacity(0.9),
                 child: Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const CircularProgressIndicator(color: Colors.white),
-                      const SizedBox(height: 16),
+                      CircularProgressIndicator(color: Theme.of(context).primaryColor),
+                      const SizedBox(height: 20),
+                      Text(
+                        "Menyiapkan profil siswa...",
+                        style: TextStyle(color: Colors.white.withOpacity(0.9), fontWeight: FontWeight.bold, fontSize: 15),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            if (controller.isProcessing.value) {
+              return Container(
+                color: Colors.black.withOpacity(0.8),
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      CircularProgressIndicator(color: Theme.of(context).primaryColor),
+                      const SizedBox(height: 20),
                       Text(
                         "Memverifikasi Kehadiran...",
-                        style: TextStyle(color: Colors.white.withOpacity(0.9), fontWeight: FontWeight.bold, fontSize: 16),
+                        style: TextStyle(color: Colors.white.withOpacity(0.9), fontWeight: FontWeight.bold, fontSize: 15),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        "Mohon tunggu sebentar",
+                        style: TextStyle(color: Colors.grey, fontSize: 12),
                       ),
                     ],
                   ),

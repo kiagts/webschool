@@ -28,12 +28,10 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 
 import '../controllers/user_form_controller.dart';
-import 'user_bulk_import_screen.dart';
 
 class UserFormScreen extends StatefulWidget {
   final UserModel? user;
@@ -441,7 +439,8 @@ class _UserFormScreenState extends State<UserFormScreen> {
   Widget getExtraField() => EasySeparatedColumn(
     separatorBuilder: (context, index) => const SizedBox(height: kSpacing),
     children: [
-      if (controller.userType.value == UserType.student || controller.userType.value == UserType.teacher)
+      // 1. TAMBAHKAN UserType.staff di sini agar Staff memiliki field Registration ID (NIP/NIK)
+      if (controller.userType.value == UserType.student || controller.userType.value == UserType.teacher || controller.userType.value == UserType.staff)
         FormBuilderTextField(
           name: 'registration_id',
           controller: controller.regIdController,
@@ -453,6 +452,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
           ),
           style: AppDecoration.inputTextStyle(context),
         ),
+
       if (controller.userType.value == UserType.teacher)
         FormBuilderTextField(
           name: 'teacher_code',
@@ -466,18 +466,21 @@ class _UserFormScreenState extends State<UserFormScreen> {
           style: AppDecoration.inputTextStyle(context),
           validator: FormBuilderValidators.maxLength(4, errorText: AppHelper.translate('teacher_code_max_length', args: ['4']).toSentenceCase()),
         ),
-      if (controller.userType.value == UserType.parent)
+
+      // 2. TAMBAHKAN UserType.staff di sini agar bisa memasukkan posisi jabatannya (misal: Satpam, TU)
+      if (controller.userType.value == UserType.parent || controller.userType.value == UserType.staff)
         FormBuilderTextField(
           name: 'occupation',
           controller: controller.occupationController,
           decoration: AppDecoration.customInputDecoration(
             context,
-            labelText: AppHelper.translate('occupation').toTitleCase(),
+            labelText: AppHelper.translate('occupation').toTitleCase(), // Bisa diganti jadi 'Jabatan/Pekerjaan' di terjemahan
             hintText: AppHelper.translate('occupation').toTitleCase(),
             prefixIcon: Icon(EvaIcons.briefcaseOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
           ),
           style: AppDecoration.inputTextStyle(context),
         ),
+
       if (controller.userType.value == UserType.student) ...[
         Row(
           children: [

@@ -24,6 +24,12 @@ class CustomAttendanceFormController extends GetxController {
   final titleController = TextEditingController();
   final descriptionController = TextEditingController();
 
+  // --- 4 FORM CONTROLLERS BARU UNTUK TOLERANSI ---
+  final checkInEarlyToleranceCtrl = TextEditingController();
+  final checkInLateToleranceCtrl = TextEditingController();
+  final checkOutEarlyToleranceCtrl = TextEditingController();
+  final checkOutLateToleranceCtrl = TextEditingController();
+
   // State
   final selectedDate = Rxn<DateTime>();
   final startTime = Rxn<TimeOfDay>();
@@ -48,6 +54,10 @@ class CustomAttendanceFormController extends GetxController {
   void onClose() {
     titleController.dispose();
     descriptionController.dispose();
+    checkInEarlyToleranceCtrl.dispose();
+    checkInLateToleranceCtrl.dispose();
+    checkOutEarlyToleranceCtrl.dispose();
+    checkOutLateToleranceCtrl.dispose();
     super.onClose();
   }
 
@@ -95,6 +105,12 @@ class CustomAttendanceFormController extends GetxController {
     selectedParticipant.value = data.targetParticipants;
     isClose.value = data.isClosed;
 
+    // Populasikan 4 Toleransi (Biarkan kosong jika null)
+    checkInEarlyToleranceCtrl.text = data.checkInEarlyTolerance?.toString() ?? '';
+    checkInLateToleranceCtrl.text = data.checkInLateTolerance?.toString() ?? '';
+    checkOutEarlyToleranceCtrl.text = data.checkOutEarlyTolerance?.toString() ?? '';
+    checkOutLateToleranceCtrl.text = data.checkOutLateTolerance?.toString() ?? '';
+
     if (data.targetParticipants == 'selected_groups' && data.targetGroupIds != null) {
       selectedClassIds.assignAll(data.targetGroupIds!);
     }
@@ -136,6 +152,12 @@ class CustomAttendanceFormController extends GetxController {
         updatedAt: Timestamp.now(),
         totalExpected: existingSession?.totalExpected ?? 0,
         presentCount: existingSession?.presentCount ?? 0,
+
+        // --- 4 PARAMETER TOLERANSI (Optional Override) ---
+        checkInEarlyTolerance: int.tryParse(checkInEarlyToleranceCtrl.text.trim()),
+        checkInLateTolerance: int.tryParse(checkInLateToleranceCtrl.text.trim()),
+        checkOutEarlyTolerance: int.tryParse(checkOutEarlyToleranceCtrl.text.trim()),
+        checkOutLateTolerance: int.tryParse(checkOutLateToleranceCtrl.text.trim()),
       );
 
       await docRef.set(model.toFirestore(exceptNull: true), SetOptions(merge: true));

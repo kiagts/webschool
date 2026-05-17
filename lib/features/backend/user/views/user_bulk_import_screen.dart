@@ -1,5 +1,4 @@
 import 'dart:io' show File;
-import 'package:csv/csv.dart';
 import 'package:easy_separator/easy_separator.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:file_picker/file_picker.dart';
@@ -52,7 +51,8 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
 
   Widget documentField() => GestureDetector(
     onTap: () async {
-      PlatformFile? pickFile = await StorageService.pickFile(allowedType: ['csv']);
+      // Mengubah allowed extensions menjadi Excel
+      PlatformFile? pickFile = await StorageService.pickFile(allowedType: ['xlsx', 'xls']);
       if (pickFile == null) {
         AppSnackbar.warning(context, AppHelper.translate('no_file_selected'));
         return;
@@ -66,9 +66,9 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
         AppSnackbar.error(context, AppHelper.translate('file_read_error'));
         return;
       }
-      String resultString = String.fromCharCodes(data);
-      List<List<dynamic>> csvData = const CsvToListConverter().convert(resultString);
-      controller.setCsvData(csvData);
+
+      // Mengirim bytes langsung ke parser Excel
+      controller.parseExcel(data);
     },
     child: Container(
       height: 100,
@@ -85,7 +85,7 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
         children: [
           Icon(EvaIcons.uploadOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8), size: 34),
           Text(
-            controller.pickedFile.value?.name ?? AppHelper.translate('upload_csv_file'),
+            controller.pickedFile.value?.name ?? AppHelper.translate('upload_excel_file').toTitleCase(),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
@@ -275,7 +275,8 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                       spacing: 5,
                       runSpacing: 5,
                       alignment: WrapAlignment.center,
-                      children: [UserType.student, UserType.teacher, UserType.parent].map((val) {
+                      // Ditambahkan staff di sini
+                      children: [UserType.student, UserType.teacher, UserType.parent, UserType.staff].map((val) {
                         return buildChoice(
                           label: AppHelper.translate(UserModel.userTypeString(val) ?? '').toSentenceCase(),
                           selected: controller.userType.value == val,
@@ -308,14 +309,14 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                   ],
                   documentField(),
                   DynamicButton(
-                    onTap: () => controller.generateCsvTemplate(context),
+                    onTap: () => controller.generateExcelTemplate(context),
                     builder: (isHovered) => Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(Remix.download_line, color: Colors.white),
                         const SizedBox(width: 5),
                         Text(
-                          AppHelper.translate('download_csv_template').toTitleCase(),
+                          AppHelper.translate('download_excel_template').toTitleCase(),
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
                         ),
                       ],
@@ -326,7 +327,7 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                     borderRadius: BorderRadius.circular(5),
                   ),
                   Obx(
-                    () => controller.csvData.isNotEmpty
+                    () => controller.importedData.isNotEmpty
                         ? LayoutBuilder(
                             builder: (context, constraints) => Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -355,53 +356,51 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                                       horizontalMargin: 12,
                                       columns: [
                                         DataColumn(
-                                          label: Text(
-                                            AppHelper.translate('no').toUpperCase(),
-                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
-                                          ),
+                                          label: Text(AppHelper.translate('no').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
                                         ),
                                         DataColumn(
-                                          label: Text(
-                                            AppHelper.translate('name').toUpperCase(),
-                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
-                                          ),
+                                          label: Text(AppHelper.translate('name').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
                                         ),
                                         DataColumn(
-                                          label: Text(
-                                            AppHelper.translate('reg_id').toUpperCase(),
-                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
-                                          ),
+                                          label: Text(AppHelper.translate('email').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
                                         ),
                                         DataColumn(
-                                          label: Text(
-                                            AppHelper.translate('email').toUpperCase(),
-                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
-                                          ),
+                                          label: Text(AppHelper.translate('password').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
                                         ),
                                         DataColumn(
-                                          label: Text(
-                                            AppHelper.translate('password').toUpperCase(),
-                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
-                                          ),
+                                          label: Text(AppHelper.translate('reg_id').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
                                         ),
                                         DataColumn(
-                                          label: Text(
-                                            AppHelper.translate('status').toUpperCase(),
-                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold),
-                                          ),
+                                          label: Text(AppHelper.translate('teacher_code').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
+                                        ),
+                                        DataColumn(
+                                          label: Text(AppHelper.translate('phone').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
+                                        ),
+                                        DataColumn(
+                                          label: Text(AppHelper.translate('address').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
+                                        ),
+                                        DataColumn(
+                                          label: Text(AppHelper.translate('birthdate').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
+                                        ),
+                                        DataColumn(
+                                          label: Text(AppHelper.translate('status').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
                                         ),
                                       ],
-                                      rows: controller.csvData.asMap().entries.skip(1).map((entry) {
+                                      rows: controller.importedData.asMap().entries.skip(1).map((entry) {
                                         int index = entry.key;
                                         List row = entry.value;
 
                                         return DataRow(
                                           cells: [
                                             DataCell(Text((index).toString())),
-                                            DataCell(Text(row.length > 1 ? row[1]?.toString() ?? '' : '')),
-                                            DataCell(Text(row.length > 2 ? row[2]?.toString() ?? '' : '')),
-                                            DataCell(Text(row.length > 3 ? row[3]?.toString() ?? '' : '')),
-                                            DataCell(Text(row.length > 4 ? row[4]?.toString() ?? '' : '')),
+                                            DataCell(Text(controller.getCellValue(row.length > 1 ? row[1] : ''))), // Name
+                                            DataCell(Text(controller.getCellValue(row.length > 2 ? row[2] : ''))), // Email
+                                            DataCell(Text(controller.getCellValue(row.length > 3 ? row[3] : ''))), // Password
+                                            DataCell(Text(controller.getCellValue(row.length > 4 ? row[4] : ''))), // Reg ID
+                                            DataCell(Text(controller.getCellValue(row.length > 5 ? row[5] : ''))), // Teacher Code
+                                            DataCell(Text(controller.getCellValue(row.length > 6 ? row[6] : ''))), // Phone
+                                            DataCell(Text(controller.getCellValue(row.length > 7 ? row[7] : ''))), // Address
+                                            DataCell(Text(controller.getCellValue(row.length > 8 ? row[8] : ''))), // Birthdate
                                             DataCell(
                                               Obx(
                                                 () {

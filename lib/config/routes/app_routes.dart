@@ -54,6 +54,8 @@ import 'package:skulhub/shared_components/error_screen.dart';
 import 'package:skulhub/wrapper/backend/backend_wrapper.dart';
 import 'package:universal_platform/universal_platform.dart';
 
+import '../../features/backend/institution_attendance/views/institution_attendance_report_screen.dart';
+
 enum TransitionType {
   fade,
   slideFromRight,
@@ -303,7 +305,13 @@ class AppRoutes {
               state,
             ),
           ),
-
+          GoRoute(
+            path: AppUrl.institutionAttendanceReport, // <--- ROUTE BARU
+            pageBuilder: (context, state) => buildPageWithTransition(
+              const InstitutionAttendanceReportScreen(),
+              state,
+            ),
+          ),
           GoRoute(
             path: AppUrl.manageTeacherAttendance,
             pageBuilder: (context, state) => buildPageWithTransition(

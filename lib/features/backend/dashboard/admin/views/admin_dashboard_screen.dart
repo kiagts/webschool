@@ -345,28 +345,56 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            // --- BADGE MODERN "LIVE" ---
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.2), // Kaca semi-transparan
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: Colors.greenAccent, // Titik indikator "Live"
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    "WAKTU SISTEM",
+                    style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // --- TIPOGRAFI JAM CLEAN ---
             Text(
-              "Waktu Sistem Saat Ini",
-              style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.5),
+              timeString,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 34, // Sedikit lebih besar
+                fontWeight: FontWeight.w800,
+                letterSpacing: 2.0,
+                height: 1.0, // Menghilangkan spacing default font yang berlebih
+              ),
             ),
             const SizedBox(height: 6),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                const Icon(EvaIcons.clockOutline, color: Colors.white, size: 24),
-                const SizedBox(width: 8),
-                Text(
-                  timeString,
-                  style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: 2),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
+
+            // --- TANGGAL ---
             Text(
               dateString,
-              style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 14, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                color: Colors.white.withOpacity(0.85),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0.5,
+              ),
             ),
           ],
         );
@@ -375,24 +403,43 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildScannerLauncherButton({required bool isExpanded}) {
-    return SizedBox(
-      width: isExpanded ? double.infinity : null,
-      child: ElevatedButton.icon(
-        onPressed: () {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
           // Memanggil ScannerLauncher dari bottom sheet file
           ScannerLauncher.showOptions(context);
         },
-        icon: const Icon(Icons.qr_code_scanner, color: Colors.black87),
-        label: const Text(
-          "Buka Stasiun Absensi",
-          style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 15),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black87,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-          elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          width: isExpanded ? double.infinity : null,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), // Padding lebih compact
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.15), // Efek kaca (Glassmorphism)
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withOpacity(0.3), width: 1), // Garis luar putih tipis
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 18),
+              const SizedBox(width: 8),
+              const Text(
+                "Buka Scanner", // Teks dipersingkat agar lebih compact
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              if (!isExpanded) ...[
+                const SizedBox(width: 12),
+                const Icon(EvaIcons.arrowIosForwardOutline, color: Colors.white, size: 16),
+              ],
+            ],
+          ),
         ),
       ),
     );

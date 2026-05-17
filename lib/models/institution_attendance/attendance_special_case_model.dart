@@ -7,45 +7,23 @@ class AttendanceSpecialCaseModel {
   final String? title;
   final String? description;
 
-  /// Type of special case:
-  /// - "early_dismissal"
-  /// - "late_start"
-  /// - "special_hours"
-  /// - "holiday"
-  /// - "other"
   final String type;
-
-  /// Participant scope:
-  /// - "all"       → all teachers and students
-  /// - "teacher"   → all teachers
-  /// - "student"   → all students
-  /// - "classroom" → specific classrooms or groups
-  ///
-  /// Rules:
-  /// - If participantType == "teacher" and participantIds empty → applies to all teachers.
-  /// - If participantType == "student" and participantIds empty → applies to all students.
-  /// - If participantType == "classroom" and participantIds empty → applies to all classrooms.
   final String participantType;
-
-  /// IDs of specific classrooms, teachers, or students involved.
-  /// Can be null or empty to apply globally to the participant type.
   final List<String>? participantIds;
 
-  /// Optional custom time window (for special hours or early dismissals).
   final Timestamp? startAt;
   final Timestamp? endAt;
-
-  /// Optional date this special case applies to (for single-day overrides).
   final Timestamp? date;
-
-  /// Optional metadata or note.
   final String? note;
 
-  /// When the case was created or updated.
+  // --- 4 PARAMETER TOLERANSI (Dalam Menit) ---
+  final int? checkInEarlyTolerance;
+  final int? checkInLateTolerance;
+  final int? checkOutEarlyTolerance;
+  final int? checkOutLateTolerance;
+
   final Timestamp? createdAt;
   final Timestamp? updatedAt;
-
-  /// Whether normal daily attendance is still allowed.
   final bool allowDailyAttendance;
 
   const AttendanceSpecialCaseModel({
@@ -59,12 +37,14 @@ class AttendanceSpecialCaseModel {
     this.endAt,
     this.date,
     this.note,
+    this.checkInEarlyTolerance,
+    this.checkInLateTolerance,
+    this.checkOutEarlyTolerance,
+    this.checkOutLateTolerance,
     this.createdAt,
     this.updatedAt,
     this.allowDailyAttendance = true,
   });
-
-  // ---------- Firestore Serialization ----------
 
   factory AttendanceSpecialCaseModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
@@ -79,6 +59,10 @@ class AttendanceSpecialCaseModel {
       endAt: data['end_at'],
       date: data['date'],
       note: data['note'],
+      checkInEarlyTolerance: data['check_in_early_tolerance'],
+      checkInLateTolerance: data['check_in_late_tolerance'],
+      checkOutEarlyTolerance: data['check_out_early_tolerance'],
+      checkOutLateTolerance: data['check_out_late_tolerance'],
       createdAt: data['created_at'],
       updatedAt: data['updated_at'],
       allowDailyAttendance: data['allow_daily_attendance'] ?? true,
@@ -96,6 +80,10 @@ class AttendanceSpecialCaseModel {
       'end_at': endAt,
       'date': date,
       'note': note,
+      'check_in_early_tolerance': checkInEarlyTolerance,
+      'check_in_late_tolerance': checkInLateTolerance,
+      'check_out_early_tolerance': checkOutEarlyTolerance,
+      'check_out_late_tolerance': checkOutLateTolerance,
       'created_at': createdAt,
       'updated_at': updatedAt,
       'allow_daily_attendance': allowDailyAttendance,
@@ -103,8 +91,6 @@ class AttendanceSpecialCaseModel {
     if (exceptNull) map.removeWhere((_, v) => v == null);
     return map;
   }
-
-  // ---------- Helper Getters ----------
 
   bool get isEarlyDismissal => type == 'early_dismissal';
   bool get isLateStart => type == 'late_start';
@@ -115,6 +101,5 @@ class AttendanceSpecialCaseModel {
   bool get isForAllTeachers => participantType == 'teacher' && (participantIds == null || participantIds!.isEmpty);
   bool get isForAllStudents => participantType == 'student' && (participantIds == null || participantIds!.isEmpty);
   bool get isForAllClassrooms => participantType == 'classroom' && (participantIds == null || participantIds!.isEmpty);
-
   bool get appliesGlobally => participantType == 'all';
 }

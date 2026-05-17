@@ -354,6 +354,8 @@ class FirestoreReferences extends GetxController {
   // Referensi untuk Custom Attendance / Event
   CollectionReference get customAttendancesRef => _getSubcollectionRef('custom_attendances');
 
+  CollectionReference get institutionAttendanceRecapRef => _getSubcollectionRef('institution_attendance_recaps');
+
   // Dynamic reference untuk record absensi pada suatu event/custom attendance
   CollectionReference customAttendanceRecordsRef({required String sessionId}) {
     _checkInitialization();

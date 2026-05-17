@@ -29,7 +29,7 @@ class StudentScheduleSlotData {
   final ScheduleStatus status;
   final int slotNumber;
   final bool isAttendanceTaken;
-  final String? attendanceStatus; // NEW: Stores 'present', 'absent', etc.
+  final String? attendanceStatus;
 
   StudentScheduleSlotData({
     required this.id,
@@ -53,7 +53,6 @@ class StudentActivityInsight {
   final DateTime dueDate;
   final ActivityDueStatus status;
 
-  // Lazy Loaded Fields
   final RxString subjectName;
   final RxString studyProgramName;
   final Rx<StudentSubmissionStatus> submissionStatus;
@@ -100,9 +99,7 @@ class StudentDashboardController extends GetxController {
   final Map<String, String> _subjectNameMap = {};
   StudentAdmissionModel? _currentAdmission;
 
-  // --- Attendance Filter State ---
   final selectedAttendanceRange = Rx<DateTimeRange>(DateTimeRange(start: DateTime.now().subtract(const Duration(days: 180)), end: DateTime.now().add(const Duration(days: 180))));
-
   List<SubjectAttendanceModel> _cachedAttendanceDocs = [];
 
   // Summary Stats
@@ -152,7 +149,7 @@ class StudentDashboardController extends GetxController {
   void updateAttendanceFilter(DateTimeRange? range) {
     if (range != null) {
       selectedAttendanceRange.value = range;
-      _processAttendanceStats(); // This will now have data to loop through
+      _processAttendanceStats();
     }
   }
 
@@ -170,6 +167,7 @@ class StudentDashboardController extends GetxController {
       await _fetchStudentAdmission(runningYear, studentId);
 
       if (_currentAdmission != null) {
+        // HAPUS CALL KE _fetchTodayAttendanceStatus(studentId);
         await _fetchClassSubjects(runningYear, _currentClassroomId);
         await _fetchScheduleAndSlots(runningYear, _currentClassroomId);
         await _fetchActiveQuizzesAndTasks(runningYear, studentId, _currentClassroomId);
@@ -189,14 +187,8 @@ class StudentDashboardController extends GetxController {
 
     try {
       final runningYear = institutionSettingController?.schoolSetting.value?.runningYear ?? '2025-2026';
-
-      // Fetch all attendance for this class in the running year
       final snapshot = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: _currentClassroomId).where('running_year', isEqualTo: runningYear).get();
-
-      // Populate the cache
       _cachedAttendanceDocs = snapshot.docs.map((doc) => SubjectAttendanceModel.fromFirestore(doc)).toList();
-
-      // Now process the stats for the chart
       _processAttendanceStats();
     } catch (e) {
       debugPrint("Error fetching attendance history: $e");
@@ -271,10 +263,7 @@ class StudentDashboardController extends GetxController {
       return;
     }
 
-    // UPDATED: Now returns a Map<SlotNumber, StatusString>
     final attendanceMap = await _fetchAttendanceMap(classroomId);
-
-    print(attendanceMap);
 
     final now = DateTime.now();
     final isToday = selectedDate.value.year == now.year && selectedDate.value.month == now.month && selectedDate.value.day == now.day;
@@ -315,7 +304,7 @@ class StudentDashboardController extends GetxController {
           status: status,
           slotNumber: slotNum,
           isAttendanceTaken: attendanceMap.containsKey(slotNum),
-          attendanceStatus: myStatus, // Pass the specific status
+          attendanceStatus: myStatus,
         ),
       );
     }
@@ -330,7 +319,6 @@ class StudentDashboardController extends GetxController {
     pendingClassesSelectedDay.value = scheduleSlots.where((s) => s.status != ScheduleStatus.passed).length;
   }
 
-  // --- CHANGED: Return Map<int, String> instead of Set<int> ---
   Future<Map<int, String>> _fetchAttendanceMap(String classroomId) async {
     try {
       final studentId = userController.userData.value?.id;
@@ -342,14 +330,11 @@ class StudentDashboardController extends GetxController {
 
       final snapshot = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('date_time', isGreaterThanOrEqualTo: Timestamp.fromDate(dayStart)).where('date_time', isLessThan: Timestamp.fromDate(dayEnd)).where('running_year', isEqualTo: runningYear).get();
 
-      print('attendance Map ${snapshot.size}');
-
       final Map<int, String> slotStatusMap = {};
 
       for (var doc in snapshot.docs) {
         final data = SubjectAttendanceModel.fromFirestore(doc);
 
-        // Check if attendance data exists for this student
         String status = 'Unknown';
 
         if (data.attendanceData != null && data.attendanceData!.containsKey(studentId)) {
@@ -382,8 +367,6 @@ class StudentDashboardController extends GetxController {
 
       final snapshot = await dbRefs.activityRef.where('type', whereIn: targetTypes.map((t) => Activity.activityTypeString(t)).toList()).where('assignedClassIds', arrayContains: classroomId).get();
 
-      print('snapshot ${snapshot.size}');
-
       final List<Activity> activities = snapshot.docs.map((doc) => Activity.fromFirebase(doc)).toList();
 
       for (var activity in activities) {
@@ -400,8 +383,6 @@ class StudentDashboardController extends GetxController {
 
         if (dueDateTime.isBefore(today)) continue;
         if (dueDateTime.isAfter(sevenDaysFromNow)) continue;
-
-        print('due ${dueDateTime}');
 
         ActivityDueStatus status;
         if (dueDateTime.isAtSameMomentAs(today)) {
@@ -516,7 +497,6 @@ class StudentDashboardController extends GetxController {
 
   Future<void> _fetchPerformanceStats(String runningYear, String classroomId, String studentId) async {
     try {
-      // 1. Calculate Attendance Percentage
       final attSnap = await dbRefs.subjectAttendanceRef.where('classroom_id', isEqualTo: classroomId).where('running_year', isEqualTo: runningYear).get();
 
       int totalSessions = 0;
@@ -533,9 +513,6 @@ class StudentDashboardController extends GetxController {
       }
       performanceMetrics['Attendance'] = totalSessions == 0 ? 0.0 : (presentSessions / totalSessions) * 100;
 
-      // ---------------------------------------------------------
-      // 2. Fetch ALL Assigned Activities (The Denominator)
-      // ---------------------------------------------------------
       final activitySnapshot = await dbRefs.activityRef.where('assignedClassIds', arrayContains: classroomId).get();
 
       final Set<String> assignedQuizIds = {};
@@ -544,8 +521,6 @@ class StudentDashboardController extends GetxController {
       for (var doc in activitySnapshot.docs) {
         final activity = Activity.fromFirebase(doc);
 
-        // Filter by running year if your Activity model has it, otherwise assume active
-        // Logic assumes fetching all for the class context
         if (activity.type == ActivityType.quiz) {
           assignedQuizIds.add(activity.id);
         } else if (activity.type == ActivityType.task) {
@@ -553,33 +528,22 @@ class StudentDashboardController extends GetxController {
         }
       }
 
-      // ---------------------------------------------------------
-      // 3. Calculate Quiz Performance
-      // ---------------------------------------------------------
       double totalQuizScore = 0.0;
 
       if (assignedQuizIds.isNotEmpty) {
-        // Fetch valid results for this student
-        final quizResultsSnapshot = await dbRefs.quizResultRef
-            .where('userId', isEqualTo: studentId)
-            .where('runningYear', isEqualTo: runningYear) // Changed to snake_case to match your DB convention usually
-            .where('isValidated', isEqualTo: true) // Optional: specific to your logic
-            .get();
+        final quizResultsSnapshot = await dbRefs.quizResultRef.where('userId', isEqualTo: studentId).where('runningYear', isEqualTo: runningYear).where('isValidated', isEqualTo: true).get();
 
         final Map<String, double> bestQuizScores = {};
 
         for (var doc in quizResultsSnapshot.docs) {
           final result = QuizResultModel.fromFirestore(doc);
 
-          // Only count if this result belongs to a currently assigned quiz
           if (assignedQuizIds.contains(result.activityId)) {
-            // Calculate percentage safely
             double currentPercentage = result.markPercentage ?? 0.0;
             if (currentPercentage == 0.0 && (result.maxMark ?? 0) > 0) {
               currentPercentage = (result.totalMark ?? 0) / result.maxMark! * 100;
             }
 
-            // Logic: Keep the BEST score if multiple attempts exist
             if (bestQuizScores.containsKey(result.activityId)) {
               if (currentPercentage > bestQuizScores[result.activityId]!) {
                 bestQuizScores[result.activityId] = currentPercentage;
@@ -590,26 +554,15 @@ class StudentDashboardController extends GetxController {
           }
         }
 
-        // Sum the best score for every attempted quiz
         totalQuizScore = bestQuizScores.values.fold(0.0, (sum, score) => sum + score);
       }
 
-      // Average = (Total Score of Submitted) / (Total Number of ASSIGNED Quizzes)
-      // If a student missed a quiz, it contributes 0 to the sum but keeps the denominator high.
       performanceMetrics['Quiz'] = assignedQuizIds.isNotEmpty ? (totalQuizScore / assignedQuizIds.length) : 0.0;
 
-      // ---------------------------------------------------------
-      // 4. Calculate Task Performance
-      // ---------------------------------------------------------
       double totalTaskScore = 0.0;
 
       if (assignedTaskIds.isNotEmpty) {
-        // Fetch accepted tasks
-        final taskSubSnapshot = await dbRefs.taskSubmissionsRef
-            .where('studentIds', arrayContains: studentId)
-            .where('runningYear', isEqualTo: runningYear)
-            .where('status', isEqualTo: 'accepted') // Only count accepted/graded
-            .get();
+        final taskSubSnapshot = await dbRefs.taskSubmissionsRef.where('studentIds', arrayContains: studentId).where('runningYear', isEqualTo: runningYear).where('status', isEqualTo: 'accepted').get();
 
         final Map<String, double> taskScores = {};
 
@@ -618,7 +571,6 @@ class StudentDashboardController extends GetxController {
 
           if (assignedTaskIds.contains(submission.activityId)) {
             double score = (submission.grade ?? 0).toDouble();
-            // Store (overwrite is fine for tasks as usually 1 submission per student)
             taskScores[submission.activityId] = score;
           }
         }
@@ -626,7 +578,6 @@ class StudentDashboardController extends GetxController {
         totalTaskScore = taskScores.values.fold(0.0, (sum, score) => sum + score);
       }
 
-      // Average = (Total Score of Accepted Tasks) / (Total Number of ASSIGNED Tasks)
       performanceMetrics['Task'] = assignedTaskIds.isNotEmpty ? (totalTaskScore / assignedTaskIds.length) : 0.0;
     } catch (e) {
       debugPrint("Error fetching performance stats: $e");

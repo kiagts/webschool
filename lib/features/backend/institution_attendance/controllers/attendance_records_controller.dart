@@ -9,6 +9,9 @@ import 'package:skulhub/models/institution_attendance/attendance_special_case_mo
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
+// Import AcademyService untuk mengambil daftar kelas
+import 'package:skulhub/utils/services/academy_service.dart';
+
 class AttendanceSessionItem {
   final String? id;
   final String title;
@@ -17,15 +20,15 @@ class AttendanceSessionItem {
   AttendanceSessionItem({this.id, required this.title, required this.type});
 }
 
-class AttendanceRecapController extends GetxController {
+class AttendanceRecordsController extends GetxController {
   final BuildContext context;
-  AttendanceRecapController({required this.context});
+  AttendanceRecordsController({required this.context});
 
   final dbRefs = Get.find<FirestoreReferences>();
   final InstitutionSettingController settingController = Get.find<InstitutionSettingController>();
 
   final isLoading = true.obs;
-  final isFetchingRecords = false.obs; // STATE BARU UNTUK SILENT LOADING
+  final isFetchingRecords = false.obs;
 
   final selectedDate = DateTime.now().obs;
 
@@ -33,7 +36,12 @@ class AttendanceRecapController extends GetxController {
   final selectedSessionId = RxnString();
 
   final studentRecords = RxList<Map<String, dynamic>>([]);
+
+  // --- FITUR FILTER & SEARCH ---
   final filterMode = 'all'.obs;
+  final searchQuery = ''.obs;
+  final selectedClassFilter = 'Semua Kelas'.obs;
+  final availableClasses = RxList<String>(['Semua Kelas']);
 
   final totalStudents = 0.obs;
   final presentCount = 0.obs;
@@ -43,7 +51,21 @@ class AttendanceRecapController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _fetchClasses();
     _fetchSessionsAndRecords();
+  }
+
+  // --- AMBIL MASTER DATA KELAS DARI ACADEMY SERVICE ---
+  Future<void> _fetchClasses() async {
+    try {
+      final classModels = await AcademyService.getClassroom();
+      List<String> classNames = classModels.map((c) => c.name ?? '-').toSet().toList();
+      classNames.sort();
+
+      availableClasses.assignAll(['Semua Kelas', ...classNames]);
+    } catch (e) {
+      debugPrint("Error fetching classes: $e");
+    }
   }
 
   void changeDate(DateTime newDate) {
@@ -52,9 +74,11 @@ class AttendanceRecapController extends GetxController {
   }
 
   void changeSession(String? sessionId) {
-    if (selectedSessionId.value == sessionId) return; // Cegah reload jika tap sesi yang sama
+    if (selectedSessionId.value == sessionId) return;
     selectedSessionId.value = sessionId;
     filterMode.value = 'all';
+    searchQuery.value = '';
+    selectedClassFilter.value = 'Semua Kelas';
     _fetchRecordsOnly();
   }
 
@@ -62,13 +86,28 @@ class AttendanceRecapController extends GetxController {
     filterMode.value = mode;
   }
 
+  // --- GETTER UNTUK LIST YANG SUDAH DI-FILTER & DI-SEARCH ---
   List<Map<String, dynamic>> get filteredStudentRecords {
+    var list = studentRecords.toList();
+
+    // 1. Filter by Status Kehadiran
     if (filterMode.value == 'attended') {
-      return studentRecords.where((r) => r['status'] == 'present' || r['status'] == 'late').toList();
+      list = list.where((r) => r['status'] != 'absent').toList();
     } else if (filterMode.value == 'absent') {
-      return studentRecords.where((r) => r['status'] == 'absent').toList();
+      list = list.where((r) => r['status'] == 'absent').toList();
     }
-    return studentRecords;
+
+    // 2. Filter by Kelas
+    if (selectedClassFilter.value != 'Semua Kelas') {
+      list = list.where((r) => r['class_name'] == selectedClassFilter.value).toList();
+    }
+
+    // 3. Filter by Pencarian Nama
+    if (searchQuery.value.isNotEmpty) {
+      list = list.where((r) => r['name'].toString().toLowerCase().contains(searchQuery.value.toLowerCase())).toList();
+    }
+
+    return list;
   }
 
   Future<void> _fetchSessionsAndRecords() async {
@@ -97,17 +136,18 @@ class AttendanceRecapController extends GetxController {
       availableSessions.assignAll(sessions);
       selectedSessionId.value = null;
       filterMode.value = 'all';
+      searchQuery.value = '';
+      selectedClassFilter.value = 'Semua Kelas';
 
       await _fetchRecordsOnly();
     } catch (e) {
       debugPrint("Error fetching sessions: $e");
     } finally {
-      isLoading.value = false; // Matikan loading utama
+      isLoading.value = false;
     }
   }
 
   Future<void> _fetchRecordsOnly() async {
-    // Hanya memicu loading list siswa secara silent
     isFetchingRecords.value = true;
     try {
       final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
@@ -139,15 +179,27 @@ class AttendanceRecapController extends GetxController {
         final record = recordsMap[student.userId];
         String status = 'absent';
         Timestamp? checkInTime;
+        Timestamp? checkOutTime;
+        String? checkInStatus;
+        String? checkOutStatus;
         String? scannedBy;
 
         if (record != null) {
           status = record.status;
           checkInTime = record.checkInTime;
+          checkOutTime = record.checkOutTime;
+          checkInStatus = record.checkInStatus;
+          checkOutStatus = record.checkOutStatus;
           scannedBy = record.scannedBy;
 
-          if (status == 'present') tempPresent++;
-          if (status == 'late') tempLate++;
+          // Perhitungan statistik (Mengikuti global status)
+          if (status == 'present' || status == 'early' || status == 'late_checkout') {
+            tempPresent++;
+          } else if (status == 'late' || status == 'late_and_early') {
+            tempLate++;
+          } else if (status == 'absent') {
+            tempAbsent++;
+          }
         } else {
           tempAbsent++;
         }
@@ -158,6 +210,9 @@ class AttendanceRecapController extends GetxController {
           'class_name': student.className ?? '-',
           'status': status,
           'check_in_time': checkInTime,
+          'check_out_time': checkOutTime,
+          'check_in_status': checkInStatus,
+          'check_out_status': checkOutStatus,
           'scanned_by': scannedBy,
         });
       }
@@ -172,7 +227,6 @@ class AttendanceRecapController extends GetxController {
     } catch (e) {
       debugPrint("Error fetching records: $e");
     } finally {
-      // Tambahkan jeda visual agar transisinya terasa lebih natural
       await Future.delayed(const Duration(milliseconds: 300));
       isFetchingRecords.value = false;
     }

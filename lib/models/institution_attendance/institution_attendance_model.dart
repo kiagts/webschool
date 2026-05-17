@@ -80,19 +80,27 @@ class AttendanceRule {
   /// Map of daily rules, key: "monday", "tuesday", etc.
   final Map<String, DailyTimeRule> dailyRules;
 
-  /// Tolerances in minutes (Global untuk semua hari).
+  // --- 4 PARAMETER TOLERANSI (DALAM MENIT) ---
+  /// Berapa menit SEBELUM jam masuk mesin absen boleh menerima scan? (Mencegah absen subuh)
   final int checkInEarlyTolerance;
+
+  /// Berapa menit SETELAH jam masuk siswa dianggap terlambat?
   final int checkInLateTolerance;
+
+  /// Berapa menit SEBELUM jam pulang siswa diizinkan scan untuk "Pulang Cepat"?
   final int checkOutEarlyTolerance;
+
+  /// Berapa menit SETELAH jam pulang siswa masih dianggap "Pulang Tepat"?
   final int checkOutLateTolerance;
+
   final bool allowWeekendOverride;
 
   AttendanceRule({
     required this.dailyRules,
-    this.checkInEarlyTolerance = 10,
-    this.checkInLateTolerance = 10,
-    this.checkOutEarlyTolerance = 10,
-    this.checkOutLateTolerance = 10,
+    this.checkInEarlyTolerance = 60, // Mesin baru buka 60 mnt sebelum jam masuk
+    this.checkInLateTolerance = 15, // Telat setelah 15 mnt
+    this.checkOutEarlyTolerance = 30, // Boleh pulang cepat maks 30 mnt sebelum bel
+    this.checkOutLateTolerance = 60, // Lewat 60 mnt setelah bel = status lain/lembur
     this.allowWeekendOverride = false,
   });
 
@@ -112,10 +120,10 @@ class AttendanceRule {
 
     return AttendanceRule(
       dailyRules: parsedDaily,
-      checkInEarlyTolerance: data['checkin_early_tolerance'] ?? 10,
-      checkInLateTolerance: data['checkin_late_tolerance'] ?? 10,
-      checkOutEarlyTolerance: data['checkout_early_tolerance'] ?? 10,
-      checkOutLateTolerance: data['checkout_late_tolerance'] ?? 10,
+      checkInEarlyTolerance: data['checkin_early_tolerance'] ?? 60,
+      checkInLateTolerance: data['checkin_late_tolerance'] ?? 15,
+      checkOutEarlyTolerance: data['checkout_early_tolerance'] ?? 30,
+      checkOutLateTolerance: data['checkout_late_tolerance'] ?? 60,
       allowWeekendOverride: data['allow_weekend_override'] ?? false,
     );
   }

@@ -7,9 +7,6 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../../../../utils/services/academy_service.dart';
 
-// TODO: Sesuaikan path import AcademyService ini dengan struktur folder Anda
-// import 'package:skulhub/features/backend/.../academy_service.dart';
-
 class SpecialCaseFormController extends GetxController {
   final BuildContext context;
   final AttendanceSpecialCaseModel? existingCase;
@@ -24,6 +21,12 @@ class SpecialCaseFormController extends GetxController {
   final titleController = TextEditingController();
   final descriptionController = TextEditingController();
   final noteController = TextEditingController();
+
+  // --- 4 FORM CONTROLLERS BARU UNTUK TOLERANSI ---
+  final checkInEarlyToleranceCtrl = TextEditingController();
+  final checkInLateToleranceCtrl = TextEditingController();
+  final checkOutEarlyToleranceCtrl = TextEditingController();
+  final checkOutLateToleranceCtrl = TextEditingController();
 
   // State Variables
   final selectedType = 'holiday'.obs;
@@ -51,6 +54,10 @@ class SpecialCaseFormController extends GetxController {
     titleController.dispose();
     descriptionController.dispose();
     noteController.dispose();
+    checkInEarlyToleranceCtrl.dispose();
+    checkInLateToleranceCtrl.dispose();
+    checkOutEarlyToleranceCtrl.dispose();
+    checkOutLateToleranceCtrl.dispose();
     super.onClose();
   }
 
@@ -58,7 +65,6 @@ class SpecialCaseFormController extends GetxController {
   Future<void> _fetchClasses() async {
     isFetchingClasses.value = true;
     try {
-      // Mengambil daftar kelas sesuai tahun ajaran aktif
       final classModels = await AcademyService.getClassroom();
 
       final classes = classModels.map((cls) {
@@ -68,7 +74,6 @@ class SpecialCaseFormController extends GetxController {
         };
       }).toList();
 
-      // Urutkan berdasarkan nama (A-Z)
       classes.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
       availableClasses.assignAll(classes);
     } catch (e) {
@@ -86,6 +91,12 @@ class SpecialCaseFormController extends GetxController {
     selectedType.value = data.type;
     selectedParticipant.value = data.participantType;
     allowDailyAttendance.value = data.allowDailyAttendance;
+
+    // Populasikan 4 Toleransi (Biarkan kosong jika null)
+    checkInEarlyToleranceCtrl.text = data.checkInEarlyTolerance?.toString() ?? '';
+    checkInLateToleranceCtrl.text = data.checkInLateTolerance?.toString() ?? '';
+    checkOutEarlyToleranceCtrl.text = data.checkOutEarlyTolerance?.toString() ?? '';
+    checkOutLateToleranceCtrl.text = data.checkOutLateTolerance?.toString() ?? '';
 
     if (data.participantType == 'classroom' && data.participantIds != null) {
       selectedClassIds.assignAll(data.participantIds!);
@@ -139,6 +150,14 @@ class SpecialCaseFormController extends GetxController {
         startAt: _combineDateAndTime(selectedDate.value, startTime.value),
         endAt: _combineDateAndTime(selectedDate.value, endTime.value),
         allowDailyAttendance: allowDailyAttendance.value,
+
+        // --- 4 PARAMETER TOLERANSI ---
+        // Jika text kosong, hasilnya null. (Sistem akan mengikut aturan master).
+        checkInEarlyTolerance: int.tryParse(checkInEarlyToleranceCtrl.text.trim()),
+        checkInLateTolerance: int.tryParse(checkInLateToleranceCtrl.text.trim()),
+        checkOutEarlyTolerance: int.tryParse(checkOutEarlyToleranceCtrl.text.trim()),
+        checkOutLateTolerance: int.tryParse(checkOutLateToleranceCtrl.text.trim()),
+
         createdAt: existingCase?.createdAt ?? Timestamp.now(),
         updatedAt: Timestamp.now(),
       );

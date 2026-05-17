@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:shared_preferences/shared_preferences.dart'; // IMPORTED FOR QUICK MENU
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/dashboard/calendar_component.dart';
@@ -19,11 +20,14 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../../announcement_tile_component.dart';
 import 'package:intl/intl.dart';
-import 'package:fl_chart/fl_chart.dart'; // IMPORTED FOR CHARTS
+import 'package:fl_chart/fl_chart.dart';
 
-// Date Range Picker Import
+import '../../../institution_attendance/views/student_qr_scanner_screen.dart';
+
+// --- IMPORT KOMPONEN CARD BARU ---
+import '../components/student_today_attendance_card.dart';
+
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
-
 import '../controllers/student_dashboard_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 
@@ -41,7 +45,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   List<QuickMenuItem> _activeMenuOrder = [];
   bool _isLoadingMenus = true;
 
-  // Master list of all available menus (Filtered for Students based on sidebar.dart)
   final List<QuickMenuItem> _masterMenuList = [
     QuickMenuItem(id: 'classroom', translationKey: 'classroom', icon: EvaIcons.inboxOutline, color: const Color(0xFF6A82FB), route: AppUrl.classroom),
     QuickMenuItem(id: 'community', translationKey: 'community', icon: EvaIcons.bookOpenOutline, color: const Color(0xFF11998e), route: AppUrl.community),
@@ -117,6 +120,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _buildOperationalHeader(context),
+                  const SizedBox(height: 24),
+
+                  // PANGGILAN WIDGET COMPONENT TERPISAH
+                  const StudentTodayAttendanceCard(),
+                  const SizedBox(height: 24),
+
                   _buildSummaryGrid(crossAxisCount: 2),
                   const SizedBox(height: 30),
                   AnnouncementTilePage(),
@@ -153,6 +163,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _buildOperationalHeader(context),
+                const SizedBox(height: 24),
+
+                // PANGGILAN WIDGET COMPONENT TERPISAH
+                const StudentTodayAttendanceCard(),
+                const SizedBox(height: 24),
+
                 _buildSummaryGrid(crossAxisCount: 4),
                 const SizedBox(height: 30),
                 AnnouncementTilePage(),
@@ -162,16 +179,12 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 SizedBox(height: 250, child: _buildActiveActivitiesSection()),
                 const SizedBox(height: kSpacing * 2),
 
-                // Desktop: Performance Chart next to Activity List
                 SizedBox(
                   height: 350,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        flex: 1,
-                        child: _buildAttendanceSection(),
-                      ),
+                      Expanded(flex: 1, child: _buildAttendanceSection()),
                       const SizedBox(width: kSpacing * 2),
                       Expanded(flex: 1, child: _buildPerformanceSection()),
                     ],
@@ -206,6 +219,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _buildOperationalHeader(context),
+                const SizedBox(height: 24),
+
+                // PANGGILAN WIDGET COMPONENT TERPISAH
+                const StudentTodayAttendanceCard(),
+                const SizedBox(height: 24),
+
                 _buildSummaryGrid(crossAxisCount: 4),
                 const SizedBox(height: 40),
                 AnnouncementTilePage(),
@@ -215,16 +235,12 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 SizedBox(height: 250, child: _buildActiveActivitiesSection()),
                 const SizedBox(height: kSpacing),
 
-                // Desktop: Performance Chart next to Activity List
                 SizedBox(
                   height: 350,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        flex: 2,
-                        child: _buildAttendanceSection(),
-                      ),
+                      Expanded(flex: 2, child: _buildAttendanceSection()),
                       const SizedBox(width: kSpacing * 2),
                       Expanded(flex: 1, child: _buildPerformanceSection()),
                     ],
@@ -249,6 +265,160 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
   }
 
+  // ====================================================================
+  // --- KOMPONEN: OPERATIONAL HEADER (LIVE CLOCK + SCANNER SISWA) ---
+  // ====================================================================
+  Widget _buildOperationalHeader(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Theme.of(context).primaryColor, Theme.of(context).primaryColor.withOpacity(0.8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Theme.of(context).primaryColor.withOpacity(0.3),
+            blurRadius: 15,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ResponsiveBuilder(
+        mobileBuilder: (context, constraints) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildLiveClockContent(),
+              const SizedBox(height: 20),
+              _buildScannerLauncherButton(isExpanded: true),
+            ],
+          );
+        },
+        tabletBuilder: (context, constraints) => _buildOperationalHeaderDesktop(),
+        desktopBuilder: (context, constraints) => _buildOperationalHeaderDesktop(),
+      ),
+    );
+  }
+
+  Widget _buildOperationalHeaderDesktop() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        _buildLiveClockContent(),
+        _buildScannerLauncherButton(isExpanded: false),
+      ],
+    );
+  }
+
+  Widget _buildLiveClockContent() {
+    return StreamBuilder(
+      stream: Stream.periodic(const Duration(seconds: 1)),
+      builder: (context, snapshot) {
+        final now = DateTime.now();
+        final timeString = DateFormat('HH:mm:ss').format(now);
+        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(now);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: Colors.greenAccent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    "WAKTU SISTEM",
+                    style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              timeString,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 34,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 2.0,
+                height: 1.0,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              dateString,
+              style: TextStyle(
+                color: Colors.white.withOpacity(0.85),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildScannerLauncherButton({required bool isExpanded}) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          AppRoutes.pushGlobalScreen(child: const StudentQrScannerScreen());
+        },
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          width: isExpanded ? double.infinity : null,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withOpacity(0.3), width: 1),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 18),
+              const SizedBox(width: 8),
+              const Text(
+                "Scan QR Absensi",
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              if (!isExpanded) ...[
+                const SizedBox(width: 12),
+                const Icon(EvaIcons.arrowIosForwardOutline, color: Colors.white, size: 16),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // --- Quick Menu Components ---
 
   Widget _buildQuickMenuGrid(BuildContext context) {
@@ -265,19 +435,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         bool isTablet = ResponsiveBuilder.isTablet(context);
         bool isMobile = ResponsiveBuilder.isMobile(context);
 
-        // Universal limit of 5 for Student Dashboard
         int limit = 5;
-
-        // 6 Columns for Desktop, 3 for Tablet, 3 for Mobile
         int crossAxisCount = isDesktop ? 6 : 3;
-
-        // Tighter spacing for compact look
         double gridSpacing = isMobile ? 8.0 : 12.0;
 
         double totalSpacing = gridSpacing * (crossAxisCount - 1);
         double itemWidth = (constraints.maxWidth - totalSpacing) / crossAxisCount;
 
-        // Take the top items to leave room for the "More" button
         List<QuickMenuItem> displayMenus = _activeMenuOrder.take(limit).toList();
 
         return Column(
@@ -303,7 +467,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                     onTap: () => context.go(item.route),
                   ),
                 ),
-                // The "More" Button
                 _buildMenuCard(
                   title: AppHelper.translate("more").toTitleCase(),
                   icon: EvaIcons.gridOutline,
@@ -343,11 +506,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                color: color,
-                size: isMobile ? 26 : 32,
-              ),
+              Icon(icon, color: color, size: isMobile ? 26 : 32),
               SizedBox(height: isMobile ? 8 : 12),
               Text(
                 title,
@@ -395,42 +554,39 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
   }
 
-  // --- Components ---
-
   Widget _buildSummaryGrid({required int crossAxisCount}) {
     return Obx(() {
       final selectedDate = controller.selectedDate.value;
       final dayName = DateFormat('EEE', 'en_US').format(selectedDate);
 
-      // Student Specific Stats
       final stats = [
         _StatData(
           "Classes ($dayName)",
           controller.totalClassesSelectedDay.value.toString(),
           EvaIcons.bellOutline,
-          const Color(0xFFD6DFFF), // Soft blue background
-          const Color(0xFF6A82FB), // Primary App Color
+          const Color(0xFFD6DFFF),
+          const Color(0xFF6A82FB),
         ),
         _StatData(
           "Left Today",
           controller.pendingClassesSelectedDay.value.toString(),
           EvaIcons.clockOutline,
-          const Color(0xFFC7F0E6), // Soft teal background
-          const Color(0xFF1CB59C), // Deep Teal accent
+          const Color(0xFFC7F0E6),
+          const Color(0xFF1CB59C),
         ),
         _StatData(
           "Pending Tasks",
           controller.pendingTasks.value.toString(),
           EvaIcons.edit2Outline,
-          const Color(0xFFFFD6E0), // Soft coral/pink background
-          const Color(0xFFF05A7E), // Deep Coral/Pink accent
+          const Color(0xFFFFD6E0),
+          const Color(0xFFF05A7E),
         ),
         _StatData(
           "Pending Quizzes",
           controller.pendingQuizzes.value.toString(),
           EvaIcons.questionMarkCircleOutline,
-          const Color(0xFFFFE8B3), // Soft golden-yellow background
-          const Color(0xFFF59E0B), // Deep Amber/Gold accent
+          const Color(0xFFFFE8B3),
+          const Color(0xFFF59E0B),
         ),
       ];
 
@@ -456,10 +612,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       decoration: BoxDecoration(
         color: stat.backgroundColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: stat.accentColor.withOpacity(0.4),
-          width: 1.5,
-        ),
+        border: Border.all(color: stat.accentColor.withOpacity(0.4), width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -469,10 +622,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.6),
-                  borderRadius: BorderRadius.circular(10),
-                ),
+                decoration: BoxDecoration(color: Colors.white.withOpacity(0.6), borderRadius: BorderRadius.circular(10)),
                 child: Icon(stat.icon, color: stat.accentColor, size: 22),
               ),
               Container(
@@ -488,19 +638,12 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           const SizedBox(height: 16),
           Text(
             stat.value,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: stat.accentColor,
-            ),
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold, color: stat.accentColor),
           ),
           const SizedBox(height: 4),
           Text(
             stat.title,
-            style: TextStyle(
-              color: stat.accentColor.withOpacity(0.8),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(color: stat.accentColor.withOpacity(0.8), fontSize: 13, fontWeight: FontWeight.w600),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -532,7 +675,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               final quiz = metrics['Quiz'] ?? 0.0;
               final task = metrics['Task'] ?? 0.0;
 
-              // Simple Average for Scorecard
               final double overallScore = (attendance + quiz + task) / 3;
 
               return Row(
@@ -548,26 +690,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                           child: Stack(
                             children: [
                               Center(
-                                child: SizedBox(
-                                  height: 100,
-                                  width: 100,
-                                  child: CircularProgressIndicator(
-                                    value: 1,
-                                    strokeWidth: 10,
-                                    color: Colors.grey.withOpacity(0.1),
-                                  ),
-                                ),
+                                child: SizedBox(height: 100, width: 100, child: CircularProgressIndicator(value: 1, strokeWidth: 10, color: Colors.grey.withOpacity(0.1))),
                               ),
                               Center(
                                 child: SizedBox(
                                   height: 100,
                                   width: 100,
-                                  child: CircularProgressIndicator(
-                                    value: overallScore / 100,
-                                    strokeWidth: 10,
-                                    strokeCap: StrokeCap.round,
-                                    color: _getScoreColor(overallScore),
-                                  ),
+                                  child: CircularProgressIndicator(value: overallScore / 100, strokeWidth: 10, strokeCap: StrokeCap.round, color: _getScoreColor(overallScore)),
                                 ),
                               ),
                               Center(
@@ -588,10 +717,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                         const SizedBox(height: 12),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: _getScoreColor(overallScore).withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                          decoration: BoxDecoration(color: _getScoreColor(overallScore).withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
                           child: Text(
                             _getScoreLabel(overallScore),
                             style: TextStyle(color: _getScoreColor(overallScore), fontWeight: FontWeight.bold, fontSize: 12),
@@ -641,13 +767,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           ],
         ),
         const SizedBox(height: 6),
-        LinearProgressIndicator(
-          value: value / 100,
-          backgroundColor: color.withOpacity(0.1),
-          color: color,
-          minHeight: 6,
-          borderRadius: BorderRadius.circular(3),
-        ),
+        LinearProgressIndicator(value: value / 100, backgroundColor: color.withOpacity(0.1), color: color, minHeight: 6, borderRadius: BorderRadius.circular(3)),
       ],
     );
   }
@@ -667,7 +787,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     return "At Risk";
   }
 
-  // --- Active Activities Section ---
   Widget _buildActiveActivitiesSection() {
     return Container(
       decoration: _cardDecoration(context),
@@ -678,10 +797,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                "My Due Work",
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-              ),
+              Text("My Due Work", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
               Icon(EvaIcons.listOutline, color: Theme.of(context).primaryColor),
             ],
           ),
@@ -693,10 +809,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               }
               if (controller.activeActivities.isEmpty) {
                 return Center(
-                  child: Text(
-                    "You're all caught up! No due tasks.",
-                    style: TextStyle(color: Colors.grey.shade500),
-                  ),
+                  child: Text("You're all caught up! No due tasks.", style: TextStyle(color: Colors.grey.shade500)),
                 );
               }
               return ListView.separated(
@@ -731,15 +844,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       statusColor = const Color(0xFFFF9966);
     }
 
-    double cardWidth = 300;
-
     return InkWell(
       onTap: () => context.push('${AppUrl.classroom}/${activity.classroomId}/study-program/${activity.studyProgramId}?activity=${activity.activityId}'),
       child: Container(
-        width: cardWidth,
+        width: 300,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor.withOpacity(0.5), // Transparent styling
+          color: Theme.of(context).cardColor.withOpacity(0.5),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 1),
         ),
@@ -786,7 +897,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
                 ),
-                const Spacer(), // Pushes bottom content down
+                const Spacer(),
                 Row(
                   children: [
                     Icon(EvaIcons.bookOpenOutline, size: 14, color: Colors.grey.shade500),
@@ -829,10 +940,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
 
                   return Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: statusBadgeColor,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
+                    decoration: BoxDecoration(color: statusBadgeColor, borderRadius: BorderRadius.circular(20)),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -855,10 +963,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 child: Container(
                   width: 6,
                   height: 6,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.red,
-                  ),
+                  decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.red),
                 ),
               ),
           ],
@@ -867,7 +972,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
   }
 
-  // --- Attendance Section ---
   Widget _buildAttendanceSection() {
     return Container(
       decoration: _cardDecoration(context),
@@ -893,13 +997,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             ],
           ),
           const SizedBox(height: 5),
-          // Show current range label
-          Obx(
-            () => Text(
-              "${DateFormat('MMM yyyy').format(controller.selectedAttendanceRange.value.start)} - ${DateFormat('MMM yyyy').format(controller.selectedAttendanceRange.value.end)}",
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
-            ),
-          ),
+          Obx(() => Text("${DateFormat('MMM yyyy').format(controller.selectedAttendanceRange.value.start)} - ${DateFormat('MMM yyyy').format(controller.selectedAttendanceRange.value.end)}", style: TextStyle(fontSize: 11, color: Colors.grey.shade500))),
           const SizedBox(height: kSpacing),
           Expanded(child: _AttendanceLineChart(controller: controller)),
           const SizedBox(height: 10),
@@ -929,12 +1027,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       footerBuilder: ({selectedDateRange}) {
         return Row(
           children: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(context, rootNavigator: true).pop();
-              },
-              child: const Text("Close"),
-            ),
+            TextButton(onPressed: () => Navigator.of(context, rootNavigator: true).pop(), child: const Text("Close")),
             TextButton(
               onPressed: () {
                 if (selectedDateRange != null) {
@@ -955,27 +1048,14 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             ? []
             : [
                 drp.QuickDateRange(dateRange: null, label: "All Time (Remove Filter)"),
-                drp.QuickDateRange(
-                  label: 'Last 7 days',
-                  dateRange: drp.DateRange(
-                    DateTime.now().subtract(const Duration(days: 7)),
-                    DateTime.now(),
-                  ),
-                ),
-                drp.QuickDateRange(
-                  label: 'Last 30 days',
-                  dateRange: drp.DateRange(
-                    DateTime.now().subtract(const Duration(days: 30)),
-                    DateTime.now(),
-                  ),
-                ),
+                drp.QuickDateRange(label: 'Last 7 days', dateRange: drp.DateRange(DateTime.now().subtract(const Duration(days: 7)), DateTime.now())),
+                drp.QuickDateRange(label: 'Last 30 days', dateRange: drp.DateRange(DateTime.now().subtract(const Duration(days: 30)), DateTime.now())),
               ],
         maximumDateRangeLength: 365,
       ),
     );
   }
 
-  // --- Timeline Section ---
   Widget _buildTimelineSection() {
     return Container(
       padding: const EdgeInsets.all(kSpacing),
@@ -991,10 +1071,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 Text("My Schedule", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                 TextButton.icon(
                   icon: const Icon(EvaIcons.calendarOutline, size: 16),
-                  label: Text(
-                    dateString,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
+                  label: Text(dateString, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                   onPressed: () => _pickDate(context),
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1005,9 +1082,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               ],
             );
           }),
-
           const SizedBox(height: 15),
-
           Expanded(
             child: Obx(() {
               if ((controller.isLoading.value && controller.scheduleSlots.isEmpty) || controller.updatingDate.value) {
@@ -1130,15 +1205,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 children: [
                   Text(
                     slot.timeRange.startTime.format(context),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: slot.status == ScheduleStatus.inProgress ? accentColor : null,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold, color: slot.status == ScheduleStatus.inProgress ? accentColor : null),
                   ),
-                  Text(
-                    slot.timeRange.endTime.format(context),
-                    style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
-                  ),
+                  Text(slot.timeRange.endTime.format(context), style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
                 ],
               ),
             ),
@@ -1152,19 +1221,12 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: Colors.white,
-                    border: Border.all(
-                      color: slot.status == ScheduleStatus.inProgress ? accentColor : Colors.grey.shade300,
-                      width: slot.status == ScheduleStatus.inProgress ? 3 : 2,
-                    ),
+                    border: Border.all(color: slot.status == ScheduleStatus.inProgress ? accentColor : Colors.grey.shade300, width: slot.status == ScheduleStatus.inProgress ? 3 : 2),
                   ),
                 ),
                 if (!isLast)
                   Expanded(
-                    child: Container(
-                      width: 2,
-                      color: Colors.grey.shade200,
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                    ),
+                    child: Container(width: 2, color: Colors.grey.shade200, margin: const EdgeInsets.symmetric(vertical: 4)),
                   ),
               ],
             ),
@@ -1175,7 +1237,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 child: Container(
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor.withOpacity(0.5), // Transparent styling
+                    color: Theme.of(context).cardColor.withOpacity(0.5),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 1),
                   ),
@@ -1190,20 +1252,11 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text(
-                                  slot.subjectName,
-                                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                  ),
-                                ),
+                                Text(slot.subjectName, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
                                 const SizedBox(height: 12),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: badgeBgColor,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
+                                  decoration: BoxDecoration(color: badgeBgColor, borderRadius: BorderRadius.circular(8)),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -1211,12 +1264,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                                       const SizedBox(width: 6),
                                       Text(
                                         statusText.toUpperCase(),
-                                        style: TextStyle(
-                                          color: badgeTextColor,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                          letterSpacing: 0.5,
-                                        ),
+                                        style: TextStyle(color: badgeTextColor, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5),
                                       ),
                                     ],
                                   ),
@@ -1258,7 +1306,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
   }
 
-  // --- Semi-Transparent Card Theme ---
   BoxDecoration _cardDecoration(BuildContext context) {
     return BoxDecoration(
       color: Theme.of(context).cardColor.withOpacity(0.5),
@@ -1268,7 +1315,6 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   }
 }
 
-// --- DATA MODEL ---
 class _StatData {
   final String title;
   final String value;
@@ -1309,24 +1355,16 @@ class _AttendanceLineChart extends StatelessWidget {
   Widget build(BuildContext context) {
     return Obx(() {
       final statsMap = controller.filteredAttendanceStats;
-
-      // Sort keys to ensure chronological order
       final sortedKeys = statsMap.keys.toList()..sort((a, b) => a.compareTo(b));
 
-      if (sortedKeys.isEmpty) {
-        return const Center(child: Text("No data for this range"));
-      }
+      if (sortedKeys.isEmpty) return const Center(child: Text("No data for this range"));
 
       return LineChart(
         LineChartData(
           gridData: FlGridData(
             show: true,
             drawVerticalLine: false,
-            getDrawingHorizontalLine: (value) => FlLine(
-              color: Colors.grey.withOpacity(0.15),
-              strokeWidth: 1,
-              dashArray: [5, 5],
-            ),
+            getDrawingHorizontalLine: (value) => FlLine(color: Colors.grey.withOpacity(0.15), strokeWidth: 1, dashArray: [5, 5]),
           ),
           titlesData: FlTitlesData(
             bottomTitles: AxisTitles(
@@ -1339,7 +1377,6 @@ class _AttendanceLineChart extends StatelessWidget {
                   if (index >= 0 && index < sortedKeys.length) {
                     final date = sortedKeys[index];
                     if (sortedKeys.length > 10 && index % 2 != 0) return const SizedBox.shrink();
-
                     return SideTitleWidget(
                       meta: meta,
                       child: Text(DateFormat('MMM\nyy').format(date), style: const TextStyle(fontSize: 9), textAlign: TextAlign.center),
@@ -1353,9 +1390,7 @@ class _AttendanceLineChart extends StatelessWidget {
               sideTitles: SideTitles(
                 showTitles: true,
                 getTitlesWidget: (value, meta) {
-                  if (value % 1 == 0) {
-                    return Text(value.toInt().toString(), style: const TextStyle(fontSize: 10, color: Colors.grey));
-                  }
+                  if (value % 1 == 0) return Text(value.toInt().toString(), style: const TextStyle(fontSize: 10, color: Colors.grey));
                   return const SizedBox.shrink();
                 },
                 reservedSize: 28,
@@ -1382,16 +1417,12 @@ class _AttendanceLineChart extends StatelessWidget {
 
   LineChartBarData _buildLine(List<DateTime> sortedKeys, Map<DateTime, Map<String, int>> stats, String statusKey, Color color) {
     final List<FlSpot> spots = [];
-
     for (int i = 0; i < sortedKeys.length; i++) {
       final key = sortedKeys[i];
       double count = 0;
-      if (stats.containsKey(key) && stats[key]!.containsKey(statusKey)) {
-        count = stats[key]![statusKey]!.toDouble();
-      }
+      if (stats.containsKey(key) && stats[key]!.containsKey(statusKey)) count = stats[key]![statusKey]!.toDouble();
       spots.add(FlSpot(i.toDouble(), count));
     }
-
     return LineChartBarData(
       spots: spots,
       isCurved: true,
@@ -1399,10 +1430,7 @@ class _AttendanceLineChart extends StatelessWidget {
       barWidth: 2,
       isStrokeCapRound: true,
       dotData: const FlDotData(show: false),
-      belowBarData: BarAreaData(
-        show: true,
-        color: color.withOpacity(0.15),
-      ),
+      belowBarData: BarAreaData(show: true, color: color.withOpacity(0.15)),
     );
   }
 }
@@ -1414,16 +1442,9 @@ class QuickMenuItem {
   final Color color;
   final String route;
 
-  QuickMenuItem({
-    required this.id,
-    required this.translationKey,
-    required this.icon,
-    required this.color,
-    required this.route,
-  });
+  QuickMenuItem({required this.id, required this.translationKey, required this.icon, required this.color, required this.route});
 }
 
-// --- BOTTOM SHEET WIDGET ---
 class _MoreMenuSheet extends StatefulWidget {
   final List<QuickMenuItem> menus;
   final Function(int, int) onReorder;
@@ -1447,9 +1468,7 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
 
   @override
   Widget build(BuildContext context) {
-    // Universal limit of 5
     int limit = 5;
-
     return Container(
       height: MediaQuery.of(context).size.height * 0.75,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
@@ -1461,31 +1480,20 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
             children: [
               Text("All Menus", style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
               TextButton.icon(
-                onPressed: () {
-                  setState(() => isEditing = !isEditing);
-                },
+                onPressed: () => setState(() => isEditing = !isEditing),
                 icon: Icon(isEditing ? EvaIcons.checkmark : EvaIcons.editOutline),
                 label: Text(isEditing ? "Done" : "Edit"),
-                style: TextButton.styleFrom(
-                  foregroundColor: isEditing ? Colors.green : Theme.of(context).primaryColor,
-                ),
+                style: TextButton.styleFrom(foregroundColor: isEditing ? Colors.green : Theme.of(context).primaryColor),
               ),
             ],
           ),
           if (isEditing)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                // Dynamically prints 5
-                "Drag items to rearrange. The top $limit items will appear in your Quick Menu.",
-                style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 12),
-              ),
+              child: Text("Drag items to rearrange. The top $limit items will appear in your Quick Menu.", style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 12)),
             ),
           Divider(color: Theme.of(context).dividerColor, thickness: 0.5, height: 24),
-          Expanded(
-            // Pass the limit directly into the Reorderable list
-            child: isEditing ? _buildReorderableList(limit) : _buildAllGrid(),
-          ),
+          Expanded(child: isEditing ? _buildReorderableList(limit) : _buildAllGrid()),
         ],
       ),
     );
@@ -1495,12 +1503,7 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
     bool isMobile = ResponsiveBuilder.isMobile(context);
     return GridView.builder(
       padding: const EdgeInsets.only(top: 10),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: isMobile ? 4 : 5,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 16,
-        childAspectRatio: isMobile ? 1 : 1,
-      ),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: isMobile ? 4 : 5, crossAxisSpacing: 8, mainAxisSpacing: 16, childAspectRatio: isMobile ? 1 : 1),
       itemCount: localMenus.length,
       itemBuilder: (context, index) {
         final item = localMenus[index];
@@ -1526,10 +1529,9 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
     );
   }
 
-  // Accept the limit parameter
   Widget _buildReorderableList(int limit) {
     return ReorderableListView.builder(
-      buildDefaultDragHandles: false, // Custom drag handles
+      buildDefaultDragHandles: false,
       itemCount: localMenus.length,
       onReorder: (oldIndex, newIndex) {
         setState(() {
@@ -1541,10 +1543,7 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
       },
       itemBuilder: (context, index) {
         final item = localMenus[index];
-
-        // Use the passed limit variable
         final isInQuickMenu = index < limit;
-
         return Container(
           key: ValueKey(item.id),
           decoration: BoxDecoration(

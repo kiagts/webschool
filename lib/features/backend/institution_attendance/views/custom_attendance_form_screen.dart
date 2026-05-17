@@ -1,5 +1,6 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // Tambahkan untuk input formater angka
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/constans/app_constants.dart';
@@ -60,10 +61,11 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
     );
 
     if (picked != null) {
-      if (isStart)
+      if (isStart) {
         controller.startTime.value = picked;
-      else
+      } else {
         controller.endTime.value = picked;
+      }
     }
   }
 
@@ -256,10 +258,11 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
                         showCheckmark: false,
                         selected: isSelected,
                         onSelected: (val) {
-                          if (val)
+                          if (val) {
                             controller.selectedClassIds.add(cls['id']);
-                          else
+                          } else {
                             controller.selectedClassIds.remove(cls['id']);
+                          }
                         },
                       );
                     }).toList(),
@@ -301,8 +304,97 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
             ],
           ),
 
+          const SizedBox(height: 24),
+          Divider(
+            color: Theme.of(context).dividerColor.withOpacity(0.1),
+          ),
+          const SizedBox(height: 16),
+
+          // --- SECTION: TOLERANSI KHUSUS EVENT ---
+          const Text(
+            "Toleransi Waktu Khusus Event (Opsional)",
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            "Kosongkan jika ingin mengikuti pengaturan jam harian sekolah.",
+            style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor),
+          ),
+          const SizedBox(height: 16),
+
+          // Check-in Tolerance Box
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.blue.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.blue.withOpacity(0.1)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(EvaIcons.logInOutline, size: 16, color: Colors.blue),
+                    SizedBox(width: 8),
+                    Text(
+                      "Toleransi Absen Masuk",
+                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue, fontSize: 13),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _buildNumberField("Buka Mesin Awal", controller.checkInEarlyToleranceCtrl)),
+                    const SizedBox(width: 16),
+                    Expanded(child: _buildNumberField("Batas Terlambat", controller.checkInLateToleranceCtrl)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Check-out Tolerance Box
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.orange.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.orange.withOpacity(0.1)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(EvaIcons.logOutOutline, size: 16, color: Colors.orange),
+                    SizedBox(width: 8),
+                    Text(
+                      "Toleransi Absen Pulang",
+                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange, fontSize: 13),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _buildNumberField("Batas Pulang Cepat", controller.checkOutEarlyToleranceCtrl)),
+                    const SizedBox(width: 16),
+                    Expanded(child: _buildNumberField("Batas Akhir Mesin", controller.checkOutLateToleranceCtrl)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
           if (widget.existingSession != null) ...[
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
+            Divider(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+            const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
@@ -482,5 +574,55 @@ class _CustomAttendanceFormScreenState extends State<CustomAttendanceFormScreen>
         ),
       );
     });
+  }
+
+  // --- COMPONENT UNTUK NUMBER FIELD ---
+  Widget _buildNumberField(String label, TextEditingController ctrl) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          decoration: InputDecoration(
+            hintText: "Default",
+            hintStyle: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12),
+            isDense: true,
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.5)),
+            ),
+            suffixIcon: Padding(
+              padding: const EdgeInsets.all(10.0),
+              child: Text(
+                "min",
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3), fontWeight: FontWeight.bold, fontSize: 10),
+              ),
+            ),
+            suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+          ),
+        ),
+      ],
+    );
   }
 }

@@ -4,16 +4,35 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
-// Import untuk navigasi dan target screen
 import 'package:skulhub/config/routes/app_routes.dart';
-import '../../../institution_attendance/views/attendance_recap_screen.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import '../../../institution_attendance/views/attendance_records_screen.dart';
 
-// Import model dan controller global
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
+import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+
+// --- MODEL INTERNAL UNTUK TAB SESI ---
+class TodaySessionTab {
+  final String? id; // null = Harian
+  final String title;
+  final Color color;
+  final IconData icon;
+  final CustomAttendanceSessionModel? eventModel;
+  final AttendanceSpecialCaseModel? specialCaseModel;
+
+  TodaySessionTab({
+    this.id,
+    required this.title,
+    required this.color,
+    required this.icon,
+    this.eventModel,
+    this.specialCaseModel,
+  });
+}
 
 // ============================================================================
 // 1. CONTROLLER
@@ -23,17 +42,25 @@ class TodayAttendanceOverviewController extends GetxController {
   final InstitutionSettingController settingController = Get.find<InstitutionSettingController>();
 
   final isLoading = true.obs;
+  final isSwitchingSession = false.obs;
 
-  // --- Data Status Hari Ini ---
-  final todaySpecialCase = Rxn<AttendanceSpecialCaseModel>();
-  final todayEvents = RxList<CustomAttendanceSessionModel>([]);
+  // --- Data Sesi ---
+  final availableSessions = RxList<TodaySessionTab>([]);
+  final selectedSessionId = RxnString();
 
-  // --- Statistik Harian ---
-  final totalStudents = 0.obs;
+  // --- Cache Siswa Aktif ---
+  List<StudentAdmissionModel> allActiveStudents = [];
+
+  // --- Statistik Dinamis ---
+  final totalTargetStudents = 0.obs;
   final presentCount = 0.obs;
   final lateCount = 0.obs;
 
-  int get absentCount => totalStudents.value - (presentCount.value + lateCount.value);
+  // Kalkulasi jumlah absen dengan pengaman agar tidak minus
+  int get absentCount {
+    int count = totalTargetStudents.value - (presentCount.value + lateCount.value);
+    return count < 0 ? 0 : count;
+  }
 
   @override
   void onInit() {
@@ -45,176 +72,327 @@ class TodayAttendanceOverviewController extends GetxController {
     isLoading.value = true;
     try {
       final today = DateTime.now();
-      final dateStr = DateFormat('dd-MM-yyyy').format(today);
       final startOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day));
       final endOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day, 23, 59, 59));
       final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
 
-      // 1. Cek Special Case (Libur / Pengecualian)
-      final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
-      if (specialSnap.docs.isNotEmpty) {
-        todaySpecialCase.value = AttendanceSpecialCaseModel.fromFirestore(specialSnap.docs.first);
-      }
-
-      // 2. Cek Event Custom Hari Ini
-      final eventSnap = await dbRefs.customAttendancesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
-      todayEvents.value = eventSnap.docs.map((doc) => CustomAttendanceSessionModel.fromFirestore(doc)).toList();
-
-      // 3. Hitung Total Siswa Aktif dari Admission
+      // 1. Load Semua Siswa Aktif
       final admissionSnap = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get();
-      int activeCount = 0;
-      for (var doc in admissionSnap.docs) {
-        final data = doc.data() as Map<String, dynamic>;
-        if (data['user_id'] != null && data['user_id'].toString().isNotEmpty) {
-          activeCount++;
-        }
-      }
-      totalStudents.value = activeCount;
+      allActiveStudents = admissionSnap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).toList();
 
-      // 4. Hitung Record Kehadiran Hari Ini
-      final recordsSnap = await dbRefs.dailyAttendanceRecordsRef(dateId: dateStr).get();
-      int tempPresent = 0;
-      int tempLate = 0;
-      for (var doc in recordsSnap.docs) {
-        final record = AttendanceRecordModel.fromFirestore(doc);
-        if (record.status == 'present') tempPresent++;
-        if (record.status == 'late') tempLate++;
+      List<TodaySessionTab> tabs = [];
+
+      // 2. Cek Special Case (Harian)
+      final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
+      AttendanceSpecialCaseModel? specialCase;
+      if (specialSnap.docs.isNotEmpty) {
+        specialCase = AttendanceSpecialCaseModel.fromFirestore(specialSnap.docs.first);
       }
-      presentCount.value = tempPresent;
-      lateCount.value = tempLate;
+
+      // Aturan penimpaan nama mutlak untuk Admin Overview Card
+      if (specialCase != null && specialCase.isHoliday && !specialCase.allowDailyAttendance) {
+        tabs.add(
+          TodaySessionTab(
+            id: null,
+            title: specialCase.title ?? 'Libur Nasional',
+            color: Colors.redAccent,
+            icon: EvaIcons.calendarOutline,
+            specialCaseModel: specialCase,
+          ),
+        );
+      } else {
+        tabs.add(
+          TodaySessionTab(
+            id: null,
+            title: specialCase != null ? (specialCase.title ?? 'Aturan Khusus') : "Jadwal Harian",
+            color: Colors.green,
+            icon: EvaIcons.checkmarkCircle2Outline,
+            specialCaseModel: specialCase,
+          ),
+        );
+      }
+
+      // 3. Cek Event Custom Hari Ini (Hanya memuat event untuk Siswa/Global)
+      final eventSnap = await dbRefs.customAttendancesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
+      for (var doc in eventSnap.docs) {
+        final event = CustomAttendanceSessionModel.fromFirestore(doc);
+
+        // --- LOGIKA MENGABAIKAN EVENT GURU ---
+        if (event.targetParticipants == 'teacher') continue;
+
+        tabs.add(
+          TodaySessionTab(
+            id: event.id,
+            title: event.title,
+            color: Colors.blue,
+            icon: EvaIcons.starOutline,
+            eventModel: event,
+          ),
+        );
+      }
+
+      availableSessions.assignAll(tabs);
+
+      if (tabs.isNotEmpty) {
+        await switchSession(tabs.first.id);
+      }
     } catch (e) {
       debugPrint("Error fetching today's overview: $e");
     } finally {
       isLoading.value = false;
     }
   }
+
+  Future<void> switchSession(String? sessionId) async {
+    if (selectedSessionId.value == sessionId && !isLoading.value) return;
+
+    selectedSessionId.value = sessionId;
+    isSwitchingSession.value = true;
+
+    try {
+      final selectedTab = availableSessions.firstWhereOrNull((tab) => tab.id == sessionId);
+      if (selectedTab == null) return;
+
+      int targetCount = 0;
+
+      // --- LOGIKA KALKULASI TARGET PESERTA YANG CERDAS (TANPA GURU) ---
+      if (sessionId == null) {
+        final sc = selectedTab.specialCaseModel;
+        // Jika libur total, tidak ada yang diharapkan hadir
+        if (sc != null && sc.isHoliday && !sc.allowDailyAttendance) {
+          targetCount = 0;
+        } else if (sc != null && sc.participantType == 'classroom' && sc.participantIds != null) {
+          targetCount = allActiveStudents.where((s) => sc.participantIds!.contains(s.classroomId)).length;
+        } else {
+          targetCount = allActiveStudents.length;
+        }
+      } else {
+        final ev = selectedTab.eventModel;
+        if (ev != null) {
+          if (ev.targetParticipants == 'selected_groups' && ev.targetGroupIds != null) {
+            targetCount = allActiveStudents.where((s) => ev.targetGroupIds!.contains(s.classroomId)).length;
+          } else {
+            targetCount = allActiveStudents.length;
+          }
+        }
+      }
+
+      totalTargetStudents.value = targetCount;
+
+      // --- FETCH RECORDS HARI INI ---
+      final dateStr = DateFormat('dd-MM-yyyy').format(DateTime.now());
+      QuerySnapshot recordsSnap;
+
+      if (sessionId == null) {
+        recordsSnap = await dbRefs.dailyAttendanceRecordsRef(dateId: dateStr).get();
+      } else {
+        recordsSnap = await dbRefs.customAttendanceRecordsRef(sessionId: sessionId).get();
+      }
+
+      int tempPresent = 0;
+      int tempLate = 0;
+
+      for (var doc in recordsSnap.docs) {
+        final record = AttendanceRecordModel.fromFirestore(doc);
+        if (record.status == 'present' || record.status == 'early' || record.status == 'late_checkout') {
+          tempPresent++;
+        } else if (record.status == 'late' || record.status == 'late_and_early') {
+          tempLate++;
+        }
+      }
+
+      presentCount.value = tempPresent;
+      lateCount.value = tempLate;
+    } catch (e) {
+      debugPrint("Error switching session stats: $e");
+    } finally {
+      await Future.delayed(const Duration(milliseconds: 200));
+      isSwitchingSession.value = false;
+    }
+  }
 }
 
 // ============================================================================
-// 2. UI WIDGET (CARD) DENGAN DESIGN MODERN COMPACT
+// 2. UI WIDGET (CARD) MODERN & COMPACT
 // ============================================================================
-class TodayAttendanceOverviewCard extends StatefulWidget {
+class TodayAttendanceOverviewCard extends StatelessWidget {
   const TodayAttendanceOverviewCard({super.key});
 
   @override
-  State<TodayAttendanceOverviewCard> createState() => _TodayAttendanceOverviewCardState();
-}
-
-class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCard> {
-  late TodayAttendanceOverviewController controller;
-
-  @override
-  void initState() {
-    super.initState();
-    controller = Get.put(TodayAttendanceOverviewController());
-  }
-
-  @override
-  void dispose() {
-    Get.delete<TodayAttendanceOverviewController>();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final controller = Get.put(TodayAttendanceOverviewController());
+
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 20,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Obx(() {
         if (controller.isLoading.value) {
           return const Padding(
-            padding: EdgeInsets.all(32.0),
-            child: Center(child: CircularProgressIndicator()),
+            padding: EdgeInsets.all(40.0),
+            child: LoadingAnimationWidget(height: 25),
           );
         }
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // --- HEADER DENGAN TOMBOL COMPACT DI KANAN ATAS ---
+            // --- HEADER (TITLE & BUTTON) ---
             Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Judul & Tanggal
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text("Kehadiran Hari Ini", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 4),
-                          Text(
-                            DateFormat('dd MMM yyyy').format(DateTime.now()),
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
-                          ),
-                        ],
-                      ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text("Kehadiran Hari Ini", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 2),
+                        Text(
+                          DateFormat('EEEE, dd MMM yyyy').format(DateTime.now()),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
+                        ),
+                      ],
+                    ),
+                  ),
 
-                      // --- TOMBOL MODERN COMPACT (FLOAT KANAN ATAS) ---
-                      Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: () {
-                            AppRoutes.pushGlobalScreen(child: const AttendanceRecapScreen());
-                          },
-                          borderRadius: BorderRadius.circular(20),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).primaryColor.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.2)),
+                  // --- TOMBOL KELOLA ---
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => AppRoutes.pushGlobalScreen(child: const AttendanceRecordsScreen()),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).primaryColor.withOpacity(0.05),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              "Kelola",
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  "Kelola Absensi",
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
-                                ),
-                                const SizedBox(width: 4),
-                                Icon(EvaIcons.arrowIosForwardOutline, size: 16, color: Theme.of(context).primaryColor),
-                              ],
-                            ),
-                          ),
+                            const SizedBox(width: 4),
+                            Icon(EvaIcons.arrowIosForwardOutline, size: 16, color: Theme.of(context).primaryColor),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  _buildStatusBadges(),
                 ],
               ),
             ),
 
-            Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.1)),
+            // --- TAB SESI (SELECTABLE CHIPS) ---
+            if (controller.availableSessions.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: SizedBox(
+                  height: 36,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: controller.availableSessions.length,
+                    separatorBuilder: (context, index) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final tab = controller.availableSessions[index];
+                      final isSelected = controller.selectedSessionId.value == tab.id;
 
-            // --- BODY: STATISTIK ---
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: Row(
-                children: [
-                  Expanded(child: _buildStatItem("Hadir", controller.presentCount.value, Colors.green)),
-                  Container(height: 30, width: 1, color: Theme.of(context).dividerColor.withOpacity(0.2)),
-                  Expanded(child: _buildStatItem("Terlambat", controller.lateCount.value, Colors.orange)),
-                  Container(height: 30, width: 1, color: Theme.of(context).dividerColor.withOpacity(0.2)),
-                  Expanded(child: _buildStatItem("Belum Absen", controller.absentCount, Colors.redAccent)),
-                ],
+                      return GestureDetector(
+                        onTap: () => controller.switchSession(tab.id),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: isSelected ? tab.color.withOpacity(0.15) : Theme.of(context).dividerColor.withOpacity(0.05),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isSelected ? tab.color.withOpacity(0.5) : Colors.transparent,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(tab.icon, size: 14, color: isSelected ? tab.color : Theme.of(context).disabledColor),
+                              const SizedBox(width: 6),
+                              Text(
+                                tab.title,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                  color: isSelected ? tab.color : Theme.of(context).disabledColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              )
+            else
+              // Tampilan jika hanya ada jadwal harian biasa (Tidak dapat diklik)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: controller.availableSessions.first.color.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(controller.availableSessions.first.icon, size: 14, color: controller.availableSessions.first.color),
+                      const SizedBox(width: 6),
+                      Text(
+                        controller.availableSessions.first.title,
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: controller.availableSessions.first.color),
+                      ),
+                    ],
+                  ),
+                ),
               ),
+
+            const SizedBox(height: 12),
+
+            // --- BODY: STATISTIK COMPACT ---
+            Container(
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              decoration: BoxDecoration(
+                color: Theme.of(context).dividerColor.withOpacity(0.03),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: controller.isSwitchingSession.value
+                  ? const SizedBox(
+                      height: 50,
+                      child: Center(child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))),
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _buildStatItem(context, "Hadir", controller.presentCount.value, Colors.green),
+                        _buildStatItem(context, "Terlambat", controller.lateCount.value, Colors.orange),
+                        _buildStatItem(context, "Belum", controller.absentCount, Colors.redAccent),
+                      ],
+                    ),
             ),
           ],
         );
@@ -222,70 +400,33 @@ class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCar
     );
   }
 
-  Widget _buildStatusBadges() {
-    final specialCase = controller.todaySpecialCase.value;
-    final events = controller.todayEvents;
-
-    List<Widget> badges = [];
-
-    // 1. Cek Libur Nasional
-    if (specialCase != null && specialCase.isHoliday && !specialCase.allowDailyAttendance) {
-      badges.add(_buildBadge("Libur: ${specialCase.title ?? 'Nasional'}", Colors.redAccent, EvaIcons.calendarOutline));
-    } else {
-      // 2. Jika tidak libur, tampilkan Harian Rutin
-      badges.add(_buildBadge("Jadwal Normal Aktif", Colors.green, EvaIcons.checkmarkCircle2Outline));
-
-      // 3. Tambahkan info jika ada peringatan khusus (Pulang cepat, dll)
-      if (specialCase != null && !specialCase.isHoliday) {
-        badges.add(_buildBadge("Pengecualian: ${specialCase.type.replaceAll('_', ' ')}", Colors.orange, EvaIcons.alertCircleOutline));
-      }
-    }
-
-    // 4. Tambahkan info jika ada Acara / Event
-    if (events.isNotEmpty) {
-      badges.add(_buildBadge("${events.length} Event Berlangsung", Colors.blue, EvaIcons.starOutline));
-    }
-
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: badges,
-    );
-  }
-
-  Widget _buildBadge(String text, Color color, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.2)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 6),
-          Text(
-            text,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatItem(String label, int value, Color color) {
+  // --- PERBAIKAN: Menambahkan 'BuildContext context' sebagai parameter ---
+  Widget _buildStatItem(BuildContext context, String label, int value, Color color) {
     return Column(
       children: [
         Text(
           value.toString(),
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: color),
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.onSurface),
         ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+        const SizedBox(height: 2),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+              ),
+            ),
+          ],
         ),
       ],
     );

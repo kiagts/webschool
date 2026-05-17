@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:csv/csv.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -18,10 +17,11 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:file_saver/file_saver.dart';
+
+import '../../../../utils/helpers/capitalize.dart';
 
 class UserBulkImportController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
@@ -34,9 +34,10 @@ class UserBulkImportController extends GetxController {
   final uploadProgress = RxDouble(0.0);
   final errorMessage = RxnString();
   final rowStatuses = <String>[].obs;
-  final csvData = <List<dynamic>>[].obs;
 
-  // Added for hierarchical dropdowns
+  // Berubah dari csvData menjadi importedData
+  final importedData = <List<dynamic>>[].obs;
+
   final selectedFaculty = Rxn<FacultyModel>();
   final selectedDepartment = Rxn<DepartmentModel>();
   final selectedTrackMajor = Rxn<TrackMajorModel>();
@@ -50,14 +51,48 @@ class UserBulkImportController extends GetxController {
   final selectedClassroomSecondary = Rxn<ClassroomModel>();
   final isDualAdmission = RxBool(false);
 
-  void setCsvData(List<List<dynamic>> data) {
-    csvData.assignAll(data);
-    initializeRowStatuses(data.length - 1);
-  }
-
   void initializeRowStatuses(int count) {
     rowStatuses.clear();
     rowStatuses.addAll(List.generate(count, (_) => 'queued'));
+  }
+
+  // --- FUNGSI PARSING EXCEL ---
+  void parseExcel(List<int> bytes) {
+    try {
+      var excel = Excel.decodeBytes(bytes);
+      List<List<dynamic>> tempData = [];
+
+      // Hanya membaca sheet pertama
+      for (var table in excel.tables.keys) {
+        var sheet = excel.tables[table]!;
+        for (int i = 0; i < sheet.rows.length; i++) {
+          var rowData = sheet.rows[i].map((cell) => cell?.value).toList();
+          tempData.add(rowData);
+        }
+        break;
+      }
+
+      importedData.assignAll(tempData);
+      initializeRowStatuses(tempData.length - 1);
+    } catch (e) {
+      errorMessage.value = 'Failed to parse Excel: $e';
+    }
+  }
+
+  // Helper untuk membaca nilai cell secara aman (mencegah bug '0' hilang)
+  String getCellValue(dynamic cellValue) {
+    if (cellValue == null) return '';
+    if (cellValue is TextCellValue) return cellValue.value.text ?? '';
+    if (cellValue is IntCellValue) return cellValue.value.toString();
+    if (cellValue is DoubleCellValue) {
+      String str = cellValue.value.toString();
+      if (str.endsWith('.0')) str = str.substring(0, str.length - 2);
+      return str;
+    }
+    if (cellValue is DateCellValue) {
+      return "${cellValue.year}-${cellValue.month.toString().padLeft(2, '0')}-${cellValue.day.toString().padLeft(2, '0')}";
+    }
+    return cellValue.toString().trim();
   }
 
   // Fetch methods for dropdowns
@@ -96,7 +131,6 @@ class UserBulkImportController extends GetxController {
     final trackMajor = isPrimary ? selectedTrackMajor.value : selectedTrackMajorSecondary.value;
     final studyYear = isPrimary ? selectedStudyYear.value : selectedStudyYearSecondary.value;
     if (trackMajor != null) query = query.where('track_major_id', isEqualTo: trackMajor.id);
-    //if (studyYear != null) query = query.where('study_year_id', isEqualTo: studyYear.id);
     if (setting.schoolSetting.value?.type == 'university') {
       final faculty = isPrimary ? selectedFaculty.value : selectedFacultySecondary.value;
       final department = isPrimary ? selectedDepartment.value : selectedDepartmentSecondary.value;
@@ -165,9 +199,7 @@ class UserBulkImportController extends GetxController {
     }
   }
 
-  Future<void> saveImport({
-    required BuildContext context,
-  }) async {
+  Future<void> saveImport({required BuildContext context}) async {
     if (isLoading.value) return;
     if (userType.value == null) {
       errorMessage.value = AppHelper.translate('select_user_type');
@@ -179,65 +211,13 @@ class UserBulkImportController extends GetxController {
     }
     if (userType.value == UserType.student) {
       if (setting.schoolSetting.value?.type == 'university') {
-        if (selectedFaculty.value == null) {
-          errorMessage.value = AppHelper.translate('select_faculty');
-          return;
-        }
-        if (selectedDepartment.value == null) {
-          errorMessage.value = AppHelper.translate('select_department');
-          return;
-        }
+        if (selectedFaculty.value == null) return;
+        if (selectedDepartment.value == null) return;
       }
-      if (selectedTrackMajor.value == null) {
-        errorMessage.value = AppHelper.translate('select_track_major');
-        return;
-      }
-      if (selectedTrackMajor.value?.learningMode != 'inPerson') {
-        errorMessage.value = AppHelper.translate('primary_track_must_be_inperson');
-        return;
-      }
-      if (selectedStudyYear.value == null) {
-        errorMessage.value = AppHelper.translate('select_study_year');
-        return;
-      }
-      if (selectedSection.value == null) {
-        errorMessage.value = AppHelper.translate('select_section');
-        return;
-      }
-      if (isDualAdmission.value && setting.schoolSetting.value?.supportsDualPaths == true) {
-        if (selectedClassroomSecondary.value == null) {
-          errorMessage.value = AppHelper.translate('select_remote_classroom');
-          return;
-        }
-        if (setting.schoolSetting.value?.type == 'university') {
-          if (selectedFacultySecondary.value == null) {
-            errorMessage.value = AppHelper.translate('select_remote_faculty');
-            return;
-          }
-          if (selectedDepartmentSecondary.value == null) {
-            errorMessage.value = AppHelper.translate('select_remote_department');
-            return;
-          }
-        }
-        if (selectedTrackMajorSecondary.value == null) {
-          errorMessage.value = AppHelper.translate('select_remote_track_major');
-          return;
-        }
-        if (selectedTrackMajorSecondary.value?.learningMode != 'remote') {
-          errorMessage.value = AppHelper.translate('secondary_track_must_be_remote');
-          return;
-        }
-        if (selectedStudyYearSecondary.value == null) {
-          errorMessage.value = AppHelper.translate('select_remote_study_year');
-          return;
-        }
-        if (selectedSectionSecondary.value == null) {
-          errorMessage.value = AppHelper.translate('select_remote_section');
-          return;
-        }
-      }
+      if (selectedTrackMajor.value == null || selectedStudyYear.value == null || selectedSection.value == null) return;
     }
-    if (csvData.length <= 1) {
+
+    if (importedData.length <= 1) {
       errorMessage.value = AppHelper.translate('no_data_to_import');
       return;
     }
@@ -246,32 +226,27 @@ class UserBulkImportController extends GetxController {
     errorMessage.value = null;
 
     try {
-      final headerRow = csvData[0];
-      List<String> headers = headerRow.map((e) => (e?.toString() ?? '').toLowerCase()).toList();
-
-      if (!headers.contains('name') || !headers.contains('email') || !headers.contains('password')) {
-        throw Exception(AppHelper.translate('invalid_csv_format'));
-      }
-
-      int totalRows = csvData.length - 1;
+      int totalRows = importedData.length - 1;
       List<String> rowErrors = [];
       int successfulRows = 0;
 
-      for (var i = 1; i < csvData.length; i++) {
+      for (var i = 1; i < importedData.length; i++) {
         rowStatuses[i - 1] = 'importing';
-        await Future.delayed(Duration.zero); // Yield to allow UI update
-        final row = csvData[i];
+        await Future.delayed(Duration.zero);
+        final row = importedData[i];
         try {
-          String name = (row[1]?.toString() ?? '').trim();
-          String regId = (row[2]?.toString() ?? '').trim();
-          String email = (row[3]?.toString() ?? '').trim();
-          String password = (row[4]?.toString() ?? '').trim();
+          String name = getCellValue(row.length > 1 ? row[1] : '');
+          String email = getCellValue(row.length > 2 ? row[2] : '');
+          String password = getCellValue(row.length > 3 ? row[3] : '');
+          String regId = getCellValue(row.length > 4 ? row[4] : '');
+          String teacherCode = getCellValue(row.length > 5 ? row[5] : '');
+          String phone = getCellValue(row.length > 6 ? row[6] : '');
+          String address = getCellValue(row.length > 7 ? row[7] : '');
+          String birthdateStr = getCellValue(row.length > 8 ? row[8] : '');
 
           if (name.isEmpty || email.isEmpty || password.isEmpty) {
             rowErrors.add(AppHelper.translate('invalid_row_data', args: [(i + 1).toString()]));
             rowStatuses[i - 1] = 'failed';
-            uploadProgress.value = i / totalRows;
-            await Future.delayed(Duration.zero); // Yield to allow UI update
             continue;
           }
 
@@ -286,26 +261,38 @@ class UserBulkImportController extends GetxController {
           if (addUserResult.data['success'] != true) {
             rowErrors.add(AppHelper.translate('row_auth_failed', args: [(i + 1).toString(), email, addUserResult.data['message'] ?? 'unknown']));
             rowStatuses[i - 1] = 'failed';
-            uploadProgress.value = i / totalRows;
-            await Future.delayed(Duration.zero); // Yield to allow UI update
             continue;
           }
 
           String uid = addUserResult.data['uid'];
           DocumentReference userRef = dbRefs.userRef.doc(uid);
 
+          Timestamp? parsedBirthdate;
+          if (birthdateStr.isNotEmpty) {
+            try {
+              parsedBirthdate = Timestamp.fromDate(DateTime.parse(birthdateStr));
+            } catch (e) {
+              debugPrint("Invalid birthdate format for $name");
+            }
+          }
+
           UserModel user = UserModel(
             id: uid,
             name: name,
             email: email,
             role: UserModel.userTypeString(userType.value),
-            regId: userType.value == UserType.student || userType.value == UserType.teacher ? regId : null,
+            regId: (userType.value == UserType.student || userType.value == UserType.teacher || userType.value == UserType.staff) ? regId : null,
+            teacherCode: userType.value == UserType.teacher ? teacherCode : null,
+            phone: phone.isNotEmpty ? phone : null,
+            address: address.isNotEmpty ? address : null,
+            birthdate: parsedBirthdate,
             searchIndex: AppHelper.searchIndexGenerator(name),
             status: UserStatus.active,
           );
 
           await userRef.set(user.toFirestore(), SetOptions(merge: true));
 
+          // Handling Student Admission
           if (userType.value == UserType.student) {
             String currentYear = setting.schoolSetting.value?.runningYear ?? fiEqualSafety;
             DocumentReference admRef = dbRefs.studentAdmissionRef.doc();
@@ -325,69 +312,22 @@ class UserBulkImportController extends GetxController {
               learningMode: 'inPerson',
             );
             await admRef.set(adm.toFirestore(exceptNull: true), SetOptions(merge: true));
-
-            if (isDualAdmission.value && setting.schoolSetting.value?.supportsDualPaths == true) {
-              DocumentReference admRefSecondary = dbRefs.studentAdmissionRef.doc();
-              StudentAdmissionModel admSecondary = StudentAdmissionModel(
-                id: admRefSecondary.id,
-                userId: uid,
-                classroomId: selectedClassroomSecondary.value!.id,
-                runningYear: currentYear,
-                name: name,
-                searchIndex: AppHelper.searchIndexGenerator(name),
-                admissionStatus: 'active',
-                facultyId: setting.schoolSetting.value?.type == 'university' ? selectedFacultySecondary.value?.id : null,
-                departmentId: setting.schoolSetting.value?.type == 'university' ? selectedDepartmentSecondary.value?.id : null,
-                trackMajorId: selectedTrackMajorSecondary.value?.id,
-                studyYearId: selectedStudyYearSecondary.value?.id,
-                sectionId: selectedSectionSecondary.value?.id,
-                learningMode: 'remote',
-              );
-              await admRefSecondary.set(admSecondary.toFirestore(exceptNull: true), SetOptions(merge: true));
-            }
           }
 
           successfulRows++;
           rowStatuses[i - 1] = 'success';
           uploadProgress.value = i / totalRows;
-          await Future.delayed(Duration.zero); // Yield to allow UI update
+          await Future.delayed(Duration.zero);
         } catch (e) {
-          print(e);
           rowErrors.add(AppHelper.translate('error_importing_row', args: [(i + 1).toString(), e.toString()]));
           rowStatuses[i - 1] = 'failed';
-          uploadProgress.value = i / totalRows;
-          await Future.delayed(Duration.zero); // Yield to allow UI update
         }
       }
 
       if (successfulRows == totalRows) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(AppHelper.translate('users_imported_successfully')),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
+        if (context.mounted) AppSnackbar.success(context, AppHelper.translate('users_imported_successfully'));
       } else if (successfulRows > 0) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(AppHelper.translate('partial_import_success', args: [successfulRows.toString(), totalRows.toString(), rowErrors.length.toString()])),
-              backgroundColor: Colors.orange,
-              duration: const Duration(seconds: 5),
-            ),
-          );
-        }
-      } else {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(AppHelper.translate('no_users_imported')),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
+        if (context.mounted) AppSnackbar.warning(context, AppHelper.translate('partial_import_success', args: [successfulRows.toString(), totalRows.toString(), rowErrors.length.toString()]));
       }
 
       if (rowErrors.isNotEmpty) {
@@ -395,15 +335,7 @@ class UserBulkImportController extends GetxController {
       }
     } catch (e) {
       errorMessage.value = AppHelper.translate('unexpected_error', args: [e.toString()]);
-      debugPrint(e.toString());
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppHelper.translate('unexpected_error', args: [e.toString()])),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      if (context.mounted) AppSnackbar.error(context, errorMessage.value!);
     } finally {
       isLoading.value = false;
       if (context.mounted && errorMessage.value == null) {
@@ -412,37 +344,62 @@ class UserBulkImportController extends GetxController {
     }
   }
 
-  Future<void> generateCsvTemplate(BuildContext context) async {
-    const headers = ['No', 'Name', 'Reg ID', 'Email', 'Password'];
-    List<List<String>> rows = [
-      headers,
-      ['1', 'John Doe', 'JD001', 'john.doe@example.com', 'password123'],
-    ];
-
-    String csvContent = const ListToCsvConverter().convert(rows);
-    Uint8List bytes = utf8.encode(csvContent);
-
+  Future<void> generateExcelTemplate(BuildContext context) async {
     try {
-      if (kIsWeb) {
-        String filePath = await FileSaver.instance.saveFile(
-          name: 'user_import_template',
-          bytes: bytes,
-          fileExtension: 'csv',
-          mimeType: MimeType.other,
-        );
-        AppSnackbar.success(context, AppHelper.translate('csv_template_downloaded').toSentenceCase());
-      } else {
-        final saveAs = await FileSaver.instance.saveAs(
-          name: 'user_import_template',
-          bytes: bytes,
-          fileExtension: 'csv',
-          mimeType: MimeType.other,
-        );
-        if (saveAs == null) return;
-        AppSnackbar.success(context, AppHelper.translate('csv_template_downloaded').toSentenceCase());
+      var excel = Excel.createExcel();
+      String sheetName = 'Users';
+      Sheet sheetObject = excel[sheetName];
+      excel.setDefaultSheet(sheetName);
+
+      if (excel.tables.keys.contains('Sheet1')) {
+        excel.delete('Sheet1');
+      }
+
+      sheetObject.appendRow([
+        TextCellValue('No'),
+        TextCellValue('Name'),
+        TextCellValue('Email'),
+        TextCellValue('Password'),
+        TextCellValue("Reg ID (Use ' before 0, e.g. '0123)"),
+        TextCellValue('Teacher Code'),
+        TextCellValue('Phone'),
+        TextCellValue('Address'),
+        TextCellValue('Birthdate (YYYY-MM-DD)'),
+      ]);
+
+      sheetObject.appendRow([
+        TextCellValue('1'),
+        TextCellValue('John Doe'),
+        TextCellValue('john.doe@example.com'),
+        TextCellValue('password123'),
+        TextCellValue("'0123456789"),
+        TextCellValue('T001'),
+        TextCellValue("'08123456789"),
+        TextCellValue('Jl. Merdeka No 1'),
+        TextCellValue('1990-01-01'),
+      ]);
+
+      var fileBytes = excel.save();
+      if (fileBytes != null) {
+        if (kIsWeb) {
+          await FileSaver.instance.saveFile(
+            name: 'user_import_template',
+            bytes: Uint8List.fromList(fileBytes),
+            fileExtension: 'xlsx',
+            mimeType: MimeType.microsoftExcel,
+          );
+        } else {
+          await FileSaver.instance.saveAs(
+            name: 'user_import_template',
+            bytes: Uint8List.fromList(fileBytes),
+            fileExtension: 'xlsx',
+            mimeType: MimeType.microsoftExcel,
+          );
+        }
+        if (context.mounted) AppSnackbar.success(context, AppHelper.translate('excel_template_downloaded').toSentenceCase());
       }
     } catch (e) {
-      AppSnackbar.error(context, AppHelper.translate('failed_to_generate_csv').toSentenceCase());
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate('failed_to_generate_excel').toSentenceCase());
     }
   }
 }

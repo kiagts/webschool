@@ -160,7 +160,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  "Manage all students, teachers, and parents",
+                                  "Manage all students, teachers, parents, and staff",
                                   style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
                                 ),
                               ],
@@ -195,7 +195,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   // --- KARTU STATISTIK ---
   Widget _buildStatisticsRow({bool isMobile = false}) {
     return Obx(() {
-      int total = controller.totalTeachers.value + controller.totalStudents.value + controller.totalParents.value;
+      int total = controller.totalTeachers.value + controller.totalStudents.value + controller.totalParents.value + controller.totalStaff.value;
 
       if (isMobile) {
         return SingleChildScrollView(
@@ -210,6 +210,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               _statCard("Students", controller.totalStudents.value, EvaIcons.bookOpenOutline, Colors.orange, isMobile: true),
               const SizedBox(width: 12),
               _statCard("Parents", controller.totalParents.value, EvaIcons.heartOutline, Colors.green, isMobile: true),
+              const SizedBox(width: 12),
+              _statCard("Staff / TU", controller.totalStaff.value, EvaIcons.shieldOutline, Colors.teal, isMobile: true), // 🔹 Tambahan Staff
             ],
           ),
         );
@@ -224,6 +226,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           Expanded(child: _statCard("Students", controller.totalStudents.value, EvaIcons.bookOpenOutline, Colors.orange, isMobile: false)),
           const SizedBox(width: 12),
           Expanded(child: _statCard("Parents", controller.totalParents.value, EvaIcons.heartOutline, Colors.green, isMobile: false)),
+          const SizedBox(width: 12),
+          Expanded(child: _statCard("Staff", controller.totalStaff.value, EvaIcons.shieldOutline, Colors.teal, isMobile: false)), // 🔹 Tambahan Staff
         ],
       );
     });
@@ -278,6 +282,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
             _buildFilterChip('teacher', 'Teachers'),
             _buildFilterChip('student', 'Students'),
             _buildFilterChip('parent', 'Parents'),
+            _buildFilterChip('staff', 'Staff / TU'), // 🔹 Tambahan Tab Filter
           ],
         ),
       ),
@@ -442,7 +447,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   Widget _buildMainContent({bool isDesktop = false}) {
     return Obx(() {
       if (controller.firstLoading.value) {
-        return const Center(child: LoadingAnimationWidget());
+        return SizedBox(height: 300, child: const Center(child: LoadingAnimationWidget()));
       }
 
       if (controller.items.isEmpty) {
@@ -460,7 +465,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
       }
 
       return SingleChildScrollView(
-        padding: EdgeInsets.all(kSpacing),
+        padding: const EdgeInsets.all(kSpacing),
         physics: const BouncingScrollPhysics(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -516,7 +521,6 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
 
   // --- COMPACT USER ROW ---
   Widget _buildCompactUserRow(UserModel user) {
-    // Dibungkus Obx agar interaktif secara individu, hemat memori!
     return Obx(() {
       final isSelected = controller.selectedUsers.contains(user.id);
       final canSelect = controller.selectedUsers.length < controller.maxSelection || isSelected;
@@ -530,7 +534,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
         ),
         child: Row(
           children: [
-            // Soft & Compact Checkbox
+            // Checkbox
             SizedBox(
               width: 22,
               height: 22,
@@ -589,7 +593,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               ),
             ),
 
-            // PopUp Menu Button Modern
+            // PopUp Menu
             PopupMenuButton<String>(
               icon: Icon(EvaIcons.moreVerticalOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -600,6 +604,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                   if (user.role == 'student') AppRoutes.pushGlobalScreen(child: StudentProfileScreen(userData: user));
                   if (user.role == 'teacher') AppRoutes.pushGlobalScreen(child: TeacherProfileScreen(userData: user));
                   if (user.role == 'parent') AppRoutes.pushGlobalScreen(child: ParentProfileScreen(userData: user));
+                  // 🔹 Catatan: Jika suatu saat ada "StaffProfileScreen", bisa ditambahkan logikanya di sini.
+                  // if (user.role == 'staff') AppRoutes.pushGlobalScreen(child: StaffProfileScreen(userData: user));
                 } else if (value == 'edit') {
                   AppRoutes.pushGlobalScreen(child: UserFormScreen(user: user)).then((r) {
                     if (r != null) controller.refreshData();
@@ -618,41 +624,47 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                   );
                 }
               },
-              itemBuilder: (BuildContext context) => [
-                PopupMenuItem<String>(
-                  value: 'view',
-                  child: Row(
-                    children: [
-                      Icon(EvaIcons.eyeOutline, size: 18, color: Theme.of(context).primaryColor),
-                      const SizedBox(width: 12),
-                      const Text('View Profile', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                    ],
-                  ),
-                ),
-                PopupMenuItem<String>(
-                  value: 'edit',
-                  child: Row(
-                    children: [
-                      const Icon(EvaIcons.editOutline, size: 18, color: Colors.orange),
-                      const SizedBox(width: 12),
-                      const Text('Edit', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                    ],
-                  ),
-                ),
-                PopupMenuItem<String>(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      const Icon(EvaIcons.trashOutline, size: 18, color: Colors.redAccent),
-                      const SizedBox(width: 12),
-                      const Text(
-                        'Delete',
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.redAccent),
+              itemBuilder: (BuildContext context) {
+                // Sembunyikan "View Profile" jika dia staf/admin dan belum ada screen-nya
+                bool showViewProfile = user.role == 'student' || user.role == 'teacher' || user.role == 'parent';
+
+                return [
+                  if (showViewProfile)
+                    PopupMenuItem<String>(
+                      value: 'view',
+                      child: Row(
+                        children: [
+                          Icon(EvaIcons.eyeOutline, size: 18, color: Theme.of(context).primaryColor),
+                          const SizedBox(width: 12),
+                          const Text('View Profile', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                        ],
                       ),
-                    ],
+                    ),
+                  PopupMenuItem<String>(
+                    value: 'edit',
+                    child: Row(
+                      children: [
+                        const Icon(EvaIcons.editOutline, size: 18, color: Colors.orange),
+                        const SizedBox(width: 12),
+                        const Text('Edit', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  PopupMenuItem<String>(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        const Icon(EvaIcons.trashOutline, size: 18, color: Colors.redAccent),
+                        const SizedBox(width: 12),
+                        const Text(
+                          'Delete',
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.redAccent),
+                        ),
+                      ],
+                    ),
+                  ),
+                ];
+              },
             ),
           ],
         ),

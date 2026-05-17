@@ -14,6 +14,7 @@ class ScannerLauncher {
   static void showOptions(BuildContext context) {
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Theme.of(context).cardColor,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
@@ -97,8 +98,6 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
             ],
           ),
           const SizedBox(height: 16),
-          const Divider(),
-          const SizedBox(height: 8),
 
           if (isLoading)
             const Padding(

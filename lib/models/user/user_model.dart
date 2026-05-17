@@ -2,13 +2,14 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
 
-enum UserType { teacher, student, parent, adminDepartment }
+// 🔹 Ditambahkan 'staff' untuk mencakup TU, Satpam, dan pegawai non-guru lainnya
+enum UserType { teacher, student, parent, adminDepartment, staff }
 
 enum UserStatus { active, inactive }
 
 class UserModel {
   final String? id;
-  final String? schoolId; // 🔹 Added schoolId
+  final String? schoolId;
   final String? image;
   final Timestamp? joinedAt;
   final String? name;
@@ -19,7 +20,7 @@ class UserModel {
   final String? phone;
   final String? regId;
   final String? teacherCode;
-  final String? role;
+  final String? role; // Disarankan diisi dengan 'staff' untuk TU/Satpam
   final List<String>? searchIndex;
   final bool online;
   final String? occupation;

@@ -348,6 +348,8 @@ class FirestoreReferences extends GetxController {
     return _getSchoolRef().collection('settings').doc('attendance_rule');
   }
 
+  CollectionReference get attendanceOfficerRef => _getSubcollectionRef('attendance_officers');
+
   // Referensi untuk Special Cases (Libur, Pulang Cepat, dll)
   CollectionReference get attendanceSpecialCasesRef => _getSubcollectionRef('attendance_special_cases');
 

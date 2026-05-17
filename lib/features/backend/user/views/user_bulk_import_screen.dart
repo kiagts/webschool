@@ -51,44 +51,39 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
 
   Widget documentField() => GestureDetector(
     onTap: () async {
-      // Mengubah allowed extensions menjadi Excel
       PlatformFile? pickFile = await StorageService.pickFile(allowedType: ['xlsx', 'xls']);
-      if (pickFile == null) {
-        AppSnackbar.warning(context, AppHelper.translate('no_file_selected'));
-        return;
-      }
+      if (pickFile == null) return;
       controller.pickedFile.value = pickFile;
       Uint8List? data = pickFile.bytes;
       if (data == null && pickFile.path != null) {
         data = await File(pickFile.path!).readAsBytes();
       }
       if (data == null) {
-        AppSnackbar.error(context, AppHelper.translate('file_read_error'));
+        if (context.mounted) AppSnackbar.error(context, AppHelper.translate('file_read_error'));
         return;
       }
-
-      // Mengirim bytes langsung ke parser Excel
       controller.parseExcel(data);
     },
     child: Container(
       height: 100,
       width: double.infinity,
-      margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 10),
+      margin: const EdgeInsets.symmetric(vertical: 10),
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
       decoration: BoxDecoration(
-        color: Theme.of(context).canvasColor,
-        border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-        borderRadius: BorderRadius.circular(5),
+        color: Theme.of(context).primaryColor.withOpacity(0.03),
+        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.2)),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(EvaIcons.uploadOutline, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8), size: 34),
+          Icon(EvaIcons.uploadOutline, color: Theme.of(context).primaryColor, size: 34),
+          const SizedBox(height: 8),
           Text(
             controller.pickedFile.value?.name ?? AppHelper.translate('upload_excel_file').toTitleCase(),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
           ),
         ],
       ),
@@ -244,6 +239,21 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
     );
   }
 
+  // Komponen Helper untuk Badge Kecil (Reg ID / Teacher Code)
+  Widget _buildMiniBadge(BuildContext context, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: Theme.of(context).dividerColor.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Obx(
@@ -253,6 +263,7 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
             AppHelper.translate('user_bulk_import').toTitleCase(),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
           ),
+          elevation: 0,
         ),
         body: SingleChildScrollView(
           padding: EdgeInsets.symmetric(
@@ -260,10 +271,11 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
             horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
           ),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: kSpacing),
+            padding: const EdgeInsets.symmetric(vertical: kSpacing * 1.5),
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(kBorderRadius),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 20, offset: const Offset(0, 5))],
             ),
             child: Padding(
               padding: const EdgeInsets.all(kSpacing),
@@ -272,10 +284,9 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                 children: [
                   Center(
                     child: Wrap(
-                      spacing: 5,
-                      runSpacing: 5,
+                      spacing: 4,
+                      runSpacing: 4,
                       alignment: WrapAlignment.center,
-                      // Ditambahkan staff di sini
                       children: [UserType.student, UserType.teacher, UserType.parent, UserType.staff].map((val) {
                         return buildChoice(
                           label: AppHelper.translate(UserModel.userTypeString(val) ?? '').toSentenceCase(),
@@ -290,6 +301,7 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                       }).toList(),
                     ),
                   ),
+
                   if (controller.userType.value == UserType.student) ...[
                     _buildHierarchyDropdowns(isPrimary: true),
                     if (setting.schoolSetting.value?.supportsDualPaths == true)
@@ -307,136 +319,244 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                       ),
                     if (controller.isDualAdmission.value && setting.schoolSetting.value?.supportsDualPaths == true) _buildHierarchyDropdowns(isPrimary: false),
                   ],
+
                   documentField(),
-                  DynamicButton(
-                    onTap: () => controller.generateExcelTemplate(context),
-                    builder: (isHovered) => Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Remix.download_line, color: Colors.white),
-                        const SizedBox(width: 5),
-                        Text(
-                          AppHelper.translate('download_excel_template').toTitleCase(),
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+
+                  // ---> TOMBOL DOWNLOAD REVISI (SOLID BACKGROUND & BORDER) <---
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: InkWell(
+                      onTap: () => controller.generateExcelTemplate(context),
+                      borderRadius: BorderRadius.circular(30),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).cardColor, // Background solid
+                          border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.4)), // Soft outline
+                          borderRadius: BorderRadius.circular(30),
                         ),
-                      ],
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Remix.download_line, color: Theme.of(context).primaryColor, size: 16),
+                            const SizedBox(width: 8),
+                            Text(
+                              AppHelper.translate('download_excel_template').toTitleCase(),
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).primaryColor),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    backgroundColor: Theme.of(context).primaryColor,
-                    hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                    padding: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                    borderRadius: BorderRadius.circular(5),
                   ),
+
                   Obx(
                     () => controller.importedData.isNotEmpty
                         ? LayoutBuilder(
                             builder: (context, constraints) => Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                const SizedBox(height: kSpacing * 2),
                                 Text(
                                   AppHelper.translate('import_preview').toTitleCase(),
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
                                 ),
                                 const SizedBox(height: kSpacing),
-                                Obx(
-                                  () => controller.isLoading.value
-                                      ? LinearProgressIndicator(
-                                          value: controller.uploadProgress.value,
-                                          backgroundColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.2),
-                                          valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
+
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 300),
+                                  height: controller.isLoading.value ? null : 0,
+                                  curve: Curves.easeInOut,
+                                  child: controller.isLoading.value
+                                      ? Container(
+                                          padding: const EdgeInsets.all(16),
+                                          margin: const EdgeInsets.only(bottom: kSpacing),
+                                          decoration: BoxDecoration(
+                                            color: Theme.of(context).primaryColor.withOpacity(0.05),
+                                            borderRadius: BorderRadius.circular(12),
+                                            border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.2)),
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Row(
+                                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                children: [
+                                                  Text(
+                                                    'Memproses...',
+                                                    style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                                                  ),
+                                                  Text(
+                                                    '${controller.currentIndex.value} / ${controller.importedData.length - 1}',
+                                                    style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                                                  ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 8),
+                                              ClipRRect(
+                                                borderRadius: BorderRadius.circular(10),
+                                                child: LinearProgressIndicator(
+                                                  value: controller.uploadProgress.value,
+                                                  minHeight: 8,
+                                                  backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                                                  valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
+                                                ),
+                                              ),
+                                              const SizedBox(height: 8),
+                                              Row(
+                                                children: [
+                                                  Icon(Remix.loader_4_line, size: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                                                  const SizedBox(width: 8),
+                                                  Expanded(
+                                                    child: Text(
+                                                      'Sedang menyimpan: ${controller.currentProcessingName.value}',
+                                                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
                                         )
                                       : const SizedBox.shrink(),
                                 ),
-                                if (controller.isLoading.value) const SizedBox(height: kSpacing),
-                                SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: ConstrainedBox(
-                                    constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                                    child: DataTable(
-                                      columnSpacing: 12,
-                                      horizontalMargin: 12,
-                                      columns: [
-                                        DataColumn(
-                                          label: Text(AppHelper.translate('no').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
-                                        ),
-                                        DataColumn(
-                                          label: Text(AppHelper.translate('name').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
-                                        ),
-                                        DataColumn(
-                                          label: Text(AppHelper.translate('email').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
-                                        ),
-                                        DataColumn(
-                                          label: Text(AppHelper.translate('password').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
-                                        ),
-                                        DataColumn(
-                                          label: Text(AppHelper.translate('reg_id').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
-                                        ),
-                                        DataColumn(
-                                          label: Text(AppHelper.translate('teacher_code').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
-                                        ),
-                                        DataColumn(
-                                          label: Text(AppHelper.translate('phone').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
-                                        ),
-                                        DataColumn(
-                                          label: Text(AppHelper.translate('address').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
-                                        ),
-                                        DataColumn(
-                                          label: Text(AppHelper.translate('birthdate').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
-                                        ),
-                                        DataColumn(
-                                          label: Text(AppHelper.translate('status').toUpperCase(), style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.bold)),
-                                        ),
-                                      ],
-                                      rows: controller.importedData.asMap().entries.skip(1).map((entry) {
-                                        int index = entry.key;
-                                        List row = entry.value;
 
-                                        return DataRow(
-                                          cells: [
-                                            DataCell(Text((index).toString())),
-                                            DataCell(Text(controller.getCellValue(row.length > 1 ? row[1] : ''))), // Name
-                                            DataCell(Text(controller.getCellValue(row.length > 2 ? row[2] : ''))), // Email
-                                            DataCell(Text(controller.getCellValue(row.length > 3 ? row[3] : ''))), // Password
-                                            DataCell(Text(controller.getCellValue(row.length > 4 ? row[4] : ''))), // Reg ID
-                                            DataCell(Text(controller.getCellValue(row.length > 5 ? row[5] : ''))), // Teacher Code
-                                            DataCell(Text(controller.getCellValue(row.length > 6 ? row[6] : ''))), // Phone
-                                            DataCell(Text(controller.getCellValue(row.length > 7 ? row[7] : ''))), // Address
-                                            DataCell(Text(controller.getCellValue(row.length > 8 ? row[8] : ''))), // Birthdate
-                                            DataCell(
-                                              Obx(
-                                                () {
-                                                  String status = controller.rowStatuses[index - 1];
-                                                  return Text(
-                                                    AppHelper.translate(status).toSentenceCase(),
-                                                    style: TextStyle(
-                                                      color: status == 'success'
-                                                          ? Colors.green
-                                                          : status == 'failed'
-                                                          ? Colors.red
-                                                          : status == 'importing'
-                                                          ? Colors.blue
-                                                          : Colors.grey,
+                                // ---> MODERN LIST VIEW COMPACT (PENGGANTI DATATABLE) <---
+                                ListView.separated(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  padding: EdgeInsets.zero,
+                                  itemCount: controller.importedData.length - 1, // Skip baris pertama (Header)
+                                  separatorBuilder: (context, index) => const SizedBox(height: 10),
+                                  itemBuilder: (context, index) {
+                                    List row = controller.importedData[index + 1];
+
+                                    // Ekstrak data utama untuk ditampilkan
+                                    String name = controller.getCellValue(row.length > 1 ? row[1] : '');
+                                    String email = controller.getCellValue(row.length > 2 ? row[2] : '');
+                                    String regId = controller.getCellValue(row.length > 4 ? row[4] : '');
+                                    String teacherCode = controller.getCellValue(row.length > 5 ? row[5] : '');
+
+                                    return Obx(() {
+                                      String status = controller.rowStatuses[index];
+                                      Color statusColor;
+                                      IconData statusIcon;
+
+                                      if (status == 'success') {
+                                        statusColor = Colors.green;
+                                        statusIcon = Remix.check_line;
+                                      } else if (status == 'failed') {
+                                        statusColor = Colors.red;
+                                        statusIcon = Remix.close_line;
+                                      } else if (status == 'importing') {
+                                        statusColor = Colors.blue;
+                                        statusIcon = Remix.loader_4_line;
+                                      } else {
+                                        statusColor = Colors.grey;
+                                        statusIcon = Remix.time_line;
+                                      }
+
+                                      bool isActive = status == 'importing';
+
+                                      return AnimatedContainer(
+                                        duration: const Duration(milliseconds: 200),
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: isActive ? Theme.of(context).primaryColor.withOpacity(0.05) : Theme.of(context).scaffoldBackgroundColor,
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(color: isActive ? Theme.of(context).primaryColor.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.1)),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            // Avatar Bulat
+                                            Container(
+                                              width: 42,
+                                              height: 42,
+                                              decoration: BoxDecoration(
+                                                color: Theme.of(context).primaryColor.withOpacity(0.1),
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: Center(
+                                                child: Text(
+                                                  name.isNotEmpty ? name[0].toUpperCase() : '?',
+                                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Theme.of(context).primaryColor),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+
+                                            // Info Tengah (Padat & Jelas)
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    name.isNotEmpty ? name : 'Unknown User',
+                                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                  if (email.isNotEmpty)
+                                                    Text(
+                                                      email,
+                                                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
                                                     ),
-                                                  );
-                                                },
+                                                  const SizedBox(height: 6),
+                                                  Wrap(
+                                                    spacing: 6,
+                                                    runSpacing: 4,
+                                                    children: [
+                                                      if (regId.isNotEmpty) _buildMiniBadge(context, 'ID: $regId'),
+                                                      if (teacherCode.isNotEmpty && controller.userType.value == UserType.teacher) _buildMiniBadge(context, 'Code: $teacherCode'),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+
+                                            // Status Pill Kanan
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                              decoration: BoxDecoration(
+                                                color: statusColor.withOpacity(0.1),
+                                                borderRadius: BorderRadius.circular(20),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(statusIcon, size: 12, color: statusColor),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    AppHelper.translate(status).toSentenceCase(),
+                                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: statusColor),
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                           ],
-                                        );
-                                      }).toList(),
-                                    ),
-                                  ),
+                                        ),
+                                      );
+                                    });
+                                  },
                                 ),
-                                const SizedBox(height: kSpacing),
-                                DynamicButton(
-                                  onTap: (controller.userType.value == null || (controller.userType.value == UserType.student && controller.selectedClassroom.value == null)) ? null : () => controller.saveImport(context: context),
-                                  builder: (isHovered) => Text(
-                                    AppHelper.translate('import').toTitleCase(),
-                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                                const SizedBox(height: kSpacing * 2),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: DynamicButton(
+                                    onTap: (controller.userType.value == null || (controller.userType.value == UserType.student && controller.selectedClassroom.value == null)) ? null : () => controller.saveImport(context: context),
+                                    builder: (isHovered) => Text(
+                                      AppHelper.translate('import').toTitleCase(),
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                                    ),
+                                    backgroundColor: (controller.userType.value == null || (controller.userType.value == UserType.student && controller.selectedClassroom.value == null)) ? Theme.of(context).primaryColor.withOpacity(0.5) : Theme.of(context).primaryColor,
+                                    hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
+                                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                                    borderRadius: BorderRadius.circular(30),
                                   ),
-                                  backgroundColor: (controller.userType.value == null || (controller.userType.value == UserType.student && controller.selectedClassroom.value == null)) ? Theme.of(context).primaryColor.withOpacity(0.5) : Theme.of(context).primaryColor,
-                                  hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                                  padding: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                                  borderRadius: BorderRadius.circular(5),
                                 ),
                               ],
                             ),
@@ -444,9 +564,12 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
                         : const SizedBox.shrink(),
                   ),
                   if (controller.errorMessage.value != null)
-                    Text(
-                      controller.errorMessage.value!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.red, fontSize: 13),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8.0),
+                      child: Text(
+                        controller.errorMessage.value!,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.red.shade400, fontSize: 13),
+                      ),
                     ),
                 ],
               ),
@@ -462,16 +585,16 @@ class _UserBulkImportScreenState extends State<UserBulkImportScreen> {
     Function(bool value)? onSelect,
     required bool selected,
   }) => FilterChip(
-    backgroundColor: Theme.of(context).cardColor,
+    backgroundColor: selected ? Theme.of(context).primaryColor.withOpacity(0.1) : Theme.of(context).cardColor,
     showCheckmark: false,
-    selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.8),
+    selectedColor: Theme.of(context).primaryColor,
     labelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
-      fontWeight: FontWeight.w500,
+      fontWeight: FontWeight.w600,
       fontSize: 13,
-      color: selected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+      color: selected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
     ),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-    side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+    side: BorderSide(color: selected ? Colors.transparent : Theme.of(context).dividerColor.withOpacity(0.2)),
     label: Text(label.toSentenceCase()),
     selected: selected,
     onSelected: onSelect,

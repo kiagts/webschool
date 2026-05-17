@@ -109,11 +109,11 @@ class StudentQrScannerController extends GetxController {
       // 3. WAKTU INTERNET ANTI-CHEAT
       DateTime trueNow = await AppService.getInternetTime() ?? DateTime.now();
 
-      // 4. VALIDASI WAKTU QR (Maksimal 30 Detik)
+      // 4. VALIDASI WAKTU QR (Maksimal 20 Detik)
       final qrDateTime = DateFormat('dd-MM-yyyy HH:mm:ss').parse('$qrDate $qrTime');
       final diffInSeconds = trueNow.difference(qrDateTime).inSeconds.abs();
 
-      if (diffInSeconds > 30) {
+      if (diffInSeconds > 20) {
         throw Exception("QR Code kedaluwarsa. Silakan scan QR yang baru di layar Kiosk.");
       }
 

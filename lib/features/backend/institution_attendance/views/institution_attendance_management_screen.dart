@@ -8,6 +8,7 @@ import 'package:skulhub/utils/ui/app_snackbar.dart'; // Tambahkan ini untuk snac
 
 // --- Import Target Screens ---
 import 'attendance_device_setting_screen.dart';
+import 'attendance_officer_list_screen.dart';
 import 'custom_attendance_list_screen.dart';
 import 'institution_attendance_setting_screen.dart';
 import 'special_case_list_screen.dart';
@@ -162,6 +163,16 @@ class InstitutionAttendanceManagementScreen extends StatelessWidget {
         'onTap': () {
           return AppRoutes.pushGlobalScreen(child: const CustomAttendanceListScreen(), type: TransitionType.slideFromRight);
         },
+      },
+      {
+        'title': 'Petugas Absensi',
+        'subtitle': 'Tetapkan guru atau staf sebagai pemindai absensi',
+        'icon': EvaIcons.peopleOutline,
+        'color': Colors.purple,
+        'onTap': () => AppRoutes.pushGlobalScreen(
+          child: const AttendanceOfficerListScreen(),
+          type: TransitionType.slideFromRight,
+        ),
       },
     ];
 

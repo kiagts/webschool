@@ -35,7 +35,10 @@ class UserBulkImportController extends GetxController {
   final errorMessage = RxnString();
   final rowStatuses = <String>[].obs;
 
-  // Berubah dari csvData menjadi importedData
+  // Progress tracker variables
+  final currentProcessingName = RxString('');
+  final currentIndex = RxInt(0);
+
   final importedData = <List<dynamic>>[].obs;
 
   final selectedFaculty = Rxn<FacultyModel>();
@@ -56,13 +59,11 @@ class UserBulkImportController extends GetxController {
     rowStatuses.addAll(List.generate(count, (_) => 'queued'));
   }
 
-  // --- FUNGSI PARSING EXCEL ---
   void parseExcel(List<int> bytes) {
     try {
       var excel = Excel.decodeBytes(bytes);
       List<List<dynamic>> tempData = [];
 
-      // Hanya membaca sheet pertama
       for (var table in excel.tables.keys) {
         var sheet = excel.tables[table]!;
         for (int i = 0; i < sheet.rows.length; i++) {
@@ -79,23 +80,34 @@ class UserBulkImportController extends GetxController {
     }
   }
 
-  // Helper untuk membaca nilai cell secara aman (mencegah bug '0' hilang)
+  // Helper untuk membaca nilai cell dan MENGHAPUS tanda (') di awal string
   String getCellValue(dynamic cellValue) {
     if (cellValue == null) return '';
-    if (cellValue is TextCellValue) return cellValue.value.text ?? '';
-    if (cellValue is IntCellValue) return cellValue.value.toString();
-    if (cellValue is DoubleCellValue) {
+    String val = '';
+
+    if (cellValue is TextCellValue)
+      val = cellValue.value.text ?? '';
+    else if (cellValue is IntCellValue)
+      val = cellValue.value.toString();
+    else if (cellValue is DoubleCellValue) {
       String str = cellValue.value.toString();
       if (str.endsWith('.0')) str = str.substring(0, str.length - 2);
-      return str;
+      val = str;
+    } else if (cellValue is DateCellValue) {
+      val = "${cellValue.year}-${cellValue.month.toString().padLeft(2, '0')}-${cellValue.day.toString().padLeft(2, '0')}";
+    } else {
+      val = cellValue.toString().trim();
     }
-    if (cellValue is DateCellValue) {
-      return "${cellValue.year}-${cellValue.month.toString().padLeft(2, '0')}-${cellValue.day.toString().padLeft(2, '0')}";
+
+    // Cek dan hapus single quote di awal karakter
+    if (val.startsWith("'")) {
+      val = val.substring(1);
     }
-    return cellValue.toString().trim();
+
+    return val.trim();
   }
 
-  // Fetch methods for dropdowns
+  // ... (Pertahankan fungsi fetchFaculties, fetchDepartments, fetchTrackMajors, fetchStudyYears, fetchSections, fetchClassrooms, dan resetDownstreamSelections persis seperti sebelumnya) ...
   Future<List<FacultyModel>> fetchFaculties({required bool isPrimary}) async {
     QuerySnapshot snapshot = await dbRefs.facultyRef.get();
     return snapshot.docs.map((doc) => FacultyModel.fromFirestore(doc)).toList();
@@ -129,7 +141,6 @@ class UserBulkImportController extends GetxController {
   Future<List<SectionModel>> fetchSections({required bool isPrimary}) async {
     Query query = dbRefs.sectionRef;
     final trackMajor = isPrimary ? selectedTrackMajor.value : selectedTrackMajorSecondary.value;
-    final studyYear = isPrimary ? selectedStudyYear.value : selectedStudyYearSecondary.value;
     if (trackMajor != null) query = query.where('track_major_id', isEqualTo: trackMajor.id);
     if (setting.schoolSetting.value?.type == 'university') {
       final faculty = isPrimary ? selectedFaculty.value : selectedFacultySecondary.value;
@@ -209,13 +220,6 @@ class UserBulkImportController extends GetxController {
       errorMessage.value = AppHelper.translate('select_classroom');
       return;
     }
-    if (userType.value == UserType.student) {
-      if (setting.schoolSetting.value?.type == 'university') {
-        if (selectedFaculty.value == null) return;
-        if (selectedDepartment.value == null) return;
-      }
-      if (selectedTrackMajor.value == null || selectedStudyYear.value == null || selectedSection.value == null) return;
-    }
 
     if (importedData.length <= 1) {
       errorMessage.value = AppHelper.translate('no_data_to_import');
@@ -231,11 +235,18 @@ class UserBulkImportController extends GetxController {
       int successfulRows = 0;
 
       for (var i = 1; i < importedData.length; i++) {
-        rowStatuses[i - 1] = 'importing';
-        await Future.delayed(Duration.zero);
         final row = importedData[i];
+        String name = getCellValue(row.length > 1 ? row[1] : '');
+
+        // Update UI states
+        currentIndex.value = i;
+        currentProcessingName.value = name.isNotEmpty ? name : 'Unknown User';
+        rowStatuses[i - 1] = 'importing';
+
+        // Memberi waktu UI untuk melakukan re-render animasi progress
+        await Future.delayed(const Duration(milliseconds: 50));
+
         try {
-          String name = getCellValue(row.length > 1 ? row[1] : '');
           String email = getCellValue(row.length > 2 ? row[2] : '');
           String password = getCellValue(row.length > 3 ? row[3] : '');
           String regId = getCellValue(row.length > 4 ? row[4] : '');
@@ -282,7 +293,8 @@ class UserBulkImportController extends GetxController {
             email: email,
             role: UserModel.userTypeString(userType.value),
             regId: (userType.value == UserType.student || userType.value == UserType.teacher || userType.value == UserType.staff) ? regId : null,
-            teacherCode: userType.value == UserType.teacher ? teacherCode : null,
+            // LOGIKA TEACHER CODE HANYA UNTUK GURU
+            teacherCode: userType.value == UserType.teacher ? (teacherCode.isNotEmpty ? teacherCode : null) : null,
             phone: phone.isNotEmpty ? phone : null,
             address: address.isNotEmpty ? address : null,
             birthdate: parsedBirthdate,
@@ -292,7 +304,6 @@ class UserBulkImportController extends GetxController {
 
           await userRef.set(user.toFirestore(), SetOptions(merge: true));
 
-          // Handling Student Admission
           if (userType.value == UserType.student) {
             String currentYear = setting.schoolSetting.value?.runningYear ?? fiEqualSafety;
             DocumentReference admRef = dbRefs.studentAdmissionRef.doc();
@@ -317,7 +328,6 @@ class UserBulkImportController extends GetxController {
           successfulRows++;
           rowStatuses[i - 1] = 'success';
           uploadProgress.value = i / totalRows;
-          await Future.delayed(Duration.zero);
         } catch (e) {
           rowErrors.add(AppHelper.translate('error_importing_row', args: [(i + 1).toString(), e.toString()]));
           rowStatuses[i - 1] = 'failed';
@@ -338,6 +348,7 @@ class UserBulkImportController extends GetxController {
       if (context.mounted) AppSnackbar.error(context, errorMessage.value!);
     } finally {
       isLoading.value = false;
+      currentProcessingName.value = '';
       if (context.mounted && errorMessage.value == null) {
         Navigator.of(context).pop();
       }
@@ -361,8 +372,8 @@ class UserBulkImportController extends GetxController {
         TextCellValue('Email'),
         TextCellValue('Password'),
         TextCellValue("Reg ID (Use ' before 0, e.g. '0123)"),
-        TextCellValue('Teacher Code'),
-        TextCellValue('Phone'),
+        TextCellValue('Teacher Code (Optional)'),
+        TextCellValue("Phone (Use ' before 0)"),
         TextCellValue('Address'),
         TextCellValue('Birthdate (YYYY-MM-DD)'),
       ]);

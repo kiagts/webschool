@@ -354,7 +354,7 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
 
       // ---> FAB MURNI HANYA UNTUK SINKRONISASI DI MOBILE <---
       floatingActionButton: Obx(() {
-        if (!isMobile || controller.isLoading.value) return const SizedBox.shrink();
+        if (controller.isLoading.value || !isMobile) return const SizedBox.shrink();
 
         final isFinalized = controller.currentRecap.value?.isFinalized == true;
         if (isFinalized) return const SizedBox.shrink(); // Sembunyikan FAB jika data sudah final

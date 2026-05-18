@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
@@ -51,6 +52,9 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
   final presentCount = 0.obs;
   final lateCount = 0.obs;
 
+  // --- Tambahkan variabel ini untuk menyimpan subscription Stream ---
+  StreamSubscription<QuerySnapshot>? _recordsSubscription;
+
   int get absentCount {
     int count = totalTargetStudents.value - (presentCount.value + lateCount.value);
     return count < 0 ? 0 : count;
@@ -60,6 +64,13 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
   void onInit() {
     super.onInit();
     fetchTodayOverview();
+  }
+
+  @override
+  void onClose() {
+    // Batalkan listener saat widget/controller dihancurkan
+    _recordsSubscription?.cancel();
+    super.onClose();
   }
 
   Future<void> fetchTodayOverview() async {
@@ -137,9 +148,15 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
     selectedSessionId.value = sessionId;
     isSwitchingSession.value = true;
 
+    // Batalkan stream sebelumnya jika user berpindah tab
+    await _recordsSubscription?.cancel();
+
     try {
       final selectedTab = availableSessions.firstWhereOrNull((tab) => tab.id == sessionId);
-      if (selectedTab == null) return;
+      if (selectedTab == null) {
+        isSwitchingSession.value = false;
+        return;
+      }
 
       int targetCount = 0;
 
@@ -166,44 +183,77 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
       totalTargetStudents.value = targetCount;
 
       final dateStr = DateFormat('dd-MM-yyyy').format(DateTime.now());
-      QuerySnapshot recordsSnap;
+      Query query;
 
       if (sessionId == null) {
-        recordsSnap = await dbRefs.dailyAttendanceRecordsRef(dateId: dateStr).get();
+        query = dbRefs.dailyAttendanceRecordsRef(dateId: dateStr);
       } else {
-        recordsSnap = await dbRefs.customAttendanceRecordsRef(sessionId: sessionId).get();
+        query = dbRefs.customAttendanceRecordsRef(sessionId: sessionId);
       }
 
-      int tempPresent = 0;
-      int tempLate = 0;
+      // --- Gunakan snapshots().listen() untuk Real-time Updates ---
+      _recordsSubscription = query.snapshots().listen(
+        (recordsSnap) {
+          int tempPresent = 0;
+          int tempLate = 0;
 
-      for (var doc in recordsSnap.docs) {
-        final record = AttendanceRecordModel.fromFirestore(doc);
-        if (record.status == 'present' || record.status == 'early' || record.status == 'late_checkout') {
-          tempPresent++;
-        } else if (record.status == 'late' || record.status == 'late_and_early') {
-          tempLate++;
-        }
-      }
+          for (var doc in recordsSnap.docs) {
+            final record = AttendanceRecordModel.fromFirestore(doc as DocumentSnapshot<Map<String, dynamic>>);
+            if (record.status == 'present' || record.status == 'early' || record.status == 'late_checkout') {
+              tempPresent++;
+            } else if (record.status == 'late' || record.status == 'late_and_early') {
+              tempLate++;
+            }
+          }
 
-      presentCount.value = tempPresent;
-      lateCount.value = tempLate;
+          presentCount.value = tempPresent;
+          lateCount.value = tempLate;
+
+          if (isSwitchingSession.value) {
+            isSwitchingSession.value = false;
+          }
+        },
+        onError: (error) {
+          debugPrint("Error on real-time stream overview: $error");
+          isSwitchingSession.value = false;
+        },
+      );
     } catch (e) {
       debugPrint("Error switching session stats: $e");
-    } finally {
-      await Future.delayed(const Duration(milliseconds: 200));
       isSwitchingSession.value = false;
     }
   }
 }
 
-class TeacherTodayAttendanceOverviewCard extends StatelessWidget {
+// ============================================================================
+// UBAH MENJADI STATEFUL WIDGET
+// ============================================================================
+class TeacherTodayAttendanceOverviewCard extends StatefulWidget {
   const TeacherTodayAttendanceOverviewCard({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final controller = Get.put(TeacherTodayAttendanceOverviewController());
+  State<TeacherTodayAttendanceOverviewCard> createState() => _TeacherTodayAttendanceOverviewCardState();
+}
 
+class _TeacherTodayAttendanceOverviewCardState extends State<TeacherTodayAttendanceOverviewCard> {
+  late TeacherTodayAttendanceOverviewController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    // Inisialisasi controller
+    controller = Get.put(TeacherTodayAttendanceOverviewController());
+  }
+
+  @override
+  void dispose() {
+    // Hapus controller dari memori untuk mencegah memory leak
+    Get.delete<TeacherTodayAttendanceOverviewController>();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
@@ -237,11 +287,11 @@ class TeacherTodayAttendanceOverviewCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text("Kehadiran Hari Ini", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        const Text("Kehadiran Hari Ini", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                         const SizedBox(height: 2),
                         Text(
                           DateFormat('EEEE, dd MMM yyyy').format(DateTime.now()),
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
                         ),
                       ],
                     ),
@@ -249,7 +299,6 @@ class TeacherTodayAttendanceOverviewCard extends StatelessWidget {
                   Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      // Mengarahkan ke halaman Records, terbuka bagi semua guru (petugas atau bukan)
                       onTap: () => AppRoutes.pushGlobalScreen(child: const AttendanceRecordsScreen()),
                       borderRadius: BorderRadius.circular(16),
                       child: Container(

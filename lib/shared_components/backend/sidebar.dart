@@ -140,6 +140,11 @@ class Sidebar extends StatelessWidget {
                           context: context,
                           item: _NavItemData(icon: EvaIcons.awardOutline, label: "student_mark", route: AppUrl.studentMarksReport),
                         ),
+                      if (isStudent || isParent)
+                        _buildAnimatedNavItem(
+                          context: context,
+                          item: _NavItemData(icon: EvaIcons.pieChartOutline, label: "institution_attendance_report", route: AppUrl.institutionAttendanceReport),
+                        ),
                       if (isAdmin || isTeacher) ...[
                         _buildAttendanceDropdown(context),
                         const SizedBox(height: 4),

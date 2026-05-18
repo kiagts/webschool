@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
@@ -42,10 +44,20 @@ class StudentTodayAttendanceController extends GetxController {
   final todayCheckOutTime = RxnString();
   final todayAttendanceColor = Colors.grey.obs;
 
+  // Tambahkan variabel ini untuk menyimpan subsription Stream
+  StreamSubscription<DocumentSnapshot>? _attendanceSubscription;
+
   @override
   void onInit() {
     super.onInit();
     fetchTodaySessions();
+  }
+
+  @override
+  void onClose() {
+    // Batalkan listener saat widget/controller dihancurkan
+    _attendanceSubscription?.cancel();
+    super.onClose();
   }
 
   Future<void> fetchTodaySessions() async {
@@ -58,13 +70,11 @@ class StudentTodayAttendanceController extends GetxController {
       final startOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day));
       final endOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day, 23, 59, 59));
 
-      // 1. Ambil daftar kelas yang diikuti siswa
       final classrooms = await AcademyService.getStudentClassroom(studentId);
       final myClassIds = classrooms.map((c) => c.id).whereType<String>().toList();
 
       List<StudentTodaySessionTab> tabs = [];
 
-      // 2. Cek Special Case aktif hari ini yang melibatkan kelas siswa
       final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
 
       AttendanceSpecialCaseModel? validSpecialCase;
@@ -82,7 +92,6 @@ class StudentTodayAttendanceController extends GetxController {
         }
       }
 
-      // Menentukan nama tab harian (Ditumpuk nama Special Case jika ada)
       if (validSpecialCase != null && validSpecialCase.isHoliday && !validSpecialCase.allowDailyAttendance) {
         tabs.add(
           StudentTodaySessionTab(
@@ -103,7 +112,6 @@ class StudentTodayAttendanceController extends GetxController {
         );
       }
 
-      // 3. Cek Event Custom aktif hari ini yang melibatkan kelas siswa
       final eventSnap = await dbRefs.customAttendancesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
 
       for (var doc in eventSnap.docs) {
@@ -136,9 +144,15 @@ class StudentTodayAttendanceController extends GetxController {
     selectedSessionId.value = sessionId;
     isSwitchingSession.value = true;
 
+    // Batalkan stream sebelumnya jika user berpindah tab
+    await _attendanceSubscription?.cancel();
+
     try {
       final studentId = userController.userData.value?.id;
-      if (studentId == null) return;
+      if (studentId == null) {
+        isSwitchingSession.value = false;
+        return;
+      }
 
       final selectedTab = availableSessions.firstWhereOrNull((tab) => tab.id == sessionId);
       if (selectedTab != null) activeSessionTitle.value = selectedTab.title;
@@ -148,43 +162,54 @@ class StudentTodayAttendanceController extends GetxController {
 
       DocumentReference docRef = sessionId == null ? dbRefs.dailyAttendanceRecordsRef(dateId: dateStr).doc(studentId) : dbRefs.customAttendanceRecordsRef(sessionId: sessionId).doc(studentId);
 
-      final doc = await docRef.get();
+      // Gunakan snapshots().listen() untuk Real-time Updates
+      _attendanceSubscription = docRef.snapshots().listen(
+        (doc) {
+          if (doc.exists) {
+            // Asumsi fromFirestore menerima DocumentSnapshot secara umum
+            final record = AttendanceRecordModel.fromFirestore(doc as DocumentSnapshot<Map<String, dynamic>>);
 
-      if (doc.exists) {
-        final record = AttendanceRecordModel.fromFirestore(doc);
+            if (record.status == 'present') {
+              todayAttendanceStatus.value = 'Tepat Waktu';
+              todayAttendanceColor.value = Colors.green;
+            } else if (record.status == 'late' || record.status == 'late_and_early') {
+              todayAttendanceStatus.value = 'Terlambat';
+              todayAttendanceColor.value = Colors.orange;
+            } else if (record.status == 'absent') {
+              todayAttendanceStatus.value = 'Alpa (Belum Hadir)';
+              todayAttendanceColor.value = Colors.red;
+            } else if (record.status == 'early') {
+              todayAttendanceStatus.value = 'Pulang Cepat';
+              todayAttendanceColor.value = Colors.orange;
+            } else if (record.status == 'late_checkout') {
+              todayAttendanceStatus.value = 'Lembur';
+              todayAttendanceColor.value = Colors.purple;
+            } else {
+              todayAttendanceStatus.value = record.status.toUpperCase();
+              todayAttendanceColor.value = Colors.blue;
+            }
 
-        if (record.status == 'present') {
-          todayAttendanceStatus.value = 'Hadir Tepat Waktu';
-          todayAttendanceColor.value = Colors.green;
-        } else if (record.status == 'late' || record.status == 'late_and_early') {
-          todayAttendanceStatus.value = 'Terlambat';
-          todayAttendanceColor.value = Colors.orange;
-        } else if (record.status == 'absent') {
-          todayAttendanceStatus.value = 'Alpa (Belum Hadir)';
-          todayAttendanceColor.value = Colors.red;
-        } else if (record.status == 'early') {
-          todayAttendanceStatus.value = 'Pulang Cepat';
-          todayAttendanceColor.value = Colors.orange;
-        } else if (record.status == 'late_checkout') {
-          todayAttendanceStatus.value = 'Lembur';
-          todayAttendanceColor.value = Colors.purple;
-        } else {
-          todayAttendanceStatus.value = record.status.toUpperCase();
-          todayAttendanceColor.value = Colors.blue;
-        }
+            todayCheckInTime.value = record.checkInTime != null ? DateFormat('HH:mm').format(record.checkInTime!.toDate()) : null;
+            todayCheckOutTime.value = record.checkOutTime != null ? DateFormat('HH:mm').format(record.checkOutTime!.toDate()) : null;
+          } else {
+            todayAttendanceStatus.value = 'Belum Absen';
+            todayAttendanceColor.value = Colors.grey;
+            todayCheckInTime.value = null;
+            todayCheckOutTime.value = null;
+          }
 
-        todayCheckInTime.value = record.checkInTime != null ? DateFormat('HH:mm').format(record.checkInTime!.toDate()) : null;
-        todayCheckOutTime.value = record.checkOutTime != null ? DateFormat('HH:mm').format(record.checkOutTime!.toDate()) : null;
-      } else {
-        todayAttendanceStatus.value = 'Belum Absen';
-        todayAttendanceColor.value = Colors.grey;
-        todayCheckInTime.value = null;
-        todayCheckOutTime.value = null;
-      }
+          // Matikan indikator loading setelah data pertama diterima
+          if (isSwitchingSession.value) {
+            isSwitchingSession.value = false;
+          }
+        },
+        onError: (error) {
+          debugPrint("Error on real-time stream: $error");
+          isSwitchingSession.value = false;
+        },
+      );
     } catch (e) {
       debugPrint("Error switching session stats: $e");
-    } finally {
-      await Future.delayed(const Duration(milliseconds: 200));
       isSwitchingSession.value = false;
     }
   }
@@ -226,11 +251,11 @@ class StudentTodayAttendanceCard extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text("Kehadiran Anda Hari Ini", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      const Text("Kehadiran Anda Hari Ini", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 2),
                       Text(
                         DateFormat('EEEE, dd MMM yyyy').format(DateTime.now()),
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
                       ),
                     ],
                   ),
@@ -242,7 +267,7 @@ class StudentTodayAttendanceCard extends StatelessWidget {
                     ),
                     child: Text(
                       controller.todayAttendanceStatus.value,
-                      style: TextStyle(color: controller.todayAttendanceColor.value, fontWeight: FontWeight.bold, fontSize: 11),
+                      style: TextStyle(color: controller.todayAttendanceColor.value, fontWeight: FontWeight.w500, fontSize: 9),
                     ),
                   ),
                 ],

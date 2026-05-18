@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
@@ -15,7 +16,6 @@ import 'package:skulhub/models/institution_attendance/custom_attendance_session_
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
-// --- MODEL INTERNAL UNTUK TAB SESI ---
 class TodaySessionTab {
   final String? id; // null = Harian
   final String title;
@@ -34,9 +34,6 @@ class TodaySessionTab {
   });
 }
 
-// ============================================================================
-// 1. CONTROLLER
-// ============================================================================
 class TodayAttendanceOverviewController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final InstitutionSettingController settingController = Get.find<InstitutionSettingController>();
@@ -44,19 +41,17 @@ class TodayAttendanceOverviewController extends GetxController {
   final isLoading = true.obs;
   final isSwitchingSession = false.obs;
 
-  // --- Data Sesi ---
   final availableSessions = RxList<TodaySessionTab>([]);
   final selectedSessionId = RxnString();
 
-  // --- Cache Siswa Aktif ---
   List<StudentAdmissionModel> allActiveStudents = [];
 
-  // --- Statistik Dinamis ---
   final totalTargetStudents = 0.obs;
   final presentCount = 0.obs;
   final lateCount = 0.obs;
 
-  // Kalkulasi jumlah absen dengan pengaman agar tidak minus
+  StreamSubscription<QuerySnapshot>? _recordsSubscription;
+
   int get absentCount {
     int count = totalTargetStudents.value - (presentCount.value + lateCount.value);
     return count < 0 ? 0 : count;
@@ -68,6 +63,12 @@ class TodayAttendanceOverviewController extends GetxController {
     fetchTodayOverview();
   }
 
+  @override
+  void onClose() {
+    _recordsSubscription?.cancel();
+    super.onClose();
+  }
+
   Future<void> fetchTodayOverview() async {
     isLoading.value = true;
     try {
@@ -76,20 +77,17 @@ class TodayAttendanceOverviewController extends GetxController {
       final endOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day, 23, 59, 59));
       final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
 
-      // 1. Load Semua Siswa Aktif
       final admissionSnap = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get();
       allActiveStudents = admissionSnap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).toList();
 
       List<TodaySessionTab> tabs = [];
 
-      // 2. Cek Special Case (Harian)
       final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
       AttendanceSpecialCaseModel? specialCase;
       if (specialSnap.docs.isNotEmpty) {
         specialCase = AttendanceSpecialCaseModel.fromFirestore(specialSnap.docs.first);
       }
 
-      // Aturan penimpaan nama mutlak untuk Admin Overview Card
       if (specialCase != null && specialCase.isHoliday && !specialCase.allowDailyAttendance) {
         tabs.add(
           TodaySessionTab(
@@ -112,12 +110,10 @@ class TodayAttendanceOverviewController extends GetxController {
         );
       }
 
-      // 3. Cek Event Custom Hari Ini (Hanya memuat event untuk Siswa/Global)
       final eventSnap = await dbRefs.customAttendancesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
       for (var doc in eventSnap.docs) {
         final event = CustomAttendanceSessionModel.fromFirestore(doc);
 
-        // --- LOGIKA MENGABAIKAN EVENT GURU ---
         if (event.targetParticipants == 'teacher') continue;
 
         tabs.add(
@@ -149,16 +145,19 @@ class TodayAttendanceOverviewController extends GetxController {
     selectedSessionId.value = sessionId;
     isSwitchingSession.value = true;
 
+    await _recordsSubscription?.cancel();
+
     try {
       final selectedTab = availableSessions.firstWhereOrNull((tab) => tab.id == sessionId);
-      if (selectedTab == null) return;
+      if (selectedTab == null) {
+        isSwitchingSession.value = false;
+        return;
+      }
 
       int targetCount = 0;
 
-      // --- LOGIKA KALKULASI TARGET PESERTA YANG CERDAS (TANPA GURU) ---
       if (sessionId == null) {
         final sc = selectedTab.specialCaseModel;
-        // Jika libur total, tidak ada yang diharapkan hadir
         if (sc != null && sc.isHoliday && !sc.allowDailyAttendance) {
           targetCount = 0;
         } else if (sc != null && sc.participantType == 'classroom' && sc.participantIds != null) {
@@ -179,49 +178,72 @@ class TodayAttendanceOverviewController extends GetxController {
 
       totalTargetStudents.value = targetCount;
 
-      // --- FETCH RECORDS HARI INI ---
       final dateStr = DateFormat('dd-MM-yyyy').format(DateTime.now());
-      QuerySnapshot recordsSnap;
+      Query query;
 
       if (sessionId == null) {
-        recordsSnap = await dbRefs.dailyAttendanceRecordsRef(dateId: dateStr).get();
+        query = dbRefs.dailyAttendanceRecordsRef(dateId: dateStr);
       } else {
-        recordsSnap = await dbRefs.customAttendanceRecordsRef(sessionId: sessionId).get();
+        query = dbRefs.customAttendanceRecordsRef(sessionId: sessionId);
       }
 
-      int tempPresent = 0;
-      int tempLate = 0;
+      _recordsSubscription = query.snapshots().listen(
+        (recordsSnap) {
+          int tempPresent = 0;
+          int tempLate = 0;
 
-      for (var doc in recordsSnap.docs) {
-        final record = AttendanceRecordModel.fromFirestore(doc);
-        if (record.status == 'present' || record.status == 'early' || record.status == 'late_checkout') {
-          tempPresent++;
-        } else if (record.status == 'late' || record.status == 'late_and_early') {
-          tempLate++;
-        }
-      }
+          for (var doc in recordsSnap.docs) {
+            final record = AttendanceRecordModel.fromFirestore(doc as DocumentSnapshot<Map<String, dynamic>>);
+            if (record.status == 'present' || record.status == 'early' || record.status == 'late_checkout') {
+              tempPresent++;
+            } else if (record.status == 'late' || record.status == 'late_and_early') {
+              tempLate++;
+            }
+          }
 
-      presentCount.value = tempPresent;
-      lateCount.value = tempLate;
+          presentCount.value = tempPresent;
+          lateCount.value = tempLate;
+
+          if (isSwitchingSession.value) {
+            isSwitchingSession.value = false;
+          }
+        },
+        onError: (error) {
+          debugPrint("Error on real-time stream overview: $error");
+          isSwitchingSession.value = false;
+        },
+      );
     } catch (e) {
       debugPrint("Error switching session stats: $e");
-    } finally {
-      await Future.delayed(const Duration(milliseconds: 200));
       isSwitchingSession.value = false;
     }
   }
 }
 
-// ============================================================================
-// 2. UI WIDGET (CARD) MODERN & COMPACT
-// ============================================================================
-class TodayAttendanceOverviewCard extends StatelessWidget {
+class TodayAttendanceOverviewCard extends StatefulWidget {
   const TodayAttendanceOverviewCard({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final controller = Get.put(TodayAttendanceOverviewController());
+  State<TodayAttendanceOverviewCard> createState() => _TodayAttendanceOverviewCardState();
+}
 
+class _TodayAttendanceOverviewCardState extends State<TodayAttendanceOverviewCard> {
+  late TodayAttendanceOverviewController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = Get.put(TodayAttendanceOverviewController());
+  }
+
+  @override
+  void dispose() {
+    Get.delete<TodayAttendanceOverviewController>();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
@@ -246,7 +268,6 @@ class TodayAttendanceOverviewCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // --- HEADER (TITLE & BUTTON) ---
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
               child: Row(
@@ -256,17 +277,15 @@ class TodayAttendanceOverviewCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text("Kehadiran Hari Ini", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        const Text("Kehadiran Hari Ini", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                         const SizedBox(height: 2),
                         Text(
                           DateFormat('EEEE, dd MMM yyyy').format(DateTime.now()),
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
                         ),
                       ],
                     ),
                   ),
-
-                  // --- TOMBOL KELOLA ---
                   Material(
                     color: Colors.transparent,
                     child: InkWell(
@@ -296,7 +315,6 @@ class TodayAttendanceOverviewCard extends StatelessWidget {
               ),
             ),
 
-            // --- TAB SESI (SELECTABLE CHIPS) ---
             if (controller.availableSessions.length > 1)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -347,7 +365,6 @@ class TodayAttendanceOverviewCard extends StatelessWidget {
                 ),
               )
             else
-              // Tampilan jika hanya ada jadwal harian biasa (Tidak dapat diklik)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
                 child: Container(
@@ -372,7 +389,6 @@ class TodayAttendanceOverviewCard extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            // --- BODY: STATISTIK COMPACT ---
             Container(
               margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               padding: const EdgeInsets.symmetric(vertical: 16),
@@ -400,7 +416,6 @@ class TodayAttendanceOverviewCard extends StatelessWidget {
     );
   }
 
-  // --- PERBAIKAN: Menambahkan 'BuildContext context' sebagai parameter ---
   Widget _buildStatItem(BuildContext context, String label, int value, Color color) {
     return Column(
       children: [

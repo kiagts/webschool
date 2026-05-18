@@ -1146,9 +1146,11 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
         layout.qrCode,
         'QR Code',
         Container(
-          color: Colors.white,
-          child: Center(
-            child: Icon(Remix.qr_code_line, size: layout.qrCode.w * 0.8, color: _parseColor(layout.qrCode.colorHex)),
+          decoration: BoxDecoration(border: Border.all(color: Colors.black87, width: 0.5)),
+
+          child: FittedBox(
+            fit: BoxFit.fill,
+            child: Icon(Icons.qr_code_2, color: _parseColor(layout.qrCode.colorHex)),
           ),
         ),
       ),

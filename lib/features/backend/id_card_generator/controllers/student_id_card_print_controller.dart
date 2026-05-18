@@ -119,11 +119,9 @@ class StudentIdCardPrintController extends GetxController {
     }
   }
 
-  // --- SAVE SETTING ONLY ---
   Future<void> saveSettingsOnly(BuildContext context) async {
     if (template.value == null) return;
     try {
-      // PERBAIKAN: Menghapus SetOptions(merge: true) agar dokumen benar-benar ditimpa (overwrite) dengan setting terbaru.
       await dbRefs.settingRef.collection('settings').doc('id_card_template').set(template.value!.toMap());
       AppSnackbar.success(context, "Pengaturan desain berhasil disimpan");
     } catch (e) {
@@ -131,7 +129,6 @@ class StudentIdCardPrintController extends GetxController {
     }
   }
 
-  // --- SAVE AND PRINT ---
   Future<void> saveTemplateAndPrintIdCards(BuildContext context) async {
     if (isPrinting.value || template.value == null) return;
     if (!printFront.value && !printBack.value) {
@@ -145,7 +142,6 @@ class StudentIdCardPrintController extends GetxController {
         return;
       }
 
-      // PERBAIKAN: Overwrite setting tanpa merge agar bersih
       await dbRefs.settingRef.collection('settings').doc('id_card_template').set(template.value!.toMap());
 
       List<StudentAdmissionModel> targetAdmissions = [];
@@ -232,7 +228,15 @@ class StudentIdCardPrintController extends GetxController {
   }
 
   Future<void> _generateIdCardPdf(BuildContext context, List<StudentAdmissionModel> admissions, Map<String, UserModel> userMap, IdCardTemplateModel templateData) async {
-    final doc = pw.Document();
+    final myFont = await PdfGoogleFonts.poppinsRegular();
+    final myFontBold = await PdfGoogleFonts.poppinsBold();
+
+    final doc = pw.Document(
+      theme: pw.ThemeData.withFont(
+        base: myFont,
+        bold: myFontBold,
+      ),
+    );
 
     IdCardLayoutModel frontLayout = templateData.activeOrientation == 'vertical' ? templateData.verticalFront : templateData.horizontalFront;
     IdCardLayoutModel backLayout = templateData.activeOrientation == 'vertical' ? templateData.verticalBack : templateData.horizontalBack;
@@ -316,12 +320,13 @@ class StudentIdCardPrintController extends GetxController {
     double cH = isVert ? 244 : 153;
     List<Map<String, dynamic>> layers = [];
 
+    // FIX 1: Text Builder
     void addT(IdCardElement el, String txt) {
       if (!el.isVisible) return;
       pw.Widget w = pw.Container(
         width: el.w,
-        height: el.h,
-        alignment: el.textAlign == 'center' ? pw.Alignment.center : (el.textAlign == 'right' ? pw.Alignment.centerRight : pw.Alignment.centerLeft),
+        // PENTING: Jangan gunakan height untuk text agar baseline tidak bergeser (shrink-wrap)
+        alignment: _getPwAlignment(el.textAlign),
         child: pw.Text(
           txt,
           textAlign: _getTextAlign(el.textAlign),
@@ -332,44 +337,65 @@ class StudentIdCardPrintController extends GetxController {
       layers.add({'z': el.zIndex, 'w': pw.Positioned(left: el.x, top: el.y, child: w)});
     }
 
-    void addI(IdCardElement el, pw.ImageProvider? img, {bool isAva = false}) {
-      if (!el.isVisible || img == null) return;
+    // FIX 2: Universal Image Builder (Tetap tampilkan border walau kosong)
+    void addImageNode(IdCardElement el, pw.ImageProvider? img, {pw.BoxFit fit = pw.BoxFit.fill, bool isPhoto = false, bool isLogo = false}) {
+      if (!el.isVisible) return;
+      if (!isPhoto && !isLogo && img == null) return; // Hentikan hanya jika ini custom image dan kosong
+
       pw.Widget w = pw.Container(
         width: el.w,
         height: el.h,
         decoration: pw.BoxDecoration(
+          color: (isPhoto || isLogo) && img == null ? PdfColor.fromHex('#E0E0E0') : null,
           border: el.borderWidth > 0 ? pw.Border.all(color: _safePdfColor(el.borderColorHex), width: el.borderWidth) : null,
           borderRadius: pw.BorderRadius.circular(el.borderRadius),
         ),
         child: pw.ClipRRect(
           horizontalRadius: el.borderRadius,
           verticalRadius: el.borderRadius,
-          child: pw.Image(img, fit: isAva ? pw.BoxFit.cover : pw.BoxFit.fill),
+          child: img != null
+              ? pw.Image(img, fit: fit)
+              : ((isPhoto || isLogo)
+                    ? pw.Center(
+                        child: pw.Text(isPhoto ? "FOTO" : "LOGO", style: const pw.TextStyle(fontSize: 6, color: PdfColors.white)),
+                      )
+                    : pw.SizedBox()),
         ),
       );
+
       if (el.rotation != 0) w = pw.Transform.rotateBox(angle: el.rotation * math.pi / 180, child: w);
       layers.add({'z': el.zIndex, 'w': pw.Positioned(left: el.x, top: el.y, child: w)});
     }
 
-    addI(layout.schoolLogo, instLogo);
-    addI(layout.photo, avatar, isAva: true);
+    // MEMBANGUN NODE
+    addImageNode(layout.schoolLogo, instLogo, fit: pw.BoxFit.contain, isLogo: true);
+    addImageNode(layout.photo, avatar, fit: pw.BoxFit.cover, isPhoto: true);
+
+    // FIX 3: QR Code pastikan dimensinya solid
     if (layout.qrCode.isVisible) {
       pw.Widget q = pw.Container(
         width: layout.qrCode.w,
         height: layout.qrCode.h,
-        child: pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: admission.userId ?? 'NO_ID', color: _safePdfColor(layout.qrCode.colorHex)),
+        child: pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: admission.userId ?? admission.id ?? 'NO_ID', drawText: false, color: _safePdfColor(layout.qrCode.colorHex)),
       );
+      if (layout.qrCode.rotation != 0) q = pw.Transform.rotateBox(angle: layout.qrCode.rotation * math.pi / 180, child: q);
       layers.add({'z': layout.qrCode.zIndex, 'w': pw.Positioned(left: layout.qrCode.x, top: layout.qrCode.y, child: q)});
     }
 
     addT(layout.schoolName, instName.toUpperCase());
-    addT(layout.name, admission.name?.toUpperCase() ?? 'JOHN DOE');
-    addT(layout.nisn, user?.regId ?? '12345678');
-    addT(layout.className, admission.className ?? 'GRADE 10');
+    addT(layout.name, admission.name?.toUpperCase() ?? '-');
+    addT(layout.nisn, user?.regId ?? '-');
+    addT(layout.className, admission.className ?? '-');
     for (var l in layout.customLabels) addT(l, l.label);
-    for (var img in layout.customImages) if (cImgs.containsKey(img.imageUrl)) addI(img, cImgs[img.imageUrl]);
+
+    for (var img in layout.customImages) {
+      if (cImgs.containsKey(img.imageUrl)) {
+        addImageNode(img, cImgs[img.imageUrl], fit: pw.BoxFit.fill);
+      }
+    }
 
     layers.sort((a, b) => (a['z'] as int).compareTo(b['z'] as int));
+
     return pw.Container(
       width: cW,
       height: cH,

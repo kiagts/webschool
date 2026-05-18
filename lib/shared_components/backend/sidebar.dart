@@ -124,6 +124,12 @@ class Sidebar extends StatelessWidget {
                         item: _NavItemData(icon: EvaIcons.messageSquareOutline, label: "forum", route: AppUrl.forum),
                       ),
 
+                      if (isParent)
+                        _buildAnimatedNavItem(
+                          context: context,
+                          item: _NavItemData(icon: EvaIcons.pieChartOutline, label: "daily_attendance_report", route: AppUrl.institutionAttendanceReport),
+                        ),
+
                       if (!isParent) ...[
                         const SizedBox(height: 16),
                         _buildSectionLabel("ACADEMICS"),
@@ -140,7 +146,7 @@ class Sidebar extends StatelessWidget {
                           context: context,
                           item: _NavItemData(icon: EvaIcons.awardOutline, label: "student_mark", route: AppUrl.studentMarksReport),
                         ),
-                      if (isStudent || isParent)
+                      if (isStudent)
                         _buildAnimatedNavItem(
                           context: context,
                           item: _NavItemData(icon: EvaIcons.pieChartOutline, label: "institution_attendance_report", route: AppUrl.institutionAttendanceReport),

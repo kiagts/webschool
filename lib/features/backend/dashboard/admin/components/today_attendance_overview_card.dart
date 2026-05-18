@@ -282,7 +282,7 @@ class TodayAttendanceOverviewCard extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              "Kelola",
+                              "Records",
                               style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                             ),
                             const SizedBox(width: 4),

@@ -8,6 +8,7 @@ import 'package:skulhub/features/backend/classroom/views/classroom_screen.dart';
 import 'package:skulhub/features/backend/dashboard/dashboard_wrapper.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/features/backend/event/views/event_screen.dart';
+import 'package:skulhub/features/backend/institution_attendance/wrappper/attendance_report_wrapper.dart';
 import 'package:skulhub/features/backend/management/master_management_dashboard.dart';
 import 'package:skulhub/features/backend/online_exam/views/exam_monitor_screen.dart';
 import 'package:skulhub/features/backend/online_exam/views/online_exam_detail_screen.dart';
@@ -53,8 +54,6 @@ import 'package:skulhub/features/login_screen.dart';
 import 'package:skulhub/shared_components/error_screen.dart';
 import 'package:skulhub/wrapper/backend/backend_wrapper.dart';
 import 'package:universal_platform/universal_platform.dart';
-
-import '../../features/backend/institution_attendance/views/institution_attendance_report_screen.dart';
 
 enum TransitionType {
   fade,
@@ -130,11 +129,8 @@ class AppRoutes {
           ShellRoute(
             navigatorKey: classroomNavigatorKey,
             builder: (context, state, child) {
-              String? id;
               final uri = Uri.parse(state.matchedLocation);
-              if (uri.pathSegments.length > 1) {
-                id = uri.pathSegments.last;
-              }
+              if (uri.pathSegments.length > 1) {}
               return ClassroomScreen();
             },
             routes: [
@@ -308,7 +304,7 @@ class AppRoutes {
           GoRoute(
             path: AppUrl.institutionAttendanceReport, // <--- ROUTE BARU
             pageBuilder: (context, state) => buildPageWithTransition(
-              const InstitutionAttendanceReportScreen(),
+              const AttendanceReportWrapper(),
               state,
             ),
           ),

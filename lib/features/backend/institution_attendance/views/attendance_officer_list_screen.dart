@@ -9,6 +9,7 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/models/institution_attendance/attendance_officer_model.dart';
 
 import '../controllers/attendance_officer_controller.dart';
 
@@ -44,7 +45,10 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
         centerTitle: true,
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddOfficerBottomSheet(context),
+        onPressed: () {
+          controller.clearForm();
+          _showAddOfficerBottomSheet(context);
+        },
         backgroundColor: Theme.of(context).primaryColor,
         elevation: 2,
         label: const Row(
@@ -120,16 +124,28 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                                 if (officer.canScanStudent) _buildSoftPermissionBadge(context, "Siswa", Colors.blue),
                                 if (officer.canScanTeacher) _buildSoftPermissionBadge(context, "Guru", Colors.teal),
                                 if (officer.canScanStaff) _buildSoftPermissionBadge(context, "Staf", Colors.purple),
-                                // ---> BADGE BARU UNTUK REKAP <---
                                 if (officer.canRecapAttendance) _buildSoftPermissionBadge(context, "Rekap", Colors.orange),
                               ],
                             ),
                           ],
                         ),
                       ),
-                      IconButton(
-                        icon: Icon(Remix.delete_bin_line, color: Colors.red.shade300, size: 18),
-                        onPressed: () => controller.deleteOfficer(context, officer.id),
+                      // --- ACTION BUTTONS (EDIT & DELETE) ---
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: Icon(Remix.edit_line, color: Theme.of(context).primaryColor.withOpacity(0.7), size: 18),
+                            onPressed: () {
+                              controller.prepareEditForm(officer);
+                              _showEditOfficerBottomSheet(context, officer);
+                            },
+                          ),
+                          IconButton(
+                            icon: Icon(Remix.delete_bin_line, color: Colors.red.shade300, size: 18),
+                            onPressed: () => controller.deleteOfficer(context, officer.id),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -153,13 +169,15 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
     );
   }
 
-  void _showAddOfficerBottomSheet(BuildContext context) {
+  // --- BOTTOM SHEET EDIT PETUGAS (COMPACT & CLEAN) ---
+  void _showEditOfficerBottomSheet(BuildContext context, AttendanceOfficerModel officer) {
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => Container(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 20),
+        padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(context).viewInsets.bottom + 20),
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -173,11 +191,114 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                 child: Container(
                   width: 40,
                   height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).dividerColor.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(4),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(4)),
+                ),
+              ),
+              const Text("Ubah Pengaturan Petugas", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+
+              // Tampilan Profil Terkunci (Denormalized preview)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).primaryColor.withOpacity(0.04),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    ImageWidget(
+                      width: 40,
+                      height: 40,
+                      borderRadius: 20,
+                      imageUrl: officer.officerImage,
+                      initial: officer.officerName[0].toUpperCase(),
+                      bgColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(officer.officerName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  ],
+                ),
+              ),
+
+              TextField(
+                controller: controller.gateController,
+                style: const TextStyle(fontSize: 13),
+                decoration: AppDecoration.customInputDecoration(
+                  context,
+                  labelText: "Lokasi Pos Penjagaan / Gerbang",
+                  hintText: "Contoh: Gerbang Utama",
+                ),
+              ),
+              const Text("Izin Melakukan Scan:", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              Obx(
+                () => Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    _buildCheckboxTile("Siswa", controller.canScanStudent),
+                    _buildCheckboxTile("Guru", controller.canScanTeacher),
+                    _buildCheckboxTile("Staf", controller.canScanStaff),
+                  ],
+                ),
+              ),
+              const Text("Izin Manajemen Data:", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              Obx(
+                () => Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    _buildCheckboxTile("Akses Laporan & Rekap", controller.canRecapAttendance),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Obx(
+                () => Align(
+                  alignment: Alignment.centerRight,
+                  child: DynamicButton(
+                    onTap: controller.isSaving.value ? null : () => controller.updateOfficer(context, officer.id),
+                    backgroundColor: Theme.of(context).primaryColor,
+                    borderRadius: BorderRadius.circular(30),
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                    builder: (_) => controller.isSaving.value
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                        : const Text(
+                            "Simpan Perubahan",
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
                   ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- FORM TAMBAH PETUGAS BARU (TETAP SAMA) ---
+  void _showAddOfficerBottomSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(context).viewInsets.bottom + 20),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SingleChildScrollView(
+          child: EasySeparatedColumn(
+            separatorBuilder: (_, __) => const SizedBox(height: 16),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(4)),
                 ),
               ),
               const Text("Tambah Petugas Baru", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
@@ -233,13 +354,9 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                   hintText: "Contoh: Gerbang Utama",
                 ),
               ),
-
-              // --- SEKSI IZIN (PERMISSIONS) ---
               const Text("Izin Melakukan Scan:", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               Obx(
-                () => Wrap(
-                  spacing: 12,
-                  runSpacing: 4,
+                () => Row(
                   children: [
                     _buildCheckboxTile("Siswa", controller.canScanStudent),
                     _buildCheckboxTile("Guru", controller.canScanTeacher),
@@ -247,8 +364,6 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                   ],
                 ),
               ),
-
-              const SizedBox(height: 4),
               const Text("Izin Manajemen Data:", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               Obx(
                 () => Wrap(
@@ -259,7 +374,6 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                   ],
                 ),
               ),
-
               const SizedBox(height: 8),
               Obx(
                 () => Align(
@@ -309,10 +423,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                 width: 40,
                 height: 4,
                 margin: const EdgeInsets.only(top: 12, bottom: 8),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).dividerColor.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(4),
-                ),
+                decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(4)),
               ),
             ),
             Padding(
@@ -328,10 +439,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                   prefixIcon: Icon(EvaIcons.searchOutline, color: Colors.grey.shade500),
                   filled: true,
                   fillColor: Theme.of(context).primaryColor.withOpacity(0.05),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
-                  ),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                   contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 ),
               ),
@@ -339,21 +447,13 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
             Expanded(
               child: Obx(() {
                 if (controller.isFetchingUsers.value) return const Center(child: LoadingAnimationWidget());
-                if (controller.filteredUsers.isEmpty) {
-                  return Center(
-                    child: Text(
-                      "Tidak ditemukan pegawai",
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
-                    ),
-                  );
-                }
+                if (controller.filteredUsers.isEmpty) return const Center(child: Text("Tidak ditemukan pegawai"));
 
                 return ListView.builder(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemCount: controller.filteredUsers.length,
                   itemBuilder: (context, index) {
                     final user = controller.filteredUsers[index];
-
                     return InkWell(
                       onTap: () {
                         controller.selectedUser.value = user;
@@ -387,11 +487,7 @@ class _AttendanceOfficerListScreenState extends State<AttendanceOfficerListScree
                                   const SizedBox(height: 2),
                                   Text(
                                     (user.role ?? '-').toUpperCase(),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
-                                    ),
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
                                   ),
                                 ],
                               ),

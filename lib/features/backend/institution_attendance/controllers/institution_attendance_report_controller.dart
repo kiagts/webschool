@@ -9,292 +9,308 @@ import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
-import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
-
 import 'package:skulhub/models/institution_attendance/institution_attendance_recap_model.dart';
 
+// --- DATA CLASS UNTUK RIWAYAT PER SESI ---
+class SessionAttendanceDetail {
+  final DateTime date;
+  final String title;
+  final String type;
+  final String finalStatus;
+  final String? notes;
+  final DateTime? inTime;
+  final DateTime? outTime;
+
+  SessionAttendanceDetail({
+    required this.date,
+    required this.title,
+    required this.type,
+    required this.finalStatus,
+    this.notes,
+    this.inTime,
+    this.outTime,
+  });
+}
+
+// --- STRUKTUR STATISTIK PER SISWA (Dengan History) ---
 class StudentInstStats {
   int present = 0;
+  int early = 0;
   int late = 0;
   int sick = 0;
   int permit = 0;
   int absent = 0;
   int totalSessions = 0;
 
+  List<SessionAttendanceDetail> history = [];
+
   void increment(String finalStatus) {
     if (finalStatus == 'present')
       present++;
+    else if (finalStatus == 'early')
+      early++;
     else if (finalStatus == 'late')
       late++;
     else if (finalStatus == 'sick')
       sick++;
-    else if (finalStatus == 'permit')
+    else if (finalStatus == 'permission')
       permit++;
     else if (finalStatus == 'absent')
       absent++;
 
-    if (finalStatus != 'none' && finalStatus.isNotEmpty) totalSessions++;
+    if (finalStatus != 'none' && finalStatus != '-') {
+      totalSessions++;
+    }
   }
 
-  double get percent => totalSessions == 0 ? 0.0 : ((present + late) / totalSessions) * 100;
+  double get percent => totalSessions == 0 ? 0.0 : ((present + early + late) / totalSessions) * 100;
 }
 
 class InstitutionAttendanceReportController extends GetxController {
-  final InstitutionSettingController institutionSettingController = Get.find<InstitutionSettingController>();
-  final firestoreRefs = FirestoreReferences.instance;
-  final UserController userController = Get.find<UserController>();
+  final BuildContext context;
+  InstitutionAttendanceReportController({required this.context});
 
-  String? runningYear;
+  final dbRefs = Get.find<FirestoreReferences>();
+  final settingController = Get.find<InstitutionSettingController>();
+  final userController = Get.find<UserController>();
 
-  // --- Reactive State ---
-  final isLoading = false.obs;
-  final isFetchingData = false.obs;
+  final isLoading = true.obs;
   final isExporting = false.obs;
 
-  // Filters
-  final selectedClassroom = Rxn<ClassroomModel>();
+  // Filter Data
   final selectedDateRange = Rxn<drp.DateRange>();
+  final availableClassrooms = RxList<String>(['Semua Kelas']);
+  final selectedClassroom = 'Semua Kelas'.obs;
+  final searchQuery = ''.obs;
 
-  // Master Data
-  final classrooms = <ClassroomModel>[].obs;
-  // MENGGUNAKAN StudentAdmissionModel (Hemat Read & Tidak Perlu Join)
-  final students = <StudentAdmissionModel>[].obs;
+  // Data Mentah & Data Terfilter
+  List<InstitutionAttendanceRecapModel> fetchedRecaps = [];
+  List<StudentAdmissionModel> activeStudents = [];
+  Map<StudentAdmissionModel, StudentInstStats> rawStudentStats = {};
 
-  // --- Processed Data ---
-  final sessionHeaders = <InstitutionAttendanceRecapModel>[].obs;
-  final studentAttendanceMap = <String, Map<String, AttendanceStudentDetail>>{}.obs;
-  final studentStatsCache = <String, StudentInstStats>{}.obs;
+  final filteredStudentDetails = RxList<MapEntry<StudentAdmissionModel, StudentInstStats>>([]);
 
-  bool get isAdmin => userController.userData.value?.role == 'admin';
+  // Daftar Acara & Tanggal untuk BottomSheet beserta Statistik
+  final summarizedSessions = RxList<Map<String, dynamic>>([]);
+
+  // --- STATISTIK GLOBAL (Berdasarkan Filter) ---
+  final totalPresent = 0.obs;
+  final totalEarly = 0.obs;
+  final totalLate = 0.obs;
+  final totalPermission = 0.obs;
+  final totalSick = 0.obs;
+  final totalAbsent = 0.obs;
 
   @override
   void onInit() {
     super.onInit();
-    runningYear = institutionSettingController.schoolSetting.value?.runningYear ?? '';
+    final today = DateTime.now();
+    selectedDateRange.value = drp.DateRange(today.subtract(const Duration(days: 7)), today);
 
-    final now = DateTime.now();
-    selectedDateRange.value = drp.DateRange(now.subtract(const Duration(days: 7)), now);
-
-    _initializeData();
+    debounce(searchQuery, (_) => applyFilters(), time: const Duration(milliseconds: 300));
+    _fetchInitialData();
   }
 
-  Future<void> _initializeData() async {
-    isLoading.value = true;
-    await _fetchClassrooms();
-    // Tarik semua siswa (Semua Kelas) di awal karena filter kelas opsional
-    await _fetchStudents();
-    await generateReport();
-    isLoading.value = false;
-  }
-
-  Future<void> _fetchClassrooms() async {
-    List<ClassroomModel> list = [];
-    try {
-      if (isAdmin) {
-        list = await AcademyService.getClassroom();
-      } else {
-        final uid = userController.userData.value?.id;
-        if (uid != null) {
-          list = await AcademyService.getTeacherClassroom(uid);
-        }
-      }
-      list.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
-      classrooms.assignAll(list);
-    } catch (e) {
-      debugPrint("Error fetching classrooms: $e");
-    }
-  }
-
-  Future<void> onClassroomChanged(ClassroomModel? val) async {
-    selectedClassroom.value = val;
+  Future<void> _fetchInitialData() async {
     isLoading.value = true;
     try {
-      await _fetchStudents(classroomId: val?.id);
-      await generateReport();
+      await _fetchClassrooms();
+      await _fetchStudents();
+      await _fetchReportData();
     } catch (e) {
-      debugPrint("Error loading class data: $e");
+      debugPrint("Error fetching initial data: $e");
     } finally {
       isLoading.value = false;
     }
   }
 
-  // --- FETCH DARI ADMISSION (Super Cepat & Hemat Read) ---
-  Future<void> _fetchStudents({String? classroomId}) async {
+  Future<void> _fetchClassrooms() async {
     try {
-      Query query = firestoreRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active');
-
-      // Filter by kelas jika dipilih, jika null maka ambil semua
-      if (classroomId != null && classroomId.isNotEmpty) {
-        query = query.where('classroom_id', isEqualTo: classroomId);
-      }
-
-      final snap = await query.get();
-      final list = snap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).where((s) => s.userId != null && s.userId!.isNotEmpty).toList();
-
-      list.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
-      students.assignAll(list);
+      final classrooms = await AcademyService.getClassroom();
+      final classNames = classrooms.map((c) => c.name ?? 'Unknown').toSet().toList();
+      classNames.sort();
+      availableClassrooms.assignAll(['Semua Kelas', ...classNames]);
     } catch (e) {
-      debugPrint("Error fetching student admissions: $e");
+      availableClassrooms.assignAll(['Semua Kelas']);
     }
   }
 
-  void setDateRange(drp.DateRange val) {
-    selectedDateRange.value = val;
-    generateReport();
+  Future<void> _fetchStudents() async {
+    final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
+    final snap = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get();
+    activeStudents = snap.docs.map((d) => StudentAdmissionModel.fromFirestore(d)).toList();
   }
 
-  Future<void> generateReport() async {
-    final range = selectedDateRange.value;
-    if (range == null) return; // classId dihapus dari kondisi karena opsional
+  void updateDateRange(drp.DateRange range) {
+    selectedDateRange.value = range;
+    _fetchReportData();
+  }
 
-    isFetchingData.value = true;
+  void updateClassFilter(String className) {
+    selectedClassroom.value = className;
+    applyFilters();
+  }
 
-    sessionHeaders.clear();
-    studentAttendanceMap.clear();
-    studentStatsCache.clear();
-
-    for (var s in students) {
-      if (s.userId != null) studentStatsCache[s.userId!] = StudentInstStats();
-    }
-
+  Future<void> _fetchReportData() async {
+    if (selectedDateRange.value == null) return;
+    isLoading.value = true;
     try {
-      QuerySnapshot snapshot = await firestoreRefs.institutionAttendanceRecapRef.where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(range.start)).where('date', isLessThanOrEqualTo: Timestamp.fromDate(range.end.add(const Duration(days: 1)))).get();
+      DateTime start = selectedDateRange.value!.start;
+      DateTime end = selectedDateRange.value!.end;
+      final startTs = Timestamp.fromDate(DateTime(start.year, start.month, start.day, 0, 0, 0));
+      final endTs = Timestamp.fromDate(DateTime(end.year, end.month, end.day, 23, 59, 59));
 
-      List<InstitutionAttendanceRecapModel> tempHeaders = [];
-      final tempAttendanceMap = <String, Map<String, AttendanceStudentDetail>>{};
+      final snap = await dbRefs.institutionAttendanceRecapRef.where('date', isGreaterThanOrEqualTo: startTs).where('date', isLessThanOrEqualTo: endTs).get();
 
-      for (var doc in snapshot.docs) {
-        final recap = InstitutionAttendanceRecapModel.fromFirestore(doc);
-        tempHeaders.add(recap);
+      fetchedRecaps = snap.docs.map((d) => InstitutionAttendanceRecapModel.fromFirestore(d)).toList();
+      fetchedRecaps.sort((a, b) => a.date.compareTo(b.date));
 
-        recap.attendanceData.forEach((studentId, detail) {
-          if (studentStatsCache.containsKey(studentId)) {
-            tempAttendanceMap.putIfAbsent(studentId, () => {});
-            tempAttendanceMap[studentId]![recap.id] = detail;
-            studentStatsCache[studentId]!.increment(detail.finalStatus);
-          }
-        });
-      }
-
-      tempHeaders.sort((a, b) => a.date.compareTo(b.date));
-      sessionHeaders.assignAll(tempHeaders);
-      studentAttendanceMap.assignAll(tempAttendanceMap);
+      _calculateStats();
     } catch (e) {
-      debugPrint("Error generating institution report: $e");
+      debugPrint("Fetch Report Error: $e");
     } finally {
-      isFetchingData.value = false;
+      isLoading.value = false;
     }
   }
 
-  StudentInstStats getStudentStats(String studentId) {
-    return studentStatsCache[studentId] ?? StudentInstStats();
+  void _calculateStats() {
+    rawStudentStats.clear();
+    for (var student in activeStudents) {
+      rawStudentStats[student] = StudentInstStats();
+    }
+
+    var sessions = <Map<String, dynamic>>[];
+
+    for (var recap in fetchedRecaps) {
+      int p = 0, e = 0, l = 0, s = 0, perm = 0, a = 0;
+
+      recap.attendanceData.forEach((studentId, detail) {
+        final studentModel = activeStudents.firstWhereOrNull((s) => s.userId == studentId);
+        if (studentModel != null) {
+          rawStudentStats[studentModel]?.increment(detail.finalStatus);
+          rawStudentStats[studentModel]?.history.add(
+            SessionAttendanceDetail(
+              date: recap.date.toDate(),
+              title: recap.title,
+              type: recap.attendanceType,
+              finalStatus: detail.finalStatus,
+              notes: detail.notes,
+              inTime: detail.checkIn.time?.toDate(),
+              outTime: detail.checkOut.time?.toDate(),
+            ),
+          );
+        }
+
+        // Kalkulasi statistik per sesi untuk BottomSheet
+        if (detail.finalStatus == 'present')
+          p++;
+        else if (detail.finalStatus == 'early')
+          e++;
+        else if (detail.finalStatus == 'late')
+          l++;
+        else if (detail.finalStatus == 'sick')
+          s++;
+        else if (detail.finalStatus == 'permission')
+          perm++;
+        else if (detail.finalStatus == 'absent')
+          a++;
+      });
+
+      sessions.add({
+        'date': DateFormat('dd MMM yyyy').format(recap.date.toDate()),
+        'title': recap.title,
+        'type': recap.attendanceType,
+        'stats': {'present': p, 'early': e, 'late': l, 'sick': s, 'permission': perm, 'absent': a},
+      });
+    }
+
+    summarizedSessions.assignAll(sessions);
+    applyFilters();
   }
 
-  Future<void> exportToExcel(BuildContext context) async {
-    if (isExporting.value) return;
+  void applyFilters() {
+    final query = searchQuery.value.toLowerCase().trim();
+    final classFilter = selectedClassroom.value;
 
-    if (students.isEmpty || sessionHeaders.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Tidak ada data untuk di-export.")));
+    final results = rawStudentStats.entries.where((entry) {
+      final student = entry.key;
+      if (query.isNotEmpty && !(student.name?.toLowerCase().contains(query) ?? false)) return false;
+      if (classFilter != 'Semua Kelas' && student.className != classFilter) return false;
+      return true;
+    }).toList();
+
+    results.sort((a, b) => (a.key.name ?? '').compareTo(b.key.name ?? ''));
+    filteredStudentDetails.assignAll(results);
+
+    int p = 0, e = 0, l = 0, s = 0, perm = 0, a = 0;
+    for (var entry in results) {
+      p += entry.value.present;
+      e += entry.value.early;
+      l += entry.value.late;
+      s += entry.value.sick;
+      perm += entry.value.permit;
+      a += entry.value.absent;
+    }
+
+    totalPresent.value = p;
+    totalEarly.value = e;
+    totalLate.value = l;
+    totalSick.value = s;
+    totalPermission.value = perm;
+    totalAbsent.value = a;
+  }
+
+  Future<void> exportToExcel() async {
+    if (filteredStudentDetails.isEmpty) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tidak ada data untuk diekspor')));
       return;
     }
 
     isExporting.value = true;
-
     try {
-      final excel = excel_package.Excel.createExcel();
-      final String defaultSheet = excel.getDefaultSheet()!;
-      excel.rename(defaultSheet, 'Laporan Institusi');
-      final excel_package.Sheet sheet = excel['Laporan Institusi'];
+      var excel = excel_package.Excel.createExcel();
+      String sheetName = 'Laporan_Absensi';
+      excel_package.Sheet sheet = excel[sheetName];
+      excel.setDefaultSheet(sheetName);
+      if (excel.tables.keys.contains('Sheet1')) excel.delete('Sheet1');
 
-      final softBorder = excel_package.Border(borderStyle: excel_package.BorderStyle.Thin, borderColorHex: excel_package.ExcelColor.fromHexString("#D3D3D3"));
-      final headerBorder = excel_package.Border(borderStyle: excel_package.BorderStyle.Thin, borderColorHex: excel_package.ExcelColor.fromHexString("#A9A9A9"));
-
-      final titleStyle = excel_package.CellStyle(fontSize: 18, bold: true, verticalAlign: excel_package.VerticalAlign.Center);
-      final tableHeaderStyle = excel_package.CellStyle(
+      excel_package.CellStyle headerStyle = excel_package.CellStyle(
         bold: true,
         horizontalAlign: excel_package.HorizontalAlign.Center,
-        verticalAlign: excel_package.VerticalAlign.Center,
-        backgroundColorHex: excel_package.ExcelColor.fromHexString("#E0E0E0"),
-        topBorder: headerBorder,
-        bottomBorder: headerBorder,
-        leftBorder: headerBorder,
-        rightBorder: headerBorder,
+        backgroundColorHex: excel_package.ExcelColor.blue,
+        fontColorHex: excel_package.ExcelColor.white,
       );
-      final dataStyle = excel_package.CellStyle(horizontalAlign: excel_package.HorizontalAlign.Center, verticalAlign: excel_package.VerticalAlign.Center, topBorder: softBorder, bottomBorder: softBorder, leftBorder: softBorder, rightBorder: softBorder);
+      excel_package.CellStyle dataStyle = excel_package.CellStyle(horizontalAlign: excel_package.HorizontalAlign.Center);
 
-      String className = selectedClassroom.value?.name ?? 'Semua Kelas';
-      String generatedTime = DateFormat('dd MMM yyyy HH:mm').format(DateTime.now());
-      String rangeStr = selectedDateRange.value != null ? "${DateFormat('dd MMM yyyy').format(selectedDateRange.value!.start)} - ${DateFormat('dd MMM yyyy').format(selectedDateRange.value!.end)}" : '-';
-
-      sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 0)).value = excel_package.TextCellValue("LAPORAN KEHADIRAN INSTITUSI (GLOBAL)");
-      sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 0)).cellStyle = titleStyle;
-      sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 1)).value = excel_package.TextCellValue("Kelas: $className");
-      sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 2)).value = excel_package.TextCellValue("Periode: $rangeStr");
-      sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 3)).value = excel_package.TextCellValue("Dicetak: $generatedTime");
-
-      int headerRowIndex = 5;
-      List<String> headers = ['No', 'Nama Siswa', 'Kelas', '%', 'Hadir', 'Telat', 'Sakit', 'Izin', 'Alpa'];
-
-      for (var session in sessionHeaders) {
-        String typeStr = session.attendanceType == 'event' ? '(Evt)' : '';
-        headers.add("${DateFormat('dd/MM').format(session.date.toDate())}\n$typeStr");
-      }
-
-      sheet.setRowHeight(headerRowIndex, 35.0);
-      for (var i = 0; i < headers.length; i++) {
-        var cell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: i, rowIndex: headerRowIndex));
+      List<String> headers = ['No', 'Nama Siswa', 'Kelas', 'Hadir', 'Cepat', 'Telat', 'Izin', 'Sakit', 'Alpa', '% Kehadiran'];
+      for (int i = 0; i < headers.length; i++) {
+        var cell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0));
         cell.value = excel_package.TextCellValue(headers[i]);
-        cell.cellStyle = tableHeaderStyle;
+        cell.cellStyle = headerStyle;
       }
 
-      int rowIndex = headerRowIndex + 1;
+      int rowIndex = 1;
+      for (var entry in filteredStudentDetails) {
+        final student = entry.key;
+        final stats = entry.value;
 
-      for (int i = 0; i < students.length; i++) {
-        StudentAdmissionModel student = students[i];
-        if (student.userId == null) continue;
+        List<dynamic> rowData = [rowIndex.toString(), student.name ?? '-', student.className ?? '-', stats.present, stats.early, stats.late, stats.permit, stats.sick, stats.absent, "${stats.percent.toStringAsFixed(1)}%"];
 
-        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: rowIndex)).value = excel_package.IntCellValue(i + 1);
-        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: rowIndex)).cellStyle = dataStyle;
-
-        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: rowIndex)).value = excel_package.TextCellValue(student.name ?? '');
-        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 1, rowIndex: rowIndex)).cellStyle = dataStyle.copyWith(horizontalAlignVal: excel_package.HorizontalAlign.Left);
-
-        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: rowIndex)).value = excel_package.TextCellValue(student.className ?? '-');
-        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: rowIndex)).cellStyle = dataStyle;
-
-        StudentInstStats stats = getStudentStats(student.userId!);
-        int colIndex = 3;
-
-        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex++, rowIndex: rowIndex)).value = excel_package.TextCellValue("${stats.percent.round()}%");
-        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex++, rowIndex: rowIndex)).value = excel_package.IntCellValue(stats.present);
-        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex++, rowIndex: rowIndex)).value = excel_package.IntCellValue(stats.late);
-        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex++, rowIndex: rowIndex)).value = excel_package.IntCellValue(stats.sick);
-        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex++, rowIndex: rowIndex)).value = excel_package.IntCellValue(stats.permit);
-        sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex++, rowIndex: rowIndex)).value = excel_package.IntCellValue(stats.absent);
-
-        for (int c = 3; c < colIndex; c++) {
-          sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: c, rowIndex: rowIndex)).cellStyle = dataStyle;
-        }
-
-        for (var session in sessionHeaders) {
-          AttendanceStudentDetail? detail = studentAttendanceMap[student.userId]?[session.id];
-          String cellText = detail?.finalStatus.toUpperCase() ?? '-';
-
-          var cellStatus = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex, rowIndex: rowIndex));
-          cellStatus.value = excel_package.TextCellValue(cellText);
-          cellStatus.cellStyle = dataStyle;
-          colIndex++;
+        for (int colIndex = 0; colIndex < rowData.length; colIndex++) {
+          var cell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex, rowIndex: rowIndex));
+          cell.value = excel_package.TextCellValue(rowData[colIndex].toString());
+          cell.cellStyle = dataStyle;
         }
         rowIndex++;
       }
 
       final fileBytes = excel.save();
       if (fileBytes != null) {
-        String safeClassName = className.replaceAll(' ', '_');
-        String fileName = 'Laporan_Institusi_${safeClassName}_${DateTime.now().millisecondsSinceEpoch}';
+        String safeClassName = selectedClassroom.value.replaceAll(' ', '_');
+        String fileName = 'Laporan_Absensi_${safeClassName}_${DateTime.now().millisecondsSinceEpoch}';
         Uint8List uint8list = Uint8List.fromList(fileBytes);
 
         if (kIsWeb) {

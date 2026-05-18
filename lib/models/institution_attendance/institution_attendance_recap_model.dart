@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// 1. Detail proses masuk atau pulang (Check-in/Check-out)
 class CheckProcessDetail {
   final Timestamp? time;
   final String status;
@@ -17,11 +16,10 @@ class CheckProcessDetail {
   Map<String, dynamic> toMap() => {'time': time, 'status': status, 'scanned': scanned};
 }
 
-/// 2. Detail kehadiran per siswa di dalam satu sesi
 class AttendanceStudentDetail {
   final String name;
   final String className;
-  final String classroomId; // <--- BARU: Menyimpan ID Kelas
+  final String classroomId;
   final CheckProcessDetail checkIn;
   final CheckProcessDetail checkOut;
   final String finalStatus;
@@ -30,7 +28,7 @@ class AttendanceStudentDetail {
   AttendanceStudentDetail({
     required this.name,
     required this.className,
-    required this.classroomId, // <--- BARU
+    required this.classroomId,
     required this.checkIn,
     required this.checkOut,
     required this.finalStatus,
@@ -40,7 +38,7 @@ class AttendanceStudentDetail {
   factory AttendanceStudentDetail.fromMap(Map<String, dynamic> map) => AttendanceStudentDetail(
     name: map['name'] ?? 'Unknown',
     className: map['class'] ?? '-',
-    classroomId: map['classroom_id'] ?? '', // <--- BARU
+    classroomId: map['classroom_id'] ?? '',
     checkIn: CheckProcessDetail.fromMap(map['check_in'] ?? {}),
     checkOut: CheckProcessDetail.fromMap(map['check_out'] ?? {}),
     finalStatus: map['final_status'] ?? 'absent',
@@ -50,7 +48,7 @@ class AttendanceStudentDetail {
   Map<String, dynamic> toMap() => {
     'name': name,
     'class': className,
-    'classroom_id': classroomId, // <--- BARU
+    'classroom_id': classroomId,
     'check_in': checkIn.toMap(),
     'check_out': checkOut.toMap(),
     'final_status': finalStatus,
@@ -58,7 +56,6 @@ class AttendanceStudentDetail {
   };
 }
 
-/// 3. Log aktivitas rekapitulasi (Audit Trail)
 class RecapLog {
   final String action;
   final String userId;
@@ -82,7 +79,6 @@ class RecapLog {
   };
 }
 
-/// 4. MODEL UTAMA: Buku Besar Rekapitulasi Kehadiran Sekolah
 class InstitutionAttendanceRecapModel {
   final String id;
   final String title;
@@ -95,7 +91,7 @@ class InstitutionAttendanceRecapModel {
   final int sickCount;
   final int permitCount;
   final int absentCount;
-
+  final int earlyCount; // Terdata Pulang Cepat
   final Map<String, AttendanceStudentDetail> attendanceData;
   final List<String> listStudentId;
   final List<RecapLog> recapLogs;
@@ -105,13 +101,14 @@ class InstitutionAttendanceRecapModel {
     required this.title,
     required this.date,
     required this.attendanceType,
-    this.isFinalized = false,
-    this.totalStudents = 0,
-    this.presentCount = 0,
-    this.lateCount = 0,
-    this.sickCount = 0,
-    this.permitCount = 0,
-    this.absentCount = 0,
+    required this.isFinalized,
+    required this.totalStudents,
+    required this.presentCount,
+    required this.lateCount,
+    required this.sickCount,
+    required this.permitCount,
+    required this.absentCount,
+    required this.earlyCount,
     required this.attendanceData,
     required this.listStudentId,
     required this.recapLogs,
@@ -119,8 +116,7 @@ class InstitutionAttendanceRecapModel {
 
   factory InstitutionAttendanceRecapModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
-
-    Map<String, AttendanceStudentDetail> convertedData = {};
+    final convertedData = <String, AttendanceStudentDetail>{};
     if (data['attendance_data'] != null) {
       (data['attendance_data'] as Map<String, dynamic>).forEach((key, value) {
         convertedData[key] = AttendanceStudentDetail.fromMap(value);
@@ -139,6 +135,7 @@ class InstitutionAttendanceRecapModel {
       sickCount: data['sick_count'] ?? 0,
       permitCount: data['permit_count'] ?? 0,
       absentCount: data['absent_count'] ?? 0,
+      earlyCount: data['early_count'] ?? 0,
       attendanceData: convertedData,
       listStudentId: List<String>.from(data['list_student_id'] ?? []),
       recapLogs: (data['recap_logs'] as List? ?? []).map((e) => RecapLog.fromMap(e)).toList(),
@@ -146,6 +143,9 @@ class InstitutionAttendanceRecapModel {
   }
 
   Map<String, dynamic> toFirestore({bool exceptNull = false}) {
+    final dataMap = <String, dynamic>{};
+    attendanceData.forEach((key, value) => dataMap[key] = value.toMap());
+
     final map = {
       'title': title,
       'date': date,
@@ -157,11 +157,48 @@ class InstitutionAttendanceRecapModel {
       'sick_count': sickCount,
       'permit_count': permitCount,
       'absent_count': absentCount,
-      'attendance_data': attendanceData.map((k, v) => MapEntry(k, v.toMap())),
+      'early_count': earlyCount,
+      'attendance_data': dataMap,
       'list_student_id': listStudentId,
       'recap_logs': recapLogs.map((e) => e.toMap()).toList(),
     };
     if (exceptNull) map.removeWhere((_, v) => v == null);
     return map;
+  }
+
+  InstitutionAttendanceRecapModel copyWith({
+    String? id,
+    String? title,
+    Timestamp? date,
+    String? attendanceType,
+    bool? isFinalized,
+    int? totalStudents,
+    int? presentCount,
+    int? lateCount,
+    int? sickCount,
+    int? permitCount,
+    int? absentCount,
+    int? earlyCount,
+    Map<String, AttendanceStudentDetail>? attendanceData,
+    List<String>? listStudentId,
+    List<RecapLog>? recapLogs,
+  }) {
+    return InstitutionAttendanceRecapModel(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      date: date ?? this.date,
+      attendanceType: attendanceType ?? this.attendanceType,
+      isFinalized: isFinalized ?? this.isFinalized,
+      totalStudents: totalStudents ?? this.totalStudents,
+      presentCount: presentCount ?? this.presentCount,
+      lateCount: lateCount ?? this.lateCount,
+      sickCount: sickCount ?? this.sickCount,
+      permitCount: permitCount ?? this.permitCount,
+      absentCount: absentCount ?? this.absentCount,
+      earlyCount: earlyCount ?? this.earlyCount,
+      attendanceData: attendanceData ?? this.attendanceData,
+      listStudentId: listStudentId ?? this.listStudentId,
+      recapLogs: recapLogs ?? this.recapLogs,
+    );
   }
 }

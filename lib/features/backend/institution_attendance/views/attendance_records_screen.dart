@@ -5,11 +5,16 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/features/backend/institution_attendance/views/institution_attendance_recap_screen.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'dynamic_qr_attendance_screen.dart';
 import '../controllers/attendance_records_controller.dart';
 import 'barcode_attendance_screen.dart';
+
+// ---> IMPORT USER CONTROLLER <---
+import 'package:skulhub/controller/user_controller.dart';
 
 class AttendanceRecordsScreen extends StatefulWidget {
   const AttendanceRecordsScreen({super.key});
@@ -20,6 +25,8 @@ class AttendanceRecordsScreen extends StatefulWidget {
 
 class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
   late AttendanceRecordsController controller;
+  // ---> INISIALISASI USER CONTROLLER <---
+  final userController = Get.find<UserController>();
 
   @override
   void initState() {
@@ -155,7 +162,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                         _buildBottomSheetOption(
                           icon: Icons.qr_code_scanner,
                           color: Theme.of(context).primaryColor,
-                          title: "Stasiun Scanner (Kamera/Barcode)",
+                          title: "Stasiun Scanner",
                           subtitle: "Admin memindai ID Card atau Barcode Siswa",
                           onTap: () {
                             Navigator.pop(ctx);
@@ -185,17 +192,17 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                             );
                           },
                         ),
-                        const SizedBox(height: 12),
-                        _buildBottomSheetOption(
-                          icon: EvaIcons.hardDriveOutline,
-                          color: Colors.purple,
-                          title: "Sinkronisasi Fingerprint",
-                          subtitle: "Tarik data terbaru dari mesin ZKTeco / Biometrik",
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            Get.snackbar("Sync Fingerprint", "Proses sinkronisasi berjalan di latar belakang...", backgroundColor: Theme.of(context).cardColor);
-                          },
-                        ),
+                        // const SizedBox(height: 12),
+                        // _buildBottomSheetOption(
+                        //   icon: EvaIcons.hardDriveOutline,
+                        //   color: Colors.purple,
+                        //   title: "Sinkronisasi Fingerprint",
+                        //   subtitle: "Tarik data terbaru dari mesin ZKTeco / Biometrik",
+                        //   onTap: () {
+                        //     Navigator.pop(ctx);
+                        //     AppSnackbar.success(context, "Proses sinkronisasi berjalan di latar belakang...");
+                        //   },
+                        // ),
                       ],
                     ),
             ),
@@ -252,6 +259,36 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
         foregroundColor: Theme.of(context).colorScheme.onSurface,
         centerTitle: true,
       ),
+
+      // =================================================================
+      // FLOATING ACTION BUTTON UNTUK "METODE ABSEN"
+      // =================================================================
+      floatingActionButton: Obx(() {
+        final isAdmin = userController.userData.value?.role == 'admin';
+        final isOfficer = userController.isAttendanceOfficer;
+
+        // Hanya tampilkan jika Admin atau Guru yang ditunjuk sebagai Petugas
+        if (isAdmin || isOfficer) {
+          return FloatingActionButton.extended(
+            onPressed: _showMethodsBottomSheet,
+            backgroundColor: Theme.of(context).primaryColor,
+            elevation: 4,
+            label: const Row(
+              children: [
+                // Menggunakan Icon yang merepresentasikan Registrasi/Absensi
+                Icon(Icons.how_to_reg_rounded, color: Colors.white, size: 20),
+                SizedBox(width: 8),
+                Text(
+                  "Metode Absen",
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+              ],
+            ),
+          );
+        }
+        return const SizedBox.shrink();
+      }),
+
       body: Obx(() {
         if (controller.isLoading.value) return const Center(child: LoadingAnimationWidget());
 
@@ -270,52 +307,75 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            InkWell(
-                              onTap: () => _pickDate(context),
-                              borderRadius: BorderRadius.circular(16),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).primaryColor.withOpacity(0.05),
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(EvaIcons.calendarOutline, size: 18, color: Theme.of(context).primaryColor),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      DateFormat('dd MMM yyyy').format(controller.selectedDate.value),
-                                      style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Icon(Icons.arrow_drop_down, size: 20, color: Theme.of(context).primaryColor),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            InkWell(
-                              onTap: _showMethodsBottomSheet,
-                              borderRadius: BorderRadius.circular(16),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).primaryColor,
-                                  borderRadius: BorderRadius.circular(16),
-                                  boxShadow: [BoxShadow(color: Theme.of(context).primaryColor.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
-                                ),
-                                child: const Row(
-                                  children: [
-                                    Icon(EvaIcons.gridOutline, size: 18, color: Colors.white),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      "Alat Absen",
-                                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
-                                    ),
-                                  ],
+                            // 1. DATE PICKER (DIBUNGKUS FLEXIBLE AGAR TIDAK OVERFLOW)
+                            Flexible(
+                              child: InkWell(
+                                onTap: () => _pickDate(context),
+                                borderRadius: BorderRadius.circular(16),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context).primaryColor.withOpacity(0.05),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(EvaIcons.calendarOutline, size: 18, color: Theme.of(context).primaryColor),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          DateFormat('dd MMM yyyy').format(controller.selectedDate.value),
+                                          style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(Icons.arrow_drop_down, size: 20, color: Theme.of(context).primaryColor),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
+
+                            const SizedBox(width: 8), // Spacer jika layar terlalu kecil
+                            // 2. TOMBOL REKAP SAJA YANG TERSISA DI ATAS
+                            Obx(() {
+                              final isAdmin = userController.userData.value?.role == 'admin';
+                              final isOfficer = userController.isAttendanceOfficer;
+                              final canRecap = userController.officerData.value?.canRecapAttendance == true;
+
+                              if (isAdmin || (isOfficer && canRecap)) {
+                                return InkWell(
+                                  onTap: () {
+                                    AppRoutes.pushGlobalScreen(
+                                      child: InstitutionAttendanceRecapScreen(),
+                                    );
+                                  },
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                    decoration: BoxDecoration(
+                                      color: Colors.orange.shade400,
+                                      borderRadius: BorderRadius.circular(16),
+                                      boxShadow: [BoxShadow(color: Colors.orange.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
+                                    ),
+                                    child: const Row(
+                                      children: [
+                                        Icon(EvaIcons.fileTextOutline, size: 18, color: Colors.white),
+                                        SizedBox(width: 6),
+                                        Text(
+                                          "Rekap",
+                                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }
+                              return const SizedBox.shrink();
+                            }),
                           ],
                         ),
                         const SizedBox(height: 24),
@@ -462,7 +522,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                           ),
                         ),
                 ),
-                const SliverToBoxAdapter(child: SizedBox(height: 40)),
+                const SliverToBoxAdapter(child: SizedBox(height: 80)), // Ruang ekstra di bawah untuk area FAB
               ],
             ),
           ),
@@ -570,9 +630,6 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
     );
   }
 
-  // ===========================================================================
-  // DESAIN ITEM CARD BARU (MODERN & COMPACT)
-  // ===========================================================================
   Widget _buildStudentCard(Map<String, dynamic> data) {
     final status = data['status'];
     final bool isAbsent = status == 'absent';
@@ -601,9 +658,8 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 6, offset: const Offset(0, 2))],
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start, // Row atas disejajarkan ke start
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Icon Global Status di ujung kiri
           Container(
             margin: const EdgeInsets.only(top: 2),
             padding: const EdgeInsets.all(8),
@@ -612,12 +668,10 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
           ),
           const SizedBox(width: 14),
 
-          // Kolom Informasi Kanan yang meluas
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. Baris Nama (Full width)
                 Text(
                   data['name'],
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
@@ -626,7 +680,6 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                 ),
                 const SizedBox(height: 4),
 
-                // 2. Baris Detail (Kelas & Info)
                 Row(
                   children: [
                     Container(
@@ -643,7 +696,6 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // 3. Baris Check-In & Check-out Inline Modern
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
@@ -653,7 +705,6 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                   ),
                   child: Row(
                     children: [
-                      // Area IN
                       Expanded(
                         child: Row(
                           children: [
@@ -665,10 +716,8 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                           ],
                         ),
                       ),
-                      // Divider
                       Container(height: 16, width: 1, color: Theme.of(context).dividerColor.withOpacity(0.1)),
                       const SizedBox(width: 12),
-                      // Area OUT
                       Expanded(
                         child: Row(
                           children: [
@@ -691,7 +740,6 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
     );
   }
 
-  // --- WIDGET HELPER UNTUK STATUS CHIP (DENGAN BACKGROUND PILL) ---
   Widget _buildStatusChip(String? rawStatus) {
     if (rawStatus == null) return Text("-", style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor));
 

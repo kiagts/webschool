@@ -2,13 +2,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
-import 'package:skulhub/utils/ui/app_dialog.dart';
+import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 
 import '../controllers/institution_attendance_recap_controller.dart';
 import 'package:skulhub/models/institution_attendance/institution_attendance_recap_model.dart';
@@ -42,38 +42,336 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
       firstDate: DateTime(2020),
       lastDate: DateTime.now(),
     );
-    if (picked != null) controller.changeDate(picked);
+    if (picked != null) {
+      controller.changeDate(picked);
+    }
   }
 
-  void _confirmRecap(bool isFinal) {
-    AppDialog.show(
+  void _showClassFilterBottomSheet() {
+    showModalBottomSheet(
       context: context,
-      title: isFinal ? "Finalisasi Absensi?" : "Tarik Data Live?",
-      content: isFinal ? "Tindakan ini akan mengunci data absen hari ini sebagai data final." : "Ini akan menarik semua data scan terbaru dari Kiosk/Scanner ke Buku Besar.",
-      confirmText: isFinal ? "Ya, Finalisasi" : "Tarik Sekarang",
-      onConfirm: () => controller.compileAndRecapSession(isFinal: isFinal),
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text("Pilih Filter Kelas", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  IconButton(icon: const Icon(EvaIcons.close), onPressed: () => Navigator.pop(ctx)),
+                ],
+              ),
+            ),
+            Flexible(
+              child: Obx(
+                () => ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: controller.availableClasses.length,
+                  itemBuilder: (context, index) {
+                    final className = controller.availableClasses[index];
+                    final isSelected = controller.selectedClassFilter.value == className;
+                    return ListTile(
+                      title: Text(
+                        className,
+                        style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.normal, color: isSelected ? Theme.of(context).primaryColor : null),
+                      ),
+                      trailing: isSelected ? Icon(EvaIcons.checkmark, color: Theme.of(context).primaryColor) : null,
+                      onTap: () {
+                        controller.selectedClassFilter.value = className;
+                        controller.applyFilters();
+                        Navigator.pop(ctx);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showEditStatusBottomSheet(String studentId, AttendanceStudentDetail detail) {
+    String localStatus = detail.finalStatus;
+    final noteTextController = TextEditingController(text: detail.notes ?? '');
+
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) => Container(
+          padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(context).viewInsets.bottom + 24),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 5,
+                  margin: const EdgeInsets.only(bottom: 24),
+                  decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              Text(detail.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              const SizedBox(height: 4),
+              Text("Kelas: ${detail.className}", style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+              const SizedBox(height: 24),
+
+              const Text("Ubah Status Kehadiran:", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 14),
+
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children:
+                    [
+                      {'label': 'Hadir', 'value': 'present', 'color': Colors.green},
+                      {'label': 'Telat', 'value': 'late', 'color': Colors.orange},
+                      {'label': 'Cepat', 'value': 'early', 'color': Colors.blue},
+                      {'label': 'Izin', 'value': 'permission', 'color': Colors.purple},
+                      {'label': 'Sakit', 'value': 'sick', 'color': Colors.amber},
+                      {'label': 'Alpa', 'value': 'absent', 'color': Colors.redAccent},
+                    ].map((item) {
+                      final isSelected = localStatus == item['value'];
+                      final activeColor = item['color'] as Color;
+                      return GestureDetector(
+                        onTap: () => setModalState(() => localStatus = item['value'] as String),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: isSelected ? activeColor.withOpacity(0.12) : Theme.of(context).scaffoldBackgroundColor,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: isSelected ? activeColor.withOpacity(0.5) : Theme.of(context).dividerColor.withOpacity(0.08)),
+                          ),
+                          child: Text(
+                            item['label'] as String,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                              color: isSelected ? activeColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+              ),
+              const SizedBox(height: 24),
+
+              TextField(
+                controller: noteTextController,
+                maxLines: 2,
+                style: const TextStyle(fontSize: 13),
+                decoration: AppDecoration.customInputDecoration(
+                  context,
+                  labelText: "Catatan Tambahan (Keterangan)",
+                  hintText: "Masukkan alasan jika izin/sakit...",
+                  borderRadius: 14,
+                ),
+              ),
+              const SizedBox(height: 30),
+
+              Align(
+                alignment: Alignment.centerRight,
+                child: DynamicButton(
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    controller.updateStudentStatus(studentId, localStatus, noteTextController.text);
+                  },
+                  backgroundColor: Theme.of(context).primaryColor,
+                  borderRadius: BorderRadius.circular(30),
+                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                  builder: (_) => const Text(
+                    "Terapkan",
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showSyncOptionsBottomSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text("Opsi Sinkronisasi", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              const Text("Pilih metode penarikan data dari sistem absensi.", style: TextStyle(color: Colors.grey, fontSize: 13)),
+              const SizedBox(height: 24),
+
+              _buildSyncOptionTile(
+                title: "Soft Sync (Sinkron Sebagian)",
+                subtitle: "Hanya menarik jam masuk/pulang. Status yang diubah manual (Izin/Sakit) TIDAK tertimpa.",
+                icon: Remix.refresh_line,
+                color: Colors.blue,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  controller.compileAndSaveRecap(isFinal: false, isHardSync: false);
+                },
+              ),
+              const SizedBox(height: 12),
+
+              _buildSyncOptionTile(
+                title: "Hard Sync (Sinkron Penuh)",
+                subtitle: "Menarik ulang semua data dari mesin. PERINGATAN: Perubahan manual akan tertimpa!",
+                icon: Remix.refresh_fill,
+                color: Colors.redAccent,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  controller.compileAndSaveRecap(isFinal: false, isHardSync: true);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSyncOptionTile({required String title, required String subtitle, required IconData icon, required Color color, required VoidCallback onTap}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withOpacity(0.1)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: color.withOpacity(0.1), shape: BoxShape.circle),
+              child: Icon(icon, color: color),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 11)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final bool isMobile = ResponsiveBuilder.isMobile(context);
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Buku Besar Rekapitulasi", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Obx(() {
+          final isFinalized = controller.currentRecap.value?.isFinalized ?? false;
+          final hasData = controller.currentRecap.value != null;
+
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text("Buku Besar Rekap", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              if (hasData) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: isFinalized ? Colors.green.withOpacity(0.1) : Colors.orange.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: isFinalized ? Colors.green.withOpacity(0.3) : Colors.orange.withOpacity(0.3)),
+                  ),
+                  child: Text(
+                    isFinalized ? "FINAL" : "DRAFT",
+                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: isFinalized ? Colors.green : Colors.orange),
+                  ),
+                ),
+              ],
+            ],
+          );
+        }),
         elevation: 0,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        foregroundColor: Theme.of(context).colorScheme.onSurface,
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.pop(),
-        ),
+        centerTitle: false,
+        actions: [
+          Obx(() {
+            if (controller.hasUnsavedChanges.value && !controller.isLoading.value) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Center(
+                  child: DynamicButton(
+                    onTap: () => controller.saveLocalChanges(),
+                    backgroundColor: Colors.orange.shade500,
+                    borderRadius: BorderRadius.circular(8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    builder: (_) => const Row(
+                      children: [
+                        Icon(Remix.save_3_line, size: 16, color: Colors.white),
+                        SizedBox(width: 4),
+                        Text(
+                          "Simpan",
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+            return const SizedBox.shrink();
+          }),
+        ],
       ),
+
+      // ---> FAB MURNI HANYA UNTUK SINKRONISASI DI MOBILE <---
+      floatingActionButton: Obx(() {
+        if (!isMobile || controller.isLoading.value) return const SizedBox.shrink();
+
+        final isFinalized = controller.currentRecap.value?.isFinalized == true;
+        if (isFinalized) return const SizedBox.shrink(); // Sembunyikan FAB jika data sudah final
+
+        return FloatingActionButton.extended(
+          onPressed: _showSyncOptionsBottomSheet,
+          backgroundColor: Theme.of(context).primaryColor,
+          icon: const Icon(Remix.download_cloud_2_line, color: Colors.white),
+          label: const Text(
+            "Sinkronisasi",
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+        );
+      }),
+
       body: Obx(() {
         if (controller.isLoading.value) return const Center(child: LoadingAnimationWidget());
-        final isRecapped = controller.currentRecap.value != null;
-        final isFinalized = controller.currentRecap.value?.isFinalized ?? false;
 
         return Center(
           child: ConstrainedBox(
@@ -83,22 +381,19 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.all(kSpacing),
+                    padding: const EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, 8),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // --- BARIS TANGGAL, FINALISASI & SYNC ---
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             InkWell(
                               onTap: () => _pickDate(context),
                               borderRadius: BorderRadius.circular(16),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).primaryColor.withOpacity(0.05),
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
+                                decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.05), borderRadius: BorderRadius.circular(16)),
                                 child: Row(
                                   children: [
                                     Icon(EvaIcons.calendarOutline, size: 18, color: Theme.of(context).primaryColor),
@@ -107,190 +402,209 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
                                       DateFormat('dd MMM yyyy').format(controller.selectedDate.value),
                                       style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                                     ),
-                                    const Icon(Icons.arrow_drop_down, size: 20),
+                                    const SizedBox(width: 4),
+                                    Icon(Icons.arrow_drop_down, size: 20, color: Theme.of(context).primaryColor),
                                   ],
                                 ),
                               ),
                             ),
-                            if (!isFinalized)
-                              Row(
+                            Spacer(),
+                            const SizedBox(width: 8),
+
+                            // TOMBOL FINALISASI DAN SYNC (Muncul di Mobile & Desktop)
+                            Obx(() {
+                              final isFinalized = controller.currentRecap.value?.isFinalized == true;
+                              final hasData = controller.currentRecap.value != null;
+
+                              return Row(
+                                spacing: 8,
                                 children: [
-                                  if (isRecapped)
+                                  // Jika Finalized -> Tombol Unfinalize & Badge
+                                  if (isFinalized) ...[
                                     DynamicButton(
-                                      onTap: () => _confirmRecap(true),
-                                      backgroundColor: Colors.redAccent,
-                                      borderRadius: BorderRadius.circular(16),
-                                      builder: (_) => const Padding(
-                                        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                        child: Text(
-                                          "Finalisasi",
-                                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-                                        ),
+                                      onTap: () => controller.unfinalizeRecap(),
+                                      backgroundColor: Theme.of(context).cardColor,
+                                      borderRadius: BorderRadius.circular(12),
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                      builder: (_) => Row(
+                                        children: [
+                                          Icon(Remix.lock_unlock_line, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            "Batal Final",
+                                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7), fontWeight: FontWeight.bold, fontSize: 12),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  const SizedBox(width: 8),
-                                  DynamicButton(
-                                    onTap: () => _confirmRecap(false),
-                                    backgroundColor: Theme.of(context).primaryColor,
-                                    borderRadius: BorderRadius.circular(16),
-                                    builder: (_) => Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                      child: controller.isProcessingRecap.value
-                                          ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                          : Text(
-                                              isRecapped ? "Sync Ulang" : "Rekap Sekarang",
-                                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-                                            ),
-                                    ),
-                                  ),
-                                ],
-                              )
-                            else
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
-                                child: const Row(
-                                  children: [
-                                    Icon(EvaIcons.lockOutline, size: 14, color: Colors.green),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      "Final",
-                                      style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 12),
-                                    ),
                                   ],
-                                ),
-                              ),
+
+                                  // Jika Belum Finalized
+                                  if (!isFinalized) ...[
+                                    if (hasData) ...[
+                                      // ---> TOMBOL FINALISASI <---
+                                      DynamicButton(
+                                        onTap: () => controller.finalizeRecap(),
+                                        backgroundColor: Colors.green.shade600,
+                                        borderRadius: BorderRadius.circular(12),
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                        builder: (_) => const Row(
+                                          children: [
+                                            Icon(Remix.lock_2_line, size: 16, color: Colors.white),
+                                            SizedBox(width: 6),
+                                            Text(
+                                              "Finalisasi",
+                                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                    // ---> TOMBOL SYNC DESKTOP ONLY <---
+                                    // Karena di mobile sinkronisasi sudah ada di FAB
+                                    if (!isMobile)
+                                      DynamicButton(
+                                        onTap: _showSyncOptionsBottomSheet,
+                                        backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                                        hoverColor: Theme.of(context).primaryColor.withOpacity(0.2),
+                                        borderRadius: BorderRadius.circular(12),
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                        builder: (_) => Row(
+                                          children: [
+                                            Icon(hasData ? Remix.refresh_line : Remix.download_cloud_2_line, size: 16, color: Theme.of(context).primaryColor),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              hasData ? "Sinkronisasi" : "Tarik Data",
+                                              style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold, fontSize: 12),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                ],
+                              );
+                            }),
                           ],
                         ),
+                        const SizedBox(height: 20),
+
+                        _buildStatsGrid(),
                         const SizedBox(height: 24),
+
                         if (controller.availableSessions.length > 1) ...[
-                          const Text("Jadwal Sesi & Event", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                          const SizedBox(height: 12),
                           SizedBox(
-                            height: 40,
+                            height: 38,
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
                               itemCount: controller.availableSessions.length,
-                              separatorBuilder: (context, index) => const SizedBox(width: 10),
+                              separatorBuilder: (_, __) => const SizedBox(width: 8),
                               itemBuilder: (context, index) {
                                 final session = controller.availableSessions[index];
                                 final isSelected = controller.selectedSessionId.value == session.id;
                                 return GestureDetector(
                                   onTap: () => controller.changeSession(session.id),
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 300),
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                     decoration: BoxDecoration(color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(20)),
                                     child: Text(
                                       session.title,
-                                      style: TextStyle(fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 13),
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isSelected ? Colors.white : Colors.grey.shade600),
                                     ),
                                   ),
                                 );
                               },
                             ),
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 20),
                         ],
-                        if (!isRecapped)
-                          const Center(
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(vertical: 60.0),
-                              child: Text("Data Belum Direkap", style: TextStyle(fontWeight: FontWeight.bold)),
-                            ),
-                          )
-                        else ...[
-                          _buildStatsGrid(controller.currentRecap.value!),
-                          const SizedBox(height: 32),
-                          Row(
-                            children: [
-                              const Text("Buku Besar Siswa", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                              const Spacer(),
-                              Obx(
-                                () => Container(
-                                  height: 36,
-                                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                                  decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(12)),
-                                  child: DropdownButtonHideUnderline(
-                                    child: DropdownButton<String>(
-                                      value: controller.selectedClassroomId.value, // MENGGUNAKAN ID
-                                      hint: const Text("Semua Kelas", style: TextStyle(fontSize: 12)),
-                                      items: [
-                                        const DropdownMenuItem(value: null, child: Text("Semua Kelas")),
-                                        ...controller.classrooms.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name ?? ''))).toList(), // MENGGUNAKAN c.id
-                                      ],
-                                      onChanged: (val) => controller.changeClassroom(val),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).cardColor,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(EvaIcons.searchOutline, size: 20),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: TextField(
-                                    controller: controller.searchController,
-                                    onChanged: (val) => controller.searchStudent(val),
-                                    decoration: const InputDecoration(hintText: "Cari nama siswa...", border: InputBorder.none, isDense: true),
-                                  ),
-                                ),
-                                Obx(
-                                  () => controller.searchQuery.value.isNotEmpty
-                                      ? InkWell(
-                                          onTap: () {
-                                            controller.searchController.clear();
-                                            controller.searchStudent('');
-                                          },
-                                          child: const Icon(EvaIcons.closeCircle, size: 18),
-                                        )
-                                      : const SizedBox.shrink(),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          SingleChildScrollView(
+
+                        const Text("Daftar Lembar Rekap", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.03), borderRadius: BorderRadius.circular(12)),
+                          child: SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: Row(
+                              mainAxisAlignment: MainAxisAlignment.start,
                               children: [
                                 _buildFilterBtn("Semua", "all"),
                                 _buildFilterBtn("Hadir", "present"),
+                                _buildFilterBtn("Cepat", "early"),
                                 _buildFilterBtn("Telat", "late"),
+                                _buildFilterBtn("Izin", "permission"),
                                 _buildFilterBtn("Sakit", "sick"),
-                                _buildFilterBtn("Izin", "permit"),
                                 _buildFilterBtn("Alpa", "absent"),
                               ],
                             ),
                           ),
-                          const SizedBox(height: 16),
-                        ],
+                        ),
+                        const SizedBox(height: 16),
+
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                onChanged: (val) => controller.searchQuery.value = val,
+                                decoration: AppDecoration.customInputDecoration(
+                                  context,
+                                  hintText: "Cari nama siswa...",
+                                  prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).disabledColor),
+                                  borderRadius: 12,
+                                ),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            InkWell(
+                              onTap: _showClassFilterBottomSheet,
+                              borderRadius: BorderRadius.circular(12),
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).dividerColor.withOpacity(0.03),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+                                ),
+                                child: Icon(EvaIcons.funnelOutline, size: 20, color: Theme.of(context).primaryColor),
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
                 ),
-                if (isRecapped)
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: kSpacing),
-                    sliver: controller.filteredStudents.isEmpty
-                        ? const SliverToBoxAdapter(
-                            child: Center(
-                              child: Padding(padding: EdgeInsets.all(40.0), child: Text("Tidak ada siswa yang sesuai.")),
+
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+                  sliver: controller.isProcessingRecap.value
+                      ? const SliverToBoxAdapter(
+                          child: Center(
+                            child: Padding(padding: EdgeInsets.all(40.0), child: LoadingAnimationWidget()),
+                          ),
+                        )
+                      : controller.filteredStudentDetails.isEmpty
+                      ? SliverToBoxAdapter(
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(40.0),
+                              child: Text("Data tidak ditemukan.", style: TextStyle(color: Theme.of(context).disabledColor)),
                             ),
-                          )
-                        : SliverList(delegate: SliverChildBuilderDelegate((context, index) => _buildStudentLedgerCard(controller.filteredStudents[index]), childCount: controller.filteredStudents.length)),
-                  ),
-                const SliverToBoxAdapter(child: SizedBox(height: 40)),
+                          ),
+                        )
+                      : SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) {
+                              final entry = controller.filteredStudentDetails[index];
+                              return _buildStudentCompactCard(entry.key, entry.value);
+                            },
+                            childCount: controller.filteredStudentDetails.length,
+                          ),
+                        ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 100)),
               ],
             ),
           ),
@@ -300,41 +614,53 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
   }
 
   Widget _buildFilterBtn(String title, String mode) {
-    final isSelected = controller.filterMode.value == mode;
-    return InkWell(
-      onTap: () => controller.changeFilter(mode),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(color: isSelected ? Theme.of(context).primaryColor : Colors.transparent, borderRadius: BorderRadius.circular(8)),
-        child: Text(
-          title,
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isSelected ? Colors.white : Theme.of(context).disabledColor),
+    return Obx(() {
+      final isSelected = controller.filterMode.value == mode;
+      return InkWell(
+        onTap: () => controller.changeFilter(mode),
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          margin: const EdgeInsets.only(right: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: isSelected ? Theme.of(context).cardColor : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: isSelected ? [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 4, offset: const Offset(0, 2))] : [],
+          ),
+          child: Text(
+            title,
+            style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.w600, color: isSelected ? Theme.of(context).primaryColor : Colors.grey.shade500),
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 
-  Widget _buildStatsGrid(InstitutionAttendanceRecapModel recap) {
+  Widget _buildStatsGrid() {
+    final r = controller.currentRecap.value;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final double width = (constraints.maxWidth - 24) / 3;
+        final double spacing = 10.0;
+        final int crossAxisCount = ResponsiveBuilder.isMobile(context) ? 3 : 6;
+        final width = (constraints.maxWidth - (spacing * (crossAxisCount - 1))) / crossAxisCount;
+
         return Wrap(
-          spacing: 12,
-          runSpacing: 12,
+          spacing: spacing,
+          runSpacing: spacing,
           children: [
-            _buildStatBox(width, "Hadir", recap.presentCount, EvaIcons.checkmarkCircle2Outline, Colors.green),
-            _buildStatBox(width, "Telat", recap.lateCount, EvaIcons.alertTriangleOutline, Colors.orange),
-            _buildStatBox(width, "Sakit", recap.sickCount, EvaIcons.thermometerPlusOutline, Colors.purple),
-            _buildStatBox(width, "Izin", recap.permitCount, EvaIcons.briefcaseOutline, Colors.blue),
-            _buildStatBox(width, "Alpa", recap.absentCount, EvaIcons.closeCircleOutline, Colors.redAccent),
+            _buildStatBox(width, "Hadir", r?.presentCount ?? 0, Colors.green),
+            _buildStatBox(width, "Cepat", r?.earlyCount ?? 0, Colors.blue),
+            _buildStatBox(width, "Telat", r?.lateCount ?? 0, Colors.orange),
+            _buildStatBox(width, "Izin", r?.permitCount ?? 0, Colors.purple),
+            _buildStatBox(width, "Sakit", r?.sickCount ?? 0, Colors.amber),
+            _buildStatBox(width, "Alpa", r?.absentCount ?? 0, Colors.redAccent),
           ],
         );
       },
     );
   }
 
-  Widget _buildStatBox(double width, String label, int value, IconData icon, Color color) {
+  Widget _buildStatBox(double width, String label, int value, Color color) {
     return Container(
       width: width,
       padding: const EdgeInsets.all(12),
@@ -346,67 +672,86 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: color, size: 18),
-          const SizedBox(height: 8),
-          Text(value.toString(), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-          Text(label, style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor)),
+          Text(
+            value.toString(),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: color),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildStudentLedgerCard(AttendanceStudentDetail detail) {
+  Widget _buildStudentCompactCard(String studentId, AttendanceStudentDetail detail) {
+    Color statusColor = Colors.redAccent;
+    if (detail.finalStatus == 'present')
+      statusColor = Colors.green;
+    else if (detail.finalStatus == 'late')
+      statusColor = Colors.orange;
+    else if (detail.finalStatus == 'early')
+      statusColor = Colors.blue;
+    else if (detail.finalStatus == 'permission')
+      statusColor = Colors.purple;
+    else if (detail.finalStatus == 'sick')
+      statusColor = Colors.amber;
+
+    final inTime = detail.checkIn.time != null ? DateFormat('HH:mm').format(detail.checkIn.time!.toDate()) : '--:--';
+    final outTime = detail.checkOut.time != null ? DateFormat('HH:mm').format(detail.checkOut.time!.toDate()) : '--:--';
+    final isFinalized = controller.currentRecap.value?.isFinalized == true;
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Text(detail.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              const Spacer(),
-              Text(
-                detail.finalStatus.toUpperCase(),
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blue),
-              ),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(detail.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(color: statusColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                      child: Text(
+                        detail.finalStatus.toUpperCase(),
+                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: statusColor),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text("Kelas: ${detail.className}  |  In: $inTime • Out: $outTime", style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+                if (detail.notes != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4.0),
+                    child: Text(
+                      "📝 Catatan: ${detail.notes}",
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.purple.shade400),
+                    ),
+                  ),
+              ],
+            ),
           ),
-          const Divider(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildTimeInfo("Masuk", detail.checkIn.time, detail.checkIn.scanned),
-              _buildTimeInfo("Pulang", detail.checkOut.time, detail.checkOut.scanned),
-            ],
-          ),
+
+          if (!isFinalized)
+            IconButton(
+              icon: Icon(Remix.edit_box_line, size: 18, color: Theme.of(context).primaryColor.withOpacity(0.7)),
+              onPressed: () => _showEditStatusBottomSheet(studentId, detail),
+            ),
         ],
       ),
-    );
-  }
-
-  Widget _buildTimeInfo(String label, Timestamp? time, bool scanned) {
-    final t = time != null ? DateFormat('HH:mm').format(time.toDate()) : '--:--';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor)),
-        Row(
-          children: [
-            Text(t, style: const TextStyle(fontWeight: FontWeight.bold)),
-            if (scanned)
-              const Padding(
-                padding: EdgeInsets.only(left: 4),
-                child: Icon(Icons.qr_code, size: 10, color: Colors.green),
-              ),
-          ],
-        ),
-      ],
     );
   }
 }

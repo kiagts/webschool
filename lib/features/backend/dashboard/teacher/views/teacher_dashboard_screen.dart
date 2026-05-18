@@ -1,5 +1,6 @@
 // teacher_dashboard_screen.dart
 
+import 'dart:async'; // Ditambahkan untuk Live Clock
 import 'package:easy_sticky_header/easy_sticky_header.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +20,10 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../../announcement_tile_component.dart';
 import 'package:intl/intl.dart';
+
+// --- IMPORT BARU UNTUK FITUR ABSENSI ---
+import '../../../institution_attendance/components/scanner_launcher_bottom_sheet.dart';
+import '../components/teacher_today_attendance_overview_card.dart'; // Sesuaikan path jika Anda menyimpannya di tempat lain
 
 import '../controllers/teacher_dashboard_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
@@ -47,7 +52,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
 
     // Academic / Attendance
     QuickMenuItem(id: 'teacher_attendance', translationKey: 'teacher_attendance', icon: EvaIcons.personDoneOutline, color: const Color(0xFFF2994A), route: AppUrl.teacherAttendance),
-    // REMOVED manage_teacher_attendance from here
     QuickMenuItem(id: 'subject_attendance_teacher_report', translationKey: 'subject_attendance_teacher_report', icon: EvaIcons.bookOutline, color: const Color(0xFF2D9CDB), route: AppUrl.subjectAttendanceTeacherReport),
     QuickMenuItem(id: 'subject_attendance_student_report', translationKey: 'subject_attendance_student_report', icon: EvaIcons.fileTextOutline, color: const Color(0xFF9B51E0), route: AppUrl.subjectAttendanceStudentReport),
     QuickMenuItem(id: 'student_marks', translationKey: 'student_marks', icon: EvaIcons.awardOutline, color: const Color(0xFFFFA000), route: AppUrl.studentMarksManagement),
@@ -122,6 +126,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // 1. LIVE CLOCK & CONDITIONAL SCANNER
+                  _buildOperationalHeader(context),
+                  const SizedBox(height: 24),
+
+                  // 2. TODAY ATTENDANCE OVERVIEW (Versi Guru)
+                  const TeacherTodayAttendanceOverviewCard(),
+                  const SizedBox(height: 24),
+
                   _buildSummaryGrid(crossAxisCount: 2),
                   const SizedBox(height: 30),
                   AnnouncementTilePage(),
@@ -132,7 +144,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                   const SizedBox(height: kSpacing),
                   _buildTimelineSection(),
                   const SizedBox(height: kSpacing),
-
                   _buildCalendarSection(),
                   const SafeArea(top: false, child: SizedBox.shrink()),
                 ],
@@ -154,9 +165,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _buildOperationalHeader(context),
+                const SizedBox(height: 24),
+                const TeacherTodayAttendanceOverviewCard(),
+                const SizedBox(height: 24),
+
                 _buildSummaryGrid(crossAxisCount: 4),
                 const SizedBox(height: 30),
-                // Row 2: Announcements
                 AnnouncementTilePage(),
                 const SizedBox(height: kSpacing * 2),
                 _buildQuickMenuGrid(context),
@@ -165,7 +180,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                 _buildActiveActivitiesSection(),
                 const SizedBox(height: kSpacing * 2),
 
-                // Row 1: Schedule + Calendar
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -192,9 +206,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _buildOperationalHeader(context),
+                const SizedBox(height: 24),
+                const TeacherTodayAttendanceOverviewCard(),
+                const SizedBox(height: 24),
+
                 _buildSummaryGrid(crossAxisCount: 4),
                 const SizedBox(height: 40),
-                // Row 2: Announcements
                 AnnouncementTilePage(),
                 const SizedBox(height: kSpacing * 2),
                 _buildQuickMenuGrid(context),
@@ -203,7 +221,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                 _buildActiveActivitiesSection(),
                 const SizedBox(height: kSpacing * 2),
 
-                // Row 1: Schedule + Calendar
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -220,6 +237,177 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     );
   }
 
+  // ====================================================================
+  // --- KOMPONEN: OPERATIONAL HEADER (LIVE CLOCK + SCANNER BERSYARAT) ---
+  // ====================================================================
+  Widget _buildOperationalHeader(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Theme.of(context).primaryColor, Theme.of(context).primaryColor.withOpacity(0.8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Theme.of(context).primaryColor.withOpacity(0.3),
+            blurRadius: 15,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ResponsiveBuilder(
+        mobileBuilder: (context, constraints) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildLiveClockContent(),
+
+              // --- KONDISI: TAMPILKAN TOMBOL HANYA JIKA GURU ADALAH PETUGAS ABSENSI ---
+              Obx(() {
+                if (controller.userController.isAttendanceOfficer) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 20),
+                    child: _buildScannerLauncherButton(isExpanded: true),
+                  );
+                }
+                return const SizedBox.shrink(); // Sembunyikan jika bukan petugas
+              }),
+            ],
+          );
+        },
+        tabletBuilder: (context, constraints) => _buildOperationalHeaderDesktop(),
+        desktopBuilder: (context, constraints) => _buildOperationalHeaderDesktop(),
+      ),
+    );
+  }
+
+  Widget _buildOperationalHeaderDesktop() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        _buildLiveClockContent(),
+
+        // --- KONDISI PADA DESKTOP ---
+        Obx(() {
+          if (controller.userController.isAttendanceOfficer) {
+            return _buildScannerLauncherButton(isExpanded: false);
+          }
+          return const SizedBox.shrink();
+        }),
+      ],
+    );
+  }
+
+  Widget _buildLiveClockContent() {
+    return StreamBuilder(
+      stream: Stream.periodic(const Duration(seconds: 1)),
+      builder: (context, snapshot) {
+        final now = DateTime.now();
+        final timeString = DateFormat('HH:mm:ss').format(now);
+        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(now);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: Colors.greenAccent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    "WAKTU SISTEM",
+                    style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              timeString,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 34,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 2.0,
+                height: 1.0,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              dateString,
+              style: TextStyle(
+                color: Colors.white.withOpacity(0.85),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildScannerLauncherButton({required bool isExpanded}) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          ScannerLauncher.showOptions(context);
+        },
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          width: isExpanded ? double.infinity : null,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withOpacity(0.3), width: 1),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 18),
+              const SizedBox(width: 8),
+              const Text(
+                "Buka Scanner",
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              if (!isExpanded) ...[
+                const SizedBox(width: 12),
+                const Icon(EvaIcons.arrowIosForwardOutline, color: Colors.white, size: 16),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+  // ====================================================================
+
   // --- Quick Menu Components ---
   Widget _buildQuickMenuGrid(BuildContext context) {
     if (_isLoadingMenus) {
@@ -235,19 +423,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         bool isTablet = ResponsiveBuilder.isTablet(context);
         bool isMobile = ResponsiveBuilder.isMobile(context);
 
-        // Updated limit logic: 5 for Desktop, 7 for Tablet, 8 for Mobile
         int limit = isDesktop ? 5 : (isTablet ? 7 : 8);
-
-        // 6 Columns for Desktop, 4 for Tablet, 3 for Mobile
         int crossAxisCount = isDesktop ? 6 : (isTablet ? 4 : 3);
-
-        // Tighter spacing for compact look
         double gridSpacing = isMobile ? 8.0 : 12.0;
 
         double totalSpacing = gridSpacing * (crossAxisCount - 1);
         double itemWidth = (constraints.maxWidth - totalSpacing) / crossAxisCount;
 
-        // Take the top items to leave room for the "More" button
         List<QuickMenuItem> displayMenus = _activeMenuOrder.take(limit).toList();
 
         return Column(
@@ -273,7 +455,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                     onTap: () => context.go(item.route),
                   ),
                 ),
-                // The "More" Button
                 _buildMenuCard(
                   title: AppHelper.translate("more").toTitleCase(),
                   icon: EvaIcons.gridOutline,
@@ -372,7 +553,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       final selectedDate = controller.selectedDate.value;
       final dayName = DateFormat('EEE', 'en_US').format(selectedDate);
 
-      // Harmonious, pastel color pairings matching the admin dashboard
       final stats = [
         _StatData(
           '${AppHelper.translate('sessions')} $dayName',
@@ -438,7 +618,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                           ),
                           child: Icon(stat.icon, color: stat.accentColor, size: 22),
                         ),
-                        // Soft active badge using accent color
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(color: stat.accentColor.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
@@ -487,7 +666,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header with Date Picker
           Obx(() {
             final dateString = DateFormat('EEE, dd MMM yyyy').format(controller.selectedDate.value);
             return Row(
@@ -513,7 +691,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
 
           const SizedBox(height: 15),
 
-          // Scrollable Content
           Expanded(
             child: Obx(() {
               if ((controller.isLoading.value && controller.scheduleSlots.isEmpty) || controller.updatingDate.value) {
@@ -567,26 +744,25 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     IconData statusIcon;
 
     if (slot.status == ScheduleStatus.inProgress) {
-      accentColor = const Color(0xFF00B4DB); // Bright Blue
+      accentColor = const Color(0xFF00B4DB);
       badgeBgColor = const Color(0xFFE1F5FE);
       badgeTextColor = const Color(0xFF0288D1);
       statusText = AppHelper.translate('happening_now');
       statusIcon = EvaIcons.radioButtonOn;
     } else if (slot.isAttendanceTaken) {
-      accentColor = const Color(0xFF00C853); // Green
+      accentColor = const Color(0xFF00C853);
       badgeBgColor = const Color(0xFFE8F5E9);
       badgeTextColor = const Color(0xFF2E7D32);
       statusText = AppHelper.translate('attendance_submitted');
       statusIcon = EvaIcons.checkmarkCircle2;
     } else if (slot.status == ScheduleStatus.passed && !slot.isAttendanceTaken) {
-      accentColor = const Color(0xFFFF9800); // Orange/Warning
+      accentColor = const Color(0xFFFF9800);
       badgeBgColor = const Color(0xFFFFF3E0);
       badgeTextColor = const Color(0xFFEF6C00);
       statusText = AppHelper.translate('attendance_missing');
       statusIcon = EvaIcons.alertTriangleOutline;
     } else {
-      // Upcoming
-      accentColor = const Color(0xFF9E9E9E); // Grey/Neutral
+      accentColor = const Color(0xFF9E9E9E);
       badgeBgColor = const Color(0xFFF5F5F5);
       badgeTextColor = const Color(0xFF616161);
       statusText = AppHelper.translate('upcoming');
@@ -601,7 +777,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // --- 1. Time Column ---
             SizedBox(
               width: 70,
               child: Column(
@@ -621,10 +796,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                 ],
               ),
             ),
-
             const SizedBox(width: 12),
-
-            // --- 2. Timeline Line & Dot ---
             Column(
               children: [
                 Container(
@@ -650,10 +822,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                   ),
               ],
             ),
-
             const SizedBox(width: 12),
-
-            // --- 3. Clean Modern Card ---
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 20.0),
@@ -674,13 +843,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                   child: IntrinsicHeight(
                     child: Row(
                       children: [
-                        // Accent Strip (Left Border)
-                        Container(
-                          width: 4,
-                          color: accentColor,
-                        ),
-
-                        // Content
+                        Container(width: 4, color: accentColor),
                         Expanded(
                           child: Padding(
                             padding: const EdgeInsets.all(16),
@@ -1071,7 +1234,6 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
     bool isDesktop = ResponsiveBuilder.isDesktop(context);
     bool isTablet = ResponsiveBuilder.isTablet(context);
 
-    // Updated limit logic: 5 for Desktop, 7 for Tablet, 8 for Mobile
     int limit = isDesktop ? 5 : (isTablet ? 7 : 8);
 
     return Container(
@@ -1106,7 +1268,6 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
             ),
           Divider(color: Theme.of(context).dividerColor, thickness: 0.5, height: 24),
           Expanded(
-            // Pass the limit variable here
             child: isEditing ? _buildReorderableList(limit) : _buildAllGrid(),
           ),
         ],
@@ -1151,10 +1312,9 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
     );
   }
 
-  // Accept the limit parameter
   Widget _buildReorderableList(int limit) {
     return ReorderableListView.builder(
-      buildDefaultDragHandles: false, // Custom drag handles
+      buildDefaultDragHandles: false,
       itemCount: localMenus.length,
       onReorder: (oldIndex, newIndex) {
         setState(() {
@@ -1166,8 +1326,6 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
       },
       itemBuilder: (context, index) {
         final item = localMenus[index];
-
-        // Use the passed limit to determine if it is visible
         final isInQuickMenu = index < limit;
 
         return Container(
@@ -1196,7 +1354,6 @@ class _MoreMenuSheetState extends State<_MoreMenuSheet> {
                     ),
                   ),
                 const SizedBox(width: 15),
-                // Custom Drag Handle
                 ReorderableDragStartListener(
                   index: index,
                   child: MouseRegion(

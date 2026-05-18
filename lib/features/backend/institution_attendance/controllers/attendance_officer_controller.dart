@@ -13,13 +13,13 @@ class AttendanceOfficerController extends GetxController {
   final isSaving = false.obs;
   final officers = <AttendanceOfficerModel>[].obs;
 
-  // --- State untuk Form Tambah Petugas ---
+  // --- State untuk Form Form ---
   final selectedUser = Rxn<UserModel>();
   final gateController = TextEditingController();
   final canScanStudent = true.obs;
   final canScanTeacher = false.obs;
   final canScanStaff = false.obs;
-  final canRecapAttendance = false.obs; // ---> STATE BARU UNTUK IZIN REKAP <---
+  final canRecapAttendance = false.obs;
 
   // --- State untuk BottomSheet Picker ---
   final isFetchingUsers = false.obs;
@@ -52,7 +52,6 @@ class AttendanceOfficerController extends GetxController {
     }
   }
 
-  // --- FUNGSI UNTUK BOTTOM SHEET PICKER ---
   Future<void> loadAvailableUsers() async {
     if (availableUsers.isNotEmpty) return;
 
@@ -65,6 +64,7 @@ class AttendanceOfficerController extends GetxController {
       tempList.addAll(teacherSnap.docs.map((doc) => UserModel.fromFirestore(doc)));
       tempList.addAll(staffSnap.docs.map((doc) => UserModel.fromFirestore(doc)));
 
+      // FILTER LOCK: Cegah Duplikasi di UI Picker
       final existingIds = officers.map((o) => o.userId).toSet();
       tempList.removeWhere((user) => existingIds.contains(user.id));
 
@@ -85,6 +85,25 @@ class AttendanceOfficerController extends GetxController {
     } else {
       filteredUsers.assignAll(availableUsers.where((u) => (u.name ?? '').toLowerCase().contains(query.toLowerCase())).toList());
     }
+  }
+
+  // Set data lama ke form sebelum memunculkan BottomSheet Edit
+  void prepareEditForm(AttendanceOfficerModel officer) {
+    gateController.text = officer.assignedGate ?? '';
+    canScanStudent.value = officer.canScanStudent;
+    canScanTeacher.value = officer.canScanTeacher;
+    canScanStaff.value = officer.canScanStaff;
+    canRecapAttendance.value = officer.canRecapAttendance;
+  }
+
+  // Reset semua field form ke default
+  void clearForm() {
+    selectedUser.value = null;
+    gateController.clear();
+    canScanStudent.value = true;
+    canScanTeacher.value = false;
+    canScanStaff.value = false;
+    canRecapAttendance.value = false;
   }
 
   Future<void> addOfficer(BuildContext context) async {
@@ -108,19 +127,14 @@ class AttendanceOfficerController extends GetxController {
         canScanStudent: canScanStudent.value,
         canScanTeacher: canScanTeacher.value,
         canScanStaff: canScanStaff.value,
-        canRecapAttendance: canRecapAttendance.value, // ---> SIMPAN KE DATABASE <---
+        canRecapAttendance: canRecapAttendance.value,
         createdAt: Timestamp.now(),
         updatedAt: Timestamp.now(),
       );
 
       await ref.set(newOfficer.toFirestore(), SetOptions(merge: true));
 
-      selectedUser.value = null;
-      gateController.clear();
-      canScanStudent.value = true;
-      canScanTeacher.value = false;
-      canScanStaff.value = false;
-      canRecapAttendance.value = false; // Reset nilai default
+      clearForm();
       availableUsers.clear();
 
       await fetchOfficers();
@@ -130,6 +144,35 @@ class AttendanceOfficerController extends GetxController {
       }
     } catch (e) {
       if (context.mounted) AppSnackbar.error(context, 'Gagal menambahkan petugas: $e');
+    } finally {
+      isSaving.value = false;
+    }
+  }
+
+  // --- FUNGSI BARU: UPDATE DATA PETUGAS ---
+  Future<void> updateOfficer(BuildContext context, String officerId) async {
+    isSaving.value = true;
+    try {
+      final ref = dbRefs.attendanceOfficerRef.doc(officerId);
+
+      await ref.update({
+        'assigned_gate': gateController.text.trim().isEmpty ? 'Gerbang Utama' : gateController.text.trim(),
+        'can_scan_student': canScanStudent.value,
+        'can_scan_teacher': canScanTeacher.value,
+        'can_scan_staff': canScanStaff.value,
+        'can_recap_attendance': canRecapAttendance.value,
+        'updated_at': Timestamp.now(),
+      });
+
+      clearForm();
+      await fetchOfficers();
+
+      if (context.mounted) {
+        Navigator.pop(context);
+        AppSnackbar.success(context, 'Pengaturan petugas berhasil diperbarui!');
+      }
+    } catch (e) {
+      if (context.mounted) AppSnackbar.error(context, 'Gagal memperbarui petugas: $e');
     } finally {
       isSaving.value = false;
     }

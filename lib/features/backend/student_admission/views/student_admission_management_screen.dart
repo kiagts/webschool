@@ -16,6 +16,7 @@ import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:badges/badges.dart' as badges;
 import '../components/classroom_picker_dialog.dart';
+import '../../id_card_generator/views/student_id_card_print_screen.dart';
 import '../controllers/student_admission_list_controller.dart';
 import 'student_admission_form_screen.dart';
 
@@ -302,167 +303,9 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
     );
   }
 
-  // --- SHOW DIALOG UNTUK PRINT ID CARD ---
-  void _showPrintIdCardDialog(BuildContext context) {
-    final template = controller.idCardTemplate.value;
-    final cardTitleCtrl = TextEditingController(text: template?.title ?? 'KARTU PELAJAR');
-    final cardSubtitleCtrl = TextEditingController(text: template?.subtitle ?? 'TAHUN PELAJARAN berjalan');
-    final issuePlaceDateCtrl = TextEditingController(text: template?.issuePlaceDate ?? 'Jakarta, 16 Juli 2024');
-    final signerRoleCtrl = TextEditingController(text: template?.signerRole ?? 'Kepala Sekolah');
-    final signerNameCtrl = TextEditingController(text: template?.signerName ?? 'Nama Lengkap, S.Pd');
-    final signerNipCtrl = TextEditingController(text: template?.signerNip ?? 'NIP. -');
-
-    // Gunakan RxString untuk merespons pilihan orientasi secara real-time
-    final selectedOrientation = (template?.orientation ?? 'vertical').obs;
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          backgroundColor: Theme.of(context).cardColor,
-          title: Row(
-            children: [
-              Icon(Remix.ri_id_card_line, color: Theme.of(context).primaryColor),
-              const SizedBox(width: 10),
-              const Text("Cetak ID Card Siswa", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-            ],
-          ),
-          content: SizedBox(
-            width: 500,
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor.withOpacity(0.05),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.1)),
-                    ),
-                    child: Text(
-                      controller.selectedAdmissions.isNotEmpty ? "Anda akan mencetak ID Card untuk ${controller.selectedAdmissions.length} siswa yang dipilih." : "Anda akan mencetak ID Card untuk seluruh siswa pada daftar saat ini (sesuai filter).",
-                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // NEW: Pemilihan Orientasi ID Card
-                  Text(
-                    "Layout ID Card",
-                    style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
-                  ),
-                  const SizedBox(height: 8),
-                  Obx(
-                    () => Row(
-                      children: [
-                        Expanded(
-                          child: RadioListTile<String>(
-                            title: const Text("Vertikal", style: TextStyle(fontSize: 13)),
-                            value: 'vertical',
-                            groupValue: selectedOrientation.value,
-                            activeColor: Theme.of(context).primaryColor,
-                            contentPadding: EdgeInsets.zero,
-                            onChanged: (value) => selectedOrientation.value = value!,
-                          ),
-                        ),
-                        Expanded(
-                          child: RadioListTile<String>(
-                            title: const Text("Horizontal", style: TextStyle(fontSize: 13)),
-                            value: 'horizontal',
-                            groupValue: selectedOrientation.value,
-                            activeColor: Theme.of(context).primaryColor,
-                            contentPadding: EdgeInsets.zero,
-                            onChanged: (value) => selectedOrientation.value = value!,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Divider(color: Theme.of(context).dividerColor.withOpacity(0.5)),
-                  ),
-                  Text(
-                    "Sesuaikan Teks Template",
-                    style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildDialogTextField("Judul Kartu", cardTitleCtrl, "Contoh: KARTU PELAJAR"),
-                  const SizedBox(height: 12),
-                  _buildDialogTextField("Sub-Judul", cardSubtitleCtrl, "Contoh: TAHUN PELAJARAN 2024/2025"),
-                  const SizedBox(height: 12),
-                  _buildDialogTextField("Tempat & Tanggal Terbit", issuePlaceDateCtrl, "Contoh: Bali, 16 Juli 2024"),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(child: _buildDialogTextField("Jabatan", signerRoleCtrl, "Contoh: Kepala Sekolah")),
-                      const SizedBox(width: 12),
-                      Expanded(child: _buildDialogTextField("Nama Pejabat", signerNameCtrl, "Contoh: Ali, S.Pd")),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _buildDialogTextField("NIP Pejabat", signerNipCtrl, "Contoh: NIP. 19800000000"),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text("Batal", style: TextStyle(color: Theme.of(context).disabledColor)),
-            ),
-            FilledButton.icon(
-              onPressed: () {
-                Navigator.pop(context);
-                final templateData = {
-                  'title': cardTitleCtrl.text.trim(),
-                  'subtitle': cardSubtitleCtrl.text.trim(),
-                  'issuePlaceDate': issuePlaceDateCtrl.text.trim(),
-                  'signerRole': signerRoleCtrl.text.trim(),
-                  'signerName': signerNameCtrl.text.trim(),
-                  'signerNip': signerNipCtrl.text.trim(),
-                  'orientation': selectedOrientation.value, // Simpan orientasi yang dipilih
-                };
-                controller.saveTemplateAndPrintIdCards(context, templateData);
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).primaryColor,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              icon: const Icon(EvaIcons.printerOutline, size: 18),
-              label: const Text("Simpan & Cetak", style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  // Gunakan fungsi _buildDialogTextField yang sama seperti sebelumnya
-  Widget _buildDialogTextField(String label, TextEditingController textController, String hint) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-        const SizedBox(height: 6),
-        TextFormField(
-          controller: textController,
-          decoration: InputDecoration(
-            hintText: hint,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-            isDense: true,
-          ),
-          style: const TextStyle(fontSize: 13),
-        ),
-      ],
-    );
-  }
+  // ==========================================
+  // TEMPLATE BUILDER DIALOG
+  // ==========================================
 
   // --- TOP MENU BUTTONS ---
   Widget topMenu({bool isMobile = false}) {
@@ -498,32 +341,27 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
               : const SizedBox.shrink(),
         ),
 
-        // NEW: PRINT ID CARD BUTTON
-        Obx(
-          () => DynamicButton(
-            isLoading: controller.isPrinting.value,
-            onTap: () {
-              controller.fetchIdCardTemplate().then((_) {
-                _showPrintIdCardDialog(context);
-              });
-            },
-            backgroundColor: const Color(0xFF10B981), // Emerald soft
-            hoverColor: const Color(0xFF10B981).withOpacity(0.8),
-            borderRadius: BorderRadius.circular(12),
-            minimumSize: const Size(40, 40),
-            builder: (isHovered) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Remix.ri_id_card_line, color: Colors.white, size: 18),
-                if (!isMobile) ...[
-                  const SizedBox(width: 8),
-                  Text(
-                    "Print ID Card",
-                    style: body?.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                ],
+        // TOMBOL PRINT ID CARD
+        DynamicButton(
+          onTap: () {
+            AppRoutes.pushGlobalScreen(child: const StudentIdCardPrintScreen());
+          },
+          backgroundColor: const Color(0xFF10B981), // Emerald soft
+          hoverColor: const Color(0xFF10B981).withOpacity(0.8),
+          borderRadius: BorderRadius.circular(12),
+          minimumSize: const Size(40, 40),
+          builder: (isHovered) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Remix.ri_id_card_line, color: Colors.white, size: 18),
+              if (!isMobile) ...[
+                const SizedBox(width: 8),
+                Text(
+                  "Print ID Card",
+                  style: body?.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
               ],
-            ),
+            ],
           ),
         ),
 

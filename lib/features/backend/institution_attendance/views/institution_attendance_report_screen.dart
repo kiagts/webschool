@@ -40,51 +40,26 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     super.dispose();
   }
 
-  void _showDateRangePicker() {
-    showDialog(
-      context: context,
-      useRootNavigator: true,
-      builder: (BuildContext context) {
-        return Dialog(
-          backgroundColor: Theme.of(context).cardColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          child: Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text("Pilih Rentang Tanggal", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 350,
-                  // -> MAX WIDTH DIHILANGKAN, BEBAS MENYESUAIKAN BAWAAN
-                  child: drp.DateRangePickerWidget(
-                    maxDate: DateTime.now(),
-                    initialDateRange: controller.selectedDateRange.value,
-                    onDateRangeChanged: (range) {
-                      if (range != null) controller.updateDateRange(range);
-                      Navigator.pop(context);
-                    },
-                    theme: drp.CalendarTheme(
-                      selectedColor: Theme.of(context).primaryColor,
-                      dayNameTextStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                      inRangeColor: Theme.of(context).primaryColor.withOpacity(0.1),
-                      inRangeTextStyle: TextStyle(color: Theme.of(context).primaryColor),
-                      selectedTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                      todayTextStyle: const TextStyle(fontWeight: FontWeight.bold),
-                      defaultTextStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                      disabledTextStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                      radius: 12,
-                      tileSize: 40,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+  Future<void> _showDateRangePicker() async {
+    final initial =
+        controller.selectedDateRange.value ??
+        drp.DateRange(
+          DateTime.now().subtract(const Duration(days: 7)),
+          DateTime.now(),
         );
-      },
+
+    final picked = await drp.showDateRangePickerModalDialog(
+      context: context,
+      builder: (context, onDateRangeChanged) => drp.DateRangePickerWidget(
+        doubleMonth: ResponsiveBuilder.isDesktop(context),
+        initialDateRange: initial,
+        onDateRangeChanged: (newRange) {
+          if (newRange != null) onDateRangeChanged(newRange);
+        },
+      ),
     );
+
+    if (picked != null) controller.updateDateRange(picked);
   }
 
   void _showSessionsBottomSheet() {
@@ -521,14 +496,14 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
   }
 
   Widget _buildGlobalStatsGrid(bool isMobile) {
-    return Obx(() {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final double spacing = 10.0;
-          final int crossAxisCount = isMobile ? 3 : 6;
-          final width = (constraints.maxWidth - (spacing * (crossAxisCount - 1))) / crossAxisCount;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double spacing = 10.0;
+        final int crossAxisCount = isMobile ? 3 : 6;
+        final width = (constraints.maxWidth - (spacing * (crossAxisCount - 1))) / crossAxisCount;
 
-          return Wrap(
+        return Obx(
+          () => Wrap(
             spacing: spacing,
             runSpacing: spacing,
             children: [
@@ -539,10 +514,10 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
               _buildStatBox(width, "Sakit", controller.totalSick.value, Colors.amber, isMobile),
               _buildStatBox(width, "Alpa", controller.totalAbsent.value, Colors.redAccent, isMobile),
             ],
-          );
-        },
-      );
-    });
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildStatBox(double width, String label, int value, Color color, bool isMobile) {

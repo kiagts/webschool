@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:audioplayers/audioplayers.dart'; // Import audioplayers
+
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
@@ -35,7 +37,6 @@ class BarcodeAttendanceController extends GetxController {
 
   final searchQuery = ''.obs;
 
-  // List ini akan menyimpan SEMUA data hari ini di memori
   final recentCheckInScans = RxList<AttendanceRecordModel>([]);
   final recentCheckOutScans = RxList<AttendanceRecordModel>([]);
 
@@ -55,10 +56,17 @@ class BarcodeAttendanceController extends GetxController {
   late final String _queueStorageKey;
   Duration _timeOffset = Duration.zero;
 
+  // --- AUDIO PLAYER INSTANCE ---
+  final AudioPlayer _audioPlayer = AudioPlayer();
+
   @override
   void onInit() {
     super.onInit();
     _queueStorageKey = 'unsynced_attendance_${eventId ?? 'daily'}';
+
+    // Set release mode agar audio berhenti setelah selesai, menghemat memori
+    _audioPlayer.setReleaseMode(ReleaseMode.stop);
+
     _initializeSystem();
 
     ever(isCameraMode, (isCamera) {
@@ -75,23 +83,46 @@ class BarcodeAttendanceController extends GetxController {
     _syncTimer?.cancel();
     externalScannerController.dispose();
     externalScannerFocus.dispose();
+    _audioPlayer.dispose(); // Pastikan memory leak dihindari
     super.onClose();
   }
 
   DateTime get _trueNow => DateTime.now().add(_timeOffset);
 
   // ===========================================================================
-  // LOGIKA TAMPILAN (DEFAULT 20, TAPI BISA SEARCH SEMUA)
+  // HELPER FUNCTIONS (SNACKBAR & AUDIO)
   // ===========================================================================
+
+  void _showFastSnackbar(void Function() showAction) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).clearSnackBars();
+      showAction();
+    }
+  }
+
+  Future<void> _playBeep({bool isSuccess = true}) async {
+    try {
+      // Hentikan suara yang sedang berjalan agar tidak menumpuk/overlapping
+      await _audioPlayer.stop();
+
+      // audioplayers secara otomatis membaca dari prefix folder 'assets/'
+      final sourcePath = isSuccess ? 'audio/success_beep.mp3' : 'audio/error_beep.mp3';
+
+      await _audioPlayer.play(AssetSource(sourcePath));
+    } catch (e) {
+      debugPrint("Gagal memutar audio: $e");
+    }
+  }
+
+  // ===========================================================================
+  // DATA & SYSTEM INITIALIZATION
+  // ===========================================================================
+
   List<AttendanceRecordModel> get filteredScans {
     final list = isCheckOutMode.value ? recentCheckOutScans : recentCheckInScans;
-
-    // Jika tidak sedang mencari, tampilkan maksimal 20 terbaru saja untuk menghemat UI
     if (searchQuery.value.isEmpty) {
       return list.take(20).toList();
     }
-
-    // Jika mencari, bongkar semua memori dan filter berdasarkan nama
     return list.where((record) => record.studentName.toLowerCase().contains(searchQuery.value.toLowerCase())).toList();
   }
 
@@ -122,6 +153,12 @@ class BarcodeAttendanceController extends GetxController {
 
   void toggleMode(bool isCamera) => isCameraMode.value = isCamera;
   void toggleCheckOutMode(bool isOut) => isCheckOutMode.value = isOut;
+
+  // ... (Fungsi _loadAttendanceRules, _fetchExistingRecords, _parseTime,
+  // _isEventAppliesToStudent, _isSpecialCaseAppliesToStudent,
+  // _evaluateCheckInStatus, _evaluateCheckOutStatus, _calculateGlobalStatus
+  // tetap sama seperti sebelumnya - saya ringkas di sini agar fokus,
+  // tapi pastikan Anda menyalin semuanya di editor Anda) ...
 
   Future<void> _loadAttendanceRules() async {
     try {
@@ -171,7 +208,6 @@ class BarcodeAttendanceController extends GetxController {
       checkIns.sort((a, b) => (b.checkInTime!).compareTo(a.checkInTime!));
       checkOuts.sort((a, b) => (b.checkOutTime!).compareTo(a.checkOutTime!));
 
-      // Simpan SEMUA data ke memori tanpa batasan .take(20)
       recentCheckInScans.assignAll(checkIns);
       recentCheckOutScans.assignAll(checkOuts);
     } catch (e) {
@@ -298,11 +334,17 @@ class BarcodeAttendanceController extends GetxController {
     return 'present';
   }
 
+  // ===========================================================================
+  // CORE SCAN LOGIC (DENGAN AUDIO & CLEAR SNACKBAR)
+  // ===========================================================================
+
   Future<void> processBarcode(String code) async {
     final cleanedCode = code.trim();
     if (cleanedCode.isEmpty) return;
 
     final now = _trueNow;
+
+    // Mencegah spam scan kode yang sama persis dalam waktu 3 detik
     if (_lastScannedCode == cleanedCode && _lastScannedTime != null) {
       if (now.difference(_lastScannedTime!).inSeconds < 3) return;
     }
@@ -317,17 +359,20 @@ class BarcodeAttendanceController extends GetxController {
 
     final studentData = studentCache[cleanedCode];
     if (studentData == null) {
-      if (context.mounted) AppSnackbar.error(context, "Siswa tidak ditemukan di database!");
+      _playBeep(isSuccess: false);
+      _showFastSnackbar(() => AppSnackbar.error(context, "Siswa tidak ditemukan di database!"));
       return;
     }
 
     final isOut = isCheckOutMode.value;
 
     if (isOut && scannedCheckOutIds.contains(studentData['id'])) {
-      if (context.mounted) AppSnackbar.warning(context, "${studentData['name']} sudah ABSEN PULANG.");
+      _playBeep(isSuccess: false);
+      _showFastSnackbar(() => AppSnackbar.warning(context, "${studentData['name']} sudah ABSEN PULANG."));
       return;
     } else if (!isOut && scannedCheckInIds.contains(studentData['id'])) {
-      if (context.mounted) AppSnackbar.warning(context, "${studentData['name']} sudah ABSEN MASUK.");
+      _playBeep(isSuccess: false);
+      _showFastSnackbar(() => AppSnackbar.warning(context, "${studentData['name']} sudah ABSEN MASUK."));
       return;
     }
 
@@ -336,7 +381,8 @@ class BarcodeAttendanceController extends GetxController {
       if (rule != null && rule.isActive) {
         final start = _parseTime(rule.startTime);
         if (now.isAfter(start.add(const Duration(hours: 3)))) {
-          if (context.mounted) AppSnackbar.error(context, "DITOLAK! Waktu absensi masuk telah ditutup.");
+          _playBeep(isSuccess: false);
+          _showFastSnackbar(() => AppSnackbar.error(context, "DITOLAK! Waktu absensi masuk telah ditutup."));
           return;
         }
       }
@@ -345,27 +391,33 @@ class BarcodeAttendanceController extends GetxController {
     final statusMentah = isOut ? _evaluateCheckOutStatus(now, studentData) : _evaluateCheckInStatus(now, studentData);
 
     if (statusMentah == 'too_late') {
-      if (context.mounted) AppSnackbar.error(context, "DITOLAK! Waktu absensi masuk sudah berakhir.");
+      _playBeep(isSuccess: false);
+      _showFastSnackbar(() => AppSnackbar.error(context, "DITOLAK! Waktu absensi masuk sudah berakhir."));
       return;
     }
     if (statusMentah == 'too_early_checkout') {
-      if (context.mounted) AppSnackbar.error(context, "DITOLAK! Belum masuk zona waktu absen pulang.");
+      _playBeep(isSuccess: false);
+      _showFastSnackbar(() => AppSnackbar.error(context, "DITOLAK! Belum masuk zona waktu absen pulang."));
       return;
     }
     if (statusMentah == 'not_participant') {
-      if (context.mounted) AppSnackbar.error(context, "DITOLAK! ${studentData['name']} bukan peserta sesi ini.");
+      _playBeep(isSuccess: false);
+      _showFastSnackbar(() => AppSnackbar.error(context, "DITOLAK! ${studentData['name']} bukan peserta sesi ini."));
       return;
     }
     if (statusMentah == 'too_early') {
-      if (context.mounted) AppSnackbar.warning(context, "DITOLAK! Mesin absensi masuk belum dibuka.");
+      _playBeep(isSuccess: false);
+      _showFastSnackbar(() => AppSnackbar.warning(context, "DITOLAK! Mesin absensi masuk belum dibuka."));
       return;
     }
     if (statusMentah == 'holiday' || statusMentah == 'weekend') {
-      if (context.mounted) AppSnackbar.warning(context, "Hari libur, mesin dikunci.");
+      _playBeep(isSuccess: false);
+      _showFastSnackbar(() => AppSnackbar.warning(context, "Hari libur, mesin dikunci."));
       return;
     }
     if (statusMentah == 'closed') {
-      if (context.mounted) AppSnackbar.error(context, "Sesi absensi telah ditutup sepenuhnya.");
+      _playBeep(isSuccess: false);
+      _showFastSnackbar(() => AppSnackbar.error(context, "Sesi absensi telah ditutup sepenuhnya."));
       return;
     }
 
@@ -408,15 +460,20 @@ class BarcodeAttendanceController extends GetxController {
     if (isOut) {
       scannedCheckOutIds.add(studentData['id']!);
       recentCheckOutScans.insert(0, newRecord);
-      // Tetap menyimpan semua data agar bisa di-search
     } else {
       scannedCheckInIds.add(studentData['id']!);
       recentCheckInScans.insert(0, newRecord);
-      // Tetap menyimpan semua data agar bisa di-search
     }
 
     _addRecordToLocalQueue(newRecord, isOut, statusMentah, globalStatus, previousInTime, previousInStatus);
+
+    // Audio Sukses jika berhasil lewat semua validasi
+    _playBeep(isSuccess: true);
   }
+
+  // ===========================================================================
+  // QUEUE & SYNC LOGIC
+  // ===========================================================================
 
   void _addRecordToLocalQueue(AttendanceRecordModel record, bool isOut, String rawStatus, String globalStatus, Timestamp? prevInTime, String? prevInStatus) {
     Map<String, dynamic> recordJson = record.toFirestore(exceptNull: true);

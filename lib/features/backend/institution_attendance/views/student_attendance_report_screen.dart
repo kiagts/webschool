@@ -55,6 +55,7 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                 SizedBox(
                   height: 350,
                   child: drp.DateRangePickerWidget(
+                    doubleMonth: ResponsiveBuilder.isDesktop(context),
                     maxDate: DateTime.now(),
                     initialDateRange: controller.selectedDateRange.value,
                     onDateRangeChanged: (range) {
@@ -150,49 +151,46 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
     return [
       SliverToBoxAdapter(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 800), // Dipersempit karena ini view personal
-            child: Padding(
-              padding: isMobile ? const EdgeInsets.all(kSpacing) : EdgeInsets.zero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // --- HEADER & DATE PICKER ---
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text("Laporan Kehadiranku", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                      InkWell(
-                        onTap: _showDateRangePicker,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.05), borderRadius: BorderRadius.circular(12)),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(EvaIcons.calendarOutline, size: 16, color: Theme.of(context).primaryColor),
-                              const SizedBox(width: 8),
-                              Text(
-                                _formatDateRange(short: isMobile),
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).primaryColor),
-                              ),
-                            ],
-                          ),
+          child: Padding(
+            padding: isMobile ? const EdgeInsets.all(kSpacing) : EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // --- HEADER & DATE PICKER ---
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text("Laporan Kehadiranku", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    InkWell(
+                      onTap: _showDateRangePicker,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.05), borderRadius: BorderRadius.circular(12)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(EvaIcons.calendarOutline, size: 16, color: Theme.of(context).primaryColor),
+                            const SizedBox(width: 8),
+                            Text(
+                              _formatDateRange(short: isMobile),
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).primaryColor),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
 
-                  // --- KARTU PERSENTASE & STATISTIK ---
-                  _buildSummaryCard(isMobile),
-                  const SizedBox(height: 24),
+                // --- KARTU PERSENTASE & STATISTIK ---
+                _buildSummaryCard(isMobile),
+                const SizedBox(height: 24),
 
-                  const Text("Riwayat Kehadiran", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  const SizedBox(height: 12),
-                ],
-              ),
+                const Text("Riwayat Kehadiran", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                const SizedBox(height: 12),
+              ],
             ),
           ),
         ),

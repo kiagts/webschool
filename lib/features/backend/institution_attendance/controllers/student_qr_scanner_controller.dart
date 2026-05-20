@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:encrypt/encrypt.dart' as enc;
+import 'package:audioplayers/audioplayers.dart'; // Import audioplayers
+
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
@@ -12,8 +14,6 @@ import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
-
-// --- TAMBAHAN IMPORT ---
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 
@@ -22,22 +22,26 @@ class StudentQrScannerController extends GetxController {
   StudentQrScannerController({required this.context});
 
   final dbRefs = Get.find<FirestoreReferences>();
-
-  // Ambil instance UserController
   final UserController _userController = Get.find<UserController>();
 
-  // Data dinamis siswa
   late String myStudentId;
   late String myStudentName;
-  List<String> myStudentClassIds = []; // Bisa >1 kelas (Misal kelas reguler + ekskul)
+  List<String> myStudentClassIds = [];
 
   final isInitializing = true.obs;
   final isProcessing = false.obs;
   late MobileScannerController cameraController;
 
+  // Instance AudioPlayer
+  final AudioPlayer _audioPlayer = AudioPlayer();
+
   @override
   void onInit() {
     super.onInit();
+
+    // Set release mode agar memori efisien
+    _audioPlayer.setReleaseMode(ReleaseMode.stop);
+
     cameraController = MobileScannerController(
       detectionSpeed: DetectionSpeed.noDuplicates,
       facing: CameraFacing.back,
@@ -48,10 +52,22 @@ class StudentQrScannerController extends GetxController {
   @override
   void onClose() {
     cameraController.dispose();
+    _audioPlayer.dispose(); // Cegah memory leak
     super.onClose();
   }
 
-  // --- INISIALISASI DATA SISWA DARI USER CONTROLLER & ACADEMY SERVICE ---
+  // --- HELPER UNTUK AUDIO BEEP ---
+  Future<void> _playBeep({bool isSuccess = true}) async {
+    try {
+      await _audioPlayer.stop();
+      final sourcePath = isSuccess ? 'audio/success_beep.mp3' : 'audio/error_beep.mp3';
+      await _audioPlayer.play(AssetSource(sourcePath));
+    } catch (e) {
+      debugPrint("Gagal memutar audio: $e");
+    }
+  }
+
+  // --- INISIALISASI DATA SISWA ---
   Future<void> _initStudentData() async {
     isInitializing.value = true;
     try {
@@ -63,14 +79,12 @@ class StudentQrScannerController extends GetxController {
       myStudentId = user.id!;
       myStudentName = user.name ?? 'Unknown Student';
 
-      // Mengambil daftar kelas yang diampu/diikuti oleh siswa ini
       final classrooms = await AcademyService.getStudentClassroom(myStudentId);
-
-      // Ekstrak ID kelasnya saja
       myStudentClassIds = classrooms.map((c) => c.id).whereType<String>().toList();
     } catch (e) {
       debugPrint("Gagal memuat profil siswa: $e");
       if (context.mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text("Gagal memuat profil: $e"), backgroundColor: Colors.red),
         );
@@ -120,7 +134,7 @@ class StudentQrScannerController extends GetxController {
       // 5. EVALUASI ATURAN ABSENSI & MENDAPATKAN RAW STATUS
       String rawStatus = await _getRawStatusFromRules(trueNow, qrSession, qrMode);
 
-      // 6. SIMPAN KE FIRESTORE (Dengan Logika Global Status)
+      // 6. SIMPAN KE FIRESTORE
       await _saveAttendanceToDatabase(
         session: qrSession,
         dateStr: qrDate,
@@ -130,7 +144,9 @@ class StudentQrScannerController extends GetxController {
         timestamp: trueNow,
       );
 
-      // 7. BERIKAN FEEDBACK SUKSES
+      // 7. BEEP SUKSES & FEEDBACK
+      _playBeep(isSuccess: true);
+
       if (!context.mounted) return;
 
       String successMessage = "Absensi berhasil dicatat.";
@@ -155,6 +171,8 @@ class StudentQrScannerController extends GetxController {
         }
       }
 
+      // Hapus antrean snackbar sebelum menampilkan yang baru
+      ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -171,7 +189,13 @@ class StudentQrScannerController extends GetxController {
       // 8. NAVIGASI KEMBALI
       if (context.mounted) context.pop();
     } catch (e) {
+      // BEEP ERROR KETIKA GAGAL / EXCEPTION
+      _playBeep(isSuccess: false);
+
       if (!context.mounted) return;
+
+      // Hapus antrean snackbar error juga
+      ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.toString().replaceAll('Exception: ', ''), style: const TextStyle(color: Colors.white)),
@@ -208,9 +232,6 @@ class StudentQrScannerController extends GetxController {
 
   // --- EVALUASI ATURAN ABSENSI (ALL-IN-ONE) ---
   Future<String> _getRawStatusFromRules(DateTime trueNow, String session, String mode) async {
-    // ==========================================
-    // 1. LOGIKA UNTUK EVENT / CUSTOM ATTENDANCE
-    // ==========================================
     if (session != 'daily') {
       final eventSnap = await dbRefs.customAttendancesRef.doc(session).get();
       if (!eventSnap.exists) throw Exception("Sesi acara tidak ditemukan.");
@@ -218,10 +239,8 @@ class StudentQrScannerController extends GetxController {
 
       if (event.isClosed) throw Exception("Sesi absen acara ini telah ditutup.");
 
-      // LOGIKA FILTER MULTI-KELAS (EVENT)
       if (event.targetParticipants == 'selected_groups') {
         final targetIds = event.targetGroupIds ?? [];
-        // Cek apakah ada irisan antara kelas yang diikuti siswa dengan kelas target event
         bool isParticipant = targetIds.any((targetId) => myStudentClassIds.contains(targetId));
 
         if (!isParticipant) {
@@ -249,11 +268,7 @@ class StudentQrScannerController extends GetxController {
         if (trueNow.isAfter(end.add(Duration(minutes: lateTol)))) return 'late_checkout';
         return 'present';
       }
-    }
-    // ==========================================
-    // 2. LOGIKA UNTUK HARIAN & SPECIAL CASE
-    // ==========================================
-    else {
+    } else {
       final startOfDay = Timestamp.fromDate(DateTime(trueNow.year, trueNow.month, trueNow.day));
       final endOfDay = Timestamp.fromDate(DateTime(trueNow.year, trueNow.month, trueNow.day, 23, 59, 59));
 
@@ -261,13 +276,11 @@ class StudentQrScannerController extends GetxController {
       AttendanceSpecialCaseModel? specialCase;
       if (specialSnap.docs.isNotEmpty) specialCase = AttendanceSpecialCaseModel.fromFirestore(specialSnap.docs.first);
 
-      // Cek apakah Special Case berlaku untuk siswa ini
       bool applySpecial = false;
       if (specialCase != null) {
         if (specialCase.appliesGlobally || specialCase.isForAllStudents) {
           applySpecial = true;
         } else if (specialCase.participantType == 'classroom') {
-          // LOGIKA FILTER MULTI-KELAS (SPECIAL CASE)
           final targetIds = specialCase.participantIds ?? [];
           bool isParticipant = targetIds.any((targetId) => myStudentClassIds.contains(targetId));
           if (isParticipant) applySpecial = true;
@@ -278,7 +291,6 @@ class StudentQrScannerController extends GetxController {
         throw Exception("Hari libur, absensi dikunci.");
       }
 
-      // Ambil Aturan Harian
       final rulesSnap = await dbRefs.attendanceRuleRef.get();
       if (!rulesSnap.exists) return 'present';
       final rules = InstitutionAttendanceModel.fromFirestore(rulesSnap);

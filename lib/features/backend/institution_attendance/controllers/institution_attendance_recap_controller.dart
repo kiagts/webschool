@@ -365,4 +365,30 @@ class InstitutionAttendanceRecapController extends GetxController {
       isProcessingRecap.value = false;
     }
   }
+
+  // --- FUNGSI HAPUS REKAP ---
+  Future<void> deleteRecap() async {
+    if (currentRecap.value == null) return;
+
+    isProcessingRecap.value = true;
+    try {
+      // Bentuk docId sesuai dengan struktur penyimpanan (Harian / Event)
+      final dateStr = DateFormat('dd-MM-yyyy').format(selectedDate.value);
+      final docId = selectedSessionId.value == null ? dateStr : "${dateStr}_${selectedSessionId.value}";
+
+      // Hapus HANYA dokumen rekap, bukan records absen mentah
+      await dbRefs.institutionAttendanceRecapRef.doc(docId).delete();
+
+      // Kosongkan state lokal
+      currentRecap.value = null;
+      filteredStudentDetails.clear();
+      hasUnsavedChanges.value = false;
+
+      AppSnackbar.success(context, "Data rekap berhasil dihapus!");
+    } catch (e) {
+      AppSnackbar.error(context, "Gagal menghapus data rekap: $e");
+    } finally {
+      isProcessingRecap.value = false;
+    }
+  }
 }

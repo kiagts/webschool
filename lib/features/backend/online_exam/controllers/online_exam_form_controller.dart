@@ -150,18 +150,44 @@ class OnlineExamFormController extends GetxController {
 
   Future<void> _fetchEligibleClasses() async {
     if (parentEvent.value == null) return;
+
     try {
       final targetIds = parentEvent.value!.targetClassIds;
       if (targetIds.isEmpty) return;
 
-      final snapshot = await dbRefs.classroomRef.where(FieldPath.documentId, whereIn: targetIds.take(10).toList()).get();
-      final classes = snapshot.docs.map((doc) {
-        final data = doc.data() as Map<String, dynamic>;
-        return {'id': doc.id, 'name': data['name'] ?? 'Unknown Class'};
-      }).toList();
+      List<Map<String, dynamic>> allClasses = [];
+      List<List<String>> chunks = [];
 
-      classes.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
-      availableClasses.assignAll(classes);
+      // 1. Pecah targetIds menjadi chunk per 10 elemen
+      int chunkSize = 10;
+      for (var i = 0; i < targetIds.length; i += chunkSize) {
+        int end = (i + chunkSize < targetIds.length) ? i + chunkSize : targetIds.length;
+        chunks.add(targetIds.sublist(i, end).cast<String>());
+      }
+
+      // 2. Siapkan list futures untuk query setiap chunk
+      final futures = chunks.map((chunk) {
+        return dbRefs.classroomRef.where(FieldPath.documentId, whereIn: chunk).get();
+      });
+
+      // 3. Eksekusi semua query secara paralel
+      final snapshots = await Future.wait(futures);
+
+      // 4. Gabungkan hasil dari semua snapshot
+      for (var snapshot in snapshots) {
+        final classes = snapshot.docs.map((doc) {
+          final data = doc.data() as Map<String, dynamic>;
+          return {'id': doc.id, 'name': data['name'] ?? 'Unknown Class'};
+        }).toList();
+
+        allClasses.addAll(classes);
+      }
+
+      // 5. Urutkan berdasarkan nama
+      allClasses.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
+
+      // 6. Assign ke state
+      availableClasses.assignAll(allClasses);
     } catch (e) {
       debugPrint("Err classes: $e");
     }

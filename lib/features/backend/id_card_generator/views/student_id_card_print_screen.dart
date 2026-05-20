@@ -579,6 +579,32 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                   ),
                   const SizedBox(height: 20),
 
+                  const Text("Ukuran Kertas:", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    value: controller.template.value!.paperSize,
+                    icon: const Icon(EvaIcons.chevronDownOutline, size: 16),
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: Theme.of(context).scaffoldBackgroundColor,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold),
+                    items: const [
+                      DropdownMenuItem(value: 'A4', child: Text('A4 (210 x 297 mm)')),
+                      DropdownMenuItem(value: 'F4', child: Text('F4 / Folio (215 x 330 mm)')),
+                      DropdownMenuItem(value: 'Legal', child: Text('Legal (215.9 x 355.6 mm)')),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) {
+                        controller.template.value!.paperSize = val;
+                        controller.refreshTemplate();
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 20),
+
                   const Text("Pilih Kelas untuk Dicetak:", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
                   if (controller.availableClassroomsForPrint.isEmpty)

@@ -37,50 +37,26 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
     super.dispose();
   }
 
-  void _showDateRangePicker() {
-    showDialog(
-      context: context,
-      useRootNavigator: true,
-      builder: (BuildContext context) {
-        return Dialog(
-          backgroundColor: Theme.of(context).cardColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          child: Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text("Pilih Rentang Waktu", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 350,
-                  child: drp.DateRangePickerWidget(
-                    maxDate: DateTime.now(),
-                    initialDateRange: controller.selectedDateRange.value,
-                    onDateRangeChanged: (range) {
-                      if (range != null) controller.updateDateRange(range);
-                      Navigator.pop(context);
-                    },
-                    theme: drp.CalendarTheme(
-                      selectedColor: Theme.of(context).primaryColor,
-                      dayNameTextStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                      inRangeColor: Theme.of(context).primaryColor.withOpacity(0.1),
-                      inRangeTextStyle: TextStyle(color: Theme.of(context).primaryColor),
-                      selectedTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                      todayTextStyle: const TextStyle(fontWeight: FontWeight.bold),
-                      defaultTextStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                      disabledTextStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                      radius: 12,
-                      tileSize: 40,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+  Future<void> _showDateRangePicker() async {
+    final initial =
+        controller.selectedDateRange.value ??
+        drp.DateRange(
+          DateTime.now().subtract(const Duration(days: 7)),
+          DateTime.now(),
         );
-      },
+
+    final picked = await drp.showDateRangePickerModalDialog(
+      context: context,
+      builder: (context, onDateRangeChanged) => drp.DateRangePickerWidget(
+        doubleMonth: ResponsiveBuilder.isDesktop(context),
+        initialDateRange: initial,
+        onDateRangeChanged: (newRange) {
+          if (newRange != null) onDateRangeChanged(newRange);
+        },
+      ),
     );
+
+    if (picked != null) controller.updateDateRange(picked);
   }
 
   String _formatDateRange({bool short = false}) {
@@ -150,117 +126,114 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
     return [
       SliverToBoxAdapter(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 800),
-            child: Padding(
-              padding: isMobile ? const EdgeInsets.all(kSpacing) : EdgeInsets.zero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // --- HEADER & DATE PICKER ---
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text("Laporan Kehadiran Anak", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                      InkWell(
-                        onTap: _showDateRangePicker,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.05), borderRadius: BorderRadius.circular(12)),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(EvaIcons.calendarOutline, size: 16, color: Theme.of(context).primaryColor),
-                              const SizedBox(width: 8),
-                              Text(
-                                _formatDateRange(short: isMobile),
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).primaryColor),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  // --- CHILD SELECTOR (JIKA ANAK > 1) ---
-                  Obx(() {
-                    if (controller.isLoading.value || controller.linkedStudents.isEmpty) return const SizedBox.shrink();
-
-                    if (controller.linkedStudents.length == 1) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 24),
+          child: Padding(
+            padding: isMobile ? const EdgeInsets.all(kSpacing) : EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // --- HEADER & DATE PICKER ---
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text("Laporan Kehadiran Anak", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    InkWell(
+                      onTap: _showDateRangePicker,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.05), borderRadius: BorderRadius.circular(12)),
                         child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text("Siswa: ", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13)),
-                            Text(controller.selectedStudent.value?.name ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                            Icon(EvaIcons.calendarOutline, size: 16, color: Theme.of(context).primaryColor),
+                            const SizedBox(width: 8),
+                            Text(
+                              _formatDateRange(short: isMobile),
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).primaryColor),
+                            ),
                           ],
                         ),
-                      );
-                    }
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
 
+                // --- CHILD SELECTOR (JIKA ANAK > 1) ---
+                Obx(() {
+                  if (controller.isLoading.value || controller.linkedStudents.isEmpty) return const SizedBox.shrink();
+
+                  if (controller.linkedStudents.length == 1) {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 24),
-                      child: SizedBox(
-                        height: 44,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: controller.linkedStudents.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 10),
-                          itemBuilder: (context, index) {
-                            final student = controller.linkedStudents[index];
-                            final isSelected = controller.selectedStudent.value?.id == student.id;
-
-                            return GestureDetector(
-                              onTap: () => controller.changeSelectedStudent(student),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.05),
-                                  borderRadius: BorderRadius.circular(22),
-                                  border: Border.all(color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.1)),
-                                  boxShadow: isSelected ? [BoxShadow(color: Theme.of(context).primaryColor.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 4))] : [],
-                                ),
-                                child: Row(
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 10,
-                                      backgroundColor: isSelected ? Colors.white.withOpacity(0.2) : Theme.of(context).primaryColor.withOpacity(0.1),
-                                      child: Text(
-                                        student.name![0].toUpperCase(),
-                                        style: TextStyle(color: isSelected ? Colors.white : Theme.of(context).primaryColor, fontSize: 10, fontWeight: FontWeight.bold),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      student.name ?? 'Unknown',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                        color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                      child: Row(
+                        children: [
+                          Text("Siswa: ", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13)),
+                          Text(controller.selectedStudent.value?.name ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        ],
                       ),
                     );
-                  }),
+                  }
 
-                  // --- KARTU PERSENTASE & STATISTIK ---
-                  _buildSummaryCard(isMobile),
-                  const SizedBox(height: 24),
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: SizedBox(
+                      height: 44,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: controller.linkedStudents.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 10),
+                        itemBuilder: (context, index) {
+                          final student = controller.linkedStudents[index];
+                          final isSelected = controller.selectedStudent.value?.id == student.id;
 
-                  const Text("Riwayat Kehadiran", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  const SizedBox(height: 12),
-                ],
-              ),
+                          return GestureDetector(
+                            onTap: () => controller.changeSelectedStudent(student),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.05),
+                                borderRadius: BorderRadius.circular(22),
+                                border: Border.all(color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.1)),
+                                boxShadow: isSelected ? [BoxShadow(color: Theme.of(context).primaryColor.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 4))] : [],
+                              ),
+                              child: Row(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 10,
+                                    backgroundColor: isSelected ? Colors.white.withOpacity(0.2) : Theme.of(context).primaryColor.withOpacity(0.1),
+                                    child: Text(
+                                      student.name![0].toUpperCase(),
+                                      style: TextStyle(color: isSelected ? Colors.white : Theme.of(context).primaryColor, fontSize: 10, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    student.name ?? 'Unknown',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                      color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  );
+                }),
+
+                // --- KARTU PERSENTASE & STATISTIK ---
+                _buildSummaryCard(isMobile),
+                const SizedBox(height: 24),
+
+                const Text("Riwayat Kehadiran", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                const SizedBox(height: 12),
+              ],
             ),
           ),
         ),

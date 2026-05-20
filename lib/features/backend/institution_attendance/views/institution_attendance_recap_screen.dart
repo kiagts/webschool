@@ -324,30 +324,48 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
         centerTitle: false,
         actions: [
           Obx(() {
-            if (controller.hasUnsavedChanges.value && !controller.isLoading.value) {
-              return Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: Center(
-                  child: DynamicButton(
-                    onTap: () => controller.saveLocalChanges(),
-                    backgroundColor: Colors.orange.shade500,
-                    borderRadius: BorderRadius.circular(8),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    builder: (_) => const Row(
-                      children: [
-                        Icon(Remix.save_3_line, size: 16, color: Colors.white),
-                        SizedBox(width: 4),
-                        Text(
-                          "Simpan",
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+            final hasData = controller.currentRecap.value != null;
+            final hasUnsavedChanges = controller.hasUnsavedChanges.value;
+            final isLoading = controller.isLoading.value;
+
+            if (isLoading) return const SizedBox.shrink();
+
+            return Row(
+              children: [
+                // Tombol Hapus Rekap
+                if (hasData)
+                  IconButton(
+                    icon: const Icon(Remix.delete_bin_line, color: Colors.redAccent, size: 20),
+                    tooltip: "Hapus Rekap",
+                    onPressed: _showDeleteConfirmationDialog,
+                  ),
+
+                // Tombol Simpan
+                if (hasUnsavedChanges)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12, left: 4),
+                    child: Center(
+                      child: DynamicButton(
+                        onTap: () => controller.saveLocalChanges(),
+                        backgroundColor: Colors.orange.shade500,
+                        borderRadius: BorderRadius.circular(8),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        builder: (_) => const Row(
+                          children: [
+                            Icon(Remix.save_3_line, size: 16, color: Colors.white),
+                            SizedBox(width: 4),
+                            Text(
+                              "Simpan",
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              );
-            }
-            return const SizedBox.shrink();
+                if (!hasUnsavedChanges) const SizedBox(width: 12),
+              ],
+            );
           }),
         ],
       ),
@@ -750,6 +768,49 @@ class _InstitutionAttendanceRecapScreenState extends State<InstitutionAttendance
               icon: Icon(Remix.edit_box_line, size: 18, color: Theme.of(context).primaryColor.withOpacity(0.7)),
               onPressed: () => _showEditStatusBottomSheet(studentId, detail),
             ),
+        ],
+      ),
+    );
+  }
+
+  void _showDeleteConfirmationDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Remix.error_warning_line, color: Colors.redAccent),
+            SizedBox(width: 8),
+            Text("Hapus Rekap?", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          ],
+        ),
+        content: const Text(
+          "Apakah Anda yakin ingin menghapus data rekap ini? Tindakan ini hanya menghapus lembar rekap (Buku Besar) dan TIDAK akan menghapus data log absen dari mesin/records.",
+          style: TextStyle(fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              "Batal",
+              style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.bold),
+            ),
+          ),
+          DynamicButton(
+            onTap: () {
+              Navigator.pop(ctx);
+              controller.deleteRecap();
+            },
+            backgroundColor: Colors.redAccent,
+            borderRadius: BorderRadius.circular(12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            builder: (_) => const Text(
+              "Hapus Rekap",
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+          ),
         ],
       ),
     );

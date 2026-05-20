@@ -211,6 +211,7 @@ class IdCardLayoutModel {
 
 class IdCardTemplateModel {
   String activeOrientation;
+  String paperSize; // Ditambahkan untuk menyimpan ukuran kertas
   IdCardLayoutModel verticalFront;
   IdCardLayoutModel verticalBack;
   IdCardLayoutModel horizontalFront;
@@ -218,6 +219,7 @@ class IdCardTemplateModel {
 
   IdCardTemplateModel({
     required this.activeOrientation,
+    this.paperSize = 'A4', // Default A4
     required this.verticalFront,
     required this.verticalBack,
     required this.horizontalFront,
@@ -225,8 +227,6 @@ class IdCardTemplateModel {
   });
 
   factory IdCardTemplateModel.fromMap(Map<String, dynamic> map) {
-    // PERBAIKAN: Mengecek apakah ini data format baru (punya verticalFront).
-    // Jika tidak punya verticalFront, berarti ini data lama (legacy).
     bool isLegacy = !map.containsKey('verticalFront');
 
     if (isLegacy) {
@@ -236,6 +236,7 @@ class IdCardTemplateModel {
 
       return IdCardTemplateModel(
         activeOrientation: oldOri,
+        paperSize: 'A4', // Fallback
         verticalFront: oldVertFront,
         verticalBack: IdCardLayoutModel.defaultBackVertical(),
         horizontalFront: oldHorzFront,
@@ -245,6 +246,7 @@ class IdCardTemplateModel {
 
     return IdCardTemplateModel(
       activeOrientation: map['activeOrientation'] ?? 'vertical',
+      paperSize: map['paperSize'] ?? 'A4',
       verticalFront: IdCardLayoutModel.fromMap(map['verticalFront']),
       verticalBack: IdCardLayoutModel.fromMap(map['verticalBack']),
       horizontalFront: IdCardLayoutModel.fromMap(map['horizontalFront']),
@@ -254,6 +256,7 @@ class IdCardTemplateModel {
 
   Map<String, dynamic> toMap() => {
     'activeOrientation': activeOrientation,
+    'paperSize': paperSize,
     'verticalFront': verticalFront.toMap(),
     'verticalBack': verticalBack.toMap(),
     'horizontalFront': horizontalFront.toMap(),
@@ -263,6 +266,7 @@ class IdCardTemplateModel {
   factory IdCardTemplateModel.defaultTemplate() {
     return IdCardTemplateModel(
       activeOrientation: 'vertical',
+      paperSize: 'A4',
       verticalFront: IdCardLayoutModel.defaultFrontVertical(),
       verticalBack: IdCardLayoutModel.defaultBackVertical(),
       horizontalFront: IdCardLayoutModel.defaultFrontHorizontal(),

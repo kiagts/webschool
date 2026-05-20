@@ -227,6 +227,19 @@ class StudentIdCardPrintController extends GetxController {
     return pw.TextAlign.left;
   }
 
+  // --- KERTAS HELPER ---
+  PdfPageFormat _getPaperFormat(String sizeName) {
+    switch (sizeName) {
+      case 'F4':
+        return const PdfPageFormat(215.0 * PdfPageFormat.mm, 330.0 * PdfPageFormat.mm);
+      case 'Legal':
+        return PdfPageFormat.legal;
+      case 'A4':
+      default:
+        return PdfPageFormat.a4;
+    }
+  }
+
   Future<void> _generateIdCardPdf(BuildContext context, List<StudentAdmissionModel> admissions, Map<String, UserModel> userMap, IdCardTemplateModel templateData) async {
     final myFont = await PdfGoogleFonts.poppinsRegular();
     final myFontBold = await PdfGoogleFonts.poppinsBold();
@@ -240,6 +253,8 @@ class StudentIdCardPrintController extends GetxController {
 
     IdCardLayoutModel frontLayout = templateData.activeOrientation == 'vertical' ? templateData.verticalFront : templateData.horizontalFront;
     IdCardLayoutModel backLayout = templateData.activeOrientation == 'vertical' ? templateData.verticalBack : templateData.horizontalBack;
+
+    final PdfPageFormat selectedPaperFormat = _getPaperFormat(templateData.paperSize);
 
     pw.ImageProvider? fBg;
     pw.ImageProvider? bBg;
@@ -271,7 +286,19 @@ class StudentIdCardPrintController extends GetxController {
       }
     }
 
-    const int cardsPerPage = 8;
+    // --- LOGIKA JUMLAH KARTU PER HALAMAN DINAMIS ---
+    int cardsPerPage = 8;
+    if (templateData.activeOrientation == 'horizontal') {
+      // Horizontal: 2 Kolom.
+      // F4 & Legal muat 5 baris ke bawah (10 kartu)
+      // A4 muat 4 baris ke bawah (8 kartu)
+      cardsPerPage = (templateData.paperSize == 'F4' || templateData.paperSize == 'Legal') ? 10 : 8;
+    } else {
+      // Vertical: 3 Kolom.
+      // Kertas A4/F4/Legal aman untuk 3 baris ke bawah (9 kartu)
+      cardsPerPage = 9;
+    }
+
     for (var i = 0; i < admissions.length; i += cardsPerPage) {
       final chunk = admissions.skip(i).take(cardsPerPage).toList();
       List<pw.Widget> fCards = [];
@@ -293,25 +320,27 @@ class StudentIdCardPrintController extends GetxController {
         if (printBack.value) bCards.add(_buildDynamicIdCardPdf(admission, user, avatar, backLayout, templateData.activeOrientation, bBg, schoolName, sLogo, customImgs));
       }
 
-      if (printFront.value)
+      if (printFront.value) {
         doc.addPage(
           pw.Page(
-            pageFormat: PdfPageFormat.a4,
+            pageFormat: selectedPaperFormat,
             margin: const pw.EdgeInsets.all(16),
             build: (ctx) => pw.Wrap(spacing: 16, runSpacing: 16, children: fCards),
           ),
         );
-      if (printBack.value)
+      }
+      if (printBack.value) {
         doc.addPage(
           pw.Page(
-            pageFormat: PdfPageFormat.a4,
+            pageFormat: selectedPaperFormat,
             margin: const pw.EdgeInsets.all(16),
             build: (ctx) => pw.Wrap(spacing: 16, runSpacing: 16, children: bCards),
           ),
         );
+      }
     }
 
-    await Printing.layoutPdf(format: PdfPageFormat.a4, onLayout: (PdfPageFormat format) async => doc.save(), name: 'ID_Cards');
+    await Printing.layoutPdf(format: selectedPaperFormat, onLayout: (PdfPageFormat format) async => doc.save(), name: 'ID_Cards');
   }
 
   pw.Widget _buildDynamicIdCardPdf(StudentAdmissionModel admission, UserModel? user, pw.ImageProvider? avatar, IdCardLayoutModel layout, String orientation, pw.ImageProvider? bg, String instName, pw.ImageProvider? instLogo, Map<String, pw.ImageProvider> cImgs) {
@@ -320,12 +349,10 @@ class StudentIdCardPrintController extends GetxController {
     double cH = isVert ? 244 : 153;
     List<Map<String, dynamic>> layers = [];
 
-    // FIX 1: Text Builder
     void addT(IdCardElement el, String txt) {
       if (!el.isVisible) return;
       pw.Widget w = pw.Container(
         width: el.w,
-        // PENTING: Jangan gunakan height untuk text agar baseline tidak bergeser (shrink-wrap)
         alignment: _getPwAlignment(el.textAlign),
         child: pw.Text(
           txt,
@@ -337,10 +364,9 @@ class StudentIdCardPrintController extends GetxController {
       layers.add({'z': el.zIndex, 'w': pw.Positioned(left: el.x, top: el.y, child: w)});
     }
 
-    // FIX 2: Universal Image Builder (Tetap tampilkan border walau kosong)
     void addImageNode(IdCardElement el, pw.ImageProvider? img, {pw.BoxFit fit = pw.BoxFit.fill, bool isPhoto = false, bool isLogo = false}) {
       if (!el.isVisible) return;
-      if (!isPhoto && !isLogo && img == null) return; // Hentikan hanya jika ini custom image dan kosong
+      if (!isPhoto && !isLogo && img == null) return;
 
       pw.Widget w = pw.Container(
         width: el.w,
@@ -367,11 +393,9 @@ class StudentIdCardPrintController extends GetxController {
       layers.add({'z': el.zIndex, 'w': pw.Positioned(left: el.x, top: el.y, child: w)});
     }
 
-    // MEMBANGUN NODE
     addImageNode(layout.schoolLogo, instLogo, fit: pw.BoxFit.contain, isLogo: true);
     addImageNode(layout.photo, avatar, fit: pw.BoxFit.cover, isPhoto: true);
 
-    // FIX 3: QR Code pastikan dimensinya solid
     if (layout.qrCode.isVisible) {
       pw.Widget q = pw.Container(
         width: layout.qrCode.w,

@@ -167,7 +167,6 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
     );
   }
 
-  // --- Actions ---
   Future<void> _pickDateRange() async {
     final initial =
         controller.selectedDateRange.value ??

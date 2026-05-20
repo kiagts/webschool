@@ -303,146 +303,143 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     return [
       SliverToBoxAdapter(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1200),
-            child: Padding(
-              padding: isMobile ? const EdgeInsets.all(kSpacing) : EdgeInsets.zero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // --- JUDUL & EXPORT ---
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text("Laporan Kehadiran", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                      Obx(
-                        () => controller.isExporting.value
-                            ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                            : DynamicButton(
-                                onTap: () => controller.exportToExcel(),
-                                backgroundColor: Colors.green.shade600,
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                borderRadius: BorderRadius.circular(10),
-                                builder: (_) => const Row(
-                                  children: [
-                                    Icon(Remix.file_excel_2_line, color: Colors.white, size: 16),
-                                    SizedBox(width: 6),
-                                    Text(
-                                      "Export",
-                                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-                                    ),
-                                  ],
-                                ),
+          child: Padding(
+            padding: isMobile ? const EdgeInsets.all(kSpacing) : EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // --- JUDUL & EXPORT ---
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text("Laporan Kehadiran", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    Obx(
+                      () => controller.isExporting.value
+                          ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          : DynamicButton(
+                              onTap: () => controller.exportToExcel(),
+                              backgroundColor: Colors.green.shade600,
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              borderRadius: BorderRadius.circular(10),
+                              builder: (_) => const Row(
+                                children: [
+                                  Icon(Remix.file_excel_2_line, color: Colors.white, size: 16),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    "Export",
+                                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                  ),
+                                ],
                               ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
+                            ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
 
-                  // --- RENTANG TANGGAL & DAFTAR ABSENSI (SPACE BETWEEN) ---
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      InkWell(
-                        onTap: _showDateRangePicker,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.05), borderRadius: BorderRadius.circular(12)),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(EvaIcons.calendarOutline, size: 18, color: Theme.of(context).primaryColor),
-                              const SizedBox(width: 8),
-                              Text(
-                                _formatDateRange(short: isMobile),
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).primaryColor),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(Icons.arrow_drop_down, size: 20, color: Theme.of(context).primaryColor),
-                            ],
-                          ),
-                        ),
-                      ),
-                      DynamicButton(
-                        onTap: _showSessionsBottomSheet,
-                        backgroundColor: Theme.of(context).cardColor,
+                // --- RENTANG TANGGAL & DAFTAR ABSENSI (SPACE BETWEEN) ---
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    InkWell(
+                      onTap: _showDateRangePicker,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        borderRadius: BorderRadius.circular(12),
-                        builder: (_) => Row(
+                        decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.05), borderRadius: BorderRadius.circular(12)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Remix.file_list_3_line, size: 18, color: Theme.of(context).colorScheme.onSurface),
-                            if (!isMobile) ...[
-                              const SizedBox(width: 6),
-                              Text(
-                                "Daftar Absensi",
-                                style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 13),
-                              ),
-                            ],
+                            Icon(EvaIcons.calendarOutline, size: 18, color: Theme.of(context).primaryColor),
+                            const SizedBox(width: 8),
+                            Text(
+                              _formatDateRange(short: isMobile),
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).primaryColor),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(Icons.arrow_drop_down, size: 20, color: Theme.of(context).primaryColor),
                           ],
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  // --- GRID STATISTIK TOTAL ---
-                  _buildGlobalStatsGrid(isMobile),
-                  const SizedBox(height: 24),
-
-                  // --- BARIS PENCARIAN & FILTER KELAS ---
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween, // -> FILTER ADA DI KANAN
-                    children: [
-                      Flexible(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 450), // -> MEMBATASI LEBAR SEARCH FIELD
-                          child: TextField(
-                            onChanged: (val) => controller.searchQuery.value = val,
-                            decoration: AppDecoration.customInputDecoration(
-                              context,
-                              hintText: "Cari nama siswa...",
-                              prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).disabledColor),
-                              borderRadius: 12,
+                    ),
+                    DynamicButton(
+                      onTap: _showSessionsBottomSheet,
+                      backgroundColor: Theme.of(context).cardColor,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      borderRadius: BorderRadius.circular(12),
+                      builder: (_) => Row(
+                        children: [
+                          Icon(Remix.file_list_3_line, size: 18, color: Theme.of(context).colorScheme.onSurface),
+                          if (!isMobile) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              "Daftar Absensi",
+                              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 13),
                             ),
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
+                // --- GRID STATISTIK TOTAL ---
+                _buildGlobalStatsGrid(isMobile),
+                const SizedBox(height: 24),
+
+                // --- BARIS PENCARIAN & FILTER KELAS ---
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween, // -> FILTER ADA DI KANAN
+                  children: [
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 450), // -> MEMBATASI LEBAR SEARCH FIELD
+                        child: TextField(
+                          onChanged: (val) => controller.searchQuery.value = val,
+                          decoration: AppDecoration.customInputDecoration(
+                            context,
+                            hintText: "Cari nama siswa...",
+                            prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).disabledColor),
+                            borderRadius: 12,
                           ),
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
                         ),
                       ),
-                      const SizedBox(width: 16),
-                      InkWell(
-                        onTap: _showClassFilterBottomSheet,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Obx(() {
-                          final isFiltered = controller.selectedClassroom.value != 'Semua Kelas';
-                          return Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: isFiltered ? Theme.of(context).primaryColor.withOpacity(0.1) : Theme.of(context).dividerColor.withOpacity(0.03),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: isFiltered ? Theme.of(context).primaryColor.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.05)),
-                            ),
-                            child: Icon(EvaIcons.funnelOutline, size: 20, color: isFiltered ? Theme.of(context).primaryColor : Theme.of(context).disabledColor),
-                          );
-                        }),
+                    ),
+                    const SizedBox(width: 16),
+                    InkWell(
+                      onTap: _showClassFilterBottomSheet,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Obx(() {
+                        final isFiltered = controller.selectedClassroom.value != 'Semua Kelas';
+                        return Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: isFiltered ? Theme.of(context).primaryColor.withOpacity(0.1) : Theme.of(context).dividerColor.withOpacity(0.03),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: isFiltered ? Theme.of(context).primaryColor.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.05)),
+                          ),
+                          child: Icon(EvaIcons.funnelOutline, size: 20, color: isFiltered ? Theme.of(context).primaryColor : Theme.of(context).disabledColor),
+                        );
+                      }),
+                    ),
+                  ],
+                ),
+                Obx(() {
+                  if (controller.selectedClassroom.value != 'Semua Kelas') {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        "Filter Aktif: ${controller.selectedClassroom.value}",
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                       ),
-                    ],
-                  ),
-                  Obx(() {
-                    if (controller.selectedClassroom.value != 'Semua Kelas') {
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          "Filter Aktif: ${controller.selectedClassroom.value}",
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
-                        ),
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  }),
-                  const SizedBox(height: 16),
-                ],
-              ),
+                    );
+                  }
+                  return const SizedBox.shrink();
+                }),
+                const SizedBox(height: 16),
+              ],
             ),
           ),
         ),
@@ -479,12 +476,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
             delegate: SliverChildBuilderDelegate(
               (context, index) {
                 final entry = controller.filteredStudentDetails[index];
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1200),
-                    child: _StudentCompactCard(student: entry.key, stats: entry.value, isMobile: isMobile),
-                  ),
-                );
+                return _StudentCompactCard(student: entry.key, stats: entry.value, isMobile: isMobile);
               },
               childCount: controller.filteredStudentDetails.length,
             ),

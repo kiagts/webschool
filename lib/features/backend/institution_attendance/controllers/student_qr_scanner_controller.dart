@@ -95,11 +95,15 @@ class StudentQrScannerController extends GetxController {
   }
 
   // --- FUNGSI UTAMA: PROSES HASIL SCAN ---
+  // --- FUNGSI UTAMA: PROSES HASIL SCAN ---
   Future<void> processBarcode(String rawQrCode) async {
+    // Jika sedang memproses atau inisialisasi, abaikan scan yang masuk
     if (isProcessing.value || isInitializing.value) return;
 
+    // Kunci pintu agar frame QR selanjutnya tidak diproses
     isProcessing.value = true;
-    cameraController.pause();
+
+    // cameraController.pause(); <--- BARIS INI DIHAPUS
 
     try {
       // 1. DEKRIPSI PAYLOAD
@@ -187,6 +191,8 @@ class StudentQrScannerController extends GetxController {
       );
 
       // 8. NAVIGASI KEMBALI
+      // Tunggu 1.5 detik agar audio selesai diputar dan notifikasi terbaca
+      await Future.delayed(const Duration(milliseconds: 1500));
       if (context.mounted) context.pop();
     } catch (e) {
       // BEEP ERROR KETIKA GAGAL / EXCEPTION
@@ -207,9 +213,11 @@ class StudentQrScannerController extends GetxController {
         ),
       );
 
+      // Tunggu 2 detik untuk membiarkan siswa membaca pesan errornya
       await Future.delayed(const Duration(seconds: 2));
+
+      // Buka kembali gerbang validasi untuk scan selanjutnya
       isProcessing.value = false;
-      cameraController.start();
     }
   }
 
@@ -363,6 +371,17 @@ class StudentQrScannerController extends GetxController {
     final docSnap = await docRef.get();
     if (docSnap.exists) {
       final existingRecord = AttendanceRecordModel.fromFirestore(docSnap);
+
+      // ==========================================
+      // VALIDASI PENCEGAHAN TIMPA DATA (DOUBLE SCAN)
+      // ==========================================
+      if (mode == 'checkin' && existingRecord.checkInTime != null) {
+        throw Exception("Gagal: Anda sudah melakukan Absen Masuk sebelumnya.");
+      }
+      if (mode == 'checkout' && existingRecord.checkOutTime != null) {
+        throw Exception("Gagal: Anda sudah melakukan Absen Pulang sebelumnya.");
+      }
+
       previousInStatus = existingRecord.checkInStatus;
       previousOutStatus = existingRecord.checkOutStatus;
     }

@@ -546,7 +546,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
               children: [
                 Icon(EvaIcons.clockOutline, size: 18, color: Theme.of(context).primaryColor),
                 const SizedBox(width: 8),
-                const Text("Riwayat Pemindaian", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                const Text("Riwayat", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 const Spacer(),
                 Obx(() {
                   final isSearching = controller.searchQuery.value.isNotEmpty;

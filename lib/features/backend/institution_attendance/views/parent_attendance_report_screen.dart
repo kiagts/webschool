@@ -287,12 +287,7 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
           return SliverList(
             delegate: SliverChildBuilderDelegate(
               (context, index) {
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 800),
-                    child: _buildHistoryCard(controller.historyList[index], isMobile),
-                  ),
-                );
+                return _buildHistoryCard(controller.historyList[index], isMobile);
               },
               childCount: controller.historyList.length,
             ),

@@ -84,15 +84,16 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text("Pilih Sesi Absensi", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  SizedBox(height: 2),
-                  Text("Jadwal apa yang ingin Anda pindai saat ini?", style: TextStyle(fontSize: 12, color: Colors.grey)),
-                ],
+              Expanded(
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text("Pilih Sesi Absensi", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    SizedBox(height: 2),
+                    Text("Jadwal apa yang ingin Anda pindai saat ini?", style: TextStyle(fontSize: 11, color: Colors.grey)),
+                  ],
+                ),
               ),
               IconButton(icon: const Icon(EvaIcons.close), onPressed: () => Navigator.pop(context)),
             ],

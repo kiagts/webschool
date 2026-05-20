@@ -172,6 +172,7 @@ flutter:
     - assets/languages/
     - assets/lottie/
     - assets/audio/
+    #- assets/models/ssd_mobilenet.tflite
   
   fonts:
     - family: Poppins

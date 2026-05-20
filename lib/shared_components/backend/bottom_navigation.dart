@@ -65,9 +65,12 @@ class BottomNavigation extends StatelessWidget {
       },
     ];
 
-    // 3. Filter Items (Exclude Community for Parents)
+    // 3. Filter Items (Exclude Community & Classroom for Staff, Exclude Community for Parents)
     final displayItems = allNavItems.where((item) {
-      if (item['label'] == 'community' && role == 'parent') {
+      if (item['label'] == 'community' && (role == 'parent' || role == 'staff')) {
+        return false;
+      }
+      if (item['label'] == 'classroom' && role == 'staff') {
         return false;
       }
       return true;
@@ -100,6 +103,7 @@ class BottomNavigation extends StatelessWidget {
 
             // REDUCED: Global icon size set to 20
             iconSize: myIconSize,
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
 
             // Compact pill padding
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

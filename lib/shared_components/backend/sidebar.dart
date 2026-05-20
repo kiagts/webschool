@@ -88,6 +88,7 @@ class Sidebar extends StatelessWidget {
                   final isTeacher = role == 'teacher';
                   final isStudent = role == 'student';
                   final isParent = role == 'parent';
+                  final isStaff = role == 'staff'; // --- PENAMBAHAN UNTUK STAFF ---
 
                   int notifCount = 0;
                   if (Get.isRegistered<LearningCenterController>()) {
@@ -103,10 +104,13 @@ class Sidebar extends StatelessWidget {
                         context: context,
                         item: _NavItemData(icon: EvaIcons.gridOutline, label: "dashboard", route: AppUrl.dashboard),
                       ),
-                      _buildAnimatedNavItem(
-                        context: context,
-                        item: _NavItemData(icon: EvaIcons.inboxOutline, label: "classroom", route: AppUrl.classroom),
-                      ),
+
+                      // Asumsi Classroom disembunyikan untuk parent saja, tetapi staff boleh melihat (jika tidak, tambahkan !isStaff)
+                      if (isAdmin || isTeacher || isStudent || isParent)
+                        _buildAnimatedNavItem(
+                          context: context,
+                          item: _NavItemData(icon: EvaIcons.inboxOutline, label: "classroom", route: AppUrl.classroom),
+                        ),
 
                       if (isAdmin || isTeacher || isStudent)
                         _buildAnimatedNavItem(
@@ -130,12 +134,14 @@ class Sidebar extends StatelessWidget {
                           item: _NavItemData(icon: EvaIcons.pieChartOutline, label: "daily_attendance_report", route: AppUrl.institutionAttendanceReport),
                         ),
 
-                      if (!isParent) ...[
+                      // --- DISEMBUNYIKAN UNTUK STAFF ---
+                      if (!isParent && !isStaff) ...[
                         const SizedBox(height: 16),
                         _buildSectionLabel("ACADEMICS"),
                       ],
 
-                      if (!isParent)
+                      // --- DISEMBUNYIKAN UNTUK STAFF ---
+                      if (!isParent && !isStaff)
                         _buildAnimatedNavItem(
                           context: context,
                           item: _NavItemData(icon: EvaIcons.edit2Outline, label: "online_exam", route: AppUrl.onlineExamEvent),
@@ -146,18 +152,20 @@ class Sidebar extends StatelessWidget {
                           context: context,
                           item: _NavItemData(icon: EvaIcons.awardOutline, label: "student_mark", route: AppUrl.studentMarksReport),
                         ),
+
                       if (isStudent)
                         _buildAnimatedNavItem(
                           context: context,
                           item: _NavItemData(icon: EvaIcons.pieChartOutline, label: "institution_attendance_report", route: AppUrl.institutionAttendanceReport),
                         ),
+
                       if (isAdmin || isTeacher) ...[
                         _buildAttendanceDropdown(context),
                         const SizedBox(height: 4),
                         _buildStudentMarksDropdown(context),
                       ],
 
-                      // --- SECTION LEARNING: SEKARANG LANGSUNG MENU (FLAT) ---
+                      // --- SECTION LEARNING ---
                       if (isAdmin || isTeacher) ...[
                         const SizedBox(height: 16),
                         _buildSectionLabel("LEARNING"),
@@ -174,7 +182,8 @@ class Sidebar extends StatelessWidget {
                       const SizedBox(height: 16),
                       _buildSectionLabel("FINANCE & SUPPORT"),
 
-                      if (!isTeacher)
+                      // --- DISEMBUNYIKAN UNTUK STAFF & TEACHER ---
+                      if (!isTeacher && !isStaff)
                         _buildAnimatedNavItem(
                           context: context,
                           item: _NavItemData(icon: EvaIcons.creditCardOutline, label: "billing_payment", route: AppUrl.billing),
@@ -490,7 +499,6 @@ class SidebarController extends GetxController {
   void toggleStudentMarks() => isStudentMarksExpanded.value = !isStudentMarksExpanded.value;
 
   void syncWithRoute(String location) {
-    // <--- TAMBAHKAN AppUrl.institutionAttendanceReport DI SINI --->
     if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendanceTeacherReport) || location.startsWith(AppUrl.subjectAttendanceStudentReport) || location.startsWith(AppUrl.manageTeacherAttendance) || location.startsWith(AppUrl.institutionAttendanceReport)) {
       isAttendanceExpanded.value = true;
     }

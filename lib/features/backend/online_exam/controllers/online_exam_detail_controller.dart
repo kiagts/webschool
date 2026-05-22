@@ -17,10 +17,9 @@ import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 // --- Helper Class for Leaderboard ---
 class LeaderboardItem {
-  final UserModel student;
-  final ExamResultModel result;
-  int rank; // NEW: Added rank property
-  LeaderboardItem({required this.student, required this.result, this.rank = 0});
+  final ExamResultModel result; // Cukup gunakan result saja
+  int rank;
+  LeaderboardItem({required this.result, this.rank = 0});
 }
 
 class OnlineExamDetailController extends GetxController {
@@ -150,29 +149,21 @@ class OnlineExamDetailController extends GetxController {
     try {
       isLeaderboardLoading.value = true;
 
-      final allClassIds = currentExam.assignedClassIds;
-      if (allClassIds.isEmpty) return;
-
-      List<UserModel> allStudents = [];
-      for (String classId in allClassIds) {
-        final students = await UserService.getStudentByClass(classId);
-        allStudents.addAll(students);
-      }
-
+      // 1. Tarik semua data hasil ujian (ExamResult) sekaligus
       final resultsSnapshot = await dbRefs.examResultsRef.where('examId', isEqualTo: examId).get();
+
       final results = resultsSnapshot.docs.map((e) => ExamResultModel.fromFirestore(e)).toList();
 
       List<LeaderboardItem> items = [];
 
-      for (var student in allStudents) {
-        final result = results.firstWhereOrNull((r) => r.studentId == student.id && (r.status == ExamResultStatus.submitted || r.status == ExamResultStatus.auto_submitted));
-
-        if (result != null) {
-          items.add(LeaderboardItem(student: student, result: result));
+      // 2. Langsung filter hasil yang sudah disubmit dan masukkan ke List
+      for (var result in results) {
+        if (result.status == ExamResultStatus.submitted || result.status == ExamResultStatus.auto_submitted) {
+          items.add(LeaderboardItem(result: result));
         }
       }
 
-      // TIE-BREAKER SORTING LOGIC
+      // 3. TIE-BREAKER SORTING LOGIC (Tetap sama persis)
       items.sort((a, b) {
         int scoreCompare = b.result.markPercentage.compareTo(a.result.markPercentage);
         if (scoreCompare != 0) return scoreCompare;
@@ -198,7 +189,7 @@ class OnlineExamDetailController extends GetxController {
         return b.result.timeSpentSeconds.compareTo(a.result.timeSpentSeconds);
       });
 
-      // --- ASSIGN ACTUAL RANK ---
+      // 4. ASSIGN ACTUAL RANK
       for (int i = 0; i < items.length; i++) {
         items[i].rank = i + 1;
       }

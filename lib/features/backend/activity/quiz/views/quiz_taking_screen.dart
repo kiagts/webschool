@@ -517,7 +517,13 @@ class _QuizTakingScreenState extends State<QuizTakingScreen> with WidgetsBinding
     final actionGradient = AppTheme.primaryGradient;
 
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 24, vertical: 12),
+      padding: EdgeInsets.only(
+        left: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 24,
+        right: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 24,
+        top: 12,
+        // 12 adalah padding asli + padding dinamis dari system navigation bar Android
+        bottom: 12 + MediaQuery.of(context).padding.bottom,
+      ),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), offset: const Offset(0, -5), blurRadius: 20)],

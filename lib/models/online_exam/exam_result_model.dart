@@ -36,20 +36,20 @@ String? examPassingStatusRequest(ExamPassingStatus? value) {
 class ExamResultAnswerModel {
   String questionId;
   List<dynamic> mcqAnswer;
-  List<dynamic> crosswordAnswer; // Tambahan untuk crossword
-  String? crosswordGrid; // Tambahan untuk crossword
+  List<dynamic> crosswordAnswer;
+  String? crosswordGrid;
   String subjectiveAnswer;
-  String answerFile; // For file upload questions (e.g., photo of math work)
+  String answerFile;
   bool isCorrect;
-  bool inReview; // Flag for teachers to manually review this specific answer
+  bool inReview;
   double mark;
   double maxMark;
 
   ExamResultAnswerModel({
     required this.questionId,
     this.mcqAnswer = const [],
-    this.crosswordAnswer = const [], // Inisialisasi default
-    this.crosswordGrid, // Opsional/Nullable
+    this.crosswordAnswer = const [],
+    this.crosswordGrid,
     this.subjectiveAnswer = '',
     this.answerFile = '',
     this.isCorrect = false,
@@ -95,8 +95,14 @@ class ExamResultAnswerModel {
 
 class ExamResultModel {
   final String id;
+
+  // --- DATA DENORMALISASI ---
   final String studentId;
+  final String studentName;
+  final String studentImage;
   final String classroomId;
+  final String classroomName;
+
   final String examId;
   final String examEventId;
   final String runningYear;
@@ -118,11 +124,10 @@ class ExamResultModel {
   String currentQuestionId;
 
   // ==========================================
-  // NEW: DART GETTERS (Calculated on the fly!)
+  // DART GETTERS (Calculated on the fly)
   // ==========================================
   int get totalQuestionsCount => questions.length;
-
-  int get answeredCount => answers.where((a) => a.mcqAnswer.isNotEmpty || a.subjectiveAnswer.isNotEmpty || a.answerFile.isNotEmpty).length;
+  int get answeredCount => answers.where((a) => a.mcqAnswer.isNotEmpty || a.subjectiveAnswer.isNotEmpty || a.answerFile.isNotEmpty || a.crosswordAnswer.isNotEmpty).length;
 
   bool isGraded;
   bool isValidated;
@@ -136,7 +141,10 @@ class ExamResultModel {
   ExamResultModel({
     required this.id,
     required this.studentId,
+    this.studentName = '', // Default empty string
+    this.studentImage = '', // Default empty string
     required this.classroomId,
+    this.classroomName = '', // Default empty string
     required this.examId,
     required this.examEventId,
     required this.runningYear,
@@ -157,7 +165,6 @@ class ExamResultModel {
     this.answers = const [],
     this.currentQuestionId = '',
 
-    // Removed answeredCount and totalQuestionsCount from constructor!
     this.isGraded = false,
     this.isValidated = false,
     this.validatedBy = '',
@@ -179,7 +186,11 @@ class ExamResultModel {
     return ExamResultModel(
       id: document.id,
       studentId: data['studentId'] as String? ?? '',
+      studentName: data['studentName'] as String? ?? '', // Parse dari DB
+      studentImage: data['studentImage'] as String? ?? '', // Parse dari DB
       classroomId: data['classroomId'] as String? ?? '',
+      classroomName: data['classroomName'] as String? ?? '', // Parse dari DB
+
       examId: data['examId'] as String? ?? '',
       examEventId: data['examEventId'] as String? ?? '',
       runningYear: data['runningYear'] as String? ?? '',
@@ -215,7 +226,11 @@ class ExamResultModel {
   Map<String, dynamic> toFirestore() {
     final Map<String, dynamic> jsonMap = {
       'studentId': studentId,
+      'studentName': studentName, // Simpan ke DB
+      'studentImage': studentImage, // Simpan ke DB
       'classroomId': classroomId,
+      'classroomName': classroomName, // Simpan ke DB
+
       'examId': examId,
       'examEventId': examEventId,
       'runningYear': runningYear,

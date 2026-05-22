@@ -3,7 +3,7 @@ description: "A Modern Education Platform SAAS"
 
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 1.0.14+21
+version: 1.0.16+23
 
 environment:
   sdk: ^3.11.3
@@ -132,6 +132,10 @@ dependencies:
   kiosk_mode: ^0.8.0
   google_maps_flutter: ^2.17.0
   encrypt: ^5.0.3
+  camera: ^0.12.0+1
+  google_mlkit_face_detection: ^0.13.2
+  google_mlkit_object_detection: ^0.15.1
+  universal_io: ^2.3.1
   
 dependency_overrides:
   intl: ^0.20.2  # Forces intl to 0.20.2, overriding all other constraints
@@ -172,7 +176,7 @@ flutter:
     - assets/languages/
     - assets/lottie/
     - assets/audio/
-    #- assets/models/ssd_mobilenet.tflite
+    - assets/models/ssd_mobilenet.tflite
   
   fonts:
     - family: Poppins

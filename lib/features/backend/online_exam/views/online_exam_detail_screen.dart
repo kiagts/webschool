@@ -11,6 +11,7 @@ import 'package:skulhub/features/backend/online_exam/views/exam_result_statistic
 import 'package:universal_platform/universal_platform.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
+import 'package:skulhub/models/user/user_model.dart'; // <-- IMPORT BARU UNTUK DUMMY STUDENT
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
@@ -20,6 +21,7 @@ import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../controllers/online_exam_detail_controller.dart';
+// <-- Pastikan import file exam_player_screen.dart
 
 const Color pastelGreen = Color(0xFF81C784);
 
@@ -454,7 +456,8 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
       // Check if student is outside top 10
       LeaderboardItem? myItemOutsideTop10;
       if (controller.isStudent) {
-        final myIndex = allItems.indexWhere((i) => i.student.id == currentUser?.id);
+        // PERUBAHAN: Gunakan item.result.studentId
+        final myIndex = allItems.indexWhere((i) => i.result.studentId == currentUser?.id);
         if (myIndex >= 10) {
           myItemOutsideTop10 = allItems[myIndex];
         }
@@ -543,9 +546,16 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
 
   Widget _buildPodiumStep(BuildContext context, LeaderboardItem item, double height, Color medalColor, String rankText) {
     final currentUser = controller.userController.userData.value;
-    final bool isMe = item.student.id == currentUser?.id;
+
+    // PERUBAHAN: Gunakan item.result untuk semua identitas siswa
+    final bool isMe = item.result.studentId == currentUser?.id;
     final bool hideScore = controller.isStudent && !isMe;
-    final String displayName = isMe ? "You" : (item.student.name?.split(' ').first ?? 'Unknown');
+
+    // Fallback nama dan nama kelas
+    final String actualName = item.result.studentName.isNotEmpty ? item.result.studentName : 'Unknown';
+    final String actualClass = item.result.classroomName.isNotEmpty ? item.result.classroomName : controller.getClassName(item.result.classroomId);
+
+    final String displayName = isMe ? "You" : actualName.split(' ').first;
     final double avatarSize = rankText == '1' ? 48 : 40;
 
     return Material(
@@ -558,13 +568,13 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              // Avatar
+              // Avatar (Diambil dari Result)
               ImageWidget(
                 width: avatarSize,
                 height: avatarSize,
-                imageUrl: item.student.image ?? '',
+                imageUrl: item.result.studentImage,
                 borderRadius: avatarSize / 2,
-                bgColor: AppHelper.getBgImageColor(item.student.id),
+                bgColor: AppHelper.getBgImageColor(item.result.studentId),
                 initial: AppHelper.getInitials(displayName),
                 initialFontSize: rankText == '1' ? 20 : 16,
               ),
@@ -578,9 +588,9 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
 
-              // Class Name
+              // Class Name (Diambil dari Result)
               Text(
-                controller.getClassName(item.result.classroomId),
+                actualClass,
                 style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -629,9 +639,16 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
   // --- LIST ROW BUILDER ---
   Widget _buildLeaderboardRow(BuildContext context, LeaderboardItem item) {
     final currentUser = controller.userController.userData.value;
-    final bool isMe = item.student.id == currentUser?.id;
+
+    // PERUBAHAN: Gunakan data dari Result
+    final bool isMe = item.result.studentId == currentUser?.id;
     final bool hideScore = controller.isStudent && !isMe;
-    final String displayName = isMe ? "You" : (item.student.name ?? 'Unknown Student');
+
+    // Fallback nama dan kelas
+    final String actualName = item.result.studentName.isNotEmpty ? item.result.studentName : 'Unknown Student';
+    final String actualClass = item.result.classroomName.isNotEmpty ? item.result.classroomName : controller.getClassName(item.result.classroomId);
+
+    final String displayName = isMe ? "You" : actualName;
 
     return Material(
       color: Colors.transparent,
@@ -662,9 +679,9 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
               ImageWidget(
                 width: 32,
                 height: 32,
-                imageUrl: item.student.image ?? '',
+                imageUrl: item.result.studentImage,
                 borderRadius: 16,
-                bgColor: AppHelper.getBgImageColor(item.student.id),
+                bgColor: AppHelper.getBgImageColor(item.result.studentId),
                 initial: AppHelper.getInitials(displayName),
                 initialFontSize: 12,
               ),
@@ -681,7 +698,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      controller.getClassName(item.result.classroomId),
+                      actualClass,
                       style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -731,6 +748,9 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
         final timeSecs = item.result.timeSpentSeconds % 60;
         final hasViolations = item.result.suspiciousAttempts > 0;
 
+        // Dapatkan nama dari Result
+        final String actualName = item.result.studentName.isNotEmpty ? item.result.studentName : 'Unknown Student';
+
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
@@ -749,7 +769,7 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                     ),
                   ),
                 ),
-                Text(item.student.name ?? 'Unknown Student', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                Text(actualName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
                 Text(
                   'Performance Details',
@@ -797,8 +817,17 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
                     label: const Text('View Full Statistics', style: TextStyle(fontWeight: FontWeight.bold)),
                     onPressed: () {
                       Navigator.pop(ctx);
+
+                      // PERUBAHAN: Buat Dummy UserModel menggunakan data Result denormalisasi
+                      // untuk di-passing ke Screen Analitik Guru agar tidak terjadi error
+                      final dummyStudent = UserModel(
+                        id: item.result.studentId,
+                        name: item.result.studentName,
+                        image: item.result.studentImage,
+                      );
+
                       AppRoutes.pushGlobalScreen(
-                        child: ExamResultStatisticScreen(result: item.result, student: item.student),
+                        child: ExamResultStatisticScreen(result: item.result, student: dummyStudent),
                       );
                     },
                   ),

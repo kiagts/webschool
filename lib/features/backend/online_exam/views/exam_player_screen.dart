@@ -1,5 +1,4 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +6,7 @@ import 'package:kiosk_mode/kiosk_mode.dart';
 import 'package:loading_overlay/loading_overlay.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:no_screenshot/no_screenshot.dart'; // <-- Tambahan Import
+import 'package:no_screenshot/no_screenshot.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -21,7 +20,6 @@ import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:universal_platform/universal_platform.dart';
 
@@ -48,23 +46,18 @@ class ExamPlayerScreen extends StatefulWidget {
   State<ExamPlayerScreen> createState() => _ExamPlayerScreenState();
 }
 
-class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBindingObserver {
+class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
   late final ExamPlayerController controller;
-  DateTime? _lastViolationTime;
 
   // STATE UNTUK FLOATING MESSAGE
   final RxBool _isMessageMinimized = false.obs;
   String _lastMessage = "";
 
-  // INSTANCE NO SCREENSHOT
   final _noScreenshot = NoScreenshot.instance;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-
-    // Matikan fitur screenshot saat masuk layar ujian
     _noScreenshot.screenshotOff();
 
     controller = Get.put(
@@ -82,121 +75,13 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
 
   @override
   void dispose() {
-    // Nyalakan kembali fitur screenshot saat keluar dari layar ujian
     _noScreenshot.screenshotOn();
-
-    WidgetsBinding.instance.removeObserver(this);
     Get.delete<ExamPlayerController>(tag: widget.examResultId ?? widget.examId);
-    // --- PASTIKAN KIOSK MODE DIMATIKAN SAAT LAYAR DI-DISPOSE ---
+
     if (UniversalPlatform.isAndroid || UniversalPlatform.isIOS) {
       stopKioskMode().catchError((e) => debugPrint('Error stopping kiosk mode on dispose: $e'));
     }
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    super.didChangeAppLifecycleState(state);
-
-    if (state == AppLifecycleState.detached) return;
-
-    bool lostFocus = false;
-
-    if (kIsWeb) {
-      if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
-        lostFocus = true;
-      }
-    } else {
-      if (state == AppLifecycleState.inactive || state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
-        lostFocus = true;
-      }
-    }
-
-    if (lostFocus) {
-      // --- DEBOUNCE: PREVENT DOUBLE COUNTING ---
-      final now = DateTime.now();
-      if (_lastViolationTime != null && now.difference(_lastViolationTime!).inSeconds < 2) {
-        // It has been less than 2 seconds since the last trigger.
-        // Ignore this duplicate event (e.g., the 'paused' state that fires right after 'inactive').
-        return;
-      }
-
-      // Update the timestamp to right now
-      _lastViolationTime = now;
-      // ------------------------------------------
-
-      if (controller.exam.value?.enableSuspiciousProtection ?? false) {
-        showCheatingNotification();
-      }
-    }
-  }
-
-  void showCheatingNotification() async {
-    if (controller.warningDialogOpen.value) return;
-    controller.warningDialogOpen.value = true;
-
-    await AppModal.show(
-      context: context,
-      builder: (context) {
-        return WillPopScope(
-          onWillPop: () async => false,
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            margin: const EdgeInsets.all(kSpacing),
-            constraints: const BoxConstraints(maxWidth: 500),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppTheme.red.withOpacity(0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(EvaIcons.alertTriangleOutline, size: 40, color: AppTheme.red),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Suspicious Activity Detected',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Leaving the app during the exam is prohibited. Further attempts may result in disqualification.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.red,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    onPressed: () {
-                      Navigator.pop(context);
-                      controller.setSuspiciousAttempt();
-                    },
-                    child: const Text(
-                      'I Understand',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-    controller.warningDialogOpen.value = false;
   }
 
   void _showExamDetails() {
@@ -211,9 +96,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       context: context,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).cardColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (context) {
         return DraggableScrollableSheet(
           initialChildSize: 0.6,
@@ -232,10 +115,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                     child: Container(
                       width: 40,
                       height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.withOpacity(0.3),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+                      decoration: BoxDecoration(color: Colors.grey.withOpacity(0.3), borderRadius: BorderRadius.circular(2)),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -247,10 +127,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                   ),
                   if (exam.description?.isNotEmpty ?? false) ...[
                     const SizedBox(height: 8),
-                    Text(
-                      exam.description!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
-                    ),
+                    Text(exam.description!, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey)),
                   ],
                   const SizedBox(height: 24),
                   Container(
@@ -277,17 +154,11 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                       children: [
                         Icon(EvaIcons.bookOpenOutline, size: 20, color: Theme.of(context).textTheme.titleMedium?.color),
                         const SizedBox(width: 8),
-                        Text(
-                          "Instructions",
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                        ),
+                        Text("Instructions", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Text(
-                      exam.description!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.5, fontSize: 13),
-                    ),
+                    Text(exam.description!, style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.5, fontSize: 13)),
                     const SizedBox(height: 16),
                   ],
                   const SizedBox(height: 40),
@@ -315,22 +186,13 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
             shape: BoxShape.circle,
             color: AppTheme.deepBlue.withOpacity(0.1),
             border: Border.all(color: AppTheme.deepBlue.withOpacity(0.2)),
-            image: (user.image != null && user.image!.isNotEmpty)
-                ? DecorationImage(
-                    image: NetworkImage(user.image!),
-                    fit: BoxFit.cover,
-                  )
-                : null,
+            image: (user.image != null && user.image!.isNotEmpty) ? DecorationImage(image: NetworkImage(user.image!), fit: BoxFit.cover) : null,
           ),
           child: (user.image == null || user.image!.isEmpty)
               ? Center(
                   child: Text(
                     (user.name ?? 'S').substring(0, 1).toUpperCase(),
-                    style: const TextStyle(
-                      color: AppTheme.deepBlue,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20,
-                    ),
+                    style: const TextStyle(color: AppTheme.deepBlue, fontWeight: FontWeight.bold, fontSize: 20),
                   ),
                 )
               : null,
@@ -349,10 +211,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
               const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).dividerColor.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(4),
-                ),
+                decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(4)),
                 child: Text(
                   'ID: ${user.regId ?? '-'}',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.8)),
@@ -370,10 +229,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       children: [
         Container(
           padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: color.withOpacity(0.1), shape: BoxShape.circle),
           child: Icon(icon, color: color, size: 20),
         ),
         const SizedBox(height: 8),
@@ -406,12 +262,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
               child: Row(
                 children: [
-                  Text(
-                    'Question Overview',
-                    style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  Text('Question Overview', style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
                   const Spacer(),
                   IconButton(
                     onPressed: () => Navigator.pop(sheetContext),
@@ -424,17 +275,11 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
             Expanded(
               child: GridView.builder(
                 padding: const EdgeInsets.all(24),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 5,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 1,
-                ),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 5, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1),
                 itemCount: (controller.activeExamResult.value?.questions ?? []).length,
                 itemBuilder: (context, index) {
                   final questionId = controller.activeExamResult.value!.questions[index];
                   final answer = controller.listAnswer.firstWhereOrNull((element) => element.questionId == questionId);
-
                   final isCurrent = controller.activePage.value == index;
                   final statusColor = getQuestionStatusColor(answer);
                   final isDark = Theme.of(sheetContext).brightness == Brightness.dark;
@@ -451,15 +296,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                         color: isCurrent ? Theme.of(context).primaryColor : (answer == null ? (isDark ? Colors.grey.shade800 : Colors.grey.shade100) : statusColor.withOpacity(0.1)),
                         borderRadius: BorderRadius.circular(16),
                         border: isCurrent ? null : Border.all(color: answer == null ? (isDark ? Colors.grey.shade700 : Colors.grey.shade300) : statusColor.withOpacity(0.3), width: 1),
-                        boxShadow: isCurrent
-                            ? [
-                                BoxShadow(
-                                  color: Theme.of(context).primaryColor.withOpacity(0.4),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ]
-                            : [],
+                        boxShadow: isCurrent ? [BoxShadow(color: Theme.of(context).primaryColor.withOpacity(0.4), blurRadius: 10, offset: const Offset(0, 4))] : [],
                       ),
                       child: Text(
                         '${index + 1}',
@@ -517,7 +354,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     return Colors.grey.shade600;
   }
 
-  // --- FLOATING MESSAGE WIDGETS ---
   Widget _buildFloatingMessage(String message, bool isDark) {
     if (_isMessageMinimized.value) {
       return Align(
@@ -538,7 +374,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
         ),
       );
     }
-
     return Material(
       elevation: 8,
       shadowColor: Colors.blue.withOpacity(0.2),
@@ -556,10 +391,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
           children: [
             Container(
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.2),
-                shape: BoxShape.circle,
-              ),
+              decoration: BoxDecoration(color: Colors.blue.withOpacity(0.2), shape: BoxShape.circle),
               child: const Icon(EvaIcons.messageCircleOutline, color: Colors.blue, size: 24),
             ),
             const SizedBox(width: 16),
@@ -581,10 +413,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                           onTap: () => _isMessageMinimized.value = true,
                           child: Container(
                             padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: Colors.blue.withOpacity(0.1),
-                              shape: BoxShape.circle,
-                            ),
+                            decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), shape: BoxShape.circle),
                             child: const Icon(EvaIcons.minus, color: Colors.blue, size: 16),
                           ),
                         ),
@@ -592,14 +421,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    message,
-                    style: TextStyle(
-                      color: isDark ? Colors.blue.shade100 : Colors.blue.shade900,
-                      fontSize: 13,
-                      height: 1.4,
-                    ),
-                  ),
+                  Text(message, style: TextStyle(color: isDark ? Colors.blue.shade100 : Colors.blue.shade900, fontSize: 13, height: 1.4)),
                 ],
               ),
             ),
@@ -609,19 +431,12 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     );
   }
 
-  // --- QUESTION AREA WIDGET ---
   Widget _buildQuestionArea() {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 20, offset: const Offset(0, 10))],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
@@ -639,23 +454,24 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     );
   }
 
-  // --- BOTTOM BAR ---
   Widget buildBottomBar() {
     if ((controller.activeExamResult.value?.questions ?? []).isEmpty || controller.exam.value == null) {
       return const SizedBox(height: 60, child: LoadingAnimationWidget());
     }
-
     final activeQuestionId = controller.activeExamResult.value!.questions[controller.activePage.value];
     final answer = controller.listAnswer.firstWhereOrNull((element) => element.questionId == activeQuestionId);
-
     final isFirstPage = controller.activePage.value == 0;
     final isReviewing = answer?.inReview ?? false;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
     final actionGradient = AppTheme.primaryGradient;
 
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 24, vertical: 12),
+      padding: EdgeInsets.only(
+        left: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 24,
+        right: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 24,
+        top: 12,
+        bottom: 12 + MediaQuery.of(context).padding.bottom,
+      ),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), offset: const Offset(0, -5), blurRadius: 20)],
@@ -665,47 +481,29 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
         children: [
           Row(
             children: [
-              _buildToolButton(
-                icon: isReviewing ? EvaIcons.eye : EvaIcons.eyeOffOutline,
-                isActive: isReviewing,
-                activeColor: AppTheme.orange,
-                onTap: controller.review,
-                tooltip: "Mark for Review",
-              ),
+              _buildToolButton(icon: isReviewing ? EvaIcons.eye : EvaIcons.eyeOffOutline, isActive: isReviewing, activeColor: AppTheme.orange, onTap: controller.review, tooltip: "Mark for Review"),
               const SizedBox(width: 12),
               _buildToolButton(
                 icon: EvaIcons.gridOutline,
                 isActive: false,
                 activeColor: AppTheme.deepBlue,
-                onTap: () {
-                  SideSheet.right(
-                    context: context,
-                    width: 320,
-                    body: (sheetContext) => questionsSideSheet(sheetContext),
-                  );
-                },
+                onTap: () => SideSheet.right(context: context, width: 320, body: (sheetContext) => questionsSideSheet(sheetContext)),
                 tooltip: "Overview",
               ),
             ],
           ),
-
           Row(
             children: [
               if (!isFirstPage)
                 TextButton.icon(
                   onPressed: controller.previous,
-                  style: TextButton.styleFrom(
-                    foregroundColor: isDark ? Colors.grey.shade300 : Colors.grey.shade600,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  ),
+                  style: TextButton.styleFrom(foregroundColor: isDark ? Colors.grey.shade300 : Colors.grey.shade600, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
                   icon: const Icon(EvaIcons.arrowIosBack, size: 18),
                   label: const Text("Previous", style: TextStyle(fontWeight: FontWeight.w600)),
                 ),
               const SizedBox(width: 8),
-
               Obx(() {
                 final isLast = controller.activePage.value + 1 >= (controller.activeExamResult.value?.questions ?? []).length;
-
                 if (!isLast) {
                   return InkWell(
                     onTap: controller.next,
@@ -715,24 +513,14 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                       decoration: BoxDecoration(
                         gradient: actionGradient,
                         borderRadius: BorderRadius.circular(30),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.blue.withOpacity(0.3),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
+                        boxShadow: [BoxShadow(color: AppTheme.blue.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             'Next',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                           ),
                           SizedBox(width: 8),
                           Icon(EvaIcons.arrowIosForward, color: Colors.white, size: 18),
@@ -742,7 +530,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                   );
                 } else {
                   final canSubmit = controller.canSubmit;
-
                   return InkWell(
                     onTap: canSubmit ? () => _showSubmitDialog() : null,
                     borderRadius: BorderRadius.circular(30),
@@ -752,31 +539,16 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                         color: canSubmit ? null : Colors.grey.shade400,
                         gradient: canSubmit ? actionGradient : null,
                         borderRadius: BorderRadius.circular(30),
-                        boxShadow: canSubmit
-                            ? [
-                                BoxShadow(
-                                  color: AppTheme.blue.withOpacity(0.3),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ]
-                            : [],
+                        boxShadow: canSubmit ? [BoxShadow(color: AppTheme.blue.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))] : [],
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             canSubmit ? 'Finish' : AppHelper.formatCountDown(controller.secondsUntilSubmitAllowed),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                           ),
-                          if (canSubmit) ...[
-                            const SizedBox(width: 8),
-                            const Icon(EvaIcons.checkmarkCircle2, color: Colors.white, size: 18),
-                          ],
+                          if (canSubmit) ...[const SizedBox(width: 8), const Icon(EvaIcons.checkmarkCircle2, color: Colors.white, size: 18)],
                         ],
                       ),
                     ),
@@ -805,9 +577,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
             decoration: BoxDecoration(
               color: isActive ? activeColor.withOpacity(0.1) : (isDark ? Colors.white.withOpacity(0.05) : Colors.grey.shade50),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isActive ? activeColor.withOpacity(0.3) : (isDark ? Colors.white.withOpacity(0.1) : Colors.grey.shade200),
-              ),
+              border: Border.all(color: isActive ? activeColor.withOpacity(0.3) : (isDark ? Colors.white.withOpacity(0.1) : Colors.grey.shade200)),
             ),
             child: Icon(icon, color: isActive ? activeColor : (isDark ? Colors.grey.shade300 : Colors.grey.shade500), size: 22),
           ),
@@ -851,7 +621,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
   Future<void> _showSubmitDialog() async {
     controller.submitAlertDialogOpen.value = true;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
     final bool requiresToken = controller.exam.value?.endToken != null && controller.exam.value!.endToken!.isNotEmpty;
     final TextEditingController tokenController = TextEditingController();
 
@@ -879,16 +648,10 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              AppHelper.translate('are_you_sure_want_finish_this_exam').toTitleCase(),
-              style: TextStyle(color: isDark ? Colors.grey.shade300 : Colors.grey.shade700, height: 1.5),
-            ),
+            Text(AppHelper.translate('are_you_sure_want_finish_this_exam').toTitleCase(), style: TextStyle(color: isDark ? Colors.grey.shade300 : Colors.grey.shade700, height: 1.5)),
             if (requiresToken) ...[
               const SizedBox(height: 20),
-              const Text(
-                "End Token Required",
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-              ),
+              const Text("End Token Required", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
               const SizedBox(height: 10),
               Row(
                 children: [
@@ -899,10 +662,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                         hintText: 'Enter End Token',
                         filled: true,
                         fillColor: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                       ),
                     ),
@@ -916,10 +676,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
                       padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).primaryColor,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      decoration: BoxDecoration(color: Theme.of(context).primaryColor, borderRadius: BorderRadius.circular(12)),
                       child: const Icon(Icons.qr_code_scanner, color: Colors.white, size: 24),
                     ),
                   ),
@@ -975,10 +732,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       Center(
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppTheme.red.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(20),
-          ),
+          decoration: BoxDecoration(color: AppTheme.red.withOpacity(0.1), borderRadius: BorderRadius.circular(20)),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -986,15 +740,8 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
               const SizedBox(width: 4),
               Obx(
                 () => Text(
-                  AppHelper.formatCountDown(
-                    controller.duration.value,
-                  ),
-                  style: const TextStyle(
-                    color: AppTheme.red,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
+                  AppHelper.formatCountDown(controller.duration.value),
+                  style: const TextStyle(color: AppTheme.red, fontWeight: FontWeight.w700, fontSize: 13, fontFeatures: [FontFeature.tabularFigures()]),
                 ),
               ),
             ],
@@ -1057,10 +804,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                       children: [
                         Container(
                           padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppTheme.deepBlue.withOpacity(0.1),
-                            shape: BoxShape.circle,
-                          ),
+                          decoration: BoxDecoration(color: AppTheme.deepBlue.withOpacity(0.1), shape: BoxShape.circle),
                           child: const Icon(EvaIcons.questionMark, size: 18, color: AppTheme.deepBlue),
                         ),
                         const SizedBox(width: 12),
@@ -1073,10 +817,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                             ),
                             Obx(() {
                               final question = controller.questionMap[controller.currentQuestion.value];
-                              return Text(
-                                QuestionModel.questionTypeText(question?.questionType) ?? '',
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
-                              );
+                              return Text(QuestionModel.questionTypeText(question?.questionType) ?? '', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey));
                             }),
                           ],
                         ),
@@ -1089,60 +830,37 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                         int remainingSeconds = controller.duration.value;
                         double totalSeconds = (controller.exam.value?.durationMinutes ?? 0) * 60.0;
                         if (totalSeconds == 0) totalSeconds = 1;
-
                         double progressPercent = remainingSeconds / totalSeconds;
                         bool isUrgent = remainingSeconds < 300;
                         LinearGradient safeGradient = const LinearGradient(colors: [Color(0xFF2CBF6C), Color(0xFF6EDD30)]);
                         LinearGradient urgentGradient = LinearGradient(colors: [AppTheme.red, AppTheme.orange]);
 
-                        return LinearPercentIndicator(
-                          padding: EdgeInsets.zero,
-                          linearGradient: isUrgent ? urgentGradient : safeGradient,
-                          backgroundColor: Colors.transparent,
-                          percent: progressPercent.clamp(0.0, 1.0),
-                          lineHeight: 4,
-                          animation: true,
-                          animateFromLastPercent: true,
-                        );
+                        return LinearPercentIndicator(padding: EdgeInsets.zero, linearGradient: isUrgent ? urgentGradient : safeGradient, backgroundColor: Colors.transparent, percent: progressPercent.clamp(0.0, 1.0), lineHeight: 4, animation: true, animateFromLastPercent: true);
                       }),
                     ),
                   ),
-
                   body: GestureDetector(
                     onTap: () => FocusScope.of(context).unfocus(),
                     behavior: HitTestBehavior.translucent,
                     child: Stack(
                       children: [
-                        // KONTEN SOAL UTAMA
                         Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                            vertical: kSpacing,
-                          ),
+                          padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing, vertical: kSpacing),
                           child: _buildQuestionArea(),
                         ),
-
                         Positioned.fill(
                           child: IgnorePointer(
-                            // Wajib: agar tidak memblokir klik/scroll soal
                             child: Builder(
                               builder: (context) {
                                 final user = Get.find<UserController>().userData.value;
-                                // Anda bisa menyesuaikan format teksnya di sini
                                 final watermarkText = "${user?.regId ?? 'ID'} - ${user?.name?.toUpperCase() ?? 'STUDENT'}";
-
                                 return CustomPaint(
-                                  painter: StaticWatermarkPainter(
-                                    text: watermarkText,
-                                    isDark: isDark,
-                                  ),
+                                  painter: StaticWatermarkPainter(text: watermarkText, isDark: isDark),
                                 );
                               },
                             ),
                           ),
                         ),
-
-                        // FLOATING MESSAGE
                         if (!isPaused && proctorMessage.isNotEmpty)
                           Positioned(
                             top: kSpacing,
@@ -1151,9 +869,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                             child: Obx(() {
                               if (_lastMessage != proctorMessage) {
                                 _lastMessage = proctorMessage;
-                                WidgetsBinding.instance.addPostFrameCallback((_) {
-                                  _isMessageMinimized.value = false;
-                                });
+                                WidgetsBinding.instance.addPostFrameCallback((_) => _isMessageMinimized.value = false);
                               }
                               return _buildFloatingMessage(proctorMessage, isDark);
                             }),
@@ -1163,8 +879,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                   ),
                   bottomNavigationBar: buildBottomBar(),
                 ),
-
-                // OVERLAY KETIKA DI-PAUSE
                 if (isPaused)
                   Positioned.fill(
                     child: AbsorbPointer(
@@ -1179,23 +893,14 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                             decoration: BoxDecoration(
                               color: Theme.of(context).cardColor,
                               borderRadius: BorderRadius.circular(24),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.2),
-                                  blurRadius: 20,
-                                  offset: const Offset(0, 10),
-                                ),
-                              ],
+                              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 20, offset: const Offset(0, 10))],
                             ),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Container(
                                   padding: const EdgeInsets.all(16),
-                                  decoration: BoxDecoration(
-                                    color: Colors.orange.withOpacity(0.1),
-                                    shape: BoxShape.circle,
-                                  ),
+                                  decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), shape: BoxShape.circle),
                                   child: const Icon(EvaIcons.pauseCircleOutline, size: 64, color: Colors.orange),
                                 ),
                                 const SizedBox(height: 24),
@@ -1208,10 +913,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                                 Text(
                                   proctorMessage.isNotEmpty ? proctorMessage : "Pengawas menghentikan sementara ujian Anda. Waktu ujian telah dibekukan.\nSilakan tunggu instruksi selanjutnya.",
                                   textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: isDark ? Colors.grey.shade300 : Colors.grey.shade600,
-                                    height: 1.5,
-                                  ),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: isDark ? Colors.grey.shade300 : Colors.grey.shade600, height: 1.5),
                                 ),
                               ],
                             ),

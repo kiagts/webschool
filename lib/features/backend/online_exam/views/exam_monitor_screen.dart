@@ -1337,12 +1337,12 @@ class _ClassMonitorTab extends StatelessWidget {
     );
   }
 
-  void _showStudentActionsBottomSheet(BuildContext context, UserModel student, ExamResultModel liveData) {
+  void _showStudentActionsBottomSheet(BuildContext parentContext, UserModel student, ExamResultModel liveData) {
     final timeFuture = AppService.getInternetTime();
 
     showModalBottomSheet(
-      context: context,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      context: parentContext,
+      backgroundColor: Theme.of(parentContext).scaffoldBackgroundColor,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -1350,7 +1350,7 @@ class _ClassMonitorTab extends StatelessWidget {
       builder: (bottomSheetContext) {
         return FutureBuilder<DateTime?>(
           future: timeFuture,
-          builder: (context, snapshot) {
+          builder: (fbContext, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return SafeArea(
                 child: Container(
@@ -1363,7 +1363,7 @@ class _ClassMonitorTab extends StatelessWidget {
 
             final now = snapshot.data ?? DateTime.now();
             final isFinished = liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted;
-            final theme = Theme.of(context);
+            final theme = Theme.of(fbContext);
 
             final currentUserRole = Get.find<UserController>().userData.value?.role;
             final isAdmin = currentUserRole == 'admin' || currentUserRole == 'adminDepartment';
@@ -1431,57 +1431,57 @@ class _ClassMonitorTab extends StatelessWidget {
                     const SizedBox(height: 24),
 
                     _buildBottomSheetActionCard(
-                      context: context,
+                      context: fbContext,
                       icon: EvaIcons.messageCircleOutline,
                       color: Colors.blue.shade500,
                       title: AppHelper.translate('send_message'),
                       subtitle: AppHelper.translate('send_message_desc'),
                       onTap: () {
-                        context.pop();
-                        _showDirectMessageDialog(context, liveData);
+                        Navigator.pop(bottomSheetContext);
+                        _showDirectMessageDialog(parentContext, liveData);
                       },
                     ),
 
                     if (!isFinished) ...[
                       const SizedBox(height: 12),
                       _buildBottomSheetActionCard(
-                        context: context,
+                        context: fbContext,
                         icon: liveData.isPaused ? EvaIcons.playCircleOutline : EvaIcons.pauseCircleOutline,
                         color: Colors.orange.shade500,
                         title: liveData.isPaused ? AppHelper.translate('resume_exam') : AppHelper.translate('pause_exam'),
                         subtitle: liveData.isPaused ? AppHelper.translate('resume_exam_desc') : AppHelper.translate('pause_exam_desc'),
                         onTap: () {
-                          context.pop();
+                          Navigator.pop(bottomSheetContext);
                           if (liveData.isPaused) {
-                            controller.toggleStudentPause(context, liveData);
+                            controller.toggleStudentPause(parentContext, liveData);
                           } else {
-                            _showPauseDialog(context, liveData);
+                            _showPauseDialog(parentContext, liveData);
                           }
                         },
                       ),
                       const SizedBox(height: 12),
                       _buildBottomSheetActionCard(
-                        context: context,
+                        context: fbContext,
                         icon: EvaIcons.checkmarkCircle2Outline,
                         color: pastelGreen,
                         title: AppHelper.translate('mark_as_done'),
                         subtitle: AppHelper.translate('mark_as_done_desc'),
                         onTap: () {
-                          context.pop();
-                          _showMarkAsDoneConfirmation(context, liveData);
+                          Navigator.pop(bottomSheetContext);
+                          _showMarkAsDoneConfirmation(parentContext, liveData);
                         },
                       ),
                       const SizedBox(height: 12),
                       _buildBottomSheetActionCard(
-                        context: context,
+                        context: fbContext,
                         icon: EvaIcons.stopCircleOutline,
                         color: Colors.red.shade500,
                         title: AppHelper.translate('suspend_exam'),
                         subtitle: AppHelper.translate('suspend_exam_desc'),
                         isDestructive: true,
                         onTap: () {
-                          context.pop();
-                          _showSuspendConfirmation(context, liveData);
+                          Navigator.pop(bottomSheetContext);
+                          _showSuspendConfirmation(parentContext, liveData);
                         },
                       ),
                     ],
@@ -1489,14 +1489,14 @@ class _ClassMonitorTab extends StatelessWidget {
                     if (!blockDestructiveActions) ...[
                       const SizedBox(height: 12),
                       _buildBottomSheetActionCard(
-                        context: context,
+                        context: fbContext,
                         icon: EvaIcons.refreshOutline,
                         color: Colors.purple.shade400,
                         title: AppHelper.translate('reset_exam'),
                         subtitle: AppHelper.translate('reset_exam_desc'),
                         onTap: () {
-                          context.pop();
-                          _showResetConfirmation(context, liveData);
+                          Navigator.pop(bottomSheetContext);
+                          _showResetConfirmation(parentContext, liveData);
                         },
                       ),
                     ],
@@ -1504,13 +1504,13 @@ class _ClassMonitorTab extends StatelessWidget {
                     if (isFinished) ...[
                       const SizedBox(height: 12),
                       _buildBottomSheetActionCard(
-                        context: context,
+                        context: fbContext,
                         icon: EvaIcons.pieChartOutline,
                         color: Colors.blueAccent.shade400,
                         title: AppHelper.translate('view_statistics'),
                         subtitle: AppHelper.translate('view_statistics_desc'),
                         onTap: () {
-                          context.pop();
+                          Navigator.pop(bottomSheetContext);
                           AppRoutes.pushGlobalScreen(
                             child: ExamResultStatisticScreen(result: liveData, student: student),
                           );
@@ -1518,13 +1518,13 @@ class _ClassMonitorTab extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       _buildBottomSheetActionCard(
-                        context: context,
+                        context: fbContext,
                         icon: EvaIcons.edit2Outline,
                         color: Colors.teal.shade500,
                         title: AppHelper.translate('validate_result'),
                         subtitle: AppHelper.translate('validate_result_desc'),
                         onTap: () {
-                          context.pop();
+                          Navigator.pop(bottomSheetContext);
                           AppRoutes.pushGlobalScreen(
                             child: ExamResultValidationScreen(result: liveData, student: student),
                           );
@@ -1533,29 +1533,29 @@ class _ClassMonitorTab extends StatelessWidget {
 
                       const SizedBox(height: 12),
                       _buildBottomSheetActionCard(
-                        context: context,
+                        context: fbContext,
                         icon: EvaIcons.syncOutline,
                         color: Colors.orangeAccent.shade400,
                         title: "Resynchronize Score",
                         subtitle: "Recalculate score using latest answer key",
                         onTap: () {
-                          context.pop();
-                          controller.resyncStudentScore(context, liveData.id);
+                          Navigator.pop(bottomSheetContext);
+                          controller.resyncStudentScore(parentContext, liveData.id);
                         },
                       ),
 
                       if (!blockDestructiveActions) ...[
                         const SizedBox(height: 12),
                         _buildBottomSheetActionCard(
-                          context: context,
+                          context: fbContext,
                           icon: EvaIcons.trash2Outline,
                           color: Colors.redAccent.shade400,
                           title: AppHelper.translate('delete_exam'),
                           subtitle: AppHelper.translate('delete_exam_desc'),
                           isDestructive: true,
                           onTap: () {
-                            context.pop();
-                            _showDeleteConfirmation(context, liveData);
+                            Navigator.pop(bottomSheetContext);
+                            _showDeleteConfirmation(parentContext, liveData);
                           },
                         ),
                       ],

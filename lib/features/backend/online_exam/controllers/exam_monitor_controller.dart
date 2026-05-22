@@ -176,7 +176,12 @@ class ExamMonitorController extends GetxController {
 
   Future<void> suspendStudentExam(BuildContext context, String resultId) async {
     try {
-      await _forceSubmitAndGradeExam(context, resultId, ExamResultStatus.auto_submitted, AppHelper.translate('exam_force_stopped_msg'));
+      await _forceSubmitAndGradeExam(
+        context,
+        resultId,
+        ExamResultStatus.suspended,
+        AppHelper.translate('exam_force_stopped_msg'),
+      );
       _showSnackBar(context, AppHelper.translate('exam_suspended_success'));
     } catch (e) {
       _showSnackBar(context, AppHelper.translate('exam_suspend_failed', args: [e.toString()]), isError: true);

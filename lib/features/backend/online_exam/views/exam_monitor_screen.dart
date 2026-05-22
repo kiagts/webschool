@@ -763,7 +763,7 @@ class _ClassMonitorTab extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Divider(),
+                Divider(color: Theme.of(context).dividerColor),
                 Expanded(
                   child: liveData.violationLogs.isEmpty
                       ? Center(
@@ -892,8 +892,8 @@ class _ClassMonitorTab extends StatelessWidget {
               final liveData = resultByStudentMap[student.id];
               if (liveData == null) {
                 pending++;
-              } else if (liveData.isPaused || liveData.status == ExamResultStatus.paused || liveData.status == ExamResultStatus.disconnected) {
-                issues++;
+              } else if (liveData.isPaused || liveData.status == ExamResultStatus.paused || liveData.status == ExamResultStatus.disconnected || liveData.status == ExamResultStatus.suspended) {
+                issues++; // <-- suspended masuk hitungan issues
               } else if (liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted) {
                 submitted++;
               } else if (liveData.status == ExamResultStatus.working) {
@@ -921,7 +921,7 @@ class _ClassMonitorTab extends StatelessWidget {
                   return liveData == null || liveData.status == ExamResultStatus.pending;
                 }
                 if (activeFilter == AppHelper.translate('issues')) {
-                  return liveData != null && (liveData.isPaused || liveData.status == ExamResultStatus.paused || liveData.status == ExamResultStatus.disconnected);
+                  return liveData != null && (liveData.isPaused || liveData.status == ExamResultStatus.paused || liveData.status == ExamResultStatus.disconnected || liveData.status == ExamResultStatus.suspended);
                 }
                 return true;
               }).toList();
@@ -1104,7 +1104,7 @@ class _ClassMonitorTab extends StatelessWidget {
     Color statusColor;
     IconData statusIcon;
     String statusText;
-    final bool isFinished = (status == ExamResultStatus.submitted || status == ExamResultStatus.auto_submitted);
+    final bool isFinished = (status == ExamResultStatus.submitted || status == ExamResultStatus.auto_submitted || status == ExamResultStatus.suspended);
 
     double progressPercentage = totalCount > 0 ? (answeredCount / totalCount) : 0.0;
 
@@ -1140,6 +1140,11 @@ class _ClassMonitorTab extends StatelessWidget {
           statusColor = Colors.orange.shade400;
           statusIcon = EvaIcons.pauseCircleOutline;
           statusText = AppHelper.translate('status_paused');
+          break;
+        case ExamResultStatus.suspended: // <-- TAMBAHAN BARU
+          statusColor = Colors.red.shade600;
+          statusIcon = EvaIcons.stopCircleOutline;
+          statusText = "Suspended"; // Atau AppHelper.translate('status_suspended')
           break;
         case ExamResultStatus.pending:
         default:
@@ -1477,7 +1482,7 @@ class _ClassMonitorTab extends StatelessWidget {
     showModalBottomSheet(
       context: parentContext,
       backgroundColor: Theme.of(parentContext).scaffoldBackgroundColor,
-      isScrollControlled: true,
+      isScrollControlled: true, // Membuatnya bisa melebih setengah layar
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -1508,209 +1513,217 @@ class _ClassMonitorTab extends StatelessWidget {
             final bool blockDestructiveActions = isScheduleEnded && !isAdmin;
 
             return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 24),
-                        decoration: BoxDecoration(
-                          color: theme.dividerColor.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(10),
+              child: ConstrainedBox(
+                // --- MEMBATASI TINGGI MAKSIMAL 90% DARI LAYAR ---
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(parentContext).size.height * 0.9,
+                ),
+                child: SingleChildScrollView(
+                  // --- MEMBUAT KONTEN BISA DI-SCROLL ---
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 24),
+                          decoration: BoxDecoration(
+                            color: theme.dividerColor.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                       ),
-                    ),
-                    Text(
-                      AppHelper.translate('manage_exam'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.disabledColor,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      student.name ?? AppHelper.translate('unknown_student'),
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-
-                    if (blockDestructiveActions) ...[
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(EvaIcons.lockOutline, size: 14, color: Colors.red.shade700),
-                            const SizedBox(width: 6),
-                            Text(
-                              "Waktu ujian kelas ini telah berakhir",
-                              style: TextStyle(fontSize: 11, color: Colors.red.shade700, fontWeight: FontWeight.bold),
-                            ),
-                          ],
+                      Text(
+                        AppHelper.translate('manage_exam'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: theme.disabledColor,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
                         ),
                       ),
-                    ],
-
-                    const SizedBox(height: 24),
-
-                    // --- TOMBOL LOG PELANGGARAN ---
-                    if (totalSuspicious > 0 || liveData.violationLogs.isNotEmpty) ...[
-                      _buildBottomSheetActionCard(
-                        context: fbContext,
-                        icon: EvaIcons.videoOutline,
-                        color: Colors.red.shade600,
-                        title: "Log Pelanggaran ($totalSuspicious)",
-                        subtitle: "Lihat foto bukti dan detail kecurangan",
-                        onTap: () {
-                          Navigator.pop(bottomSheetContext);
-                          _showViolationLogsBottomSheet(parentContext, student, liveData);
-                        },
+                      const SizedBox(height: 6),
+                      Text(
+                        student.name ?? AppHelper.translate('unknown_student'),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 12),
-                    ],
 
-                    _buildBottomSheetActionCard(
-                      context: fbContext,
-                      icon: EvaIcons.messageCircleOutline,
-                      color: Colors.blue.shade500,
-                      title: AppHelper.translate('send_message'),
-                      subtitle: AppHelper.translate('send_message_desc'),
-                      onTap: () {
-                        Navigator.pop(bottomSheetContext);
-                        _showDirectMessageDialog(parentContext, liveData);
-                      },
-                    ),
+                      if (blockDestructiveActions) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(EvaIcons.lockOutline, size: 14, color: Colors.red.shade700),
+                              const SizedBox(width: 6),
+                              Text(
+                                "Waktu ujian kelas ini telah berakhir",
+                                style: TextStyle(fontSize: 11, color: Colors.red.shade700, fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
 
-                    if (!isFinished) ...[
-                      const SizedBox(height: 12),
-                      _buildBottomSheetActionCard(
-                        context: fbContext,
-                        icon: liveData.isPaused ? EvaIcons.playCircleOutline : EvaIcons.pauseCircleOutline,
-                        color: Colors.orange.shade500,
-                        title: liveData.isPaused ? AppHelper.translate('resume_exam') : AppHelper.translate('pause_exam'),
-                        subtitle: liveData.isPaused ? AppHelper.translate('resume_exam_desc') : AppHelper.translate('pause_exam_desc'),
-                        onTap: () {
-                          Navigator.pop(bottomSheetContext);
-                          if (liveData.isPaused) {
-                            controller.toggleStudentPause(parentContext, liveData);
-                          } else {
-                            _showPauseDialog(parentContext, liveData);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      _buildBottomSheetActionCard(
-                        context: fbContext,
-                        icon: EvaIcons.checkmarkCircle2Outline,
-                        color: pastelGreen,
-                        title: AppHelper.translate('mark_as_done'),
-                        subtitle: AppHelper.translate('mark_as_done_desc'),
-                        onTap: () {
-                          Navigator.pop(bottomSheetContext);
-                          _showMarkAsDoneConfirmation(parentContext, liveData);
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      _buildBottomSheetActionCard(
-                        context: fbContext,
-                        icon: EvaIcons.stopCircleOutline,
-                        color: Colors.red.shade500,
-                        title: AppHelper.translate('suspend_exam'),
-                        subtitle: AppHelper.translate('suspend_exam_desc'),
-                        isDestructive: true,
-                        onTap: () {
-                          Navigator.pop(bottomSheetContext);
-                          _showSuspendConfirmation(parentContext, liveData);
-                        },
-                      ),
-                    ],
+                      const SizedBox(height: 24),
 
-                    if (!blockDestructiveActions) ...[
-                      const SizedBox(height: 12),
-                      _buildBottomSheetActionCard(
-                        context: fbContext,
-                        icon: EvaIcons.refreshOutline,
-                        color: Colors.purple.shade400,
-                        title: AppHelper.translate('reset_exam'),
-                        subtitle: AppHelper.translate('reset_exam_desc'),
-                        onTap: () {
-                          Navigator.pop(bottomSheetContext);
-                          _showResetConfirmation(parentContext, liveData);
-                        },
-                      ),
-                    ],
+                      // --- TOMBOL LOG PELANGGARAN ---
+                      if (totalSuspicious > 0 || liveData.violationLogs.isNotEmpty) ...[
+                        _buildBottomSheetActionCard(
+                          context: fbContext,
+                          icon: EvaIcons.videoOutline,
+                          color: Colors.red.shade600,
+                          title: "Log Pelanggaran ($totalSuspicious)",
+                          subtitle: "Lihat foto bukti dan detail kecurangan",
+                          onTap: () {
+                            Navigator.pop(bottomSheetContext);
+                            _showViolationLogsBottomSheet(parentContext, student, liveData);
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                      ],
 
-                    if (isFinished) ...[
-                      const SizedBox(height: 12),
                       _buildBottomSheetActionCard(
                         context: fbContext,
-                        icon: EvaIcons.pieChartOutline,
-                        color: Colors.blueAccent.shade400,
-                        title: AppHelper.translate('view_statistics'),
-                        subtitle: AppHelper.translate('view_statistics_desc'),
+                        icon: EvaIcons.messageCircleOutline,
+                        color: Colors.blue.shade500,
+                        title: AppHelper.translate('send_message'),
+                        subtitle: AppHelper.translate('send_message_desc'),
                         onTap: () {
                           Navigator.pop(bottomSheetContext);
-                          AppRoutes.pushGlobalScreen(
-                            child: ExamResultStatisticScreen(result: liveData, student: student),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      _buildBottomSheetActionCard(
-                        context: fbContext,
-                        icon: EvaIcons.edit2Outline,
-                        color: Colors.teal.shade500,
-                        title: AppHelper.translate('validate_result'),
-                        subtitle: AppHelper.translate('validate_result_desc'),
-                        onTap: () {
-                          Navigator.pop(bottomSheetContext);
-                          AppRoutes.pushGlobalScreen(
-                            child: ExamResultValidationScreen(result: liveData, student: student),
-                          );
+                          _showDirectMessageDialog(parentContext, liveData);
                         },
                       ),
 
-                      const SizedBox(height: 12),
-                      _buildBottomSheetActionCard(
-                        context: fbContext,
-                        icon: EvaIcons.syncOutline,
-                        color: Colors.orangeAccent.shade400,
-                        title: "Resynchronize Score",
-                        subtitle: "Recalculate score using latest answer key",
-                        onTap: () {
-                          Navigator.pop(bottomSheetContext);
-                          controller.resyncStudentScore(parentContext, liveData.id);
-                        },
-                      ),
+                      if (!isFinished) ...[
+                        const SizedBox(height: 12),
+                        _buildBottomSheetActionCard(
+                          context: fbContext,
+                          icon: liveData.isPaused ? EvaIcons.playCircleOutline : EvaIcons.pauseCircleOutline,
+                          color: Colors.orange.shade500,
+                          title: liveData.isPaused ? AppHelper.translate('resume_exam') : AppHelper.translate('pause_exam'),
+                          subtitle: liveData.isPaused ? AppHelper.translate('resume_exam_desc') : AppHelper.translate('pause_exam_desc'),
+                          onTap: () {
+                            Navigator.pop(bottomSheetContext);
+                            if (liveData.isPaused) {
+                              controller.toggleStudentPause(parentContext, liveData);
+                            } else {
+                              _showPauseDialog(parentContext, liveData);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        _buildBottomSheetActionCard(
+                          context: fbContext,
+                          icon: EvaIcons.checkmarkCircle2Outline,
+                          color: pastelGreen,
+                          title: AppHelper.translate('mark_as_done'),
+                          subtitle: AppHelper.translate('mark_as_done_desc'),
+                          onTap: () {
+                            Navigator.pop(bottomSheetContext);
+                            _showMarkAsDoneConfirmation(parentContext, liveData);
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        _buildBottomSheetActionCard(
+                          context: fbContext,
+                          icon: EvaIcons.stopCircleOutline,
+                          color: Colors.red.shade500,
+                          title: AppHelper.translate('suspend_exam'),
+                          subtitle: AppHelper.translate('suspend_exam_desc'),
+                          isDestructive: true,
+                          onTap: () {
+                            Navigator.pop(bottomSheetContext);
+                            _showSuspendConfirmation(parentContext, liveData);
+                          },
+                        ),
+                      ],
 
                       if (!blockDestructiveActions) ...[
                         const SizedBox(height: 12),
                         _buildBottomSheetActionCard(
                           context: fbContext,
-                          icon: EvaIcons.trash2Outline,
-                          color: Colors.redAccent.shade400,
-                          title: AppHelper.translate('delete_exam'),
-                          subtitle: AppHelper.translate('delete_exam_desc'),
-                          isDestructive: true,
+                          icon: EvaIcons.refreshOutline,
+                          color: Colors.purple.shade400,
+                          title: AppHelper.translate('reset_exam'),
+                          subtitle: AppHelper.translate('reset_exam_desc'),
                           onTap: () {
                             Navigator.pop(bottomSheetContext);
-                            _showDeleteConfirmation(parentContext, liveData);
+                            _showResetConfirmation(parentContext, liveData);
                           },
                         ),
                       ],
+
+                      if (isFinished) ...[
+                        const SizedBox(height: 12),
+                        _buildBottomSheetActionCard(
+                          context: fbContext,
+                          icon: EvaIcons.pieChartOutline,
+                          color: Colors.blueAccent.shade400,
+                          title: AppHelper.translate('view_statistics'),
+                          subtitle: AppHelper.translate('view_statistics_desc'),
+                          onTap: () {
+                            Navigator.pop(bottomSheetContext);
+                            AppRoutes.pushGlobalScreen(
+                              child: ExamResultStatisticScreen(result: liveData, student: student),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        _buildBottomSheetActionCard(
+                          context: fbContext,
+                          icon: EvaIcons.edit2Outline,
+                          color: Colors.teal.shade500,
+                          title: AppHelper.translate('validate_result'),
+                          subtitle: AppHelper.translate('validate_result_desc'),
+                          onTap: () {
+                            Navigator.pop(bottomSheetContext);
+                            AppRoutes.pushGlobalScreen(
+                              child: ExamResultValidationScreen(result: liveData, student: student),
+                            );
+                          },
+                        ),
+
+                        const SizedBox(height: 12),
+                        _buildBottomSheetActionCard(
+                          context: fbContext,
+                          icon: EvaIcons.syncOutline,
+                          color: Colors.orangeAccent.shade400,
+                          title: "Resynchronize Score",
+                          subtitle: "Recalculate score using latest answer key",
+                          onTap: () {
+                            Navigator.pop(bottomSheetContext);
+                            controller.resyncStudentScore(parentContext, liveData.id);
+                          },
+                        ),
+
+                        if (!blockDestructiveActions) ...[
+                          const SizedBox(height: 12),
+                          _buildBottomSheetActionCard(
+                            context: fbContext,
+                            icon: EvaIcons.trash2Outline,
+                            color: Colors.redAccent.shade400,
+                            title: AppHelper.translate('delete_exam'),
+                            subtitle: AppHelper.translate('delete_exam_desc'),
+                            isDestructive: true,
+                            onTap: () {
+                              Navigator.pop(bottomSheetContext);
+                              _showDeleteConfirmation(parentContext, liveData);
+                            },
+                          ),
+                        ],
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             );

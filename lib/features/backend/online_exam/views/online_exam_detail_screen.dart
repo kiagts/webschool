@@ -1144,12 +1144,15 @@ class _OnlineExamDetailScreenState extends State<OnlineExamDetailScreen> {
   }
 
   Widget _buildResultCard(BuildContext context, ExamResultModel result) {
-    final bool isCompleted = result.status == ExamResultStatus.submitted || result.status == ExamResultStatus.auto_submitted;
+    final bool isCompleted = result.status == ExamResultStatus.submitted || result.status == ExamResultStatus.auto_submitted || result.status == ExamResultStatus.suspended;
 
     Color statusColor = Colors.orange;
     String statusText = 'IN PROGRESS';
 
-    if (isCompleted) {
+    if (result.status == ExamResultStatus.suspended) {
+      statusColor = AppTheme.red; // Menggunakan warna merah
+      statusText = 'SUSPENDED';
+    } else if (isCompleted) {
       if (result.passingStatus == ExamPassingStatus.passed) {
         statusColor = AppTheme.successColor ?? Colors.green;
         statusText = 'PASSED';

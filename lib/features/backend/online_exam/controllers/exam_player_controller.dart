@@ -503,11 +503,16 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         final updated = ExamResultModel.fromFirestore(snapshot);
         final currentStatus = activeExamResult.value?.status;
 
-        if ((updated.status == ExamResultStatus.submitted || updated.status == ExamResultStatus.auto_submitted) && currentStatus != updated.status) {
+        if ((updated.status == ExamResultStatus.submitted || updated.status == ExamResultStatus.auto_submitted || updated.status == ExamResultStatus.suspended) && currentStatus != updated.status) {
           activeExamResult.value = updated;
           timer?.cancel();
           loading.value = true;
-          AppSnackbar.error(context, updated.proctorMessage.isNotEmpty ? updated.proctorMessage : 'Ujian diselesaikan oleh pengawas.');
+
+          // Sesuaikan pesan error jika di suspend
+          String kickMessage = updated.status == ExamResultStatus.suspended ? "Ujian Anda telah dihentikan paksa (Suspended) oleh Pengawas." : "Ujian diselesaikan oleh pengawas.";
+
+          AppSnackbar.error(context, updated.proctorMessage.isNotEmpty ? updated.proctorMessage : kickMessage);
+
           if (onExamSubmitted != null) onExamSubmitted!(updated);
           Future.delayed(const Duration(seconds: 1), () {
             if (context.mounted) context.pop();

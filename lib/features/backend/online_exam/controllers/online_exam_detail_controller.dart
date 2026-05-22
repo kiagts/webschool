@@ -158,7 +158,8 @@ class OnlineExamDetailController extends GetxController {
 
       // 2. Langsung filter hasil yang sudah disubmit dan masukkan ke List
       for (var result in results) {
-        if (result.status == ExamResultStatus.submitted || result.status == ExamResultStatus.auto_submitted) {
+        // --- TAMBAHKAN ExamResultStatus.suspended DI SINI ---
+        if (result.status == ExamResultStatus.submitted || result.status == ExamResultStatus.auto_submitted || result.status == ExamResultStatus.suspended) {
           items.add(LeaderboardItem(result: result));
         }
       }
@@ -230,7 +231,8 @@ class OnlineExamDetailController extends GetxController {
 
         if (liveData == null || liveData.status == ExamResultStatus.pending) {
           missing++;
-        } else if (liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted) {
+        } else if (liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted || liveData.status == ExamResultStatus.suspended) {
+          // <-- TAMBAHKAN DI SINI
           submitted++;
         } else if (liveData.status == ExamResultStatus.working || liveData.isPaused || liveData.status == ExamResultStatus.paused || liveData.status == ExamResultStatus.disconnected) {
           working++;

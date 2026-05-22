@@ -5,7 +5,7 @@ import 'package:skulhub/utils/helpers/enum_helper.dart';
 // ENUMS & HELPERS
 // ==========================================
 
-enum ExamResultStatus { pending, working, paused, disconnected, submitted, auto_submitted }
+enum ExamResultStatus { pending, working, paused, disconnected, submitted, auto_submitted, suspended }
 
 ExamResultStatus? examResultStatusResponse(dynamic value) {
   Map data = EnumHelper.mapStringKey(ExamResultStatus.values);

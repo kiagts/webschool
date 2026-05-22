@@ -21,6 +21,10 @@ import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
 
+// --- TAMBAHAN IMPORT UNTUK KEAMANAN WAKTU ---
+import 'package:skulhub/controller/institution_setting_controller.dart';
+import 'package:skulhub/utils/services/app_service.dart';
+
 // =============================================================================
 // DATA MODELS (LOCAL VIEW MODELS)
 // =============================================================================
@@ -140,16 +144,52 @@ class ClassActiveTaskQuizController extends GetxController {
 
   int? _totalStudentsInClass;
 
+  // --- TIME MANAGEMENT ---
+  final InstitutionSettingController _settingController = Get.find<InstitutionSettingController>();
+  Duration _timeOffset = Duration.zero;
+
+  int get _schoolGmtOffset => _settingController.schoolSetting.value?.gmtOffset ?? 7;
+  DateTime get _trueNowUtc => DateTime.now().toUtc().add(_timeOffset);
+
+  // Waktu dinding absolut sekolah (Aman dari HP siswa)
+  DateTime get trueSchoolTime {
+    final utc = _trueNowUtc;
+    final shifted = utc.add(Duration(hours: _schoolGmtOffset));
+    return DateTime(shifted.year, shifted.month, shifted.day, shifted.hour, shifted.minute, shifted.second);
+  }
+
+  // Mencegah konversi Timestamp otomatis Dart ke Timezone HP siswa
+  DateTime _convertTimestampToSchoolTime(Timestamp ts) {
+    final utc = ts.toDate().toUtc();
+    final shifted = utc.add(Duration(hours: _schoolGmtOffset));
+    return DateTime(shifted.year, shifted.month, shifted.day, shifted.hour, shifted.minute, shifted.second);
+  }
+
   @override
   void onInit() {
     super.onInit();
     fetchData();
   }
 
+  Future<void> _syncTimeOffset() async {
+    try {
+      final internetTimeUtc = await AppService.getInternetTime(returnUtc: true);
+      if (internetTimeUtc != null) {
+        _timeOffset = internetTimeUtc.difference(DateTime.now().toUtc());
+      }
+    } catch (e) {
+      debugPrint("Gagal sync waktu internet: $e");
+    }
+  }
+
   Future<void> fetchData() async {
     isInitialLoading.value = true;
     try {
       if (user == null) return;
+
+      // Sinkronkan waktu saat mengambil data
+      await _syncTimeOffset();
+
       final String currentUserId = user?.id ?? '';
       final String userRole = user?.role ?? 'student';
 
@@ -157,7 +197,7 @@ class ClassActiveTaskQuizController extends GetxController {
 
       final List<Activity> allActivities = snapshot.docs.map((doc) => Activity.fromFirebase(doc)).toList();
 
-      final now = DateTime.now();
+      final now = trueSchoolTime;
       final today = DateTime(now.year, now.month, now.day);
       final List<Activity> relevantActivities = [];
       final Set<String> studyProgramIds = {};
@@ -169,7 +209,8 @@ class ClassActiveTaskQuizController extends GetxController {
         final dueDateTimestamp = scheduleMap['endTime'];
         if (dueDateTimestamp is! Timestamp) continue;
 
-        final dueDate = dueDateTimestamp.toDate();
+        // Gunakan konversi waktu sekolah yang aman
+        final dueDate = _convertTimestampToSchoolTime(dueDateTimestamp);
         final dueDateTime = DateTime(dueDate.year, dueDate.month, dueDate.day);
 
         // Tampilkan aktivitas aktif atau yang baru lewat (max 7 hari) agar siswa bisa lihat nilai
@@ -196,7 +237,9 @@ class ClassActiveTaskQuizController extends GetxController {
         if (userRole == 'teacher' && program.userId != currentUserId) continue;
 
         final scheduleMap = activity.classSchedules?[classroomId];
-        final dueDate = (scheduleMap?['endTime'] as Timestamp).toDate();
+
+        // Gunakan konversi waktu sekolah yang aman
+        final dueDate = _convertTimestampToSchoolTime(scheduleMap?['endTime'] as Timestamp);
         final dueDateTime = DateTime(dueDate.year, dueDate.month, dueDate.day);
 
         ActivityDueStatus status;
@@ -235,8 +278,6 @@ class ClassActiveTaskQuizController extends GetxController {
           }
         } else {
           tempTasks.add(data);
-          // Cek Group Assignment
-          // ignore: unnecessary_null_comparison
           if ((activity.taskIsGroupTask?[classroomId] ?? false) == true) groupTask = true;
         }
 
@@ -331,7 +372,6 @@ class ClassActiveTaskQuizController extends GetxController {
   Future<Map<String, dynamic>> _checkStudentStatus(Activity activity, String studentId) async {
     try {
       if (activity.type == ActivityType.quiz) {
-        // --- QUIZ LOGIC: GET HIGHEST SCORE + PASSING STATUS ---
         final qSnap = await dbRefs.quizResultRef.where('activityId', isEqualTo: activity.id).where('userId', isEqualTo: studentId).get();
 
         if (qSnap.docs.isNotEmpty) {
@@ -342,15 +382,10 @@ class ClassActiveTaskQuizController extends GetxController {
 
           for (var doc in qSnap.docs) {
             final result = QuizResultModel.fromFirestore(doc);
-
-            // Ambil score saat ini
             double currentScore = result.markPercentage ?? result.totalMark ?? 0.0;
 
-            // Jika score ini lebih tinggi, update data tampilan
             if (currentScore >= highestScore) {
               highestScore = currentScore;
-
-              // Update status kelulusan berdasarkan percobaan terbaik ini
               if (result.passingStatus == QuizResultPassingStatus.passed) {
                 finalPassedStatus = true;
               } else if (result.passingStatus == QuizResultPassingStatus.failed) {
@@ -364,7 +399,6 @@ class ClassActiveTaskQuizController extends GetxController {
           return {'isSubmitted': true, 'isGraded': true, 'score': highestScore, 'maxScore': maxScore, 'isPassed': finalPassedStatus, 'attempts': attempts};
         }
       } else {
-        // --- TASK LOGIC: CHECK AGAINST taskPassingGrade ---
         final tSnap = await dbRefs.taskSubmissionsRef.where('activityId', isEqualTo: activity.id).where('submittedBy', isEqualTo: studentId).limit(1).get();
 
         DocumentSnapshot? submissionDoc;
@@ -383,9 +417,7 @@ class ClassActiveTaskQuizController extends GetxController {
           if (task.grade != null) {
             int kkm = 70;
             try {
-              // ignore: avoid_dynamic_calls
               if ((activity as dynamic).taskPassingGrade != null) {
-                // ignore: avoid_dynamic_calls
                 kkm = (activity as dynamic).taskPassingGrade;
               }
             } catch (_) {}
@@ -468,7 +500,7 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
           if (hasQuizzes) ...[
             _buildSectionHeader(title: "Kuis & Ujian", icon: EvaIcons.bulbOutline, color: const Color(0xFF8E2DE2), onViewAll: () {}),
             SizedBox(
-              height: 240, // Height Increased to 240
+              height: 240,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -484,7 +516,7 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
           if (hasTasks) ...[
             _buildSectionHeader(title: "Tugas Sekolah", icon: EvaIcons.fileTextOutline, color: const Color(0xFF0072FF), onViewAll: () {}),
             SizedBox(
-              height: 240, // Height Increased to 240
+              height: 240,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -504,18 +536,16 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
       child: Row(
         children: [
-          // Ikon dalam bubble soft
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1), // Background sangat soft
+              color: color.withOpacity(0.1),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, size: 18, color: color),
           ),
           const SizedBox(width: 12),
 
-          // Title (Title Case, bukan Uppercase)
           Text(
             title,
             style: TextStyle(
@@ -528,7 +558,6 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
 
           const Spacer(),
 
-          // Tombol Lihat Semua (Minimalis)
           InkWell(
             onTap: onViewAll,
             borderRadius: BorderRadius.circular(20),
@@ -606,7 +635,6 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Title: Max 2 Lines
                       Text(
                         activity.title,
                         maxLines: 2,
@@ -630,11 +658,9 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
                               const SizedBox(width: 8),
                               _buildMetaBadge(EvaIcons.clockOutline, details.durationString.isNotEmpty ? details.durationString : "-"),
                               const SizedBox(width: 8),
-                              // PERUBAHAN 1: Menggunakan activity.quizNumberOfAttempt (Max Attempts)
-                              // Alih-alih details.attemptCount (User attempts)
                               _buildMetaBadge(
                                 EvaIcons.refreshOutline,
-                                "${activity.quizNumberOfAttempt ?? 1}x Max", // Menampilkan Max Limit
+                                "${activity.quizNumberOfAttempt ?? 1}x Max",
                               ),
                             ] else ...[
                               _buildMetaBadge(details.isGroupTask ? EvaIcons.peopleOutline : EvaIcons.personOutline, details.isGroupTask ? "Kelompok" : "Individu"),
@@ -683,12 +709,10 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
                       if (isStudent)
                         _buildStudentAction(details, isQuiz, themeColor)
                       else
-                        // PERUBAHAN 2: Tampilan Guru (Submitted / Total Students)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(color: themeColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
                           child: Text(
-                            // Format: "12/30 Submit"
                             "${details.submittedCount}/${details.totalStudents}",
                             style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: themeColor),
                           ),
@@ -723,7 +747,8 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
   }
 
   Widget _buildDeadlineInfo(ActivityMainData mainData) {
-    final now = DateTime.now().toLocal();
+    // Ambil waktu dari controller yang kebal manipulasi
+    final now = controller.trueSchoolTime;
     final diff = mainData.dueDate.difference(now);
 
     bool isUrgent = mainData.dueStatus == ActivityDueStatus.dueToday || (diff.inHours < 24 && !diff.isNegative);
@@ -757,18 +782,14 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
   }
 
   Widget _buildStudentAction(ActivitySecondaryDetails details, bool isQuiz, Color color) {
-    // 1. SUDAH DINILAI (SHOW SCORE + COLOR LOGIC)
     if (details.isGraded && details.obtainedScore != null) {
       final double score = details.obtainedScore!;
       final double max = details.maxScore > 0 ? details.maxScore : 100.0;
 
-      // LOGIC KELULUSAN
       bool isSuccess;
       if (details.isPassed != null) {
-        // Jika ada status eksplisit (QuizResultPassedStatus)
         isSuccess = details.isPassed!;
       } else {
-        // Fallback Logic (Task >= 70)
         isSuccess = (score / max * 100) >= 70;
       }
 
@@ -800,7 +821,6 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
       );
     }
 
-    // 2. SUDAH SUBMIT (PENDING)
     if (details.isSubmitted) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -818,7 +838,6 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
       );
     }
 
-    // 3. BELUM SUBMIT (ACTION BUTTON)
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       decoration: BoxDecoration(

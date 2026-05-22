@@ -8,6 +8,7 @@ import 'package:encrypt/encrypt.dart' as enc;
 import 'package:audioplayers/audioplayers.dart';
 
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/app_service.dart';
@@ -24,6 +25,9 @@ class StudentQrScannerController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final UserController _userController = Get.find<UserController>();
 
+  // Memanggil setting controller untuk mendapatkan GMT Sekolah
+  final InstitutionSettingController settingController = Get.find<InstitutionSettingController>();
+
   late String myStudentId;
   late String myStudentName;
   List<String> myStudentClassIds = [];
@@ -37,11 +41,18 @@ class StudentQrScannerController extends GetxController {
   // --- TIME MANAGEMENT ---
   Duration _timeOffset = Duration.zero;
 
-  // Getter Waktu UTC murni untuk Validasi Anti-Cheat
+  // Ambil offset sekolah dari database (Default: 7 untuk WIB)
+  int get _schoolGmtOffset => settingController.schoolSetting.value?.gmtOffset ?? 7;
+
+  // Getter Waktu UTC murni untuk Validasi Anti-Cheat dan Simpan DB
   DateTime get _trueNowUtc => DateTime.now().toUtc().add(_timeOffset);
 
-  // Getter Waktu Lokal terkalibrasi untuk Evaluasi Aturan Jam Sekolah
-  DateTime get _trueNowLocal => _trueNowUtc.toLocal();
+  // Getter Waktu Sekolah terkalibrasi untuk Evaluasi Aturan Jam (Anti Manipulasi HP Siswa)
+  DateTime get _trueSchoolTime {
+    final utc = _trueNowUtc;
+    final shifted = utc.add(Duration(hours: _schoolGmtOffset));
+    return DateTime(shifted.year, shifted.month, shifted.day, shifted.hour, shifted.minute, shifted.second);
+  }
 
   @override
   void onInit() {
@@ -63,16 +74,17 @@ class StudentQrScannerController extends GetxController {
     super.onClose();
   }
 
-  Future<void> _syncTimeOffset() async {
+  Future<bool> _syncTimeOffset() async {
     try {
-      // Ambil UTC dari Firebase
       final internetTimeUtc = await AppService.getInternetTime(returnUtc: true);
       if (internetTimeUtc != null) {
-        // Kalibrasi offset dengan waktu device saat ini dalam mode UTC
         _timeOffset = internetTimeUtc.difference(DateTime.now().toUtc());
+        return true; // Berhasil sync
       }
+      return false; // Gagal sync
     } catch (e) {
       debugPrint("Gagal sync waktu internet");
+      return false; // Gagal sync
     }
   }
 
@@ -119,6 +131,16 @@ class StudentQrScannerController extends GetxController {
     isProcessing.value = true;
 
     try {
+      // === [TAMBAHAN KEAMANAN KELAS BERAT] ===
+      // Paksa sinkronisasi ulang persis saat QR terdeteksi.
+      // Jika jam di HP baru saja diubah, _timeOffset akan terkalibrasi ulang.
+      bool isTimeSynced = await _syncTimeOffset();
+
+      // Jika gagal sync (karena internet dimatikan oleh siswa untuk curang), TOLAK!
+      if (!isTimeSynced) {
+        throw Exception("Gagal memvalidasi waktu. Pastikan koneksi internet Anda stabil dan tidak mematikan data.");
+      }
+
       // 1. DEKRIPSI PAYLOAD
       final decryptedData = _decryptPayload(rawQrCode);
       if (decryptedData == null) throw Exception("QR Code tidak valid atau bukan milik sekolah ini.");
@@ -138,33 +160,33 @@ class StudentQrScannerController extends GetxController {
         throw Exception("QR Code ini milik institusi lain.");
       }
 
-      // 3. VALIDASI WAKTU ANTI-CHEAT (Menggunakan UTC Epoch)
+      // 3. VALIDASI WAKTU ANTI-CHEAT (Menggunakan UTC Epoch murni, aman dari timezone)
       if (qrTimestamp == 0) throw Exception("Format waktu pada QR tidak valid.");
 
       final qrDateTimeUtc = DateTime.fromMillisecondsSinceEpoch(qrTimestamp, isUtc: true);
       final diffInSeconds = _trueNowUtc.difference(qrDateTimeUtc).inSeconds.abs();
 
-      // Rekomendasi toleransi: 60 detik (bisa diatur sesuai interval timer kiosk)
+      // Toleransi batas telat scan QR (Misal layarnya baru refresh tiap 10 detik, kita kasih jeda ekstra)
       if (diffInSeconds > 60) {
         throw Exception("QR Code kedaluwarsa. Silakan scan QR yang baru di layar Kiosk.");
       }
 
-      // 4. MENDAPATKAN DATE STRING (Untuk mencari Document ID di Firestore)
-      // Karena format baru menghilangkan tanggal, kita generate dari waktu lokal saat siswa scan.
-      final qrDateString = DateFormat('dd-MM-yyyy').format(_trueNowLocal);
+      // 4. MENDAPATKAN DATE STRING
+      // Gunakan WAKTU SEKOLAH agar dokumen tersimpan pada hari yang benar sesuai lokasi sekolah
+      final qrDateString = DateFormat('dd-MM-yyyy').format(_trueSchoolTime);
 
       // 5. EVALUASI ATURAN ABSENSI & MENDAPATKAN RAW STATUS
-      // (Kita kirim _trueNowLocal karena aturan sekolah memakai jam lokal)
-      String rawStatus = await _getRawStatusFromRules(_trueNowLocal, qrSession, qrMode);
+      // Gunakan WAKTU SEKOLAH agar jam batas masuk/pulang tidak meleset
+      String rawStatus = await _getRawStatusFromRules(_trueSchoolTime, qrSession, qrMode);
 
       // 6. SIMPAN KE FIRESTORE
       await _saveAttendanceToDatabase(
         session: qrSession,
-        dateStr: qrDateString, // Gunakan tanggal yang di-generate
+        dateStr: qrDateString,
         mode: qrMode,
         rawStatus: rawStatus,
         rawPayload: rawQrCode,
-        timestamp: _trueNowLocal, // Simpan ke database menggunakan jam lokal untuk UI riwayat
+        timestamp: _trueNowUtc, // PENTING: Simpan murni sebagai UTC agar konsisten di Firestore
       );
 
       // 7. BEEP SUKSES & FEEDBACK
@@ -251,7 +273,7 @@ class StudentQrScannerController extends GetxController {
   }
 
   // --- EVALUASI ATURAN ABSENSI (ALL-IN-ONE) ---
-  Future<String> _getRawStatusFromRules(DateTime trueNow, String session, String mode) async {
+  Future<String> _getRawStatusFromRules(DateTime trueSchoolTimeNow, String session, String mode) async {
     if (session != 'daily') {
       final eventSnap = await dbRefs.customAttendancesRef.doc(session).get();
       if (!eventSnap.exists) throw Exception("Sesi acara tidak ditemukan.");
@@ -268,29 +290,29 @@ class StudentQrScannerController extends GetxController {
         }
       }
 
-      final start = _parseTime(trueNow, event.startTime);
-      final end = _parseTime(trueNow, event.endTime);
+      final start = _parseTime(trueSchoolTimeNow, event.startTime);
+      final end = _parseTime(trueSchoolTimeNow, event.endTime);
 
       if (mode == 'checkin') {
         int earlyTol = event.checkInEarlyTolerance ?? 60;
         int lateTol = event.checkInLateTolerance ?? 15;
 
-        if (trueNow.isBefore(start.subtract(Duration(minutes: earlyTol)))) throw Exception("Sesi absen masuk belum dibuka.");
-        if (trueNow.isAfter(start.add(Duration(minutes: lateTol)))) throw Exception("Batas waktu absen masuk telah berakhir.");
-        if (trueNow.isAfter(start)) return 'late';
+        if (trueSchoolTimeNow.isBefore(start.subtract(Duration(minutes: earlyTol)))) throw Exception("Sesi absen masuk belum dibuka.");
+        if (trueSchoolTimeNow.isAfter(start.add(Duration(minutes: lateTol)))) throw Exception("Batas waktu absen masuk telah berakhir.");
+        if (trueSchoolTimeNow.isAfter(start)) return 'late';
         return 'present';
       } else {
         int earlyTol = event.checkOutEarlyTolerance ?? 30;
         int lateTol = event.checkOutLateTolerance ?? 60;
 
-        if (trueNow.isBefore(end.subtract(Duration(minutes: earlyTol)))) throw Exception("Belum waktunya absen pulang.");
-        if (trueNow.isBefore(end)) return 'early';
-        if (trueNow.isAfter(end.add(Duration(minutes: lateTol)))) return 'late_checkout';
+        if (trueSchoolTimeNow.isBefore(end.subtract(Duration(minutes: earlyTol)))) throw Exception("Belum waktunya absen pulang.");
+        if (trueSchoolTimeNow.isBefore(end)) return 'early';
+        if (trueSchoolTimeNow.isAfter(end.add(Duration(minutes: lateTol)))) return 'late_checkout';
         return 'present';
       }
     } else {
-      final startOfDay = Timestamp.fromDate(DateTime(trueNow.year, trueNow.month, trueNow.day));
-      final endOfDay = Timestamp.fromDate(DateTime(trueNow.year, trueNow.month, trueNow.day, 23, 59, 59));
+      final startOfDay = Timestamp.fromDate(DateTime(trueSchoolTimeNow.year, trueSchoolTimeNow.month, trueSchoolTimeNow.day));
+      final endOfDay = Timestamp.fromDate(DateTime(trueSchoolTimeNow.year, trueSchoolTimeNow.month, trueSchoolTimeNow.day, 23, 59, 59));
 
       final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
       AttendanceSpecialCaseModel? specialCase;
@@ -314,14 +336,14 @@ class StudentQrScannerController extends GetxController {
       final rulesSnap = await dbRefs.attendanceRuleRef.get();
       if (!rulesSnap.exists) return 'present';
       final rules = InstitutionAttendanceModel.fromFirestore(rulesSnap);
-      final rule = rules.studentRule.getRuleForDate(trueNow);
+      final rule = rules.studentRule.getRuleForDate(trueSchoolTimeNow);
 
       if ((rule == null || !rule.isActive) && !applySpecial) {
         if (!rules.studentRule.allowWeekendOverride) throw Exception("Jadwal absensi tutup (Akhir pekan).");
       }
 
-      DateTime startTime = _parseTime(trueNow, rule?.startTime ?? '07:00');
-      DateTime endTime = _parseTime(trueNow, rule?.endTime ?? '15:00');
+      DateTime startTime = _parseTime(trueSchoolTimeNow, rule?.startTime ?? '07:00');
+      DateTime endTime = _parseTime(trueSchoolTimeNow, rule?.endTime ?? '15:00');
 
       if (applySpecial && specialCase?.startAt != null) startTime = specialCase!.startAt!.toDate();
       if (applySpecial && specialCase?.endAt != null) endTime = specialCase!.endAt!.toDate();
@@ -334,9 +356,9 @@ class StudentQrScannerController extends GetxController {
           if (specialCase.checkInLateTolerance != null) lateTol = specialCase.checkInLateTolerance!;
         }
 
-        if (trueNow.isBefore(startTime.subtract(Duration(minutes: earlyTol)))) throw Exception("Sesi absen masuk belum dibuka.");
-        if (trueNow.isAfter(startTime.add(Duration(minutes: lateTol)))) throw Exception("Batas waktu absen masuk telah berakhir.");
-        if (trueNow.isAfter(startTime)) return 'late';
+        if (trueSchoolTimeNow.isBefore(startTime.subtract(Duration(minutes: earlyTol)))) throw Exception("Sesi absen masuk belum dibuka.");
+        if (trueSchoolTimeNow.isAfter(startTime.add(Duration(minutes: lateTol)))) throw Exception("Batas waktu absen masuk telah berakhir.");
+        if (trueSchoolTimeNow.isAfter(startTime)) return 'late';
         return 'present';
       } else {
         int earlyTol = rules.studentRule.checkOutEarlyTolerance;
@@ -346,9 +368,9 @@ class StudentQrScannerController extends GetxController {
           if (specialCase!.checkOutLateTolerance != null) lateTol = specialCase.checkOutLateTolerance!;
         }
 
-        if (trueNow.isBefore(endTime.subtract(Duration(minutes: earlyTol)))) throw Exception("Belum waktunya absen pulang.");
-        if (trueNow.isBefore(endTime)) return 'early';
-        if (trueNow.isAfter(endTime.add(Duration(minutes: lateTol)))) return 'late_checkout';
+        if (trueSchoolTimeNow.isBefore(endTime.subtract(Duration(minutes: earlyTol)))) throw Exception("Belum waktunya absen pulang.");
+        if (trueSchoolTimeNow.isBefore(endTime)) return 'early';
+        if (trueSchoolTimeNow.isAfter(endTime.add(Duration(minutes: lateTol)))) return 'late_checkout';
         return 'present';
       }
     }

@@ -5,14 +5,12 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
-import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart'; // Tambahkan import ini
 import 'package:path_provider/path_provider.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:universal_platform/universal_platform.dart';
 
 class ProctoringHelper {
   FaceDetector? _faceDetector;
-  ObjectDetector? _objectDetector; // Tambahkan variable ObjectDetector
   CameraController? _cameraController;
 
   bool _isProcessingImage = false;
@@ -31,7 +29,6 @@ class ProctoringHelper {
   int _lookRightCounter = 0;
   int _lookDownCounter = 0;
   int _lookUpCounter = 0;
-  int _phoneCounter = 0; // Counter untuk deteksi HP
 
   // ====================================================================
   // DYNAMIC TOLERANCE (1 Frame diproses setiap ~800ms)
@@ -41,7 +38,6 @@ class ProctoringHelper {
   final int _lookLeftRightTolerance = 6; // ~4.8 detik menoleh samping
   final int _lookUpTolerance = 12; // ~9.6 detik menengadah (berpikir)
   final int _lookDownTolerance = 25; // ~20 detik menunduk (coret-coret hitungan)
-  final int _phoneTolerance = 2; // ~1.6 detik jika HP terdeteksi berturut-turut (Sangat Sensitif)
   // ====================================================================
 
   final Function(String type, String title, String message, String? photoUrl) onViolationDetected;
@@ -57,29 +53,16 @@ class ProctoringHelper {
     if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
 
     try {
-      // 1. Inisialisasi Face Detector
       _faceDetector = FaceDetector(
         options: FaceDetectorOptions(
           enableClassification: false,
           enableTracking: false,
-          performanceMode: FaceDetectorMode.fast,
+          performanceMode: FaceDetectorMode.fast, // Mode cepat agar HP tidak panas
         ),
       );
-
-      // 2. Inisialisasi Object Detector dengan model bermetadata Anda
-      final options = LocalObjectDetectorOptions(
-        mode: DetectionMode.stream,
-        modelPath: 'assets/models/ssd_mobilenet.tflite',
-        classifyObjects: true, // WAJIB TRUE agar membaca metadata label di dalam file
-        multipleObjects: true,
-        maximumLabelsPerObject: 1,
-        confidenceThreshold: 0.55, // Batas minimal keyakinan AI 55% (bisa disesuaikan)
-      );
-      _objectDetector = ObjectDetector(options: options);
-
       _isInitialized = true;
     } catch (e) {
-      debugPrint("ProctoringHelper Initialization Error: $e");
+      debugPrint("ProctoringHelper Error: $e");
     }
   }
 
@@ -90,10 +73,11 @@ class ProctoringHelper {
   }
 
   void processCameraImage(CameraImage image, CameraDescription cameraDescription, CameraController controller) async {
-    if (!_isInitialized || _isProcessingImage || _faceDetector == null || _objectDetector == null || isPaused) return;
+    if (!_isInitialized || _isProcessingImage || _faceDetector == null || isPaused) return;
 
     _cameraController = controller;
 
+    // Throttling: AI hanya bekerja 1x per 800 milidetik
     final now = DateTime.now();
     if (_lastProcessTime != null && now.difference(_lastProcessTime!).inMilliseconds < 800) {
       return;
@@ -118,44 +102,19 @@ class ProctoringHelper {
         metadata: InputImageMetadata(size: imageSize, rotation: rotation, format: format, bytesPerRow: image.planes.first.bytesPerRow),
       );
 
-      // Menjalankan Face Detection dan Object Detection secara paralel menggunakan Future.wait agar hemat waktu
-      final results = await Future.wait([
-        _faceDetector!.processImage(inputImage),
-        _objectDetector!.processImage(inputImage),
-      ]);
-
-      final List<Face> faces = results[0] as List<Face>;
-      final List<DetectedObject> objects = results[1] as List<DetectedObject>;
+      final List<Face> faces = await _faceDetector!.processImage(inputImage);
 
       if (!isPaused) {
-        _analyzeCheating(faces, objects);
+        _analyzeCheating(faces);
       }
     } catch (e) {
-      debugPrint('ProctoringHelper Processing Error: $e');
+      debugPrint('ProctoringHelper Error: $e');
     } finally {
       _isProcessingImage = false;
     }
   }
 
-  void _analyzeCheating(List<Face> faces, List<DetectedObject> objects) {
-    // 1. Prioritas Utama: Cek apakah ada HP di dalam frame kamera
-    bool phoneDetected = false;
-    for (DetectedObject object in objects) {
-      for (Label label in object.labels) {
-        // Model dataset COCO biasanya menggunakan label "cell phone"
-        if (label.text.toLowerCase().contains('phone')) {
-          phoneDetected = true;
-          break;
-        }
-      }
-    }
-
-    if (phoneDetected) {
-      _incrementCounter(type: "DETECT_PHONE");
-      return; // Langsung keluar agar deteksi wajah tidak menindih counter HP
-    }
-
-    // 2. Jika tidak ada HP, lanjutkan logika deteksi wajah bawaan Anda
+  void _analyzeCheating(List<Face> faces) {
     if (faces.isEmpty) {
       _incrementCounter(type: "NO_FACE");
     } else if (faces.length > 1) {
@@ -165,6 +124,7 @@ class ProctoringHelper {
       final double yaw = face.headEulerAngleY ?? 0.0;
       final double pitch = face.headEulerAngleX ?? 0.0;
 
+      // Sudut toleransi diperlebar agar melihat layar bagian bawah tidak dianggap menunduk
       if (pitch < -28) {
         _incrementCounter(type: "LOOK_DOWN");
       } else if (pitch > 28) {
@@ -174,6 +134,7 @@ class ProctoringHelper {
       } else if (yaw > 28) {
         _incrementCounter(type: "LOOK_LEFT");
       } else {
+        // Jika kembali melihat ke layar (lurus), reset semua hitungan dosa
         _resetCounters();
       }
     }
@@ -187,15 +148,8 @@ class ProctoringHelper {
     if (type != "LOOK_UP") _lookUpCounter = 0;
     if (type != "LOOK_LEFT") _lookLeftCounter = 0;
     if (type != "LOOK_RIGHT") _lookRightCounter = 0;
-    if (type != "DETECT_PHONE") _phoneCounter = 0;
 
     switch (type) {
-      case "DETECT_PHONE":
-        _phoneCounter++;
-        if (_phoneCounter >= _phoneTolerance) {
-          _triggerViolation("DETECT_PHONE", "Perangkat Tambahan Terdeteksi", "Dilarang menggunakan atau memegang HP/perangkat lain selama ujian berlangsung.");
-        }
-        break;
       case "NO_FACE":
         _noFaceCounter++;
         if (_noFaceCounter >= _noFaceTolerance) _triggerViolation("NO_FACE", "Wajah Tidak Terdeteksi", "Wajah Anda keluar dari jangkauan kamera. Tetap berada di depan layar.");
@@ -214,7 +168,7 @@ class ProctoringHelper {
         break;
       case "LOOK_LEFT":
         _lookLeftCounter++;
-        if (_lookLeftRightTolerance <= _lookLeftCounter) _triggerViolation("LOOK_LEFT", "Toleh Kiri Terdeteksi", "Anda menoleh ke arah kiri terlalu lama. Perhatian Anda harus tetap di layar ujian.");
+        if (_lookLeftCounter >= _lookLeftRightTolerance) _triggerViolation("LOOK_LEFT", "Toleh Kiri Terdeteksi", "Anda menoleh ke arah kiri terlalu lama. Perhatian Anda harus tetap di layar ujian.");
         break;
       case "LOOK_RIGHT":
         _lookRightCounter++;
@@ -294,12 +248,10 @@ class ProctoringHelper {
     _lookUpCounter = 0;
     _lookLeftCounter = 0;
     _lookRightCounter = 0;
-    _phoneCounter = 0; // Ikut di-reset jika siswa kembali fokus lurus ke layar
   }
 
   void dispose() {
     _faceDetector?.close();
-    _objectDetector?.close(); // Pastikan ditutup untuk menghindari memory leak
     _isInitialized = false;
   }
 }

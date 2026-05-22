@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart'; // Added for Get.find
@@ -48,6 +49,36 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
     _fetchVerifierName();
   }
 
+  // 2. Tambahkan akses ke Setting Controller
+  final InstitutionSettingController _settingController = Get.find<InstitutionSettingController>();
+
+  // 3. Helper untuk memformat waktu secara konsisten ke waktu sekolah
+  String _formatToSchoolTime(Timestamp? timestamp) {
+    if (timestamp == null) return '-';
+
+    // Ambil offset dari setting institusi (default 7 jika null)
+    final int schoolGmtOffset = _settingController.schoolSetting.value?.gmtOffset ?? 7;
+
+    // Konversi Timestamp ke UTC, lalu tambahkan offset sekolah
+    final DateTime schoolTime = timestamp.toDate().toUtc().add(Duration(hours: schoolGmtOffset));
+
+    // Format tanpa mengikuti timezone device (unaware format)
+    return DateFormat('dd MMM yyyy, HH:mm:ss').format(schoolTime);
+  }
+
+  // Helper untuk ISO String (misal dari metadata)
+  String _formatIsoDate(String? isoDate) {
+    if (isoDate == null) return '-';
+    try {
+      final DateTime parsed = DateTime.parse(isoDate).toUtc();
+      final int schoolGmtOffset = _settingController.schoolSetting.value?.gmtOffset ?? 7;
+      final DateTime schoolTime = parsed.add(Duration(hours: schoolGmtOffset));
+      return DateFormat('dd MMM yyyy, HH:mm:ss').format(schoolTime);
+    } catch (e) {
+      return isoDate;
+    }
+  }
+
   // --- 1. Fetch Verifier Name Logic ---
   Future<void> _fetchVerifierName() async {
     final metadata = _transaction.gatewayMetadata;
@@ -94,16 +125,6 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
       if (mounted) AppSnackbar.error(context, "Failed to generate receipt.");
     } finally {
       if (mounted) setState(() => _isGeneratingPdf = false);
-    }
-  }
-
-  String _formatIsoDate(String? isoDate) {
-    if (isoDate == null) return '-';
-    try {
-      final date = DateTime.parse(isoDate).toLocal();
-      return DateFormat('dd MMM yyyy, HH:mm:ss').format(date);
-    } catch (e) {
-      return isoDate;
     }
   }
 
@@ -198,7 +219,7 @@ class _TransactionDetailModalState extends State<TransactionDetailModal> {
                                 ),
                                 if (_transaction.completedAt != null)
                                   Text(
-                                    "Processed on ${DateFormat('dd MMM yyyy, HH:mm').format(_transaction.completedAt!.toDate())}",
+                                    "Processed on ${_formatToSchoolTime(_transaction.completedAt)}", // Gunakan helper baru
                                     style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
                                   ),
                               ],

@@ -48,11 +48,17 @@ class DynamicQrAttendanceController extends GetxController {
   Duration _timeOffset = Duration.zero;
   final isSyncingTime = true.obs;
 
+  int get _schoolGmtOffset => settingController.schoolSetting.value?.gmtOffset ?? 7;
+
   // Getter Waktu UTC murni untuk Payload QR
   DateTime get _trueNowUtc => DateTime.now().toUtc().add(_timeOffset);
 
-  // Getter Waktu Lokal terkalibrasi untuk evaluasi aturan jam
-  DateTime get _trueNowLocal => _trueNowUtc.toLocal();
+  // Getter Waktu Sekolah terkalibrasi untuk evaluasi aturan jam (Independen dari zona waktu HP)
+  DateTime get _trueSchoolTime {
+    final utc = _trueNowUtc;
+    final shifted = utc.add(Duration(hours: _schoolGmtOffset));
+    return DateTime(shifted.year, shifted.month, shifted.day, shifted.hour, shifted.minute, shifted.second);
+  }
 
   @override
   void onInit() {
@@ -106,8 +112,8 @@ class DynamicQrAttendanceController extends GetxController {
         final ruleDoc = await dbRefs.attendanceRuleRef.get();
         if (ruleDoc.exists) dailyRules = InstitutionAttendanceModel.fromFirestore(ruleDoc);
 
-        // Gunakan _trueNowLocal karena kita mengecek berdasarkan kalender lokal HP Guru
-        final today = _trueNowLocal;
+        // Gunakan _trueSchoolTime untuk mengecek berdasarkan kalender waktu sekolah
+        final today = _trueSchoolTime;
         final startOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day));
         final endOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day, 23, 59, 59));
 
@@ -161,8 +167,8 @@ class DynamicQrAttendanceController extends GetxController {
 
   DateTime _parseTime(String timeStr) {
     final parts = timeStr.split(':');
-    // Selalu gunakan _trueNowLocal untuk mencocokkan jadwal absensi (misal: "07:00")
-    final now = _trueNowLocal;
+    // Selalu gunakan _trueSchoolTime untuk mencocokkan jadwal absensi (misal: "07:00")
+    final now = _trueSchoolTime;
     return DateTime(now.year, now.month, now.day, int.parse(parts[0]), int.parse(parts[1]));
   }
 
@@ -223,8 +229,8 @@ class DynamicQrAttendanceController extends GetxController {
   void _generateQrData() {
     if (isSyncingTime.value) return;
 
-    // 1. Evaluasi aturan buka/tutup absensi pakai WAKTU LOKAL
-    final statusMsg = _evaluateGlobalKioskStatus(_trueNowLocal, isCheckOutMode.value);
+    // 1. Evaluasi aturan buka/tutup absensi pakai WAKTU SEKOLAH
+    final statusMsg = _evaluateGlobalKioskStatus(_trueSchoolTime, isCheckOutMode.value);
 
     if (statusMsg != null) {
       kioskStatusMessage.value = statusMsg;
@@ -256,8 +262,8 @@ class DynamicQrAttendanceController extends GetxController {
   }
 
   void _listenToRealtimeScans() {
-    // Gunakan _trueNowLocal untuk memastikan penarikan data sesuai hari lokal yang berjalan
-    final dateStr = DateFormat('dd-MM-yyyy').format(_trueNowLocal);
+    // Gunakan _trueSchoolTime untuk memastikan penarikan data sesuai hari sekolah yang berjalan
+    final dateStr = DateFormat('dd-MM-yyyy').format(_trueSchoolTime);
 
     CollectionReference recordsRef;
     if (sessionId != null) {

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:audioplayers/audioplayers.dart'; // Import audioplayers
+import 'package:audioplayers/audioplayers.dart';
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
@@ -54,7 +54,19 @@ class BarcodeAttendanceController extends GetxController {
   String _lastScannedCode = '';
   DateTime? _lastScannedTime;
   late final String _queueStorageKey;
+
   Duration _timeOffset = Duration.zero;
+
+  // --- TIME MANAGEMENT ---
+  int get _schoolGmtOffset => settingController.schoolSetting.value?.gmtOffset ?? 7;
+
+  DateTime get _trueNowUtc => DateTime.now().toUtc().add(_timeOffset);
+
+  DateTime get _trueSchoolTime {
+    final utc = _trueNowUtc;
+    final shifted = utc.add(Duration(hours: _schoolGmtOffset));
+    return DateTime(shifted.year, shifted.month, shifted.day, shifted.hour, shifted.minute, shifted.second);
+  }
 
   // --- AUDIO PLAYER INSTANCE ---
   final AudioPlayer _audioPlayer = AudioPlayer();
@@ -64,7 +76,6 @@ class BarcodeAttendanceController extends GetxController {
     super.onInit();
     _queueStorageKey = 'unsynced_attendance_${eventId ?? 'daily'}';
 
-    // Set release mode agar audio berhenti setelah selesai, menghemat memori
     _audioPlayer.setReleaseMode(ReleaseMode.stop);
 
     _initializeSystem();
@@ -83,11 +94,9 @@ class BarcodeAttendanceController extends GetxController {
     _syncTimer?.cancel();
     externalScannerController.dispose();
     externalScannerFocus.dispose();
-    _audioPlayer.dispose(); // Pastikan memory leak dihindari
+    _audioPlayer.dispose();
     super.onClose();
   }
-
-  DateTime get _trueNow => DateTime.now().add(_timeOffset);
 
   // ===========================================================================
   // HELPER FUNCTIONS (SNACKBAR & AUDIO)
@@ -102,12 +111,8 @@ class BarcodeAttendanceController extends GetxController {
 
   Future<void> _playBeep({bool isSuccess = true}) async {
     try {
-      // Hentikan suara yang sedang berjalan agar tidak menumpuk/overlapping
       await _audioPlayer.stop();
-
-      // audioplayers secara otomatis membaca dari prefix folder 'assets/'
       final sourcePath = isSuccess ? 'audio/success_beep.mp3' : 'audio/error_beep.mp3';
-
       await _audioPlayer.play(AssetSource(sourcePath));
     } catch (e) {
       debugPrint("Gagal memutar audio: $e");
@@ -147,18 +152,14 @@ class BarcodeAttendanceController extends GetxController {
   }
 
   Future<void> _syncInternetTime() async {
-    DateTime? internetTime = await AppService.getInternetTime();
-    if (internetTime != null) _timeOffset = internetTime.difference(DateTime.now());
+    DateTime? internetTimeUtc = await AppService.getInternetTime(returnUtc: true);
+    if (internetTimeUtc != null) {
+      _timeOffset = internetTimeUtc.difference(DateTime.now().toUtc());
+    }
   }
 
   void toggleMode(bool isCamera) => isCameraMode.value = isCamera;
   void toggleCheckOutMode(bool isOut) => isCheckOutMode.value = isOut;
-
-  // ... (Fungsi _loadAttendanceRules, _fetchExistingRecords, _parseTime,
-  // _isEventAppliesToStudent, _isSpecialCaseAppliesToStudent,
-  // _evaluateCheckInStatus, _evaluateCheckOutStatus, _calculateGlobalStatus
-  // tetap sama seperti sebelumnya - saya ringkas di sini agar fokus,
-  // tapi pastikan Anda menyalin semuanya di editor Anda) ...
 
   Future<void> _loadAttendanceRules() async {
     try {
@@ -169,7 +170,7 @@ class BarcodeAttendanceController extends GetxController {
         final ruleDoc = await dbRefs.attendanceRuleRef.get();
         if (ruleDoc.exists) dailyRules = InstitutionAttendanceModel.fromFirestore(ruleDoc);
 
-        final today = _trueNow;
+        final today = _trueSchoolTime;
         final startOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day));
         final endOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day, 23, 59, 59));
 
@@ -187,7 +188,7 @@ class BarcodeAttendanceController extends GetxController {
       if (eventId != null) {
         snap = await dbRefs.customAttendanceRecordsRef(sessionId: eventId!).get();
       } else {
-        final targetDate = DateFormat('dd-MM-yyyy').format(_trueNow);
+        final targetDate = DateFormat('dd-MM-yyyy').format(_trueSchoolTime);
         snap = await dbRefs.dailyAttendanceRecordsRef(dateId: targetDate).get();
       }
 
@@ -217,7 +218,7 @@ class BarcodeAttendanceController extends GetxController {
 
   DateTime _parseTime(String timeStr) {
     final parts = timeStr.split(':');
-    return DateTime(_trueNow.year, _trueNow.month, _trueNow.day, int.parse(parts[0]), int.parse(parts[1]));
+    return DateTime(_trueSchoolTime.year, _trueSchoolTime.month, _trueSchoolTime.day, int.parse(parts[0]), int.parse(parts[1]));
   }
 
   bool _isEventAppliesToStudent(Map<String, String> studentData) {
@@ -342,15 +343,15 @@ class BarcodeAttendanceController extends GetxController {
     final cleanedCode = code.trim();
     if (cleanedCode.isEmpty) return;
 
-    final now = _trueNow;
+    final nowSchoolTime = _trueSchoolTime;
+    final nowUtc = _trueNowUtc;
 
-    // Mencegah spam scan kode yang sama persis dalam waktu 3 detik
     if (_lastScannedCode == cleanedCode && _lastScannedTime != null) {
-      if (now.difference(_lastScannedTime!).inSeconds < 3) return;
+      if (nowUtc.difference(_lastScannedTime!).inSeconds < 3) return;
     }
 
     _lastScannedCode = cleanedCode;
-    _lastScannedTime = now;
+    _lastScannedTime = nowUtc;
 
     if (!isCameraMode.value) {
       externalScannerController.clear();
@@ -377,10 +378,10 @@ class BarcodeAttendanceController extends GetxController {
     }
 
     if (!isOut) {
-      final rule = dailyRules?.studentRule.getRuleForDate(now);
+      final rule = dailyRules?.studentRule.getRuleForDate(nowSchoolTime);
       if (rule != null && rule.isActive) {
         final start = _parseTime(rule.startTime);
-        if (now.isAfter(start.add(const Duration(hours: 3)))) {
+        if (nowSchoolTime.isAfter(start.add(const Duration(hours: 3)))) {
           _playBeep(isSuccess: false);
           _showFastSnackbar(() => AppSnackbar.error(context, "DITOLAK! Waktu absensi masuk telah ditutup."));
           return;
@@ -388,7 +389,7 @@ class BarcodeAttendanceController extends GetxController {
       }
     }
 
-    final statusMentah = isOut ? _evaluateCheckOutStatus(now, studentData) : _evaluateCheckInStatus(now, studentData);
+    final statusMentah = isOut ? _evaluateCheckOutStatus(nowSchoolTime, studentData) : _evaluateCheckInStatus(nowSchoolTime, studentData);
 
     if (statusMentah == 'too_late') {
       _playBeep(isSuccess: false);
@@ -449,8 +450,8 @@ class BarcodeAttendanceController extends GetxController {
       id: studentData['id']!,
       studentName: studentData['name']!,
       barcode: cleanedCode,
-      checkInTime: isOut ? previousInTime : Timestamp.fromDate(now),
-      checkOutTime: isOut ? Timestamp.fromDate(now) : null,
+      checkInTime: isOut ? previousInTime : Timestamp.fromDate(nowUtc),
+      checkOutTime: isOut ? Timestamp.fromDate(nowUtc) : null,
       checkInStatus: isOut ? previousInStatus : statusMentah,
       checkOutStatus: isOut ? statusMentah : previousOutStatus,
       status: globalStatus,
@@ -467,7 +468,6 @@ class BarcodeAttendanceController extends GetxController {
 
     _addRecordToLocalQueue(newRecord, isOut, statusMentah, globalStatus, previousInTime, previousInStatus);
 
-    // Audio Sukses jika berhasil lewat semua validasi
     _playBeep(isSuccess: true);
   }
 
@@ -498,8 +498,8 @@ class BarcodeAttendanceController extends GetxController {
 
       unsyncedQueue[record.id] = {
         'record_data': existingData,
-        'target_date': DateFormat('dd-MM-yyyy').format(_trueNow),
-        'saved_at_ms': _trueNow.millisecondsSinceEpoch,
+        'target_date': DateFormat('dd-MM-yyyy').format(_trueSchoolTime),
+        'saved_at_ms': _trueNowUtc.millisecondsSinceEpoch,
       };
     } else {
       final payloadData = recordJson;
@@ -512,8 +512,8 @@ class BarcodeAttendanceController extends GetxController {
 
       unsyncedQueue[record.id] = {
         'record_data': payloadData,
-        'target_date': DateFormat('dd-MM-yyyy').format(_trueNow),
-        'saved_at_ms': _trueNow.millisecondsSinceEpoch,
+        'target_date': DateFormat('dd-MM-yyyy').format(_trueSchoolTime),
+        'saved_at_ms': _trueNowUtc.millisecondsSinceEpoch,
       };
     }
     _saveQueueToLocal();
@@ -577,7 +577,7 @@ class BarcodeAttendanceController extends GetxController {
       final String? queueJson = prefs.getString(_queueStorageKey);
       if (queueJson != null) {
         final decoded = jsonDecode(queueJson) as Map<String, dynamic>;
-        final nowMs = DateTime.now().millisecondsSinceEpoch;
+        final nowMs = _trueNowUtc.millisecondsSinceEpoch;
         bool hasExpiredData = false;
 
         final Map<String, Map<String, dynamic>> tempQueue = {};

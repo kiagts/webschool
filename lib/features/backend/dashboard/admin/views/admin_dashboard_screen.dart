@@ -27,6 +27,9 @@ import 'package:intl/intl.dart';
 // Date Picker Import
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
 
+// --- TAMBAHAN IMPORT UNTUK KEAMANAN WAKTU SEKOLAH ---
+import 'package:skulhub/controller/institution_setting_controller.dart';
+
 import '../components/today_attendance_overview_card.dart';
 import '../controllers/admin_dashboard_controller.dart';
 
@@ -39,6 +42,9 @@ class AdminDashboardScreen extends StatefulWidget {
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final controller = Get.put(AdminDashboardController());
+
+  // Controller pengaturan sekolah untuk mengambil GMT
+  final InstitutionSettingController _settingController = Get.find<InstitutionSettingController>();
 
   // --- QUICK MENU STATE ---
   List<QuickMenuItem> _activeMenuOrder = [];
@@ -61,6 +67,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     QuickMenuItem(id: 'master_management', translationKey: 'master_management', icon: EvaIcons.gridOutline, color: const Color(0xFF5B8DEF), route: AppUrl.masterManagement),
     QuickMenuItem(id: 'school_setting', translationKey: 'school_setting', icon: EvaIcons.settingsOutline, color: const Color(0xFF607D8B), route: AppUrl.setting),
   ];
+
+  // ====================================================================
+  // GETTER WAKTU ABSOLUT SEKOLAH
+  // ====================================================================
+  DateTime get _trueSchoolTime {
+    final trueNowUtc = DateTime.now().toUtc().add(_timeOffset);
+    final int schoolGmtOffset = _settingController.schoolSetting.value?.gmtOffset ?? 7;
+    final shifted = trueNowUtc.add(Duration(hours: schoolGmtOffset));
+    return DateTime(shifted.year, shifted.month, shifted.day, shifted.hour, shifted.minute, shifted.second);
+  }
 
   @override
   void initState() {
@@ -358,14 +374,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return StreamBuilder(
       stream: Stream.periodic(const Duration(seconds: 1)),
       builder: (context, snapshot) {
-        // 1. Dapatkan UTC yang akurat (Device UTC + Internet Offset)
-        final trueNowUtc = DateTime.now().toUtc().add(_timeOffset);
+        // PENTING: Gunakan Waktu Sekolah, bukan UTC.toLocal()
+        final timeNow = _trueSchoolTime;
 
-        // 2. Konversi ke Local Time KHUSUS untuk UI (Teks Tampilan)
-        final trueNowLocal = trueNowUtc.toLocal();
-
-        final timeString = DateFormat('HH:mm:ss').format(trueNowLocal);
-        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(trueNowLocal);
+        final timeString = DateFormat('HH:mm:ss').format(timeNow);
+        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(timeNow);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -898,8 +911,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Future<void> _pickDateRange(BuildContext context) async {
-    final initialStart = controller.selectedAttendanceRange.value?.start ?? DateTime.now().subtract(const Duration(days: 30));
-    final initialEnd = controller.selectedAttendanceRange.value?.end ?? DateTime.now();
+    // Gunakan _trueSchoolTime untuk date picker agar sinkron
+    final initialStart = controller.selectedAttendanceRange.value?.start ?? _trueSchoolTime.subtract(const Duration(days: 30));
+    final initialEnd = controller.selectedAttendanceRange.value?.end ?? _trueSchoolTime;
 
     drp.DateRange? pickedRange = await drp.showDateRangePickerModalDialog(
       context: context,
@@ -935,15 +949,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 drp.QuickDateRange(
                   label: AppHelper.translate("last_7_days"),
                   dateRange: drp.DateRange(
-                    DateTime.now().subtract(const Duration(days: 7)),
-                    DateTime.now(),
+                    _trueSchoolTime.subtract(const Duration(days: 7)),
+                    _trueSchoolTime,
                   ),
                 ),
                 drp.QuickDateRange(
                   label: AppHelper.translate("last_30_days"),
                   dateRange: drp.DateRange(
-                    DateTime.now().subtract(const Duration(days: 30)),
-                    DateTime.now(),
+                    _trueSchoolTime.subtract(const Duration(days: 30)),
+                    _trueSchoolTime,
                   ),
                 ),
               ],
@@ -1180,7 +1194,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       context: context,
       initialDate: controller.selectedAttendanceDate.value,
       firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
+      lastDate: _trueSchoolTime, // Batasi hingga tanggal sekolah saat ini
     );
     if (picked != null) {
       controller.updateSelectedDate(picked);
@@ -1191,7 +1205,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final data = controller.dailyAttendanceClassroomData;
 
     if (data.isEmpty) {
-      final isToday = selectedDate.day == DateTime.now().day && selectedDate.month == DateTime.now().month && selectedDate.year == DateTime.now().year;
+      final now = _trueSchoolTime;
+      final isToday = selectedDate.day == now.day && selectedDate.month == now.month && selectedDate.year == now.year;
       return Center(child: Text(isToday ? AppHelper.translate("no_data_found_today") : AppHelper.translate("no_data_found_on_this_date")));
     }
 

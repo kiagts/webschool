@@ -415,6 +415,12 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     if (warningDialogOpen.value) return;
     warningDialogOpen.value = true;
 
+    if (isAiViolation) {
+      setAiSuspiciousAttempt(type, message, photoUrl: photoUrl);
+    } else {
+      setSuspiciousAttempt();
+    }
+
     await AppModal.show(
       context: context,
       builder: (context) {
@@ -469,13 +475,6 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
                         ),
                         onPressed: () async {
                           context.pop();
-
-                          if (isAiViolation) {
-                            setAiSuspiciousAttempt(type, message, photoUrl: photoUrl);
-                          } else {
-                            setSuspiciousAttempt();
-                          }
-
                           // Cooldown selesai, buka gembok UI
                           await Future.delayed(const Duration(seconds: 3));
                           warningDialogOpen.value = false;

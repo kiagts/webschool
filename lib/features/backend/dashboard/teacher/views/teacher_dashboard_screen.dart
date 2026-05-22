@@ -24,10 +24,13 @@ import 'package:intl/intl.dart';
 
 // --- IMPORT BARU UNTUK FITUR ABSENSI ---
 import '../../../institution_attendance/components/scanner_launcher_bottom_sheet.dart';
-import '../components/teacher_today_attendance_overview_card.dart'; // Sesuaikan path jika Anda menyimpannya di tempat lain
+import '../components/teacher_today_attendance_overview_card.dart';
 
 import '../controllers/teacher_dashboard_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
+
+// --- TAMBAHAN IMPORT UNTUK KEAMANAN WAKTU SEKOLAH ---
+import 'package:skulhub/controller/institution_setting_controller.dart';
 
 class TeacherDashboardScreen extends StatefulWidget {
   const TeacherDashboardScreen({super.key});
@@ -38,6 +41,9 @@ class TeacherDashboardScreen extends StatefulWidget {
 
 class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   final controller = Get.put(TeacherDashboardController());
+
+  // Controller pengaturan sekolah untuk mengambil GMT
+  final InstitutionSettingController _settingController = Get.find<InstitutionSettingController>();
 
   // --- QUICK MENU STATE ---
   List<QuickMenuItem> _activeMenuOrder = [];
@@ -62,6 +68,16 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     QuickMenuItem(id: 'master_management', translationKey: 'master_management', icon: EvaIcons.gridOutline, color: const Color(0xFF5B8DEF), route: AppUrl.masterManagement),
   ];
 
+  // ====================================================================
+  // GETTER WAKTU ABSOLUT SEKOLAH
+  // ====================================================================
+  DateTime get _trueSchoolTime {
+    final trueNowUtc = DateTime.now().toUtc().add(_timeOffset);
+    final int schoolGmtOffset = _settingController.schoolSetting.value?.gmtOffset ?? 7;
+    final shifted = trueNowUtc.add(Duration(hours: schoolGmtOffset));
+    return DateTime(shifted.year, shifted.month, shifted.day, shifted.hour, shifted.minute, shifted.second);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -82,7 +98,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         }
       }
     } catch (e) {
-      debugPrint("Gagal sync waktu internet di staff dashboard: $e");
+      debugPrint("Gagal sync waktu internet di teacher dashboard: $e");
     }
   }
 
@@ -325,14 +341,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     return StreamBuilder(
       stream: Stream.periodic(const Duration(seconds: 1)),
       builder: (context, snapshot) {
-        // 1. Dapatkan UTC yang akurat (Device UTC + Internet Offset)
-        final trueNowUtc = DateTime.now().toUtc().add(_timeOffset);
+        // PENTING: Gunakan Waktu Sekolah, bukan UTC.toLocal()
+        final timeNow = _trueSchoolTime;
 
-        // 2. Konversi ke Local Time KHUSUS untuk UI (Teks Tampilan)
-        final trueNowLocal = trueNowUtc.toLocal();
-
-        final timeString = DateFormat('HH:mm:ss').format(trueNowLocal);
-        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(trueNowLocal);
+        final timeString = DateFormat('HH:mm:ss').format(timeNow);
+        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(timeNow);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,

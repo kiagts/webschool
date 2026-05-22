@@ -123,6 +123,8 @@ class ReceiptPdfHelper {
     debugPrint("   > Digital Sig: $digitalSignature");
     debugPrint("   > Is Signed: $isDigitallySigned");
 
+    final int gmtOffset = schoolSettings?.gmtOffset ?? 7;
+
     return pw.Stack(
       children: [
         // if (logoImage != null)
@@ -347,7 +349,7 @@ class ReceiptPdfHelper {
                           ),
                           if (verifiedAt != null)
                             pw.Text(
-                              "Timestamp: ${_formatDate(verifiedAt)}",
+                              "Timestamp: ${_formatDate(verifiedAt, gmtOffset)}",
                               style: pw.TextStyle(font: fontRegular, fontSize: 7, color: PdfColors.grey600),
                             ),
                         ] else ...[
@@ -430,10 +432,16 @@ class ReceiptPdfHelper {
     );
   }
 
-  static String _formatDate(String isoDate) {
+  static String _formatDate(String isoDate, int gmtOffset) {
     try {
-      final date = DateTime.parse(isoDate).toLocal();
-      return DateFormat('dd MMM yyyy HH:mm:ss').format(date);
+      // Parse ISO string ke UTC murni
+      final DateTime parsed = DateTime.parse(isoDate).toUtc();
+
+      // Tambahkan offset sekolah
+      final DateTime schoolTime = parsed.add(Duration(hours: gmtOffset));
+
+      // Format ke string
+      return DateFormat('dd MMM yyyy HH:mm:ss').format(schoolTime);
     } catch (_) {
       return isoDate;
     }

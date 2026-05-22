@@ -35,7 +35,6 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
 
   @override
   void dispose() {
-    // Ensuring controller is deleted safely after frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (Get.isRegistered<GeneralSettingController>()) {
         Get.delete<GeneralSettingController>();
@@ -127,8 +126,6 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
     );
   }
 
-  // --- Sections ---
-
   Widget _buildIdentitySection() {
     return _SectionCard(
       title: 'Institution Identity',
@@ -136,8 +133,8 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
       children: [
         Center(
           child: Wrap(
-            spacing: 32, // Horizontal spacing between the logos
-            runSpacing: 24, // Vertical spacing if the text logo is pushed to the next line
+            spacing: 32,
+            runSpacing: 24,
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
@@ -231,6 +228,35 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
           onChanged: (val) => controller.selectedSemester.value = val,
           validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
         ),
+
+        const SizedBox(height: 16),
+        // === [ADDED: DYNAMIC TIMEZONE DROPDOWN] ===
+        FormBuilderDropdown<int>(
+          name: 'gmt_offset',
+          style: AppDecoration.inputTextStyle(context),
+          decoration: AppDecoration.customInputDecoration(
+            context,
+            labelText: 'Timezone / GMT Offset*',
+            prefixIcon: const Icon(Remix.global_line, size: 20),
+          ).copyWith(filled: true, fillColor: Theme.of(context).cardColor),
+          items: controller.timezoneList.map((tz) {
+            return DropdownMenuItem<int>(
+              value: tz['offset'] as int,
+              child: Text(tz['name'] as String, maxLines: 1),
+            );
+          }).toList(),
+          initialValue: controller.selectedGmtOffset.value,
+          onChanged: (val) {
+            if (val != null) {
+              controller.selectedGmtOffset.value = val;
+              final selectedTz = controller.timezoneList.firstWhere((element) => element['offset'] == val);
+              controller.selectedTimezoneName.value = selectedTz['name'] as String;
+            }
+          },
+          validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
+        ),
+
+        // ===========================================
         const SizedBox(height: 16),
         _buildTextField(
           name: 'description',
@@ -257,23 +283,6 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
           onChanged: (val) => controller.supportsDualPaths.value = val ?? false,
           activeColor: Theme.of(context).primaryColor,
         ),
-
-        // [ADDED] Allow Student View Mark Checkbox
-        // FormBuilderCheckbox(
-        //   name: 'allow_student_view_mark',
-        //   title: Text(
-        //     AppHelper.translate('allow_student_view_marks') == 'allow_student_view_marks' ? 'Allow Students to View Marks' : AppHelper.translate('allow_student_view_marks').toTitleCase(),
-        //     style: AppDecoration.inputTextStyle(context)?.copyWith(fontWeight: FontWeight.w600),
-        //   ),
-        //   subtitle: Text(
-        //     "Enable this to allow students to view their exam marks/grades from their portal.",
-        //     style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
-        //   ),
-        //   decoration: const InputDecoration(border: InputBorder.none),
-        //   initialValue: controller.allowStudentViewMark.value,
-        //   onChanged: (val) => controller.allowStudentViewMark.value = val ?? false,
-        //   activeColor: Theme.of(context).primaryColor,
-        // ),
       ],
     );
   }
@@ -359,8 +368,6 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
       ],
     );
   }
-
-  // --- Helper Widgets ---
 
   Widget _buildFooterAction() {
     return Align(
@@ -516,7 +523,6 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
   }
 }
 
-/// A custom professional card container with soft shadows
 class _SectionCard extends StatelessWidget {
   final String title;
   final IconData icon;
@@ -541,7 +547,6 @@ class _SectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
             child: Row(
@@ -566,7 +571,6 @@ class _SectionCard extends StatelessWidget {
             ),
           ),
           Divider(height: 1, color: Theme.of(context).dividerColor),
-          // Body
           Padding(
             padding: const EdgeInsets.all(24),
             child: Column(

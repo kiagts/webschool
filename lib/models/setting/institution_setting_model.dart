@@ -27,6 +27,11 @@ class InstitutionSettingModel {
   final String? institutionCode;
   final String? domain; // [ADDED]
 
+  // === [ADDED for Dynamic Timezone] ===
+  final int? gmtOffset;
+  final String? timezoneName;
+  // ====================================
+
   InstitutionSettingModel({
     this.id,
     this.name,
@@ -53,6 +58,8 @@ class InstitutionSettingModel {
     this.youtubeUrl,
     this.institutionCode,
     this.domain, // [ADDED]
+    this.gmtOffset = 7, // Default ke WIB (GMT+7)
+    this.timezoneName = 'WIB (Asia/Jakarta) - GMT+7',
   }) : runningYear = runningYear ?? _getDefaultRunningYear();
 
   static String _getDefaultRunningYear() {
@@ -89,6 +96,8 @@ class InstitutionSettingModel {
       youtubeUrl: data['youtube_url'] as String?,
       institutionCode: data['institution_code'] as String?,
       domain: data['domain'] as String?, // [ADDED]
+      gmtOffset: data['gmt_offset'] as int? ?? 7,
+      timezoneName: data['timezone_name'] as String? ?? 'WIB (Asia/Jakarta) - GMT+7',
     );
   }
 
@@ -119,6 +128,8 @@ class InstitutionSettingModel {
       'youtube_url': youtubeUrl,
       'institution_code': institutionCode,
       'domain': domain, // [ADDED]
+      'gmt_offset': gmtOffset,
+      'timezone_name': timezoneName,
     };
     if (exceptNull) {
       jsonMap.removeWhere((key, value) => value == null);
@@ -152,6 +163,8 @@ class InstitutionSettingModel {
     String? youtubeUrl,
     String? institutionCode,
     String? domain, // [ADDED]
+    int? gmtOffset,
+    String? timezoneName,
   }) {
     return InstitutionSettingModel(
       id: id ?? this.id,
@@ -179,6 +192,8 @@ class InstitutionSettingModel {
       youtubeUrl: youtubeUrl ?? this.youtubeUrl,
       institutionCode: institutionCode ?? this.institutionCode,
       domain: domain ?? this.domain, // [ADDED]
+      gmtOffset: gmtOffset ?? this.gmtOffset,
+      timezoneName: timezoneName ?? this.timezoneName,
     );
   }
 }

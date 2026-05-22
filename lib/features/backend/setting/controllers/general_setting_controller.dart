@@ -46,6 +46,41 @@ class GeneralSettingController extends GetxController {
   final supportsDualPaths = false.obs;
   final allowStudentViewMark = false.obs; // [ADDED]
 
+  // === [ADDED FOR DYNAMIC TIMEZONE] ===
+  final selectedGmtOffset = Rxn<int>();
+  final selectedTimezoneName = Rxn<String>();
+
+  // Daftar lengkap zona waktu dunia (GMT-11 hingga GMT+13)
+  final List<Map<String, dynamic>> timezoneList = [
+    {'name': 'GMT-11:00 (Pago Pago, Midway)', 'offset': -11},
+    {'name': 'GMT-10:00 (Honolulu, Hawaii)', 'offset': -10},
+    {'name': 'GMT-09:00 (Anchorage, Alaska)', 'offset': -9},
+    {'name': 'GMT-08:00 (Los Angeles, Vancouver, Tijuana)', 'offset': -8},
+    {'name': 'GMT-07:00 (Denver, Phoenix, Edmonton)', 'offset': -7},
+    {'name': 'GMT-06:00 (Chicago, Mexico City, Guatemala)', 'offset': -6},
+    {'name': 'GMT-05:00 (New York, Lima, Bogota, Toronto)', 'offset': -5},
+    {'name': 'GMT-04:00 (Santiago, Caracas, La Paz)', 'offset': -4},
+    {'name': 'GMT-03:00 (Buenos Aires, Sao Paulo, Greenland)', 'offset': -3},
+    {'name': 'GMT-02:00 (Mid-Atlantic, Fernando de Noronha)', 'offset': -2},
+    {'name': 'GMT-01:00 (Azores, Cape Verde Islands)', 'offset': -1},
+    {'name': 'GMT+00:00 (London, Dublin, Lisbon, Casablanca)', 'offset': 0},
+    {'name': 'GMT+01:00 (Paris, Berlin, Rome, Amsterdam, Madrid)', 'offset': 1},
+    {'name': 'GMT+02:00 (Cairo, Johannesburg, Athens, Jerusalem)', 'offset': 2},
+    {'name': 'GMT+03:00 (Moscow, Riyadh, Baghdad, Nairobi)', 'offset': 3},
+    {'name': 'GMT+04:00 (Dubai, Baku, Tbilisi, Yerevan)', 'offset': 4},
+    {'name': 'GMT+05:00 (Karachi, Tashkent, Islamabad)', 'offset': 5},
+    {'name': 'GMT+05:30 (Mumbai, New Delhi, Colombo)', 'offset': 5}, // Opsi menit jika dibutuhkan di masa depan, saat ini kita fokus integer offset sesuai model
+    {'name': 'GMT+06:00 (Dhaka, Almaty, Astana)', 'offset': 6},
+    {'name': 'WIB - GMT+07:00 (Jakarta, Bangkok, Hanoi, Western Indonesia)', 'offset': 7},
+    {'name': 'WITA - GMT+08:00 (Makassar, Bali, Singapore, Kuala Lumpur, Central Indonesia)', 'offset': 8},
+    {'name': 'WIT - GMT+09:00 (Jayapura, Tokyo, Seoul, Eastern Indonesia)', 'offset': 9},
+    {'name': 'GMT+10:00 (Sydney, Melbourne, Vladivostok, Brisbane)', 'offset': 10},
+    {'name': 'GMT+11:00 (Solomon Islands, New Caledonia, Magadan)', 'offset': 11},
+    {'name': 'GMT+12:00 (Auckland, Fiji, Marshall Islands)', 'offset': 12},
+    {'name': 'GMT+13:00 (Samoa, Tokelau, Tonga)', 'offset': 13},
+  ];
+  // ====================================
+
   final firstLoading = RxBool(true);
 
   final dbRefs = Get.find<FirestoreReferences>();
@@ -98,6 +133,10 @@ class GeneralSettingController extends GetxController {
           allowStudentViewMark.value = settings.allowStudentViewMark ?? false; // [ADDED]
           logo192Url.value = settings.logo192; // [ADDED]
           logo512Url.value = settings.logo512; // [ADDED]
+
+          // Fetch data timezone dari DB
+          selectedGmtOffset.value = settings.gmtOffset ?? 7;
+          selectedTimezoneName.value = settings.timezoneName ?? 'WIB - GMT+07:00 (Jakarta, Bangkok, Hanoi, Western Indonesia)';
         }
         firstLoading.value = false;
         isLoading.value = false;
@@ -120,39 +159,32 @@ class GeneralSettingController extends GetxController {
       String? textLogoUrl = textLogoController.text;
       String? backgroundImageUrl = backgroundImageController.text;
 
-      // Grab current PWA icon URLs (if they exist)
       String? newLogo192Url = logo192Url.value;
       String? newLogo512Url = logo512Url.value;
 
       // 1. Process Logo and PWA Icons
       if (logoImage.value != null) {
-        // Capture old URLs before overwriting them
         String? oldLogoUrl = logoController.text;
         String? oldLogo192Url = logo192Url.value;
         String? oldLogo512Url = logo512Url.value;
 
-        // Upload the original logo first
         logoUrl = await _uploadImage(logoImage.value!, 'logo');
 
-        // Generate resized byte arrays for PWA icons
         final bytes192 = await StorageService.generateSquareIcon(logoImage.value!, 192);
         final bytes512 = await StorageService.generateSquareIcon(logoImage.value!, 512);
 
-        // Upload 192x192 icon
         if (bytes192 != null) {
           String path = '${dbRefs.schoolId}/school_settings/${DateTime.now().millisecondsSinceEpoch}_logo_192.png';
           final task = await StorageService.uploadBytes(path: path, bytes: bytes192);
           if (task != null) newLogo192Url = await task.ref.getDownloadURL();
         }
 
-        // Upload 512x512 icon
         if (bytes512 != null) {
           String path = '${dbRefs.schoolId}/school_settings/${DateTime.now().millisecondsSinceEpoch}_logo_512.png';
           final task = await StorageService.uploadBytes(path: path, bytes: bytes512);
           if (task != null) newLogo512Url = await task.ref.getDownloadURL();
         }
 
-        // 🧹 DELETE OLD LOGO FILES FROM STORAGE
         await StorageService.deleteFileByUrl(oldLogoUrl);
         await StorageService.deleteFileByUrl(oldLogo192Url);
         await StorageService.deleteFileByUrl(oldLogo512Url);
@@ -162,13 +194,13 @@ class GeneralSettingController extends GetxController {
       if (textLogoImage.value != null) {
         String? oldTextLogoUrl = textLogoController.text;
         textLogoUrl = await _uploadImage(textLogoImage.value!, 'text_logo');
-        await StorageService.deleteFileByUrl(oldTextLogoUrl); // 🧹 Cleanup
+        await StorageService.deleteFileByUrl(oldTextLogoUrl);
       }
 
       if (backgroundImage.value != null) {
         String? oldBackgroundUrl = backgroundImageController.text;
         backgroundImageUrl = await _uploadImage(backgroundImage.value!, 'background');
-        await StorageService.deleteFileByUrl(oldBackgroundUrl); // 🧹 Cleanup
+        await StorageService.deleteFileByUrl(oldBackgroundUrl);
       }
 
       // 3. Save to Firestore
@@ -176,8 +208,8 @@ class GeneralSettingController extends GetxController {
         id: dbRefs.settingRef.id,
         name: nameController.text,
         logo: logoUrl,
-        logo192: newLogo192Url, // Map to model
-        logo512: newLogo512Url, // Map to model
+        logo192: newLogo192Url,
+        logo512: newLogo512Url,
         textLogo: textLogoUrl,
         backgroundImage: backgroundImageUrl,
         email: emailController.text,
@@ -194,6 +226,8 @@ class GeneralSettingController extends GetxController {
         facebookUrl: facebookUrlController.text,
         instagramUrl: instagramUrlController.text,
         youtubeUrl: youtubeUrlController.text,
+        gmtOffset: selectedGmtOffset.value, // [ADDED]
+        timezoneName: selectedTimezoneName.value, // [ADDED]
       );
 
       await dbRefs.settingRef.set(settings.toFirestore(exceptNull: true), SetOptions(merge: true));

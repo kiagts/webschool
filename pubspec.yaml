@@ -3,7 +3,7 @@ description: "A Modern Education Platform SAAS"
 
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 1.0.17+24
+version: 1.0.18+25
 
 environment:
   sdk: ^3.11.3
@@ -134,7 +134,7 @@ dependencies:
   encrypt: ^5.0.3
   camera: ^0.12.0+1
   google_mlkit_face_detection: ^0.13.2
-  google_mlkit_object_detection: ^0.15.1
+  #google_mlkit_object_detection: ^0.15.1
   universal_io: ^2.3.1
   flutter_image_compress: ^2.4.0
   
@@ -177,7 +177,7 @@ flutter:
     - assets/languages/
     - assets/lottie/
     - assets/audio/
-    - assets/models/ssd_mobilenet.tflite
+    #- assets/models/ssd_mobilenet.tflite
   
   fonts:
     - family: Poppins

@@ -32,6 +32,9 @@ import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp
 import '../controllers/student_dashboard_controller.dart';
 import 'package:skulhub/models/activity/activity.dart';
 
+// --- TAMBAHAN IMPORT UNTUK KEAMANAN WAKTU SEKOLAH ---
+import 'package:skulhub/controller/institution_setting_controller.dart';
+
 class StudentDashboardScreen extends StatefulWidget {
   const StudentDashboardScreen({super.key});
 
@@ -42,11 +45,24 @@ class StudentDashboardScreen extends StatefulWidget {
 class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   final controller = Get.put(StudentDashboardController());
 
+  // Controller pengaturan sekolah untuk mengambil GMT
+  final InstitutionSettingController _settingController = Get.find<InstitutionSettingController>();
+
   // --- QUICK MENU STATE ---
   List<QuickMenuItem> _activeMenuOrder = [];
   bool _isLoadingMenus = true;
 
-  Duration _timeOffset = Duration.zero; // Tambahkan ini
+  Duration _timeOffset = Duration.zero;
+
+  // ====================================================================
+  // GETTER WAKTU ABSOLUT SEKOLAH
+  // ====================================================================
+  DateTime get _trueSchoolTime {
+    final trueNowUtc = DateTime.now().toUtc().add(_timeOffset);
+    final int schoolGmtOffset = _settingController.schoolSetting.value?.gmtOffset ?? 7;
+    final shifted = trueNowUtc.add(Duration(hours: schoolGmtOffset));
+    return DateTime(shifted.year, shifted.month, shifted.day, shifted.hour, shifted.minute, shifted.second);
+  }
 
   Future<void> _syncTimeOffset() async {
     try {
@@ -336,14 +352,11 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     return StreamBuilder(
       stream: Stream.periodic(const Duration(seconds: 1)),
       builder: (context, snapshot) {
-        // 1. Dapatkan UTC yang akurat (Device UTC + Internet Offset)
-        final trueNowUtc = DateTime.now().toUtc().add(_timeOffset);
+        // PENTING: Gunakan Waktu Sekolah Absolut
+        final timeNow = _trueSchoolTime;
 
-        // 2. Konversi ke Local Time KHUSUS untuk UI (Teks Tampilan)
-        final trueNowLocal = trueNowUtc.toLocal();
-
-        final timeString = DateFormat('HH:mm:ss').format(trueNowLocal);
-        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(trueNowLocal);
+        final timeString = DateFormat('HH:mm:ss').format(timeNow);
+        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(timeNow);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1072,8 +1085,14 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             ? []
             : [
                 drp.QuickDateRange(dateRange: null, label: "All Time (Remove Filter)"),
-                drp.QuickDateRange(label: 'Last 7 days', dateRange: drp.DateRange(DateTime.now().subtract(const Duration(days: 7)), DateTime.now())),
-                drp.QuickDateRange(label: 'Last 30 days', dateRange: drp.DateRange(DateTime.now().subtract(const Duration(days: 30)), DateTime.now())),
+                drp.QuickDateRange(
+                  label: 'Last 7 days',
+                  dateRange: drp.DateRange(_trueSchoolTime.subtract(const Duration(days: 7)), _trueSchoolTime),
+                ),
+                drp.QuickDateRange(
+                  label: 'Last 30 days',
+                  dateRange: drp.DateRange(_trueSchoolTime.subtract(const Duration(days: 30)), _trueSchoolTime),
+                ),
               ],
         maximumDateRangeLength: 365,
       ),

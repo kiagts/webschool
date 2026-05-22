@@ -3,36 +3,36 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class OnlineExamModel {
   final String id;
   final String? examEventId;
-
   final String? code;
   final String title;
   final String? description;
-
   final String academicYear;
   final String semester;
   final String category;
-
   final String subjectId;
   final String teacherId;
 
   // Pengawas
   final List<String> proctorIds;
   final Map<String, List<String>> classProctors;
-
   final Map<String, ExamTimeWindow> classSchedules;
   final List<String> assignedClassIds;
 
   final int durationMinutes;
   final int passingGrade;
   final int maxAttempts;
-
   final bool isRandomQuestion;
 
-  // Security Features
+  // --- 1. SECURITY: APP SWITCHING ---
   final bool enableSuspiciousProtection;
   final int suspiciousTolerance;
+
+  // --- 2. SECURITY: AI PROCTORING (WAJAH & HP) ---
+  final bool enableAiProctoring;
+  final int aiProctoringTolerance;
+
   final bool disableScreenCapture;
-  final bool kioskMode; // <-- TAMBAHAN KIOSK MODE
+  final bool kioskMode;
   final List<String> supportedPlatforms;
 
   // Token & Submission Rules
@@ -54,16 +54,21 @@ class OnlineExamModel {
     required this.subjectId,
     required this.teacherId,
     this.proctorIds = const [],
-    this.classProctors = const {}, // Default kosong
+    this.classProctors = const {},
     required this.classSchedules,
     required this.durationMinutes,
     this.passingGrade = 75,
     this.maxAttempts = 1,
     this.isRandomQuestion = true,
-    this.enableSuspiciousProtection = true,
-    this.suspiciousTolerance = 3,
+
+    this.enableSuspiciousProtection = false,
+    this.suspiciousTolerance = 0,
+
+    this.enableAiProctoring = false, // Default AI Mati
+    this.aiProctoringTolerance = 0, // Default Toleransi AI
+
     this.disableScreenCapture = false,
-    this.kioskMode = false, // <-- DEFAULT FALSE
+    this.kioskMode = false,
     this.supportedPlatforms = const ['Web', 'Android', 'iOS', 'Windows'],
     this.startToken,
     this.endToken,
@@ -72,6 +77,9 @@ class OnlineExamModel {
     this.questions,
   }) : assignedClassIds = classSchedules.keys.toList();
 
+  // ===============================================
+  // FUNGSI COPY WITH YANG SUDAH DIPERBARUI
+  // ===============================================
   OnlineExamModel copyWith({
     String? id,
     String? examEventId,
@@ -88,10 +96,15 @@ class OnlineExamModel {
     int? passingGrade,
     int? maxAttempts,
     bool? isRandomQuestion,
+
     bool? enableSuspiciousProtection,
     int? suspiciousTolerance,
+
+    bool? enableAiProctoring, // <-- TAMBAHAN PARAMETER BARU
+    int? aiProctoringTolerance, // <-- TAMBAHAN PARAMETER BARU
+
     bool? disableScreenCapture,
-    bool? kioskMode, // <-- TAMBAHAN COPYWITH
+    bool? kioskMode,
     List<String>? supportedPlatforms,
     String? startToken,
     String? endToken,
@@ -108,8 +121,8 @@ class OnlineExamModel {
       academicYear: academicYear ?? this.academicYear,
       semester: semester ?? this.semester,
       category: category ?? this.category,
-      subjectId: this.subjectId, // Tetap menggunakan yang ada karena required tapi tidak ada di param
-      teacherId: this.teacherId, // Tetap menggunakan yang ada karena required tapi tidak ada di param
+      subjectId: this.subjectId,
+      teacherId: this.teacherId,
       proctorIds: proctorIds ?? this.proctorIds,
       classProctors: classProctors ?? this.classProctors,
       classSchedules: classSchedules ?? this.classSchedules,
@@ -117,10 +130,15 @@ class OnlineExamModel {
       passingGrade: passingGrade ?? this.passingGrade,
       maxAttempts: maxAttempts ?? this.maxAttempts,
       isRandomQuestion: isRandomQuestion ?? this.isRandomQuestion,
+
       enableSuspiciousProtection: enableSuspiciousProtection ?? this.enableSuspiciousProtection,
       suspiciousTolerance: suspiciousTolerance ?? this.suspiciousTolerance,
+
+      enableAiProctoring: enableAiProctoring ?? this.enableAiProctoring, // <-- IMPLEMENTASI BARU
+      aiProctoringTolerance: aiProctoringTolerance ?? this.aiProctoringTolerance, // <-- IMPLEMENTASI BARU
+
       disableScreenCapture: disableScreenCapture ?? this.disableScreenCapture,
-      kioskMode: kioskMode ?? this.kioskMode, // <-- MAPPING COPYWITH
+      kioskMode: kioskMode ?? this.kioskMode,
       supportedPlatforms: supportedPlatforms ?? this.supportedPlatforms,
       startToken: startToken ?? this.startToken,
       endToken: endToken ?? this.endToken,
@@ -150,10 +168,15 @@ class OnlineExamModel {
       'passingGrade': passingGrade,
       'maxAttempts': maxAttempts,
       'isRandomQuestion': isRandomQuestion,
+
       'enableSuspiciousProtection': enableSuspiciousProtection,
       'suspiciousTolerance': suspiciousTolerance,
+
+      'enableAiProctoring': enableAiProctoring, // <-- SIMPAN KE DB
+      'aiProctoringTolerance': aiProctoringTolerance, // <-- SIMPAN KE DB
+
       'disableScreenCapture': disableScreenCapture,
-      'kiosk_mode': kioskMode, // <-- MAPPING KE FIRESTORE
+      'kiosk_mode': kioskMode,
       'supportedPlatforms': supportedPlatforms,
       'startToken': startToken,
       'endToken': endToken,
@@ -167,23 +190,17 @@ class OnlineExamModel {
     final map = doc.data() as Map<String, dynamic>? ?? {};
     final docId = doc.id;
 
-    // Helper untuk jadwal
     Map<String, ExamTimeWindow> schedules = {};
     if (map['classSchedules'] != null) {
       (map['classSchedules'] as Map<String, dynamic>).forEach((key, value) {
-        if (value != null) {
-          schedules[key] = ExamTimeWindow.fromFirestore(value as Map<String, dynamic>);
-        }
+        if (value != null) schedules[key] = ExamTimeWindow.fromFirestore(value as Map<String, dynamic>);
       });
     }
 
-    // Helper untuk Proctors per Kelas
     Map<String, List<String>> cProctors = {};
     if (map['classProctors'] != null) {
       (map['classProctors'] as Map<String, dynamic>).forEach((key, value) {
-        if (value != null) {
-          cProctors[key] = List<String>.from(value);
-        }
+        if (value != null) cProctors[key] = List<String>.from(value);
       });
     }
 
@@ -205,10 +222,15 @@ class OnlineExamModel {
       passingGrade: map['passingGrade'] ?? 75,
       maxAttempts: map['maxAttempts'] ?? 1,
       isRandomQuestion: map['isRandomQuestion'] ?? false,
+
       enableSuspiciousProtection: map['enableSuspiciousProtection'] ?? false,
       suspiciousTolerance: map['suspiciousTolerance'] ?? 3,
+
+      enableAiProctoring: map['enableAiProctoring'] ?? false, // <-- BACA DARI DB
+      aiProctoringTolerance: map['aiProctoringTolerance'] ?? 2, // <-- BACA DARI DB
+
       disableScreenCapture: map['disableScreenCapture'] ?? false,
-      kioskMode: map['kiosk_mode'] ?? false, // <-- MAPPING DARI FIRESTORE
+      kioskMode: map['kiosk_mode'] ?? false,
       supportedPlatforms: List<String>.from(map['supportedPlatforms'] ?? ['Web', 'Android', 'iOS', 'Windows']),
       startToken: map['startToken'],
       endToken: map['endToken'],

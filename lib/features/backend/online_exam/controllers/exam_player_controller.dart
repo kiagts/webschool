@@ -1,14 +1,13 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart' as firestore;
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kiosk_mode/kiosk_mode.dart';
 import 'package:camera/camera.dart';
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
-import 'package:skulhub/config/themes/app_theme.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -23,6 +22,8 @@ import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:universal_platform/universal_platform.dart';
 
+import '../../../../config/themes/app_theme.dart';
+import '../../../../constans/app_constants.dart';
 import '../helpers/proctoring_helper.dart';
 
 class ExamPlayerController extends GetxController with WidgetsBindingObserver {
@@ -132,7 +133,32 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
         return;
       }
       _lastControllerViolationTime = now;
-      showWarningDialog('Aktivitas Mencurigakan', 'Dilarang melakukan aktivitas di luar aplikasi ujian selama ujian berlangsung, termasuk membuka aplikasi lain atau menggunakan fitur yang dapat mengganggu integritas ujian. Pelanggaran berulang dapat menyebabkan ujian didiskualifikasi');
+      showWarningDialog(
+        'APP_SWITCH',
+        'Aktivitas Mencurigakan',
+        'Dilarang melakukan aktivitas di luar aplikasi ujian selama ujian berlangsung, termasuk membuka aplikasi lain atau menggunakan fitur yang dapat mengganggu integritas ujian. Pelanggaran berulang dapat menyebabkan ujian didiskualifikasi',
+      );
+    }
+  }
+
+  Future<void> _logViolation(String type, String message, {String? photoUrl}) async {
+    final newLog = ExamViolationLogModel(
+      type: type,
+      message: message,
+      timestamp: firestore.Timestamp.now(),
+      photoUrl: photoUrl,
+    );
+
+    // Tambahkan ke local list agar UI (jika perlu) bisa update
+    activeExamResult.value?.violationLogs.add(newLog);
+
+    // Simpan ke Firestore
+    try {
+      await dbRefs.examResultsRef.doc(activeExamResult.value!.id).update({
+        'violationLogs': firestore.FieldValue.arrayUnion([newLog.toMap()]),
+      });
+    } catch (e) {
+      debugPrint("Gagal menyimpan log pelanggaran: $e");
     }
   }
 
@@ -280,6 +306,8 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
             durationMinutes: durationMinutes,
             passingGrade: exam.value?.passingGrade ?? 60,
             suspiciousAttempts: 0,
+            aiSuspiciousAttempts: 0,
+            violationLogs: [],
           );
           await dbRefs.examResultsRef.doc(activeExamResult.value!.id).set(activeExamResult.value!.toFirestore());
         }
@@ -323,7 +351,7 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       viewQuestionAction();
 
       // INISIALISASI PENGAWASAN AI JIKA AKTIF
-      if (exam.value?.enableSuspiciousProtection ?? false) {
+      if ((exam.value?.enableAiProctoring ?? false) && (UniversalPlatform.isAndroid || UniversalPlatform.isIOS)) {
         _initCameraAndHelper();
       }
 
@@ -341,9 +369,16 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
 
     try {
+      final institutionSetting = Get.find<InstitutionSettingController>().schoolSetting.value;
+      final schoolId = institutionSetting?.id ?? 'UNKNOWN_SCHOOL';
+
       proctoringHelper = ProctoringHelper(
-        onViolationDetected: (title, message) {
-          showWarningDialog(title, message);
+        schoolId: schoolId,
+        examId: examId,
+        examResultId: activeExamResult.value?.id ?? 'UNKNOWN_RESULT',
+        onViolationDetected: (type, title, message, photoUrl) {
+          // Tidak perlu lagi mengecek warningDialogOpen di sini karena Helper sudah mengunci dirinya sendiri (isPaused = true)
+          showWarningDialog(type, title, message, isAiViolation: true, photoUrl: photoUrl);
         },
       );
       await proctoringHelper!.initialize();
@@ -361,18 +396,22 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       await cameraController!.initialize();
       if (isClosed) return;
 
+      // Panggil Helper secara langsung. Helper akan otomatis mendrop frame jika sedang isPaused
       cameraController!.startImageStream((CameraImage image) {
-        if (!warningDialogOpen.value) {
-          proctoringHelper?.processCameraImage(image, cameraController!.description);
-        }
+        proctoringHelper?.processCameraImage(image, cameraController!.description, cameraController!);
       });
     } catch (e) {
-      debugPrint("Gagal setup AI/Kamera: $e");
+      debugPrint("Gagal setup AI/Kamera di controller: $e");
     }
   }
 
-  // --- FUNGSI DIALOG PERINGATAN KESATUAN ---
-  Future<void> showWarningDialog(String title, String message) async {
+  Future<void> showWarningDialog(
+    String type,
+    String title,
+    String message, {
+    bool isAiViolation = false,
+    String? photoUrl,
+  }) async {
     if (warningDialogOpen.value) return;
     warningDialogOpen.value = true;
 
@@ -380,78 +419,81 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       context: context,
       builder: (context) {
         return WillPopScope(
-          onWillPop: () async => false, // Kunci tombol back hardware
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            margin: const EdgeInsets.all(kSpacing),
-            constraints: const BoxConstraints(maxWidth: 500),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
+          onWillPop: () async => false,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0),
+            child: Container(
+              color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.4),
+              alignment: Alignment.center,
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                margin: const EdgeInsets.all(kSpacing),
+                constraints: const BoxConstraints(maxWidth: 400),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 24, offset: const Offset(0, 12)),
+                  ],
                 ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Ikon Peringatan Merah dengan background pastel
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: AppTheme.red.withOpacity(0.1), shape: BoxShape.circle),
-                  child: Icon(EvaIcons.alertTriangleOutline, size: 40, color: AppTheme.red),
-                ),
-                const SizedBox(height: 16),
-
-                // Judul Dinamis
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold, letterSpacing: 0.5),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-
-                // Pesan Dinamis
-                Text(
-                  message,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600, height: 1.5, fontSize: 13),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
-
-                // Tombol Merah
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.red,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(color: AppTheme.red.withOpacity(0.1), shape: BoxShape.circle),
+                      child: Icon(EvaIcons.alertTriangleOutline, size: 40, color: AppTheme.red),
                     ),
-                    onPressed: () {
-                      context.pop();
-                      setSuspiciousAttempt();
-                    },
-                    child: const Text(
-                      'Saya Mengerti',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, letterSpacing: 0.5),
+                    const SizedBox(height: 20),
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.3),
+                      textAlign: TextAlign.center,
                     ),
-                  ),
+                    const SizedBox(height: 12),
+                    Text(
+                      message,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), height: 1.5, fontSize: 13),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 28),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.red,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: () async {
+                          context.pop();
+
+                          if (isAiViolation) {
+                            setAiSuspiciousAttempt(type, message, photoUrl: photoUrl);
+                          } else {
+                            setSuspiciousAttempt();
+                          }
+
+                          // Cooldown selesai, buka gembok UI
+                          await Future.delayed(const Duration(seconds: 3));
+                          warningDialogOpen.value = false;
+
+                          // <-- PERINTAH UNTUK MENYALAKAN AI KEMBALI
+                          proctoringHelper?.resume();
+                        },
+                        child: const Text('Saya Mengerti', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.5)),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         );
       },
     );
-
-    warningDialogOpen.value = false;
   }
 
   void _listenToExamUpdates() {
@@ -668,17 +710,32 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   void setSuspiciousAttempt() async {
     final quizTolerance = exam.value?.suspiciousTolerance ?? 0;
     final userAttempted = activeExamResult.value?.suspiciousAttempts ?? 0;
+
+    // Log pelanggaran keluar aplikasi
+    await _logViolation('APP_SWITCH', 'Siswa keluar dari aplikasi.');
+
     if (quizTolerance < 1) return;
 
-    try {
-      if (userAttempted >= quizTolerance) {
-        await submitExam(force: true);
-      } else {
-        activeExamResult.value?.suspiciousAttempts = userAttempted + 1;
-        await dbRefs.examResultsRef.doc(activeExamResult.value!.id).set(activeExamResult.value!.toFirestore(), firestore.SetOptions(merge: true));
-      }
-    } catch (e) {
-      AppSnackbar.error(context, 'Failed to update suspicious attempt: $e');
+    activeExamResult.value?.suspiciousAttempts = userAttempted + 1;
+    await dbRefs.examResultsRef.doc(activeExamResult.value!.id).set(activeExamResult.value!.toFirestore(), firestore.SetOptions(merge: true));
+
+    if (activeExamResult.value!.suspiciousAttempts > quizTolerance) {
+      await submitExam(force: true);
+    }
+  }
+
+  // 2. Logic untuk AI Proctoring (Wajah/HP)
+  void setAiSuspiciousAttempt(String type, String message, {String? photoUrl}) async {
+    final aiTolerance = exam.value?.aiProctoringTolerance ?? 0;
+    final userAiAttempted = activeExamResult.value?.aiSuspiciousAttempts ?? 0;
+
+    await _logViolation(type, message, photoUrl: photoUrl);
+
+    activeExamResult.value?.aiSuspiciousAttempts = userAiAttempted + 1;
+    await dbRefs.examResultsRef.doc(activeExamResult.value!.id).set({'aiSuspiciousAttempts': activeExamResult.value!.aiSuspiciousAttempts}, firestore.SetOptions(merge: true));
+
+    if (activeExamResult.value!.aiSuspiciousAttempts > aiTolerance) {
+      submitExam(force: true);
     }
   }
 

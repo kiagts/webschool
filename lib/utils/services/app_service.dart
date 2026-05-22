@@ -4,13 +4,20 @@ import 'package:path_provider/path_provider.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
 
 class AppService {
-  static Future<DateTime?> getInternetTime() async {
-    DateTime? dateResponse;
+  static Future<DateTime?> getInternetTime({bool returnUtc = false}) async {
     try {
       var getTime = await getCurrentTime();
-      final utcDatetime = getTime.data;
+      final String utcDatetime = getTime.data;
 
-      return DateTime.parse(utcDatetime).toLocal();
+      // Parse string menjadi objek DateTime
+      final DateTime parsedDate = DateTime.parse(utcDatetime);
+
+      // Cek parameter: mau dikembalikan sebagai UTC atau Lokal?
+      if (returnUtc) {
+        return parsedDate.toUtc();
+      } else {
+        return parsedDate.toLocal();
+      }
     } catch (e) {
       return null;
     }

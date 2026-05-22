@@ -18,6 +18,7 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import '../../../../../utils/services/app_service.dart';
 import '../../announcement_tile_component.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -45,6 +46,23 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   List<QuickMenuItem> _activeMenuOrder = [];
   bool _isLoadingMenus = true;
 
+  Duration _timeOffset = Duration.zero; // Tambahkan ini
+
+  Future<void> _syncTimeOffset() async {
+    try {
+      final internetTimeUtc = await AppService.getInternetTime(returnUtc: true);
+      if (internetTimeUtc != null) {
+        if (mounted) {
+          setState(() {
+            _timeOffset = internetTimeUtc.difference(DateTime.now().toUtc());
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint("Gagal sync waktu internet di dashboard: $e");
+    }
+  }
+
   final List<QuickMenuItem> _masterMenuList = [
     QuickMenuItem(id: 'classroom', translationKey: 'classroom', icon: EvaIcons.inboxOutline, color: const Color(0xFF6A82FB), route: AppUrl.classroom),
     QuickMenuItem(id: 'community', translationKey: 'community', icon: EvaIcons.bookOpenOutline, color: const Color(0xFF11998e), route: AppUrl.community),
@@ -58,6 +76,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   void initState() {
     super.initState();
     _loadMenuOrder();
+    _syncTimeOffset();
   }
 
   Future<void> _loadMenuOrder() async {
@@ -317,9 +336,14 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     return StreamBuilder(
       stream: Stream.periodic(const Duration(seconds: 1)),
       builder: (context, snapshot) {
-        final now = DateTime.now();
-        final timeString = DateFormat('HH:mm:ss').format(now);
-        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(now);
+        // 1. Dapatkan UTC yang akurat (Device UTC + Internet Offset)
+        final trueNowUtc = DateTime.now().toUtc().add(_timeOffset);
+
+        // 2. Konversi ke Local Time KHUSUS untuk UI (Teks Tampilan)
+        final trueNowLocal = trueNowUtc.toLocal();
+
+        final timeString = DateFormat('HH:mm:ss').format(trueNowLocal);
+        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(trueNowLocal);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,

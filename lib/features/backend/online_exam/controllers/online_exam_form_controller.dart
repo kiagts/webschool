@@ -44,6 +44,7 @@ class OnlineExamFormController extends GetxController {
 
   // UI Logic
   final isSuspicionProtectionEnabled = RxBool(true);
+  final isAiProctoringEnabled = RxBool(false); // <-- State untuk AI Proctoring
 
   // Advanced Configuration per Class
   final selectedClassIds = RxList<String>([]);
@@ -98,6 +99,8 @@ class OnlineExamFormController extends GetxController {
 
   void _setDefaults() {
     isSuspicionProtectionEnabled.value = true;
+    isAiProctoringEnabled.value = false; // <-- Default AI Mati
+
     initialValues = {
       'durationMinutes': '90',
       'passingGrade': '75',
@@ -105,8 +108,10 @@ class OnlineExamFormController extends GetxController {
       'isRandomQuestion': true,
       'enableSuspiciousProtection': true,
       'suspiciousTolerance': '3',
+      'enableAiProctoring': false, // <-- Inisialisasi Default
+      'aiProctoringTolerance': '2', // <-- Inisialisasi Default
       'disableScreenCapture': false,
-      'kioskMode': false, // <-- Inisialisasi Default
+      'kioskMode': false,
       'supportedPlatforms': ['Web', 'Android', 'iOS', 'Windows'],
       'startDate': parentEvent.value?.startDate,
       'endDate': parentEvent.value?.endDate,
@@ -201,6 +206,7 @@ class OnlineExamFormController extends GetxController {
       selectedSubject.value = exam.subjectId;
       selectedCategory.value = exam.category;
       isSuspicionProtectionEnabled.value = exam.enableSuspiciousProtection;
+      isAiProctoringEnabled.value = exam.enableAiProctoring; // <-- Load State
       selectedClassIds.assignAll(exam.assignedClassIds);
       customClassSchedules.assignAll(exam.classSchedules);
       customClassProctors.assignAll(exam.classProctors);
@@ -223,8 +229,10 @@ class OnlineExamFormController extends GetxController {
         'endDate': exam.classSchedules.isNotEmpty ? exam.classSchedules.values.first.end : null,
         'enableSuspiciousProtection': exam.enableSuspiciousProtection,
         'suspiciousTolerance': exam.suspiciousTolerance.toString(),
+        'enableAiProctoring': exam.enableAiProctoring, // <-- Load AI Proctoring
+        'aiProctoringTolerance': exam.aiProctoringTolerance.toString(), // <-- Load AI Tolerance
         'disableScreenCapture': exam.disableScreenCapture,
-        'kioskMode': exam.kioskMode, // <-- Load Kiosk Mode dari Firestore
+        'kioskMode': exam.kioskMode,
         'supportedPlatforms': exam.supportedPlatforms,
         'startToken': exam.startToken,
         'endToken': exam.endToken,
@@ -355,8 +363,10 @@ class OnlineExamFormController extends GetxController {
         isRandomQuestion: formData['isRandomQuestion'] ?? false,
         enableSuspiciousProtection: formData['enableSuspiciousProtection'] ?? false,
         suspiciousTolerance: int.tryParse(formData['suspiciousTolerance'].toString()) ?? 3,
+        enableAiProctoring: formData['enableAiProctoring'] ?? false, // <-- Mapping Form Data
+        aiProctoringTolerance: int.tryParse(formData['aiProctoringTolerance'].toString()) ?? 2, // <-- Mapping Form Data
         disableScreenCapture: formData['disableScreenCapture'] ?? false,
-        kioskMode: formData['kioskMode'] ?? false, // <-- Mapping data form ke Model
+        kioskMode: formData['kioskMode'] ?? false,
         supportedPlatforms: List<String>.from(formData['supportedPlatforms'] ?? []),
         numberOfQuestions: int.tryParse(numberOfQuestionsController.text),
         questions: examQuestions.toList(),

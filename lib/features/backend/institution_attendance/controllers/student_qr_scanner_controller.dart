@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:encrypt/encrypt.dart' as enc;
-import 'package:audioplayers/audioplayers.dart'; // Import audioplayers
+import 'package:audioplayers/audioplayers.dart';
 
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
@@ -32,14 +32,20 @@ class StudentQrScannerController extends GetxController {
   final isProcessing = false.obs;
   late MobileScannerController cameraController;
 
-  // Instance AudioPlayer
   final AudioPlayer _audioPlayer = AudioPlayer();
+
+  // --- TIME MANAGEMENT ---
+  Duration _timeOffset = Duration.zero;
+
+  // Getter Waktu UTC murni untuk Validasi Anti-Cheat
+  DateTime get _trueNowUtc => DateTime.now().toUtc().add(_timeOffset);
+
+  // Getter Waktu Lokal terkalibrasi untuk Evaluasi Aturan Jam Sekolah
+  DateTime get _trueNowLocal => _trueNowUtc.toLocal();
 
   @override
   void onInit() {
     super.onInit();
-
-    // Set release mode agar memori efisien
     _audioPlayer.setReleaseMode(ReleaseMode.stop);
 
     cameraController = MobileScannerController(
@@ -47,16 +53,29 @@ class StudentQrScannerController extends GetxController {
       facing: CameraFacing.back,
     );
     _initStudentData();
+    _syncTimeOffset();
   }
 
   @override
   void onClose() {
     cameraController.dispose();
-    _audioPlayer.dispose(); // Cegah memory leak
+    _audioPlayer.dispose();
     super.onClose();
   }
 
-  // --- HELPER UNTUK AUDIO BEEP ---
+  Future<void> _syncTimeOffset() async {
+    try {
+      // Ambil UTC dari Firebase
+      final internetTimeUtc = await AppService.getInternetTime(returnUtc: true);
+      if (internetTimeUtc != null) {
+        // Kalibrasi offset dengan waktu device saat ini dalam mode UTC
+        _timeOffset = internetTimeUtc.difference(DateTime.now().toUtc());
+      }
+    } catch (e) {
+      debugPrint("Gagal sync waktu internet");
+    }
+  }
+
   Future<void> _playBeep({bool isSuccess = true}) async {
     try {
       await _audioPlayer.stop();
@@ -67,7 +86,6 @@ class StudentQrScannerController extends GetxController {
     }
   }
 
-  // --- INISIALISASI DATA SISWA ---
   Future<void> _initStudentData() async {
     isInitializing.value = true;
     try {
@@ -95,15 +113,10 @@ class StudentQrScannerController extends GetxController {
   }
 
   // --- FUNGSI UTAMA: PROSES HASIL SCAN ---
-  // --- FUNGSI UTAMA: PROSES HASIL SCAN ---
   Future<void> processBarcode(String rawQrCode) async {
-    // Jika sedang memproses atau inisialisasi, abaikan scan yang masuk
     if (isProcessing.value || isInitializing.value) return;
 
-    // Kunci pintu agar frame QR selanjutnya tidak diproses
     isProcessing.value = true;
-
-    // cameraController.pause(); <--- BARIS INI DIHAPUS
 
     try {
       // 1. DEKRIPSI PAYLOAD
@@ -111,41 +124,47 @@ class StudentQrScannerController extends GetxController {
       if (decryptedData == null) throw Exception("QR Code tidak valid atau bukan milik sekolah ini.");
 
       final parts = decryptedData.split('|');
-      if (parts.length != 5) throw Exception("Format QR Code tidak dikenali.");
+
+      // FORMAT BARU: Hanya 4 bagian (schoolId, session, mode, qrTimestamp)
+      if (parts.length != 4) throw Exception("Format QR Code tidak dikenali. Pastikan aplikasi Kiosk sudah diperbarui.");
 
       final qrSchoolId = parts[0];
-      final qrDate = parts[1];
-      final qrSession = parts[2];
-      final qrMode = parts[3];
-      final qrTime = parts[4];
+      final qrSession = parts[1];
+      final qrMode = parts[2];
+      final int qrTimestamp = int.tryParse(parts[3]) ?? 0;
 
       // 2. VALIDASI SCHOOL ID
       if (qrSchoolId != (dbRefs.schoolId.value ?? 'default')) {
         throw Exception("QR Code ini milik institusi lain.");
       }
 
-      // 3. WAKTU INTERNET ANTI-CHEAT
-      DateTime trueNow = await AppService.getInternetTime() ?? DateTime.now();
+      // 3. VALIDASI WAKTU ANTI-CHEAT (Menggunakan UTC Epoch)
+      if (qrTimestamp == 0) throw Exception("Format waktu pada QR tidak valid.");
 
-      // 4. VALIDASI WAKTU QR (Maksimal 20 Detik)
-      final qrDateTime = DateFormat('dd-MM-yyyy HH:mm:ss').parse('$qrDate $qrTime');
-      final diffInSeconds = trueNow.difference(qrDateTime).inSeconds.abs();
+      final qrDateTimeUtc = DateTime.fromMillisecondsSinceEpoch(qrTimestamp, isUtc: true);
+      final diffInSeconds = _trueNowUtc.difference(qrDateTimeUtc).inSeconds.abs();
 
-      if (diffInSeconds > 20) {
+      // Rekomendasi toleransi: 60 detik (bisa diatur sesuai interval timer kiosk)
+      if (diffInSeconds > 60) {
         throw Exception("QR Code kedaluwarsa. Silakan scan QR yang baru di layar Kiosk.");
       }
 
+      // 4. MENDAPATKAN DATE STRING (Untuk mencari Document ID di Firestore)
+      // Karena format baru menghilangkan tanggal, kita generate dari waktu lokal saat siswa scan.
+      final qrDateString = DateFormat('dd-MM-yyyy').format(_trueNowLocal);
+
       // 5. EVALUASI ATURAN ABSENSI & MENDAPATKAN RAW STATUS
-      String rawStatus = await _getRawStatusFromRules(trueNow, qrSession, qrMode);
+      // (Kita kirim _trueNowLocal karena aturan sekolah memakai jam lokal)
+      String rawStatus = await _getRawStatusFromRules(_trueNowLocal, qrSession, qrMode);
 
       // 6. SIMPAN KE FIRESTORE
       await _saveAttendanceToDatabase(
         session: qrSession,
-        dateStr: qrDate,
+        dateStr: qrDateString, // Gunakan tanggal yang di-generate
         mode: qrMode,
         rawStatus: rawStatus,
         rawPayload: rawQrCode,
-        timestamp: trueNow,
+        timestamp: _trueNowLocal, // Simpan ke database menggunakan jam lokal untuk UI riwayat
       );
 
       // 7. BEEP SUKSES & FEEDBACK
@@ -175,7 +194,6 @@ class StudentQrScannerController extends GetxController {
         }
       }
 
-      // Hapus antrean snackbar sebelum menampilkan yang baru
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -191,16 +209,13 @@ class StudentQrScannerController extends GetxController {
       );
 
       // 8. NAVIGASI KEMBALI
-      // Tunggu 1.5 detik agar audio selesai diputar dan notifikasi terbaca
       await Future.delayed(const Duration(milliseconds: 1500));
       if (context.mounted) context.pop();
     } catch (e) {
-      // BEEP ERROR KETIKA GAGAL / EXCEPTION
       _playBeep(isSuccess: false);
 
       if (!context.mounted) return;
 
-      // Hapus antrean snackbar error juga
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -213,10 +228,7 @@ class StudentQrScannerController extends GetxController {
         ),
       );
 
-      // Tunggu 2 detik untuk membiarkan siswa membaca pesan errornya
       await Future.delayed(const Duration(seconds: 2));
-
-      // Buka kembali gerbang validasi untuk scan selanjutnya
       isProcessing.value = false;
     }
   }
@@ -319,7 +331,7 @@ class StudentQrScannerController extends GetxController {
         int lateTol = rules.studentRule.checkInLateTolerance;
         if (applySpecial) {
           if (specialCase!.checkInEarlyTolerance != null) earlyTol = specialCase.checkInEarlyTolerance!;
-          if (specialCase!.checkInLateTolerance != null) lateTol = specialCase.checkInLateTolerance!;
+          if (specialCase.checkInLateTolerance != null) lateTol = specialCase.checkInLateTolerance!;
         }
 
         if (trueNow.isBefore(startTime.subtract(Duration(minutes: earlyTol)))) throw Exception("Sesi absen masuk belum dibuka.");

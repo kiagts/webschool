@@ -1,83 +1,90 @@
+import 'dart:io';
 import 'dart:ui';
-
-import 'package:universal_io/io.dart'; // Untuk File dan Directory
-import 'package:universal_platform/universal_platform.dart'; // Untuk UniversalPlatform
-
 import 'package:camera/camera.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
-import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:skulhub/utils/services/storage_service.dart';
+import 'package:universal_platform/universal_platform.dart';
 
 class ProctoringHelper {
-  // --- INSTANCE ML KIT ---
   FaceDetector? _faceDetector;
-  ObjectDetector? _objectDetector;
+  CameraController? _cameraController;
 
-  // --- STATE ---
   bool _isProcessingImage = false;
   bool _isInitialized = false;
+  bool isPaused = false;
+  DateTime? _lastProcessTime;
 
-  // --- COUNTER PELANGGARAN ---
+  final String schoolId;
+  final String examId;
+  final String examResultId;
+
+  // --- COUNTERS ---
   int _noFaceCounter = 0;
   int _multipleFaceCounter = 0;
-  int _suspiciousMovementCounter = 0;
-  int _phoneDetectedCounter = 0;
+  int _lookLeftCounter = 0;
+  int _lookRightCounter = 0;
+  int _lookDownCounter = 0;
+  int _lookUpCounter = 0;
 
-  final int _maxTolerance = 3;
+  // ====================================================================
+  // DYNAMIC TOLERANCE (1 Frame diproses setiap ~800ms)
+  // ====================================================================
+  final int _noFaceTolerance = 5; // ~4 detik wajah hilang
+  final int _multipleFaceTolerance = 3; // ~2.4 detik muncul wajah lain
+  final int _lookLeftRightTolerance = 6; // ~4.8 detik menoleh samping
+  final int _lookUpTolerance = 12; // ~9.6 detik menengadah (berpikir)
+  final int _lookDownTolerance = 25; // ~20 detik menunduk (coret-coret hitungan)
+  // ====================================================================
 
-  // --- CALLBACK UNTUK UI ---
-  final Function(String title, String message) onViolationDetected;
+  final Function(String type, String title, String message, String? photoUrl) onViolationDetected;
 
-  ProctoringHelper({required this.onViolationDetected});
+  ProctoringHelper({
+    required this.schoolId,
+    required this.examId,
+    required this.examResultId,
+    required this.onViolationDetected,
+  });
 
-  /// Inisialisasi model ML Kit (Hanya berjalan di Android & iOS)
   Future<void> initialize() async {
-    // Pengecekan platform menggunakan UniversalPlatform sesuai instruksi
-    if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) {
-      debugPrint("ProctoringHelper: Pengawasan AI hanya didukung di Android & iOS.");
-      return;
-    }
+    if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
 
     try {
-      // 1. Setup Deteksi Wajah
       _faceDetector = FaceDetector(
-        options: FaceDetectorOptions(performanceMode: FaceDetectorMode.fast),
-      );
-
-      // 2. Setup Deteksi Objek (Menggunakan File dari universal_io)
-      final path = '${(await getApplicationSupportDirectory()).path}/assets/models/ssd_mobilenet.tflite';
-      final file = File(path);
-
-      if (!await file.exists()) {
-        await file.parent.create(recursive: true);
-        final byteData = await rootBundle.load('assets/models/ssd_mobilenet.tflite');
-        await file.writeAsBytes(byteData.buffer.asUint8List(byteData.offsetInBytes, byteData.lengthInBytes));
-      }
-
-      // Menggunakan LocalObjectDetectorOptions kustom lokal
-      _objectDetector = ObjectDetector(
-        options: LocalObjectDetectorOptions(
-          mode: DetectionMode.stream,
-          classifyObjects: true,
-          multipleObjects: true,
-          modelPath: file.path,
+        options: FaceDetectorOptions(
+          enableClassification: false,
+          enableTracking: false,
+          performanceMode: FaceDetectorMode.fast, // Mode cepat agar HP tidak panas
         ),
       );
-
       _isInitialized = true;
-      debugPrint("ProctoringHelper: Berhasil diinisialisasi.");
     } catch (e) {
-      debugPrint("ProctoringHelper Error: Gagal memuat model ML - $e");
+      debugPrint("ProctoringHelper Error: $e");
     }
   }
 
-  /// Proses gambar dari stream kamera
-  void processCameraImage(CameraImage image, CameraDescription cameraDescription) async {
-    if (!_isInitialized || _isProcessingImage || _faceDetector == null || _objectDetector == null) return;
+  void resume() {
+    isPaused = false;
+    _resetCounters();
+    debugPrint("ProctoringHelper: AI Resumed.");
+  }
+
+  void processCameraImage(CameraImage image, CameraDescription cameraDescription, CameraController controller) async {
+    if (!_isInitialized || _isProcessingImage || _faceDetector == null || isPaused) return;
+
+    _cameraController = controller;
+
+    // Throttling: AI hanya bekerja 1x per 800 milidetik
+    final now = DateTime.now();
+    if (_lastProcessTime != null && now.difference(_lastProcessTime!).inMilliseconds < 800) {
+      return;
+    }
 
     _isProcessingImage = true;
+    _lastProcessTime = now;
 
     try {
       final WriteBuffer allBytes = WriteBuffer();
@@ -92,91 +99,159 @@ class ProctoringHelper {
 
       final inputImage = InputImage.fromBytes(
         bytes: bytes,
-        metadata: InputImageMetadata(
-            size: imageSize,
-            rotation: rotation,
-            format: format,
-            bytesPerRow: image.planes.first.bytesPerRow
-        ),
+        metadata: InputImageMetadata(size: imageSize, rotation: rotation, format: format, bytesPerRow: image.planes.first.bytesPerRow),
       );
 
-      final results = await Future.wait([
-        _faceDetector!.processImage(inputImage),
-        _objectDetector!.processImage(inputImage)
-      ]);
+      final List<Face> faces = await _faceDetector!.processImage(inputImage);
 
-      _analyzeCheating(results[0] as List<Face>, results[1] as List<DetectedObject>);
-
+      if (!isPaused) {
+        _analyzeCheating(faces);
+      }
     } catch (e) {
-      debugPrint('ProctoringHelper Error: Gagal memproses gambar - $e');
+      debugPrint('ProctoringHelper Error: $e');
     } finally {
-      // Throttling 1 detik agar tidak membebani performa perangkat mobile
-      await Future.delayed(const Duration(milliseconds: 1000));
       _isProcessingImage = false;
     }
   }
 
-  /// Logika Evaluasi Kecurangan
-  void _analyzeCheating(List<Face> faces, List<DetectedObject> objects) {
-    // 1. Deteksi HP / Kamera Terlebih Dahulu
-    bool isPhoneDetected = false;
-    for (var object in objects) {
-      for (var label in object.labels) {
-        final objectName = label.text.toLowerCase();
-        if (objectName.contains('phone') || objectName.contains('camera')) {
-          isPhoneDetected = true;
-          break;
-        }
-      }
-    }
-
-    if (isPhoneDetected) {
-      _phoneDetectedCounter++;
-      if (_phoneDetectedCounter >= _maxTolerance) {
-        _triggerViolation("Perangkat Terlarang", "Sistem mendeteksi Anda menggunakan HP/Kamera lain.");
-        return;
-      }
-    } else {
-      _phoneDetectedCounter = 0;
-    }
-
-    // 2. Deteksi Perilaku Wajah
+  void _analyzeCheating(List<Face> faces) {
     if (faces.isEmpty) {
-      _noFaceCounter++;
-      if (_noFaceCounter >= _maxTolerance) _triggerViolation("Wajah Tidak Ditemukan", "Pastikan wajah Anda berada di depan kamera.");
+      _incrementCounter(type: "NO_FACE");
     } else if (faces.length > 1) {
-      _multipleFaceCounter++;
-      if (_multipleFaceCounter >= _maxTolerance) _triggerViolation("Multipel Wajah", "Ujian harus dikerjakan sendiri tanpa bantuan.");
+      _incrementCounter(type: "MULTIPLE_FACES");
     } else {
-      _noFaceCounter = 0;
-      _multipleFaceCounter = 0;
-
       final face = faces.first;
-      // Deteksi gerakan miring leher melewati batas 30 derajat
-      if ((face.headEulerAngleY ?? 0).abs() > 30 || (face.headEulerAngleX ?? 0).abs() > 30) {
-        _suspiciousMovementCounter++;
-        if (_suspiciousMovementCounter >= _maxTolerance) _triggerViolation("Pergerakan Mencurigakan", "Anda terlalu lama menoleh/menunduk. Fokus ke layar!");
+      final double yaw = face.headEulerAngleY ?? 0.0;
+      final double pitch = face.headEulerAngleX ?? 0.0;
+
+      // Sudut toleransi diperlebar agar melihat layar bagian bawah tidak dianggap menunduk
+      if (pitch < -28) {
+        _incrementCounter(type: "LOOK_DOWN");
+      } else if (pitch > 28) {
+        _incrementCounter(type: "LOOK_UP");
+      } else if (yaw < -28) {
+        _incrementCounter(type: "LOOK_RIGHT");
+      } else if (yaw > 28) {
+        _incrementCounter(type: "LOOK_LEFT");
       } else {
-        _suspiciousMovementCounter = 0;
+        // Jika kembali melihat ke layar (lurus), reset semua hitungan dosa
+        _resetCounters();
       }
     }
   }
 
-  void _triggerViolation(String title, String message) {
+  void _incrementCounter({required String type}) {
+    // Reset counter lain agar tidak tumpang tindih
+    if (type != "NO_FACE") _noFaceCounter = 0;
+    if (type != "MULTIPLE_FACES") _multipleFaceCounter = 0;
+    if (type != "LOOK_DOWN") _lookDownCounter = 0;
+    if (type != "LOOK_UP") _lookUpCounter = 0;
+    if (type != "LOOK_LEFT") _lookLeftCounter = 0;
+    if (type != "LOOK_RIGHT") _lookRightCounter = 0;
+
+    switch (type) {
+      case "NO_FACE":
+        _noFaceCounter++;
+        if (_noFaceCounter >= _noFaceTolerance) _triggerViolation("NO_FACE", "Wajah Tidak Terdeteksi", "Wajah Anda keluar dari jangkauan kamera. Tetap berada di depan layar.");
+        break;
+      case "MULTIPLE_FACES":
+        _multipleFaceCounter++;
+        if (_multipleFaceCounter >= _multipleFaceTolerance) _triggerViolation("MULTIPLE_FACES", "Peringatan Joki", "Terdeteksi lebih dari satu wajah di kamera. Anda harus mengerjakan sendiri.");
+        break;
+      case "LOOK_DOWN":
+        _lookDownCounter++;
+        if (_lookDownCounter >= _lookDownTolerance) _triggerViolation("LOOK_DOWN", "Aktivitas Mencurigakan", "Anda terdeteksi menunduk sangat lama. Jika sedang menghitung, mohon sesekali tunjukkan wajah ke kamera.");
+        break;
+      case "LOOK_UP":
+        _lookUpCounter++;
+        if (_lookUpCounter >= _lookUpTolerance) _triggerViolation("LOOK_UP", "Aktivitas Mencurigakan", "Anda terdeteksi menengadah terlalu lama. Kembali fokuskan pandangan ke layar perangkat Anda.");
+        break;
+      case "LOOK_LEFT":
+        _lookLeftCounter++;
+        if (_lookLeftCounter >= _lookLeftRightTolerance) _triggerViolation("LOOK_LEFT", "Toleh Kiri Terdeteksi", "Anda menoleh ke arah kiri terlalu lama. Perhatian Anda harus tetap di layar ujian.");
+        break;
+      case "LOOK_RIGHT":
+        _lookRightCounter++;
+        if (_lookRightCounter >= _lookLeftRightTolerance) _triggerViolation("LOOK_RIGHT", "Toleh Kanan Terdeteksi", "Anda menoleh ke arah kanan terlalu lama. Perhatian Anda harus tetap di layar ujian.");
+        break;
+    }
+  }
+
+  Future<void> _triggerViolation(String type, String title, String message) async {
+    isPaused = true;
     _resetCounters();
-    onViolationDetected(title, message);
+
+    String? photoUrl = await _captureEvidence(type);
+    onViolationDetected(type, title, message, photoUrl);
+  }
+
+  Future<String?> _captureEvidence(String violationType) async {
+    if (_cameraController == null || !_cameraController!.value.isInitialized) return null;
+
+    try {
+      await _cameraController!.stopImageStream();
+      final XFile photo = await _cameraController!.takePicture();
+
+      _cameraController!.startImageStream((CameraImage image) {
+        if (!isPaused) {
+          processCameraImage(image, _cameraController!.description, _cameraController!);
+        }
+      });
+
+      final Directory tempDir = await getTemporaryDirectory();
+      final String targetPath = '${tempDir.path}/violation_${DateTime.now().millisecondsSinceEpoch}.jpg';
+
+      final XFile? compressedImage = await FlutterImageCompress.compressAndGetFile(
+        photo.path,
+        targetPath,
+        quality: 30,
+        minWidth: 480,
+        minHeight: 640,
+      );
+
+      if (compressedImage == null) return null;
+
+      final String timestamp = DateTime.now().millisecondsSinceEpoch.toString();
+      final String uploadPath = 'exam_violations/$schoolId/$examId/${examResultId}_$timestamp.jpg';
+
+      final TaskSnapshot? snapshot = await StorageService.uploadFileData(
+        path: uploadPath,
+        file: File(compressedImage.path),
+      );
+
+      if (snapshot != null) {
+        final String downloadUrl = await snapshot.ref.getDownloadURL();
+        File(photo.path).delete();
+        File(compressedImage.path).delete();
+        return downloadUrl;
+      }
+
+      return null;
+    } catch (e) {
+      debugPrint('ProctoringHelper: Gagal mengambil/mengupload bukti foto - $e');
+      try {
+        if (!_cameraController!.value.isStreamingImages) {
+          _cameraController!.startImageStream((CameraImage image) {
+            if (!isPaused) processCameraImage(image, _cameraController!.description, _cameraController!);
+          });
+        }
+      } catch (_) {}
+
+      return null;
+    }
   }
 
   void _resetCounters() {
     _noFaceCounter = 0;
     _multipleFaceCounter = 0;
-    _suspiciousMovementCounter = 0;
-    _phoneDetectedCounter = 0;
+    _lookDownCounter = 0;
+    _lookUpCounter = 0;
+    _lookLeftCounter = 0;
+    _lookRightCounter = 0;
   }
 
   void dispose() {
     _faceDetector?.close();
-    _objectDetector?.close();
     _isInitialized = false;
   }
 }

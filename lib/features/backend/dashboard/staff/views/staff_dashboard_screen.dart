@@ -11,6 +11,7 @@ import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 
 // --- IMPORT KOMPONEN ABSENSI ---
+import '../../../../../utils/services/app_service.dart';
 import '../../../institution_attendance/components/scanner_launcher_bottom_sheet.dart';
 
 // Import controller yang baru saja dibuat
@@ -26,6 +27,31 @@ class StaffDashboardScreen extends StatefulWidget {
 
 class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   final controller = Get.put(StaffDashboardController());
+
+  Duration _timeOffset = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTimeOffset();
+  }
+
+  Future<void> _syncTimeOffset() async {
+    try {
+      // Ambil UTC dari server
+      final internetTimeUtc = await AppService.getInternetTime(returnUtc: true);
+      if (internetTimeUtc != null) {
+        if (mounted) {
+          setState(() {
+            // Hitung selisih waktu
+            _timeOffset = internetTimeUtc.difference(DateTime.now().toUtc());
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint("Gagal sync waktu internet di staff dashboard: $e");
+    }
+  }
 
   @override
   void dispose() {
@@ -155,9 +181,14 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     return StreamBuilder(
       stream: Stream.periodic(const Duration(seconds: 1)),
       builder: (context, snapshot) {
-        final now = DateTime.now();
-        final timeString = DateFormat('HH:mm:ss').format(now);
-        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(now);
+        // 1. Dapatkan UTC yang akurat (Device UTC + Internet Offset)
+        final trueNowUtc = DateTime.now().toUtc().add(_timeOffset);
+
+        // 2. Konversi ke Local Time KHUSUS untuk UI (Teks Tampilan)
+        final trueNowLocal = trueNowUtc.toLocal();
+
+        final timeString = DateFormat('HH:mm:ss').format(trueNowLocal);
+        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(trueNowLocal);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,

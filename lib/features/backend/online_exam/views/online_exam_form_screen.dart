@@ -288,6 +288,57 @@ class _OnlineExamFormScreenState extends State<OnlineExamFormScreen> {
                         ),
                       ),
                     ),
+
+                    // --- AI PROCTORING SWITCH ---
+                    StaggeredGridTile.fit(
+                      crossAxisCellCount: isMobile ? 1 : 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                        ),
+                        child: Column(
+                          children: [
+                            FormBuilderSwitch(
+                              name: 'enableAiProctoring',
+                              title: Text(
+                                'AI Proctoring',
+                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
+                              ),
+                              subtitle: Text(
+                                'Face & activity tracking',
+                                style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                              ),
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                              activeColor: Theme.of(context).primaryColor,
+                              onChanged: (val) => controller.isAiProctoringEnabled.value = val ?? false,
+                            ),
+                            Obx(
+                              () => AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 300),
+                                child: controller.isAiProctoringEnabled.value
+                                    ? Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: FormBuilderTextField(
+                                          name: 'aiProctoringTolerance',
+                                          decoration: _cleanInputDecoration(hint: 'Tolerance limit (e.g. 2)', isCompact: true),
+                                          keyboardType: TextInputType.number,
+                                        ),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ],

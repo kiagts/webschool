@@ -44,8 +44,15 @@ class DynamicQrAttendanceController extends GetxController {
   Timer? _countdownTimer;
   bool _isFirstLoad = true;
 
+  // --- TIME MANAGEMENT ---
   Duration _timeOffset = Duration.zero;
   final isSyncingTime = true.obs;
+
+  // Getter Waktu UTC murni untuk Payload QR
+  DateTime get _trueNowUtc => DateTime.now().toUtc().add(_timeOffset);
+
+  // Getter Waktu Lokal terkalibrasi untuk evaluasi aturan jam
+  DateTime get _trueNowLocal => _trueNowUtc.toLocal();
 
   @override
   void onInit() {
@@ -69,13 +76,14 @@ class DynamicQrAttendanceController extends GetxController {
     return list.where((record) => record.studentName.toLowerCase().contains(searchQuery.value.toLowerCase())).toList();
   }
 
-  DateTime get _trueNow => DateTime.now().add(_timeOffset);
-
   Future<void> _initializeSystem() async {
     isSyncingTime.value = true;
-    DateTime? internetTime = await AppService.getInternetTime();
-    if (internetTime != null) {
-      _timeOffset = internetTime.difference(DateTime.now());
+
+    // Ambil waktu dari fungsi Firebase dalam format UTC murni
+    DateTime? internetTimeUtc = await AppService.getInternetTime(returnUtc: true);
+    if (internetTimeUtc != null) {
+      // Bandingkan UTC internet dengan UTC HP
+      _timeOffset = internetTimeUtc.difference(DateTime.now().toUtc());
     }
 
     await Future.wait([
@@ -98,7 +106,8 @@ class DynamicQrAttendanceController extends GetxController {
         final ruleDoc = await dbRefs.attendanceRuleRef.get();
         if (ruleDoc.exists) dailyRules = InstitutionAttendanceModel.fromFirestore(ruleDoc);
 
-        final today = _trueNow;
+        // Gunakan _trueNowLocal karena kita mengecek berdasarkan kalender lokal HP Guru
+        final today = _trueNowLocal;
         final startOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day));
         final endOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day, 23, 59, 59));
 
@@ -145,14 +154,15 @@ class DynamicQrAttendanceController extends GetxController {
         countdown.value--;
       } else {
         _generateQrData();
-        countdown.value = 10;
+        countdown.value = 10; // Reset ke 10 detik
       }
     });
   }
 
   DateTime _parseTime(String timeStr) {
     final parts = timeStr.split(':');
-    final now = _trueNow;
+    // Selalu gunakan _trueNowLocal untuk mencocokkan jadwal absensi (misal: "07:00")
+    final now = _trueNowLocal;
     return DateTime(now.year, now.month, now.day, int.parse(parts[0]), int.parse(parts[1]));
   }
 
@@ -213,8 +223,8 @@ class DynamicQrAttendanceController extends GetxController {
   void _generateQrData() {
     if (isSyncingTime.value) return;
 
-    final now = _trueNow;
-    final statusMsg = _evaluateGlobalKioskStatus(now, isCheckOutMode.value);
+    // 1. Evaluasi aturan buka/tutup absensi pakai WAKTU LOKAL
+    final statusMsg = _evaluateGlobalKioskStatus(_trueNowLocal, isCheckOutMode.value);
 
     if (statusMsg != null) {
       kioskStatusMessage.value = statusMsg;
@@ -224,11 +234,14 @@ class DynamicQrAttendanceController extends GetxController {
 
     kioskStatusMessage.value = '';
     final schoolId = dbRefs.schoolId.value ?? 'default';
-    final dateStr = DateFormat('dd-MM-yyyy').format(now);
-    final timeStr = DateFormat('HH:mm:ss').format(now);
     final session = sessionId ?? 'daily';
     final mode = isCheckOutMode.value ? 'checkout' : 'checkin';
-    final plainText = '$schoolId|$dateStr|$session|$mode|$timeStr';
+
+    // 2. Buat Payload QR menggunakan WAKTU UTC EPOCH murni
+    final qrTimestamp = _trueNowUtc.millisecondsSinceEpoch.toString();
+
+    // Format QR Baru (Lebih ringkas, hanya 4 bagian, tidak bergantung format tanggal/jam text)
+    final plainText = '$schoolId|$session|$mode|$qrTimestamp';
 
     try {
       final key = enc.Key.fromUtf8(encryptionKey);
@@ -242,9 +255,9 @@ class DynamicQrAttendanceController extends GetxController {
     }
   }
 
-  // --- MEMISAHKAN DATA MASUK DAN PULANG DARI FIRESTORE ---
   void _listenToRealtimeScans() {
-    final dateStr = DateFormat('dd-MM-yyyy').format(DateTime.now());
+    // Gunakan _trueNowLocal untuk memastikan penarikan data sesuai hari lokal yang berjalan
+    final dateStr = DateFormat('dd-MM-yyyy').format(_trueNowLocal);
 
     CollectionReference recordsRef;
     if (sessionId != null) {

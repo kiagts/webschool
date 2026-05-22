@@ -18,6 +18,7 @@ import 'package:skulhub/shared_components/backend/widget/loading_animation_widge
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+import '../../../../../utils/services/app_service.dart';
 import '../../announcement_tile_component.dart';
 import 'package:intl/intl.dart';
 
@@ -41,6 +42,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   // --- QUICK MENU STATE ---
   List<QuickMenuItem> _activeMenuOrder = [];
   bool _isLoadingMenus = true;
+  Duration _timeOffset = Duration.zero;
 
   // Master list of all available menus (Filtered for Teachers based on sidebar.dart)
   final List<QuickMenuItem> _masterMenuList = [
@@ -64,6 +66,24 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   void initState() {
     super.initState();
     _loadMenuOrder();
+    _syncTimeOffset();
+  }
+
+  Future<void> _syncTimeOffset() async {
+    try {
+      // Ambil UTC dari server
+      final internetTimeUtc = await AppService.getInternetTime(returnUtc: true);
+      if (internetTimeUtc != null) {
+        if (mounted) {
+          setState(() {
+            // Hitung selisih waktu
+            _timeOffset = internetTimeUtc.difference(DateTime.now().toUtc());
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint("Gagal sync waktu internet di staff dashboard: $e");
+    }
   }
 
   Future<void> _loadMenuOrder() async {
@@ -305,9 +325,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     return StreamBuilder(
       stream: Stream.periodic(const Duration(seconds: 1)),
       builder: (context, snapshot) {
-        final now = DateTime.now();
-        final timeString = DateFormat('HH:mm:ss').format(now);
-        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(now);
+        // 1. Dapatkan UTC yang akurat (Device UTC + Internet Offset)
+        final trueNowUtc = DateTime.now().toUtc().add(_timeOffset);
+
+        // 2. Konversi ke Local Time KHUSUS untuk UI (Teks Tampilan)
+        final trueNowLocal = trueNowUtc.toLocal();
+
+        final timeString = DateFormat('HH:mm:ss').format(trueNowLocal);
+        final dateString = DateFormat('EEEE, dd MMMM yyyy').format(trueNowLocal);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,10 +350,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                   Container(
                     width: 6,
                     height: 6,
-                    decoration: const BoxDecoration(
-                      color: Colors.greenAccent,
-                      shape: BoxShape.circle,
-                    ),
+                    decoration: const BoxDecoration(color: Colors.greenAccent, shape: BoxShape.circle),
                   ),
                   const SizedBox(width: 8),
                   const Text(
@@ -341,23 +363,12 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             const SizedBox(height: 12),
             Text(
               timeString,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 34,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 2.0,
-                height: 1.0,
-              ),
+              style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: 2.0, height: 1.0),
             ),
             const SizedBox(height: 6),
             Text(
               dateString,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.85),
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                letterSpacing: 0.5,
-              ),
+              style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 13, fontWeight: FontWeight.w500, letterSpacing: 0.5),
             ),
           ],
         );

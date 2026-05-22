@@ -160,7 +160,7 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text("Laporan Kehadiranku", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const Text("Laporan Kehadiranku", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     InkWell(
                       onTap: _showDateRangePicker,
                       borderRadius: BorderRadius.circular(12),

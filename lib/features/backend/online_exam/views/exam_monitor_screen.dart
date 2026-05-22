@@ -16,6 +16,7 @@ import 'package:printing/printing.dart';
 import 'package:skulhub/controller/user_controller.dart';
 // -----------------------------------------
 
+import 'package:skulhub/constans/app_constants.dart'; // <-- Ditambahkan untuk kBorderRadius
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
@@ -26,6 +27,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 
+import '../../../../shared_components/backend/widget/photo_viewer.dart';
 import '../controllers/exam_monitor_controller.dart';
 import 'exam_result_statistic_screen.dart';
 import 'exam_result_validation_screen.dart';
@@ -442,8 +444,6 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                         targetClassId = controller.monitoredClasses.first.id ?? '';
                       }
 
-                      // Karena _showCustomActionDialog ada di _ClassMonitorTab,
-                      // di sini kita gunakan showDialog standar dari Flutter
                       showDialog(
                         context: context,
                         builder: (dialogContext) => Dialog(
@@ -515,7 +515,6 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
               onPressed: controller.isExporting.value
                   ? null
                   : () {
-                      // Ambil ID kelas aktif dari TabController
                       String activeClassId;
                       if (controller.monitoredClasses.length > 1) {
                         final tabController = DefaultTabController.maybeOf(context);
@@ -525,7 +524,6 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                         activeClassId = controller.monitoredClasses.first.id ?? '';
                       }
 
-                      // Tampilkan Dialog Pilihan
                       showDialog(
                         context: context,
                         builder: (context) => AlertDialog(
@@ -537,7 +535,6 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                               onPressed: () => Navigator.pop(context),
                               child: const Text("Batal"),
                             ),
-                            // Pilihan 1: Hanya kelas yang sedang dibuka
                             ElevatedButton(
                               onPressed: () {
                                 Navigator.pop(context);
@@ -545,7 +542,6 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                               },
                               child: const Text("Kelas Aktif"),
                             ),
-                            // Pilihan 2: Semua kelas dalam satu file (Beda Sheet)
                             if (controller.monitoredClasses.length > 1)
                               ElevatedButton(
                                 style: ElevatedButton.styleFrom(backgroundColor: Colors.green.shade700),
@@ -708,6 +704,140 @@ class _ClassMonitorTab extends StatelessWidget {
   final ExamMonitorController controller;
 
   const _ClassMonitorTab({required this.classId, required this.controller});
+
+  // --- FUNGSI BARU UNTUK BOTTOM SHEET BUKTI PELANGGARAN ---
+  void _showViolationLogsBottomSheet(BuildContext parentContext, UserModel student, ExamResultModel liveData) {
+    showModalBottomSheet(
+      context: parentContext,
+      backgroundColor: Theme.of(parentContext).scaffoldBackgroundColor,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.8,
+          minChildSize: 0.5,
+          maxChildSize: 0.95,
+          expand: false,
+          builder: (context, scrollController) {
+            return Column(
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.symmetric(vertical: 16),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).dividerColor.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), shape: BoxShape.circle),
+                        child: Icon(EvaIcons.videoOutline, color: Colors.red.shade700),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "Log Pelanggaran",
+                              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            Text(
+                              student.name ?? 'Student',
+                              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Divider(),
+                Expanded(
+                  child: liveData.violationLogs.isEmpty
+                      ? Center(
+                          child: Text("Tidak ada catatan pelanggaran.", style: TextStyle(color: Theme.of(context).disabledColor)),
+                        )
+                      : ListView.separated(
+                          controller: scrollController,
+                          padding: const EdgeInsets.all(24),
+                          itemCount: liveData.violationLogs.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 16),
+                          itemBuilder: (context, index) {
+                            final log = liveData.violationLogs[index];
+                            return Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).cardColor,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: Colors.red.withOpacity(0.1)),
+                                boxShadow: [
+                                  BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
+                                ],
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: Colors.red.withOpacity(0.1),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          log.type,
+                                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.red.shade700),
+                                        ),
+                                      ),
+                                      Text(
+                                        DateFormat('dd MMM, HH:mm:ss').format(log.timestamp.toDate()),
+                                        style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    log.message,
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                                  ),
+                                  if (log.photoUrl != null && log.photoUrl!.isNotEmpty) ...[
+                                    const SizedBox(height: 12),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(kBorderRadius),
+                                      child: PhotoViewerImage(
+                                        placeholder: (p0, p1) => const LoadingAnimationWidget(),
+                                        imageUrl: log.photoUrl!,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1070,8 +1200,11 @@ class _ClassMonitorTab extends StatelessWidget {
     }
 
     bool isSuspiciousEnabled = exam?.enableSuspiciousProtection ?? false;
+    // --- TOTAL PERHITUNGAN PELANGGARAN ---
     int suspiciousAttempts = liveData?.suspiciousAttempts ?? 0;
-    bool showCheatingWarning = isSuspiciousEnabled && suspiciousAttempts > 0;
+    int aiSuspiciousAttempts = liveData?.aiSuspiciousAttempts ?? 0;
+    int totalSuspicious = suspiciousAttempts + aiSuspiciousAttempts;
+    bool showCheatingWarning = isSuspiciousEnabled && totalSuspicious > 0;
 
     bool needsGradingOrValidation = isFinished && liveData != null && (!liveData.isGraded || !liveData.isValidated);
 
@@ -1298,7 +1431,7 @@ class _ClassMonitorTab extends StatelessWidget {
                               Icon(EvaIcons.alertTriangleOutline, size: 14, color: Colors.red.shade700),
                               const SizedBox(width: 6),
                               Text(
-                                "Indikasi Kecurangan: $suspiciousAttempts Kali",
+                                "Indikasi Kecurangan: $totalSuspicious Kali",
                                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.red.shade700),
                               ),
                             ],
@@ -1339,6 +1472,7 @@ class _ClassMonitorTab extends StatelessWidget {
 
   void _showStudentActionsBottomSheet(BuildContext parentContext, UserModel student, ExamResultModel liveData) {
     final timeFuture = AppService.getInternetTime();
+    final int totalSuspicious = (liveData.suspiciousAttempts) + (liveData.aiSuspiciousAttempts);
 
     showModalBottomSheet(
       context: parentContext,
@@ -1429,6 +1563,22 @@ class _ClassMonitorTab extends StatelessWidget {
                     ],
 
                     const SizedBox(height: 24),
+
+                    // --- TOMBOL LOG PELANGGARAN ---
+                    if (totalSuspicious > 0 || liveData.violationLogs.isNotEmpty) ...[
+                      _buildBottomSheetActionCard(
+                        context: fbContext,
+                        icon: EvaIcons.videoOutline,
+                        color: Colors.red.shade600,
+                        title: "Log Pelanggaran ($totalSuspicious)",
+                        subtitle: "Lihat foto bukti dan detail kecurangan",
+                        onTap: () {
+                          Navigator.pop(bottomSheetContext);
+                          _showViolationLogsBottomSheet(parentContext, student, liveData);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                    ],
 
                     _buildBottomSheetActionCard(
                       context: fbContext,

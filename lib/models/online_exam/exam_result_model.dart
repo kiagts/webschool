@@ -30,6 +30,41 @@ String? examPassingStatusRequest(ExamPassingStatus? value) {
 }
 
 // ==========================================
+// EXAM VIOLATION LOG MODEL (BARU)
+// ==========================================
+class ExamViolationLogModel {
+  final String type; // Contoh: 'APP_SWITCH', 'NO_FACE', 'MULTIPLE_FACES', 'DEVICE_DETECTED'
+  final String message; // Pesan detail peringatan
+  final Timestamp timestamp; // Waktu kejadian
+  final String? photoUrl; // Link foto bukti dari Firebase Storage (bisa null jika hanya app switch)
+
+  ExamViolationLogModel({
+    required this.type,
+    required this.message,
+    required this.timestamp,
+    this.photoUrl,
+  });
+
+  factory ExamViolationLogModel.fromMap(Map<String, dynamic> data) {
+    return ExamViolationLogModel(
+      type: data['type'] as String? ?? 'UNKNOWN',
+      message: data['message'] as String? ?? '',
+      timestamp: data['timestamp'] is Timestamp ? data['timestamp'] as Timestamp : Timestamp.now(),
+      photoUrl: data['photoUrl'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'type': type,
+      'message': message,
+      'timestamp': timestamp,
+      if (photoUrl != null) 'photoUrl': photoUrl,
+    };
+  }
+}
+
+// ==========================================
 // EXAM ANSWER MODEL
 // ==========================================
 
@@ -117,7 +152,11 @@ class ExamResultModel {
   ExamResultStatus status;
   bool isPaused;
   String proctorMessage;
+
+  // --- TRACKING PELANGGARAN ---
   int suspiciousAttempts;
+  int aiSuspiciousAttempts;
+  List<ExamViolationLogModel> violationLogs; // Menyimpan histori detail pelanggaran
 
   List<dynamic> questions;
   List<ExamResultAnswerModel> answers;
@@ -141,10 +180,10 @@ class ExamResultModel {
   ExamResultModel({
     required this.id,
     required this.studentId,
-    this.studentName = '', // Default empty string
-    this.studentImage = '', // Default empty string
+    this.studentName = '',
+    this.studentImage = '',
     required this.classroomId,
-    this.classroomName = '', // Default empty string
+    this.classroomName = '',
     required this.examId,
     required this.examEventId,
     required this.runningYear,
@@ -159,7 +198,10 @@ class ExamResultModel {
     this.status = ExamResultStatus.pending,
     this.isPaused = false,
     this.proctorMessage = '',
+
     this.suspiciousAttempts = 0,
+    this.aiSuspiciousAttempts = 0,
+    this.violationLogs = const [],
 
     this.questions = const [],
     this.answers = const [],
@@ -183,13 +225,19 @@ class ExamResultModel {
       parsedAnswers = (data['answers'] as List).map((e) => ExamResultAnswerModel.fromMap(e as Map<String, dynamic>)).toList();
     }
 
+    // Parsing data pelanggaran
+    List<ExamViolationLogModel> parsedLogs = [];
+    if (data['violationLogs'] is List) {
+      parsedLogs = (data['violationLogs'] as List).map((e) => ExamViolationLogModel.fromMap(e as Map<String, dynamic>)).toList();
+    }
+
     return ExamResultModel(
       id: document.id,
       studentId: data['studentId'] as String? ?? '',
-      studentName: data['studentName'] as String? ?? '', // Parse dari DB
-      studentImage: data['studentImage'] as String? ?? '', // Parse dari DB
+      studentName: data['studentName'] as String? ?? '',
+      studentImage: data['studentImage'] as String? ?? '',
       classroomId: data['classroomId'] as String? ?? '',
-      classroomName: data['classroomName'] as String? ?? '', // Parse dari DB
+      classroomName: data['classroomName'] as String? ?? '',
 
       examId: data['examId'] as String? ?? '',
       examEventId: data['examEventId'] as String? ?? '',
@@ -206,7 +254,10 @@ class ExamResultModel {
       status: examResultStatusResponse(data['status']) ?? ExamResultStatus.pending,
       isPaused: data['isPaused'] is bool ? data['isPaused'] as bool : false,
       proctorMessage: data['proctorMessage'] as String? ?? '',
+
       suspiciousAttempts: int.tryParse('${data['suspiciousAttempts']}') ?? 0,
+      aiSuspiciousAttempts: int.tryParse('${data['aiSuspiciousAttempts']}') ?? 0,
+      violationLogs: parsedLogs,
 
       questions: data['questions'] is List ? List<dynamic>.from(data['questions']) : [],
       answers: parsedAnswers,
@@ -226,10 +277,10 @@ class ExamResultModel {
   Map<String, dynamic> toFirestore() {
     final Map<String, dynamic> jsonMap = {
       'studentId': studentId,
-      'studentName': studentName, // Simpan ke DB
-      'studentImage': studentImage, // Simpan ke DB
+      'studentName': studentName,
+      'studentImage': studentImage,
       'classroomId': classroomId,
-      'classroomName': classroomName, // Simpan ke DB
+      'classroomName': classroomName,
 
       'examId': examId,
       'examEventId': examEventId,
@@ -245,7 +296,10 @@ class ExamResultModel {
       'status': examResultStatusRequest(status),
       'isPaused': isPaused,
       'proctorMessage': proctorMessage,
+
       'suspiciousAttempts': suspiciousAttempts,
+      'aiSuspiciousAttempts': aiSuspiciousAttempts,
+      'violationLogs': violationLogs.map((l) => l.toMap()).toList(),
 
       'questions': questions,
       'answers': answers.map((a) => a.toMap()).toList(),

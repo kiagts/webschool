@@ -1501,7 +1501,7 @@ class _ClassMonitorTab extends StatelessWidget {
             }
 
             final now = snapshot.data ?? DateTime.now();
-            final isFinished = liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted;
+            final isFinished = liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted || liveData.status == ExamResultStatus.suspended;
             final theme = Theme.of(fbContext);
 
             final currentUserRole = Get.find<UserController>().userData.value?.role;

@@ -47,6 +47,7 @@ class StudentAdmissionListController extends GetxController {
   // Bulk Actions
   final selectedAdmissions = <String>[].obs;
   final isBulkDeleting = false.obs;
+  final isSyncing = false.obs;
 
   InstitutionSettingController setting = Get.find();
 
@@ -144,12 +145,37 @@ class StudentAdmissionListController extends GetxController {
     }
   }
 
-  Future<void> _runDenormalizationBatch(List<StudentAdmissionModel> currentList) async {
-    final studentIds = currentList.where((p) => p.name == null).map((p) => p.userId ?? '').where((id) => id.isNotEmpty).toSet().toList();
-    final classIds = currentList.where((p) => p.className == null).map((p) => p.classroomId ?? '').where((id) => id.isNotEmpty).toSet().toList();
+  Future<void> syncDisplayedRecords() async {
+    if (displayItems.isEmpty || isSyncing.value) return;
+
+    isSyncing.value = true;
+    try {
+      // Pass the current display items and force sync to true
+      await _runDenormalizationBatch(displayItems.toList(), forceSync: true);
+
+      if (context.mounted) {
+        AppSnackbar.success(context, 'Student records synchronized successfully.');
+      }
+      // Refresh to reflect changes in UI
+      await refreshData(reset: false);
+    } catch (e) {
+      debugPrint('Sync Error: $e');
+      if (context.mounted) {
+        AppSnackbar.error(context, 'Failed to synchronize data: $e');
+      }
+    } finally {
+      isSyncing.value = false;
+    }
+  }
+
+  // UPDATED: Modified to accept forceSync and handle studentImage
+  Future<void> _runDenormalizationBatch(List<StudentAdmissionModel> currentList, {bool forceSync = false}) async {
+    final studentIds = currentList.map((p) => p.userId ?? '').where((id) => id.isNotEmpty).toSet().toList();
+    final classIds = currentList.map((p) => p.classroomId ?? '').where((id) => id.isNotEmpty).toSet().toList();
 
     List<UserModel> fetchedStudents = studentIds.isNotEmpty ? await UserService.getUserByListId(studentIds) : [];
-    Map<String, String> studentMap = {for (var s in fetchedStudents) s.id!: s.name ?? 'Unknown Student'};
+    // CHANGED: Map to the full UserModel instead of just the String name
+    Map<String, UserModel> studentMap = {for (var s in fetchedStudents) s.id!: s};
 
     List<ClassroomModel> fetchedClasses = classIds.isNotEmpty ? await AcademyService.getClassroomByListId(classIds) : [];
     Map<String, String> classMap = {for (var c in fetchedClasses) c.id!: c.name ?? 'Unknown Class'};
@@ -159,21 +185,31 @@ class StudentAdmissionListController extends GetxController {
 
     for (int i = 0; i < currentList.length; i++) {
       var p = currentList[i];
-      bool changed = false;
+      bool changed = forceSync; // If triggered manually, evaluate updates
 
-      String newName = p.name ?? studentMap[p.userId] ?? 'Unknown Student';
-      String newClass = p.className ?? classMap[p.classroomId] ?? 'Unknown Class';
+      UserModel? user = studentMap[p.userId];
+      String newName = user?.name ?? p.name ?? 'Unknown Student';
+      String? newImage = user?.image; // Grab the fresh image from the user profile
+      String newClass = classMap[p.classroomId] ?? p.className ?? 'Unknown Class';
 
+      // Check if any denormalized field needs updating
+      if (p.name != newName || p.className != newClass || p.studentImage != newImage) {
+        changed = true;
+      }
+
+      // Check for automatic migration requirements
       if (p.name == null || p.className == null) changed = true;
 
       List<String> newIndex = _generateSearchIndex('$newName $newClass ${p.runningYear} ${p.admissionStatus}');
-      if (p.searchIndex == null || p.searchIndex!.isEmpty) changed = true;
+      if (p.searchIndex == null || p.searchIndex!.isEmpty || forceSync) changed = true;
 
       if (changed) {
-        currentList[i] = p.copyWith(name: newName, className: newClass, searchIndex: newIndex);
+        currentList[i] = p.copyWith(name: newName, className: newClass, studentImage: newImage, searchIndex: newIndex);
+
         batch.update(dbRefs.studentAdmissionRef.doc(p.id), {
           'name': newName,
           'className': newClass,
+          'student_image': newImage,
           'search_index': newIndex,
         });
         count++;

@@ -280,6 +280,7 @@ class StudentAdmissionFormController extends GetxController {
             className: selectedClassroom.value!.name,
             runningYear: currentYear,
             name: student.name,
+            studentImage: student.image,
             searchIndex: AppHelper.searchIndexGenerator('${student.name} ${selectedClassroom.value!.name}'),
             admissionStatus: StudentAdmissionModel.studentAdmissionStatusString(StudentAdmissionStatus.active),
             facultyId: setting.schoolSetting.value?.type == 'university' ? selectedFaculty.value?.id : null,

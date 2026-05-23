@@ -420,6 +420,9 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                     },
                   ),
                 );
+              } else if (value == 'sync_data') {
+                // Trigger the manual sync
+                await controller.syncDisplayedRecords();
               } else if (value == 'status') {
                 AppModal.show(
                   context: context,
@@ -499,7 +502,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                   ),
                 ),
               ),
-              const PopupMenuDivider(),
+              PopupMenuDivider(color: Theme.of(context).dividerColor),
               PopupMenuItem(
                 value: 'reset',
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -659,12 +662,12 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
             ),
             const SizedBox(width: 14),
             ImageWidget(
-              imageUrl: null,
+              imageUrl: item.studentImage, // <--- UPDATE THIS LINE
               initial: AppHelper.getInitials(item.name ?? 'US'),
               bgColor: AppHelper.getBgImageColor(item.id ?? ''),
-              width: 44,
-              height: 44,
-              borderRadius: 44,
+              width: 40,
+              height: 40,
+              borderRadius: 40,
             ),
             const SizedBox(width: 14),
             Expanded(

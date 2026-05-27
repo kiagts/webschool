@@ -43,11 +43,11 @@ class StudentAdmissionListController extends GetxController {
   final firstLoading = RxBool(true);
   final isLoading = RxBool(false);
   final exporting = RxBool(false);
+  final isSyncing = RxBool(false); // State untuk Sinkronisasi Terarah
 
   // Bulk Actions
   final selectedAdmissions = <String>[].obs;
   final isBulkDeleting = false.obs;
-  final isSyncing = false.obs;
 
   InstitutionSettingController setting = Get.find();
 
@@ -109,9 +109,11 @@ class StudentAdmissionListController extends GetxController {
       if (selectedRunningYear.value != null) query = query.where('running_year', isEqualTo: selectedRunningYear.value);
       if (selectedClassroom.value?.id != null) query = query.where('classroom_id', isEqualTo: selectedClassroom.value?.id);
       if (selectedAdmissionStatus.value != null) query = query.where('admission_status', isEqualTo: selectedAdmissionStatus.value);
+
       if (searchQuery.value.trim().isNotEmpty) {
         query = query.where('search_index', arrayContains: searchQuery.value.trim().toLowerCase());
       } else {
+        // Dikembalikan ke orderBy name sesuai request
         query = query.orderBy('name');
       }
 
@@ -127,6 +129,7 @@ class StudentAdmissionListController extends GetxController {
 
         List<StudentAdmissionModel> fetchedItems = querySnapshot.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).toList();
 
+        // Silent background check: auto-migrate jika ada data jadul yang null
         bool needsMigration = fetchedItems.any((item) => item.name == null || item.className == null || item.searchIndex == null || item.searchIndex!.isEmpty);
         if (needsMigration) {
           await _runDenormalizationBatch(fetchedItems);
@@ -145,37 +148,13 @@ class StudentAdmissionListController extends GetxController {
     }
   }
 
-  Future<void> syncDisplayedRecords() async {
-    if (displayItems.isEmpty || isSyncing.value) return;
-
-    isSyncing.value = true;
-    try {
-      // Pass the current display items and force sync to true
-      await _runDenormalizationBatch(displayItems.toList(), forceSync: true);
-
-      if (context.mounted) {
-        AppSnackbar.success(context, 'Student records synchronized successfully.');
-      }
-      // Refresh to reflect changes in UI
-      await refreshData(reset: false);
-    } catch (e) {
-      debugPrint('Sync Error: $e');
-      if (context.mounted) {
-        AppSnackbar.error(context, 'Failed to synchronize data: $e');
-      }
-    } finally {
-      isSyncing.value = false;
-    }
-  }
-
-  // UPDATED: Modified to accept forceSync and handle studentImage
-  Future<void> _runDenormalizationBatch(List<StudentAdmissionModel> currentList, {bool forceSync = false}) async {
-    final studentIds = currentList.map((p) => p.userId ?? '').where((id) => id.isNotEmpty).toSet().toList();
-    final classIds = currentList.map((p) => p.classroomId ?? '').where((id) => id.isNotEmpty).toSet().toList();
+  // SILENT BACKGROUND MIGRATION (Hanya memperbaiki data yang cacat/kosong)
+  Future<void> _runDenormalizationBatch(List<StudentAdmissionModel> currentList) async {
+    final studentIds = currentList.where((p) => p.name == null).map((p) => p.userId ?? '').where((id) => id.isNotEmpty).toSet().toList();
+    final classIds = currentList.where((p) => p.className == null).map((p) => p.classroomId ?? '').where((id) => id.isNotEmpty).toSet().toList();
 
     List<UserModel> fetchedStudents = studentIds.isNotEmpty ? await UserService.getUserByListId(studentIds) : [];
-    // CHANGED: Map to the full UserModel instead of just the String name
-    Map<String, UserModel> studentMap = {for (var s in fetchedStudents) s.id!: s};
+    Map<String, String> studentMap = {for (var s in fetchedStudents) s.id!: s.name ?? 'Unknown Student'};
 
     List<ClassroomModel> fetchedClasses = classIds.isNotEmpty ? await AcademyService.getClassroomByListId(classIds) : [];
     Map<String, String> classMap = {for (var c in fetchedClasses) c.id!: c.name ?? 'Unknown Class'};
@@ -185,31 +164,21 @@ class StudentAdmissionListController extends GetxController {
 
     for (int i = 0; i < currentList.length; i++) {
       var p = currentList[i];
-      bool changed = forceSync; // If triggered manually, evaluate updates
+      bool changed = false;
 
-      UserModel? user = studentMap[p.userId];
-      String newName = user?.name ?? p.name ?? 'Unknown Student';
-      String? newImage = user?.image; // Grab the fresh image from the user profile
-      String newClass = classMap[p.classroomId] ?? p.className ?? 'Unknown Class';
+      String newName = p.name ?? studentMap[p.userId] ?? 'Unknown Student';
+      String newClass = p.className ?? classMap[p.classroomId] ?? 'Unknown Class';
 
-      // Check if any denormalized field needs updating
-      if (p.name != newName || p.className != newClass || p.studentImage != newImage) {
-        changed = true;
-      }
-
-      // Check for automatic migration requirements
       if (p.name == null || p.className == null) changed = true;
 
       List<String> newIndex = _generateSearchIndex('$newName $newClass ${p.runningYear} ${p.admissionStatus}');
-      if (p.searchIndex == null || p.searchIndex!.isEmpty || forceSync) changed = true;
+      if (p.searchIndex == null || p.searchIndex!.isEmpty) changed = true;
 
       if (changed) {
-        currentList[i] = p.copyWith(name: newName, className: newClass, studentImage: newImage, searchIndex: newIndex);
-
+        currentList[i] = p.copyWith(name: newName, className: newClass, searchIndex: newIndex);
         batch.update(dbRefs.studentAdmissionRef.doc(p.id), {
           'name': newName,
           'className': newClass,
-          'student_image': newImage,
           'search_index': newIndex,
         });
         count++;
@@ -222,6 +191,154 @@ class StudentAdmissionListController extends GetxController {
       }
     }
     if (count > 0) await batch.commit();
+  }
+
+  // MANUAL TARGETED SYNC (Berdasarkan Checkbox)
+  Future<void> syncSelectedRecords({
+    required bool syncName,
+    required bool syncImage,
+    required bool syncClass,
+  }) async {
+    if (selectedAdmissions.isEmpty) return;
+    if (!syncName && !syncImage && !syncClass) return;
+
+    isSyncing.value = true;
+    try {
+      final itemsToSync = displayItems.where((item) => selectedAdmissions.contains(item.id)).toList();
+
+      final studentIds = itemsToSync.map((p) => p.userId ?? '').where((id) => id.isNotEmpty).toSet().toList();
+      final classIds = itemsToSync.map((p) => p.classroomId ?? '').where((id) => id.isNotEmpty).toSet().toList();
+
+      Map<String, UserModel> studentMap = {};
+      if (syncName || syncImage) {
+        List<UserModel> fetchedStudents = studentIds.isNotEmpty ? await UserService.getUserByListId(studentIds) : [];
+        studentMap = {for (var s in fetchedStudents) s.id!: s};
+      }
+
+      Map<String, String> classMap = {};
+      if (syncClass) {
+        List<ClassroomModel> fetchedClasses = classIds.isNotEmpty ? await AcademyService.getClassroomByListId(classIds) : [];
+        classMap = {for (var c in fetchedClasses) c.id!: c.name ?? 'Unknown Class'};
+      }
+
+      var batch = FirebaseFirestore.instance.batch();
+      int count = 0;
+
+      for (var p in itemsToSync) {
+        bool changed = false;
+        Map<String, dynamic> updateData = {};
+        var updatedModel = p;
+
+        if (syncName) {
+          String newName = studentMap[p.userId]?.name ?? p.name ?? 'Unknown Student';
+
+          if (newName != p.name) {
+            updatedModel = updatedModel.copyWith(name: newName);
+            updateData['name'] = newName;
+            changed = true;
+          }
+        }
+
+        if (syncImage) {
+          String? newImage = studentMap[p.userId]?.image;
+          if (newImage != p.studentImage) {
+            updatedModel = updatedModel.copyWith(studentImage: newImage);
+            updateData['student_image'] = newImage;
+            changed = true;
+          }
+        }
+
+        if (syncClass) {
+          String newClass = classMap[p.classroomId] ?? p.className ?? 'Unknown Class';
+          if (newClass != p.className) {
+            updatedModel = updatedModel.copyWith(className: newClass);
+            updateData['className'] = newClass;
+            changed = true;
+          }
+        }
+
+        if (changed) {
+          if (syncName || syncClass) {
+            List<String> newIndex = _generateSearchIndex('${updatedModel.name} ${updatedModel.className} ${updatedModel.runningYear} ${updatedModel.admissionStatus}');
+            updatedModel = updatedModel.copyWith(searchIndex: newIndex);
+            updateData['search_index'] = newIndex;
+          }
+
+          batch.update(dbRefs.studentAdmissionRef.doc(p.id), updateData);
+          count++;
+
+          int localIndex = displayItems.indexWhere((element) => element.id == p.id);
+          if (localIndex != -1) displayItems[localIndex] = updatedModel;
+        }
+
+        if (count >= 400) {
+          await batch.commit();
+          batch = FirebaseFirestore.instance.batch();
+          count = 0;
+        }
+      }
+
+      if (count > 0) await batch.commit();
+      selectedAdmissions.clear();
+
+      if (context.mounted) {
+        AppSnackbar.success(context, 'Berhasil sinkronisasi data pada ${itemsToSync.length} siswa.');
+      }
+    } catch (e) {
+      debugPrint('Sync Error: $e');
+      if (context.mounted) AppSnackbar.error(context, 'Gagal sinkronisasi: $e');
+    } finally {
+      isSyncing.value = false;
+    }
+  }
+
+  // TRANSFER CLASS (PINDAH KELAS)
+  Future<void> transferStudentClass({
+    required StudentAdmissionModel oldAdmission,
+    required ClassroomModel targetClassroom,
+  }) async {
+    isLoading.value = true;
+    try {
+      final batch = FirebaseFirestore.instance.batch();
+
+      final oldDocRef = dbRefs.studentAdmissionRef.doc(oldAdmission.id);
+      final String transferDate = DateTime.now().toString().split(' ')[0];
+      final String transferNote = 'Dipindah ke kelas ${targetClassroom.name} pada $transferDate';
+
+      // Update Old Admission
+      batch.update(oldDocRef, {
+        'admission_status': 'inactive',
+        'note': oldAdmission.note != null && oldAdmission.note!.isNotEmpty ? '${oldAdmission.note} \n$transferNote' : transferNote,
+      });
+
+      // Create New Admission
+      final newDocRef = dbRefs.studentAdmissionRef.doc();
+      final newAdmission = oldAdmission.copyWith(
+        id: newDocRef.id,
+        classroomId: targetClassroom.id,
+        className: targetClassroom.name,
+        admissionStatus: 'active',
+        note: 'Pindahan dari kelas ${oldAdmission.className} pada $transferDate',
+      );
+
+      // Generate Fresh Search Index for the new record
+      List<String> newIndex = _generateSearchIndex('${newAdmission.name} ${newAdmission.className} ${newAdmission.runningYear} active');
+
+      batch.set(newDocRef, newAdmission.toFirestore()..addAll({'search_index': newIndex}));
+
+      await batch.commit();
+
+      if (context.mounted) {
+        AppSnackbar.success(context, 'Berhasil memindahkan ${oldAdmission.name} ke kelas ${targetClassroom.name}');
+      }
+
+      await refreshData();
+    } catch (e) {
+      debugPrint('Error transferring student: $e');
+      if (context.mounted) AppSnackbar.error(context, 'Gagal memindahkan siswa: $e');
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   List<String> _generateSearchIndex(String text) {
@@ -298,7 +415,9 @@ class StudentAdmissionListController extends GetxController {
     exporting.value = true;
 
     try {
+      // Dikembalikan ke orderBy name sesuai request
       Query query = dbRefs.studentAdmissionRef.orderBy('name');
+
       if (selectedRunningYear.value != null) query = query.where('running_year', isEqualTo: selectedRunningYear.value);
       if (selectedClassroom.value?.id != null) query = query.where('classroom_id', isEqualTo: selectedClassroom.value?.id);
       if (selectedAdmissionStatus.value != null) query = query.where('admission_status', isEqualTo: selectedAdmissionStatus.value);

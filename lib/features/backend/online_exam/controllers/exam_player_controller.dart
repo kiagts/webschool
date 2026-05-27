@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kiosk_mode/kiosk_mode.dart';
-import 'package:camera/camera.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -24,7 +23,6 @@ import 'package:universal_platform/universal_platform.dart';
 
 import '../../../../config/themes/app_theme.dart';
 import '../../../../constans/app_constants.dart';
-import '../helpers/proctoring_helper.dart';
 
 class ExamPlayerController extends GetxController with WidgetsBindingObserver {
   final String examId;
@@ -62,10 +60,6 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
 
   DateTime? _lastControllerViolationTime;
 
-  // --- VARIABEL PROCTORING ---
-  CameraController? cameraController;
-  ProctoringHelper? proctoringHelper;
-
   PageController pageController = PageController();
   Timer? timer;
   Timer? questionTimer;
@@ -101,11 +95,6 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     pageController.dispose();
     _stopKioskModeIfNeeded();
-
-    // BERSIHKAN KAMERA & AI
-    cameraController?.stopImageStream();
-    cameraController?.dispose();
-    proctoringHelper?.dispose();
 
     super.onClose();
   }
@@ -350,11 +339,6 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
       getCurrentQuestion();
       viewQuestionAction();
 
-      // INISIALISASI PENGAWASAN AI JIKA AKTIF
-      if ((exam.value?.enableAiProctoring ?? false) && (UniversalPlatform.isAndroid || UniversalPlatform.isIOS)) {
-        _initCameraAndHelper();
-      }
-
       loading.value = false;
     } catch (e) {
       AppSnackbar.error(context, 'Error initializing exam: $e');
@@ -364,53 +348,13 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
     }
   }
 
-  // --- FUNGSI KAMERA & HELPER AI DI DALAM CONTROLLER ---
-  Future<void> _initCameraAndHelper() async {
-    if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
-
-    try {
-      final institutionSetting = Get.find<InstitutionSettingController>().schoolSetting.value;
-      final schoolId = institutionSetting?.id ?? 'UNKNOWN_SCHOOL';
-
-      proctoringHelper = ProctoringHelper(
-        schoolId: schoolId,
-        examId: examId,
-        examResultId: activeExamResult.value?.id ?? 'UNKNOWN_RESULT',
-        onViolationDetected: (type, title, message, photoUrl) {
-          // Tidak perlu lagi mengecek warningDialogOpen di sini karena Helper sudah mengunci dirinya sendiri (isPaused = true)
-          showWarningDialog(type, title, message, isAiViolation: true, photoUrl: photoUrl);
-        },
-      );
-      await proctoringHelper!.initialize();
-
-      final cameras = await availableCameras();
-      final frontCamera = cameras.firstWhere((c) => c.lensDirection == CameraLensDirection.front);
-
-      cameraController = CameraController(
-        frontCamera,
-        ResolutionPreset.low,
-        enableAudio: false,
-        imageFormatGroup: UniversalPlatform.isAndroid ? ImageFormatGroup.nv21 : ImageFormatGroup.bgra8888,
-      );
-
-      await cameraController!.initialize();
-      if (isClosed) return;
-
-      // Panggil Helper secara langsung. Helper akan otomatis mendrop frame jika sedang isPaused
-      cameraController!.startImageStream((CameraImage image) {
-        proctoringHelper?.processCameraImage(image, cameraController!.description, cameraController!);
-      });
-    } catch (e) {
-      debugPrint("Gagal setup AI/Kamera di controller: $e");
-    }
-  }
-
   Future<void> showWarningDialog(
     String type,
     String title,
     String message, {
     bool isAiViolation = false,
     String? photoUrl,
+    VoidCallback? onDialogClosed,
   }) async {
     if (warningDialogOpen.value) return;
     warningDialogOpen.value = true;
@@ -478,9 +422,9 @@ class ExamPlayerController extends GetxController with WidgetsBindingObserver {
                           // Cooldown selesai, buka gembok UI
                           await Future.delayed(const Duration(seconds: 3));
                           warningDialogOpen.value = false;
-
-                          // <-- PERINTAH UNTUK MENYALAKAN AI KEMBALI
-                          proctoringHelper?.resume();
+                          if (onDialogClosed != null) {
+                            onDialogClosed();
+                          }
                         },
                         child: const Text('Saya Mengerti', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.5)),
                       ),

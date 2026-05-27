@@ -120,6 +120,166 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
     Get.delete<StudentIdCardPrintController>();
   }
 
+  // --- NEW: STUDENT SELECTION DIALOG DENGAN SOFT DESIGN & SEARCH ---
+  void _showStudentSelectionDialog() {
+    // Reset pencarian setiap kali dialog dibuka
+    controller.searchStudentQuery.value = '';
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: Theme.of(context).cardColor,
+          elevation: 0, // Menghilangkan shadow kaku
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+          actionsPadding: const EdgeInsets.all(24),
+          title: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text("Pilih Spesifik Siswa", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              Obx(
+                () => Text(
+                  "${controller.selectedStudentIdsToPrint.length} / ${controller.availableStudentsForPrint.length}",
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 500,
+            height: 600,
+            child: Obx(() {
+              if (controller.isFetchingStudents.value) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (controller.availableStudentsForPrint.isEmpty) {
+                return Center(
+                  child: Text(
+                    "Tidak ada siswa ditemukan di kelas yang dipilih.",
+                    style: TextStyle(color: Theme.of(context).disabledColor),
+                  ),
+                );
+              }
+
+              final filteredStudents = controller.filteredStudentsForPrint;
+              bool isAllFilteredSelected = filteredStudents.isNotEmpty && filteredStudents.every((s) => controller.selectedStudentIdsToPrint.contains(s.id));
+
+              return Column(
+                children: [
+                  // --- SEARCH BAR (SOFT DESIGN) ---
+                  TextField(
+                    onChanged: (val) => controller.searchStudentQuery.value = val,
+                    decoration: InputDecoration(
+                      hintText: "Cari nama siswa...",
+                      hintStyle: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
+                      prefixIcon: Icon(EvaIcons.searchOutline, color: Theme.of(context).disabledColor, size: 20),
+                      filled: true,
+                      fillColor: Theme.of(context).primaryColor.withOpacity(0.05),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // --- SELECT ALL BUTTON (SOFT BACKGROUND) ---
+                  Container(
+                    decoration: BoxDecoration(
+                      color: isAllFilteredSelected ? Theme.of(context).primaryColor.withOpacity(0.1) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: CheckboxListTile(
+                      title: const Text("Pilih Semua (Hasil Pencarian)", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      value: isAllFilteredSelected,
+                      activeColor: Theme.of(context).primaryColor,
+                      side: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.4)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      onChanged: (val) {
+                        if (val == true) {
+                          for (var s in filteredStudents) {
+                            if (!controller.selectedStudentIdsToPrint.contains(s.id)) {
+                              controller.selectedStudentIdsToPrint.add(s.id!);
+                            }
+                          }
+                        } else {
+                          for (var s in filteredStudents) {
+                            controller.selectedStudentIdsToPrint.remove(s.id);
+                          }
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+
+                  // --- STUDENT LIST ---
+                  Expanded(
+                    child: filteredStudents.isEmpty
+                        ? Center(
+                            child: Text(
+                              "Tidak ada siswa yang cocok.",
+                              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13),
+                            ),
+                          )
+                        : ListView.builder(
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: filteredStudents.length,
+                            itemBuilder: (context, index) {
+                              final student = filteredStudents[index];
+                              final isSelected = controller.selectedStudentIdsToPrint.contains(student.id);
+
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 4),
+                                decoration: BoxDecoration(
+                                  color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.05) : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: CheckboxListTile(
+                                  title: Text(student.name ?? 'Unknown', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                                  subtitle: Text(
+                                    "Kelas: ${student.className ?? '-'}",
+                                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                                  ),
+                                  value: isSelected,
+                                  activeColor: Theme.of(context).primaryColor,
+                                  side: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3)),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  onChanged: (val) {
+                                    if (val == true) {
+                                      controller.selectedStudentIdsToPrint.add(student.id!);
+                                    } else {
+                                      controller.selectedStudentIdsToPrint.remove(student.id);
+                                    }
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              );
+            }),
+          ),
+          actions: [
+            FilledButton(
+              style: FilledButton.styleFrom(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              ),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text("Selesai", style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   void _showTemplateGallery() {
     showModalBottomSheet(
       context: context,
@@ -636,16 +796,48 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                               borderRadius: BorderRadius.circular(8),
                               side: BorderSide(color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.1)),
                             ),
+                            // --- UPDATED ACTION: Uses toggle method that auto fetches students ---
                             onSelected: (bool selected) {
-                              if (selected)
-                                controller.selectedClassIdsToPrint.add(c.id!);
-                              else
-                                controller.selectedClassIdsToPrint.remove(c.id);
+                              controller.toggleClassroomSelection(c.id!, selected);
                             },
                           );
                         }).toList(),
                       ),
                     ),
+
+                  // --- NEW: UI TO FILTER SPECIFIC STUDENTS ---
+                  Obx(() {
+                    if (controller.selectedClassIdsToPrint.isEmpty) return const SizedBox.shrink();
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              "Siswa Terpilih: ${controller.selectedStudentIdsToPrint.length} / ${controller.availableStudentsForPrint.length}",
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                            ),
+                            TextButton.icon(
+                              onPressed: () => _showStudentSelectionDialog(),
+                              icon: const Icon(EvaIcons.peopleOutline, size: 16),
+                              label: const Text("Pilih Spesifik Siswa", style: TextStyle(fontSize: 11)),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (controller.isFetchingStudents.value) ...[
+                          const SizedBox(height: 8),
+                          LinearProgressIndicator(color: Theme.of(context).primaryColor, backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1)),
+                        ],
+                      ],
+                    );
+                  }),
                   const SizedBox(height: 24),
 
                   Row(

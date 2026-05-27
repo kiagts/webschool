@@ -1,3 +1,4 @@
+import 'package:camera/camera.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -7,6 +8,7 @@ import 'package:loading_overlay/loading_overlay.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:no_screenshot/no_screenshot.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -23,8 +25,10 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:universal_platform/universal_platform.dart';
 
+import '../../../../controller/institution_setting_controller.dart';
 import '../../../../shared_components/backend/widget/static_watermark_painter.dart';
 import '../controllers/exam_player_controller.dart';
+import '../helpers/proctoring_helper.dart';
 
 class ExamPlayerScreen extends StatefulWidget {
   final String examId;
@@ -46,8 +50,14 @@ class ExamPlayerScreen extends StatefulWidget {
   State<ExamPlayerScreen> createState() => _ExamPlayerScreenState();
 }
 
-class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
+class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBindingObserver {
   late final ExamPlayerController controller;
+
+  // --- VARIABEL UNTUK AI PROCTORING ---
+  ProctoringHelper? _proctoringHelper;
+  CameraController? _cameraController; // <-- TAMBAHKAN INI
+  bool _isProctoringActive = false;
+  final Rx<Offset> _camPos = const Offset(20, 80).obs;
 
   // STATE UNTUK FLOATING MESSAGE
   final RxBool _isMessageMinimized = false.obs;
@@ -59,6 +69,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
   void initState() {
     super.initState();
     _noScreenshot.screenshotOff();
+    WidgetsBinding.instance.addObserver(this);
 
     controller = Get.put(
       ExamPlayerController(
@@ -71,17 +82,245 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
       ),
       tag: widget.examResultId ?? widget.examId,
     );
+
+    // MENDENGARKAN STATUS LOAD EXAM DARI CONTROLLER
+    // Karena butuh data exam.value dari Firebase sebelum inisialisasi AI
+    ever(controller.loading, (bool isLoading) {
+      if (!isLoading && !_isProctoringActive) {
+        _initProctoringIfNeeded();
+      }
+    });
   }
+
+  void _initProctoringIfNeeded() async {
+    if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
+
+    final isAiEnabled = controller.exam.value?.enableAiProctoring ?? false;
+    if (!isAiEnabled) return; // Jika ujian tidak pakai AI, langsung berhenti.
+
+    // ========================================================
+    // 1. CEK DAN MINTA IZIN KAMERA
+    // ========================================================
+    var permissionStatus = await Permission.camera.status;
+    if (!permissionStatus.isGranted) {
+      permissionStatus = await Permission.camera.request();
+    }
+
+    // ========================================================
+    // 2. JIKA SISWA MENOLAK IZIN KAMERA
+    // ========================================================
+    if (!permissionStatus.isGranted) {
+      // Tampilkan Dialog Paksaan (Tidak bisa di-dismiss/diklik di luar)
+      if (mounted) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => WillPopScope(
+            onWillPop: () async => false, // Kunci tombol back HP
+            child: AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: Row(
+                children: [
+                  Icon(EvaIcons.cameraOutline, color: AppTheme.red, size: 28),
+                  const SizedBox(width: 10),
+                  const Text("Akses Kamera Ditolak", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                ],
+              ),
+              content: const Text(
+                "Ujian ini menggunakan sistem Pengawasan AI berstandar tinggi. Anda wajib memberikan izin akses kamera untuk dapat melanjutkan ujian.\n\nJika Anda memilih 'Jangan Pernah Tanya Lagi', Anda harus membukanya secara manual di Pengaturan HP Anda.",
+                style: TextStyle(height: 1.5, fontSize: 13),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    openAppSettings(); // Membuka pengaturan HP otomatis
+                  },
+                  child: const Text("Buka Pengaturan"),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.deepBlue,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    // Panggil fungsi ini lagi untuk mengecek ulang izinnya
+                    _initProctoringIfNeeded();
+                  },
+                  child: const Text("Cek Ulang Izin", style: TextStyle(color: Colors.white)),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+      return; // 🛑 HENTIKAN PROSES SETUP AI DI SINI KARENA TIDAK ADA IZIN
+    }
+
+    // ========================================================
+    // 3. JIKA DIIZINKAN -> LANJUT SETUP AI & KAMERA
+    // ========================================================
+    final schoolId = Get.find<InstitutionSettingController>().schoolSetting.value?.id ?? 'UNKNOWN_SCHOOL';
+
+    _proctoringHelper = ProctoringHelper(
+      schoolId: schoolId,
+      examId: widget.examId,
+      examResultId: widget.examResultId ?? controller.activeExamResult.value?.id ?? '',
+      onViolationDetected: (type, title, message, photoUrl) {
+        controller.showWarningDialog(
+          type,
+          title,
+          message,
+          isAiViolation: true,
+          photoUrl: photoUrl,
+          onDialogClosed: () {
+            _proctoringHelper?.resume();
+          },
+        );
+      },
+    );
+
+    await _proctoringHelper!.initialize();
+
+    try {
+      final cameras = await availableCameras();
+      final frontCamera = cameras.firstWhere((c) => c.lensDirection == CameraLensDirection.front);
+
+      _cameraController = CameraController(
+        frontCamera,
+        ResolutionPreset.low,
+        enableAudio: false,
+        imageFormatGroup: UniversalPlatform.isAndroid ? ImageFormatGroup.yuv420 : ImageFormatGroup.bgra8888,
+      );
+
+      await _cameraController!.initialize();
+
+      _cameraController!.startImageStream((CameraImage image) {
+        _proctoringHelper?.processCameraImage(image, _cameraController!.description, _cameraController!);
+      });
+
+      if (mounted) {
+        setState(() {
+          _isProctoringActive = true;
+        });
+      }
+    } catch (e) {
+      debugPrint("Gagal inisialisasi kamera UI: $e");
+    }
+  }
+
+  // void _initProctoringIfNeeded() async {
+  //   if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
+  //
+  //   final isAiEnabled = controller.exam.value?.enableAiProctoring ?? false;
+  //
+  //   if (isAiEnabled) {
+  //     final schoolId = Get.find<InstitutionSettingController>().schoolSetting.value?.id ?? 'UNKNOWN_SCHOOL';
+  //
+  //     _proctoringHelper = ProctoringHelper(
+  //       schoolId: schoolId,
+  //       examId: widget.examId,
+  //       examResultId: widget.examResultId ?? controller.activeExamResult.value?.id ?? '',
+  //       onViolationDetected: (type, title, message, photoUrl) {
+  //         controller.showWarningDialog(
+  //           type,
+  //           title,
+  //           message,
+  //           isAiViolation: true,
+  //           photoUrl: photoUrl,
+  //           onDialogClosed: () {
+  //             _proctoringHelper?.resume();
+  //           },
+  //         );
+  //       },
+  //     );
+  //
+  //     await _proctoringHelper!.initialize();
+  //
+  //     // --- INISIALISASI KAMERA ---
+  //     try {
+  //       final cameras = await availableCameras();
+  //       final frontCamera = cameras.firstWhere((c) => c.lensDirection == CameraLensDirection.front);
+  //
+  //       _cameraController = CameraController(
+  //         frontCamera,
+  //         ResolutionPreset.low, // Low agar stream ringan dan HP tidak panas
+  //         enableAudio: false,
+  //         imageFormatGroup: UniversalPlatform.isAndroid ? ImageFormatGroup.yuv420 : ImageFormatGroup.bgra8888,
+  //       );
+  //
+  //       await _cameraController!.initialize();
+  //
+  //       // Mulai alirkan gambar ke ProctoringHelper
+  //       _cameraController!.startImageStream((CameraImage image) {
+  //         _proctoringHelper?.processCameraImage(image, _cameraController!.description, _cameraController!);
+  //       });
+  //
+  //       if (mounted) {
+  //         setState(() {
+  //           _isProctoringActive = true;
+  //         });
+  //       }
+  //     } catch (e) {
+  //       debugPrint("Gagal inisialisasi kamera UI: $e");
+  //     }
+  //   }
+  // }
 
   @override
   void dispose() {
     _noScreenshot.screenshotOn();
+    WidgetsBinding.instance.removeObserver(this);
     Get.delete<ExamPlayerController>(tag: widget.examResultId ?? widget.examId);
+
+    // Hentikan Kamera dengan Bersih
+    _cameraController?.stopImageStream();
+    _cameraController?.dispose();
+    _proctoringHelper?.dispose(); // Hentikan kamera dan YOLO
 
     if (UniversalPlatform.isAndroid || UniversalPlatform.isIOS) {
       stopKioskMode().catchError((e) => debugPrint('Error stopping kiosk mode on dispose: $e'));
     }
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) async {
+    super.didChangeAppLifecycleState(state);
+
+    // Mengeksekusi HANYA saat siswa KEMBALI ke dalam aplikasi (Resumed)
+    // dan sebelumnya ujian sedang diawasi AI.
+    if (state == AppLifecycleState.resumed && _isProctoringActive) {
+      // Cek diam-diam status kameranya saat ini
+      final status = await Permission.camera.status;
+
+      if (!status.isGranted) {
+        // HACKER TERTANGKAP! Siswa terdeteksi mencabut izin di background
+
+        // 1. Matikan indikator kamera melayang di UI
+        setState(() {
+          _isProctoringActive = false;
+        });
+
+        // 2. Putus aliran memori kamera agar tidak crash
+        _cameraController?.stopImageStream();
+        _proctoringHelper?.isPaused = true;
+
+        // 3. Tembakkan dosa fatal ke Firebase via Controller
+        controller.showWarningDialog(
+          "CAMERA_REVOKED",
+          "Pelanggaran Fatal",
+          "Anda mencabut izin kamera di tengah ujian. Ini adalah pelanggaran serius terhadap integritas pengawasan.",
+          isAiViolation: true,
+        );
+
+        // 4. Panggil ulang fungsi setup AI.
+        // Karena izinnya sudah false, fungsi ini akan langsung memunculkan
+        // Dialog Paksaan (Buka Pengaturan) yang tidak bisa ditutup oleh siswa!
+        _initProctoringIfNeeded();
+      }
+    }
   }
 
   void _showExamDetails() {
@@ -879,6 +1118,37 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                   ),
                   bottomNavigationBar: buildBottomBar(),
                 ),
+
+                if (_isProctoringActive && _cameraController != null && _cameraController!.value.isInitialized && !isPaused)
+                  Obx(
+                    () => Positioned(
+                      left: _camPos.value.dx,
+                      top: _camPos.value.dy,
+                      child: GestureDetector(
+                        onPanUpdate: (details) {
+                          _camPos.value = Offset(
+                            _camPos.value.dx + details.delta.dx,
+                            _camPos.value.dy + details.delta.dy,
+                          );
+                        },
+                        child: Container(
+                          width: 60,
+                          height: 70,
+                          decoration: BoxDecoration(
+                            color: Colors.black,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppTheme.blue.withOpacity(0.5), width: 2),
+                            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            // Menggunakan _cameraController lokal dari UI
+                            child: CameraPreview(_cameraController!),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (isPaused)
                   Positioned.fill(
                     child: AbsorbPointer(

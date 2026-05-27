@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
+import 'package:skulhub/models/classroom/classroom_model.dart'; // Needed for transfer class
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -54,6 +55,104 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
     super.dispose();
   }
 
+  // ==========================================
+  // SYNC BOTTOM SHEET
+  // ==========================================
+  void _showSyncBottomSheet(BuildContext context) {
+    if (controller.selectedAdmissions.isEmpty) {
+      AppSnackbar.warning(context, 'Pilih (centang) minimal satu siswa terlebih dahulu.');
+      return;
+    }
+
+    bool syncName = true;
+    bool syncImage = true;
+    bool syncClass = true;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Sinkronisasi Informasi Siswa', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Pilih data yang ingin diperbarui untuk ${controller.selectedAdmissions.length} siswa yang dicentang.',
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 13),
+                  ),
+                  const SizedBox(height: 16),
+
+                  CheckboxListTile(
+                    title: const Text('Nama Siswa (beserta Search Index)', style: TextStyle(fontSize: 14)),
+                    value: syncName,
+                    onChanged: (v) => setState(() => syncName = v ?? true),
+                    activeColor: Theme.of(context).primaryColor,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
+                  CheckboxListTile(
+                    title: const Text('Foto Profil (Avatar)', style: TextStyle(fontSize: 14)),
+                    value: syncImage,
+                    onChanged: (v) => setState(() => syncImage = v ?? true),
+                    activeColor: Theme.of(context).primaryColor,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
+                  CheckboxListTile(
+                    title: const Text('Nama Kelas', style: TextStyle(fontSize: 14)),
+                    value: syncClass,
+                    onChanged: (v) => setState(() => syncClass = v ?? true),
+                    activeColor: Theme.of(context).primaryColor,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
+
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).primaryColor,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      onPressed: () {
+                        if (!syncName && !syncImage && !syncClass) {
+                          AppSnackbar.warning(context, 'Pilih minimal satu opsi data.');
+                          return;
+                        }
+                        Navigator.pop(context);
+                        controller.syncSelectedRecords(
+                          syncName: syncName,
+                          syncImage: syncImage,
+                          syncClass: syncClass,
+                        );
+                      },
+                      child: const Text(
+                        'Mulai Sinkronisasi',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ResponsiveBuilder(
@@ -62,7 +161,6 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
     );
   }
 
-  // --- MOBILE LAYOUT ---
   Widget _buildMobileLayout() {
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
@@ -117,7 +215,6 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
     );
   }
 
-  // --- DESKTOP LAYOUT ---
   Widget _buildDesktopLayout() {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -303,11 +400,6 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
     );
   }
 
-  // ==========================================
-  // TEMPLATE BUILDER DIALOG
-  // ==========================================
-
-  // --- TOP MENU BUTTONS ---
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
     TextStyle? body = Theme.of(context).textTheme.bodySmall;
@@ -341,12 +433,11 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
               : const SizedBox.shrink(),
         ),
 
-        // TOMBOL PRINT ID CARD
         DynamicButton(
           onTap: () {
             AppRoutes.pushGlobalScreen(child: const StudentIdCardPrintScreen());
           },
-          backgroundColor: const Color(0xFF10B981), // Emerald soft
+          backgroundColor: const Color(0xFF10B981),
           hoverColor: const Color(0xFF10B981).withOpacity(0.8),
           borderRadius: BorderRadius.circular(12),
           minimumSize: const Size(40, 40),
@@ -420,9 +511,6 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                     },
                   ),
                 );
-              } else if (value == 'sync_data') {
-                // Trigger the manual sync
-                await controller.syncDisplayedRecords();
               } else if (value == 'status') {
                 AppModal.show(
                   context: context,
@@ -434,6 +522,8 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                     },
                   ),
                 );
+              } else if (value == 'sync_data') {
+                _showSyncBottomSheet(context);
               } else if (value == 'reset') {
                 controller.selectedClassroom.value = null;
                 controller.selectedRunningYear.value = null;
@@ -502,7 +592,28 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                   ),
                 ),
               ),
-              PopupMenuDivider(color: Theme.of(context).dividerColor),
+              const PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'sync_data',
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Obx(
+                  () => Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(color: Colors.blueAccent.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                        child: controller.isSyncing.value ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Remix.loop_left_line, size: 18, color: Colors.blueAccent),
+                      ),
+                      const SizedBox(width: 14),
+                      Text(
+                        controller.isSyncing.value ? "Syncing..." : "Sync Student Info",
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.blueAccent),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const PopupMenuDivider(),
               PopupMenuItem(
                 value: 'reset',
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -568,7 +679,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
 
   Widget _buildMainContent({bool isDesktop = false}) {
     return Obx(() {
-      if (controller.firstLoading.value) return SizedBox(height: 300, child: const Center(child: LoadingAnimationWidget()));
+      if (controller.firstLoading.value) return const SizedBox(height: 300, child: Center(child: LoadingAnimationWidget()));
 
       if (controller.displayItems.isEmpty) {
         return Center(
@@ -662,12 +773,12 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
             ),
             const SizedBox(width: 14),
             ImageWidget(
-              imageUrl: item.studentImage, // <--- UPDATE THIS LINE
+              imageUrl: item.studentImage, // Gambar profil denormalisasi
               initial: AppHelper.getInitials(item.name ?? 'US'),
               bgColor: AppHelper.getBgImageColor(item.id ?? ''),
-              width: 40,
-              height: 40,
-              borderRadius: 40,
+              width: 44,
+              height: 44,
+              borderRadius: 44,
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -744,9 +855,35 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                       await controller.terminateStudent(item.id!, context);
                     } else if (value == 'activate') {
                       await controller.activateStudent(item.id!, context);
+                    } else if (value == 'transfer') {
+                      AppModal.show(
+                        context: context,
+                        builder: (ctx) => ClassroomPickerDialog(
+                          selectedClassroom: Rxn<ClassroomModel>(),
+                          onClassroomSelected: (classroom) async {
+                            if (classroom != null) {
+                              await controller.transferStudentClass(oldAdmission: item, targetClassroom: classroom);
+                            }
+                          },
+                        ),
+                      );
                     }
                   },
                   itemBuilder: (context) => [
+                    if (item.admissionStatus == 'active')
+                      PopupMenuItem(
+                        value: 'transfer',
+                        child: Row(
+                          children: const [
+                            Icon(Remix.arrow_left_right_line, size: 18, color: Colors.blueAccent),
+                            SizedBox(width: 12),
+                            Text(
+                              'Transfer Kelas',
+                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.blueAccent),
+                            ),
+                          ],
+                        ),
+                      ),
                     PopupMenuItem(
                       value: 'delete',
                       child: Row(

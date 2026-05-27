@@ -26,6 +26,23 @@ class StudentIdCardPrintController extends GetxController {
   final selectedElement = 'Pilih Elemen...'.obs;
   final selectedClassIdsToPrint = <String>[].obs;
 
+  // --- NEW VARIABLES FOR SPECIFIC STUDENT SELECTION ---
+  final availableStudentsForPrint = <StudentAdmissionModel>[].obs;
+  final selectedStudentIdsToPrint = <String>[].obs;
+  final isFetchingStudents = false.obs;
+  // TAMBAHKAN INI: State untuk fitur pencarian
+  final searchStudentQuery = ''.obs;
+
+  // TAMBAHKAN INI: Getter untuk memfilter siswa berdasarkan pencarian
+  List<StudentAdmissionModel> get filteredStudentsForPrint {
+    if (searchStudentQuery.value.isEmpty) {
+      return availableStudentsForPrint;
+    }
+    return availableStudentsForPrint.where((student) {
+      return (student.name ?? '').toLowerCase().contains(searchStudentQuery.value.toLowerCase());
+    }).toList();
+  }
+
   final printFront = true.obs;
   final printBack = true.obs;
 
@@ -105,6 +122,53 @@ class StudentIdCardPrintController extends GetxController {
     }
   }
 
+  // --- NEW METHODS FOR STUDENT SELECTION ---
+  void toggleClassroomSelection(String classId, bool isSelected) {
+    if (isSelected) {
+      selectedClassIdsToPrint.add(classId);
+    } else {
+      selectedClassIdsToPrint.remove(classId);
+    }
+    _fetchStudentsForSelectedClasses();
+  }
+
+  Future<void> _fetchStudentsForSelectedClasses() async {
+    if (selectedClassIdsToPrint.isEmpty) {
+      availableStudentsForPrint.clear();
+      selectedStudentIdsToPrint.clear();
+      searchStudentQuery.value = '';
+      return;
+    }
+
+    isFetchingStudents.value = true;
+    searchStudentQuery.value = '';
+    try {
+      List<StudentAdmissionModel> targetAdmissions = [];
+      String? activeYear = setting.schoolSetting.value?.runningYear;
+      Query query = dbRefs.studentAdmissionRef.where('admission_status', isEqualTo: 'active');
+      if (activeYear != null) query = query.where('running_year', isEqualTo: activeYear);
+
+      // Fetch students in chunks of 10 to satisfy Firestore 'whereIn' limits
+      for (var i = 0; i < selectedClassIdsToPrint.length; i += 10) {
+        final chunk = selectedClassIdsToPrint.skip(i).take(10).toList();
+        final snap = await query.where('classroom_id', whereIn: chunk).get();
+        targetAdmissions.addAll(snap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).toList());
+      }
+
+      // Sort by student name
+      targetAdmissions.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+
+      availableStudentsForPrint.value = targetAdmissions;
+
+      // By default, select all students in the selected classes
+      selectedStudentIdsToPrint.value = targetAdmissions.map((e) => e.id!).where((id) => id.isNotEmpty).toList();
+    } catch (e) {
+      debugPrint("Error fetching students: $e");
+    } finally {
+      isFetchingStudents.value = false;
+    }
+  }
+
   Future<void> fetchIdCardTemplate() async {
     try {
       final doc = await dbRefs.settingRef.collection('settings').doc('id_card_template').get();
@@ -144,19 +208,11 @@ class StudentIdCardPrintController extends GetxController {
 
       await dbRefs.settingRef.collection('settings').doc('id_card_template').set(template.value!.toMap());
 
-      List<StudentAdmissionModel> targetAdmissions = [];
-      String? activeYear = setting.schoolSetting.value?.runningYear;
-      Query query = dbRefs.studentAdmissionRef.where('admission_status', isEqualTo: 'active');
-      if (activeYear != null) query = query.where('running_year', isEqualTo: activeYear);
-
-      for (var i = 0; i < selectedClassIdsToPrint.length; i += 10) {
-        final chunk = selectedClassIdsToPrint.skip(i).take(10).toList();
-        final snap = await query.where('classroom_id', whereIn: chunk).get();
-        targetAdmissions.addAll(snap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).toList());
-      }
+      // --- UPDATED LOGIC: Use the specifically selected students ---
+      List<StudentAdmissionModel> targetAdmissions = availableStudentsForPrint.where((s) => s.id != null && selectedStudentIdsToPrint.contains(s.id)).toList();
 
       if (targetAdmissions.isEmpty) {
-        if (context.mounted) AppSnackbar.error(context, "Tidak ada siswa aktif di kelas yang dipilih.");
+        if (context.mounted) AppSnackbar.error(context, "Tidak ada siswa yang dipilih untuk dicetak.");
         return;
       }
 

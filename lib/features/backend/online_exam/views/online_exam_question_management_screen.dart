@@ -3,6 +3,7 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/question/question_model.dart';
@@ -128,7 +129,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
-          // 1. TABS (Tinggi diperkecil)
+          // 1. TABS
           SliverPersistentHeader(
             pinned: true,
             delegate: _StickyHeaderDelegate(
@@ -149,7 +150,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing, vertical: 6),
               child: Obx(
-                () => Column(
+                    () => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildCompactSearchBar(),
@@ -371,7 +372,8 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
             ),
           ],
         );
-      } else if (_activeTabIndex.value == 1 && _controller.displayQuestions.isNotEmpty) {
+      }
+      else if (_activeTabIndex.value == 1 && _controller.displayQuestions.isNotEmpty) {
         return Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
@@ -563,6 +565,8 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
   Widget _buildCompactQuestionCard(QuestionModel question, int index) {
     return Obx(() {
       final isAdded = _controller.addedQuestionIds.contains(question.id);
+      final bool isAddedTab = _activeTabIndex.value == 0;
+      final String groupName = _controller.getGroupName(question.groupId);
 
       return InkWell(
         onTap: () => _showQuestionDetailsBottomSheet(context, question, index),
@@ -586,15 +590,53 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                    child: Text(
-                      QuestionModel.questionTypeText(question.questionType) ?? '',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                  // Wrapper untuk Tipe Pertanyaan dan Label Folder (Hanya tampil di tab Added)
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                          child: Text(
+                            QuestionModel.questionTypeText(question.questionType) ?? '',
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                          ),
+                        ),
+                        // Menampilkan Tag Nama Grup jika di Tab Added dan ada Folder-nya
+                        if (isAddedTab && question.groupId != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).dividerColor.withOpacity(0.08),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.2)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(EvaIcons.folderOutline, size: 10, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    groupName,
+                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  // Tombol Add/Remove
                   InkWell(
                     onTap: () => _controller.toggleQuestionSelection(question),
                     borderRadius: BorderRadius.circular(6),

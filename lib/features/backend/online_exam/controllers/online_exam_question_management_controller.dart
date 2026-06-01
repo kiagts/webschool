@@ -223,15 +223,12 @@ class OnlineExamQuestionManagementController extends GetxController {
 
     List<String> groupIds = addedQuestions.map((question) => question.groupId ?? '').where((id) => id.isNotEmpty).toSet().toList();
     if (groupIds.isNotEmpty) {
+      // Data grup yang belum ada di referensi lokal
       final existingGroupIds = allReferencedGroups.map((group) => group.id).toSet();
       final newGroupIds = groupIds.where((id) => !existingGroupIds.contains(id)).toList();
+
       if (newGroupIds.isNotEmpty) {
-        final newGroups = await FirebaseService.getItemsByListId<QuestionGroupModel>(
-          collectionRef: dbRefs.questionGroupRef,
-          listIds: newGroupIds,
-          fromFirestore: (doc) => QuestionGroupModel.fromFirestore(doc),
-        );
-        allReferencedGroups.addAll(newGroups);
+        await _fetchMissingQuestionGroupsBatch(newGroupIds);
       }
     }
   }
@@ -279,7 +276,7 @@ class OnlineExamQuestionManagementController extends GetxController {
       updateDisplayAddedQuestions();
 
       if (question.groupId != null && !allReferencedGroups.any((group) => group.id == question.groupId)) {
-        _fetchMissingQuestionGroup(question.groupId!);
+        _fetchMissingQuestionGroupsBatch([question.groupId!]);
       }
     }
   }
@@ -291,14 +288,29 @@ class OnlineExamQuestionManagementController extends GetxController {
     updateDisplayAddedQuestions();
   }
 
-  Future<void> _fetchMissingQuestionGroup(String groupId) async {
+  // --- BATCH FETCH GROUP ---
+  Future<void> _fetchMissingQuestionGroupsBatch(List<String> groupIds) async {
+    if (groupIds.isEmpty) return;
     try {
-      DocumentSnapshot doc = await dbRefs.questionGroupRef.doc(groupId).get();
-      if (doc.exists) {
-        allReferencedGroups.add(QuestionGroupModel.fromFirestore(doc));
-      }
+      final newGroups = await FirebaseService.getItemsByListId<QuestionGroupModel>(
+        collectionRef: dbRefs.questionGroupRef,
+        listIds: groupIds,
+        fromFirestore: (doc) => QuestionGroupModel.fromFirestore(doc),
+      );
+      allReferencedGroups.addAll(newGroups);
+      allReferencedGroups.refresh(); // Memicu update pada Obx yang mendengarkan state grup
     } catch (e) {
-      debugPrint('Error fetching missing question group: $e');
+      debugPrint('Error batch fetching missing question groups: $e');
+    }
+  }
+
+  // Helper untuk mendapatkan nama grup dari referensi lokal
+  String getGroupName(String? groupId) {
+    if (groupId == null || groupId.isEmpty) return 'Root';
+    try {
+      return allReferencedGroups.firstWhere((g) => g.id == groupId).title ?? 'Unknown Folder';
+    } catch (e) {
+      return 'Loading...';
     }
   }
 
@@ -315,6 +327,8 @@ class OnlineExamQuestionManagementController extends GetxController {
 
   void addAllDisplayedQuestions() {
     bool isAnyNewAdded = false;
+    Set<String> missingGroupIds = {};
+
     for (var question in displayQuestions) {
       if (!addedQuestionIds.contains(question.id)) {
         addedQuestionIds.add(question.id);
@@ -322,9 +336,14 @@ class OnlineExamQuestionManagementController extends GetxController {
         isAnyNewAdded = true;
 
         if (question.groupId != null && !allReferencedGroups.any((group) => group.id == question.groupId)) {
-          _fetchMissingQuestionGroup(question.groupId!);
+          missingGroupIds.add(question.groupId!);
         }
       }
+    }
+
+    // Fetch batch semua folder yang belum ada datanya di state
+    if (missingGroupIds.isNotEmpty) {
+      _fetchMissingQuestionGroupsBatch(missingGroupIds.toList());
     }
 
     if (isAnyNewAdded) {

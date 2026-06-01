@@ -2,6 +2,7 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/global_controller.dart';
@@ -205,6 +206,23 @@ class Sidebar extends StatelessWidget {
                   );
                 }),
               ),
+            ),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+              ),
+              child: Obx(() {
+                if (c.appVersion.value.isEmpty) {
+                  return const Center(child: SizedBox(height: 12, width: 12, child: CircularProgressIndicator(strokeWidth: 2)));
+                }
+                return Text(
+                  "App Version ${c.appVersion.value}",
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: _iconInactive, fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.5),
+                );
+              }),
             ),
           ],
         ),
@@ -487,16 +505,27 @@ class SidebarController extends GetxController {
   var isAdminExpanded = false.obs;
   var isAttendanceExpanded = false.obs;
   var isStudentMarksExpanded = false.obs;
+  var appVersion = ''.obs;
 
   @override
   void onInit() {
     super.onInit();
     syncWithRoute(Get.currentRoute);
+    _fetchAppVersion();
   }
 
   void toggleAdmin() => isAdminExpanded.value = !isAdminExpanded.value;
   void toggleAttendance() => isAttendanceExpanded.value = !isAttendanceExpanded.value;
   void toggleStudentMarks() => isStudentMarksExpanded.value = !isStudentMarksExpanded.value;
+
+  Future<void> _fetchAppVersion() async {
+    try {
+      PackageInfo packageInfo = await PackageInfo.fromPlatform();
+      appVersion.value = "${packageInfo.version} (${packageInfo.buildNumber})";
+    } catch (e) {
+      appVersion.value = "Unknown"; // Fallback
+    }
+  }
 
   void syncWithRoute(String location) {
     if (location.startsWith(AppUrl.teacherAttendance) || location.startsWith(AppUrl.subjectAttendanceTeacherReport) || location.startsWith(AppUrl.subjectAttendanceStudentReport) || location.startsWith(AppUrl.manageTeacherAttendance) || location.startsWith(AppUrl.institutionAttendanceReport)) {

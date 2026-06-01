@@ -9,6 +9,7 @@ import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:no_screenshot/no_screenshot.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:screenshot/screenshot.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -52,12 +53,13 @@ class ExamPlayerScreen extends StatefulWidget {
 
 class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBindingObserver {
   late final ExamPlayerController controller;
+  final ScreenshotController screenshotController = ScreenshotController();
 
   // --- VARIABEL UNTUK AI PROCTORING ---
-  ProctoringHelper? _proctoringHelper;
+
   CameraController? _cameraController; // <-- TAMBAHKAN INI
   bool _isProctoringActive = false;
-  final Rx<Offset> _camPos = const Offset(20, 80).obs;
+  final Rx<Offset> _camPos = const Offset(0, 0).obs;
 
   // STATE UNTUK FLOATING MESSAGE
   final RxBool _isMessageMinimized = false.obs;
@@ -82,6 +84,28 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       ),
       tag: widget.examResultId ?? widget.examId,
     );
+
+    // ========================================================
+    // TENTUKAN POSISI KAMERA DI TENGAH BAWAH NOTCH
+    // ========================================================
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Lebar container kameramu adalah 30 (berdasarkan kode di baris bawah)
+      const double cameraWidth = 30.0;
+      final double screenWidth = MediaQuery.of(context).size.width;
+
+      // Mengambil tinggi status bar / notch HP
+      final double topPadding = MediaQuery.of(context).padding.top;
+
+      // Sumbu X: Titik tengah layar dikurangi setengah dari lebar kamera
+      final double centerX = (screenWidth / 2) - (cameraWidth / 2);
+
+      // Sumbu Y: Tepat di bawah notch ditambah sedikit jarak (misal: 10 pixel)
+      final double topY = topPadding;
+
+      // Perbarui posisi _camPos
+      _camPos.value = Offset(centerX, topY);
+    });
+    // ========================================================
 
     // MENDENGARKAN STATUS LOAD EXAM DARI CONTROLLER
     // Karena butuh data exam.value dari Firebase sebelum inisialisasi AI
@@ -163,25 +187,25 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     // ========================================================
     final schoolId = Get.find<InstitutionSettingController>().schoolSetting.value?.id ?? 'UNKNOWN_SCHOOL';
 
-    _proctoringHelper = ProctoringHelper(
-      schoolId: schoolId,
-      examId: widget.examId,
-      examResultId: widget.examResultId ?? controller.activeExamResult.value?.id ?? '',
-      onViolationDetected: (type, title, message, photoUrl) {
-        controller.showWarningDialog(
-          type,
-          title,
-          message,
-          isAiViolation: true,
-          photoUrl: photoUrl,
-          onDialogClosed: () {
-            _proctoringHelper?.resume();
-          },
-        );
-      },
-    );
-
-    await _proctoringHelper!.initialize();
+    // _proctoringHelper = ProctoringHelper(
+    //   schoolId: schoolId,
+    //   examId: widget.examId,
+    //   examResultId: widget.examResultId ?? controller.activeExamResult.value?.id ?? '',
+    //   onViolationDetected: (type, title, message, photoUrl) {
+    //     controller.showWarningDialog(
+    //       type,
+    //       title,
+    //       message,
+    //       isAiViolation: true,
+    //       photoUrl: photoUrl,
+    //       onDialogClosed: () {
+    //         _proctoringHelper?.resume();
+    //       },
+    //     );
+    //   },
+    // );
+    //
+    // await _proctoringHelper!.initialize();
 
     try {
       final cameras = await availableCameras();
@@ -197,7 +221,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       await _cameraController!.initialize();
 
       _cameraController!.startImageStream((CameraImage image) {
-        _proctoringHelper?.processCameraImage(image, _cameraController!.description, _cameraController!);
+        //_proctoringHelper?.processCameraImage(image, _cameraController!.description, _cameraController!);
       });
 
       if (mounted) {
@@ -210,64 +234,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     }
   }
 
-  // void _initProctoringIfNeeded() async {
-  //   if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
-  //
-  //   final isAiEnabled = controller.exam.value?.enableAiProctoring ?? false;
-  //
-  //   if (isAiEnabled) {
-  //     final schoolId = Get.find<InstitutionSettingController>().schoolSetting.value?.id ?? 'UNKNOWN_SCHOOL';
-  //
-  //     _proctoringHelper = ProctoringHelper(
-  //       schoolId: schoolId,
-  //       examId: widget.examId,
-  //       examResultId: widget.examResultId ?? controller.activeExamResult.value?.id ?? '',
-  //       onViolationDetected: (type, title, message, photoUrl) {
-  //         controller.showWarningDialog(
-  //           type,
-  //           title,
-  //           message,
-  //           isAiViolation: true,
-  //           photoUrl: photoUrl,
-  //           onDialogClosed: () {
-  //             _proctoringHelper?.resume();
-  //           },
-  //         );
-  //       },
-  //     );
-  //
-  //     await _proctoringHelper!.initialize();
-  //
-  //     // --- INISIALISASI KAMERA ---
-  //     try {
-  //       final cameras = await availableCameras();
-  //       final frontCamera = cameras.firstWhere((c) => c.lensDirection == CameraLensDirection.front);
-  //
-  //       _cameraController = CameraController(
-  //         frontCamera,
-  //         ResolutionPreset.low, // Low agar stream ringan dan HP tidak panas
-  //         enableAudio: false,
-  //         imageFormatGroup: UniversalPlatform.isAndroid ? ImageFormatGroup.yuv420 : ImageFormatGroup.bgra8888,
-  //       );
-  //
-  //       await _cameraController!.initialize();
-  //
-  //       // Mulai alirkan gambar ke ProctoringHelper
-  //       _cameraController!.startImageStream((CameraImage image) {
-  //         _proctoringHelper?.processCameraImage(image, _cameraController!.description, _cameraController!);
-  //       });
-  //
-  //       if (mounted) {
-  //         setState(() {
-  //           _isProctoringActive = true;
-  //         });
-  //       }
-  //     } catch (e) {
-  //       debugPrint("Gagal inisialisasi kamera UI: $e");
-  //     }
-  //   }
-  // }
-
   @override
   void dispose() {
     _noScreenshot.screenshotOn();
@@ -277,7 +243,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     // Hentikan Kamera dengan Bersih
     _cameraController?.stopImageStream();
     _cameraController?.dispose();
-    _proctoringHelper?.dispose(); // Hentikan kamera dan YOLO
+    //_proctoringHelper?.dispose(); // Hentikan kamera dan YOLO
 
     if (UniversalPlatform.isAndroid || UniversalPlatform.isIOS) {
       stopKioskMode().catchError((e) => debugPrint('Error stopping kiosk mode on dispose: $e'));
@@ -305,7 +271,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
 
         // 2. Putus aliran memori kamera agar tidak crash
         _cameraController?.stopImageStream();
-        _proctoringHelper?.isPaused = true;
+        //_proctoringHelper?.isPaused = true;
 
         // 3. Tembakkan dosa fatal ke Firebase via Controller
         controller.showWarningDialog(
@@ -1132,18 +1098,15 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                           );
                         },
                         child: Container(
-                          width: 60,
-                          height: 70,
+                          width: 30,
+                          height: 40,
                           decoration: BoxDecoration(
                             color: Colors.black,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppTheme.blue.withOpacity(0.5), width: 2),
-                            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
+                            // border: Border.all(color: AppTheme.blue.withOpacity(0.5), width: 2),
+                            // boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
                           ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            // Menggunakan _cameraController lokal dari UI
-                            child: CameraPreview(_cameraController!),
+                          child: CameraPreview(
+                            _cameraController!,
                           ),
                         ),
                       ),

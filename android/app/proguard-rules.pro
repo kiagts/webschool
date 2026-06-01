@@ -8,3 +8,8 @@
 -dontwarn kotlinx.parcelize.Parcelize
 # Keep Stripe classes
 -keep class com.stripe.** { *; }
+
+# Mengabaikan error missing class pada SnakeYAML
+-dontwarn java.beans.**
+-dontwarn org.yaml.snakeyaml.**
+-keep class org.yaml.snakeyaml.** { *; }

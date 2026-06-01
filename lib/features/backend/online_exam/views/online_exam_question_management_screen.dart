@@ -3,7 +3,6 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
-import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/question/question_model.dart';
@@ -145,7 +144,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
             ),
           ),
 
-          // 2. SEARCH & BREADCRUMB
+          // 2. SEARCH, BREADCRUMB & BATCH ACTIONS
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing, vertical: 6),
@@ -159,6 +158,8 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
                       _buildBreadcrumbs(),
                     ],
                     const SizedBox(height: 10),
+                    _buildBatchActionsRow(),
+                    const SizedBox(height: 5),
                   ],
                 ),
               ),
@@ -268,14 +269,12 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
           hintText: _activeTabIndex.value == 0 ? "Search added questions..." : "Search folders or questions...",
           hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13, fontWeight: FontWeight.normal),
           prefixIcon: Icon(EvaIcons.searchOutline, size: 20, color: Colors.grey.shade400),
-          // TOMBOL REFRESH DIKEMBALIKAN (Selalu Muncul)
           suffixIcon: IconButton(
             iconSize: 18,
             onPressed: () {
               _searchTextController.clear();
               _controller.searchQuery.value = '';
               _debounceTimer?.cancel();
-              // Memaksa refresh konten folder
               if (_activeTabIndex.value == 1) {
                 _controller.refreshDirectory();
               } else {
@@ -336,6 +335,75 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
         physics: const BouncingScrollPhysics(),
         child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: trails),
       );
+    });
+  }
+
+  Widget _buildBatchActionsRow() {
+    return Obx(() {
+      if (_activeTabIndex.value == 0 && _controller.displayAddedQuestions.isNotEmpty) {
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            InkWell(
+              onTap: () {
+                _controller.removeAllAddedQuestions();
+              },
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.red.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.red.withOpacity(0.2)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: const [
+                    Icon(Remix.delete_bin_line, size: 14, color: Colors.red),
+                    SizedBox(width: 6),
+                    Text(
+                      "Remove All Added",
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.red),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      } else if (_activeTabIndex.value == 1 && _controller.displayQuestions.isNotEmpty) {
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            InkWell(
+              onTap: () {
+                _controller.addAllDisplayedQuestions();
+              },
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Theme.of(context).colorScheme.primary.withOpacity(0.2)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Remix.add_line, size: 14, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 6),
+                    Text(
+                      "Add All Loaded",
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      }
+      return const SizedBox.shrink();
     });
   }
 
@@ -409,7 +477,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
               crossAxisCount: ResponsiveBuilder.isMobile(context) ? 2 : 4,
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
-              mainAxisExtent: 45, // Sangat compact
+              mainAxisExtent: 45,
             ),
             itemCount: _controller.currentGroups.length,
             itemBuilder: (context, index) {
@@ -456,7 +524,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
             padding: const EdgeInsets.only(bottom: 80),
             physics: const NeverScrollableScrollPhysics(),
             crossAxisCount: ResponsiveBuilder.isMobile(context) ? 1 : 2,
-            mainAxisSpacing: 10, // Jarak sangat dekat
+            mainAxisSpacing: 10,
             crossAxisSpacing: 10,
             itemCount: _controller.displayQuestions.length,
             itemBuilder: (context, index) {
@@ -501,7 +569,7 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
         borderRadius: BorderRadius.circular(12),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.all(12), // Padding tipis
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: isAdded ? Theme.of(context).colorScheme.primary.withOpacity(0.04) : Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(12),
@@ -553,7 +621,6 @@ class _OnlineExamQuestionManagementScreenState extends State<OnlineExamQuestionM
               ),
               const SizedBox(height: 10),
 
-              // Tampilan Konten Penuh
               ViewQuestionContent(question: question),
 
               const SizedBox(height: 10),

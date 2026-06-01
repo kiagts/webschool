@@ -39,8 +39,8 @@ class OnlineExamQuestionManagementController extends GetxController {
   final RxBool hasMorePages = false.obs;
   final RxBool hasMoreAddedPages = false.obs;
 
-  final int pageSize = 20;
-  final int addedPageSize = 30;
+  final int pageSize = 50;
+  final int addedPageSize = 50;
 
   final RxString searchQuery = ''.obs;
   String _lastSearchQuery = '';
@@ -299,6 +299,37 @@ class OnlineExamQuestionManagementController extends GetxController {
       }
     } catch (e) {
       debugPrint('Error fetching missing question group: $e');
+    }
+  }
+
+  // --- BATCH ACTIONS ---
+
+  void removeAllAddedQuestions() {
+    addedQuestionIds.clear();
+    addedQuestions.clear();
+    totalAddedItems.value = 0;
+    displayAddedQuestions.clear();
+    currentAddedPage.value = 1;
+    hasMoreAddedPages.value = false;
+  }
+
+  void addAllDisplayedQuestions() {
+    bool isAnyNewAdded = false;
+    for (var question in displayQuestions) {
+      if (!addedQuestionIds.contains(question.id)) {
+        addedQuestionIds.add(question.id);
+        addedQuestions.add(question);
+        isAnyNewAdded = true;
+
+        if (question.groupId != null && !allReferencedGroups.any((group) => group.id == question.groupId)) {
+          _fetchMissingQuestionGroup(question.groupId!);
+        }
+      }
+    }
+
+    if (isAnyNewAdded) {
+      totalAddedItems.value = addedQuestions.length;
+      updateDisplayAddedQuestions();
     }
   }
 }

@@ -1,4 +1,3 @@
-import 'package:camera/camera.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -31,6 +30,9 @@ import '../../../../shared_components/backend/widget/static_watermark_painter.da
 import '../controllers/exam_player_controller.dart';
 import '../helpers/proctoring_helper.dart';
 
+// [UPDATE] Import package Ultralytics YOLO
+import 'package:ultralytics_yolo/ultralytics_yolo.dart';
+
 class ExamPlayerScreen extends StatefulWidget {
   final String examId;
   final String? examResultId;
@@ -56,8 +58,8 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
   final ScreenshotController screenshotController = ScreenshotController();
 
   // --- VARIABEL UNTUK AI PROCTORING ---
-
-  CameraController? _cameraController; // <-- TAMBAHKAN INI
+  ProctoringHelper? _proctoringHelper;
+  final YOLOViewController _yoloViewController = YOLOViewController(); // [UPDATE] Pengganti CameraController
   bool _isProctoringActive = false;
   final Rx<Offset> _camPos = const Offset(0, 0).obs;
 
@@ -66,6 +68,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
   String _lastMessage = "";
 
   final _noScreenshot = NoScreenshot.instance;
+  final RxBool _isCameraExpanded = false.obs;
 
   @override
   void initState() {
@@ -89,26 +92,18 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     // TENTUKAN POSISI KAMERA DI TENGAH BAWAH NOTCH
     // ========================================================
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Lebar container kameramu adalah 30 (berdasarkan kode di baris bawah)
-      const double cameraWidth = 30.0;
+      // [UPDATE] Ukuran diperbesar sedikit menjadi 80 agar YOLO bisa me-render UI native tanpa error crop
+      const double cameraWidth = 80.0;
       final double screenWidth = MediaQuery.of(context).size.width;
 
-      // Mengambil tinggi status bar / notch HP
       final double topPadding = MediaQuery.of(context).padding.top;
-
-      // Sumbu X: Titik tengah layar dikurangi setengah dari lebar kamera
       final double centerX = (screenWidth / 2) - (cameraWidth / 2);
-
-      // Sumbu Y: Tepat di bawah notch ditambah sedikit jarak (misal: 10 pixel)
       final double topY = topPadding;
 
-      // Perbarui posisi _camPos
       _camPos.value = Offset(centerX, topY);
     });
     // ========================================================
 
-    // MENDENGARKAN STATUS LOAD EXAM DARI CONTROLLER
-    // Karena butuh data exam.value dari Firebase sebelum inisialisasi AI
     ever(controller.loading, (bool isLoading) {
       if (!isLoading && !_isProctoringActive) {
         _initProctoringIfNeeded();
@@ -120,7 +115,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     if (!UniversalPlatform.isAndroid && !UniversalPlatform.isIOS) return;
 
     final isAiEnabled = controller.exam.value?.enableAiProctoring ?? false;
-    if (!isAiEnabled) return; // Jika ujian tidak pakai AI, langsung berhenti.
+    if (!isAiEnabled) return;
 
     // ========================================================
     // 1. CEK DAN MINTA IZIN KAMERA
@@ -134,13 +129,12 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     // 2. JIKA SISWA MENOLAK IZIN KAMERA
     // ========================================================
     if (!permissionStatus.isGranted) {
-      // Tampilkan Dialog Paksaan (Tidak bisa di-dismiss/diklik di luar)
       if (mounted) {
         showDialog(
           context: context,
           barrierDismissible: false,
           builder: (context) => WillPopScope(
-            onWillPop: () async => false, // Kunci tombol back HP
+            onWillPop: () async => false,
             child: AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
               title: Row(
@@ -158,7 +152,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                 TextButton(
                   onPressed: () {
                     Navigator.pop(context);
-                    openAppSettings(); // Membuka pengaturan HP otomatis
+                    openAppSettings();
                   },
                   child: const Text("Buka Pengaturan"),
                 ),
@@ -169,7 +163,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                   ),
                   onPressed: () {
                     Navigator.pop(context);
-                    // Panggil fungsi ini lagi untuk mengecek ulang izinnya
                     _initProctoringIfNeeded();
                   },
                   child: const Text("Cek Ulang Izin", style: TextStyle(color: Colors.white)),
@@ -179,7 +172,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
           ),
         );
       }
-      return; // 🛑 HENTIKAN PROSES SETUP AI DI SINI KARENA TIDAK ADA IZIN
+      return;
     }
 
     // ========================================================
@@ -187,50 +180,32 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     // ========================================================
     final schoolId = Get.find<InstitutionSettingController>().schoolSetting.value?.id ?? 'UNKNOWN_SCHOOL';
 
-    // _proctoringHelper = ProctoringHelper(
-    //   schoolId: schoolId,
-    //   examId: widget.examId,
-    //   examResultId: widget.examResultId ?? controller.activeExamResult.value?.id ?? '',
-    //   onViolationDetected: (type, title, message, photoUrl) {
-    //     controller.showWarningDialog(
-    //       type,
-    //       title,
-    //       message,
-    //       isAiViolation: true,
-    //       photoUrl: photoUrl,
-    //       onDialogClosed: () {
-    //         _proctoringHelper?.resume();
-    //       },
-    //     );
-    //   },
-    // );
-    //
-    // await _proctoringHelper!.initialize();
+    _proctoringHelper = ProctoringHelper(
+      schoolId: schoolId,
+      examId: widget.examId,
+      examResultId: widget.examResultId ?? controller.activeExamResult.value?.id ?? '',
+      yoloController: _yoloViewController,
+      onViolationDetected: (type, title, message, photoUrl) {
+        controller.showWarningDialog(
+          type,
+          title,
+          message,
+          isAiViolation: true,
+          photoUrl: photoUrl,
+          onDialogClosed: () {
+            _proctoringHelper?.resume();
+          },
+        );
+      },
+    );
 
-    try {
-      final cameras = await availableCameras();
-      final frontCamera = cameras.firstWhere((c) => c.lensDirection == CameraLensDirection.front);
+    await _proctoringHelper!.initialize();
 
-      _cameraController = CameraController(
-        frontCamera,
-        ResolutionPreset.low,
-        enableAudio: false,
-        imageFormatGroup: UniversalPlatform.isAndroid ? ImageFormatGroup.yuv420 : ImageFormatGroup.bgra8888,
-      );
-
-      await _cameraController!.initialize();
-
-      _cameraController!.startImageStream((CameraImage image) {
-        //_proctoringHelper?.processCameraImage(image, _cameraController!.description, _cameraController!);
+    // Kamera stream otomatis dijalankan oleh widget YOLOView di build()
+    if (mounted) {
+      setState(() {
+        _isProctoringActive = true;
       });
-
-      if (mounted) {
-        setState(() {
-          _isProctoringActive = true;
-        });
-      }
-    } catch (e) {
-      debugPrint("Gagal inisialisasi kamera UI: $e");
     }
   }
 
@@ -240,10 +215,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     WidgetsBinding.instance.removeObserver(this);
     Get.delete<ExamPlayerController>(tag: widget.examResultId ?? widget.examId);
 
-    // Hentikan Kamera dengan Bersih
-    _cameraController?.stopImageStream();
-    _cameraController?.dispose();
-    //_proctoringHelper?.dispose(); // Hentikan kamera dan YOLO
+    _proctoringHelper?.dispose();
 
     if (UniversalPlatform.isAndroid || UniversalPlatform.isIOS) {
       stopKioskMode().catchError((e) => debugPrint('Error stopping kiosk mode on dispose: $e'));
@@ -255,25 +227,16 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
   void didChangeAppLifecycleState(AppLifecycleState state) async {
     super.didChangeAppLifecycleState(state);
 
-    // Mengeksekusi HANYA saat siswa KEMBALI ke dalam aplikasi (Resumed)
-    // dan sebelumnya ujian sedang diawasi AI.
     if (state == AppLifecycleState.resumed && _isProctoringActive) {
-      // Cek diam-diam status kameranya saat ini
       final status = await Permission.camera.status;
 
       if (!status.isGranted) {
-        // HACKER TERTANGKAP! Siswa terdeteksi mencabut izin di background
-
-        // 1. Matikan indikator kamera melayang di UI
         setState(() {
           _isProctoringActive = false;
         });
 
-        // 2. Putus aliran memori kamera agar tidak crash
-        _cameraController?.stopImageStream();
-        //_proctoringHelper?.isPaused = true;
+        _proctoringHelper?.isPaused = true;
 
-        // 3. Tembakkan dosa fatal ke Firebase via Controller
         controller.showWarningDialog(
           "CAMERA_REVOKED",
           "Pelanggaran Fatal",
@@ -281,9 +244,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
           isAiViolation: true,
         );
 
-        // 4. Panggil ulang fungsi setup AI.
-        // Karena izinnya sudah false, fungsi ini akan langsung memunculkan
-        // Dialog Paksaan (Buka Pengaturan) yang tidak bisa ditutup oleh siswa!
         _initProctoringIfNeeded();
       }
     }
@@ -327,7 +287,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                   _buildStudentInfo(context),
                   const SizedBox(height: 24),
                   Text(
-                    exam.title ?? 'Exam',
+                    exam.title,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   if (exam.description?.isNotEmpty ?? false) ...[
@@ -346,7 +306,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         _detailItem(context, "Duration", "${exam.durationMinutes} mins", EvaIcons.clockOutline, AppTheme.orange),
-                        _detailItem(context, "Pass Grade", "${exam.passingGrade ?? 0}", EvaIcons.awardOutline, AppTheme.green),
+                        _detailItem(context, "Pass Grade", "${exam.passingGrade}", EvaIcons.awardOutline, AppTheme.green),
                         _detailItem(context, "Questions", "$displayCount", EvaIcons.questionMarkCircleOutline, AppTheme.blue),
                       ],
                     ),
@@ -1085,33 +1045,105 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                   bottomNavigationBar: buildBottomBar(),
                 ),
 
-                if (_isProctoringActive && _cameraController != null && _cameraController!.value.isInitialized && !isPaused)
+                // ========================================================
+                // INTEGRASI YOLO VIEW (Kamera Pengawas Floating)
+                // ========================================================
+                if (_isProctoringActive && !isPaused)
                   Obx(
-                    () => Positioned(
-                      left: _camPos.value.dx,
-                      top: _camPos.value.dy,
-                      child: GestureDetector(
-                        onPanUpdate: (details) {
-                          _camPos.value = Offset(
-                            _camPos.value.dx + details.delta.dx,
-                            _camPos.value.dy + details.delta.dy,
-                          );
-                        },
-                        child: Container(
-                          width: 30,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: Colors.black,
-                            // border: Border.all(color: AppTheme.blue.withOpacity(0.5), width: 2),
-                            // boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
-                          ),
-                          child: CameraPreview(
-                            _cameraController!,
+                    () {
+                      // Tentukan ukuran berdasarkan state isExpanded
+                      final isExpanded = _isCameraExpanded.value;
+                      final double containerWidth = isExpanded ? 120.0 : 40.0;
+                      final double containerHeight = isExpanded ? 180.0 : 60.0;
+
+                      return Positioned(
+                        left: _camPos.value.dx,
+                        top: _camPos.value.dy,
+                        child: GestureDetector(
+                          onPanUpdate: (details) {
+                            _camPos.value = Offset(
+                              _camPos.value.dx + details.delta.dx,
+                              _camPos.value.dy + details.delta.dy,
+                            );
+                          },
+                          // Gunakan AnimatedContainer untuk efek transisi yang halus
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOut,
+                            width: containerWidth,
+                            height: containerHeight,
+                            decoration: BoxDecoration(
+                              color: Colors.black,
+                              borderRadius: BorderRadius.circular(isExpanded ? 12 : 5),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.3),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Stack(
+                              children: [
+                                // 1. Layer Kamera YOLO
+                                Positioned.fill(
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(isExpanded ? 12 : 5),
+                                    child: FittedBox(
+                                      fit: BoxFit.cover,
+                                      child: SizedBox(
+                                        width: 320,
+                                        height: 480,
+                                        child: Material(
+                                          color: Colors.transparent,
+                                          child: YOLOView(
+                                            confidenceThreshold: 0.7,
+                                            modelPath: YOLO.defaultOfficialModel() ?? 'yolo26n',
+                                            useGpu: false,
+                                            controller: _yoloViewController,
+                                            lensFacing: LensFacing.front,
+                                            onResult: (results) {
+                                              _proctoringHelper?.processYoloResults(results);
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+
+                                // 2. Layer Tombol Overlay (Expand/Collapse)
+                                Positioned(
+                                  top: 4,
+                                  right: 4,
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      _isCameraExpanded.toggle();
+                                    },
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 300),
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withOpacity(0.5),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      // Menggunakan icon standar material agar pasti tersedia
+                                      child: Icon(
+                                        isExpanded ? Icons.close_fullscreen : Icons.open_in_full,
+                                        color: Colors.white,
+                                        size: isExpanded ? 20 : 12,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
+
                 if (isPaused)
                   Positioned.fill(
                     child: AbsorbPointer(

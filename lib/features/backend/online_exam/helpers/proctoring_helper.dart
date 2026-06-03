@@ -65,8 +65,8 @@ class ProctoringHelper {
       final String label = recognition.className.toLowerCase();
       final double confidence = recognition.confidence;
 
-      // 1. CONFIDENCE 70%
-      if (confidence < 0.70) continue;
+      // 1. CONFIDENCE 60%
+      if (confidence < 0.60) continue;
 
       // 2. HITUNG LUAS BOUNDING BOX (Sudah diperbaiki!)
       double boxArea = 0.0;
@@ -106,7 +106,11 @@ class ProctoringHelper {
       _deviceDetectedCounter++;
       if (_deviceDetectedCounter >= _deviceTolerance) {
         _deviceDetectedCounter = 0;
-        _triggerViolation("DEVICE_DETECTED", "Perangkat Terlarang", "Sistem melihat Handphone, Mouse, atau Remote di area ujian.");
+        _triggerViolation(
+          "DEVICE_DETECTED",
+          "Perangkat Terlarang",
+          "Sistem mendeteksi keberadaan perangkat yang tidak diizinkan di sekitar area ujian Anda.",
+        );
       }
     } else {
       _deviceDetectedCounter = 0;
@@ -120,7 +124,11 @@ class ProctoringHelper {
       if (_noFaceSince == null) {
         _noFaceSince = now; // Mulai hitung mundur
       } else if (now.difference(_noFaceSince!).inSeconds >= 120) {
-        _triggerViolation("NO_FACE", "Wajah Tidak Terdeteksi", "Wajah Anda keluar dari area kamera lebih dari 2 Menit.");
+        _triggerViolation(
+          "NO_FACE",
+          "Wajah Tidak Terdeteksi",
+          "Sistem kehilangan pelacakan wajah Anda. Harap selalu menatap ke arah layar selama ujian berlangsung.",
+        );
         _noFaceSince = null; // Reset setelah trigger
       }
     } else {
@@ -132,7 +140,11 @@ class ProctoringHelper {
       if (_multipleFaceSince == null) {
         _multipleFaceSince = now; // Mulai hitung mundur joki
       } else if (now.difference(_multipleFaceSince!).inSeconds >= 120) {
-        _triggerViolation("MULTIPLE_FACES", "Peringatan Joki", "Terdeteksi lebih dari satu orang di layar selama lebih dari 2 Menit.");
+        _triggerViolation(
+          "MULTIPLE_FACES",
+          "Aktivitas Mencurigakan",
+          "Sistem mendeteksi kehadiran orang lain di dalam area pengawasan kamera.",
+        );
         _multipleFaceSince = null; // Reset setelah trigger
       }
     } else {

@@ -96,7 +96,7 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
             ),
           ),
 
-          // 4. OVERLAY LOADING (Saat Inisialisasi Profil / Memproses Absen)
+          // 4. OVERLAY LOADING
           Obx(() {
             if (controller.isInitializing.value) {
               return Container(
@@ -127,12 +127,12 @@ class _StudentQrScannerScreenState extends State<StudentQrScannerScreen> {
                       CircularProgressIndicator(color: Theme.of(context).primaryColor),
                       const SizedBox(height: 20),
                       Text(
-                        "Memverifikasi Kehadiran...",
+                        "Memverifikasi...",
                         style: TextStyle(color: Colors.white.withOpacity(0.9), fontWeight: FontWeight.bold, fontSize: 15),
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        "Mohon tunggu sebentar",
+                        "Mengecek sesi absensi yang aktif",
                         style: TextStyle(color: Colors.grey, fontSize: 12),
                       ),
                     ],

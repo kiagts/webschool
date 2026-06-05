@@ -1097,7 +1097,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                                         child: Material(
                                           color: Colors.transparent,
                                           child: YOLOView(
-                                            confidenceThreshold: 0.6,
+                                            confidenceThreshold: 0.55,
                                             modelPath: YOLO.defaultOfficialModel() ?? 'yolo26n',
                                             useGpu: false,
                                             controller: _yoloViewController,

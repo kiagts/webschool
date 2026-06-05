@@ -183,12 +183,8 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                           subtitle: "Buka layar penuh QR Code. Siswa memindai dari HP",
                           onTap: () {
                             Navigator.pop(ctx);
-                            final sessionTitle = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value)?.title;
                             AppRoutes.pushGlobalScreen(
-                              child: DynamicQrAttendanceScreen(
-                                eventId: controller.selectedSessionId.value,
-                                eventTitle: sessionTitle,
-                              ),
+                              child: DynamicQrAttendanceScreen(),
                             );
                           },
                         ),

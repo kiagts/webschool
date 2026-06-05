@@ -23,7 +23,7 @@ class ProctoringHelper {
 
   // --- COUNTERS DOSA UNTUK BARANG (Tetap Menggunakan Frame) ---
   int _deviceDetectedCounter = 0;
-  final int _deviceTolerance = 5;
+  final int _deviceTolerance = 2;
 
   final Function(String type, String title, String message, String? photoUrl) onViolationDetected;
   final YOLOViewController yoloController;
@@ -65,8 +65,8 @@ class ProctoringHelper {
       final String label = recognition.className.toLowerCase();
       final double confidence = recognition.confidence;
 
-      // 1. CONFIDENCE 60%
-      if (confidence < 0.60) continue;
+      // 1. CONFIDENCE 55%
+      if (confidence < 0.55) continue;
 
       // 2. HITUNG LUAS BOUNDING BOX (Sudah diperbaiki!)
       double boxArea = 0.0;

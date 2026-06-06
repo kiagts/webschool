@@ -7,30 +7,36 @@ import 'package:intl/intl.dart';
 
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
-// Sesuaikan path import AttendanceRecordsScreen jika berbeda
 import '../../../institution_attendance/views/attendance_records_screen.dart';
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
+import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
 // --- MODEL INTERNAL UNTUK TAB SESI ---
 class TeacherTodaySessionTab {
-  final String? id;
+  final String id;
   final String title;
   final Color color;
   final IconData icon;
+
+  final bool isHoliday;
+  final String? holidayMessage;
+
   final CustomAttendanceSessionModel? eventModel;
   final AttendanceSpecialCaseModel? specialCaseModel;
 
   TeacherTodaySessionTab({
-    this.id,
+    required this.id,
     required this.title,
     required this.color,
     required this.icon,
+    this.isHoliday = false,
+    this.holidayMessage,
     this.eventModel,
     this.specialCaseModel,
   });
@@ -44,7 +50,7 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
   final isSwitchingSession = false.obs;
 
   final availableSessions = RxList<TeacherTodaySessionTab>([]);
-  final selectedSessionId = RxnString();
+  final selectedSessionId = RxString('');
 
   List<StudentAdmissionModel> allActiveStudents = [];
 
@@ -52,7 +58,10 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
   final presentCount = 0.obs;
   final lateCount = 0.obs;
 
-  // --- Tambahkan variabel ini untuk menyimpan subscription Stream ---
+  // State Khusus Libur
+  final isHolidayState = false.obs;
+  final holidayMessageState = ''.obs;
+
   StreamSubscription<QuerySnapshot>? _recordsSubscription;
 
   int get absentCount {
@@ -68,7 +77,6 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
 
   @override
   void onClose() {
-    // Batalkan listener saat widget/controller dihancurkan
     _recordsSubscription?.cancel();
     super.onClose();
   }
@@ -81,42 +89,88 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
       final endOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day, 23, 59, 59));
       final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
 
+      // Fetch semua murid yang aktif untuk populasi data
       final admissionSnap = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get();
       allActiveStudents = admissionSnap.docs.map((doc) => StudentAdmissionModel.fromFirestore(doc)).toList();
 
       List<TeacherTodaySessionTab> tabs = [];
 
-      final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
-      AttendanceSpecialCaseModel? specialCase;
-      if (specialSnap.docs.isNotEmpty) {
-        specialCase = AttendanceSpecialCaseModel.fromFirestore(specialSnap.docs.first);
+      bool isHoliday = false;
+      String dailyTitle = 'Absensi Harian';
+      String holidayMessage = 'Today is Free!';
+
+      // 1. CEK LIBUR NASIONAL / ACARA KHUSUS DARI SPECIAL CASES
+      final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
+
+      AttendanceSpecialCaseModel? validSpecialCase;
+      for (var doc in specialSnap.docs) {
+        final sc = AttendanceSpecialCaseModel.fromFirestore(doc);
+        // Karena ini Dashboard Murid, kita cek yang menargetkan Murid
+        if (sc.appliesGlobally || sc.isForAllStudents || sc.participantType == 'classroom') {
+          validSpecialCase = sc;
+          break;
+        }
       }
 
-      if (specialCase != null && specialCase.isHoliday && !specialCase.allowDailyAttendance) {
+      if (validSpecialCase != null) {
+        if (!validSpecialCase.allowDailyAttendance) {
+          isHoliday = true;
+          dailyTitle = validSpecialCase.title ?? 'Holiday';
+          holidayMessage = validSpecialCase.note ?? validSpecialCase.description ?? 'Today is Free!';
+        } else {
+          dailyTitle = validSpecialCase.title ?? 'Absensi Harian (Khusus)';
+        }
+      } else {
+        // 2. JIKA TIDAK ADA SPECIAL CASE, CEK JADWAL RUTIN SEKOLAH (AKHIR PEKAN)
+        final rulesSnap = await dbRefs.attendanceRuleRef.get();
+        if (rulesSnap.exists) {
+          final rules = InstitutionAttendanceModel.fromFirestore(rulesSnap);
+          final dayName = DateFormat('EEEE').format(today).toLowerCase();
+
+          // Mengecek jadwal RUTIN SISWA, karena kita memantau siswa
+          final ruleForToday = rules.studentRule.dailyRules[dayName];
+
+          if (ruleForToday == null || !ruleForToday.isActive) {
+            isHoliday = true;
+            dailyTitle = 'Libur Akhir Pekan';
+            holidayMessage = 'Jadwal rutin sekolah tutup di hari libur.';
+          }
+        }
+      }
+
+      // 3. TAMBAHKAN TAB HARIAN (LIBUR / AKTIF)
+      if (isHoliday) {
         tabs.add(
           TeacherTodaySessionTab(
-            id: null,
-            title: specialCase.title ?? 'Libur Nasional',
-            color: Colors.redAccent,
-            icon: EvaIcons.calendarOutline,
-            specialCaseModel: specialCase,
+            id: 'daily',
+            title: dailyTitle,
+            color: const Color(0xFF4CAF50),
+            icon: EvaIcons.smilingFaceOutline,
+            isHoliday: true,
+            holidayMessage: holidayMessage,
+            specialCaseModel: validSpecialCase,
           ),
         );
       } else {
         tabs.add(
           TeacherTodaySessionTab(
-            id: null,
-            title: specialCase != null ? (specialCase.title ?? 'Aturan Khusus') : "Jadwal Harian",
+            id: 'daily',
+            title: dailyTitle,
             color: Colors.green,
-            icon: EvaIcons.checkmarkCircle2Outline,
-            specialCaseModel: specialCase,
+            icon: EvaIcons.clockOutline,
+            specialCaseModel: validSpecialCase,
           ),
         );
       }
 
+      // 4. CEK EVENT ATTENDANCE
       final eventSnap = await dbRefs.customAttendancesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
+
       for (var doc in eventSnap.docs) {
         final event = CustomAttendanceSessionModel.fromFirestore(doc);
+
+        // Lewati jika Event ditutup atau ini khusus event guru (kita memantau murid)
+        if (event.isClosed) continue;
         if (event.targetParticipants == 'teacher') continue;
 
         tabs.add(
@@ -142,13 +196,12 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
     }
   }
 
-  Future<void> switchSession(String? sessionId) async {
+  Future<void> switchSession(String sessionId) async {
     if (selectedSessionId.value == sessionId && !isLoading.value) return;
 
     selectedSessionId.value = sessionId;
     isSwitchingSession.value = true;
 
-    // Batalkan stream sebelumnya jika user berpindah tab
     await _recordsSubscription?.cancel();
 
     try {
@@ -158,13 +211,24 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
         return;
       }
 
+      // Menerapkan UI State
+      isHolidayState.value = selectedTab.isHoliday;
+      holidayMessageState.value = selectedTab.holidayMessage ?? '';
+
+      // Jika Libur, Matikan Pencarian Database
+      if (isHolidayState.value) {
+        totalTargetStudents.value = 0;
+        presentCount.value = 0;
+        lateCount.value = 0;
+        isSwitchingSession.value = false;
+        return;
+      }
+
       int targetCount = 0;
 
-      if (sessionId == null) {
+      if (sessionId == 'daily') {
         final sc = selectedTab.specialCaseModel;
-        if (sc != null && sc.isHoliday && !sc.allowDailyAttendance) {
-          targetCount = 0;
-        } else if (sc != null && sc.participantType == 'classroom' && sc.participantIds != null) {
+        if (sc != null && sc.participantType == 'classroom' && sc.participantIds != null) {
           targetCount = allActiveStudents.where((s) => sc.participantIds!.contains(s.classroomId)).length;
         } else {
           targetCount = allActiveStudents.length;
@@ -183,15 +247,8 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
       totalTargetStudents.value = targetCount;
 
       final dateStr = DateFormat('dd-MM-yyyy').format(DateTime.now());
-      Query query;
+      Query query = sessionId == 'daily' ? dbRefs.dailyAttendanceRecordsRef(dateId: dateStr) : dbRefs.customAttendanceRecordsRef(sessionId: sessionId);
 
-      if (sessionId == null) {
-        query = dbRefs.dailyAttendanceRecordsRef(dateId: dateStr);
-      } else {
-        query = dbRefs.customAttendanceRecordsRef(sessionId: sessionId);
-      }
-
-      // --- Gunakan snapshots().listen() untuk Real-time Updates ---
       _recordsSubscription = query.snapshots().listen(
         (recordsSnap) {
           int tempPresent = 0;
@@ -226,7 +283,7 @@ class TeacherTodayAttendanceOverviewController extends GetxController {
 }
 
 // ============================================================================
-// UBAH MENJADI STATEFUL WIDGET
+// WIDGET UI UTAMA
 // ============================================================================
 class TeacherTodayAttendanceOverviewCard extends StatefulWidget {
   const TeacherTodayAttendanceOverviewCard({super.key});
@@ -241,13 +298,11 @@ class _TeacherTodayAttendanceOverviewCardState extends State<TeacherTodayAttenda
   @override
   void initState() {
     super.initState();
-    // Inisialisasi controller
     controller = Get.put(TeacherTodayAttendanceOverviewController());
   }
 
   @override
   void dispose() {
-    // Hapus controller dari memori untuk mencegah memory leak
     Get.delete<TeacherTodayAttendanceOverviewController>();
     super.dispose();
   }
@@ -287,7 +342,7 @@ class _TeacherTodayAttendanceOverviewCardState extends State<TeacherTodayAttenda
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text("Kehadiran Hari Ini", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                        const Text("Pemantauan Absensi", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                         const SizedBox(height: 2),
                         Text(
                           DateFormat('EEEE, dd MMM yyyy').format(DateTime.now()),
@@ -374,7 +429,7 @@ class _TeacherTodayAttendanceOverviewCardState extends State<TeacherTodayAttenda
                   ),
                 ),
               )
-            else
+            else if (controller.availableSessions.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
                 child: Container(
@@ -411,6 +466,34 @@ class _TeacherTodayAttendanceOverviewCardState extends State<TeacherTodayAttenda
                       height: 50,
                       child: Center(child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))),
                     )
+                  // TAMPILAN JIKA SESI INI ADALAH HARI LIBUR
+                  : controller.isHolidayState.value
+                  ? Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF4CAF50).withOpacity(0.05),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFF4CAF50).withOpacity(0.15)),
+                      ),
+                      child: Column(
+                        children: [
+                          const Icon(EvaIcons.smilingFaceOutline, size: 40, color: Color(0xFF4CAF50)),
+                          const SizedBox(height: 12),
+                          const Text(
+                            "Today is Free!",
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF4CAF50)),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : "Tidak ada absensi murid yang perlu dipantau hari ini.",
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ),
+                    )
+                  // TAMPILAN NORMAL (STATISTIK ABSENSI)
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [

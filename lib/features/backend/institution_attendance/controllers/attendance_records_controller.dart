@@ -6,6 +6,7 @@ import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
+import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart'; // Import ini untuk membaca aturan jadwal sekolah rutin
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
@@ -36,6 +37,10 @@ class AttendanceRecordsController extends GetxController {
   final selectedSessionId = RxnString();
 
   final studentRecords = RxList<Map<String, dynamic>>([]);
+
+  // --- STATE KHUSUS HARI LIBUR ---
+  final isHolidayState = false.obs;
+  final holidayMessageState = ''.obs;
 
   // --- FITUR FILTER & SEARCH ---
   final filterMode = 'all'.obs;
@@ -113,15 +118,50 @@ class AttendanceRecordsController extends GetxController {
   Future<void> _fetchSessionsAndRecords() async {
     isLoading.value = true;
     try {
+      // Reset State Libur
+      isHolidayState.value = false;
+      holidayMessageState.value = '';
+
       final startOfDay = Timestamp.fromDate(DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day));
       final endOfDay = Timestamp.fromDate(DateTime(selectedDate.value.year, selectedDate.value.month, selectedDate.value.day, 23, 59, 59));
 
       String dailyTitle = 'Absensi Harian Rutin';
-      final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
 
-      if (specialSnap.docs.isNotEmpty) {
-        final specialCase = AttendanceSpecialCaseModel.fromFirestore(specialSnap.docs.first);
-        dailyTitle = 'Harian: ${specialCase.title ?? 'Aturan Khusus'}';
+      // 1. CEK LIBUR NASIONAL / ACARA KHUSUS DARI SPECIAL CASES
+      final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
+
+      AttendanceSpecialCaseModel? validSpecialCase;
+      for (var doc in specialSnap.docs) {
+        final sc = AttendanceSpecialCaseModel.fromFirestore(doc);
+        if (sc.appliesGlobally || sc.isForAllStudents || sc.participantType == 'classroom') {
+          validSpecialCase = sc;
+          break;
+        }
+      }
+
+      if (validSpecialCase != null) {
+        if (!validSpecialCase.allowDailyAttendance) {
+          isHolidayState.value = true;
+          dailyTitle = validSpecialCase.title ?? 'Libur Nasional';
+          holidayMessageState.value = validSpecialCase.note ?? validSpecialCase.description ?? 'Today is Free!';
+        } else {
+          dailyTitle = 'Harian: ${validSpecialCase.title ?? 'Aturan Khusus'}';
+        }
+      } else {
+        // 2. JIKA TIDAK ADA SPECIAL CASE, CEK JADWAL RUTIN SEKOLAH (AKHIR PEKAN)
+        final rulesSnap = await dbRefs.attendanceRuleRef.get();
+        if (rulesSnap.exists) {
+          final rules = InstitutionAttendanceModel.fromFirestore(rulesSnap);
+          final dayName = DateFormat('EEEE').format(selectedDate.value).toLowerCase();
+
+          final ruleForToday = rules.studentRule.dailyRules[dayName];
+
+          if (ruleForToday == null || !ruleForToday.isActive) {
+            isHolidayState.value = true;
+            dailyTitle = 'Libur Akhir Pekan';
+            holidayMessageState.value = 'Jadwal rutin sekolah tutup di hari libur.';
+          }
+        }
       }
 
       List<AttendanceSessionItem> sessions = [AttendanceSessionItem(id: null, title: dailyTitle, type: 'daily')];
@@ -130,6 +170,8 @@ class AttendanceRecordsController extends GetxController {
 
       for (var doc in eventSnap.docs) {
         final event = CustomAttendanceSessionModel.fromFirestore(doc);
+        if (event.isClosed) continue;
+        if (event.targetParticipants == 'teacher') continue;
         sessions.add(AttendanceSessionItem(id: event.id, title: event.title, type: 'event'));
       }
 
@@ -150,6 +192,17 @@ class AttendanceRecordsController extends GetxController {
   Future<void> _fetchRecordsOnly() async {
     isFetchingRecords.value = true;
     try {
+      // JIKA HARI LIBUR & Memilih Sesi Harian -> Langsung kosongkan statistik
+      final currentSession = availableSessions.firstWhereOrNull((s) => s.id == selectedSessionId.value);
+      if (isHolidayState.value && currentSession?.type == 'daily') {
+        studentRecords.clear();
+        totalStudents.value = 0;
+        presentCount.value = 0;
+        lateCount.value = 0;
+        absentCount.value = 0;
+        return; // Hentikan Fetch
+      }
+
       final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
       final dateId = DateFormat('dd-MM-yyyy').format(selectedDate.value);
 
@@ -167,7 +220,7 @@ class AttendanceRecordsController extends GetxController {
       Map<String, AttendanceRecordModel> recordsMap = {};
       for (var doc in recordsSnap.docs) {
         final record = AttendanceRecordModel.fromFirestore(doc);
-        recordsMap[record.id] = record;
+        recordsMap[record.id] = record; // Tetap menggunakan record.id sesuai data awal Anda
       }
 
       List<Map<String, dynamic>> combinedList = [];
@@ -185,7 +238,7 @@ class AttendanceRecordsController extends GetxController {
         String? scannedBy;
 
         if (record != null) {
-          status = record.status;
+          status = record.status ?? 'absent';
           checkInTime = record.checkInTime;
           checkOutTime = record.checkOutTime;
           checkInStatus = record.checkInStatus;

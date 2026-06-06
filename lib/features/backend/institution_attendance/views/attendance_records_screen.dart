@@ -188,17 +188,6 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                             );
                           },
                         ),
-                        // const SizedBox(height: 12),
-                        // _buildBottomSheetOption(
-                        //   icon: EvaIcons.hardDriveOutline,
-                        //   color: Colors.purple,
-                        //   title: "Sinkronisasi Fingerprint",
-                        //   subtitle: "Tarik data terbaru dari mesin ZKTeco / Biometrik",
-                        //   onTap: () {
-                        //     Navigator.pop(ctx);
-                        //     AppSnackbar.success(context, "Proses sinkronisasi berjalan di latar belakang...");
-                        //   },
-                        // ),
                       ],
                     ),
             ),
@@ -263,6 +252,12 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
         final isAdmin = userController.userData.value?.role == 'admin';
         final isOfficer = userController.isAttendanceOfficer;
 
+        // PENAMBAHAN: Cek jika sesi yang dipilih adalah harian dan sedang libur
+        final currentSession = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value);
+        final isCurrentSessionHoliday = controller.isHolidayState.value && currentSession?.type == 'daily';
+
+        if (isCurrentSessionHoliday) return const SizedBox.shrink();
+
         // Hanya tampilkan jika Admin atau Guru yang ditunjuk sebagai Petugas
         if (isAdmin || isOfficer) {
           return FloatingActionButton.extended(
@@ -287,6 +282,10 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
 
       body: Obx(() {
         if (controller.isLoading.value) return const Center(child: LoadingAnimationWidget());
+
+        // PENAMBAHAN: Cek State Hari Libur
+        final currentSession = controller.availableSessions.firstWhereOrNull((s) => s.id == controller.selectedSessionId.value);
+        final isCurrentSessionHoliday = controller.isHolidayState.value && currentSession?.type == 'daily';
 
         return Center(
           child: ConstrainedBox(
@@ -376,9 +375,7 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                         ),
                         const SizedBox(height: 24),
 
-                        _buildStatsGrid(),
-                        const SizedBox(height: 32),
-
+                        // TAB SESI DIPINDAHKAN KE ATAS AGAR TETAP BISA DIKLIK SAAT LIBUR
                         if (controller.availableSessions.length > 1) ...[
                           const Text("Jadwal Sesi & Event", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                           const SizedBox(height: 12),
@@ -398,126 +395,161 @@ class _AttendanceRecordsScreenState extends State<AttendanceRecordsScreen> {
                           const SizedBox(height: 24),
                         ],
 
-                        Row(
-                          children: [
-                            const Text("Daftar Siswa", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                            const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(12)),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _buildFilterBtn("Semua", "all"),
-                                  _buildFilterBtn("Hadir", "attended"),
-                                  _buildFilterBtn("Alpa", "absent"),
-                                ],
-                              ),
+                        // PENAMBAHAN: KONDISIONAL TAMPILAN LIBUR VS NORMAL
+                        if (isCurrentSessionHoliday) ...[
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF4CAF50).withOpacity(0.05),
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(color: const Color(0xFF4CAF50).withOpacity(0.15)),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                onChanged: (val) => controller.searchQuery.value = val,
-                                decoration: InputDecoration(
-                                  hintText: "Cari nama siswa...",
-                                  hintStyle: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor),
-                                  prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).disabledColor),
-                                  isDense: true,
-                                  filled: true,
-                                  fillColor: Theme.of(context).scaffoldBackgroundColor,
-                                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3)),
-                                  ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(EvaIcons.smilingFaceOutline, size: 64, color: Color(0xFF4CAF50)),
+                                const SizedBox(height: 16),
+                                const Text(
+                                  "Today is Free!",
+                                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF4CAF50)),
                                 ),
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                              ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : "Tidak ada catatan absensi harian untuk hari libur ini.",
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 12),
-                            InkWell(
-                              onTap: _showClassFilterBottomSheet,
-                              borderRadius: BorderRadius.circular(12),
-                              child: Obx(() {
-                                final isFiltered = controller.selectedClassFilter.value != 'Semua Kelas';
-                                return Container(
-                                  padding: const EdgeInsets.all(11),
-                                  decoration: BoxDecoration(
-                                    color: isFiltered ? Theme.of(context).primaryColor.withOpacity(0.1) : Theme.of(context).scaffoldBackgroundColor,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: isFiltered ? Theme.of(context).primaryColor.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.1)),
-                                  ),
-                                  child: Icon(EvaIcons.funnelOutline, size: 22, color: isFiltered ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                                );
-                              }),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ] else ...[
+                          _buildStatsGrid(),
+                          const SizedBox(height: 32),
 
-                        Obx(() {
-                          if (controller.selectedClassFilter.value != 'Semua Kelas') {
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 8.0),
-                              child: Text(
-                                "Menampilkan kelas: ${controller.selectedClassFilter.value}",
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                          Row(
+                            children: [
+                              const Text("Daftar Siswa", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                              const Spacer(),
+                              Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(12)),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _buildFilterBtn("Semua", "all"),
+                                    _buildFilterBtn("Hadir", "attended"),
+                                    _buildFilterBtn("Alpa", "absent"),
+                                  ],
+                                ),
                               ),
-                            );
-                          }
-                          return const SizedBox.shrink();
-                        }),
-                        const SizedBox(height: 16),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  onChanged: (val) => controller.searchQuery.value = val,
+                                  decoration: InputDecoration(
+                                    hintText: "Cari nama siswa...",
+                                    hintStyle: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor),
+                                    prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).disabledColor),
+                                    isDense: true,
+                                    filled: true,
+                                    fillColor: Theme.of(context).scaffoldBackgroundColor,
+                                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3)),
+                                    ),
+                                  ),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              InkWell(
+                                onTap: _showClassFilterBottomSheet,
+                                borderRadius: BorderRadius.circular(12),
+                                child: Obx(() {
+                                  final isFiltered = controller.selectedClassFilter.value != 'Semua Kelas';
+                                  return Container(
+                                    padding: const EdgeInsets.all(11),
+                                    decoration: BoxDecoration(
+                                      color: isFiltered ? Theme.of(context).primaryColor.withOpacity(0.1) : Theme.of(context).scaffoldBackgroundColor,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: isFiltered ? Theme.of(context).primaryColor.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.1)),
+                                    ),
+                                    child: Icon(EvaIcons.funnelOutline, size: 22, color: isFiltered ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                                  );
+                                }),
+                              ),
+                            ],
+                          ),
+
+                          Obx(() {
+                            if (controller.selectedClassFilter.value != 'Semua Kelas') {
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 8.0),
+                                child: Text(
+                                  "Menampilkan kelas: ${controller.selectedClassFilter.value}",
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                                ),
+                              );
+                            }
+                            return const SizedBox.shrink();
+                          }),
+                          const SizedBox(height: 16),
+                        ], // End Else
                       ],
                     ),
                   ),
                 ),
 
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: kSpacing),
-                  sliver: controller.isFetchingRecords.value
-                      ? const SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.all(40.0),
-                            child: Center(child: CircularProgressIndicator()),
-                          ),
-                        )
-                      : controller.filteredStudentRecords.isEmpty
-                      ? SliverToBoxAdapter(
-                          child: Center(
+                // PENAMBAHAN: SEMBUNYIKAN DAFTAR SISWA JIKA LIBUR
+                if (!isCurrentSessionHoliday)
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+                    sliver: controller.isFetchingRecords.value
+                        ? const SliverToBoxAdapter(
                             child: Padding(
-                              padding: const EdgeInsets.all(40.0),
-                              child: Column(
-                                children: [
-                                  Icon(EvaIcons.inboxOutline, size: 48, color: Theme.of(context).disabledColor.withOpacity(0.5)),
-                                  const SizedBox(height: 12),
-                                  Text("Tidak ada siswa ditemukan.", style: TextStyle(color: Theme.of(context).disabledColor)),
-                                ],
+                              padding: EdgeInsets.all(40.0),
+                              child: Center(child: CircularProgressIndicator()),
+                            ),
+                          )
+                        : controller.filteredStudentRecords.isEmpty
+                        ? SliverToBoxAdapter(
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(40.0),
+                                child: Column(
+                                  children: [
+                                    Icon(EvaIcons.inboxOutline, size: 48, color: Theme.of(context).disabledColor.withOpacity(0.5)),
+                                    const SizedBox(height: 12),
+                                    Text("Tidak ada siswa ditemukan.", style: TextStyle(color: Theme.of(context).disabledColor)),
+                                  ],
+                                ),
                               ),
                             ),
+                          )
+                        : SliverList(
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) {
+                                final data = controller.filteredStudentRecords[index];
+                                return _buildStudentCard(data);
+                              },
+                              childCount: controller.filteredStudentRecords.length,
+                            ),
                           ),
-                        )
-                      : SliverList(
-                          delegate: SliverChildBuilderDelegate(
-                            (context, index) {
-                              final data = controller.filteredStudentRecords[index];
-                              return _buildStudentCard(data);
-                            },
-                            childCount: controller.filteredStudentRecords.length,
-                          ),
-                        ),
-                ),
+                  ),
                 const SliverToBoxAdapter(child: SizedBox(height: 80)), // Ruang ekstra di bawah untuk area FAB
               ],
             ),

@@ -13,23 +13,30 @@ import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
 import 'package:skulhub/models/institution_attendance/attendance_special_case_model.dart';
 import 'package:skulhub/models/institution_attendance/custom_attendance_session_model.dart';
+import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
 // --- MODEL INTERNAL UNTUK TAB SESI ---
 class StaffTodaySessionTab {
-  final String? id;
+  final String id;
   final String title;
   final Color color;
   final IconData icon;
+
+  final bool isHoliday;
+  final String? holidayMessage;
+
   final CustomAttendanceSessionModel? eventModel;
   final AttendanceSpecialCaseModel? specialCaseModel;
 
   StaffTodaySessionTab({
-    this.id,
+    required this.id,
     required this.title,
     required this.color,
     required this.icon,
+    this.isHoliday = false,
+    this.holidayMessage,
     this.eventModel,
     this.specialCaseModel,
   });
@@ -43,13 +50,17 @@ class StaffTodayAttendanceOverviewController extends GetxController {
   final isSwitchingSession = false.obs;
 
   final availableSessions = RxList<StaffTodaySessionTab>([]);
-  final selectedSessionId = RxnString();
+  final selectedSessionId = RxString('');
 
   List<StudentAdmissionModel> allActiveStudents = [];
 
   final totalTargetStudents = 0.obs;
   final presentCount = 0.obs;
   final lateCount = 0.obs;
+
+  // State Khusus Libur
+  final isHolidayState = false.obs;
+  final holidayMessageState = ''.obs;
 
   StreamSubscription<QuerySnapshot>? _recordsSubscription;
 
@@ -83,37 +94,78 @@ class StaffTodayAttendanceOverviewController extends GetxController {
 
       List<StaffTodaySessionTab> tabs = [];
 
-      final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
-      AttendanceSpecialCaseModel? specialCase;
-      if (specialSnap.docs.isNotEmpty) {
-        specialCase = AttendanceSpecialCaseModel.fromFirestore(specialSnap.docs.first);
+      bool isHoliday = false;
+      String dailyTitle = 'Jadwal Harian';
+      String holidayMessage = 'Today is Free!';
+
+      // 1. CEK LIBUR NASIONAL / ACARA KHUSUS DARI SPECIAL CASES
+      final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
+
+      AttendanceSpecialCaseModel? validSpecialCase;
+      for (var doc in specialSnap.docs) {
+        final sc = AttendanceSpecialCaseModel.fromFirestore(doc);
+        if (sc.appliesGlobally || sc.isForAllStudents || sc.participantType == 'classroom') {
+          validSpecialCase = sc;
+          break;
+        }
       }
 
-      if (specialCase != null && specialCase.isHoliday && !specialCase.allowDailyAttendance) {
+      if (validSpecialCase != null) {
+        if (!validSpecialCase.allowDailyAttendance) {
+          isHoliday = true;
+          dailyTitle = validSpecialCase.title ?? 'Libur Nasional';
+          holidayMessage = validSpecialCase.note ?? validSpecialCase.description ?? 'Today is Free!';
+        } else {
+          dailyTitle = validSpecialCase.title ?? 'Aturan Khusus';
+        }
+      } else {
+        // 2. JIKA TIDAK ADA SPECIAL CASE, CEK JADWAL RUTIN SEKOLAH (AKHIR PEKAN)
+        final rulesSnap = await dbRefs.attendanceRuleRef.get();
+        if (rulesSnap.exists) {
+          final rules = InstitutionAttendanceModel.fromFirestore(rulesSnap);
+          final dayName = DateFormat('EEEE').format(today).toLowerCase();
+
+          final ruleForToday = rules.studentRule.dailyRules[dayName];
+
+          if (ruleForToday == null || !ruleForToday.isActive) {
+            isHoliday = true;
+            dailyTitle = 'Libur Akhir Pekan';
+            holidayMessage = 'Jadwal rutin sekolah tutup di hari libur.';
+          }
+        }
+      }
+
+      // 3. TAMBAHKAN TAB HARIAN
+      if (isHoliday) {
         tabs.add(
           StaffTodaySessionTab(
-            id: null,
-            title: specialCase.title ?? 'Libur Nasional',
-            color: Colors.redAccent,
-            icon: EvaIcons.calendarOutline,
-            specialCaseModel: specialCase,
+            id: 'daily',
+            title: dailyTitle,
+            color: const Color(0xFF4CAF50),
+            icon: EvaIcons.smilingFaceOutline,
+            isHoliday: true,
+            holidayMessage: holidayMessage,
+            specialCaseModel: validSpecialCase,
           ),
         );
       } else {
         tabs.add(
           StaffTodaySessionTab(
-            id: null,
-            title: specialCase != null ? (specialCase.title ?? 'Aturan Khusus') : "Jadwal Harian",
+            id: 'daily',
+            title: dailyTitle,
             color: Colors.green,
             icon: EvaIcons.checkmarkCircle2Outline,
-            specialCaseModel: specialCase,
+            specialCaseModel: validSpecialCase,
           ),
         );
       }
 
+      // 4. CEK EVENT ATTENDANCE
       final eventSnap = await dbRefs.customAttendancesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
       for (var doc in eventSnap.docs) {
         final event = CustomAttendanceSessionModel.fromFirestore(doc);
+
+        if (event.isClosed) continue;
         if (event.targetParticipants == 'teacher') continue;
 
         tabs.add(
@@ -139,7 +191,7 @@ class StaffTodayAttendanceOverviewController extends GetxController {
     }
   }
 
-  Future<void> switchSession(String? sessionId) async {
+  Future<void> switchSession(String sessionId) async {
     if (selectedSessionId.value == sessionId && !isLoading.value) return;
 
     selectedSessionId.value = sessionId;
@@ -154,13 +206,24 @@ class StaffTodayAttendanceOverviewController extends GetxController {
         return;
       }
 
+      // Menerapkan UI State
+      isHolidayState.value = selectedTab.isHoliday;
+      holidayMessageState.value = selectedTab.holidayMessage ?? '';
+
+      // Jika Libur, Matikan Pencarian Database
+      if (isHolidayState.value) {
+        totalTargetStudents.value = 0;
+        presentCount.value = 0;
+        lateCount.value = 0;
+        isSwitchingSession.value = false;
+        return;
+      }
+
       int targetCount = 0;
 
-      if (sessionId == null) {
+      if (sessionId == 'daily') {
         final sc = selectedTab.specialCaseModel;
-        if (sc != null && sc.isHoliday && !sc.allowDailyAttendance) {
-          targetCount = 0;
-        } else if (sc != null && sc.participantType == 'classroom' && sc.participantIds != null) {
+        if (sc != null && sc.participantType == 'classroom' && sc.participantIds != null) {
           targetCount = allActiveStudents.where((s) => sc.participantIds!.contains(s.classroomId)).length;
         } else {
           targetCount = allActiveStudents.length;
@@ -179,13 +242,7 @@ class StaffTodayAttendanceOverviewController extends GetxController {
       totalTargetStudents.value = targetCount;
 
       final dateStr = DateFormat('dd-MM-yyyy').format(DateTime.now());
-      Query query;
-
-      if (sessionId == null) {
-        query = dbRefs.dailyAttendanceRecordsRef(dateId: dateStr);
-      } else {
-        query = dbRefs.customAttendanceRecordsRef(sessionId: sessionId);
-      }
+      Query query = sessionId == 'daily' ? dbRefs.dailyAttendanceRecordsRef(dateId: dateStr) : dbRefs.customAttendanceRecordsRef(sessionId: sessionId);
 
       _recordsSubscription = query.snapshots().listen(
         (recordsSnap) {
@@ -364,7 +421,7 @@ class _StaffTodayAttendanceOverviewCardState extends State<StaffTodayAttendanceO
                   ),
                 ),
               )
-            else
+            else if (controller.availableSessions.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
                 child: Container(
@@ -401,6 +458,34 @@ class _StaffTodayAttendanceOverviewCardState extends State<StaffTodayAttendanceO
                       height: 50,
                       child: Center(child: SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))),
                     )
+                  // TAMPILAN JIKA SESI INI ADALAH HARI LIBUR
+                  : controller.isHolidayState.value
+                  ? Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF4CAF50).withOpacity(0.05),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFF4CAF50).withOpacity(0.15)),
+                      ),
+                      child: Column(
+                        children: [
+                          const Icon(EvaIcons.smilingFaceOutline, size: 40, color: Color(0xFF4CAF50)),
+                          const SizedBox(height: 12),
+                          const Text(
+                            "Today is Free!",
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF4CAF50)),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            controller.holidayMessageState.value.isNotEmpty ? controller.holidayMessageState.value : "Tidak ada absensi yang perlu dipantau hari ini.",
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
+                          ),
+                        ],
+                      ),
+                    )
+                  // TAMPILAN NORMAL (STATISTIK ABSENSI)
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [

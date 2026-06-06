@@ -439,6 +439,7 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
       _playBeep(isSuccess: false);
       _showErrorSnackbar(e.toString().replaceAll('Exception: ', ''));
       await Future.delayed(const Duration(seconds: 2));
+    } finally {
       isProcessing.value = false;
     }
   }
@@ -464,7 +465,6 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
     } catch (e) {
       _playBeep(isSuccess: false);
       _showErrorSnackbar(e.toString().replaceAll('Exception: ', ''));
-      isProcessing.value = false;
     }
   }
 

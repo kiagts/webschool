@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -130,6 +131,113 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
     }
   }
 
+  // ===========================================================================
+  // FUNGSI DIALOG CUSTOM UNTUK MENGGANTIKAN SNACKBAR
+  // ===========================================================================
+  void _showResultDialog({
+    required bool isSuccess,
+    required String title,
+    required String message,
+    required VoidCallback onConfirm,
+    String buttonText = "Tutup",
+  }) {
+    if (!context.mounted) return;
+
+    final color = isSuccess ? const Color(0xFF4CAF50) : const Color(0xFFE56A63);
+    final icon = isSuccess ? EvaIcons.checkmarkCircle2 : EvaIcons.closeCircleOutline;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) {
+        return PopScope(
+          canPop: false, // Mencegah back-button menutup dialog tanpa trigger fungsi
+          child: Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            backgroundColor: Theme.of(dialogContext).cardColor,
+            elevation: 0,
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: color.withOpacity(0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, color: color, size: 48),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      color: color,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(dialogContext).colorScheme.onSurface.withOpacity(0.8),
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: color.withOpacity(0.1),
+                        foregroundColor: color,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      onPressed: () {
+                        if (dialogContext.mounted) {
+                          dialogContext.pop(); // Tutup dialog menggunakan go_router
+                        }
+                        onConfirm(); // Jalankan aksi (misal resume kamera atau cancel scan)
+                      },
+                      child: Text(
+                        buttonText,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  String _getSuccessMessage(String mode, String rawStatus) {
+    if (mode == 'checkin') {
+      if (rawStatus == 'late') return "Absen Masuk berhasil, tapi Anda Terlambat.";
+      return "Absen Masuk sukses. Tepat Waktu!";
+    } else {
+      if (rawStatus == 'early') return "Absen Pulang sukses (Pulang Cepat).";
+      if (rawStatus == 'late_checkout') return "Absen Pulang sukses (Terlambat/Lembur).";
+      return "Absen Pulang sukses. Hati-hati di jalan!";
+    }
+  }
+
+  // ===========================================================================
+  // INITIALIZATION & FETCH DATA
+  // ===========================================================================
+
   Future<void> _initStudentData() async {
     isInitializing.value = true;
     try {
@@ -144,7 +252,13 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
 
       await _fetchTodaySessions();
     } catch (e) {
-      _showErrorSnackbar("Gagal memuat data: $e");
+      _showResultDialog(
+        isSuccess: false,
+        title: "Gagal Memuat Data",
+        message: e.toString().replaceAll('Exception: ', ''),
+        buttonText: "Tutup",
+        onConfirm: () {},
+      );
     } finally {
       isInitializing.value = false;
     }
@@ -254,7 +368,6 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
     }
 
     if (validSpecialCase != null) {
-      // PERBAIKAN: Jika allowDailyAttendance false, maka mutlak dianggap Libur (Apapun tipenya)
       if (!validSpecialCase.allowDailyAttendance) {
         isHoliday = true;
         dailyTitle = validSpecialCase.title ?? 'Holiday';
@@ -396,9 +509,18 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
     }
   }
 
+  // ===========================================================================
+  // SCANNING LOGIC
+  // ===========================================================================
+
   Future<void> processBarcode(String rawQrCode) async {
     if (isProcessing.value || selectedSessionId == null || selectedMode == null) return;
     isProcessing.value = true;
+
+    // [PENTING] Pause kamera secara eksplisit segera setelah mendeteksi barcode
+    try {
+      await cameraController.stop();
+    } catch (_) {}
 
     final localScanTimeUtc = DateTime.now().toUtc();
 
@@ -437,8 +559,18 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
       await _executeAttendance(selectedSessionId!, selectedMode!, rawStatus, rawQrCode, trueScanTimeUtc);
     } catch (e) {
       _playBeep(isSuccess: false);
-      _showErrorSnackbar(e.toString().replaceAll('Exception: ', ''));
-      await Future.delayed(const Duration(seconds: 2));
+      _showResultDialog(
+        isSuccess: false,
+        title: "Scan Gagal",
+        message: e.toString().replaceAll('Exception: ', ''),
+        buttonText: "Coba Scan Lagi",
+        onConfirm: () async {
+          // Lanjutkan kamera untuk scan ulang
+          try {
+            await cameraController.start();
+          } catch (_) {}
+        },
+      );
     } finally {
       isProcessing.value = false;
     }
@@ -458,69 +590,38 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
       );
 
       _playBeep(isSuccess: true);
-      _showSuccessFeedback(mode, rawStatus);
-
       await _fetchTodaySessions();
-      await cancelScan();
+
+      _showResultDialog(
+        isSuccess: true,
+        title: "Absensi Berhasil",
+        message: _getSuccessMessage(mode, rawStatus),
+        buttonText: "Selesai",
+        onConfirm: () async {
+          // Selesai scan, tutup scanner dan kembali ke layar menu jadwal
+          await cancelScan();
+        },
+      );
     } catch (e) {
       _playBeep(isSuccess: false);
-      _showErrorSnackbar(e.toString().replaceAll('Exception: ', ''));
+      _showResultDialog(
+        isSuccess: false,
+        title: "Gagal Menyimpan",
+        message: e.toString().replaceAll('Exception: ', ''),
+        buttonText: "Coba Scan Lagi",
+        onConfirm: () async {
+          // Lanjutkan kamera jika penyimpanan ke database gagal
+          try {
+            await cameraController.start();
+          } catch (_) {}
+        },
+      );
     }
   }
 
-  void _showSuccessFeedback(String mode, String rawStatus) {
-    if (!context.mounted) return;
-    String successMessage = "Absensi berhasil dicatat.";
-    Color bgColor = Colors.green;
-
-    if (mode == 'checkin') {
-      if (rawStatus == 'late') {
-        successMessage = "Absen Masuk berhasil, tapi Anda Terlambat.";
-        bgColor = Colors.orange;
-      } else {
-        successMessage = "Absen Masuk sukses. Tepat Waktu!";
-      }
-    } else {
-      if (rawStatus == 'early') {
-        successMessage = "Absen Pulang sukses (Pulang Cepat).";
-        bgColor = Colors.orange;
-      } else if (rawStatus == 'late_checkout') {
-        successMessage = "Absen Pulang sukses (Terlambat/Lembur).";
-        bgColor = Colors.purple;
-      } else {
-        successMessage = "Absen Pulang sukses. Hati-hati di jalan!";
-      }
-    }
-
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          successMessage,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: bgColor,
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
-
-  void _showErrorSnackbar(String message) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message, style: const TextStyle(color: Colors.white)),
-        backgroundColor: Colors.redAccent,
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.all(16),
-        duration: const Duration(seconds: 4),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
+  // ===========================================================================
+  // HELPER METHODS
+  // ===========================================================================
 
   DateTime _parseTime(DateTime referenceDate, String timeStr) {
     final parts = timeStr.split(':');
@@ -585,7 +686,6 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         }
       }
 
-      // PERBAIKAN: Jika allowDailyAttendance == false, maka tolak proses scanning!
       if (applySpecial && !specialCase!.allowDailyAttendance) {
         throw Exception("Absensi harian ditiadakan pada hari ini.");
       }

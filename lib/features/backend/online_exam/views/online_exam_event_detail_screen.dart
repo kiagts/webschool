@@ -1,6 +1,5 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -481,14 +480,14 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                     Obx(() {
                       final hasFilter = controller.selectedSubjectFilter.value != 'Semua Mata Pelajaran';
                       final userRole = controller.userController.userData.value?.role;
-                      final isAdmin = userRole == 'admin' || userRole == 'adminDepartment';
+                      final isAdmin = userRole == 'admin';
 
                       return Padding(
                         padding: const EdgeInsets.only(right: 8.0),
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            controller.isExporting.value
+                            controller.isExporting.value || controller.isPrinting.value
                                 ? const Padding(
                                     padding: EdgeInsets.all(12),
                                     child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -506,6 +505,8 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                                         _showPrintCardsDialog(context);
                                       } else if (value == 'export') {
                                         controller.exportAllResultsToExcel(context);
+                                      } else if (value == 'print_detail_pdf') {
+                                        controller.printDetailedReportPdf(context);
                                       }
                                     },
                                     itemBuilder: (context) => [
@@ -547,6 +548,16 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                                               Icon(EvaIcons.downloadOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
                                               const SizedBox(width: 12),
                                               const Text("Rekap Semua Nilai", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                                            ],
+                                          ),
+                                        ),
+                                        PopupMenuItem(
+                                          value: 'print_detail_pdf',
+                                          child: Row(
+                                            children: [
+                                              Icon(EvaIcons.bookOpenOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                                              const SizedBox(width: 12),
+                                              const Text("Laporan Detail (PDF)", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                                             ],
                                           ),
                                         ),

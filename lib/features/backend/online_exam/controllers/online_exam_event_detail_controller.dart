@@ -26,6 +26,9 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../models/online_exam/exam_result_model.dart';
+import '../helpers/report_all_result_isolate_payload.dart';
+
 enum ExamStatus { active, upcoming, completed }
 
 class OnlineExamEventDetailController extends GetxController {
@@ -645,6 +648,205 @@ class OnlineExamEventDetailController extends GetxController {
       AppSnackbar.error(context, "Export Gagal: $e");
     } finally {
       isExporting.value = false;
+    }
+  }
+
+  // ==========================================
+  // PRINT LAPORAN DETAIL KE PDF (SESUAI FORMAT EXCEL)
+  // ==========================================
+  Future<void> printDetailedReportPdf(BuildContext context) async {
+    if (isPrinting.value) return;
+    isPrinting.value = true;
+
+    try {
+      if (_allExams.isEmpty) throw Exception("Tidak ada data ujian untuk dicetak pada event ini.");
+
+      final currentEvent = event.value;
+      if (currentEvent == null) throw Exception("Event tidak ditemukan");
+
+      // 1. Ambil Nama Sekolah
+      String schoolName = "NAMA INSTITUSI / SEKOLAH";
+      try {
+        final settingDoc = await dbRefs.settingRef.get();
+        if (settingDoc.exists) {
+          final settings = InstitutionSettingModel.fromFirestore(settingDoc);
+          schoolName = settings.name ?? schoolName;
+        }
+      } catch (e) {
+        debugPrint("Failed to fetch school setting: $e");
+      }
+
+      final doc = pw.Document();
+      final timestamp = DateFormat('dd MMM yyyy, HH:mm').format(DateTime.now());
+      bool hasData = false;
+
+      // 2. Kumpulkan semua ID Kelas secara unik dari semua ujian
+      Set<String> uniqueClassIds = {};
+      for (var examModel in _allExams) {
+        uniqueClassIds.addAll(examModel.assignedClassIds);
+      }
+
+      // 3. Konversi ke Model dan Urutkan Kelas secara Ascending (A-Z)
+      List<ClassroomModel> sortedClasses = [];
+      for (var classId in uniqueClassIds) {
+        if (classroomsMap.containsKey(classId)) {
+          sortedClasses.add(classroomsMap[classId]!);
+        }
+      }
+      sortedClasses.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
+
+      // 4. Loop Kelas Terlebih Dahulu
+      for (var classroom in sortedClasses) {
+        final classId = classroom.id ?? '';
+        final students = await getStudentsForClass(classId);
+
+        if (students.isEmpty) continue;
+
+        // Ambil semua ujian yang ditugaskan ke kelas ini & Urutkan
+        List<OnlineExamModel> classExams = _allExams.where((e) => e.assignedClassIds.contains(classId)).toList();
+        classExams.sort((a, b) => (a.title).compareTo(b.title));
+
+        // 5. Loop Ujian di dalam Kelas tersebut
+        for (var examModel in classExams) {
+          final resultsSnap = await dbRefs.examResultsRef.where('examId', isEqualTo: examModel.id).where('classroomId', isEqualTo: classId).get();
+
+          final studentResultsMap = <String, ExamResultModel>{};
+          for (var docSnap in resultsSnap.docs) {
+            final resultModel = ExamResultModel.fromFirestore(docSnap);
+            studentResultsMap[resultModel.studentId] = resultModel;
+          }
+
+          hasData = true;
+
+          // 6. Tambahkan Halaman PDF
+          doc.addPage(
+            pw.MultiPage(
+              pageFormat: PdfPageFormat.a4, // A4 Portrait
+              // Memperbesar margin bottom agar tabel tidak mepet ke bawah saat page-break
+              margin: const pw.EdgeInsets.fromLTRB(24, 24, 24, 40),
+              header: (pw.Context context) {
+                return pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Center(
+                      child: pw.Text("LAPORAN HASIL UJIAN ONLINE", style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                    ),
+                    pw.SizedBox(height: 4),
+                    pw.Center(
+                      child: pw.Text("${currentEvent.title} | ${schoolName.toUpperCase()}", style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                    ),
+                    pw.SizedBox(height: 16),
+                    pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                      children: [
+                        pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            pw.Text('Kelas              : ${classroom.name}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+                            pw.Text('Mata Pelajaran : ${examModel.title}', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+                          ],
+                        ),
+                        pw.Text('Dicetak pada: $timestamp', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+                      ],
+                    ),
+                    pw.SizedBox(height: 12),
+                  ],
+                );
+              },
+              footer: (pw.Context context) {
+                return pw.Container(
+                  alignment: pw.Alignment.centerRight,
+                  // Memberi jarak ekstra antara tabel dan footer
+                  margin: const pw.EdgeInsets.only(top: 16),
+                  child: pw.Text('Halaman ${context.pageNumber} dari ${context.pagesCount}', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey)),
+                );
+              },
+              build: (pw.Context context) {
+                return [
+                  pw.TableHelper.fromTextArray(
+                    headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 8, color: PdfColors.white),
+                    cellPadding: const pw.EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+                    headerDecoration: const pw.BoxDecoration(color: PdfColors.indigo900),
+                    cellStyle: const pw.TextStyle(fontSize: 8),
+                    cellAlignment: pw.Alignment.center,
+                    headerAlignment: pw.Alignment.center,
+                    columnWidths: {
+                      0: const pw.FixedColumnWidth(25),
+                      1: const pw.FlexColumnWidth(3.0),
+                      2: const pw.FlexColumnWidth(1.2), // Kolom status
+                      3: const pw.FlexColumnWidth(1.2),
+                      4: const pw.FlexColumnWidth(1.2),
+                      5: const pw.FlexColumnWidth(1.0),
+                      6: const pw.FlexColumnWidth(1.0),
+                      7: const pw.FlexColumnWidth(1.0),
+                      8: const pw.FlexColumnWidth(1.0),
+                    },
+                    headers: ['No', 'Nama Siswa', 'Status', 'Pelanggaran', 'Terjawab', 'Nilai', 'Mulai', 'Selesai', 'Durasi'],
+                    // Menggunakan List<List<dynamic>> agar cell Status bisa disisipi Widget Text khusus
+                    data: List<List<dynamic>>.generate(students.length, (index) {
+                      final student = students[index];
+                      final resultData = studentResultsMap[student.id];
+
+                      if (resultData == null) {
+                        return [
+                          '${index + 1}',
+                          student.name ?? '-',
+                          // Styling font sangat kecil untuk yang belum ujian
+                          pw.Text('BELUM MULAI', style: const pw.TextStyle(fontSize: 5), textAlign: pw.TextAlign.center),
+                          '-', '-', '-', '-', '-', '-',
+                        ];
+                      }
+
+                      String statusText = resultData.status.name.replaceAll('_', ' ').toUpperCase();
+                      int suspicious = resultData.suspiciousAttempts + resultData.aiSuspiciousAttempts;
+                      String answered = '${resultData.answeredCount}/${resultData.totalQuestionsCount}';
+
+                      String mark = resultData.markPercentage.toStringAsFixed(1);
+
+                      String startTime = '-';
+                      if (resultData.startAt != null) {
+                        startTime = DateFormat('HH:mm').format(resultData.startAt!.toDate());
+                      }
+
+                      String finishTime = '-';
+                      if (resultData.finishAt != null) {
+                        finishTime = DateFormat('HH:mm').format(resultData.finishAt!.toDate());
+                      }
+
+                      String duration = "${(resultData.timeSpentSeconds / 60).toStringAsFixed(0)} m";
+
+                      return [
+                        '${index + 1}',
+                        student.name ?? '-',
+                        // Styling font sangat kecil untuk teks status
+                        pw.Text(statusText, style: const pw.TextStyle(fontSize: 5), textAlign: pw.TextAlign.center),
+                        '$suspicious Kali',
+                        answered,
+                        mark,
+                        startTime,
+                        finishTime,
+                        duration,
+                      ];
+                    }),
+                  ),
+                ];
+              },
+            ),
+          );
+        }
+      }
+
+      if (!hasData) throw Exception("Tidak ada data nilai yang bisa dicetak.");
+
+      // 7. Cetak/Tampilkan PDF
+      await Printing.layoutPdf(
+        onLayout: (PdfPageFormat format) async => doc.save(),
+        name: 'Laporan_Detail_${currentEvent.title.replaceAll(' ', '_')}',
+      );
+    } catch (e) {
+      if (context.mounted) AppSnackbar.error(context, "Gagal mencetak Laporan PDF: $e");
+    } finally {
+      isPrinting.value = false;
     }
   }
 

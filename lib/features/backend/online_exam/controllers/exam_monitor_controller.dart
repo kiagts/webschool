@@ -713,12 +713,21 @@ class ExamMonitorController extends GetxController {
 
       var fileBytes = excel.save();
       if (fileBytes != null) {
-        await FileSaver.instance.saveFile(
-          name: fileName,
-          bytes: Uint8List.fromList(fileBytes),
-          fileExtension: 'xlsx',
-          mimeType: MimeType.microsoftExcel,
-        );
+        if (kIsWeb) {
+          await FileSaver.instance.saveFile(
+            name: fileName,
+            bytes: Uint8List.fromList(fileBytes),
+            fileExtension: 'xlsx',
+            mimeType: MimeType.microsoftExcel,
+          );
+        } else {
+          await FileSaver.instance.saveAs(
+            name: fileName,
+            bytes: Uint8List.fromList(fileBytes),
+            fileExtension: 'xlsx',
+            mimeType: MimeType.microsoftExcel,
+          );
+        }
       }
 
       _showSnackBar(context, "Export Berhasil!");

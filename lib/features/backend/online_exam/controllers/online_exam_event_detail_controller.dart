@@ -766,6 +766,7 @@ class OnlineExamEventDetailController extends GetxController {
                   pw.TableHelper.fromTextArray(
                     headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 8, color: PdfColors.white),
                     cellPadding: const pw.EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+                    headerPadding: const pw.EdgeInsets.symmetric(vertical: 2, horizontal: 4),
                     headerDecoration: const pw.BoxDecoration(color: PdfColors.indigo900),
                     cellStyle: const pw.TextStyle(fontSize: 8),
                     cellAlignment: pw.Alignment.center,

@@ -1,6 +1,6 @@
-import 'dart:ui';
 import 'package:camera/camera.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -32,8 +32,83 @@ import '../../../../shared_components/backend/widget/static_watermark_painter.da
 import '../controllers/exam_player_controller.dart';
 import '../helpers/proctoring_helper.dart';
 
-// 🔹 Import Service YOLO LiteRT Anda di sini nantinya
-// import 'package:skulhub/utils/services/yolo_exam_service.dart';
+// --- CUSTOM PAINTER UNTUK BOUNDING BOX ---
+class BoundingBoxPainter extends CustomPainter {
+  final List<DetectionResult> detections;
+
+  BoundingBoxPainter({required this.detections});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (var detection in detections) {
+      final isViolationItem = ['cell phone', 'remote', 'mouse', 'laptop'].contains(detection.label);
+      // Soft modern color scheme
+      final Color boxColor = isViolationItem
+          ? const Color(0xFFE56A63) // Soft Red
+          : const Color(0xFF4A90E2); // Soft Blue
+
+      final rect = Rect.fromLTWH(
+        detection.rect.left * size.width,
+        detection.rect.top * size.height,
+        detection.rect.width * size.width,
+        detection.rect.height * size.height,
+      );
+
+      // 1. GAMBAR KOTAK (LEBIH TEBAL)
+      final paint = Paint()
+        ..color = boxColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth =
+            5 // Lebih Tebal & Jelas
+        ..strokeCap = StrokeCap.round;
+
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(8)), paint);
+
+      // 2. SETUP TEKS (LEBIH BESAR)
+      final textSpan = TextSpan(
+        text: '${detection.label.toUpperCase()} ${(detection.confidence * 100).toInt()}%',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 15, // Lebih Besar
+          fontWeight: FontWeight.w800, // Font Lebih Tebal
+          letterSpacing: 0.5,
+        ),
+      );
+
+      final textPainter = TextPainter(
+        text: textSpan,
+        textDirection: TextDirection.ltr,
+      );
+      textPainter.layout();
+
+      // 3. BACKGROUND LABEL (Disesuaikan agar teks yang besar muat)
+      final labelBgRect = Rect.fromLTWH(
+        rect.left,
+        rect.top - textPainter.height - 8, // Padding background
+        textPainter.width + 16, // Lebar background ditambah padding
+        textPainter.height + 8, // Tinggi background
+      );
+
+      final bgPaint = Paint()..color = boxColor.withOpacity(0.95);
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(
+          labelBgRect,
+          topLeft: const Radius.circular(6),
+          topRight: const Radius.circular(6),
+          bottomLeft: const Radius.circular(0),
+          bottomRight: const Radius.circular(6),
+        ),
+        bgPaint,
+      );
+
+      // 4. LUKIS TEKS DI ATAS BACKGROUND
+      textPainter.paint(canvas, Offset(rect.left + 8, rect.top - textPainter.height - 4));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant BoundingBoxPainter oldDelegate) => true;
+}
 
 class ExamPlayerScreen extends StatefulWidget {
   final String examId;
@@ -59,7 +134,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
   late final ExamPlayerController controller;
   final ScreenshotController screenshotController = ScreenshotController();
 
-  // --- VARIABEL UNTUK AI PROCTORING ---
   ProctoringHelper? _proctoringHelper;
   CameraController? _cameraController;
 
@@ -73,6 +147,9 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
 
   final _noScreenshot = NoScreenshot.instance;
   final RxBool _isCameraExpanded = false.obs;
+
+  // STATE UNTUK BOUNDING BOX
+  final RxList<DetectionResult> _currentDetections = <DetectionResult>[].obs;
 
   @override
   void initState() {
@@ -92,14 +169,12 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       tag: widget.examResultId ?? widget.examId,
     );
 
-    // Menentukan Posisi Kamera Awal
     WidgetsBinding.instance.addPostFrameCallback((_) {
       const double cameraWidth = 80.0;
       final double screenWidth = MediaQuery.of(context).size.width;
       final double topPadding = MediaQuery.of(context).padding.top;
       final double centerX = (screenWidth / 2) - (cameraWidth / 2);
       final double topY = topPadding;
-
       _camPos.value = Offset(centerX, topY);
     });
 
@@ -116,7 +191,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
     final isAiEnabled = controller.exam.value?.enableAiProctoring ?? false;
     if (!isAiEnabled) return;
 
-    // 1. CEK IZIN KAMERA
     var permissionStatus = await Permission.camera.status;
     if (!permissionStatus.isGranted) {
       permissionStatus = await Permission.camera.request();
@@ -127,7 +201,6 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       return;
     }
 
-    // 2. INISIALISASI KAMERA STANDAR FLUTTER
     try {
       final cameras = await availableCameras();
       final frontCamera = cameras.firstWhere((c) => c.lensDirection == CameraLensDirection.front, orElse: () => cameras.first);
@@ -145,20 +218,28 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       return;
     }
 
-    // 3. SETUP PROCTORING HELPER (DENGAN CALLBACK FOTO)
     final schoolId = Get.find<InstitutionSettingController>().schoolSetting.value?.id ?? 'UNKNOWN_SCHOOL';
 
     _proctoringHelper = ProctoringHelper(
       schoolId: schoolId,
       examId: widget.examId,
       examResultId: widget.examResultId ?? controller.activeExamResult.value?.id ?? '',
+      onDetectionsUpdated: (detections) {
+        _currentDetections.assignAll(detections);
+      },
       capturePhotoCallback: () async {
         try {
           if (_cameraController != null && _cameraController!.value.isInitialized) {
             await _cameraController!.stopImageStream();
-            final photo = await _cameraController!.takePicture();
+
+            // Jeda sejenak agar Bounding Box selesai digambar
+            await Future.delayed(const Duration(milliseconds: 150));
+
+            // SCREENSHOT HANYA AREA KAMERA (LENGKAP DENGAN BOUNDING BOX)
+            final Uint8List? screenshotBytes = await screenshotController.capture();
+
             _startAiStream();
-            return await photo.readAsBytes();
+            return screenshotBytes;
           }
         } catch (e) {
           debugPrint("Gagal mengambil bukti foto: $e");
@@ -197,13 +278,11 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       if (_isProcessingFrame || _proctoringHelper?.isPaused == true) return;
 
       _frameCount++;
-      if (_frameCount % 10 != 0) return; // Proses setiap 10 frame
+      if (_frameCount % 5 != 0) return; // Proses setiap 5 frame
 
       _isProcessingFrame = true;
       try {
-        // 🔹 NANTINYA LEMPAR GAMBAR KE SERVICE LITER YOL0 ANDA DI SINI
-        // List<DetectedObject> results = await _yoloService.detect(image);
-        // _proctoringHelper?.processYoloResults(results);
+        await _proctoringHelper!.processCameraFrame(image);
       } catch (e) {
         debugPrint("Error AI Processing: $e");
       } finally {
@@ -1098,7 +1177,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                 ),
 
                 // ========================================================
-                // UI KAMERA BARU MENGGUNAKAN CameraPreview STANDAR
+                // UI KAMERA DENGAN OBX DAN SCREENSHOT WRAPPER
                 // ========================================================
                 if (_isProctoringActive && !isPaused && _cameraController != null && _cameraController!.value.isInitialized)
                   Obx(
@@ -1117,6 +1196,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                               _camPos.value.dy + details.delta.dy,
                             );
                           },
+                          // WIDGET SCREENSHOT MEMBUNGKUS AREA KAMERA
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 300),
                             curve: Curves.easeInOut,
@@ -1125,51 +1205,43 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
                             decoration: BoxDecoration(
                               color: Colors.black,
                               borderRadius: BorderRadius.circular(isExpanded ? 12 : 5),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.3),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
+                              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 2))],
                             ),
                             child: Stack(
                               children: [
-                                // 1. LAYER KAMERA (Mirror Effect Otomatis jika Kamera Depan)
                                 Positioned.fill(
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(isExpanded ? 12 : 5),
                                     child: FittedBox(
                                       fit: BoxFit.cover,
-                                      child: SizedBox(
-                                        width: _cameraController!.value.previewSize?.height ?? 320,
-                                        height: _cameraController!.value.previewSize?.width ?? 480,
-                                        child: CameraPreview(_cameraController!),
+                                      child: Screenshot(
+                                        controller: screenshotController,
+                                        child: SizedBox(
+                                          width: _cameraController!.value.previewSize?.height ?? 320,
+                                          height: _cameraController!.value.previewSize?.width ?? 480,
+                                          child: Obx(
+                                            () => CustomPaint(
+                                              foregroundPainter: BoundingBoxPainter(
+                                                detections: _currentDetections.toList(),
+                                              ),
+                                              child: CameraPreview(_cameraController!),
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-
-                                // 2. LAYER TOMBOL OVERLAY (Expand/Collapse)
                                 Positioned(
                                   top: 4,
                                   right: 4,
                                   child: GestureDetector(
-                                    onTap: () {
-                                      _isCameraExpanded.toggle();
-                                    },
+                                    onTap: () => _isCameraExpanded.toggle(),
                                     child: AnimatedContainer(
                                       duration: const Duration(milliseconds: 300),
                                       padding: const EdgeInsets.all(4),
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withOpacity(0.5),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Icon(
-                                        isExpanded ? Icons.close_fullscreen : Icons.open_in_full,
-                                        color: Colors.white,
-                                        size: isExpanded ? 20 : 12,
-                                      ),
+                                      decoration: BoxDecoration(color: Colors.black.withOpacity(0.5), shape: BoxShape.circle),
+                                      child: Icon(isExpanded ? Icons.close_fullscreen : Icons.open_in_full, color: Colors.white, size: isExpanded ? 20 : 12),
                                     ),
                                   ),
                                 ),

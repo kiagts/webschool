@@ -1,5 +1,6 @@
+import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart'; // Import Cloud Functions
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -7,11 +8,15 @@ import 'package:image_picker/image_picker.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/user/user_model.dart';
+import 'package:skulhub/models/user/user_face_model.dart';
 import 'package:skulhub/reference/cloud_function_reference.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+
+import '../../face_recognition/views/face_registration_view.dart';
+import '../../face_recognition/views/face_verification_view.dart'; // 🔹 Import halaman verifikasi
 
 class UserAccountController extends GetxController {
   InstitutionSettingController setting = Get.find();
@@ -45,9 +50,11 @@ class UserAccountController extends GetxController {
   final fileImage = Rxn<XFile>();
   final isLoading = RxBool(false);
   final isUpdatingPassword = RxBool(false);
-  final isPasswordVisible = RxBool(false); // Toggle for password visibility
+  final isPasswordVisible = RxBool(false);
 
-  // Cloud Function Definition
+  // Observables Wajah Biometrik
+  final isUploadingFace = RxBool(false);
+  final userFaceData = Rxn<UserFaceModel>();
 
   @override
   void onReady() {
@@ -57,7 +64,6 @@ class UserAccountController extends GetxController {
 
   @override
   void onClose() {
-    // Clean up controllers
     newPasswordController.dispose();
     confirmPasswordController.dispose();
     super.onClose();
@@ -73,6 +79,21 @@ class UserAccountController extends GetxController {
       birthdate.value = userData!.birthdate;
       emailController.text = userData!.email ?? '';
       gender.value = userData!.gender;
+
+      await fetchUserFace();
+    }
+  }
+
+  // Mengambil data wajah user dari Firestore
+  Future<void> fetchUserFace() async {
+    if (userData?.id == null) return;
+    try {
+      final doc = await dbRefs.userFacesRef.doc(userData!.id).get();
+      if (doc.exists) {
+        userFaceData.value = UserFaceModel.fromFirestore(doc);
+      }
+    } catch (e) {
+      debugPrint("Gagal mengambil data wajah: $e");
     }
   }
 
@@ -138,7 +159,6 @@ class UserAccountController extends GetxController {
     if (isUpdatingPassword.value) return;
     if (userData == null) return;
 
-    // 1. Check if fields are empty
     if (newPasswordController.text.isEmpty || confirmPasswordController.text.isEmpty) {
       if (context.mounted) {
         AppSnackbar.error(context, "Please enter and confirm your new password");
@@ -146,7 +166,6 @@ class UserAccountController extends GetxController {
       return;
     }
 
-    // 2. Strict Confirmation Check
     if (newPasswordController.text != confirmPasswordController.text) {
       if (context.mounted) {
         AppSnackbar.error(context, "Passwords do not match");
@@ -154,7 +173,6 @@ class UserAccountController extends GetxController {
       return;
     }
 
-    // 3. Length Validation (Optional but recommended)
     if (newPasswordController.text.length < 6) {
       if (context.mounted) {
         AppSnackbar.error(context, "Password must be at least 6 characters");
@@ -164,7 +182,6 @@ class UserAccountController extends GetxController {
 
     isUpdatingPassword.value = true;
     try {
-      // Call Cloud Function
       var updatePasswordResult = await updateAuthUserPassword({
         'uid': userData!.id,
         'password': newPasswordController.text,
@@ -176,7 +193,6 @@ class UserAccountController extends GetxController {
 
       if (context.mounted) {
         AppSnackbar.success(context, "Password updated successfully");
-        // Clear fields on success
         newPasswordController.clear();
         confirmPasswordController.clear();
       }
@@ -186,6 +202,92 @@ class UserAccountController extends GetxController {
       }
     } finally {
       isUpdatingPassword.value = false;
+    }
+  }
+
+  // ===========================================================================
+  // 🔹 LOGIKA REGISTRASI WAJAH BARU
+  // ===========================================================================
+  Future<void> registerFace(BuildContext context) async {
+    if (isUploadingFace.value || userData == null) return;
+
+    final result = await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        builder: (context) => const FaceRegistrationView(),
+      ),
+    );
+
+    if (result != null && result is Map && result['success'] == true) {
+      isUploadingFace.value = true;
+
+      try {
+        List<double> embedding = result['embedding'];
+        Uint8List imageBytes = result['imageBytes'];
+
+        String userId = userData!.id!;
+        String schoolId = userData!.schoolId ?? 'unknown';
+        String role = userData!.role ?? 'student';
+
+        Reference storageRef = FirebaseStorage.instance.ref().child('user_faces').child(schoolId).child(role).child('$userId.jpg');
+        UploadTask uploadTask = storageRef.putData(imageBytes, SettableMetadata(contentType: 'image/jpeg'));
+        String downloadUrl = await (await uploadTask).ref.getDownloadURL();
+
+        UserFaceModel newFace = UserFaceModel(
+          userId: userId,
+          schoolId: schoolId,
+          name: userData!.name,
+          role: role,
+          embedding: embedding,
+          faceImageUrl: downloadUrl,
+          status: FaceStatus.pending,
+        );
+
+        await dbRefs.userFacesRef.doc(userId).set(newFace.toFirestore());
+
+        userFaceData.value = newFace;
+
+        if (context.mounted) {
+          AppSnackbar.success(context, "Data wajah biometrik berhasil diperbarui!");
+        }
+      } catch (e) {
+        if (context.mounted) {
+          AppSnackbar.error(context, "Gagal mengunggah data wajah: $e");
+        }
+      } finally {
+        isUploadingFace.value = false;
+      }
+    }
+  }
+
+  // ===========================================================================
+  // 🔹 FUNGSI BARU: UJI COBA VERIFIKASI WAJAH
+  // ===========================================================================
+  Future<void> testFaceVerification(BuildContext context) async {
+    final faceData = userFaceData.value;
+
+    // Pastikan data vektor (embedding) sudah ada sebelum mengetes
+    if (faceData == null || faceData.embedding == null) {
+      if (context.mounted) AppSnackbar.error(context, "Data wajah tidak ditemukan.");
+      return;
+    }
+
+    final result = await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        builder: (context) => FaceVerificationView(referenceEmbedding: faceData.embedding!),
+      ),
+    );
+
+    if (result != null && result is Map) {
+      if (result['isMatch'] == true) {
+        double similarity = result['score'];
+        if (context.mounted) {
+          AppSnackbar.success(context, "Verifikasi Berhasil! Tingkat kecocokan ${similarity.toStringAsFixed(1)}%");
+        }
+      } else {
+        if (context.mounted) {
+          AppSnackbar.error(context, "Verifikasi Gagal! Wajah tidak cocok dengan data pendaftaran.");
+        }
+      }
     }
   }
 }

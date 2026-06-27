@@ -1,8 +1,7 @@
 import 'dart:ui';
 
 import 'package:camera/camera.dart';
-import 'package:google_mlkit_commons/google_mlkit_commons.dart'
-    show InputImageRotation;
+import 'package:google_mlkit_commons/google_mlkit_commons.dart' show InputImageRotation;
 
 class CameraService {
   CameraController? _cameraController;
@@ -21,12 +20,10 @@ class CameraService {
     _cameraRotation = rotationIntToImageRotation(description.sensorOrientation);
   }
 
-  bool get isStreamingImages =>
-      _cameraController?.value.isStreamingImages ?? false;
+  bool get isStreamingImages => _cameraController?.value.isStreamingImages ?? false;
 
   Future<void> stopImageStreamIfActive() async {
-    if (_cameraController != null &&
-        _cameraController!.value.isStreamingImages) {
+    if (_cameraController != null && _cameraController!.value.isStreamingImages) {
       await _cameraController!.stopImageStream();
     }
   }
@@ -34,8 +31,7 @@ class CameraService {
   Future<CameraDescription> _getCameraDescription() async {
     List<CameraDescription> cameras = await availableCameras();
     return cameras.firstWhere(
-      (CameraDescription camera) =>
-          camera.lensDirection == CameraLensDirection.front,
+      (CameraDescription camera) => camera.lensDirection == CameraLensDirection.front,
     );
   }
 

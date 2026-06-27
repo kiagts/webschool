@@ -334,6 +334,8 @@ class FirestoreReferences extends GetxController {
   // Parent collection for daily attendance summaries
   CollectionReference get dailyAttendanceRef => _getSubcollectionRef('daily_attendance');
 
+  CollectionReference get userFacesRef => _getSubcollectionRef('user_faces');
+
   // Dynamic reference for the records subcollection of a specific day
   CollectionReference dailyAttendanceRecordsRef({required String dateId}) {
     _checkInitialization();

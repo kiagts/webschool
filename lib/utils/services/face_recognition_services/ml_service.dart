@@ -3,11 +3,19 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:camera/camera.dart';
+import 'package:flutter_litert/flutter_litert.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:image/image.dart' as imglib;
-import 'package:tflite_flutter/tflite_flutter.dart';
 
 import 'image_converter.dart';
+
+/// Wadah baru untuk menyimpan hasil ekstraksi ganda (Angka Vektor & File Gambar JPG)
+class FaceData {
+  final List<double> embedding;
+  final Uint8List imageBytes;
+
+  FaceData({required this.embedding, required this.imageBytes});
+}
 
 class MLService {
   Interpreter? _interpreter;
@@ -18,15 +26,14 @@ class MLService {
 
   /// Memuat model TFLite ke dalam memori aplikasi
   Future<void> initialize() async {
-    // Pastikan path model ini sesuai dengan lokasi mobile_face_net.tflite di pubspec.yaml Anda
-    final String modelPath = 'assets/models/mobile_face_net.tflite';
+    // Pastikan path model ini sesuai dengan lokasi mobilefacenet.tflite di pubspec.yaml Anda
+    final String modelPath = 'assets/models/mobilefacenet.tflite';
 
     try {
       // Force CPU on Android (Adreno GPU crash), allow GPU on iOS only
       if (Platform.isAndroid) {
-        final cpuOptions = InterpreterOptions()
-          ..threads = 2
-          ..useNnApiForAndroid = false;
+        final cpuOptions = InterpreterOptions()..threads = 2;
+        //..useNnApiForAndroid = false;
         _interpreter = await Interpreter.fromAsset(
           modelPath,
           options: cpuOptions,
@@ -51,9 +58,8 @@ class MLService {
       }
 
       // fallback CPU
-      final cpuOptions = InterpreterOptions()
-        ..threads = 1
-        ..useNnApiForAndroid = false;
+      final cpuOptions = InterpreterOptions()..threads = 1;
+      //..useNnApiForAndroid = false;
 
       _interpreter = await Interpreter.fromAsset(
         modelPath,
@@ -65,23 +71,45 @@ class MLService {
     }
   }
 
-  /// Fungsi Utama: Mengekstrak fitur wajah dari frame kamera menjadi array angka (List<double>)
+  /// FUNGSI BARU (Untuk Registrasi): Mengekstrak vektor AI DAN Gambar JPG
+  FaceData extractFaceData(CameraImage cameraImage, Face face) {
+    if (_interpreter == null) throw Exception('Interpreter is null');
+
+    // 1. Potong gambar sesuai area wajah
+    imglib.Image croppedImage = _cropFace(cameraImage, face);
+
+    // 2. Konversi hasil potongan ke format JPG bytes agar siap di-upload ke Firebase Storage
+    Uint8List imageBytes = Uint8List.fromList(imglib.encodeJpg(croppedImage, quality: 85));
+
+    // 3. Lanjutkan proses komputasi TFLite
+    imglib.Image img = imglib.copyResizeCropSquare(croppedImage, size: 112);
+    Float32List input = imageToByteListFloat32(img);
+
+    var inputTensor = input.reshape([1, 112, 112, 3]);
+
+    // PERBAIKAN 1: Gunakan 0.0 (desimal) agar Dart membacanya sebagai List<List<double>>
+    var outputTensor = List.generate(1, (index) => List.filled(192, 0.0));
+
+    _interpreter?.run(inputTensor, outputTensor);
+
+    // PERBAIKAN 2: Baris .reshape() dihapus seluruhnya.
+    // Kita langsung mengambil index [0] dari hasil outputTensor.
+
+    return FaceData(
+      embedding: List<double>.from(outputTensor[0]),
+      imageBytes: imageBytes,
+    );
+  }
+
+  /// Fungsi Lama (Untuk Absensi Isolate): Hanya mengekstrak vektor tanpa merender gambar
   List<double> extractEmbedding(CameraImage cameraImage, Face face) {
     if (_interpreter == null) throw Exception('Interpreter is null');
 
-    // 1. Preprocess: Memotong dan menyesuaikan ukuran wajah menjadi 112x112
     List input = _preProcess(cameraImage, face);
-
-    // 2. Reshape input agar sesuai dengan format Tensor TFLite: [1, 112, 112, 3]
     input = input.reshape([1, 112, 112, 3]);
-
-    // 3. Siapkan wadah output (192 dimensi)
     List output = List.generate(1, (index) => List.filled(192, 0));
 
-    // 4. Eksekusi model AI (Inferensi)
     _interpreter?.run(input, output);
-
-    // 5. Ubah format kembali menjadi array 1D
     output = output.reshape([192]);
 
     return List<double>.from(output);
@@ -112,13 +140,11 @@ class MLService {
   }
 
   imglib.Image _convertCameraImage(CameraImage image) {
-    // Menggunakan package image_converter.dart untuk konversi YUV420/BGRA8888 ke Image
     var img = convertToImage(image);
     var img1 = imglib.copyRotate(img, angle: -90);
     return img1;
   }
 
-  // Melakukan normalisasi warna piksel (r, g, b - 128) / 128
   Float32List imageToByteListFloat32(imglib.Image image) {
     var convertedBytes = Float32List(1 * 112 * 112 * 3);
     var buffer = Float32List.view(convertedBytes.buffer);
@@ -135,8 +161,6 @@ class MLService {
     return convertedBytes.buffer.asFloat32List();
   }
 
-  /// Menghitung kemiripan (Cosine Similarity) antara dua wajah
-  /// e1 = Wajah dari Firebase, e2 = Wajah Live dari Kamera
   double calculateCosineSimilarity(List<double>? e1, List<double>? e2) {
     if (e1 == null || e2 == null) throw Exception('Null argument');
 
@@ -144,7 +168,6 @@ class MLService {
     double normA = 0.0;
     double normB = 0.0;
 
-    // Perulangan untuk menghitung perkalian titik dan magnitudo (panjang vektor)
     for (int i = 0; i < e1.length; i++) {
       final double a = e1[i];
       final double b = e2[i];
@@ -154,14 +177,54 @@ class MLService {
     }
 
     final double denom = sqrt(normA) * sqrt(normB);
-
-    // Pencegahan error jika panjang vektor bernilai 0
     if (denom == 0.0) return -1.0;
 
-    return dot / denom; // Akan menghasilkan nilai antara -1.0 (Berlawanan) hingga 1.0 (Identik)
+    return dot / denom;
   }
 
-  /// Membersihkan interpreter dari memori saat Kiosk ditutup
+  Future<void> initializeFromBytes(Uint8List modelBytes) async {
+    try {
+      if (Platform.isAndroid) {
+        final cpuOptions = InterpreterOptions()..threads = 2;
+        //..useNnApiForAndroid = false;
+
+        _interpreter = Interpreter.fromBuffer(
+          modelBytes,
+          options: cpuOptions,
+        );
+        dev.log('TFLite loaded with CPU (XNNPACK) on Android Isolate');
+        return;
+      }
+
+      if (Platform.isIOS) {
+        try {
+          final gpu = GpuDelegate();
+          final options = InterpreterOptions()..addDelegate(gpu);
+
+          _interpreter = Interpreter.fromBuffer(
+            modelBytes,
+            options: options,
+          );
+          dev.log('TFLite loaded with Metal GPU delegate on iOS Isolate');
+          return;
+        } catch (e) {
+          dev.log('iOS GPU delegate failed, falling back to CPU. $e');
+        }
+      }
+
+      final cpuOptions = InterpreterOptions()..threads = 1;
+      //..useNnApiForAndroid = false;
+
+      _interpreter = Interpreter.fromBuffer(
+        modelBytes,
+        options: cpuOptions,
+      );
+      dev.log('TFLite loaded with CPU (fallback) in Isolate');
+    } catch (e) {
+      dev.log('Failed to load model from bytes. $e');
+    }
+  }
+
   void dispose() {
     _interpreter?.close();
   }

@@ -21,7 +21,13 @@ class FaceDetectorService {
 
   void initialize() {
     _faceDetector = FaceDetector(
-      options: FaceDetectorOptions(performanceMode: FaceDetectorMode.accurate),
+      options: FaceDetectorOptions(
+        // Gunakan mode 'fast' agar sangat ringan di HP jadul
+        enableTracking: true,
+        performanceMode: FaceDetectorMode.fast,
+        enableLandmarks: true, // Untuk posisi akurat
+        enableClassification: true, // 🔹 WAJIB AKTIF: Untuk deteksi Senyum & Mata
+      ),
     );
   }
 

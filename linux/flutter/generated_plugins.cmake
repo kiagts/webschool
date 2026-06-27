@@ -15,8 +15,8 @@ list(APPEND FLUTTER_PLUGIN_LIST
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
+  flutter_litert
   pdfium_flutter
-  tflite_flutter
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

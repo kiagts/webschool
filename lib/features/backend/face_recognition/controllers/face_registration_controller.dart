@@ -1,0 +1,189 @@
+import 'package:camera/camera.dart';
+import 'package:get/get.dart';
+import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
+import 'package:flutter/material.dart';
+
+import 'package:skulhub/utils/services/face_recognition_services/camera_service.dart';
+import 'package:skulhub/utils/services/face_recognition_services/face_detector_service.dart';
+import 'package:skulhub/utils/services/face_recognition_services/ml_service.dart';
+
+// 🔹 ENUM DIPERBARUI: Menggunakan 'holding' untuk kestabilan gambar
+enum RegStep { positioning, smiling, blinking, holding, processing, success, failed }
+
+class FaceRegistrationController extends GetxController {
+  final CameraService cameraService = CameraService();
+  final MLService mlService = MLService();
+  late FaceDetectorService faceDetectorService;
+
+  // --- Observables State ---
+  var isReady = false.obs;
+  var currentStep = RegStep.positioning.obs;
+  var statusMessage = "Menyiapkan AI...".obs;
+  var livenessProgress = 0.0.obs;
+  var hasError = false.obs;
+
+  // Hasil Ekstraksi
+  Map<String, dynamic>? finalResult;
+  String? errorMessage;
+
+  bool _isProcessingFrame = false;
+  bool _isTransitioning = false;
+  int _holdingFrameCount = 0;
+
+  // 🔹 KUNCI ANTI-SWAP UNTUK REGISTRASI
+  int? _lockedTrackingId;
+
+  @override
+  void onInit() {
+    super.onInit();
+    faceDetectorService = FaceDetectorService(cameraService);
+    _initializeSystem();
+  }
+
+  Future<void> _initializeSystem() async {
+    try {
+      await cameraService.initialize();
+      faceDetectorService.initialize();
+      await mlService.initialize();
+
+      isReady.value = true;
+      _resetState();
+
+      _startRegistrationStream();
+    } catch (e) {
+      hasError.value = true;
+      statusMessage.value = "Error Kamera/AI: $e";
+    }
+  }
+
+  void _resetState() {
+    currentStep.value = RegStep.positioning;
+    livenessProgress.value = 0.0;
+    _lockedTrackingId = null;
+    _holdingFrameCount = 0;
+    statusMessage.value = "Posisikan wajah tepat di dalam frame oval";
+  }
+
+  void _startRegistrationStream() {
+    cameraService.cameraController?.startImageStream((image) async {
+      if (_isProcessingFrame || _isTransitioning || currentStep.value == RegStep.processing || currentStep.value == RegStep.success) return;
+      _isProcessingFrame = true;
+
+      try {
+        final detectedFaces = await faceDetectorService.detectFacesFromImage(image);
+
+        if (detectedFaces.isEmpty) {
+          _isProcessingFrame = false;
+          return; // Abaikan frame kosong karena lag
+        }
+
+        final face = detectedFaces.first;
+
+        // ===============================================================
+        // 🚨 KUNCI ANTI-SWAP: VALIDASI TRACKING ID SAAT MENDAFTAR
+        // ===============================================================
+        if (_lockedTrackingId == null && face.trackingId != null) {
+          _lockedTrackingId = face.trackingId;
+        } else if (_lockedTrackingId != null && face.trackingId != _lockedTrackingId) {
+          // Ada wajah yang ditukar di tengah proses pendaftaran!
+          _resetState();
+          statusMessage.value = "Pergantian wajah terdeteksi! Mengulang dari awal...";
+          _isProcessingFrame = false;
+          return;
+        }
+
+        // ===============================================================
+        // EVALUASI LIVENESS & STABILITAS GAMBAR
+        // ===============================================================
+        switch (currentStep.value) {
+          case RegStep.positioning:
+            if (face.headEulerAngleY! > -10 && face.headEulerAngleY! < 10 && face.headEulerAngleX! > -10 && face.headEulerAngleX! < 10) {
+              _moveToNextStep(RegStep.smiling, "Bagus! Sekarang senyum tipis", 0.25);
+            } else {
+              statusMessage.value = "Tatap lurus dan posisikan ke tengah";
+            }
+            break;
+
+          case RegStep.smiling:
+            if (face.smilingProbability != null && face.smilingProbability! > 0.5) {
+              _moveToNextStep(RegStep.blinking, "Tahan... Sekarang silakan berkedip", 0.50);
+            }
+            break;
+
+          case RegStep.blinking:
+            if (face.leftEyeOpenProbability != null && face.leftEyeOpenProbability! < 0.2 && face.rightEyeOpenProbability != null && face.rightEyeOpenProbability! < 0.2) {
+              _moveToNextStep(RegStep.holding, "Sempurna! Buka mata dan tahan posisi...", 0.75);
+            }
+            break;
+
+          case RegStep.holding:
+            // 🔹 MEMASTIKAN FOTO PENDAFTARAN SANGAT TAJAM DAN MATA TERBUKA
+            if (face.headEulerAngleY! > -10 &&
+                face.headEulerAngleY! < 10 &&
+                (face.leftEyeOpenProbability == null || face.leftEyeOpenProbability! > 0.7) &&
+                (face.rightEyeOpenProbability == null || face.rightEyeOpenProbability! > 0.7) &&
+                (face.smilingProbability == null || face.smilingProbability! < 0.3)) {
+              _holdingFrameCount++;
+              // Wajib diam selama 5 frame untuk menghindari motion blur
+              if (_holdingFrameCount >= 5) {
+                livenessProgress.value = 1.0;
+                statusMessage.value = "Menyimpan data biometrik...";
+                currentStep.value = RegStep.processing;
+
+                await _extractFaceAndFinish(image, face);
+              }
+            } else {
+              _holdingFrameCount = 0; // Reset jika goyang/merem
+              statusMessage.value = "Tahan... Pastikan mata terbuka dan diam.";
+            }
+            break;
+
+          default:
+            break;
+        }
+      } catch (e) {
+        debugPrint("Registrasi Error: $e");
+      }
+
+      _isProcessingFrame = false;
+    });
+  }
+
+  Future<void> _moveToNextStep(RegStep nextStep, String instruction, double nextProgress) async {
+    _isTransitioning = true;
+    livenessProgress.value = nextProgress;
+    statusMessage.value = instruction;
+    currentStep.value = nextStep;
+
+    // 🔹 WAKTU TRANSISI DIPERCEPAT DARI 1500ms MENJADI 600ms AGAR SNAPPY
+    await Future.delayed(const Duration(milliseconds: 600));
+    _isTransitioning = false;
+  }
+
+  Future<void> _extractFaceAndFinish(CameraImage image, Face face) async {
+    await cameraService.stopImageStreamIfActive();
+
+    try {
+      final faceData = mlService.extractFaceData(image, face);
+
+      finalResult = {
+        'success': true,
+        'embedding': faceData.embedding,
+        'imageBytes': faceData.imageBytes,
+      };
+
+      currentStep.value = RegStep.success;
+    } catch (e) {
+      errorMessage = "AI Error: $e (Periksa model AI)";
+      currentStep.value = RegStep.failed;
+    }
+  }
+
+  @override
+  void onClose() {
+    cameraService.stopImageStreamIfActive();
+    cameraService.dispose();
+    faceDetectorService.dispose();
+    super.onClose();
+  }
+}

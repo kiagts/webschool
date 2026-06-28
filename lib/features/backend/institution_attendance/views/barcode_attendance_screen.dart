@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/ui/app_dialog.dart';
 
@@ -22,7 +23,6 @@ class BarcodeAttendanceScreen extends StatefulWidget {
 
 class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
   late BarcodeAttendanceController controller;
-  late MobileScannerController cameraController;
 
   @override
   void initState() {
@@ -31,16 +31,10 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
       BarcodeAttendanceController(context: context, eventId: widget.eventId),
       tag: widget.eventId ?? 'daily_attendance',
     );
-
-    cameraController = MobileScannerController(
-      detectionSpeed: DetectionSpeed.noDuplicates,
-      facing: CameraFacing.back,
-    );
   }
 
   @override
   void dispose() {
-    cameraController.dispose();
     Get.delete<BarcodeAttendanceController>(tag: widget.eventId ?? 'daily_attendance');
     super.dispose();
   }
@@ -267,12 +261,12 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                 children: [
                   IconButton(
                     icon: const Icon(Icons.cameraswitch_outlined),
-                    onPressed: () => cameraController.switchCamera(),
+                    onPressed: () => controller.cameraController.switchCamera(),
                     tooltip: "Ganti Kamera (Depan/Belakang)",
                   ),
                   IconButton(
                     icon: const Icon(EvaIcons.flashOutline),
-                    onPressed: () => cameraController.toggleTorch(),
+                    onPressed: () => controller.cameraController.toggleTorch(),
                     tooltip: "Nyalakan Flash",
                   ),
                 ],
@@ -458,14 +452,20 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
               if (controller.isCameraMode.value) {
                 return Stack(
                   children: [
-                    MobileScanner(
-                      controller: cameraController,
-                      onDetect: (capture) {
-                        final List<Barcode> barcodes = capture.barcodes;
-                        if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
-                          controller.processBarcode(barcodes.first.rawValue!);
-                        }
-                      },
+                    Obx(
+                      () => controller.loadingScanner.value
+                          ? LoadingAnimationWidget()
+                          : MobileScanner(
+                              controller: controller.cameraController,
+                              onDetect: (capture) {
+                                print('oncapture');
+                                final List<Barcode> barcodes = capture.barcodes;
+                                if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
+                                  print(barcodes.first.rawValue!);
+                                  controller.processBarcode(barcodes.first.rawValue!);
+                                }
+                              },
+                            ),
                     ),
                     Center(
                       child: Obx(

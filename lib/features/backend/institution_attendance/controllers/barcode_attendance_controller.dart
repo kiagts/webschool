@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
@@ -17,6 +18,11 @@ import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
+// 🔹 IMPORT MODEL & VIEW UNTUK FACE VERIFICATION (FAST VERSI)
+import 'package:skulhub/models/institution_attendance/attendance_device_setting_model.dart';
+import 'package:skulhub/models/user/user_face_model.dart';
+import '../../face_recognition/views/fast_face_verification_view.dart'; // Sesuaikan path jika berbeda
+
 class BarcodeAttendanceController extends GetxController {
   final BuildContext context;
   final String? eventId;
@@ -26,7 +32,12 @@ class BarcodeAttendanceController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final InstitutionSettingController settingController = Get.find<InstitutionSettingController>();
 
+  // 🔹 KONTROL KAMERA QR
+  late MobileScannerController cameraController;
+
   final isInitializingData = true.obs;
+  final isProcessing = false.obs; // Mencegah scan ganda/bertumpuk
+  final loadingScanner = false.obs; // Mencegah scan ganda/bertumpuk
   final isCameraMode = true.obs;
   final isCheckOutMode = false.obs;
   final isSyncing = false.obs;
@@ -43,12 +54,15 @@ class BarcodeAttendanceController extends GetxController {
   final scannedCheckInIds = <String>{}.obs;
   final scannedCheckOutIds = <String>{}.obs;
 
+  // 🔹 CACHE MEMORI (Untuk kecepatan 0 Latency)
   final Map<String, Map<String, String>> studentCache = {};
+  final Map<String, UserFaceModel> faceCache = {};
   final unsyncedQueue = <String, Map<String, dynamic>>{}.obs;
 
   InstitutionAttendanceModel? dailyRules;
   AttendanceSpecialCaseModel? todaySpecialCase;
   CustomAttendanceSessionModel? eventRules;
+  AttendanceDeviceSettingModel? deviceSettings; // Cache Setting Perangkat
 
   Timer? _syncTimer;
   String _lastScannedCode = '';
@@ -57,26 +71,27 @@ class BarcodeAttendanceController extends GetxController {
 
   Duration _timeOffset = Duration.zero;
 
-  // --- TIME MANAGEMENT ---
   int get _schoolGmtOffset => settingController.schoolSetting.value?.gmtOffset ?? 7;
-
   DateTime get _trueNowUtc => DateTime.now().toUtc().add(_timeOffset);
-
   DateTime get _trueSchoolTime {
     final utc = _trueNowUtc;
     final shifted = utc.add(Duration(hours: _schoolGmtOffset));
     return DateTime(shifted.year, shifted.month, shifted.day, shifted.hour, shifted.minute, shifted.second);
   }
 
-  // --- AUDIO PLAYER INSTANCE ---
   final AudioPlayer _audioPlayer = AudioPlayer();
 
   @override
   void onInit() {
     super.onInit();
     _queueStorageKey = 'unsynced_attendance_${eventId ?? 'daily'}';
-
     _audioPlayer.setReleaseMode(ReleaseMode.stop);
+
+    // 🔹 Inisialisasi Kamera Kiosk (Menggunakan Kamera Depan agar siswa bisa melihat)
+    cameraController = MobileScannerController(
+      detectionSpeed: DetectionSpeed.normal,
+      facing: CameraFacing.front,
+    );
 
     _initializeSystem();
 
@@ -92,15 +107,12 @@ class BarcodeAttendanceController extends GetxController {
   @override
   void onClose() {
     _syncTimer?.cancel();
+    cameraController.dispose();
     externalScannerController.dispose();
     externalScannerFocus.dispose();
     _audioPlayer.dispose();
     super.onClose();
   }
-
-  // ===========================================================================
-  // HELPER FUNCTIONS (SNACKBAR & AUDIO)
-  // ===========================================================================
 
   void _showFastSnackbar(void Function() showAction) {
     if (context.mounted) {
@@ -120,7 +132,7 @@ class BarcodeAttendanceController extends GetxController {
   }
 
   // ===========================================================================
-  // DATA & SYSTEM INITIALIZATION
+  // DATA INITIALIZATION (PRE-LOAD CACHE)
   // ===========================================================================
 
   List<AttendanceRecordModel> get filteredScans {
@@ -135,10 +147,12 @@ class BarcodeAttendanceController extends GetxController {
     isInitializingData.value = true;
     await _syncInternetTime();
 
+    // 🔹 LOAD SEMUA DATA KE RAM BERSAMAAN (Paralel untuk mempercepat startup)
     await Future.wait([
       _loadAttendanceRules(),
-      _loadActiveStudentsToCache(),
+      _loadActiveStudentsAndFacesToCache(), // Load Siswa & Wajah ke RAM
       _fetchExistingRecords(),
+      _loadDeviceSettings(), // Load Aturan Mesin Absen (Per-kelas)
     ]);
 
     await _loadUnsyncedQueue();
@@ -151,6 +165,45 @@ class BarcodeAttendanceController extends GetxController {
     });
   }
 
+  Future<void> _loadDeviceSettings() async {
+    try {
+      final settingDoc = await dbRefs.attendanceDeviceSettingRef.get();
+      if (settingDoc.exists) {
+        deviceSettings = AttendanceDeviceSettingModel.fromFirestore(settingDoc);
+      }
+    } catch (e) {
+      debugPrint("Gagal memuat setting perangkat: $e");
+    }
+  }
+
+  Future<void> _loadActiveStudentsAndFacesToCache() async {
+    try {
+      final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
+
+      // 1. Load Data Siswa
+      QuerySnapshot admissionSnap = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get();
+
+      for (var doc in admissionSnap.docs) {
+        StudentAdmissionModel admission = StudentAdmissionModel.fromFirestore(doc);
+        if ((admission.userId ?? '').isNotEmpty) {
+          studentCache[admission.userId!] = {'id': admission.userId!, 'name': admission.name ?? 'Unknown Student', 'class_name': admission.className ?? '-', 'class_id': admission.classroomId ?? ''};
+        }
+      }
+
+      // 2. Load Data Wajah (Hanya yang Confirmed)
+      QuerySnapshot faceSnap = await dbRefs.userFacesRef.where('running_year', isEqualTo: runningYear).where('status', isEqualTo: FaceStatus.confirmed.name).get();
+
+      for (var doc in faceSnap.docs) {
+        UserFaceModel face = UserFaceModel.fromFirestore(doc);
+        if (face.userId != null) {
+          faceCache[face.userId!] = face;
+        }
+      }
+    } catch (e) {
+      debugPrint("Error loading cache: $e");
+    }
+  }
+
   Future<void> _syncInternetTime() async {
     DateTime? internetTimeUtc = await AppService.getInternetTime(returnUtc: true);
     if (internetTimeUtc != null) {
@@ -160,6 +213,10 @@ class BarcodeAttendanceController extends GetxController {
 
   void toggleMode(bool isCamera) => isCameraMode.value = isCamera;
   void toggleCheckOutMode(bool isOut) => isCheckOutMode.value = isOut;
+
+  // ===========================================================================
+  // EVALUASI WAKTU & STATUS (ATURAN ABSENSI)
+  // ===========================================================================
 
   Future<void> _loadAttendanceRules() async {
     try {
@@ -336,16 +393,19 @@ class BarcodeAttendanceController extends GetxController {
   }
 
   // ===========================================================================
-  // CORE SCAN LOGIC (DENGAN AUDIO & CLEAR SNACKBAR)
+  // CORE SCAN LOGIC DENGAN SEAMLESS & CONDITIONAL FACE VERIFICATION
   // ===========================================================================
 
   Future<void> processBarcode(String code) async {
+    if (isProcessing.value) return;
+
     final cleanedCode = code.trim();
     if (cleanedCode.isEmpty) return;
 
     final nowSchoolTime = _trueSchoolTime;
     final nowUtc = _trueNowUtc;
 
+    // 🔹 Mencegah scan beruntun dari QR yang sama dalam 3 detik
     if (_lastScannedCode == cleanedCode && _lastScannedTime != null) {
       if (nowUtc.difference(_lastScannedTime!).inSeconds < 3) return;
     }
@@ -358,6 +418,7 @@ class BarcodeAttendanceController extends GetxController {
       externalScannerFocus.requestFocus();
     }
 
+    // 🔹 1. Cek Siswa di RAM (Cache)
     final studentData = studentCache[cleanedCode];
     if (studentData == null) {
       _playBeep(isSuccess: false);
@@ -367,6 +428,7 @@ class BarcodeAttendanceController extends GetxController {
 
     final isOut = isCheckOutMode.value;
 
+    // 🔹 2. Cek apakah sudah absen sebelumnya
     if (isOut && scannedCheckOutIds.contains(studentData['id'])) {
       _playBeep(isSuccess: false);
       _showFastSnackbar(() => AppSnackbar.warning(context, "${studentData['name']} sudah ABSEN PULANG."));
@@ -377,6 +439,7 @@ class BarcodeAttendanceController extends GetxController {
       return;
     }
 
+    // 🔹 3. Evaluasi Aturan Waktu Absensi
     if (!isOut) {
       final rule = dailyRules?.studentRule.getRuleForDate(nowSchoolTime);
       if (rule != null && rule.isActive) {
@@ -422,6 +485,66 @@ class BarcodeAttendanceController extends GetxController {
       return;
     }
 
+    // ===============================================================
+    // 🔹 4. LOGIKA SEAMLESS & CONDITIONAL FAST FACE VERIFICATION
+    // ===============================================================
+    isProcessing.value = true; // Kunci layar agar tidak scan QR lain
+
+    bool requiresFaceVerif = false;
+    if (deviceSettings != null && deviceSettings!.enableFacial) {
+      if (deviceSettings!.facialEnabledClassIds.isEmpty) {
+        requiresFaceVerif = true; // Wajib untuk seluruh kelas
+      } else {
+        requiresFaceVerif = deviceSettings!.facialEnabledClassIds.contains(studentData['class_id']);
+      }
+    }
+
+    if (requiresFaceVerif) {
+      final faceData = faceCache[studentData['id']];
+
+      if (faceData == null || faceData.embedding == null) {
+        _playBeep(isSuccess: false);
+        _showFastSnackbar(() => AppSnackbar.error(context, "DITOLAK! ${studentData['name']} belum memiliki data wajah yang di-Approve Admin."));
+        isProcessing.value = false;
+        return;
+      }
+
+      try {
+        loadingScanner.value = true;
+        await cameraController.stop();
+        cameraController.dispose(); // Lepas memori hardware kamera secara total ke OS!
+      } catch (_) {}
+
+      // 🔹 B. Buka Layar Wajah (Hardware kini 100% bebas dipakai ML Kit tanpa bentrok)
+      final result = await Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute(builder: (context) => FastFaceVerificationView(referenceEmbedding: faceData.embedding!)),
+      );
+
+      // 🔹 TRIK ANTI-FREEZE B: Jeda agar OS merilis memori lensa kamera Wajah
+      await Future.delayed(const Duration(milliseconds: 300));
+
+      // 🔹 TRIK ANTI-FREEZE C: Bikin controller baru yang 100% segar dan bebas bug
+      cameraController = MobileScannerController(
+        detectionSpeed: DetectionSpeed.normal,
+        facing: CameraFacing.front,
+      );
+
+      await Future.delayed(const Duration(milliseconds: 300));
+
+      loadingScanner.value = false;
+
+      // Jika wajah gagal atau dibatalkan, hentikan absen
+      if (result == null || result is! Map || result['isMatch'] != true) {
+        _playBeep(isSuccess: false);
+        _showFastSnackbar(() => AppSnackbar.error(context, "Verifikasi wajah GAGAL. Absensi dibatalkan."));
+
+        isProcessing.value = false;
+        return;
+      }
+    }
+    // ===============================================================
+
+    // 🔹 5. SIMPAN KE DATABASE & ANTREAN OFFLINE
     String? previousInStatus;
     String? previousOutStatus;
     Timestamp? previousInTime;
@@ -469,6 +592,7 @@ class BarcodeAttendanceController extends GetxController {
     _addRecordToLocalQueue(newRecord, isOut, statusMentah, globalStatus, previousInTime, previousInStatus);
 
     _playBeep(isSuccess: true);
+    isProcessing.value = false;
   }
 
   // ===========================================================================
@@ -632,22 +756,6 @@ class BarcodeAttendanceController extends GetxController {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_queueStorageKey, jsonEncode(unsyncedQueue));
     pendingSyncCount.value = unsyncedQueue.length;
-  }
-
-  Future<void> _loadActiveStudentsToCache() async {
-    try {
-      final runningYear = settingController.schoolSetting.value?.runningYear ?? '';
-      QuerySnapshot admissionSnap = await dbRefs.studentAdmissionRef.where('running_year', isEqualTo: runningYear).where('admission_status', isEqualTo: 'active').get();
-
-      for (var doc in admissionSnap.docs) {
-        StudentAdmissionModel admission = StudentAdmissionModel.fromFirestore(doc);
-        if ((admission.userId ?? '').isNotEmpty) {
-          studentCache[admission.userId!] = {'id': admission.userId!, 'name': admission.name ?? 'Unknown Student', 'class_name': admission.className ?? '-', 'class_id': admission.classroomId ?? ''};
-        }
-      }
-    } catch (e) {
-      debugPrint("Error: $e");
-    }
   }
 
   Future<void> removeFromQueue(String studentId) async {

@@ -391,4 +391,79 @@ class BiometricListController extends GetxController {
       }
     }
   }
+
+  Future<void> bulkDeleteSelected() async {
+    if (selectedFaces.isEmpty || isBulkActionLoading.value) return;
+
+    isBulkActionLoading.value = true;
+    try {
+      final batch = FirebaseFirestore.instance.batch();
+      int deleteCount = 0;
+
+      for (final uid in selectedFaces) {
+        final item = _allItems.firstWhereOrNull((e) => e.userId == uid);
+
+        // Pastikan user memiliki data wajah
+        if (item != null && item.faceData != null) {
+          final ref = dbRefs.userFacesRef.doc(uid);
+          batch.delete(ref);
+
+          // Hapus foto dari Firebase Storage jika ada
+          if ((item.faceData!.faceImageUrl ?? '').isNotEmpty) {
+            try {
+              await FirebaseStorage.instance.refFromURL(item.faceData!.faceImageUrl!).delete();
+            } catch (_) {
+              debugPrint("Foto Storage gagal dihapus/tidak ditemukan.");
+            }
+          }
+          deleteCount++;
+        }
+      }
+
+      if (deleteCount > 0) {
+        await batch.commit();
+        if (context.mounted) AppSnackbar.success(context, '$deleteCount data wajah berhasil dihapus');
+        await refreshData();
+      }
+    } catch (e) {
+      if (context.mounted) AppSnackbar.error(context, 'Gagal menghapus massal: $e');
+    } finally {
+      isBulkActionLoading.value = false;
+      clearSelection();
+    }
+  }
+
+  Future<void> bulkUpdateRunningYear(String targetYear) async {
+    if (selectedFaces.isEmpty || isBulkActionLoading.value) return;
+
+    isBulkActionLoading.value = true;
+    try {
+      final batch = FirebaseFirestore.instance.batch();
+      int updateCount = 0;
+
+      for (final uid in selectedFaces) {
+        final item = _allItems.firstWhereOrNull((e) => e.userId == uid);
+
+        // Pastikan user memiliki data wajah DAN tahun ajarannya berbeda dengan target
+        if (item != null && item.faceData != null && item.faceData!.runningYear != targetYear) {
+          final ref = dbRefs.userFacesRef.doc(uid);
+          batch.update(ref, {'running_year': targetYear, 'updated_at': FieldValue.serverTimestamp()});
+          updateCount++;
+        }
+      }
+
+      if (updateCount > 0) {
+        await batch.commit();
+        if (context.mounted) AppSnackbar.success(context, '$updateCount data wajah berhasil dipindahkan ke tahun $targetYear');
+        await refreshData();
+      } else {
+        if (context.mounted) AppSnackbar.success(context, 'Semua data yang dipilih sudah berada di tahun $targetYear');
+      }
+    } catch (e) {
+      if (context.mounted) AppSnackbar.error(context, 'Gagal memindahkan tahun ajaran: $e');
+    } finally {
+      isBulkActionLoading.value = false;
+      clearSelection();
+    }
+  }
 }

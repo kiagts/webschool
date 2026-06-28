@@ -19,6 +19,11 @@ import 'package:skulhub/models/institution_attendance/attendance_special_case_mo
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 
+// 🔹 IMPORT MODEL & VIEW UNTUK FACE VERIFICATION
+import 'package:skulhub/models/institution_attendance/attendance_device_setting_model.dart';
+import 'package:skulhub/models/user/user_face_model.dart';
+import '../../face_recognition/views/face_verification_view.dart';
+
 // Model UI untuk menampilkan daftar absen beserta Info Waktu
 class AttendanceSessionUI {
   final String id;
@@ -151,7 +156,7 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
       barrierDismissible: false,
       builder: (BuildContext dialogContext) {
         return PopScope(
-          canPop: false, // Mencegah back-button menutup dialog tanpa trigger fungsi
+          canPop: false,
           child: Dialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
             backgroundColor: Theme.of(dialogContext).cardColor,
@@ -197,6 +202,8 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
                         backgroundColor: color.withOpacity(0.1),
                         foregroundColor: color,
                         elevation: 0,
+                        shadowColor: Colors.transparent, // 👈 TAMBAHKAN INI: Matikan warna bayangan
+                        surfaceTintColor: Colors.transparent, // 👈 TAMBAHKAN INI: Mencegah perubahan warna saat ditekan di Material 3
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -204,9 +211,9 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
                       ),
                       onPressed: () {
                         if (dialogContext.mounted) {
-                          dialogContext.pop(); // Tutup dialog menggunakan go_router
+                          dialogContext.pop();
                         }
-                        onConfirm(); // Jalankan aksi (misal resume kamera atau cancel scan)
+                        onConfirm();
                       },
                       child: Text(
                         buttonText,
@@ -510,7 +517,7 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
   }
 
   // ===========================================================================
-  // SCANNING LOGIC
+  // SCANNING LOGIC WITH CONDITIONAL FACE VERIFICATION
   // ===========================================================================
 
   Future<void> processBarcode(String rawQrCode) async {
@@ -556,7 +563,8 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
 
       final rawStatus = await _getRawStatusFromRules(_trueSchoolTime, selectedSessionId!, selectedMode!);
 
-      await _executeAttendance(selectedSessionId!, selectedMode!, rawStatus, rawQrCode, trueScanTimeUtc);
+      // 🔹 MEMANGGIL LOGIKA BARU: VALIDASI ABSENSI WAJAH SEBELUM EKSEKUSI
+      await _validateAndExecuteAttendance(selectedSessionId!, selectedMode!, rawStatus, rawQrCode, trueScanTimeUtc);
     } catch (e) {
       _playBeep(isSuccess: false);
       _showResultDialog(
@@ -565,7 +573,6 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         message: e.toString().replaceAll('Exception: ', ''),
         buttonText: "Coba Scan Lagi",
         onConfirm: () async {
-          // Lanjutkan kamera untuk scan ulang
           try {
             await cameraController.start();
           } catch (_) {}
@@ -574,6 +581,65 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
     } finally {
       isProcessing.value = false;
     }
+  }
+
+  // 🔹 FUNGSI BARU: VALIDASI KONDISI WAJAH LALU EKSEKUSI
+  Future<void> _validateAndExecuteAttendance(String sessionId, String mode, String rawStatus, String rawPayload, DateTime timestamp) async {
+    bool requiresFaceVerif = false;
+
+    // 1. Ambil Pengaturan Perangkat Absensi dari Firestore
+    final settingDoc = await dbRefs.attendanceDeviceSettingRef.get();
+    if (settingDoc.exists) {
+      final settings = AttendanceDeviceSettingModel.fromFirestore(settingDoc);
+
+      // Jika fitur wajah diaktifkan
+      if (settings.enableFacial) {
+        if (settings.facialEnabledClassIds.isEmpty) {
+          requiresFaceVerif = true; // Berlaku untuk semua kelas secara global
+        } else {
+          // Hanya berlaku jika kelas siswa ada di dalam daftar yang diterapkan bertahap
+          requiresFaceVerif = settings.facialEnabledClassIds.any((id) => myStudentClassIds.contains(id));
+        }
+      }
+    }
+
+    // 2. Lakukan Verifikasi Wajah Jika Diwajibkan
+    if (requiresFaceVerif) {
+      final faceDoc = await dbRefs.userFacesRef.doc(myStudentId).get();
+
+      if (!faceDoc.exists) {
+        throw Exception("Sistem mewajibkan absensi wajah, namun Anda belum merekam data wajah. Silakan rekam profil wajah Anda melalui menu akun.");
+      }
+
+      final faceData = UserFaceModel.fromFirestore(faceDoc);
+      if (faceData.status != FaceStatus.confirmed) {
+        throw Exception("Data wajah Anda masih berstatus '${faceData.status.name}'. Harus 'Verified' oleh admin untuk dapat melakukan absen.");
+      }
+      if (faceData.embedding == null) {
+        throw Exception("Model biometrik wajah tidak valid. Silakan rekam ulang profil wajah Anda.");
+      }
+
+      // Hilangkan overlay loading sejenak agar Navigator transition terlihat mulus
+      isProcessing.value = false;
+
+      // Navigasi ke Layar Verifikasi Wajah (Screen AI)
+      final result = await Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute(
+          builder: (context) => FaceVerificationView(referenceEmbedding: faceData.embedding!),
+        ),
+      );
+
+      // Munculkan overlay loading kembali setelah kembali dari screen wajah
+      isProcessing.value = true;
+
+      // Evaluasi Kembalian dari FaceVerificationView
+      if (result == null || result is! Map || result['isMatch'] != true) {
+        throw Exception("Verifikasi identitas wajah gagal atau dibatalkan.");
+      }
+    }
+
+    // 3. Jika berhasil melewati verifikasi wajah (atau tidak membutuhkannya), Eksekusi Simpan Database
+    await _executeAttendance(sessionId, mode, rawStatus, rawPayload, timestamp);
   }
 
   Future<void> _executeAttendance(String sessionId, String mode, String rawStatus, String rawPayload, DateTime timestamp) async {
@@ -610,7 +676,6 @@ class StudentQrScannerController extends GetxController with WidgetsBindingObser
         message: e.toString().replaceAll('Exception: ', ''),
         buttonText: "Coba Scan Lagi",
         onConfirm: () async {
-          // Lanjutkan kamera jika penyimpanan ke database gagal
           try {
             await cameraController.start();
           } catch (_) {}

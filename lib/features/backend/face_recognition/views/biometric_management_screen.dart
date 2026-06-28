@@ -39,7 +39,6 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
   void _onSearchTextChanged(String text) {
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 300), () {
-      // 300ms sudah cukup untuk lokal
       controller.searchText.text = text;
       controller.applyFilters();
     });
@@ -90,7 +89,6 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                     const SizedBox(height: 12),
                     Row(children: [Expanded(child: _buildYearDropdown())]),
                     const SizedBox(height: 12),
-                    // 🔹 Filter Role & Kelas ikut ter-scroll ke atas
                     _buildRoleAndClassFilter(),
                   ],
                 ),
@@ -100,7 +98,6 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
         },
         body: Column(
           children: [
-            // 🔹 Sticky Area: Hanya Status Wajah & Menu Approve
             Container(
               padding: const EdgeInsets.fromLTRB(kSpacing, 8, kSpacing, 12),
               decoration: BoxDecoration(
@@ -109,11 +106,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                   bottom: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.05), width: 1.5),
                 ),
                 boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.01),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
+                  BoxShadow(color: Colors.black.withOpacity(0.01), blurRadius: 4, offset: const Offset(0, 2)),
                 ],
               ),
               child: Obx(
@@ -130,9 +123,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                 ),
               ),
             ),
-            Expanded(
-              child: _buildMainContent(isDesktop: false),
-            ),
+            Expanded(child: _buildMainContent(isDesktop: false)),
           ],
         ),
       ),
@@ -162,9 +153,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 24, offset: const Offset(0, -4)),
-                ],
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 24, offset: const Offset(0, -4))],
               ),
               child: NestedScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -199,7 +188,6 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                             const SizedBox(height: 24),
                             _buildStatisticsRow(isMobile: false),
                             const SizedBox(height: 24),
-                            // 🔹 Filter Role & Kelas ikut ter-scroll ke atas
                             _buildRoleAndClassFilter(),
                           ],
                         ),
@@ -209,7 +197,6 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                 },
                 body: Column(
                   children: [
-                    // 🔹 Sticky Area: Hanya Status Wajah & Menu Approve
                     Container(
                       padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
                       decoration: BoxDecoration(
@@ -217,13 +204,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                         border: Border(
                           bottom: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.05), width: 1.5),
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.01),
-                            blurRadius: 4,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
+                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.01), blurRadius: 4, offset: const Offset(0, 2))],
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -233,9 +214,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                         ],
                       ),
                     ),
-                    Expanded(
-                      child: _buildMainContent(isDesktop: true),
-                    ),
+                    Expanded(child: _buildMainContent(isDesktop: true)),
                   ],
                 ),
               ),
@@ -262,14 +241,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
             isExpanded: true,
             icon: Icon(EvaIcons.arrowDownOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
-            items: controller.availableYears
-                .map(
-                  (year) => DropdownMenuItem(
-                    value: year,
-                    child: Text(year == 'all' ? 'Face Year: All' : 'Face Year: $year'),
-                  ),
-                )
-                .toList(),
+            items: controller.availableYears.map((year) => DropdownMenuItem(value: year, child: Text(year == 'all' ? 'Face Year: All' : 'Face Year: $year'))).toList(),
             onChanged: (val) {
               if (val != null) controller.updateFilter(year: val);
             },
@@ -286,7 +258,6 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         _buildFilterChipsGroup('Role', ['all', 'student', 'teacher', 'staff'], controller.filterRole),
-
         Obx(() {
           if (controller.filterRole.value == 'student') {
             return Padding(
@@ -378,11 +349,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                       ),
                       child: Text(
                         val == 'unregistered' ? 'Belum Rekam' : AppHelper.translate(val).toTitleCase(),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                          color: isSelected ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                        ),
+                        style: TextStyle(fontSize: 11, fontWeight: isSelected ? FontWeight.bold : FontWeight.w600, color: isSelected ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
                       ),
                     ),
                   ),
@@ -431,10 +398,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
     return Container(
       width: isMobile ? 150 : null,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.6),
-        borderRadius: BorderRadius.circular(16),
-      ),
+      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.6), borderRadius: BorderRadius.circular(16)),
       child: Row(
         children: [
           Container(
@@ -487,21 +451,22 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
     return Obx(() {
       if (controller.selectedFaces.isEmpty) return const SizedBox.shrink();
 
-      // Cari item yang terpilih
       final selectedItems = controller.items.where((e) => controller.selectedFaces.contains(e.userId));
 
-      // Hitung yang belum 'confirmed' (hanya pending/rejected yang butuh approve)
-      final needApprovalCount = selectedItems.where((e) => e.currentStatus != FaceStatus.confirmed.name).length;
+      // Hitung yang butuh persetujuan (status bukan confirmed & punya data wajah)
+      final needApprovalCount = selectedItems.where((e) => e.currentStatus != FaceStatus.confirmed.name && e.faceData != null).length;
+
+      // Hitung yang memiliki data wajah (untuk Migrate dan Delete)
+      final hasFaceDataCount = selectedItems.where((e) => e.faceData != null).length;
 
       return Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
-          // Hanya tampilkan tombol Approve JIKA ADA data yang bisa di-approve
           if (needApprovalCount > 0)
             DynamicButton(
               isLoading: controller.isBulkActionLoading.value,
-              onTap: () => _showBulkApproveDialog(needApprovalCount), // Kirim jumlah yang valid
+              onTap: () => _showBulkApproveDialog(needApprovalCount),
               backgroundColor: Colors.green.shade600,
               hoverColor: Colors.green.shade700,
               borderRadius: BorderRadius.circular(12),
@@ -513,7 +478,53 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                   if (!isMobile) ...[
                     const SizedBox(width: 8),
                     Text(
-                      'Approve ($needApprovalCount)', // Angka akan akurat
+                      'Approve ($needApprovalCount)',
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+          if (hasFaceDataCount > 0)
+            DynamicButton(
+              isLoading: controller.isBulkActionLoading.value,
+              onTap: () => _showBulkMigrateDialog(hasFaceDataCount),
+              backgroundColor: Colors.blueAccent,
+              hoverColor: Colors.blueAccent.shade700,
+              borderRadius: BorderRadius.circular(12),
+              minimumSize: const Size(40, 40),
+              builder: (isHovered) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Remix.calendar_event_line, color: Colors.white, size: 16),
+                  if (!isMobile) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      'Pindah Tahun',
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+          if (hasFaceDataCount > 0)
+            DynamicButton(
+              isLoading: controller.isBulkActionLoading.value,
+              onTap: () => _showBulkDeleteDialog(hasFaceDataCount),
+              backgroundColor: Colors.redAccent,
+              hoverColor: Colors.redAccent.shade700,
+              borderRadius: BorderRadius.circular(12),
+              minimumSize: const Size(40, 40),
+              builder: (isHovered) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Remix.delete_bin_line, color: Colors.white, size: 16),
+                  if (!isMobile) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      'Delete',
                       style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                     ),
                   ],
@@ -526,7 +537,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
   }
 
   // ===========================================================================
-  // 🔹 LIST CONTENT
+  // 🔹 LIST CONTENT (Instant Client-Side Render)
   // ===========================================================================
   Widget _buildMainContent({bool isDesktop = false}) {
     return Obx(() {
@@ -548,7 +559,6 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
         );
       }
 
-      // Render tanpa logic load-more karena semua data sudah di filter lokal
       return ListView.separated(
         padding: const EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, 100),
         physics: const BouncingScrollPhysics(),
@@ -561,179 +571,223 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
     });
   }
 
+  // ===========================================================================
+  // 🔹 UX DIPERBARUI: BARIS DATA (COMPACT)
+  // ===========================================================================
   Widget _buildCompactFaceRow(UserBiometricItem item) {
     return Obx(() {
       final isSelected = controller.selectedFaces.contains(item.userId);
       final theme = Theme.of(context);
       final canBeSelected = item.faceData != null;
 
+      // Deteksi jika layar sempit (Mobile)
+      final bool isMobile = MediaQuery.of(context).size.width < 600;
+      final double avatarSize = isMobile ? 35.0 : 48.0; // Foto ukuran 35x35 di mobile
+
+      final String fallbackApiImage = 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(item.name)}&background=E56A63&color=fff&bold=true&size=128';
       final String displayImage = (item.faceData?.faceImageUrl?.isNotEmpty == true)
           ? item.faceData!.faceImageUrl!
           : (item.imageUrl?.isNotEmpty == true)
           ? item.imageUrl!
-          : '';
+          : fallbackApiImage;
 
       return AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 14, vertical: 12), // Padding lebih tipis
         decoration: BoxDecoration(
           color: isSelected ? theme.primaryColor.withOpacity(0.05) : theme.scaffoldBackgroundColor.withOpacity(0.4),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: isSelected ? theme.primaryColor.withOpacity(0.3) : Colors.transparent),
         ),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start, // Rata Atas agar foto & checkbox tidak lari
           children: [
+            // 🔹 1. CHECKBOX SANGAT KOMPAK
             if (canBeSelected)
-              SizedBox(
-                width: 22,
-                height: 22,
-                child: Checkbox(
-                  value: isSelected,
-                  onChanged: (v) => controller.toggleSelection(item.userId),
-                  activeColor: theme.primaryColor,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                  side: BorderSide(color: theme.dividerColor.withOpacity(0.3), width: 1.5),
+              Container(
+                margin: const EdgeInsets.only(top: 2), // Penyesuaian agar lurus teks
+                width: 20,
+                height: 20,
+                child: Transform.scale(
+                  scale: 0.9,
+                  child: Checkbox(
+                    value: isSelected,
+                    onChanged: (v) => controller.toggleSelection(item.userId),
+                    activeColor: theme.primaryColor,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    side: BorderSide(color: theme.dividerColor.withOpacity(0.4), width: 1.5),
+                    // Menghilangkan padding material agar tidak memakan space
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                  ),
                 ),
               )
             else
-              const SizedBox(width: 22, height: 22),
+              const SizedBox(width: 20, height: 20),
 
-            const SizedBox(width: 14),
-            ImageWidget(
-              imageUrl: displayImage,
-              width: 48,
-              height: 48,
-              borderRadius: 48,
-              initial: AppHelper.getInitials(item.name),
-              bgColor: AppHelper.getBgImageColor(item.userId),
+            SizedBox(width: isMobile ? 10 : 14),
+
+            // 🔹 2. AVATAR / FOTO (35x35 di HP)
+            Container(
+              margin: const EdgeInsets.only(top: 2),
+              child: ImageWidget(
+                imageUrl: displayImage,
+                width: avatarSize,
+                height: avatarSize,
+                borderRadius: avatarSize,
+                initial: AppHelper.getInitials(item.name),
+                bgColor: AppHelper.getBgImageColor(item.userId),
+              ),
             ),
-            const SizedBox(width: 14),
+
+            SizedBox(width: isMobile ? 10 : 14),
+
+            // 🔹 3. KONTEN NAMA, MORE BUTTON, DAN INFO BAWAH
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    item.name,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    // Menggunakan Wrap agar tidak overflow di layar sempit
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  // --- BARIS 1: NAMA & TOMBOL MORE ---
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Expanded(
+                        child: Text(
+                          item.name,
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: isMobile ? 13 : 14),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      // TOMBOL MENU MORE KECIL DI SAMPING NAMA
+                      SizedBox(
+                        width: 24,
+                        height: 20, // Membatasi tinggi agar tidak membuang ruang
+                        child: PopupMenuButton<String>(
+                          padding: EdgeInsets.zero,
+                          icon: Icon(EvaIcons.moreVerticalOutline, size: 20, color: theme.colorScheme.onSurface.withOpacity(0.4)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          color: theme.cardColor,
+                          elevation: 4,
+                          onSelected: (val) {
+                            if (val == 'register') controller.registerFaceForAdmin(item, context);
+                            if (val == 'details') _showFaceDetailsBottomSheet(item);
+                            if (val == 'approve') controller.updateFaceStatus(item, FaceStatus.confirmed);
+                            if (val == 'reject') controller.updateFaceStatus(item, FaceStatus.rejected);
+                            if (val == 'delete') _showSingleDeleteDialog(item);
+                          },
+                          itemBuilder: (ctx) => [
+                            const PopupMenuItem(
+                              value: 'register',
+                              child: Row(
+                                children: [
+                                  Icon(Remix.camera_lens_line, color: Colors.blueAccent, size: 18),
+                                  SizedBox(width: 12),
+                                  Text('Rekam Wajah', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                            ),
+                            PopupMenuDivider(color: Theme.of(context).dividerColor),
+                            const PopupMenuItem(
+                              value: 'details',
+                              child: Row(
+                                children: [
+                                  Icon(Remix.eye_line, color: Colors.blue, size: 18),
+                                  SizedBox(width: 12),
+                                  Text('View Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                            ),
+                            if (item.currentStatus == 'unregistered')
+                              const PopupMenuItem(
+                                enabled: false,
+                                child: Text('Data Wajah Kosong', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                              )
+                            else ...[
+                              if (item.faceData?.status != FaceStatus.confirmed)
+                                const PopupMenuItem(
+                                  value: 'approve',
+                                  child: Row(
+                                    children: [
+                                      Icon(Remix.check_line, color: Colors.green, size: 18),
+                                      SizedBox(width: 12),
+                                      Text('Approve', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                                    ],
+                                  ),
+                                ),
+                              if (item.faceData?.status != FaceStatus.rejected)
+                                const PopupMenuItem(
+                                  value: 'reject',
+                                  child: Row(
+                                    children: [
+                                      Icon(Remix.close_line, color: Colors.orange, size: 18),
+                                      SizedBox(width: 12),
+                                      Text('Reject', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                                    ],
+                                  ),
+                                ),
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Row(
+                                  children: [
+                                    Icon(Remix.delete_bin_line, color: Colors.redAccent, size: 18),
+                                    SizedBox(width: 12),
+                                    Text(
+                                      'Delete Face Data',
+                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.redAccent),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 6),
+
+                  // --- BARIS 2: WRAP SEMUA INFORMASI TAMBAHAN ---
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      // BADGE STATUS SEKARANG DI SINI
+                      _buildStatusBadge(item.currentStatus),
+
                       Text(
                         AppHelper.translate(item.role).toTitleCase(),
                         style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.5), fontWeight: FontWeight.w600),
                       ),
+
                       if (item.className != null) ...[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Text('•', style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.3))),
-                        ),
+                        Text('•', style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.3), fontSize: 10)),
                         Text(
                           item.className!,
                           style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.5), fontWeight: FontWeight.w600),
                         ),
                       ],
-                      // 🔹 INI TAMBAHAN INFORMASI RUNNING YEAR NYA
+
                       if (item.faceData?.runningYear != null) ...[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Text('•', style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.3))),
-                        ),
-                        Icon(Remix.calendar_event_line, size: 12, color: theme.colorScheme.onSurface.withOpacity(0.4)),
-                        const SizedBox(width: 4),
-                        Text(
-                          item.faceData!.runningYear!,
-                          style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.5), fontWeight: FontWeight.w600),
+                        Text('•', style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.3), fontSize: 10)),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Remix.calendar_event_line, size: 11, color: theme.colorScheme.onSurface.withOpacity(0.4)),
+                            const SizedBox(width: 4),
+                            Text(
+                              item.faceData!.runningYear!,
+                              style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.5), fontWeight: FontWeight.w600),
+                            ),
+                          ],
                         ),
                       ],
                     ],
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: 8),
-            _buildStatusBadge(item.currentStatus),
-            PopupMenuButton<String>(
-              icon: Icon(EvaIcons.moreVerticalOutline, size: 20, color: theme.colorScheme.onSurface.withOpacity(0.4)),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              color: theme.cardColor,
-              elevation: 4,
-              onSelected: (val) {
-                if (val == 'register') controller.registerFaceForAdmin(item, context);
-                if (val == 'details') _showFaceDetailsBottomSheet(item);
-                if (val == 'approve') controller.updateFaceStatus(item, FaceStatus.confirmed);
-                if (val == 'reject') controller.updateFaceStatus(item, FaceStatus.rejected);
-                if (val == 'delete') _showSingleDeleteDialog(item);
-              },
-              itemBuilder: (ctx) => [
-                const PopupMenuItem(
-                  value: 'register',
-                  child: Row(
-                    children: [
-                      Icon(Remix.camera_lens_line, color: Colors.blueAccent, size: 18),
-                      SizedBox(width: 12),
-                      Text('Rekam Wajah', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-                PopupMenuDivider(color: Theme.of(context).dividerColor),
-                const PopupMenuItem(
-                  value: 'details',
-                  child: Row(
-                    children: [
-                      Icon(Remix.eye_line, color: Colors.blue, size: 18),
-                      SizedBox(width: 12),
-                      Text('View Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-                if (item.currentStatus == 'unregistered')
-                  const PopupMenuItem(
-                    enabled: false,
-                    child: Text('Data Wajah Kosong', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                  )
-                else ...[
-                  if (item.faceData?.status != FaceStatus.confirmed)
-                    const PopupMenuItem(
-                      value: 'approve',
-                      child: Row(
-                        children: [
-                          Icon(Remix.check_line, color: Colors.green, size: 18),
-                          SizedBox(width: 12),
-                          Text('Approve', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                  if (item.faceData?.status != FaceStatus.rejected)
-                    const PopupMenuItem(
-                      value: 'reject',
-                      child: Row(
-                        children: [
-                          Icon(Remix.close_line, color: Colors.orange, size: 18),
-                          SizedBox(width: 12),
-                          Text('Reject', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(Remix.delete_bin_line, color: Colors.redAccent, size: 18),
-                        SizedBox(width: 12),
-                        Text(
-                          'Delete Face Data',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.redAccent),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
             ),
           ],
         ),
@@ -760,8 +814,8 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), // Dibuat lebih tipis
+      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
       child: Text(
         text,
         style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: color),
@@ -842,8 +896,6 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
 
   void _showFaceDetailsBottomSheet(UserBiometricItem item) {
     final theme = Theme.of(context);
-
-    // Setup API Placeholder
     final String fallbackApiImage = 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(item.name)}&background=E56A63&color=fff&bold=true&size=256';
 
     final String displayImage = (item.faceData?.faceImageUrl?.isNotEmpty == true)
@@ -870,10 +922,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                 margin: const EdgeInsets.only(top: 14, bottom: 20),
                 width: 48,
                 height: 5,
-                decoration: BoxDecoration(
-                  color: theme.dividerColor.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
+                decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
               ),
               Expanded(
                 child: SingleChildScrollView(
@@ -891,20 +940,13 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                           boxShadow: [BoxShadow(color: theme.primaryColor.withOpacity(0.1), blurRadius: 24, spreadRadius: 4)],
                         ),
                         child: ClipOval(
-                          child: PhotoViewerImage(
-                            placeholder: (p0, p1) => const LoadingAnimationWidget(),
-                            imageUrl: displayImage,
-                            fit: BoxFit.cover,
-                          ),
+                          child: PhotoViewerImage(placeholder: (p0, p1) => const LoadingAnimationWidget(), imageUrl: displayImage, fit: BoxFit.cover),
                         ),
                       ),
                       const SizedBox(height: 16),
                       Text(item.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 6),
-                      Text(
-                        "${AppHelper.translate(item.role).toTitleCase()}${item.className != null ? ' • ${item.className}' : ''}",
-                        style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface.withOpacity(0.5)),
-                      ),
+                      Text("${AppHelper.translate(item.role).toTitleCase()}${item.className != null ? ' • ${item.className}' : ''}", style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface.withOpacity(0.5))),
                       const SizedBox(height: 12),
                       _buildStatusBadge(item.currentStatus),
                       const SizedBox(height: 32),
@@ -918,8 +960,6 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
                         ),
                         child: Column(
                           children: [
-                            _buildSoftDetailRow("User ID", item.userId, theme),
-                            const SizedBox(height: 16),
                             _buildSoftDetailRow("Status Model", item.currentStatus == 'unregistered' ? "Kosong" : (item.faceData?.embedding != null ? "Active (192-D)" : "Invalid"), theme),
                             const SizedBox(height: 16),
                             _buildSoftDetailRow("Face Data Year", item.faceData?.runningYear ?? 'N/A', theme),
@@ -943,10 +983,7 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
   Widget _buildSoftDetailRow(String label, String value, ThemeData theme) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor.withOpacity(0.4),
-        borderRadius: BorderRadius.circular(12),
-      ),
+      decoration: BoxDecoration(color: theme.scaffoldBackgroundColor.withOpacity(0.4), borderRadius: BorderRadius.circular(12)),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -957,6 +994,111 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
           Text(
             value,
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface.withOpacity(0.8)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showBulkMigrateDialog(int count) {
+    // Ambil tahun ajaran aktif sebagai default, atau ambil tahun pertama dari list jika null
+    final activeSchoolYear = controller.settingCtrl.schoolSetting.value?.runningYear;
+    final validYears = controller.availableYears.where((y) => y != 'all').toList();
+    String selectedTargetYear = validYears.contains(activeSchoolYear) ? activeSchoolYear! : validYears.first;
+
+    showDialog(
+      context: context,
+      useRootNavigator: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setState) {
+          return AlertDialog(
+            backgroundColor: Theme.of(context).cardColor,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: const Text('Pindah Tahun Ajaran', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Pindahkan $count data wajah biometrik ke tahun ajaran:', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      value: selectedTargetYear,
+                      dropdownColor: Theme.of(context).cardColor,
+                      items: validYears.map((year) => DropdownMenuItem(value: year, child: Text(year))).toList(),
+                      onChanged: (val) {
+                        if (val != null) setState(() => selectedTargetYear = val);
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx, rootNavigator: true).pop(),
+                child: Text('Batal', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.blueAccent,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () {
+                  Navigator.of(ctx, rootNavigator: true).pop();
+                  controller.bulkUpdateRunningYear(selectedTargetYear);
+                },
+                child: const Text(
+                  'Pindahkan',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  // 🔹 DIALOG DELETE MASSAL
+  void _showBulkDeleteDialog(int count) {
+    showDialog(
+      context: context,
+      useRootNavigator: true,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'Hapus Data Massal',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.redAccent),
+        ),
+        content: Text('Anda yakin ingin menghapus $count data wajah biometrik secara permanen? Data foto di server juga akan ikut dihapus.', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx, rootNavigator: true).pop(),
+            child: Text('Batal', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () {
+              Navigator.of(ctx, rootNavigator: true).pop();
+              controller.bulkDeleteSelected();
+            },
+            child: const Text(
+              'Hapus',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),

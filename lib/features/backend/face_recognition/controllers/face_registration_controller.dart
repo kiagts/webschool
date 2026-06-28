@@ -179,6 +179,50 @@ class FaceRegistrationController extends GetxController {
     }
   }
 
+  // ===============================================================
+  // 🔹 FUNGSI GANTI KAMERA (KHUSUS ADMIN)
+  // ===============================================================
+  Future<void> switchCamera() async {
+    // Jangan izinkan ganti kamera jika sedang memproses atau transisi
+    if (!isReady.value || _isTransitioning || currentStep.value == RegStep.processing) return;
+
+    try {
+      isReady.value = false;
+      statusMessage.value = "Mengganti lensa kamera...";
+
+      final cameras = await availableCameras();
+      if (cameras.length < 2) {
+        statusMessage.value = "Hanya 1 kamera yang tersedia";
+        isReady.value = true;
+        return;
+      }
+
+      final currentController = cameraService.cameraController;
+      if (currentController == null) return;
+
+      // Cari tau lensa apa yang sedang dipakai, lalu cari kebalikannya
+      final currentDirection = currentController.description.lensDirection;
+      final targetDirection = currentDirection == CameraLensDirection.front ? CameraLensDirection.back : CameraLensDirection.front;
+
+      final newCamera = cameras.firstWhere(
+        (c) => c.lensDirection == targetDirection,
+        orElse: () => cameras.first,
+      );
+
+      // 🔹 Panggil metode switch yang baru kita buat di CameraService
+      await cameraService.switchCamera(newCamera);
+
+      // Restart proses deteksi stream wajah
+      _startRegistrationStream();
+
+      _resetState();
+      isReady.value = true;
+    } catch (e) {
+      statusMessage.value = "Gagal mengganti kamera: $e";
+      isReady.value = true;
+    }
+  }
+
   @override
   void onClose() {
     cameraService.stopImageStreamIfActive();

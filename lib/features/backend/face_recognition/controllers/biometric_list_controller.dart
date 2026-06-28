@@ -1,11 +1,41 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
+import 'package:skulhub/models/classroom/classroom_model.dart';
+import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/user/user_face_model.dart';
+import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+
+import '../views/face_registration_view.dart';
+
+// DTO Wrapper
+class UserBiometricItem {
+  final String userId;
+  final String name;
+  final String role;
+  final String? classId;
+  final String? className;
+  final String? imageUrl;
+  final UserFaceModel? faceData;
+
+  UserBiometricItem({
+    required this.userId,
+    required this.name,
+    required this.role,
+    this.classId,
+    this.className,
+    this.imageUrl,
+    this.faceData,
+  });
+
+  String get currentStatus => faceData != null ? faceData!.status.name : 'unregistered';
+}
 
 class BiometricListController extends GetxController {
   final BuildContext context;
@@ -13,158 +43,133 @@ class BiometricListController extends GetxController {
 
   final dbRefs = Get.find<FirestoreReferences>();
   final settingCtrl = Get.find<InstitutionSettingController>();
-  final items = RxList<UserFaceModel>([]);
 
-  // --- Filter State ---
-  final filterRole = 'all'.obs;
-  final filterStatus = 'pending'.obs;
+  // Data State
+  final _allItems = <UserBiometricItem>[]; // Master data (Semua User + Face)
+  final items = RxList<UserBiometricItem>([]); // Data yang dirender (Setelah di-filter)
+
+  // Filter State
+  final filterRole = 'student'.obs;
+  final filterStatus = 'all'.obs;
   final filterYear = ''.obs;
+  final selectedClassroom = Rxn<ClassroomModel>();
 
-  // --- State Statistik ---
+  // Stats State
   final totalFaces = 0.obs;
   final totalPending = 0.obs;
   final totalConfirmed = 0.obs;
   final totalRejected = 0.obs;
 
-  // Pagination Database-Level
-  DocumentSnapshot? _lastDocument;
-  int pageSize = 20;
-  final currentPage = 1.obs;
-  final hasMorePages = false.obs;
+  // UI State
   final firstLoading = true.obs;
   final isLoading = false.obs;
+  final isBulkActionLoading = false.obs;
 
   final searchText = TextEditingController();
   final selectedFaces = <String>[].obs;
-  final isBulkActionLoading = false.obs;
-  final maxSelection = 20;
-
-  // 🔹 Daftar Tahun Ajaran Dinamis
   final availableYears = <String>[].obs;
 
   @override
   void onInit() {
     super.onInit();
-
     _generateRunningYears();
-
-    // Set default running_year dari setting institusi aktif, fallback ke 'all' jika kosong
     final currentYear = settingCtrl.schoolSetting.value?.runningYear ?? '';
     filterYear.value = currentYear.isNotEmpty ? currentYear : 'all';
 
-    fetchStatistics();
     getData();
   }
 
-  // 🔹 Membuat daftar tahun secara dinamis (-4 sampai +4 dari tahun ini)
   void _generateRunningYears() {
-    availableYears.add('all'); // Selalu ada opsi 'all'
-
+    availableYears.add('all');
     final currentYear = DateTime.now().year;
-
     for (int i = -4; i <= 4; i++) {
       final startYear = currentYear + i;
       final endYear = startYear + 1;
       availableYears.add('$startYear-$endYear');
     }
-
-    // Pastikan tahun yang ada di database institusi juga masuk ke dalam list
     final dbYear = settingCtrl.schoolSetting.value?.runningYear ?? '';
     if (dbYear.isNotEmpty && !availableYears.contains(dbYear)) {
       availableYears.insert(1, dbYear);
     }
   }
 
-  // --- FETCH STATISTIK ---
-  Future<void> fetchStatistics() async {
-    try {
-      await dbRefs.waitForInitialization();
-      Query baseQuery = dbRefs.userFacesRef;
-
-      // Filter tahun ajaran jika bukan 'all'
-      if (filterYear.value != 'all' && filterYear.value.isNotEmpty) {
-        baseQuery = baseQuery.where('running_year', isEqualTo: filterYear.value);
-      }
-
-      final totalSnap = await baseQuery.count().get();
-      final pendingSnap = await baseQuery.where('status', isEqualTo: FaceStatus.pending.name).count().get();
-      final confirmedSnap = await baseQuery.where('status', isEqualTo: FaceStatus.confirmed.name).count().get();
-      final rejectedSnap = await baseQuery.where('status', isEqualTo: FaceStatus.rejected.name).count().get();
-
-      totalFaces.value = totalSnap.count ?? 0;
-      totalPending.value = pendingSnap.count ?? 0;
-      totalConfirmed.value = confirmedSnap.count ?? 0;
-      totalRejected.value = rejectedSnap.count ?? 0;
-    } catch (e) {
-      debugPrint('Error fetching biometric stats: $e');
-    }
-  }
-
-  void updateFilter({String? role, String? status, String? year}) {
-    bool isChanged = false;
-    if (role != null && filterRole.value != role) {
-      filterRole.value = role;
-      isChanged = true;
-    }
-    if (status != null && filterStatus.value != status) {
-      filterStatus.value = status;
-      isChanged = true;
-    }
-    if (year != null && filterYear.value != year) {
-      filterYear.value = year;
-      isChanged = true;
-    }
-    if (isChanged) refreshData();
-  }
-
-  // --- FETCH DATA LIST ---
-  Future<void> getData({bool isLoadMore = false}) async {
+  // --- FETCH ALL DATA (SEKALI TARIK) ---
+  Future<void> getData() async {
     if (isLoading.value) return;
     isLoading.value = true;
+    if (_allItems.isEmpty) firstLoading.value = true;
 
     try {
       await dbRefs.waitForInitialization();
+      final currentSchoolYear = settingCtrl.schoolSetting.value?.runningYear ?? '';
 
-      if (!isLoadMore) {
-        items.clear();
-        _lastDocument = null;
-        currentPage.value = 1;
-      }
+      // 1. Fetch All Active Students in Current Year
+      final studentFuture = dbRefs.studentAdmissionRef.where('running_year', isEqualTo: currentSchoolYear).where('admission_status', isEqualTo: 'active').get();
 
-      Query query = dbRefs.userFacesRef;
+      // 2. Fetch All Non-Student Users (Tarik semua user, kita filter lokal agar bebas index)
+      final userFuture = dbRefs.userRef.where('role', whereIn: ['teacher', 'staff']).get();
 
+      // 3. Fetch All Face Models
+      Query faceQuery = dbRefs.userFacesRef;
       if (filterYear.value != 'all' && filterYear.value.isNotEmpty) {
-        query = query.where('running_year', isEqualTo: filterYear.value);
+        faceQuery = faceQuery.where('running_year', isEqualTo: filterYear.value);
       }
-      if (filterRole.value != 'all') {
-        query = query.where('role', isEqualTo: filterRole.value);
-      }
-      if (filterStatus.value != 'all') {
-        query = query.where('status', isEqualTo: filterStatus.value);
+      final faceFuture = faceQuery.get();
+
+      // Run Queries Secara Paralel (Lebih cepat)
+      final results = await Future.wait([studentFuture, userFuture, faceFuture]);
+      final studentSnap = results[0];
+      final userSnap = results[1];
+      final faceSnap = results[2];
+
+      // Build Face Map untuk matching cepat O(1)
+      Map<String, UserFaceModel> faceMap = {};
+      for (var doc in faceSnap.docs) {
+        faceMap[doc.id] = UserFaceModel.fromFirestore(doc);
       }
 
-      if (searchText.text.trim().isNotEmpty) {
-        query = query.where('search_index', arrayContains: searchText.text.toLowerCase().trim());
-      } else {
-        query = query.orderBy('registered_at', descending: true);
+      _allItems.clear();
+
+      // Mapping Student ke DTO
+      for (var doc in studentSnap.docs) {
+        var adm = StudentAdmissionModel.fromFirestore(doc);
+        if (adm.userId != null) {
+          _allItems.add(
+            UserBiometricItem(
+              userId: adm.userId!,
+              name: adm.name ?? 'Unknown',
+              role: 'student',
+              classId: adm.classroomId,
+              className: adm.className,
+              imageUrl: adm.studentImage,
+              faceData: faceMap[adm.userId!],
+            ),
+          );
+        }
       }
 
-      query = query.limit(pageSize);
-      if (isLoadMore && _lastDocument != null) {
-        query = query.startAfterDocument(_lastDocument!);
+      // Mapping Staff/Teacher ke DTO
+      for (var doc in userSnap.docs) {
+        var usr = UserModel.fromFirestore(doc);
+        // Lewati jika role adalah student (sudah dihandle) atau parent
+        if (usr.id != null && usr.role != 'student' && usr.role != 'parent' && usr.role != null) {
+          _allItems.add(
+            UserBiometricItem(
+              userId: usr.id!,
+              name: usr.name ?? 'Unknown',
+              role: usr.role!,
+              imageUrl: usr.image,
+              faceData: faceMap[usr.id!],
+            ),
+          );
+        }
       }
 
-      QuerySnapshot querySnapshot = await query.get();
+      // Hitung statistik secara lokal
+      _calculateLocalStatistics();
 
-      if (querySnapshot.docs.isNotEmpty) {
-        _lastDocument = querySnapshot.docs.last;
-        hasMorePages.value = querySnapshot.docs.length == pageSize;
-
-        List<UserFaceModel> tmpData = querySnapshot.docs.map((doc) => UserFaceModel.fromFirestore(doc)).toList();
-        items.addAll(tmpData);
-      } else {
-        hasMorePages.value = false;
-      }
+      // Terapkan filter untuk merender list
+      applyFilters();
     } catch (e) {
       debugPrint('Error fetching biometric data: $e');
       if (context.mounted) AppSnackbar.error(context, 'Gagal mengambil data biometrik');
@@ -174,55 +179,121 @@ class BiometricListController extends GetxController {
     }
   }
 
-  Future<void> refreshData() async {
-    firstLoading.value = true;
+  // --- CLIENT-SIDE FILTERING (SANGAT CEPAT) ---
+  void applyFilters() {
+    List<UserBiometricItem> filtered = _allItems.toList();
+
+    // 1. Filter Role
+    if (filterRole.value != 'all') {
+      filtered = filtered.where((e) => e.role == filterRole.value).toList();
+    }
+
+    // 2. Filter Class (Hanya untuk Student)
+    if (filterRole.value == 'student' && selectedClassroom.value != null) {
+      filtered = filtered.where((e) => e.classId == selectedClassroom.value!.id).toList();
+    }
+
+    // 3. Filter Status Wajah
+    if (filterStatus.value != 'all') {
+      filtered = filtered.where((e) => e.currentStatus == filterStatus.value).toList();
+    }
+
+    // 4. Search Text (Bisa mencari penggalan kata tanpa index search Firestore)
+    final query = searchText.text.trim().toLowerCase();
+    if (query.isNotEmpty) {
+      filtered = filtered.where((e) => e.name.toLowerCase().contains(query)).toList();
+    }
+
+    // 5. Sort berdasarkan nama (A-Z)
+    filtered.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+    items.assignAll(filtered);
     clearSelection();
-    fetchStatistics();
-    await getData(isLoadMore: false);
   }
 
-  void loadMore() {
-    if (hasMorePages.value && !isLoading.value) {
-      currentPage.value++;
-      getData(isLoadMore: true);
+  void updateFilter({String? role, String? status, String? year, ClassroomModel? classroom, bool clearClass = false}) {
+    bool needDbRefetch = false;
+
+    if (year != null && filterYear.value != year) {
+      filterYear.value = year;
+      needDbRefetch = true; // Hanya perubahan tahun yang butuh panggil database ulang
+    }
+
+    if (role != null) {
+      filterRole.value = role;
+      if (role != 'student') selectedClassroom.value = null;
+    }
+    if (status != null) filterStatus.value = status;
+    if (classroom != null) selectedClassroom.value = classroom;
+    if (clearClass) selectedClassroom.value = null;
+
+    if (needDbRefetch) {
+      getData();
+    } else {
+      applyFilters(); // Instant render tanpa database
     }
   }
 
-  // --- SINGLE ACTIONS ---
-  Future<void> updateFaceStatus(UserFaceModel face, FaceStatus newStatus) async {
+  void _calculateLocalStatistics() {
+    int total = 0, pending = 0, confirmed = 0, rejected = 0;
+
+    for (var item in _allItems) {
+      if (item.faceData != null) {
+        total++;
+        if (item.faceData!.status == FaceStatus.pending)
+          pending++;
+        else if (item.faceData!.status == FaceStatus.confirmed)
+          confirmed++;
+        else if (item.faceData!.status == FaceStatus.rejected)
+          rejected++;
+      }
+    }
+
+    totalFaces.value = total;
+    totalPending.value = pending;
+    totalConfirmed.value = confirmed;
+    totalRejected.value = rejected;
+  }
+
+  Future<void> refreshData() async {
+    await getData();
+  }
+
+  // --- ACTIONS ---
+  Future<void> updateFaceStatus(UserBiometricItem item, FaceStatus newStatus) async {
+    if (item.faceData == null) return;
     try {
-      await dbRefs.userFacesRef.doc(face.userId).update({
+      await dbRefs.userFacesRef.doc(item.userId).update({
         'status': newStatus.name,
         'updated_at': FieldValue.serverTimestamp(),
       });
-      await refreshData();
       if (context.mounted) AppSnackbar.success(context, 'Status wajah berhasil diperbarui');
+      await refreshData();
     } catch (e) {
       if (context.mounted) AppSnackbar.error(context, 'Gagal memperbarui status');
     }
   }
 
-  Future<bool> deleteData(UserFaceModel face) async {
+  Future<bool> deleteData(UserBiometricItem item) async {
+    if (item.faceData == null) return false;
     try {
-      await dbRefs.userFacesRef.doc(face.userId).delete();
-      if ((face.faceImageUrl ?? '').isNotEmpty) {
+      await dbRefs.userFacesRef.doc(item.userId).delete();
+      if ((item.faceData!.faceImageUrl ?? '').isNotEmpty) {
         try {
-          await FirebaseStorage.instance.refFromURL(face.faceImageUrl!).delete();
+          await FirebaseStorage.instance.refFromURL(item.faceData!.faceImageUrl!).delete();
         } catch (_) {}
       }
       return true;
     } catch (e) {
-      debugPrint('Error deleting face: $e');
       if (context.mounted) AppSnackbar.error(context, 'Gagal menghapus data wajah');
       return false;
     }
   }
 
-  // --- BULK ACTIONS ---
   void toggleSelection(String userId) {
     if (selectedFaces.contains(userId)) {
       selectedFaces.remove(userId);
-    } else if (selectedFaces.length < maxSelection) {
+    } else {
       selectedFaces.add(userId);
     }
   }
@@ -235,60 +306,89 @@ class BiometricListController extends GetxController {
     isBulkActionLoading.value = true;
     try {
       final batch = FirebaseFirestore.instance.batch();
+      int updateCount = 0; // Menghitung data yang valid untuk di-update
+
       for (final uid in selectedFaces) {
-        final ref = dbRefs.userFacesRef.doc(uid);
-        batch.update(ref, {'status': newStatus.name, 'updated_at': FieldValue.serverTimestamp()});
+        // Cari item dari list lokal
+        final item = _allItems.firstWhereOrNull((e) => e.userId == uid);
+
+        // Hanya update jika faceData ada DAN statusnya belum sama dengan newStatus
+        if (item != null && item.faceData != null && item.currentStatus != newStatus.name) {
+          final ref = dbRefs.userFacesRef.doc(uid);
+          batch.update(ref, {'status': newStatus.name, 'updated_at': FieldValue.serverTimestamp()});
+          updateCount++;
+        }
       }
-      await batch.commit();
-      if (context.mounted) AppSnackbar.success(context, '${selectedFaces.length} data berhasil di-update');
-      await refreshData();
+
+      if (updateCount > 0) {
+        await batch.commit();
+        if (context.mounted) AppSnackbar.success(context, '$updateCount data berhasil disetujui');
+        await refreshData();
+      } else {
+        if (context.mounted) AppSnackbar.success(context, 'Tidak ada data yang membutuhkan persetujuan');
+      }
     } catch (e) {
       if (context.mounted) AppSnackbar.error(context, 'Gagal update massal: $e');
     } finally {
       isBulkActionLoading.value = false;
+      clearSelection(); // Otomatis hilangkan centang setelah proses
     }
   }
 
-  Future<void> bulkDeleteSelected() async {
-    if (selectedFaces.isEmpty || isBulkActionLoading.value) return;
+  Future<void> registerFaceForAdmin(UserBiometricItem item, BuildContext context) async {
+    // Arahkan ke FaceRegistrationView dengan mode Admin = true
+    final result = await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        builder: (context) => const FaceRegistrationView(isAdmin: true),
+      ),
+    );
 
-    isBulkActionLoading.value = true;
-    try {
-      final batch = FirebaseFirestore.instance.batch();
-      for (final uid in selectedFaces) {
-        final ref = dbRefs.userFacesRef.doc(uid);
-        batch.delete(ref);
+    if (result != null && result is Map && result['success'] == true) {
+      // Tampilkan Loading Transparan
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => const Center(child: CircularProgressIndicator()),
+      );
+
+      try {
+        List<double> embedding = result['embedding'];
+        Uint8List imageBytes = result['imageBytes'];
+
+        String userId = item.userId;
+        String schoolId = settingCtrl.schoolSetting.value?.id ?? 'unknown';
+        String role = item.role;
+
+        // 1. Upload Gambar ke Firebase Storage
+        Reference storageRef = FirebaseStorage.instance.ref().child('user_faces').child(schoolId).child(role).child('$userId.jpg');
+        UploadTask uploadTask = storageRef.putData(imageBytes, SettableMetadata(contentType: 'image/jpeg'));
+        String downloadUrl = await (await uploadTask).ref.getDownloadURL();
+
+        // 2. Susun Model (Langsung Confirmed!)
+        String? currentRunningYear = settingCtrl.schoolSetting.value?.runningYear;
+        UserFaceModel newFace = UserFaceModel(
+          userId: userId,
+          schoolId: schoolId,
+          name: item.name,
+          role: role,
+          embedding: embedding,
+          faceImageUrl: downloadUrl,
+          status: FaceStatus.confirmed,
+          runningYear: currentRunningYear,
+          searchIndex: AppHelper.searchIndexGenerator(item.name),
+        );
+
+        // 3. Simpan ke Firestore Database
+        await dbRefs.userFacesRef.doc(userId).set(newFace.toFirestore());
+
+        Navigator.pop(context); // Tutup Loading
+        if (context.mounted) AppSnackbar.success(context, 'Wajah ${item.name} berhasil direkam & diverifikasi!');
+
+        await refreshData(); // Refresh UI List
+      } catch (e) {
+        Navigator.pop(context); // Tutup Loading
+        if (context.mounted) AppSnackbar.error(context, 'Gagal menyimpan wajah: $e');
       }
-      await batch.commit();
-      if (context.mounted) AppSnackbar.success(context, '${selectedFaces.length} data berhasil dihapus');
-      await refreshData();
-    } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Gagal menghapus data massal: $e');
-    } finally {
-      isBulkActionLoading.value = false;
-    }
-  }
-
-  Future<void> bulkMigrateYear(String targetYear) async {
-    if (selectedFaces.isEmpty || isBulkActionLoading.value) return;
-
-    isBulkActionLoading.value = true;
-    try {
-      final batch = FirebaseFirestore.instance.batch();
-      for (final uid in selectedFaces) {
-        final ref = dbRefs.userFacesRef.doc(uid);
-        batch.update(ref, {
-          'running_year': targetYear,
-          'updated_at': FieldValue.serverTimestamp(),
-        });
-      }
-      await batch.commit();
-      if (context.mounted) AppSnackbar.success(context, '${selectedFaces.length} wajah berhasil dipindahkan ke $targetYear');
-      await refreshData();
-    } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Gagal memigrasi data: $e');
-    } finally {
-      isBulkActionLoading.value = false;
     }
   }
 }

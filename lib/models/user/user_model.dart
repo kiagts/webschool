@@ -20,7 +20,7 @@ class UserModel {
   final String? phone;
   final String? regId;
   final String? teacherCode;
-  final String? role; // Disarankan diisi dengan 'staff' untuk TU/Satpam
+  final String? role;
   final List<String>? searchIndex;
   final bool online;
   final String? occupation;

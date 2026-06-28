@@ -81,6 +81,25 @@ class CameraService {
     );
   }
 
+  Future<void> switchCamera(CameraDescription newCamera) async {
+    // 1. Hentikan stream dan buang controller lama
+    await stopImageStreamIfActive();
+    await _cameraController?.dispose();
+
+    // 2. Buat controller baru untuk lensa yang baru
+    _cameraController = CameraController(
+      newCamera,
+      ResolutionPreset.high,
+      enableAudio: false,
+    );
+
+    // 3. Inisialisasi ulang
+    await _cameraController?.initialize();
+
+    // 4. SANGAT PENTING: Perbarui rotasi gambar agar ML Kit bisa membaca wajah dengan benar
+    _cameraRotation = rotationIntToImageRotation(newCamera.sensorOrientation);
+  }
+
   Future<void> dispose() async {
     await _cameraController?.dispose();
     _cameraController = null;

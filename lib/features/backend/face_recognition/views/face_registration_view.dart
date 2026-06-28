@@ -1,13 +1,14 @@
 import 'dart:math';
-import 'dart:ui' as ui;
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 
 import '../controllers/face_registration_controller.dart';
 
 class FaceRegistrationView extends StatefulWidget {
-  const FaceRegistrationView({super.key});
+  final bool isAdmin; // 🔹 Parameter penanda Admin
+  const FaceRegistrationView({super.key, this.isAdmin = false});
 
   @override
   State<FaceRegistrationView> createState() => _FaceRegistrationViewState();
@@ -212,6 +213,25 @@ class _FaceRegistrationViewState extends State<FaceRegistrationView> {
                 ),
               ),
             ),
+
+            // 🔹 6. Tombol Switch Camera (HANYA MUNCUL JIKA ADMIN)
+            if (widget.isAdmin)
+              Positioned(
+                top: MediaQuery.of(context).padding.top + 16,
+                right: 16,
+                child: GestureDetector(
+                  onTap: () => ctrl.switchCamera(), // 🔹 Panggil fungsi tukar kamera
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.4),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white.withOpacity(0.2)),
+                    ),
+                    child: const Icon(Remix.camera_switch_line, color: Colors.white, size: 20),
+                  ),
+                ),
+              ),
           ],
         );
       }),

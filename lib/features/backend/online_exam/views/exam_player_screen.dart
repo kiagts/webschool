@@ -278,7 +278,7 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> with WidgetsBinding
       if (_isProcessingFrame || _proctoringHelper?.isPaused == true) return;
 
       _frameCount++;
-      if (_frameCount % 5 != 0) return; // Proses setiap 5 frame
+      if (_frameCount % 4 != 0) return; // Proses setiap 4 frame
 
       _isProcessingFrame = true;
       try {

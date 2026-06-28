@@ -1,9 +1,11 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart'; // Added GetX import
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart'; // Added controller import
+import 'package:skulhub/features/backend/face_recognition/views/biometric_management_screen.dart';
 import 'package:skulhub/features/backend/institution_attendance/views/institution_attendance_management_screen.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
@@ -324,6 +326,11 @@ final List<MenuCategory> _managementCategories = [
     icon: EvaIcons.personOutline,
     items: [
       MenuItem(key: 'user_management', icon: EvaIcons.peopleOutline, targetScreen: const UserManagementScreen()),
+      MenuItem(
+        key: 'biometric_data', // Pastikan key ini didaftarkan di file translasi JSON Anda (misal: "biometric_data": "Biometric Faces")
+        icon: Icons.face_retouching_natural_sharp,
+        targetScreen: const BiometricManagementScreen(),
+      ),
       MenuItem(key: 'teaching_assignment', icon: EvaIcons.briefcaseOutline, targetScreen: const TeachingAssignmentManagementScreen()),
       MenuItem(key: 'student_admission', icon: EvaIcons.folderAddOutline, targetScreen: const StudentAdmissionManagementScreen()),
       MenuItem(key: 'graduation', icon: EvaIcons.awardOutline, targetScreen: const GraduationManagementScreen()),

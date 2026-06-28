@@ -228,10 +228,15 @@ class UserAccountController extends GetxController {
         String schoolId = userData!.schoolId ?? 'unknown';
         String role = userData!.role ?? 'student';
 
+        // 1. Upload Gambar ke Firebase Storage
         Reference storageRef = FirebaseStorage.instance.ref().child('user_faces').child(schoolId).child(role).child('$userId.jpg');
         UploadTask uploadTask = storageRef.putData(imageBytes, SettableMetadata(contentType: 'image/jpeg'));
         String downloadUrl = await (await uploadTask).ref.getDownloadURL();
 
+        // 2. 🔹 Ambil Running Year yang sedang aktif dari InstitutionSettingController
+        String? currentRunningYear = setting.schoolSetting.value?.runningYear;
+
+        // 3. 🔹 Susun Model Baru dengan field tambahan
         UserFaceModel newFace = UserFaceModel(
           userId: userId,
           schoolId: schoolId,
@@ -240,10 +245,14 @@ class UserAccountController extends GetxController {
           embedding: embedding,
           faceImageUrl: downloadUrl,
           status: FaceStatus.pending,
+          runningYear: currentRunningYear,
+          searchIndex: userData!.searchIndex,
         );
 
+        // 4. Simpan ke Firestore
         await dbRefs.userFacesRef.doc(userId).set(newFace.toFirestore());
 
+        // 5. Update State Observable
         userFaceData.value = newFace;
 
         if (context.mounted) {

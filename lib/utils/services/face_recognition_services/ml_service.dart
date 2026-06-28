@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:camera/camera.dart';
+import 'package:flutter/services.dart'; // 🔹 Tambahan untuk membaca model dengan rootBundle
 import 'package:flutter_litert/flutter_litert.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:image/image.dart' as imglib;
@@ -18,62 +19,40 @@ class FaceData {
 }
 
 class MLService {
-  Interpreter? _interpreter;
+  // 🚀 MENGGUNAKAN COMPILED MODEL (PENGGANTI INTERPRETER LAMA)
+  CompiledModel? _compiledModel;
 
   // Cosine similarity threshold (Semakin tinggi semakin ketat).
   // Rentang wajar untuk MobileFaceNet adalah 0.65 - 0.75
   double threshold = 0.70;
 
-  /// Memuat model TFLite ke dalam memori aplikasi
+  /// Memuat model TFLite ke dalam memori aplikasi (MAIN THREAD)
   Future<void> initialize() async {
-    // Pastikan path model ini sesuai dengan lokasi mobilefacenet.tflite di pubspec.yaml Anda
     final String modelPath = 'assets/models/mobilefacenet.tflite';
 
     try {
-      // Force CPU on Android (Adreno GPU crash), allow GPU on iOS only
-      if (Platform.isAndroid) {
-        final cpuOptions = InterpreterOptions()..threads = 2;
-        //..useNnApiForAndroid = false;
-        _interpreter = await Interpreter.fromAsset(
-          modelPath,
-          options: cpuOptions,
-        );
-        dev.log('TFLite loaded with CPU (XNNPACK) on Android');
-        return;
-      }
+      // 1. Baca model dari asset menjadi bytes
+      final ByteData modelData = await rootBundle.load(modelPath);
+      final Uint8List modelBytes = modelData.buffer.asUint8List();
 
-      if (Platform.isIOS) {
-        try {
-          final gpu = GpuDelegate();
-          final options = InterpreterOptions()..addDelegate(gpu);
-          _interpreter = await Interpreter.fromAsset(
-            modelPath,
-            options: options,
-          );
-          dev.log('TFLite loaded with Metal GPU delegate');
-          return;
-        } catch (e) {
-          dev.log('iOS GPU delegate failed, falling back to CPU. $e');
-        }
-      }
-
-      // fallback CPU
-      final cpuOptions = InterpreterOptions()..threads = 1;
-      //..useNnApiForAndroid = false;
-
-      _interpreter = await Interpreter.fromAsset(
-        modelPath,
-        options: cpuOptions,
+      // 2. 🚀 HARDWARE ACCELERATION: Aktifkan NPU/GPU/CPU Otomatis!
+      _compiledModel = CompiledModel.fromBuffer(
+        modelBytes,
+        accelerators: {
+          Accelerator.npu,
+          Accelerator.gpu,
+          Accelerator.cpu,
+        },
       );
-      dev.log('TFLite loaded with CPU (fallback)');
+      dev.log('✅ MLService: Model dimuat dengan Hardware Acceleration (NPU/GPU)');
     } catch (e) {
-      dev.log('Failed to load model. $e');
+      dev.log('❌ MLService: Gagal memuat model. $e');
     }
   }
 
   /// FUNGSI BARU (Untuk Registrasi): Mengekstrak vektor AI DAN Gambar JPG
   FaceData extractFaceData(CameraImage cameraImage, Face face) {
-    if (_interpreter == null) throw Exception('Interpreter is null');
+    if (_compiledModel == null) throw Exception('CompiledModel is null');
 
     // 1. Potong gambar sesuai area wajah
     imglib.Image croppedImage = _cropFace(cameraImage, face);
@@ -81,46 +60,41 @@ class MLService {
     // 2. Konversi hasil potongan ke format JPG bytes agar siap di-upload ke Firebase Storage
     Uint8List imageBytes = Uint8List.fromList(imglib.encodeJpg(croppedImage, quality: 85));
 
-    // 3. Lanjutkan proses komputasi TFLite
+    // 3. Lanjutkan proses komputasi
     imglib.Image img = imglib.copyResizeCropSquare(croppedImage, size: 112);
-    Float32List input = imageToByteListFloat32(img);
 
-    var inputTensor = input.reshape([1, 112, 112, 3]);
+    // 💡 Lebih Bersih: Tidak perlu di-.reshape() lagi!
+    Float32List inputTensor = imageToByteListFloat32(img);
 
-    // PERBAIKAN 1: Gunakan 0.0 (desimal) agar Dart membacanya sebagai List<List<double>>
-    var outputTensor = List.generate(1, (index) => List.filled(192, 0.0));
-
-    _interpreter?.run(inputTensor, outputTensor);
-
-    // PERBAIKAN 2: Baris .reshape() dihapus seluruhnya.
-    // Kita langsung mengambil index [0] dari hasil outputTensor.
+    // 4. ⚡ EKSEKUSI DI NPU/GPU: (Mengembalikan array flat, tanpa perlu deklarasi output array manual)
+    final outputs = _compiledModel!.run([inputTensor]);
+    final Float32List flatOutput = outputs[0];
 
     return FaceData(
-      embedding: List<double>.from(outputTensor[0]),
+      embedding: List<double>.from(flatOutput),
       imageBytes: imageBytes,
     );
   }
 
   /// Fungsi Lama (Untuk Absensi Isolate): Hanya mengekstrak vektor tanpa merender gambar
   List<double> extractEmbedding(CameraImage cameraImage, Face face) {
-    if (_interpreter == null) throw Exception('Interpreter is null');
+    if (_compiledModel == null) throw Exception('CompiledModel is null');
 
-    List input = _preProcess(cameraImage, face);
-    input = input.reshape([1, 112, 112, 3]);
-    List output = List.generate(1, (index) => List.filled(192, 0));
+    // Pre-proses gambar (Mengembalikan Float32List langsung)
+    Float32List inputTensor = _preProcess(cameraImage, face);
 
-    _interpreter?.run(input, output);
-    output = output.reshape([192]);
+    // ⚡ EKSEKUSI DI NPU/GPU
+    final outputs = _compiledModel!.run([inputTensor]);
+    final Float32List flatOutput = outputs[0];
 
-    return List<double>.from(output);
+    return List<double>.from(flatOutput);
   }
 
-  List _preProcess(CameraImage image, Face faceDetected) {
+  Float32List _preProcess(CameraImage image, Face faceDetected) {
     imglib.Image croppedImage = _cropFace(image, faceDetected);
     imglib.Image img = imglib.copyResizeCropSquare(croppedImage, size: 112);
 
-    Float32List imageAsList = imageToByteListFloat32(img);
-    return imageAsList;
+    return imageToByteListFloat32(img);
   }
 
   imglib.Image _cropFace(CameraImage image, Face faceDetected) {
@@ -182,50 +156,25 @@ class MLService {
     return dot / denom;
   }
 
+  /// Memuat model TFLite dari Bytes (DI DALAM ISOLATE WORKER)
   Future<void> initializeFromBytes(Uint8List modelBytes) async {
     try {
-      if (Platform.isAndroid) {
-        final cpuOptions = InterpreterOptions()..threads = 2;
-        //..useNnApiForAndroid = false;
-
-        _interpreter = Interpreter.fromBuffer(
-          modelBytes,
-          options: cpuOptions,
-        );
-        dev.log('TFLite loaded with CPU (XNNPACK) on Android Isolate');
-        return;
-      }
-
-      if (Platform.isIOS) {
-        try {
-          final gpu = GpuDelegate();
-          final options = InterpreterOptions()..addDelegate(gpu);
-
-          _interpreter = Interpreter.fromBuffer(
-            modelBytes,
-            options: options,
-          );
-          dev.log('TFLite loaded with Metal GPU delegate on iOS Isolate');
-          return;
-        } catch (e) {
-          dev.log('iOS GPU delegate failed, falling back to CPU. $e');
-        }
-      }
-
-      final cpuOptions = InterpreterOptions()..threads = 1;
-      //..useNnApiForAndroid = false;
-
-      _interpreter = Interpreter.fromBuffer(
+      // 🚀 HARDWARE ACCELERATION DI DALAM ISOLATE
+      _compiledModel = CompiledModel.fromBuffer(
         modelBytes,
-        options: cpuOptions,
+        accelerators: {
+          Accelerator.npu,
+          Accelerator.gpu,
+          Accelerator.cpu,
+        },
       );
-      dev.log('TFLite loaded with CPU (fallback) in Isolate');
+      dev.log('✅ MLService Isolate: Model dimuat dengan Hardware Acceleration (NPU/GPU)');
     } catch (e) {
-      dev.log('Failed to load model from bytes. $e');
+      dev.log('❌ MLService Isolate: Gagal memuat model dari bytes. $e');
     }
   }
 
   void dispose() {
-    _interpreter?.close();
+    _compiledModel?.close();
   }
 }

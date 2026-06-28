@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
+// Sesuaikan path import ini jika berbeda
 import '../../../../models/institution_attendance/attendance_device_setting_model.dart';
+import '../../../../models/classroom/classroom_model.dart';
 import '../views/attendance_geofence_map_screen.dart';
 
 class AttendanceDeviceSettingController extends GetxController {
@@ -23,18 +26,38 @@ class AttendanceDeviceSettingController extends GetxController {
   final enableGeofence = false.obs;
   final polygonPoints = <Map<String, double>>[].obs;
 
+  // 🔹 State untuk Phased Rollout Facial Attendance
+  final facialEnabledClassIds = <String>[].obs;
+  final availableClassrooms = <ClassroomModel>[].obs;
+
   @override
   void onInit() {
     super.onInit();
+    fetchClassrooms(); // 🔹 Ambil daftar kelas tahun ajaran ini
     fetchSettings();
+  }
+
+  // 🔹 Mengambil daftar kelas berdasarkan tahun ajaran aktif via AcademyService
+  Future<void> fetchClassrooms() async {
+    try {
+      final classes = await AcademyService.getClassroom();
+
+      // 🔹 Local sort berdasarkan nama kelas (A-Z, case-insensitive)
+      classes.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
+
+      availableClassrooms.assignAll(classes);
+    } catch (e) {
+      debugPrint('Error fetching classrooms: $e');
+    }
   }
 
   Future<void> fetchSettings() async {
     isLoading.value = true;
     try {
-      final schoolId = dbRefs.schoolId.value ?? 'default_school';
+      await dbRefs.waitForInitialization();
 
-      final doc = await FirebaseFirestore.instance.collection('attendance_device_settings').doc(schoolId).get();
+      final doc = await dbRefs.attendanceDeviceSettingRef.get();
+
       if (doc.exists) {
         final data = AttendanceDeviceSettingModel.fromFirestore(doc);
         enableBarcode.value = data.enableBarcode;
@@ -42,9 +65,12 @@ class AttendanceDeviceSettingController extends GetxController {
         enableFingerprint.value = data.enableFingerprint;
         enableGeofence.value = data.enableGeofence;
         polygonPoints.assignAll(data.polygonArea);
+
+        // 🔹 Assign id kelas yang sudah diaktifkan sebelumnya
+        facialEnabledClassIds.assignAll(data.facialEnabledClassIds);
       }
     } catch (e) {
-      debugPrint('Error: $e');
+      debugPrint('Error fetching device settings: $e');
     } finally {
       isLoading.value = false;
     }
@@ -63,6 +89,8 @@ class AttendanceDeviceSettingController extends GetxController {
   Future<void> saveSettings() async {
     isSaving.value = true;
     try {
+      await dbRefs.waitForInitialization();
+
       final schoolId = dbRefs.schoolId.value ?? 'default_school';
 
       final model = AttendanceDeviceSettingModel(
@@ -72,13 +100,15 @@ class AttendanceDeviceSettingController extends GetxController {
         enableFingerprint: enableFingerprint.value,
         enableGeofence: enableGeofence.value,
         polygonArea: polygonPoints.toList(),
+        facialEnabledClassIds: facialEnabledClassIds.toList(), // 🔹 Simpan list id kelas
         updatedAt: Timestamp.now(),
       );
 
-      await FirebaseFirestore.instance.collection('attendance_device_settings').doc(schoolId).set(model.toFirestore(), SetOptions(merge: true));
+      await dbRefs.attendanceDeviceSettingRef.set(model.toFirestore(), SetOptions(merge: true));
 
       if (context.mounted) AppSnackbar.success(context, 'Pengaturan perangkat berhasil disimpan.');
     } catch (e) {
+      debugPrint('Error saving device settings: $e');
       if (context.mounted) AppSnackbar.error(context, 'Gagal menyimpan pengaturan.');
     } finally {
       isSaving.value = false;

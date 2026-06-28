@@ -9,6 +9,9 @@ class AttendanceDeviceSettingModel {
   // Facial Recognition
   final bool enableFacial;
 
+  // 🔹 TAMBAHAN: List ID Kelas untuk penerapan absensi wajah secara bertahap
+  final List<String> facialEnabledClassIds;
+
   // Fingerprint ZKTeco (Global Status)
   final bool enableFingerprint;
 
@@ -24,6 +27,7 @@ class AttendanceDeviceSettingModel {
     required this.institutionId,
     this.enableBarcode = true,
     this.enableFacial = false,
+    this.facialEnabledClassIds = const [], // 🔹 Default kosong
     this.enableFingerprint = false,
     this.enableGeofence = false,
     this.polygonArea = const [],
@@ -48,6 +52,10 @@ class AttendanceDeviceSettingModel {
       institutionId: data['institution_id'] ?? '',
       enableBarcode: data['enable_barcode'] ?? true,
       enableFacial: data['enable_facial'] ?? false,
+
+      // 🔹 Parsing List dari Firestore secara aman
+      facialEnabledClassIds: List<String>.from(data['facial_enabled_class_ids'] ?? []),
+
       enableFingerprint: data['enable_fingerprint'] ?? false,
       enableGeofence: data['enable_geofence'] ?? false,
       polygonArea: parsedPolygon,
@@ -60,6 +68,7 @@ class AttendanceDeviceSettingModel {
       'institution_id': institutionId,
       'enable_barcode': enableBarcode,
       'enable_facial': enableFacial,
+      'facial_enabled_class_ids': facialEnabledClassIds, // 🔹 Simpan ke Firestore
       'enable_fingerprint': enableFingerprint,
       'enable_geofence': enableGeofence,
       'polygon_area': polygonArea,

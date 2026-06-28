@@ -158,6 +158,7 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                                             child: _buildModernTextField(
                                               context,
                                               controller: userFormController.nameController,
+                                              readOnly: true,
                                               label: AppHelper.translate('name'),
                                               hint: "John Doe",
                                               validator: _validateRequired,

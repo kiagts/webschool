@@ -117,7 +117,7 @@ class UserAccountController extends GetxController {
       }
 
       UserModel dataUser = userData!.copyWith(
-        name: nameController.text,
+        //name: nameController.text,
         gender: gender.value,
         birthdate: birthdate.value,
         searchIndex: AppHelper.searchIndexGenerator(nameController.text.trim()),

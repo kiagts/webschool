@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/models/noticeboard/noticeboard_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 
 // AnnouncementTilePage Widget
@@ -186,7 +187,7 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: textColor,
-                      fontSize: 16,
+                      fontSize: ResponsiveBuilder.isDesktop(context) ? 16 : 14,
                       fontWeight: FontWeight.bold,
                       letterSpacing: -0.3,
                     ),
@@ -200,7 +201,7 @@ class _AnnouncementTilePageState extends State<AnnouncementTilePage> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: subtitleColor,
-                      fontSize: 13,
+                      fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 12,
                       height: 1.3,
                     ),
                   ),

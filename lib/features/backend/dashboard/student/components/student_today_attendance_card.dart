@@ -5,6 +5,7 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:skulhub/constans/app_constants.dart';
 
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
@@ -13,6 +14,7 @@ import 'package:skulhub/models/institution_attendance/custom_attendance_session_
 import 'package:skulhub/models/institution_attendance/institution_attendance_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 
 class StudentTodaySessionTab {
@@ -289,7 +291,7 @@ class StudentTodayAttendanceCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(kBorderRadius),
         boxShadow: [
           BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 20, offset: const Offset(0, 4)),
         ],
@@ -308,15 +310,16 @@ class StudentTodayAttendanceCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+              padding: EdgeInsets.all(ResponsiveBuilder.isDesktop(context) ? 16 : 10),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text("Kehadiran Anda Hari Ini", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 8),
                       Text(
                         DateFormat('EEEE, dd MMM yyyy').format(DateTime.now()),
                         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Theme.of(context).disabledColor),
@@ -344,7 +347,7 @@ class StudentTodayAttendanceCard extends StatelessWidget {
                 child: SizedBox(
                   height: 36,
                   child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? 20 : 10),
                     scrollDirection: Axis.horizontal,
                     physics: const BouncingScrollPhysics(),
                     itemCount: controller.availableSessions.length,
@@ -409,11 +412,8 @@ class StudentTodayAttendanceCard extends StatelessWidget {
                   ),
                 ),
               ),
-
-            const SizedBox(height: 8),
-
             Container(
-              margin: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              margin: EdgeInsets.all(ResponsiveBuilder.isDesktop(context) ? 16 : 10).copyWith(top: 0),
               child: controller.isSwitchingSession.value
                   ? const SizedBox(
                       height: 60,

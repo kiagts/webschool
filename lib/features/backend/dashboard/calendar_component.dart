@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/event/event_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 class CalendarComponent extends StatefulWidget {
@@ -136,7 +138,7 @@ class _CalendarComponentState extends State<CalendarComponent> {
     return Container(
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(kBorderRadius),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.03),
@@ -146,10 +148,10 @@ class _CalendarComponentState extends State<CalendarComponent> {
         ],
         border: isDark ? Border.all(color: Colors.white10) : Border.all(color: Colors.grey.shade100),
       ),
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(ResponsiveBuilder.isDesktop(context) ? 16 : 10),
       child: TableCalendar<EventModel>(
-        firstDay: DateTime.utc(2020, 1, 1),
-        lastDay: DateTime.utc(2030, 12, 31),
+        firstDay: DateTime.utc(DateTime.now().year - 2, 1, 1),
+        lastDay: DateTime.utc(DateTime.now().year + 2, 12, 31),
         focusedDay: _focusedDay,
         selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
         calendarFormat: _calendarFormat,
@@ -164,12 +166,14 @@ class _CalendarComponentState extends State<CalendarComponent> {
             color: primaryColor.withOpacity(0.1),
             borderRadius: BorderRadius.circular(12),
           ),
+          leftChevronMargin: EdgeInsets.zero,
+          rightChevronMargin: EdgeInsets.zero,
           formatButtonTextStyle: TextStyle(
             color: primaryColor,
             fontWeight: FontWeight.w700,
-            fontSize: 13,
+            fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 11,
           ),
-          titleTextStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          titleTextStyle: TextStyle(fontSize: ResponsiveBuilder.isDesktop(context) ? 15 : 13, fontWeight: FontWeight.w800),
           leftChevronIcon: Icon(Remix.arrow_left_s_line, color: primaryColor, size: 18),
           rightChevronIcon: Icon(Remix.arrow_right_s_line, color: primaryColor, size: 18),
         ),

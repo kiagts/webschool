@@ -327,7 +327,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // ====================================================================
   Widget _buildOperationalHeader(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(ResponsiveBuilder.isDesktop(context) ? 20 : 16),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [Theme.of(context).primaryColor, Theme.of(context).primaryColor.withOpacity(0.8)],
@@ -409,12 +409,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             const SizedBox(height: 12),
             Text(
               timeString,
-              style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: 2.0, height: 1.0),
+              style: TextStyle(color: Colors.white, fontSize: ResponsiveBuilder.isDesktop(context) ? 34 : 28, fontWeight: FontWeight.w800, letterSpacing: 2.0, height: 1.0),
             ),
             const SizedBox(height: 6),
             Text(
               dateString,
-              style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 13, fontWeight: FontWeight.w500, letterSpacing: 0.5),
+              style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 12, fontWeight: FontWeight.w500, letterSpacing: 0.5),
             ),
           ],
         );

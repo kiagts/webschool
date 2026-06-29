@@ -80,12 +80,12 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   }
 
   final List<QuickMenuItem> _masterMenuList = [
-    QuickMenuItem(id: 'classroom', translationKey: 'classroom', icon: EvaIcons.inboxOutline, color: const Color(0xFF6A82FB), route: AppUrl.classroom),
-    QuickMenuItem(id: 'community', translationKey: 'community', icon: EvaIcons.bookOpenOutline, color: const Color(0xFF11998e), route: AppUrl.community),
-    QuickMenuItem(id: 'forum', translationKey: 'forum', icon: EvaIcons.messageSquareOutline, color: const Color(0xFFFF9966), route: AppUrl.forum),
-    QuickMenuItem(id: 'online_exam', translationKey: 'online_exam', icon: EvaIcons.smartphoneOutline, color: const Color(0xFF8360c3), route: AppUrl.onlineExamEvent),
-    QuickMenuItem(id: 'billing_payment', translationKey: 'billing_payment', icon: EvaIcons.creditCardOutline, color: const Color(0xFFFC5C7D), route: AppUrl.billing),
-    QuickMenuItem(id: 'support', translationKey: 'support', icon: EvaIcons.questionMarkCircleOutline, color: const Color(0xFF2ebf91), route: AppUrl.support),
+    QuickMenuItem(id: 'classroom', translationKey: 'classroom', icon: EvaIcons.inbox, color: const Color(0xFF6A82FB), route: AppUrl.classroom),
+    QuickMenuItem(id: 'community', translationKey: 'community', icon: EvaIcons.bookOpen, color: const Color(0xFF11998e), route: AppUrl.community),
+    QuickMenuItem(id: 'forum', translationKey: 'forum', icon: EvaIcons.messageSquare, color: const Color(0xFFFF9966), route: AppUrl.forum),
+    QuickMenuItem(id: 'online_exam', translationKey: 'online_exam', icon: EvaIcons.smartphone, color: const Color(0xFF8360c3), route: AppUrl.onlineExamEvent),
+    QuickMenuItem(id: 'billing_payment', translationKey: 'billing_payment', icon: EvaIcons.creditCard, color: const Color(0xFFFC5C7D), route: AppUrl.billing),
+    QuickMenuItem(id: 'support', translationKey: 'support', icon: EvaIcons.questionMarkCircle, color: const Color(0xFF2ebf91), route: AppUrl.support),
   ];
 
   @override
@@ -380,9 +380,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const Text(
+                  Text(
                     "WAKTU SISTEM",
-                    style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+                    style: TextStyle(color: Colors.white, fontSize: ResponsiveBuilder.isDesktop(context) ? 10 : 8, fontWeight: FontWeight.w600, letterSpacing: 1.0),
                   ),
                 ],
               ),
@@ -390,9 +390,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             const SizedBox(height: 12),
             Text(
               timeString,
-              style: const TextStyle(
+              style: TextStyle(
                 color: Colors.white,
-                fontSize: 34,
+                fontSize: ResponsiveBuilder.isDesktop(context) ? 34 : 28,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 2.0,
                 height: 1.0,
@@ -403,7 +403,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
               dateString,
               style: TextStyle(
                 color: Colors.white.withOpacity(0.85),
-                fontSize: 13,
+                fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 12,
                 fontWeight: FontWeight.w500,
                 letterSpacing: 0.5,
               ),
@@ -424,7 +424,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         borderRadius: BorderRadius.circular(20),
         child: Container(
           width: isExpanded ? double.infinity : null,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: ResponsiveBuilder.isDesktop(context) ? 10 : 8),
           decoration: BoxDecoration(
             color: Colors.white.withOpacity(0.15),
             borderRadius: BorderRadius.circular(20),
@@ -440,7 +440,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 "Scan QR Absensi",
                 style: TextStyle(
                   color: Colors.white,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   fontSize: 13,
                   letterSpacing: 0.5,
                 ),
@@ -473,7 +473,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         bool isMobile = ResponsiveBuilder.isMobile(context);
 
         int limit = 5;
-        int crossAxisCount = isDesktop ? 6 : 3;
+        int crossAxisCount = isDesktop ? 6 : 4;
         double gridSpacing = isMobile ? 8.0 : 12.0;
 
         double totalSpacing = gridSpacing * (crossAxisCount - 1);
@@ -486,9 +486,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           children: [
             Text(
               AppHelper.translate('quick_menu').toTitleCase(),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: ResponsiveBuilder.isDesktop(context)
+                  ? Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    )
+                  : Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
             ),
             SizedBox(height: isMobile ? 10 : 15),
             Wrap(
@@ -506,7 +510,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 ),
                 _buildMenuCard(
                   title: AppHelper.translate("more").toTitleCase(),
-                  icon: EvaIcons.gridOutline,
+                  icon: EvaIcons.grid,
                   color: Theme.of(context).iconTheme.color?.withOpacity(0.5) ?? Colors.grey.shade500,
                   width: itemWidth,
                   onTap: () => _showMoreMenuBottomSheet(context),
@@ -645,17 +649,18 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   Widget _buildStatCard(_StatData stat, double width, BuildContext context) {
     return Container(
       width: width,
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(ResponsiveBuilder.isDesktop(context) ? 16 : 10),
       decoration: BoxDecoration(
         color: stat.backgroundColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: stat.accentColor.withOpacity(0.4), width: 1.5),
+        border: Border.all(color: stat.accentColor.withOpacity(0.1), width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
@@ -667,7 +672,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 decoration: BoxDecoration(color: stat.accentColor.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
                 child: Text(
                   "Active",
-                  style: TextStyle(color: stat.accentColor, fontSize: 10, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: stat.accentColor, fontSize: ResponsiveBuilder.isDesktop(context) ? 10 : 8, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -680,7 +685,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           const SizedBox(height: 4),
           Text(
             stat.title,
-            style: TextStyle(color: stat.accentColor.withOpacity(0.8), fontSize: 13, fontWeight: FontWeight.w600),
+            style: TextStyle(color: stat.accentColor.withOpacity(0.8), fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 11, fontWeight: FontWeight.w600),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -698,8 +703,12 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text("Performance Overview", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+              Text(
+                "Performance Overview",
+                style: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold) : Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              ),
               Icon(EvaIcons.barChart2Outline, color: Theme.of(context).primaryColor),
             ],
           ),
@@ -834,7 +843,10 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("My Due Work", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+              Text(
+                "My Due Work",
+                style: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold) : Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              ),
               Icon(EvaIcons.listOutline, color: Theme.of(context).primaryColor),
             ],
           ),
@@ -1018,18 +1030,17 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text("Monthly Attendance", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-              Row(
-                children: [
-                  IconButton(
-                    icon: Icon(EvaIcons.options2Outline, color: Theme.of(context).primaryColor),
-                    tooltip: "Filter Date Range",
-                    onPressed: () => _showAttendanceDateFilter(context),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(Icons.bar_chart, color: Theme.of(context).primaryColor),
-                ],
+              Text(
+                "Monthly Attendance",
+                style: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold) : Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: Icon(EvaIcons.options2Outline, color: Theme.of(context).primaryColor),
+                tooltip: "Filter Date Range",
+                onPressed: () => _showAttendanceDateFilter(context),
               ),
             ],
           ),
@@ -1039,7 +1050,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           Expanded(child: _AttendanceLineChart(controller: controller)),
           const SizedBox(height: 10),
           Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: ResponsiveBuilder.isMobile(context) ? MainAxisAlignment.spaceEvenly : MainAxisAlignment.center,
             children: [
               _ChartLegend(color: const Color(0xFF2ebf91).withOpacity(0.6), text: "Present"),
               const SizedBox(width: 10),
@@ -1110,14 +1121,22 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             final dateString = DateFormat('EEE, dd MMM yyyy').format(controller.selectedDate.value);
             return Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text("My Schedule", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                Text(
+                  AppHelper.translate('my_schedule').toTitleCase(),
+                  style: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold) : Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                ),
                 TextButton.icon(
                   icon: const Icon(EvaIcons.calendarOutline, size: 16),
-                  label: Text(dateString, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+
+                  label: Text(
+                    dateString,
+                    style: TextStyle(fontSize: ResponsiveBuilder.isDesktop(context) ? 12 : 10, fontWeight: FontWeight.bold),
+                  ),
                   onPressed: () => _pickDate(context),
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: ResponsiveBuilder.isDesktop(context) ? 6 : 4),
                     backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
@@ -1290,15 +1309,18 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                         Container(width: 4, color: accentColor),
                         Expanded(
                           child: Padding(
-                            padding: const EdgeInsets.all(16),
+                            padding: EdgeInsets.all(ResponsiveBuilder.isDesktop(context) ? 16 : 10),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text(slot.subjectName, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
-                                const SizedBox(height: 12),
+                                Text(
+                                  slot.subjectName,
+                                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: ResponsiveBuilder.isDesktop(context) ? 16 : 14),
+                                ),
+                                SizedBox(height: ResponsiveBuilder.isDesktop(context) ? 12 : 8),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                                   decoration: BoxDecoration(color: badgeBgColor, borderRadius: BorderRadius.circular(8)),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -1306,8 +1328,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                                       Icon(statusIcon, size: 14, color: badgeTextColor),
                                       const SizedBox(width: 6),
                                       Text(
-                                        statusText.toUpperCase(),
-                                        style: TextStyle(color: badgeTextColor, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                                        statusText.toTitleCase(),
+                                        style: TextStyle(color: badgeTextColor, fontSize: ResponsiveBuilder.isDesktop(context) ? 10 : 9, fontWeight: FontWeight.w500),
                                       ),
                                     ],
                                   ),
@@ -1337,8 +1359,12 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text("Academic Calendar", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+              Text(
+                "Academic Calendar",
+                style: ResponsiveBuilder.isMobile(context) ? Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold) : Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              ),
               Icon(EvaIcons.calendarOutline, color: Theme.of(context).primaryColor),
             ],
           ),
@@ -1352,7 +1378,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   BoxDecoration _cardDecoration(BuildContext context) {
     return BoxDecoration(
       color: Theme.of(context).cardColor.withOpacity(0.5),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(ResponsiveBuilder.isDesktop(context) ? 16 : 10),
       border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 1),
     );
   }
@@ -1383,7 +1409,7 @@ class _ChartLegend extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 4),
-        Text(text, style: const TextStyle(fontSize: 12)),
+        Text(text, style: TextStyle(fontSize: ResponsiveBuilder.isDesktop(context) ? 12 : 10)),
       ],
     );
   }

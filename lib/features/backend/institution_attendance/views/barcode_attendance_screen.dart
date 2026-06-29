@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -260,14 +261,9 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.cameraswitch_outlined),
+                    icon: const Icon(Remix.camera_switch_fill),
                     onPressed: () => controller.switchScannerCamera(),
                     tooltip: "Ganti Kamera (Depan/Belakang)",
-                  ),
-                  IconButton(
-                    icon: const Icon(EvaIcons.flashOutline),
-                    onPressed: () => controller.cameraController.toggleTorch(),
-                    tooltip: "Nyalakan Flash",
                   ),
                 ],
               );

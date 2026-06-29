@@ -584,12 +584,11 @@ class _BiometricManagementScreenState extends State<BiometricManagementScreen> {
       final bool isMobile = MediaQuery.of(context).size.width < 600;
       final double avatarSize = isMobile ? 35.0 : 48.0; // Foto ukuran 35x35 di mobile
 
-      final String fallbackApiImage = 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(item.name)}&background=E56A63&color=fff&bold=true&size=128';
       final String displayImage = (item.faceData?.faceImageUrl?.isNotEmpty == true)
           ? item.faceData!.faceImageUrl!
           : (item.imageUrl?.isNotEmpty == true)
           ? item.imageUrl!
-          : fallbackApiImage;
+          : '';
 
       return AnimatedContainer(
         duration: const Duration(milliseconds: 200),

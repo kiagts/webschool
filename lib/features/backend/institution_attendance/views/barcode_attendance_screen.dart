@@ -261,7 +261,7 @@ class _BarcodeAttendanceScreenState extends State<BarcodeAttendanceScreen> {
                 children: [
                   IconButton(
                     icon: const Icon(Icons.cameraswitch_outlined),
-                    onPressed: () => controller.cameraController.switchCamera(),
+                    onPressed: () => controller.switchScannerCamera(),
                     tooltip: "Ganti Kamera (Depan/Belakang)",
                   ),
                   IconButton(

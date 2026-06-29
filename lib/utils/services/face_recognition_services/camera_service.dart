@@ -13,9 +13,23 @@ class CameraService {
   String? _imagePath;
   String? get imagePath => _imagePath;
 
-  Future<void> initialize() async {
-    if (_cameraController != null) return;
-    CameraDescription description = await _getCameraDescription();
+  Future<void> initialize({bool front = true}) async {
+    // Jika controller sudah ada, cek apakah arah lensanya sama dengan yang diminta
+    if (_cameraController != null) {
+      final currentDirection = _cameraController!.description.lensDirection;
+      final requestedDirection = front ? CameraLensDirection.front : CameraLensDirection.back;
+
+      if (currentDirection == requestedDirection) {
+        return; // Kamera yang diminta sudah aktif, tidak perlu re-initialize
+      } else {
+        // Jika arah lensa berbeda, bersihkan kamera lama sebelum membuat yang baru
+        await stopImageStreamIfActive();
+        await _cameraController?.dispose();
+        _cameraController = null;
+      }
+    }
+
+    CameraDescription description = await _getCameraDescription(front: front);
     await _setupCameraController(description: description);
     _cameraRotation = rotationIntToImageRotation(description.sensorOrientation);
   }
@@ -28,10 +42,15 @@ class CameraService {
     }
   }
 
-  Future<CameraDescription> _getCameraDescription() async {
+  Future<CameraDescription> _getCameraDescription({required bool front}) async {
     List<CameraDescription> cameras = await availableCameras();
+    final targetDirection = front ? CameraLensDirection.front : CameraLensDirection.back;
+
     return cameras.firstWhere(
-      (CameraDescription camera) => camera.lensDirection == CameraLensDirection.front,
+      (CameraDescription camera) => camera.lensDirection == targetDirection,
+      // Fallback: Jika kamera belakang/depan yang dicari tidak ada,
+      // gunakan kamera pertama yang tersedia agar aplikasi tidak crash.
+      orElse: () => cameras.first,
     );
   }
 
@@ -81,6 +100,8 @@ class CameraService {
     );
   }
 
+  // Catatan: Fungsi ini tetap dipertahankan jika Anda ingin mem-passing CameraDescription
+  // secara eksplisit dari UI (misalnya untuk fitur toggle camera button).
   Future<void> switchCamera(CameraDescription newCamera) async {
     // 1. Hentikan stream dan buang controller lama
     await stopImageStreamIfActive();
@@ -101,6 +122,7 @@ class CameraService {
   }
 
   Future<void> dispose() async {
+    await stopImageStreamIfActive(); // Aman untuk ditambahkan agar stream pasti berhenti
     await _cameraController?.dispose();
     _cameraController = null;
   }

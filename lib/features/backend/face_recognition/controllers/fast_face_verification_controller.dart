@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -14,7 +12,12 @@ enum FastVerifStatus { processing, success, failed }
 
 class FastFaceVerificationController extends GetxController {
   final List<double> referenceEmbedding;
-  FastFaceVerificationController({required this.referenceEmbedding});
+  final bool initialUseFrontCamera; // 👈 Parameter baru
+
+  FastFaceVerificationController({
+    required this.referenceEmbedding,
+    this.initialUseFrontCamera = true,
+  });
 
   final CameraService cameraService = CameraService();
   late FaceDetectorService faceDetectorService;
@@ -23,6 +26,8 @@ class FastFaceVerificationController extends GetxController {
   var isReady = false.obs;
   var statusMessage = "Memindai wajah...".obs;
   var verificationStatus = FastVerifStatus.processing.obs;
+
+  late RxBool isFrontCamera; // 👈 Melacak status kamera aktif saat ini
 
   // 🔹 STATE UNTUK BOUNDING BOX REAL-TIME
   var currentFace = Rxn<Face>();
@@ -35,13 +40,15 @@ class FastFaceVerificationController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    isFrontCamera = initialUseFrontCamera.obs;
     faceDetectorService = FaceDetectorService(cameraService);
     _initializeSystem();
   }
 
   Future<void> _initializeSystem() async {
     try {
-      await cameraService.initialize();
+      // 👈 Pass status kamera (depan/belakang)
+      await cameraService.initialize(front: isFrontCamera.value);
       faceDetectorService.initialize();
 
       final modelData = await rootBundle.load('assets/models/mobilefacenet.tflite');
@@ -51,15 +58,34 @@ class FastFaceVerificationController extends GetxController {
         rootIsolateToken: RootIsolateToken.instance!,
       );
 
-      // Ambil ukuran resolusi untuk menggambar Bounding Box
-      final previewSize = cameraService.cameraController!.value.previewSize!;
-      imageSize.value = Size(previewSize.height, previewSize.width);
-
+      _updateImageSize();
       isReady.value = true;
       _startStream();
     } catch (e) {
       statusMessage.value = "Error kamera: $e";
     }
+  }
+
+  // 👈 FUNGSI BARU UNTUK SWITCH KAMERA
+  Future<void> toggleCamera() async {
+    if (!isReady.value) return; // Jangan switch jika sedang loading
+
+    isReady.value = false; // Tampilkan loading
+    await cameraService.stopImageStreamIfActive(); // Hentikan stream lama
+
+    isFrontCamera.value = !isFrontCamera.value; // Balikkan status
+
+    // Inisialisasi ulang dengan orientasi baru
+    await cameraService.initialize(front: isFrontCamera.value);
+
+    _updateImageSize();
+    isReady.value = true; // Selesai loading
+    _startStream(); // Mulai scan lagi
+  }
+
+  void _updateImageSize() {
+    final previewSize = cameraService.cameraController!.value.previewSize!;
+    imageSize.value = Size(previewSize.height, previewSize.width);
   }
 
   void _startStream() {
@@ -72,7 +98,7 @@ class FastFaceVerificationController extends GetxController {
 
         if (faces.isNotEmpty) {
           final face = faces.first;
-          currentFace.value = face; // 👈 UPDATE POSISI KOTAK SECARA REAL-TIME
+          currentFace.value = face;
 
           if (face.headEulerAngleY! > -30 && face.headEulerAngleY! < 30 && face.headEulerAngleX! > -30 && face.headEulerAngleX! < 30) {
             final response = await isolateHelper.sendAndWait(FrameRequest(image: image, face: face, referenceEmbedding: referenceEmbedding));
@@ -84,7 +110,6 @@ class FastFaceVerificationController extends GetxController {
             } else {
               _failedMatchCount++;
               if (_failedMatchCount >= 7) {
-                // Toleransi 15 frame sebelum gagal
                 finalScore = response.similarityScore * 100;
                 await cameraService.stopImageStreamIfActive();
                 verificationStatus.value = FastVerifStatus.failed;
@@ -92,7 +117,7 @@ class FastFaceVerificationController extends GetxController {
             }
           }
         } else {
-          currentFace.value = null; // Hilangkan kotak jika wajah tidak ada di frame
+          currentFace.value = null;
         }
       } catch (e) {
         debugPrint("AI Error: $e");

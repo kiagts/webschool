@@ -8,7 +8,13 @@ import '../controllers/fast_face_verification_controller.dart';
 
 class FastFaceVerificationView extends StatefulWidget {
   final List<double> referenceEmbedding;
-  const FastFaceVerificationView({super.key, required this.referenceEmbedding});
+  final bool useFrontCamera; // 👈 Parameter baru
+
+  const FastFaceVerificationView({
+    super.key,
+    required this.referenceEmbedding,
+    this.useFrontCamera = true, // Default tetap kamera depan
+  });
 
   @override
   State<FastFaceVerificationView> createState() => _FastFaceVerificationViewState();
@@ -20,9 +26,14 @@ class _FastFaceVerificationViewState extends State<FastFaceVerificationView> {
   @override
   void initState() {
     super.initState();
-    ctrl = Get.put(FastFaceVerificationController(referenceEmbedding: widget.referenceEmbedding));
+    ctrl = Get.put(
+      FastFaceVerificationController(
+        referenceEmbedding: widget.referenceEmbedding,
+        initialUseFrontCamera: widget.useFrontCamera, // 👈 Passing param ke controller
+      ),
+    );
 
-    // MENDENGARKAN HASIL LALU AUTO-POP (TANPA TOMBOL)
+    // MENDENGARKAN HASIL LALU AUTO-POP
     ever(ctrl.verificationStatus, (FastVerifStatus status) async {
       if (status == FastVerifStatus.success) {
         ctrl.statusMessage.value = "Identitas Valid!";
@@ -58,10 +69,10 @@ class _FastFaceVerificationViewState extends State<FastFaceVerificationView> {
         return Stack(
           fit: StackFit.expand,
           children: [
-            // 🔹 KAMERA PREVIEW
+            // 📸 KAMERA PREVIEW
             _buildCameraPreview(ctrl),
 
-            // 🔹 BOUNDING BOX WAJAH (REAL-TIME)
+            // 📸 BOUNDING BOX WAJAH (REAL-TIME)
             if (ctrl.currentFace.value != null && ctrl.imageSize.value != null)
               Positioned.fill(
                 child: CustomPaint(
@@ -69,11 +80,12 @@ class _FastFaceVerificationViewState extends State<FastFaceVerificationView> {
                     face: ctrl.currentFace.value!,
                     imageSize: ctrl.imageSize.value!,
                     isMatched: isSuccess,
+                    isFrontCamera: ctrl.isFrontCamera.value, // 👈 Kirim status orientasi kamera
                   ),
                 ),
               ),
 
-            // 🔹 STATUS TEKS (OTOMATIS BERUBAH TANPA TOMBOL)
+            // 📸 STATUS TEKS
             Positioned(
               bottom: 60,
               left: 0,
@@ -105,7 +117,7 @@ class _FastFaceVerificationViewState extends State<FastFaceVerificationView> {
               ),
             ),
 
-            // 🔹 TOMBOL BATAL MANUAL (Jika ingin membatalkan absen)
+            // 📸 TOMBOL BATAL MANUAL
             Positioned(
               top: MediaQuery.of(context).padding.top + 16,
               left: 16,
@@ -115,6 +127,20 @@ class _FastFaceVerificationViewState extends State<FastFaceVerificationView> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(color: Colors.black.withOpacity(0.4), shape: BoxShape.circle),
                   child: const Icon(Icons.close, color: Colors.white, size: 20),
+                ),
+              ),
+            ),
+
+            // 📸 TOMBOL SWITCH KAMERA 👈
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 16,
+              right: 16,
+              child: GestureDetector(
+                onTap: () => ctrl.toggleCamera(),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.black.withOpacity(0.4), shape: BoxShape.circle),
+                  child: const Icon(Icons.flip_camera_ios, color: Colors.white, size: 20),
                 ),
               ),
             ),
@@ -145,27 +171,42 @@ class _FastFaceVerificationViewState extends State<FastFaceVerificationView> {
   }
 }
 
-// 🔹 PAINTER UNTUK MENGGAMBAR KOTAK
+// 📸 PAINTER UNTUK MENGGAMBAR KOTAK
 class FaceBoundingBoxPainter extends CustomPainter {
   final Face face;
   final Size imageSize;
   final bool isMatched;
+  final bool isFrontCamera; // 👈 Parameter baru
 
-  FaceBoundingBoxPainter({required this.face, required this.imageSize, required this.isMatched});
+  FaceBoundingBoxPainter({
+    required this.face,
+    required this.imageSize,
+    required this.isMatched,
+    required this.isFrontCamera,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3.5
-      ..color = isMatched ? Colors.green : const Color(0xFFE56A63); // 👈 Warna sesuai status
+      ..color = isMatched ? Colors.green : const Color(0xFFE56A63);
 
     final double scaleX = size.width / imageSize.width;
     final double scaleY = size.height / imageSize.height;
 
     final Rect rect = face.boundingBox;
-    final double left = size.width - (rect.right * scaleX);
-    final double right = size.width - (rect.left * scaleX);
+    double left, right;
+
+    // 👈 LOGIKA BARU: Jika kamera depan, gambar di-mirror. Jika belakang, normal.
+    if (isFrontCamera) {
+      left = size.width - (rect.right * scaleX);
+      right = size.width - (rect.left * scaleX);
+    } else {
+      left = rect.left * scaleX;
+      right = rect.right * scaleX;
+    }
+
     final double top = rect.top * scaleY;
     final double bottom = rect.bottom * scaleY;
 
@@ -174,6 +215,7 @@ class FaceBoundingBoxPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant FaceBoundingBoxPainter oldDelegate) {
-    return oldDelegate.face.boundingBox != face.boundingBox || oldDelegate.isMatched != isMatched;
+    // Pastikan painter digambar ulang jika kamera berubah
+    return oldDelegate.face.boundingBox != face.boundingBox || oldDelegate.isMatched != isMatched || oldDelegate.isFrontCamera != isFrontCamera;
   }
 }

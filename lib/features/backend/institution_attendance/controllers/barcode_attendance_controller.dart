@@ -42,6 +42,7 @@ class BarcodeAttendanceController extends GetxController {
   final isCheckOutMode = false.obs;
   final isSyncing = false.obs;
   final pendingSyncCount = 0.obs;
+  final useFrontCamera = true.obs;
 
   final externalScannerController = TextEditingController();
   final externalScannerFocus = FocusNode();
@@ -90,7 +91,7 @@ class BarcodeAttendanceController extends GetxController {
     // 🔹 Inisialisasi Kamera Kiosk (Menggunakan Kamera Depan agar siswa bisa melihat)
     cameraController = MobileScannerController(
       detectionSpeed: DetectionSpeed.normal,
-      facing: CameraFacing.front,
+      facing: useFrontCamera.value ? CameraFacing.front : CameraFacing.back,
     );
 
     _initializeSystem();
@@ -112,6 +113,11 @@ class BarcodeAttendanceController extends GetxController {
     externalScannerFocus.dispose();
     _audioPlayer.dispose();
     super.onClose();
+  }
+
+  void switchScannerCamera() {
+    cameraController.switchCamera();
+    useFrontCamera.value = !useFrontCamera.value; // Balikkan status
   }
 
   void _showFastSnackbar(void Function() showAction) {
@@ -517,7 +523,12 @@ class BarcodeAttendanceController extends GetxController {
 
       // 🔹 B. Buka Layar Wajah (Hardware kini 100% bebas dipakai ML Kit tanpa bentrok)
       final result = await Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute(builder: (context) => FastFaceVerificationView(referenceEmbedding: faceData.embedding!)),
+        MaterialPageRoute(
+          builder: (context) => FastFaceVerificationView(
+            referenceEmbedding: faceData.embedding!,
+            useFrontCamera: useFrontCamera.value,
+          ),
+        ),
       );
 
       // 🔹 TRIK ANTI-FREEZE B: Jeda agar OS merilis memori lensa kamera Wajah
@@ -526,7 +537,7 @@ class BarcodeAttendanceController extends GetxController {
       // 🔹 TRIK ANTI-FREEZE C: Bikin controller baru yang 100% segar dan bebas bug
       cameraController = MobileScannerController(
         detectionSpeed: DetectionSpeed.normal,
-        facing: CameraFacing.front,
+        facing: useFrontCamera.value ? CameraFacing.front : CameraFacing.back,
       );
 
       await Future.delayed(const Duration(milliseconds: 300));

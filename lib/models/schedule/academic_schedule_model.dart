@@ -1,4 +1,4 @@
-// teacher_schedule_model.dart
+// academic_schedule_model.dart
 import 'package:flutter/material.dart';
 
 class TimeRange {

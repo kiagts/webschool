@@ -10,7 +10,7 @@ import 'package:skulhub/models/activity/task_submission_model.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/curriculum/study_program.dart';
-import 'package:skulhub/models/schedule/teacher_schedule_model.dart';
+import 'package:skulhub/models/schedule/academic_schedule_model.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/models/student/student_parent_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';

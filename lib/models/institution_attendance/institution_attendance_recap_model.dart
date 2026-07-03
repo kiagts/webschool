@@ -1,5 +1,69 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+class ClassSlotMetadata {
+  final String subjectName;
+  final String teacherName;
+  final String timeRange;
+
+  ClassSlotMetadata({
+    required this.subjectName,
+    required this.teacherName,
+    required this.timeRange,
+  });
+
+  factory ClassSlotMetadata.fromMap(Map<String, dynamic> map) => ClassSlotMetadata(
+    subjectName: map['subject_name'] ?? '-',
+    teacherName: map['teacher_name'] ?? '-',
+    timeRange: map['time_range'] ?? '-',
+  );
+
+  Map<String, dynamic> toMap() => {
+    'subject_name': subjectName,
+    'teacher_name': teacherName,
+    'time_range': timeRange,
+  };
+}
+
+class SlotAttendanceDetail {
+  final int slotNumber;
+  final String status; // 'present', 'absent', 'permit', 'sick', 'none'
+  final Timestamp? time;
+  final String? subjectId;
+  final String? teacherId;
+  final String? notes; // ---> DITAMBAHKAN: Untuk menyimpan catatan khusus dari guru
+
+  SlotAttendanceDetail({
+    required this.slotNumber,
+    required this.status,
+    this.time,
+    this.subjectId,
+    this.teacherId,
+    this.notes,
+  });
+
+  factory SlotAttendanceDetail.fromMap(Map<String, dynamic> map) => SlotAttendanceDetail(
+    slotNumber: map['slot_number'] ?? 0,
+    status: map['status'] ?? 'none',
+    time: map['time'],
+    subjectId: map['subject_id'],
+    teacherId: map['teacher_id'],
+    notes: map['notes'],
+  );
+
+  Map<String, dynamic> toMap() {
+    final map = {
+      'slot_number': slotNumber,
+      'status': status,
+      'time': time,
+      'subject_id': subjectId,
+      'teacher_id': teacherId,
+      'notes': notes,
+    };
+    map.removeWhere((key, value) => value == null);
+    return map;
+  }
+}
+
 class CheckProcessDetail {
   final Timestamp? time;
   final String status;
@@ -18,42 +82,67 @@ class CheckProcessDetail {
 
 class AttendanceStudentDetail {
   final String name;
+  final String? nisn;
   final String className;
   final String classroomId;
+
   final CheckProcessDetail checkIn;
   final CheckProcessDetail checkOut;
   final String finalStatus;
   final String? notes;
+  final Map<String, SlotAttendanceDetail> slots;
 
   AttendanceStudentDetail({
     required this.name,
+    this.nisn,
     required this.className,
     required this.classroomId,
     required this.checkIn,
     required this.checkOut,
     required this.finalStatus,
     this.notes,
+    this.slots = const {},
   });
 
-  factory AttendanceStudentDetail.fromMap(Map<String, dynamic> map) => AttendanceStudentDetail(
-    name: map['name'] ?? 'Unknown',
-    className: map['class'] ?? '-',
-    classroomId: map['classroom_id'] ?? '',
-    checkIn: CheckProcessDetail.fromMap(map['check_in'] ?? {}),
-    checkOut: CheckProcessDetail.fromMap(map['check_out'] ?? {}),
-    finalStatus: map['final_status'] ?? 'absent',
-    notes: map['notes'],
-  );
+  factory AttendanceStudentDetail.fromMap(Map<String, dynamic> map) {
+    final slotsData = <String, SlotAttendanceDetail>{};
+    if (map['slots'] != null) {
+      (map['slots'] as Map<String, dynamic>).forEach((key, value) {
+        slotsData[key] = SlotAttendanceDetail.fromMap(value);
+      });
+    }
 
-  Map<String, dynamic> toMap() => {
-    'name': name,
-    'class': className,
-    'classroom_id': classroomId,
-    'check_in': checkIn.toMap(),
-    'check_out': checkOut.toMap(),
-    'final_status': finalStatus,
-    'notes': notes,
-  };
+    return AttendanceStudentDetail(
+      name: map['name'] ?? 'Unknown',
+      nisn: map['nisn'],
+      className: map['class'] ?? '-',
+      classroomId: map['classroom_id'] ?? '',
+      checkIn: CheckProcessDetail.fromMap(map['check_in'] ?? {}),
+      checkOut: CheckProcessDetail.fromMap(map['check_out'] ?? {}),
+      finalStatus: map['final_status'] ?? 'absent',
+      notes: map['notes'],
+      slots: slotsData,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    final slotsMap = <String, dynamic>{};
+    slots.forEach((key, value) => slotsMap[key] = value.toMap());
+
+    final map = {
+      'name': name,
+      'nisn': nisn,
+      'class': className,
+      'classroom_id': classroomId,
+      'check_in': checkIn.toMap(),
+      'check_out': checkOut.toMap(),
+      'final_status': finalStatus,
+      'notes': notes,
+      'slots': slotsMap,
+    };
+    map.removeWhere((key, value) => value == null);
+    return map;
+  }
 }
 
 class RecapLog {
@@ -81,6 +170,8 @@ class RecapLog {
 
 class InstitutionAttendanceRecapModel {
   final String id;
+  final String classroomId;
+  final String className;
   final String title;
   final Timestamp date;
   final String attendanceType;
@@ -91,13 +182,16 @@ class InstitutionAttendanceRecapModel {
   final int sickCount;
   final int permitCount;
   final int absentCount;
-  final int earlyCount; // Terdata Pulang Cepat
+  final int earlyCount;
+  final Map<String, ClassSlotMetadata> slotMetadata;
   final Map<String, AttendanceStudentDetail> attendanceData;
   final List<String> listStudentId;
   final List<RecapLog> recapLogs;
 
   InstitutionAttendanceRecapModel({
     required this.id,
+    required this.classroomId,
+    required this.className,
     required this.title,
     required this.date,
     required this.attendanceType,
@@ -109,6 +203,7 @@ class InstitutionAttendanceRecapModel {
     required this.permitCount,
     required this.absentCount,
     required this.earlyCount,
+    required this.slotMetadata,
     required this.attendanceData,
     required this.listStudentId,
     required this.recapLogs,
@@ -123,8 +218,17 @@ class InstitutionAttendanceRecapModel {
       });
     }
 
+    final convertedMetadata = <String, ClassSlotMetadata>{};
+    if (data['slot_metadata'] != null) {
+      (data['slot_metadata'] as Map<String, dynamic>).forEach((key, value) {
+        convertedMetadata[key] = ClassSlotMetadata.fromMap(value);
+      });
+    }
+
     return InstitutionAttendanceRecapModel(
       id: doc.id,
+      classroomId: data['classroom_id'] ?? '',
+      className: data['class_name'] ?? 'Unknown Class',
       title: data['title'] ?? '',
       date: data['date'] ?? Timestamp.now(),
       attendanceType: data['attendance_type'] ?? 'daily',
@@ -136,6 +240,7 @@ class InstitutionAttendanceRecapModel {
       permitCount: data['permit_count'] ?? 0,
       absentCount: data['absent_count'] ?? 0,
       earlyCount: data['early_count'] ?? 0,
+      slotMetadata: convertedMetadata,
       attendanceData: convertedData,
       listStudentId: List<String>.from(data['list_student_id'] ?? []),
       recapLogs: (data['recap_logs'] as List? ?? []).map((e) => RecapLog.fromMap(e)).toList(),
@@ -146,7 +251,12 @@ class InstitutionAttendanceRecapModel {
     final dataMap = <String, dynamic>{};
     attendanceData.forEach((key, value) => dataMap[key] = value.toMap());
 
+    final metaMap = <String, dynamic>{};
+    slotMetadata.forEach((key, value) => metaMap[key] = value.toMap());
+
     final map = {
+      'classroom_id': classroomId,
+      'class_name': className,
       'title': title,
       'date': date,
       'attendance_type': attendanceType,
@@ -158,47 +268,45 @@ class InstitutionAttendanceRecapModel {
       'permit_count': permitCount,
       'absent_count': absentCount,
       'early_count': earlyCount,
+      'slot_metadata': metaMap,
       'attendance_data': dataMap,
       'list_student_id': listStudentId,
       'recap_logs': recapLogs.map((e) => e.toMap()).toList(),
     };
+
     if (exceptNull) map.removeWhere((_, v) => v == null);
     return map;
   }
 
   InstitutionAttendanceRecapModel copyWith({
-    String? id,
-    String? title,
-    Timestamp? date,
-    String? attendanceType,
     bool? isFinalized,
-    int? totalStudents,
+    Map<String, AttendanceStudentDetail>? attendanceData,
     int? presentCount,
     int? lateCount,
     int? sickCount,
     int? permitCount,
     int? absentCount,
     int? earlyCount,
-    Map<String, AttendanceStudentDetail>? attendanceData,
-    List<String>? listStudentId,
-    List<RecapLog>? recapLogs,
   }) {
     return InstitutionAttendanceRecapModel(
-      id: id ?? this.id,
-      title: title ?? this.title,
-      date: date ?? this.date,
-      attendanceType: attendanceType ?? this.attendanceType,
+      id: id,
+      classroomId: classroomId,
+      className: className,
+      title: title,
+      date: date,
+      attendanceType: attendanceType,
       isFinalized: isFinalized ?? this.isFinalized,
-      totalStudents: totalStudents ?? this.totalStudents,
+      totalStudents: totalStudents,
       presentCount: presentCount ?? this.presentCount,
       lateCount: lateCount ?? this.lateCount,
       sickCount: sickCount ?? this.sickCount,
       permitCount: permitCount ?? this.permitCount,
       absentCount: absentCount ?? this.absentCount,
       earlyCount: earlyCount ?? this.earlyCount,
+      slotMetadata: slotMetadata,
       attendanceData: attendanceData ?? this.attendanceData,
-      listStudentId: listStudentId ?? this.listStudentId,
-      recapLogs: recapLogs ?? this.recapLogs,
+      listStudentId: listStudentId,
+      recapLogs: recapLogs,
     );
   }
 }

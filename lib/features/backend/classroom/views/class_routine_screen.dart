@@ -18,7 +18,7 @@ import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
 // Ensure this points to your actual AppTheme file
-import '../../../../models/schedule/teacher_schedule_model.dart';
+import '../../../../models/schedule/academic_schedule_model.dart';
 
 // --- MODELS ---
 

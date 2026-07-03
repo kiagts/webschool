@@ -10,7 +10,7 @@ import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
-import '../../../../models/schedule/teacher_schedule_model.dart';
+import '../../../../models/schedule/academic_schedule_model.dart';
 
 class ScheduleManagementController extends GetxController {
   final firestoreRefs = Get.find<FirestoreReferences>();

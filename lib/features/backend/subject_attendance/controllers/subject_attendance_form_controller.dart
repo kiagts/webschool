@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
@@ -8,17 +7,20 @@ import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
-import 'package:skulhub/models/schedule/teacher_schedule_model.dart';
+import 'package:skulhub/models/schedule/academic_schedule_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+import 'package:intl/intl.dart';
+
+import 'package:skulhub/models/institution_attendance/attendance_record_model.dart';
+import 'package:skulhub/models/institution_attendance/institution_attendance_recap_model.dart';
 
 class SubjectAttendanceFormController extends GetxController {
   final ClassroomModel classroom;
@@ -44,8 +46,10 @@ class SubjectAttendanceFormController extends GetxController {
   final titleTX = TextEditingController();
   final attNoteTX = TextEditingController();
   final singleNoteTX = TextEditingController();
-  final bulkStatus = RxString('not_set');
+  final bulkStatus = RxString('present');
+
   final studentAttendanceStatus = RxMap<String, Map<String, String>>();
+
   final isLoading = RxBool(false);
   final saving = RxBool(false);
   final firstLoading = RxBool(true);
@@ -63,7 +67,6 @@ class SubjectAttendanceFormController extends GetxController {
 
   Future<void> fetchDayConfigs() async {
     if (runningYear == null) return;
-
     try {
       isLoading.value = true;
       DocumentSnapshot settingsDoc = await firestoreRefs.scheduleRef.doc(runningYear).get();
@@ -92,11 +95,9 @@ class SubjectAttendanceFormController extends GetxController {
 
   Future<void> fetchTeacherSchedule() async {
     if (runningYear == null) return;
-
     try {
       isLoading.value = true;
       QuerySnapshot scheduleSnapshot = await firestoreRefs.scheduleRef.doc(runningYear).collection('timeslot').where('teacherId', isEqualTo: teacherId).get();
-
       teacherSlots.value = scheduleSnapshot.docs.map((doc) => ScheduleSlot.fromJson(doc.data() as Map<String, dynamic>)).toList();
     } catch (e) {
       debugPrint('Error fetching teacher schedule: $e');
@@ -135,7 +136,6 @@ class SubjectAttendanceFormController extends GetxController {
       List<int> usedSlots = [];
       for (var doc in existingAttendance.docs) {
         if (attendance != null && doc.id == attendance!.id) continue;
-
         SubjectAttendanceModel att = SubjectAttendanceModel.fromFirestore(doc);
         if (att.slotNumbers != null) {
           usedSlots.addAll(att.slotNumbers!);
@@ -144,10 +144,7 @@ class SubjectAttendanceFormController extends GetxController {
 
       final validSlots = teacherSlots.where((slot) => slot.day == currentDay && slot.classroomId == classroom.id && slot.subjectId == subject.id && slot.slotNumber != null).toList();
 
-      // Ensure slots are sorted
       validSlots.sort((a, b) => a.slotNumber!.compareTo(b.slotNumber!));
-
-      print('valid Slots $validSlots');
 
       if (validSlots.isEmpty) {
         noSlotsScheduled.value = true;
@@ -178,6 +175,103 @@ class SubjectAttendanceFormController extends GetxController {
     }
   }
 
+  Future<void> applyAttendanceValidation() async {
+    if (dateTime.value == null) return;
+    isLoading.value = true;
+
+    try {
+      final dateOnly = dateTime.value!.toDate();
+      final dateStr = DateFormat('dd-MM-yyyy').format(dateOnly);
+      final recapDocId = "${dateStr}_${classroom.id}";
+
+      final recapSnap = await firestoreRefs.institutionAttendanceRecapRef.doc(recapDocId).get();
+      InstitutionAttendanceRecapModel? recapData;
+      if (recapSnap.exists) {
+        recapData = InstitutionAttendanceRecapModel.fromFirestore(recapSnap);
+      }
+
+      final recordsSnap = await firestoreRefs.dailyAttendanceRecordsRef(dateId: dateStr).get();
+      final Map<String, AttendanceRecordModel> recordsMap = {for (var doc in recordsSnap.docs) doc.id: AttendanceRecordModel.fromFirestore(doc)};
+
+      final bool isMachineWorking = recordsSnap.docs.isNotEmpty;
+
+      for (var student in listStudent) {
+        String computedStatus = 'present';
+        String computedNote = '';
+        String systemStatus = 'not_set';
+        bool needsWarning = false;
+        String warningReason = '';
+
+        if (recapData != null && recapData.attendanceData.containsKey(student.id)) {
+          final recapDetail = recapData.attendanceData[student.id]!;
+          systemStatus = recapDetail.finalStatus;
+
+          if (recapDetail.notes != null && recapDetail.notes!.isNotEmpty) {
+            computedNote = recapDetail.notes!;
+          }
+
+          if (systemStatus == 'sick' || systemStatus == 'permission') {
+            computedStatus = systemStatus;
+            needsWarning = true;
+            warningReason = systemStatus == 'sick' ? AppHelper.translate('confirmed_sick_by_system') : AppHelper.translate('confirmed_permission_by_system');
+          } else if (systemStatus == 'absent') {
+            computedStatus = 'absent';
+            needsWarning = true;
+            warningReason = AppHelper.translate('recorded_absent_in_recap');
+          }
+        } else {
+          if (isMachineWorking) {
+            final record = recordsMap[student.id];
+            if (record != null) {
+              systemStatus = record.status;
+              if (systemStatus == 'sick' || systemStatus == 'permission') {
+                computedStatus = systemStatus;
+                needsWarning = true;
+                warningReason = systemStatus == 'sick' ? AppHelper.translate('recorded_sick_in_machine') : AppHelper.translate('recorded_permission_in_machine');
+              } else if (systemStatus == 'absent') {
+                computedStatus = 'absent';
+                needsWarning = true;
+                warningReason = AppHelper.translate('indicated_absent_in_machine');
+              }
+            } else {
+              systemStatus = 'absent';
+              computedStatus = 'absent';
+              needsWarning = true;
+              warningReason = AppHelper.translate('indicated_absent_no_tap');
+            }
+          } else {
+            computedStatus = 'present';
+            systemStatus = 'present';
+            needsWarning = false;
+          }
+        }
+
+        if (attendance != null && attendance!.attendanceData != null && attendance!.attendanceData![student.id] != null) {
+          final oldData = attendance!.attendanceData![student.id];
+          computedStatus = oldData['status'] ?? 'present';
+          if (oldData['note'] != null && oldData['note']!.isNotEmpty) {
+            computedNote = oldData['note']!;
+          } else if (oldData['notes'] != null && oldData['notes']!.isNotEmpty) {
+            computedNote = oldData['notes']!;
+          }
+        }
+
+        studentAttendanceStatus[student.id!] = {
+          'status': computedStatus,
+          'note': computedNote,
+          'system_status': systemStatus,
+          'needs_warning': needsWarning ? 'true' : 'false',
+          'warning_reason': warningReason,
+        };
+      }
+      studentAttendanceStatus.refresh();
+    } catch (e) {
+      debugPrint("Gagal menerapkan validasi absen: $e");
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
   Future<void> checkCurrentSlot(BuildContext context) async {
     try {
       isLoading.value = true;
@@ -189,7 +283,6 @@ class SubjectAttendanceFormController extends GetxController {
         final attendanceDate = attendance!.dateTime!.toDate();
         final attendanceDay = DateFormat('EEEE', 'en_US').format(attendanceDate);
 
-        // Check for invalid slots
         if (attendance!.slotNumbers != null && attendance!.slotNumbers!.isNotEmpty) {
           final currentSlotNumbers = attendance!.slotNumbers!;
           final validSlots = teacherSlots.where((slot) => slot.day == attendanceDay && slot.classroomId == classroom.id && slot.subjectId == subject.id && slot.slotNumber != null && currentSlotNumbers.contains(slot.slotNumber)).map((slot) => slot.slotNumber!).toSet();
@@ -201,14 +294,11 @@ class SubjectAttendanceFormController extends GetxController {
             return;
           }
         }
-
-        // Bypass role checks and allow editing just like an admin
         await fetchAvailableSlots(attendanceDay, attendanceDate);
         canEditAttendance.value = true;
         return;
       }
 
-      // For new attendance, allow creation regardless of admin role
       await fetchAvailableSlots(currentDay, now);
       dateTime.value = Timestamp.fromDate(serverTime);
       canEditAttendance.value = true;
@@ -235,26 +325,14 @@ class SubjectAttendanceFormController extends GetxController {
   void editTitle(BuildContext context) {
     AppModal.show(
       context: context,
-      builder: (p0) => inputSheet(
-        title: AppHelper.translate('attendance_title').toTitleCase(),
-        controller: titleTX,
-        onSubmit: () {
-          Navigator.pop(context);
-        },
-      ),
+      builder: (p0) => inputSheet(title: AppHelper.translate('attendance_title'), controller: titleTX, onSubmit: () => Navigator.pop(context)),
     );
   }
 
   void editNote(BuildContext context) {
     AppModal.show(
       context: context,
-      builder: (p0) => inputSheet(
-        title: AppHelper.translate('attendance_note').toTitleCase(),
-        controller: attNoteTX,
-        onSubmit: () {
-          Navigator.pop(context);
-        },
-      ),
+      builder: (p0) => inputSheet(title: AppHelper.translate('attendance_note'), controller: attNoteTX, onSubmit: () => Navigator.pop(context)),
     );
   }
 
@@ -272,41 +350,133 @@ class SubjectAttendanceFormController extends GetxController {
     if (time == null) return;
 
     final newDateTime = DateTime(date.year, date.month, date.day, time.hour, time.minute);
-
-    print('new date time $newDateTime');
     dateTime.value = Timestamp.fromDate(newDateTime);
-
     final currentDay = DateFormat('EEEE', 'en_US').format(newDateTime);
+
     await fetchAvailableSlots(currentDay, newDateTime);
+    await applyAttendanceValidation();
   }
 
   void changeStatusAll(String status) {
+    bool hasWarning = false;
+
     for (var student in listStudent) {
-      studentAttendanceStatus[student.id ?? ''] = {
-        'status': status,
-        'note': studentAttendanceStatus[student.id]?['note'] ?? '',
-      };
+      if (studentAttendanceStatus[student.id]?['needs_warning'] == 'true' && status != studentAttendanceStatus[student.id]?['system_status']) {
+        hasWarning = true;
+        break;
+      }
+    }
+
+    if (hasWarning) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: Theme.of(context).cardColor,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: [
+              const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
+              const SizedBox(width: 8),
+              Text(AppHelper.translate('authority_warning'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            ],
+          ),
+          content: Text("${AppHelper.translate('bulk_override_warning_desc')} ${AppHelper.translate(status).toUpperCase()}?"),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(AppHelper.translate('cancel'), style: const TextStyle(color: Colors.grey)),
+            ),
+            DynamicButton(
+              onTap: () {
+                Navigator.pop(ctx);
+                _applyBulkStatus(status);
+              },
+              backgroundColor: Colors.orange,
+              borderRadius: BorderRadius.circular(8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              builder: (_) => Text(
+                AppHelper.translate('yes_override_all'),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      _applyBulkStatus(status);
+    }
+  }
+
+  void _applyBulkStatus(String status) {
+    for (var student in listStudent) {
+      studentAttendanceStatus[student.id ?? '']!['status'] = status;
     }
     studentAttendanceStatus.refresh();
   }
 
   void changeAttendanceStatus(String? studentId, String status) {
     if (studentId == null) return;
-    studentAttendanceStatus[studentId] = {
-      'status': status,
-      'note': studentAttendanceStatus[studentId]?['note'] ?? '',
-    };
+    final currentData = studentAttendanceStatus[studentId];
+
+    final sysStatus = currentData?['system_status'];
+    final needsWarn = currentData?['needs_warning'] == 'true';
+    final reason = currentData?['warning_reason'] ?? AppHelper.translate('system_info');
+
+    if (needsWarn && status != sysStatus && currentData?['status'] != status) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: Theme.of(context).cardColor,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: [
+              const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
+              const SizedBox(width: 8),
+              Text(AppHelper.translate('teacher_authority_confirmation'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            ],
+          ),
+          content: Text("$reason.\n\n${AppHelper.translate('single_override_warning_desc')} ${AppHelper.translate(status).toUpperCase()}?"),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(AppHelper.translate('cancel'), style: const TextStyle(color: Colors.grey)),
+            ),
+            DynamicButton(
+              onTap: () {
+                Navigator.pop(ctx);
+                _applyStatus(studentId, status);
+              },
+              backgroundColor: Colors.orange,
+              borderRadius: BorderRadius.circular(8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              builder: (_) => Text(
+                AppHelper.translate('yes_change_status'),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    _applyStatus(studentId, status);
+  }
+
+  void _applyStatus(String studentId, String status) {
+    studentAttendanceStatus[studentId]!['status'] = status;
     studentAttendanceStatus.refresh();
   }
 
   void changeAttendanceNotes(BuildContext parentContext, String? studentId, String note) {
     if (studentId == null) return;
-    if (studentAttendanceStatus[studentId]?['note'] == null || studentAttendanceStatus[studentId]?['status'] == null) {
+    if (studentAttendanceStatus[studentId]?['status'] == null) {
       AppSnackbar.error(parentContext, AppHelper.translate('attendance_for_this_student_not_set'));
-    } else {
-      studentAttendanceStatus[studentId]!['note'] = note;
-      studentAttendanceStatus.refresh();
+      return;
     }
+
+    studentAttendanceStatus[studentId]!['note'] = note;
+    studentAttendanceStatus.refresh();
   }
 
   Future<void> saveAttendance(BuildContext context) async {
@@ -328,13 +498,22 @@ class SubjectAttendanceFormController extends GetxController {
     try {
       isLoading.value = true;
       saving.value = true;
+
+      Map<String, dynamic> cleanAttendanceData = {};
+      studentAttendanceStatus.forEach((key, value) {
+        cleanAttendanceData[key] = {
+          'status': value['status'],
+          'note': value['note'],
+        };
+      });
+
       DocumentReference ref = firestoreRefs.subjectAttendanceRef.doc(attendance?.id);
       SubjectAttendanceModel data = SubjectAttendanceModel(
         id: ref.id,
         title: titleTX.text,
         listStudentId: listStudent.map((element) => element.id!).toSet().toList(),
         classroomId: classroom.id,
-        attendanceData: studentAttendanceStatus,
+        attendanceData: cleanAttendanceData,
         subjectId: subject.id ?? '',
         note: attNoteTX.text,
         teacherId: teacherId,
@@ -358,7 +537,7 @@ class SubjectAttendanceFormController extends GetxController {
       listStudent.sort((a, b) => (a.name?.toLowerCase() ?? '').compareTo(b.name?.toLowerCase() ?? ''));
       if (attendance == null) {
         for (var student in listStudent) {
-          studentAttendanceStatus[student.id ?? ''] = {'status': 'not_set', 'note': ''};
+          studentAttendanceStatus[student.id ?? ''] = {'status': 'present', 'note': '', 'system_status': 'not_set', 'needs_warning': 'false', 'warning_reason': ''};
         }
       }
     } catch (e) {
@@ -384,31 +563,26 @@ class SubjectAttendanceFormController extends GetxController {
         dateTime.value = attendance!.dateTime;
 
         selectedSlotNumbers.assignAll(attendance!.slotNumbers ?? []);
-        selectedSlotNumbers.sort(); // Ensure sorted initially
+        selectedSlotNumbers.sort();
 
         if (attendance!.attendanceData != null && attendance!.attendanceData is Map) {
           studentAttendanceStatus.value = Map<String, Map<String, String>>.from(
             attendance!.attendanceData!.map(
               (key, value) => MapEntry(
                 key,
-                value is Map ? Map<String, String>.from(value) : {'status': 'not_set', 'note': ''},
+                value is Map
+                    ? {'status': value['status']?.toString() ?? 'present', 'note': value['note']?.toString() ?? '', 'system_status': 'not_set', 'needs_warning': 'false', 'warning_reason': ''}
+                    : {'status': 'present', 'note': '', 'system_status': 'not_set', 'needs_warning': 'false', 'warning_reason': ''},
               ),
             ),
           );
-        } else {
-          debugPrint('Warning: attendanceData is null or invalid');
-          studentAttendanceStatus.value = {};
-          for (var student in listStudent) {
-            studentAttendanceStatus[student.id ?? ''] = {'status': 'not_set', 'note': ''};
-          }
         }
       } else {
         dateTime.value = Timestamp.fromDate((await AppService.getInternetTime() ?? DateTime.now()));
       }
 
-      print('date time ${dateTime.value!.toDate()}');
-
       await checkCurrentSlot(context);
+      await applyAttendanceValidation();
     } catch (e) {
       debugPrint('Error in initData: $e');
     } finally {
@@ -440,7 +614,7 @@ class SubjectAttendanceFormController extends GetxController {
         ),
         TextField(
           style: AppDecoration.inputTextStyle(context),
-          decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('type_here').toSentenceCase()),
+          decoration: AppDecoration.customInputDecoration(context, hintText: AppHelper.translate('type_here')),
           controller: controller,
           maxLines: 3,
         ),
@@ -457,7 +631,7 @@ class SubjectAttendanceFormController extends GetxController {
             isLoading: isLoading.value,
             builder: (isHovered) {
               return Text(
-                AppHelper.translate('save').toSentenceCase(),
+                AppHelper.translate('save'),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.white),
               );
             },
@@ -466,19 +640,4 @@ class SubjectAttendanceFormController extends GetxController {
       ],
     ),
   );
-
-  Color getAttendanceColor(String status) {
-    switch (status) {
-      case 'present':
-        return Colors.green;
-      case 'absent':
-        return Colors.redAccent;
-      case 'permission':
-        return Colors.blueGrey;
-      case 'sick':
-        return Colors.grey;
-      default:
-        return Colors.grey.shade300;
-    }
-  }
 }

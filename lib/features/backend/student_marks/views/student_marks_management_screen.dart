@@ -122,7 +122,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
       isVisible: isFabVisible,
       items: [
         FloatingMenuItem(
-          icon: const Icon(Remix.file_list_3_line),
+          icon: const Icon(EvaIcons.fileOutline),
           label: Text(AppHelper.translate('assessment_records'), style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
           onTap: () => _showMobileAssessmentsListModal(),
         ),
@@ -208,7 +208,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
             Obx(
               () => _SoftDropdownButton(
                 label: controller.selectedClassroom.value?.name ?? AppHelper.translate('select_class').toTitleCase(),
-                icon: Remix.building_fill,
+                icon: EvaIcons.inboxOutline,
                 color: Theme.of(context).primaryColor,
                 isActive: controller.selectedClassroom.value != null,
                 onTap: () => _openClassroomSelection(),
@@ -218,7 +218,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
             Obx(
               () => _SoftDropdownButton(
                 label: controller.selectedSubject.value?.name ?? AppHelper.translate('all_subjects').toTitleCase(),
-                icon: Remix.book_3_fill,
+                icon: EvaIcons.bookOutline,
                 color: Theme.of(context).primaryColor,
                 isActive: controller.selectedSubject.value != null,
                 onTap: () => _openSubjectSelection(),
@@ -228,7 +228,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
             Obx(
               () => _SoftDropdownButton(
                 label: controller.selectedDateRange.value != null ? "${DateFormat('dd MMM').format(controller.selectedDateRange.value!.start)} - ${DateFormat('dd MMM').format(controller.selectedDateRange.value!.end)}" : AppHelper.translate('all_time').toTitleCase(),
-                icon: Remix.calendar_event_fill,
+                icon: EvaIcons.calendarOutline,
                 color: Theme.of(context).primaryColor,
                 isActive: true,
                 onTap: () => _pickDateRange(context),
@@ -324,7 +324,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
             Obx(
               () => _SoftDropdownButton(
                 label: controller.selectedClassroom.value?.name ?? AppHelper.translate('class'),
-                icon: Remix.building_fill,
+                icon: EvaIcons.inboxOutline,
                 color: Theme.of(context).primaryColor,
                 isActive: controller.selectedClassroom.value != null,
                 onTap: () => _openClassroomSelection(),
@@ -334,7 +334,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
             Obx(
               () => _SoftDropdownButton(
                 label: controller.selectedSubject.value?.name ?? AppHelper.translate('subject'),
-                icon: Remix.book_3_fill,
+                icon: EvaIcons.bookOutline,
                 color: Theme.of(context).primaryColor,
                 isActive: controller.selectedSubject.value != null,
                 onTap: () => _openSubjectSelection(),
@@ -344,7 +344,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
             Obx(
               () => _SoftDropdownButton(
                 label: controller.selectedDateRange.value != null ? "${DateFormat('dd MMM').format(controller.selectedDateRange.value!.start)} - ${DateFormat('dd MMM').format(controller.selectedDateRange.value!.end)}" : AppHelper.translate('all_time').toTitleCase(),
-                icon: Remix.calendar_event_fill,
+                icon: EvaIcons.calendarOutline,
                 color: Theme.of(context).primaryColor,
                 isActive: true,
                 onTap: () => _pickDateRange(context),
@@ -386,7 +386,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
               ),
               Row(
                 children: [
-                  Icon(Remix.file_list_3_line, color: _primaryColor, size: 22),
+                  Icon(EvaIcons.fileOutline, color: _primaryColor, size: 22),
                   const SizedBox(width: 12),
                   Text(AppHelper.translate('assessment_records'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 ],
@@ -1654,7 +1654,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(EvaIcons.fileTextOutline, size: 64, color: _subtleText),
+          Icon(EvaIcons.fileTextOutline, size: 44, color: _subtleText),
           const SizedBox(height: 16),
           Text(AppHelper.translate('no_data'), style: TextStyle(color: _subtleText, fontSize: 16)),
         ],
@@ -1701,12 +1701,12 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), shape: BoxShape.circle),
-                    child: Icon(Remix.building_fill, color: Theme.of(context).primaryColor, size: 20),
+                    child: Icon(EvaIcons.inboxOutline, color: Theme.of(context).primaryColor, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Text(
                     AppHelper.translate('select_class').toTitleCase(),
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Theme.of(context).colorScheme.onSurface),
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Theme.of(context).colorScheme.onSurface),
                   ),
                 ],
               ),
@@ -1774,12 +1774,12 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), shape: BoxShape.circle),
-                    child: Icon(Remix.book_3_fill, color: Theme.of(context).primaryColor, size: 20),
+                    child: Icon(EvaIcons.bookOutline, color: Theme.of(context).primaryColor, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Text(
                     AppHelper.translate('select_subject').toTitleCase(),
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: Theme.of(context).colorScheme.onSurface),
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Theme.of(context).colorScheme.onSurface),
                   ),
                 ],
               ),
@@ -1834,8 +1834,8 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
         child: Row(
           children: [
             Container(
-              width: 50,
-              height: 50,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,

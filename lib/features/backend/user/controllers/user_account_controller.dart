@@ -54,6 +54,7 @@ class UserAccountController extends GetxController {
 
   // Observables Wajah Biometrik
   final isUploadingFace = RxBool(false);
+  final faceLoaded = RxBool(false);
   final userFaceData = Rxn<UserFaceModel>();
 
   @override
@@ -86,14 +87,20 @@ class UserAccountController extends GetxController {
 
   // Mengambil data wajah user dari Firestore
   Future<void> fetchUserFace() async {
-    if (userData?.id == null) return;
+    if (userData?.id == null || isUploadingFace.value) return;
+    isUploadingFace.value = true;
+
     try {
       final doc = await dbRefs.userFacesRef.doc(userData!.id).get();
       if (doc.exists) {
         userFaceData.value = UserFaceModel.fromFirestore(doc);
       }
+
+      faceLoaded.value = true;
     } catch (e) {
       debugPrint("Gagal mengambil data wajah: $e");
+    } finally {
+      isUploadingFace.value = false;
     }
   }
 

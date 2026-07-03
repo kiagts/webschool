@@ -392,7 +392,7 @@ class StudentTodayAttendanceCard extends StatelessWidget {
               )
             else if (controller.availableSessions.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? 16 : 10, vertical: 4),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
@@ -413,7 +413,7 @@ class StudentTodayAttendanceCard extends StatelessWidget {
                 ),
               ),
             Container(
-              margin: EdgeInsets.all(ResponsiveBuilder.isDesktop(context) ? 16 : 10).copyWith(top: 0),
+              margin: EdgeInsets.all(ResponsiveBuilder.isDesktop(context) ? 16 : 10).copyWith(top: 8),
               child: controller.isSwitchingSession.value
                   ? const SizedBox(
                       height: 60,

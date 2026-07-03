@@ -11,7 +11,7 @@ import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 
-import '../../../../models/schedule/teacher_schedule_model.dart';
+import '../../../../models/schedule/academic_schedule_model.dart';
 import '../controllers/schedule_management_controller.dart';
 import 'schedule_management_screen_full.dart';
 

@@ -54,12 +54,8 @@ class StudentMarksManagementController extends GetxController {
   Future<void> initData() async {
     firstLoading.value = true;
     try {
-      DateTime now = await AppService.getInternetTime() ?? DateTime.now();
       // Default range: 1st of current month to end of current month
-      selectedDateRange.value = drp.DateRange(
-        DateTime(now.year, now.month, 1),
-        DateTime(now.year, now.month + 1, 0, 23, 59, 59),
-      );
+      selectedDateRange.value = null;
 
       if (user.value?.role == 'admin') {
         listClassroom.value = await AcademyService.getClassroom();

@@ -6,6 +6,7 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/imaget_picker_sheet.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
@@ -315,6 +316,23 @@ class _UserAccountScreenState extends State<UserAccountScreen> {
                               final faceData = userFormController.userFaceData.value;
                               final bool isConfirmed = faceData?.status == FaceStatus.confirmed;
                               final bool hasFaceData = faceData != null && faceData.embedding != null;
+
+                              if (userFormController.isUploadingFace.value) {
+                                return SizedBox(
+                                  height: 200,
+                                  child: LoadingAnimationWidget(),
+                                );
+                              }
+
+                              if (userFormController.faceLoaded.value == false) {
+                                return SizedBox(
+                                  height: 200,
+                                  width: double.infinity,
+                                  child: Center(
+                                    child: Text('Error load face data'),
+                                  ),
+                                );
+                              }
 
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,

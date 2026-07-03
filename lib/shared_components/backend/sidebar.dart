@@ -157,7 +157,7 @@ class Sidebar extends StatelessWidget {
                       if (isStudent)
                         _buildAnimatedNavItem(
                           context: context,
-                          item: _NavItemData(icon: EvaIcons.pieChartOutline, label: "institution_attendance_report", route: AppUrl.institutionAttendanceReport),
+                          item: _NavItemData(icon: EvaIcons.pieChartOutline, label: "institution_attendance", route: AppUrl.institutionAttendanceReport),
                         ),
 
                       if (isAdmin || isTeacher) ...[
@@ -335,7 +335,7 @@ class Sidebar extends StatelessWidget {
                     ),
                     child: Column(
                       children: [
-                        if (isAdmin || isTeacher) _buildSubMenuItem(context, "institution_attendance_report", EvaIcons.pieChartOutline, AppUrl.institutionAttendanceReport),
+                        if (isAdmin || isTeacher) _buildSubMenuItem(context, "institution_attendance", EvaIcons.pieChartOutline, AppUrl.institutionAttendanceReport),
                         if (isAdmin || (isTeacher && canManage)) _buildSubMenuItem(context, "manage_teacher_attendance", EvaIcons.peopleOutline, AppUrl.manageTeacherAttendance),
                         if (isTeacher) _buildSubMenuItem(context, "teacher_attendance", EvaIcons.personDoneOutline, AppUrl.teacherAttendance),
                         if (isAdmin || isTeacher) _buildSubMenuItem(context, "subject_attendance_teacher_report", EvaIcons.bookOutline, AppUrl.subjectAttendanceTeacherReport),

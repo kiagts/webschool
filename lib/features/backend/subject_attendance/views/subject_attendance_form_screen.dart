@@ -2,8 +2,8 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:loading_overlay/loading_overlay.dart';
-// Import Material Symbols Package
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/attendance/subject_attendance_model.dart';
@@ -14,7 +14,6 @@ import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
-import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 
 import '../controllers/subject_attendance_form_controller.dart';
@@ -40,7 +39,6 @@ class SubjectAttendanceFormScreen extends StatefulWidget {
 class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScreen> {
   late SubjectAttendanceFormController controller;
 
-  // --- Visual Constants ---
   final double _cardRadius = 20.0;
 
   @override
@@ -65,34 +63,30 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
     super.dispose();
   }
 
-  // --- Helper Getters ---
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _dividerColor => Theme.of(context).dividerColor;
   Color get _subtleText => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
   Color get _primaryColor => Theme.of(context).primaryColor;
   Color get _cardColor => Theme.of(context).cardColor;
 
-  // Modern Soft Shadow getter
   List<BoxShadow> get _softShadow => [
     BoxShadow(
-      color: Colors.black.withOpacity(_isDark ? 0.1 : 0.05), // Softer, lower opacity
-      blurRadius: 30, // Higher blur for softness
-      spreadRadius: 0,
-      offset: const Offset(0, 4), // Subtle downward offset
+      color: Colors.black.withOpacity(_isDark ? 0.05 : 0.02),
+      blurRadius: 24,
+      offset: const Offset(0, 4),
     ),
   ];
 
-  // --- Icon & Color Mappings (Using Material Symbols) ---
   ({Color color, IconData icon}) _getStatusConfig(String status) {
     switch (status) {
       case 'present':
-        return (color: const Color(0xFF4CAF50), icon: Icons.check_circle_outline); // Green
+        return (color: const Color(0xFF4CAF50), icon: Icons.check_circle_outline);
       case 'absent':
-        return (color: const Color(0xFFE53935), icon: Icons.cancel_outlined); // Red
+        return (color: const Color(0xFFE56A63), icon: Icons.cancel_outlined);
       case 'permission':
-        return (color: const Color(0xFF2196F3), icon: Icons.info_outline); // Blue
+        return (color: const Color(0xFF2196F3), icon: Icons.info_outline);
       case 'sick':
-        return (color: const Color(0xFFFF9800), icon: Icons.medication_outlined); // Orange
+        return (color: const Color(0xFFFF9800), icon: Icons.medication_outlined);
       default:
         return (color: _isDark ? Colors.grey[700]! : Colors.grey[400]!, icon: Icons.remove_circle_outline);
     }
@@ -117,7 +111,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
   AppBar _buildAppBar(BuildContext context) {
     return AppBar(
       title: Text(
-        widget.attendance != null ? AppHelper.translate('edit_attendance').toTitleCase() : AppHelper.translate('add_attendance').toTitleCase(),
+        widget.attendance != null ? AppHelper.translate('edit_attendance') : AppHelper.translate('add_attendance'),
         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface),
       ),
       centerTitle: true,
@@ -145,7 +139,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                   const Icon(Symbols.save, size: 20, color: Colors.white),
                   const SizedBox(width: 8),
                   Text(
-                    AppHelper.translate('save').toSentenceCase(),
+                    AppHelper.translate('save'),
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white),
                   ),
                 ],
@@ -180,7 +174,6 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Warning Banner
           if (!controller.canEditAttendance.value)
             Container(
               margin: const EdgeInsets.only(bottom: 24),
@@ -213,24 +206,20 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
               ),
             ),
 
-          // Session Info Card
           _buildSessionDetailsCard(isDesktop),
 
+          // const SizedBox(height: 24),
+          //
+          // _buildBulkActionSection(),
           const SizedBox(height: 24),
 
-          // Bulk Actions
-          _buildBulkActionSection(),
-
-          const SizedBox(height: 24),
-
-          // Student List Header
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8.0),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  "${AppHelper.translate('student_list').toTitleCase()} (${controller.listStudent.length})",
+                  "${AppHelper.translate('student_list')} (${controller.listStudent.length})",
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface),
                 ),
                 if (isDesktop)
@@ -243,7 +232,6 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
           ),
           const SizedBox(height: 12),
 
-          // List Body
           if (isDesktop) _buildDesktopStudentTable() else _buildMobileStudentList(),
 
           const SizedBox(height: 50),
@@ -251,8 +239,6 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
       ),
     );
   }
-
-  // --- Section 1: Session Details ---
 
   Widget _buildSessionDetailsCard(bool isDesktop) {
     return Container(
@@ -265,7 +251,6 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Title Input Row
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -303,7 +288,6 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
 
           Divider(height: 32, color: _dividerColor.withOpacity(0.5)),
 
-          // Grid Content
           if (isDesktop)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -339,8 +323,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
           label: AppHelper.translate('date'),
           value: controller.dateTime.value == null ? AppHelper.translate('not_set') : controller.timestampToString(controller.dateTime.value),
           icon: Symbols.calendar_month,
-          // Only Admin can edit Date, or if it's not set
-          isEditable: true, //controller.user.value?.role == 'admin',
+          isEditable: true,
           onTap: () => controller.selectDateTime(context),
         ),
       ],
@@ -351,10 +334,9 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
     return Column(
       children: [
         _buildInfoRow(
-          label: AppHelper.translate('slots'),
-          value: controller.selectedSlotNumbers.isEmpty ? AppHelper.translate(controller.availableSlots.isEmpty ? 'no_slot_available' : 'select_slots').toTitleCase() : controller.selectedSlotNumbers.map((n) => 'Slot $n').join(', '),
+          label: AppHelper.translate('slot'),
+          value: controller.selectedSlotNumbers.isEmpty ? AppHelper.translate(controller.availableSlots.isEmpty ? 'no_slot_available' : 'select_slots') : controller.selectedSlotNumbers.map((n) => '${AppHelper.translate('slot')} $n').join(', '),
           icon: Symbols.grid_view,
-          // Allow clicking only if there are slots to pick. If empty, dialog is useless.
           isEditable: widget.attendance == null && controller.availableSlots.isNotEmpty,
           onTap: () => _showSlotSelectionDialog(context),
         ),
@@ -370,41 +352,37 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
     );
   }
 
-  // --- Section 2: Bulk Actions ---
-
-  Widget _buildBulkActionSection() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-      decoration: BoxDecoration(
-        color: _cardColor,
-        borderRadius: BorderRadius.circular(_cardRadius),
-        boxShadow: _softShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            AppHelper.translate('mark_all_as').toUpperCase(),
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _subtleText, letterSpacing: 1),
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              _buildBulkPill(AppHelper.translate('present'), 'present'),
-              _buildBulkPill(AppHelper.translate('absent'), 'absent'),
-              _buildBulkPill(AppHelper.translate('sick'), 'sick'),
-              _buildBulkPill(AppHelper.translate('permission'), 'permission'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- Section 3: Lists ---
+  // Widget _buildBulkActionSection() {
+  //   return Container(
+  //     width: double.infinity,
+  //     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+  //     decoration: BoxDecoration(
+  //       color: _cardColor,
+  //       borderRadius: BorderRadius.circular(_cardRadius),
+  //       boxShadow: _softShadow,
+  //     ),
+  //     child: Column(
+  //       crossAxisAlignment: CrossAxisAlignment.start,
+  //       children: [
+  //         Text(
+  //           AppHelper.translate('mark_all_as').toUpperCase(),
+  //           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _subtleText, letterSpacing: 1),
+  //         ),
+  //         const SizedBox(height: 16),
+  //         Wrap(
+  //           spacing: 12,
+  //           runSpacing: 12,
+  //           children: [
+  //             _buildBulkPill(AppHelper.translate('present'), 'present'),
+  //             _buildBulkPill(AppHelper.translate('absent'), 'absent'),
+  //             _buildBulkPill(AppHelper.translate('sick'), 'sick'),
+  //             _buildBulkPill(AppHelper.translate('permission'), 'permission'),
+  //           ],
+  //         ),
+  //       ],
+  //     ),
+  //   );
+  // }
 
   Widget _buildMobileStudentList() {
     return ListView.separated(
@@ -418,7 +396,13 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
             final student = controller.listStudent[index];
             final attData = controller.studentAttendanceStatus[student.id] ?? {};
             final currentStatus = attData['status'] ?? 'not_set';
-            final hasNote = (attData['note'] ?? '').isNotEmpty;
+
+            final String note = attData['note'] ?? '';
+            final bool hasNote = note.isNotEmpty;
+
+            final String warningReason = attData['warning_reason'] ?? '';
+            final bool needsWarning = attData['needs_warning'] == 'true';
+
             return Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -430,24 +414,69 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '${index + 1}.',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: _subtleText),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2.0),
+                        child: Text(
+                          '${index + 1}.',
+                          style: TextStyle(fontWeight: FontWeight.bold, color: _subtleText),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text(
-                          student.name ?? AppHelper.translate('unknown'),
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              student.name ?? AppHelper.translate('unknown'),
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+
+                            if (needsWarning)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4.0),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(Remix.error_warning_fill, size: 12, color: Colors.orange),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        "${AppHelper.translate('info')} $warningReason",
+                                        style: const TextStyle(color: Colors.orange, fontSize: 11, fontWeight: FontWeight.w500),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                            if (hasNote)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4.0),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(Remix.message_3_fill, size: 12, color: Colors.blue),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        "${AppHelper.translate('note')}: $note",
+                                        style: const TextStyle(color: Colors.blue, fontSize: 11, fontWeight: FontWeight.w500, fontStyle: FontStyle.italic),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       IconButton(
                         onPressed: () => _editStudentNote(student),
-                        icon: Icon(hasNote ? Symbols.description : Symbols.note_add, size: 20),
-                        color: hasNote ? _primaryColor : _subtleText,
+                        icon: Icon(hasNote ? Remix.message_3_fill : Remix.message_3_line, size: 20),
+                        color: hasNote ? Colors.blue : _subtleText,
                         visualDensity: VisualDensity.compact,
                       ),
                     ],
@@ -477,75 +506,194 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
         color: _cardColor,
         borderRadius: BorderRadius.circular(_cardRadius),
         boxShadow: _softShadow,
+        border: Border.all(color: _dividerColor.withOpacity(0.06)),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(_cardRadius),
-        child: Table(
-          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-          border: TableBorder(horizontalInside: BorderSide(color: _dividerColor.withOpacity(0.5))),
-          columnWidths: const {
-            0: FixedColumnWidth(60), // No
-            1: FlexColumnWidth(2), // Name
-            2: FlexColumnWidth(1), // Present
-            3: FlexColumnWidth(1), // Absent
-            4: FlexColumnWidth(1), // Sick
-            5: FlexColumnWidth(1), // Permit
-            6: FixedColumnWidth(80), // Note
-          },
-          children: [
-            // Header
-            TableRow(
-              decoration: BoxDecoration(color: _isDark ? Colors.white.withOpacity(0.02) : Colors.grey[50]),
+      child: Column(
+        children: [
+          // 1. Header (Soft Modern)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+            decoration: BoxDecoration(
+              color: _isDark ? Colors.white.withOpacity(0.02) : const Color(0xFFF9FAFB),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(_cardRadius)),
+              border: Border(bottom: BorderSide(color: _dividerColor.withOpacity(0.08))),
+            ),
+            child: Row(
               children: [
-                _tableHeader('#', align: TextAlign.center),
-                _tableHeader(AppHelper.translate('student_name')),
-                _tableHeader(AppHelper.translate('present'), align: TextAlign.center),
-                _tableHeader(AppHelper.translate('absent'), align: TextAlign.center),
-                _tableHeader(AppHelper.translate('sick'), align: TextAlign.center),
-                _tableHeader(AppHelper.translate('permission'), align: TextAlign.center),
-                _tableHeader(AppHelper.translate('note'), align: TextAlign.center),
+                SizedBox(
+                  width: 40,
+                  child: Text(
+                    '#',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _subtleText, letterSpacing: 0.5),
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    AppHelper.translate('student_name').toUpperCase(),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _subtleText, letterSpacing: 0.5),
+                  ),
+                ),
+                Expanded(
+                  flex: 4,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      Text(
+                        AppHelper.translate('present').toUpperCase(),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _subtleText, letterSpacing: 0.5),
+                      ),
+                      Text(
+                        AppHelper.translate('absent').toUpperCase(),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _subtleText, letterSpacing: 0.5),
+                      ),
+                      Text(
+                        AppHelper.translate('sick').toUpperCase(),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _subtleText, letterSpacing: 0.5),
+                      ),
+                      Text(
+                        AppHelper.translate('permission').toUpperCase(),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _subtleText, letterSpacing: 0.5),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  width: 80,
+                  child: Center(
+                    child: Text(
+                      AppHelper.translate('note').toUpperCase(),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _subtleText, letterSpacing: 0.5),
+                    ),
+                  ),
+                ),
               ],
             ),
-            // Body
-            ...controller.listStudent.asMap().entries.map((entry) {
-              final index = entry.key;
-              final student = entry.value;
-              final attData = controller.studentAttendanceStatus[student.id] ?? {};
-              final currentStatus = attData['status'] ?? 'not_set';
-              final hasNote = (attData['note'] ?? '').isNotEmpty;
+          ),
 
-              return TableRow(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      "${index + 1}",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: _subtleText),
-                    ),
+          // 2. Daftar List Siswa
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: controller.listStudent.length,
+            separatorBuilder: (context, index) => Divider(height: 1, thickness: 1, color: _dividerColor.withOpacity(0.06), indent: 24, endIndent: 24),
+            itemBuilder: (context, index) {
+              final student = controller.listStudent[index];
+              return Obx(() {
+                final attData = controller.studentAttendanceStatus[student.id] ?? {};
+                final currentStatus = attData['status'] ?? 'not_set';
+
+                final String note = attData['note'] ?? '';
+                final bool hasNote = note.isNotEmpty;
+
+                final String warningReason = attData['warning_reason'] ?? '';
+                final bool needsWarning = attData['needs_warning'] == 'true';
+
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                  color: Colors.transparent,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 40,
+                        child: Text(
+                          "${index + 1}",
+                          style: TextStyle(color: _subtleText, fontWeight: FontWeight.w700, fontSize: 13),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              student.name ?? AppHelper.translate('unknown'),
+                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
+                            ),
+                            if (needsWarning)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4.0),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(Remix.error_warning_fill, size: 12, color: Colors.orange),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        "${AppHelper.translate('info')} $warningReason",
+                                        style: const TextStyle(color: Colors.orange, fontSize: 11, fontWeight: FontWeight.w500),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (hasNote)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4.0),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(Remix.message_3_fill, size: 12, color: Colors.blue),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        "${AppHelper.translate('note')}: $note",
+                                        style: const TextStyle(color: Colors.blue, fontSize: 11, fontWeight: FontWeight.w500, fontStyle: FontStyle.italic),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        flex: 4,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            _buildIconStatusBtn('present', currentStatus, student.id!, isCompact: true),
+                            _buildIconStatusBtn('absent', currentStatus, student.id!, isCompact: true),
+                            _buildIconStatusBtn('sick', currentStatus, student.id!, isCompact: true),
+                            _buildIconStatusBtn('permission', currentStatus, student.id!, isCompact: true),
+                          ],
+                        ),
+                      ),
+                      SizedBox(
+                        width: 80,
+                        child: Center(
+                          child: InkWell(
+                            onTap: () => _editStudentNote(student),
+                            borderRadius: BorderRadius.circular(12),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: hasNote ? Colors.blue.withOpacity(0.08) : Colors.transparent,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: hasNote ? Colors.blue.withOpacity(0.2) : Colors.transparent),
+                              ),
+                              child: Icon(
+                                hasNote ? Remix.message_3_fill : Remix.message_3_line,
+                                size: 20,
+                                color: hasNote ? Colors.blue : _subtleText.withOpacity(0.5),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(student.name ?? '', style: const TextStyle(fontWeight: FontWeight.w500)),
-                  Center(child: _buildIconStatusBtn('present', currentStatus, student.id!, isCompact: true)),
-                  Center(child: _buildIconStatusBtn('absent', currentStatus, student.id!, isCompact: true)),
-                  Center(child: _buildIconStatusBtn('sick', currentStatus, student.id!, isCompact: true)),
-                  Center(child: _buildIconStatusBtn('permission', currentStatus, student.id!, isCompact: true)),
-                  Center(
-                    child: IconButton(
-                      icon: Icon(hasNote ? Symbols.description : Symbols.note_add, size: 20),
-                      color: hasNote ? _primaryColor : _subtleText,
-                      onPressed: () => _editStudentNote(student),
-                    ),
-                  ),
-                ],
-              );
-            }),
-          ],
-        ),
+                );
+              });
+            },
+          ),
+        ],
       ),
     );
   }
-
-  // --- Components ---
 
   Widget _buildInfoRow({
     required String label,
@@ -561,7 +709,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: _subtleText), // Slightly larger for Symbols
+            Icon(icon, size: 20, color: _subtleText),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -628,7 +776,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
     final isSelected = currentStatus == statusId;
 
     Widget btn = Tooltip(
-      message: AppHelper.translate('$statusId').toTitleCase(),
+      message: AppHelper.translate(statusId),
       child: InkWell(
         onTap: () => controller.changeAttendanceStatus(studentId, statusId),
         borderRadius: BorderRadius.circular(50),
@@ -660,7 +808,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
           btn,
           const SizedBox(height: 4),
           Text(
-            AppHelper.translate('$statusId').toTitleCase(),
+            AppHelper.translate(statusId),
             style: TextStyle(
               fontSize: 10,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
@@ -672,17 +820,6 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
     }
 
     return btn;
-  }
-
-  Widget _tableHeader(String text, {TextAlign align = TextAlign.left}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-      child: Text(
-        text.toUpperCase(),
-        textAlign: align,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _subtleText),
-      ),
-    );
   }
 
   Widget _buildErrorState({required IconData icon, required Color color, required String message, Widget? action}) {
@@ -712,7 +849,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
     AppModal.show(
       context: context,
       builder: (dialogContext) => controller.inputSheet(
-        title: AppHelper.translate('student_note').toTitleCase(),
+        title: AppHelper.translate('note'),
         controller: controller.singleNoteTX,
         onSubmit: () {
           controller.changeAttendanceNotes(context, student.id, controller.singleNoteTX.text);
@@ -749,7 +886,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                             controller.selectedSlotNumbers.remove(slotNumber);
                           } else {
                             controller.selectedSlotNumbers.add(slotNumber);
-                            controller.selectedSlotNumbers.sort(); // Keep selected slots sorted
+                            controller.selectedSlotNumbers.sort();
                           }
                         }
                       : null,
@@ -767,7 +904,7 @@ class _SubjectAttendanceFormScreenState extends State<SubjectAttendanceFormScree
                         Icon(!isAvailable ? Symbols.block : (isSelected ? Symbols.check_box : Symbols.check_box_outline_blank), color: !isAvailable ? _subtleText.withOpacity(0.5) : (isSelected ? _primaryColor : _subtleText)),
                         const SizedBox(width: 12),
                         Text(
-                          'Slot $slotNumber',
+                          '${AppHelper.translate('slot')} $slotNumber',
                           style: TextStyle(fontWeight: FontWeight.bold, color: !isAvailable ? _subtleText.withOpacity(0.5) : Theme.of(context).colorScheme.onSurface),
                         ),
                         const SizedBox(width: 8),

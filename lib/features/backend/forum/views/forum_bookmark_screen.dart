@@ -66,7 +66,7 @@ class _ForumBookmarkScreenState extends State<ForumBookmarkScreen> {
           () => controller.firstLoading.value
               ? const Center(child: LoadingAnimationWidget())
               : SingleChildScrollView(
-                  padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 0),
+                  padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 10),
                   controller: _scrollController,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

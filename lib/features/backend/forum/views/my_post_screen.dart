@@ -59,7 +59,7 @@ class _MyPostScreenState extends State<MyPostScreen> {
           return const LoadingAnimationWidget();
         }
         return SingleChildScrollView(
-          padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 0),
+          padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

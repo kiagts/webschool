@@ -22,7 +22,6 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import '../components/post_card.dart';
 import 'forum_bookmark_screen.dart';
 import 'post_form_screen.dart';
-import 'topics_screen.dart';
 
 class ForumScreen extends StatefulWidget {
   const ForumScreen({super.key});
@@ -101,7 +100,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
           SliverToBoxAdapter(
             child: Padding(
               // Padding diperkecil agar compact
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
               child: buildHeader(),
             ),
           ),
@@ -112,20 +111,20 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                   filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                   child: Container(
                     color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.9),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), // Padding ditipiskan
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), // Padding ditipiskan
                     child: buildTabsAndFilter(),
                   ),
                 ),
               );
             },
             sliver: SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               sliver: SliverList(delegate: SliverChildListDelegate([_buildPostList()])),
             ),
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(10),
               child: Column(
                 children: [
                   // INDIKATOR LOADING INFINITE SCROLL
@@ -141,7 +140,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                     const SizedBox(height: 16),
                     _buildSideCard(child: _popularTags()),
                   ],
-                  const SizedBox(height: 80), // Ruang ekstra untuk FAB
+                  const SizedBox(height: 100), // Ruang ekstra untuk FAB
                 ],
               ),
             ),

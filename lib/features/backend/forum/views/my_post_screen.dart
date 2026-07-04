@@ -1,3 +1,4 @@
+// my_posts_screen.dart
 import 'package:easy_localization/easy_localization.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
@@ -46,7 +47,7 @@ class _MyPostScreenState extends State<MyPostScreen> {
       appBar: AppBar(
         leading: IconButton(
           onPressed: () => AppRoutes.goBack(context: context),
-          icon: Icon(EvaIcons.arrowBack),
+          icon: const Icon(EvaIcons.arrowBack),
         ),
         title: Text(
           AppHelper.translate('my_posts').toTitleCase(),
@@ -55,7 +56,7 @@ class _MyPostScreenState extends State<MyPostScreen> {
       ),
       body: Obx(() {
         if (controller.isLoading.value) {
-          return LoadingAnimationWidget();
+          return const LoadingAnimationWidget();
         }
         return SingleChildScrollView(
           padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 0),
@@ -79,12 +80,12 @@ class _MyPostScreenState extends State<MyPostScreen> {
                   crossAxisSpacing: kSpacing,
                   mainAxisSpacing: kSpacing,
                   children: controller.posts.map((post) {
-                    final author = controller.getAuthorById(post.authorId);
+                    // Cukup render PostCard menggunakan data dari post itu sendiri
                     return StaggeredGridTile.fit(
                       crossAxisCellCount: 1,
                       child: Column(
                         children: [
-                          PostCard(post: post, author: author),
+                          PostCard(post: post),
                           if (!ResponsiveBuilder.isDesktop(context)) Divider(thickness: 5, color: Theme.of(context).canvasColor),
                         ],
                       ),

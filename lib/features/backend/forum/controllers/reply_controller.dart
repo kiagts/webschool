@@ -1,3 +1,4 @@
+// reply_controller.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -5,37 +6,34 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/forum/forum_answer_model.dart';
 import 'package:skulhub/models/forum/forum_post_model.dart';
 import 'package:skulhub/models/forum/forum_topic_model.dart';
-import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
-
-import 'discussion_controller.dart';
 
 class ReplyController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final userController = Get.find<UserController>();
   String? get userId => userController.userData.value?.id;
-  final authors = RxMap<String, UserModel>({});
-  final userVotes = RxMap<String, String>({});
-  final userAnswerBookmarks = RxMap<String, bool>({}); // Track answer bookmarks
-  final replies = RxList<ForumAnswerModel>([]);
-  final totalAnswers = 0.obs; // Added for pagination
-  final currentPage = 1.obs; // Added for pagination
-  final totalPages = 1.obs; // Added for pagination
-  final isLoadingReplies = false.obs; // Added for pagination
-  final sortOption = RxString('Highest score');
-  final isBookmarking = RxBool(false); // Track bookmarking state
-  final post = Rx<ForumPostModel?>(null); // Store post data
-  final topic = Rx<ForumTopicModel?>(null); // Store topic data
-  final isModerator = RxBool(false); // Tracks if user is a moderator
-  DocumentSnapshot? lastDoc; // Added for pagination
-  String? postId; // Store postId for onReady
-  int limit = 10; // Store limit for onReady
 
-  ReplyController({this.postId, this.limit = 10}); // Constructor to accept postId and limit
+  final userVotes = RxMap<String, String>({});
+  final userAnswerBookmarks = RxMap<String, bool>({});
+  final replies = RxList<ForumAnswerModel>([]);
+  final totalAnswers = 0.obs;
+  final currentPage = 1.obs;
+  final totalPages = 1.obs;
+  final isLoadingReplies = false.obs;
+  final sortOption = RxString('Highest score');
+  final isBookmarking = RxBool(false);
+  final post = Rx<ForumPostModel?>(null);
+  final topic = Rx<ForumTopicModel?>(null);
+  final isModerator = RxBool(false);
+
+  DocumentSnapshot? lastDoc;
+  String? postId;
+  int limit = 10;
+
+  ReplyController({this.postId, this.limit = 10});
 
   @override
   void onReady() {
@@ -77,6 +75,8 @@ class ReplyController extends GetxController {
   Future<void> fetchReplies(String postId, {required int page, required int limit}) async {
     try {
       isLoadingReplies.value = true;
+      currentPage.value = page;
+
       Query query = dbRefs.forumAnswersRef.where('post_id', isEqualTo: postId);
 
       switch (sortOption.value) {
@@ -105,60 +105,44 @@ class ReplyController extends GetxController {
 
       Query limitedQuery = query.limit(limit);
       QuerySnapshot querySnapshot = await limitedQuery.get();
+
+      // Data balasan langsung diset ke state (Sangat cepat karena tidak menunggu fetch user)
       replies.value = querySnapshot.docs.map((doc) => ForumAnswerModel.fromFirestore(doc)).toList();
+
       if (querySnapshot.docs.isNotEmpty) {
         lastDoc = querySnapshot.docs.last;
       }
 
-      // Fetch authors for the replies
-      final authorIdsToFetch = replies.map((reply) => reply.authorId).toSet().toList(); // Get unique author IDs
-      if (authorIdsToFetch.isNotEmpty) {
-        final newAuthorIds = authorIdsToFetch.where((id) => !authors.containsKey(id)).toList();
-        if (newAuthorIds.isNotEmpty) {
-          final List<UserModel> fetchedAuthors = await UserService.getUserByListId(newAuthorIds);
-
-          for (var author in fetchedAuthors) {
-            authors[author.id ?? ''] = author;
-          }
-        }
-      }
-
-      if (userId != null) {
-        try {
-          final postSnapshot = await dbRefs.forumPostsRef.doc(postId).get();
-          if (postSnapshot.exists) {
-            post.value = ForumPostModel.fromFirestore(postSnapshot);
-            final topicId = post.value?.topicId;
-            if (topicId != null) {
-              final topicSnapshot = await dbRefs.forumTopicRef.doc(topicId).get();
-              if (topicSnapshot.exists) {
-                topic.value = ForumTopicModel.fromFirestore(topicSnapshot);
-                isModerator.value = topic.value!.moderatorIds.contains(userId);
-                debugPrint('User $userId isModerator for topic $topicId: ${isModerator.value}, moderatorIds=${topic.value!.moderatorIds}');
-              } else {
-                topic.value = null;
-                isModerator.value = false;
-                debugPrint('Topic $topicId not found for post $postId');
-              }
-            } else {
-              topic.value = null;
-              isModerator.value = false;
-              debugPrint('No topic_id found for post $postId');
-            }
-          } else {
-            post.value = null;
-            topic.value = null;
-            isModerator.value = false;
-            debugPrint('Post $postId not found');
-          }
-        } catch (e) {
-          debugPrint('Error fetching post/topic: $e');
-        }
-      }
+      // BACKGROUND FETCH: Mengambil status moderator (tanpa menahan render balasan)
+      _fetchTopicDataForModeration(postId);
     } catch (e) {
       debugPrint('Error fetching replies: $e');
     } finally {
       isLoadingReplies.value = false;
+    }
+  }
+
+  // Dipisah agar tidak mem-blokir proses render list balasan
+  Future<void> _fetchTopicDataForModeration(String postId) async {
+    if (userId == null) return;
+    try {
+      final postSnapshot = await dbRefs.forumPostsRef.doc(postId).get();
+      if (postSnapshot.exists) {
+        post.value = ForumPostModel.fromFirestore(postSnapshot);
+        final topicId = post.value?.topicId;
+        if (topicId != null) {
+          final topicSnapshot = await dbRefs.forumTopicRef.doc(topicId).get();
+          if (topicSnapshot.exists) {
+            topic.value = ForumTopicModel.fromFirestore(topicSnapshot);
+            isModerator.value = topic.value!.moderatorIds.contains(userId);
+          } else {
+            topic.value = null;
+            isModerator.value = false;
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching post/topic for moderation check: $e');
     }
   }
 
@@ -172,10 +156,17 @@ class ReplyController extends GetxController {
 
     try {
       final replyRef = dbRefs.forumAnswersRef.doc();
+
+      // PENERAPAN DENORMALISASI
+      String authorName = userController.userData.value?.name ?? 'Unknown';
+      String? authorAvatar = userController.userData.value?.image;
+
       final newReply = ForumAnswerModel(
         id: replyRef.id,
         postId: postId,
         authorId: userId!,
+        authorName: authorName, // Disematkan saat buat
+        authorAvatar: authorAvatar, // Disematkan saat buat
         body: replyBody,
         createdAt: Timestamp.now(),
         updatedAt: Timestamp.now(),
@@ -184,6 +175,7 @@ class ReplyController extends GetxController {
         isAccepted: false,
         isPinned: false,
       );
+
       await replyRef.set(newReply.toFirestore());
 
       dbRefs.forumPostsRef.doc(postId).set({'replies': FieldValue.increment(1)}, SetOptions(merge: true));
@@ -209,8 +201,15 @@ class ReplyController extends GetxController {
 
     try {
       final replyRef = dbRefs.forumAnswersRef.doc(answerId);
+
+      // Opsional: Perbarui juga data nama/avatar jika user sempat mengubah profilnya
+      String authorName = userController.userData.value?.name ?? 'Unknown';
+      String? authorAvatar = userController.userData.value?.image;
+
       await replyRef.update({
         'body': replyBody,
+        'author_name': authorName,
+        'author_avatar': authorAvatar,
         'updated_at': Timestamp.now(),
       });
 
@@ -266,7 +265,8 @@ class ReplyController extends GetxController {
         });
       });
 
-      await fetchReplies(postId, page: currentPage.value, limit: 10);
+      // Refresh list
+      await fetchReplies(postId, page: currentPage.value, limit: limit);
     } catch (e) {
       debugPrint('Error voting on reply: $e');
       if (context.mounted) {
@@ -289,7 +289,6 @@ class ReplyController extends GetxController {
     final bookmarkDelta = isBookmarked ? -1 : 1;
 
     try {
-      // Update local state optimistically
       if (reply != null) {
         replies[replies.indexOf(reply)] = reply.copyWith(bookmarks: currentBookmarks + bookmarkDelta);
       }
@@ -299,9 +298,6 @@ class ReplyController extends GetxController {
       final userProfileRef = dbRefs.userProfilesRef.doc(userId);
 
       await FirebaseFirestore.instance.runTransaction((transaction) async {
-        DocumentSnapshot answerSnapshot = await transaction.get(answerRef);
-        if (!answerSnapshot.exists) throw Exception('Answer not found');
-
         DocumentSnapshot profileSnapshot = await transaction.get(userProfileRef);
         List<String> bookmarkedAnswers = profileSnapshot.exists ? List<String>.from((profileSnapshot.data() as Map<String, dynamic>)['bookmarked_answers'] ?? []) : [];
 
@@ -325,7 +321,6 @@ class ReplyController extends GetxController {
       });
     } catch (e) {
       debugPrint('Error toggling answer bookmark: $e');
-      // Revert local state on failure
       if (reply != null) {
         replies[replies.indexOf(reply)] = reply.copyWith(bookmarks: currentBookmarks);
       }
@@ -347,9 +342,6 @@ class ReplyController extends GetxController {
       final postRef = dbRefs.forumPostsRef.doc(postId);
 
       await FirebaseFirestore.instance.runTransaction((transaction) async {
-        final postDoc = await transaction.get(postRef);
-        if (!postDoc.exists) throw Exception('Post not found');
-
         transaction.update(replyRef, {
           'is_accepted': isAccepted,
           'updated_at': Timestamp.now(),
@@ -362,8 +354,7 @@ class ReplyController extends GetxController {
         });
       });
 
-      await fetchReplies(postId, page: currentPage.value, limit: 10);
-      await Get.find<DiscussionController>().fetchPost(postId);
+      await fetchReplies(postId, page: currentPage.value, limit: limit);
 
       if (context.mounted) {
         AppSnackbar.success(context, AppHelper.translate(isAccepted ? 'answer_accepted' : 'answer_unaccepted').toSentenceCase());
@@ -384,7 +375,7 @@ class ReplyController extends GetxController {
         'updated_at': Timestamp.now(),
       });
 
-      await fetchReplies(postId, page: currentPage.value, limit: 10);
+      await fetchReplies(postId, page: currentPage.value, limit: limit);
 
       if (context.mounted) {
         AppSnackbar.success(context, AppHelper.translate(isPinned ? 'answer_pinned' : 'answer_unpinned').toSentenceCase());
@@ -395,10 +386,6 @@ class ReplyController extends GetxController {
         AppSnackbar.error(context, AppHelper.translate('failed_to_toggle_pin').toSentenceCase());
       }
     }
-  }
-
-  UserModel? getAuthorById(String authorId) {
-    return authors[authorId];
   }
 
   List<ForumAnswerModel> getSortedReplies(String acceptedAnswerId) {

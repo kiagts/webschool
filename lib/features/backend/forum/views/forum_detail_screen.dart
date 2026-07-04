@@ -1,7 +1,7 @@
+// forum_detail_screen.dart
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:easy_separator/easy_separator.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -46,9 +46,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
   final List<String> _sortOptions = ['Highest score', 'Oldest', 'Newest'];
   final int _answersPerPage = 10;
 
-  // UPDATED: Track if AppBar title should be shown
   final showAppBarTitle = RxBool(false);
-
   final isEditing = RxBool(false);
   final editingAnswerId = RxnString();
   Timer? _engagementTimer;
@@ -60,15 +58,8 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
   Color get textMuted => Theme.of(context).textTheme.bodySmall!.color!.withOpacity(0.6);
   TextStyle get body => Theme.of(context).textTheme.bodySmall!;
 
-  // Dynamic decoration based on device
   BoxDecoration _getCardDecoration(bool isMobile) {
-    if (isMobile) {
-      // Clean, flat look for mobile
-      return const BoxDecoration(
-        color: Colors.transparent,
-      );
-    }
-    // Card look for desktop
+    if (isMobile) return const BoxDecoration(color: Colors.transparent);
     return BoxDecoration(
       color: cardColor,
       borderRadius: BorderRadius.circular(24),
@@ -92,10 +83,8 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
       tag: widget.postId,
     );
 
-    // UPDATED: Add listener to toggle app bar title on scroll
     _scrollController.addListener(() {
       if (_scrollController.hasClients) {
-        // Show title if scrolled past 100 pixels (approx height of header title area)
         bool shouldShow = _scrollController.offset > 100;
         if (showAppBarTitle.value != shouldShow) {
           showAppBarTitle.value = shouldShow;
@@ -131,12 +120,8 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
 
   String _timeAgo(Timestamp timestamp) {
     final difference = DateTime.now().difference(timestamp.toDate());
-    if (difference.inDays > 365) {
-      return '${(difference.inDays / 365).floor()}y ago';
-    }
-    if (difference.inDays > 30) {
-      return '${(difference.inDays / 30).floor()}mo ago';
-    }
+    if (difference.inDays > 365) return '${(difference.inDays / 365).floor()}y ago';
+    if (difference.inDays > 30) return '${(difference.inDays / 30).floor()}mo ago';
     if (difference.inDays > 0) return '${difference.inDays}d ago';
     if (difference.inHours > 0) return '${difference.inHours}h ago';
     if (difference.inMinutes > 0) return '${difference.inMinutes}m ago';
@@ -154,9 +139,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
   Future<void> _followPost() async {
     final userId = discussionController.userId;
     if (userId == null) {
-      if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate('please_login_to_follow').toSentenceCase());
-      }
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate('please_login_to_follow').toSentenceCase());
       return;
     }
     try {
@@ -164,29 +147,23 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         final doc = await transaction.get(followRef);
         List<String> followers = doc.exists ? List<String>.from(doc.data()!['user_ids'] ?? []) : [];
-        if (followers.contains(userId)) {
+        if (followers.contains(userId))
           followers.remove(userId);
-        } else {
+        else
           followers.add(userId);
-        }
+
         transaction.set(followRef, {'user_ids': followers, 'updated_at': Timestamp.now()});
-        if (context.mounted) {
-          AppSnackbar.success(context, AppHelper.translate(followers.contains(userId) ? 'followed_post' : 'unfollowed_post').toSentenceCase());
-        }
+        if (context.mounted) AppSnackbar.success(context, AppHelper.translate(followers.contains(userId) ? 'followed_post' : 'unfollowed_post').toSentenceCase());
       });
     } catch (e) {
-      if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate('failed_to_toggle_follow').toSentenceCase());
-      }
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate('failed_to_toggle_follow').toSentenceCase());
     }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (hasEngaged.value) {
-        discussionController.incrementPostViews(widget.postId, context, hasEngaged.value);
-      }
+      if (hasEngaged.value) discussionController.incrementPostViews(widget.postId, context, hasEngaged.value);
       _engagementTimer?.cancel();
       _scrollController.dispose();
       Get.delete<DiscussionController>(tag: widget.postId);
@@ -205,9 +182,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
       body: Obx(() {
         if (discussionController.post.value != null && discussionController.post.value!.tags.isNotEmpty) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              discussionController.addWatchedTags(discussionController.post.value!.tags, context);
-            }
+            if (mounted) discussionController.addWatchedTags(discussionController.post.value!.tags, context);
           });
         }
 
@@ -218,7 +193,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
               backgroundColor: scaffoldBg,
               surfaceTintColor: Colors.transparent,
               floating: true,
-              pinned: false, // User requested floating behavior
+              pinned: false,
               centerTitle: true,
               elevation: 0,
               automaticallyImplyLeading: false,
@@ -226,16 +201,14 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
               leadingWidth: 48,
               leading: IconButton(
                 onPressed: () {
-                  if (context.canPop()) {
+                  if (context.canPop())
                     context.pop();
-                  } else {
+                  else
                     context.go(AppUrl.forum);
-                  }
                 },
                 icon: Icon(Remix.close_line, color: Theme.of(context).colorScheme.onSurface, size: 28),
                 tooltip: AppHelper.translate('close').toTitleCase(),
               ),
-              // UPDATED: Title appears only when scrolled
               title: Obx(
                 () => AnimatedOpacity(
                   opacity: showAppBarTitle.value ? 1.0 : 0.0,
@@ -262,6 +235,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                       children: [
                         buildContent(),
                         const SizedBox(height: 10),
+                        // Lazy Load: Tampilkan bagian ini hanya jika sudah ada isinya atau loading post selesai
                         if (!discussionController.isLoadingPost.value) ...[
                           _buildSidebarCard(child: relatedPost()),
                           const SizedBox(height: 10),
@@ -361,10 +335,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                           ...post.body.map(
                             (content) => Padding(
                               padding: const EdgeInsets.only(bottom: 12),
-                              child: CustomContentWidget(
-                                data: content,
-                                fontSize: contentFontSize,
-                              ),
+                              child: CustomContentWidget(data: content, fontSize: contentFontSize),
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -394,13 +365,12 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
 
   Widget _buildPostHeader(ForumPostModel post) {
     final bool isMobile = ResponsiveBuilder.isMobile(context);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           post.title,
-          style: body.copyWith(fontSize: isMobile ? 18 : 22, fontWeight: FontWeight.w700, height: 1.3),
+          style: body.copyWith(fontSize: isMobile ? 16 : 22, fontWeight: FontWeight.w600, height: 1.3),
         ),
         const SizedBox(height: 12),
         SingleChildScrollView(
@@ -494,7 +464,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
             color: Colors.teal,
             onPressed: _followPost,
           ),
-          if (userRole == 'admin' || discussionController.isModerator.value)
+          if (discussionController.isModerator.value)
             _buildMinimalActionButton(
               icon: post.isLocked ? EvaIcons.lock : EvaIcons.unlockOutline,
               label: post.isLocked ? 'Locked' : 'Lock',
@@ -513,7 +483,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                 child: Row(children: actionButtons),
               ),
               const SizedBox(height: 20),
-              Align(alignment: Alignment.centerRight, child: _buildAuthorCard(post.createdAt ?? Timestamp.now())),
+              Align(alignment: Alignment.centerRight, child: _buildAuthorCard(post)),
             ],
           );
         } else {
@@ -522,12 +492,49 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(child: Wrap(spacing: 8, runSpacing: 8, children: actionButtons)),
-              _buildAuthorCard(post.createdAt ?? Timestamp.now()),
+              _buildAuthorCard(post),
             ],
           );
         }
       },
     );
+  }
+
+  // --- DENORMALIZED + FRESH AUTHOR CARD (Obx) ---
+  Widget _buildAuthorCard(ForumPostModel post) {
+    return Obx(() {
+      // Ambil data mutakhir yang sudah di-fetch di latar belakang
+      String latestName = discussionController.latestAuthorName.value;
+      if (latestName.isEmpty) latestName = 'Unknown';
+      String latestAvatar = discussionController.latestAuthorAvatar.value;
+
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                latestName,
+                style: body.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.bodyLarge?.color),
+              ),
+              const SizedBox(height: 2),
+              Text('Asked ${formatDate(post.createdAt ?? Timestamp.now())}', style: body.copyWith(fontSize: 11, color: textMuted)),
+            ],
+          ),
+          const SizedBox(width: 12),
+          ImageWidget(
+            bgColor: AppHelper.getBgImageColor(post.authorId),
+            initial: AppHelper.getInitials(latestName),
+            imageUrl: latestAvatar.isNotEmpty ? latestAvatar : null,
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+          ),
+        ],
+      );
+    });
   }
 
   Widget _buildAnswersSection(ForumPostModel post, String userRole) {
@@ -606,9 +613,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                 padding: EdgeInsets.zero,
                 itemCount: sortedReplies.length,
                 separatorBuilder: (context, index) {
-                  if (isMobile) {
-                    return Divider(height: 16, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.05));
-                  }
+                  if (isMobile) return Divider(height: 16, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.05));
                   return const SizedBox(height: 16);
                 },
                 itemBuilder: (context, index) {
@@ -694,37 +699,6 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildAuthorCard(Timestamp createdAt) {
-    return Obx(
-      () => Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                discussionController.author.value?.name ?? 'Unknown',
-                style: body.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.bodyLarge?.color),
-              ),
-              const SizedBox(height: 2),
-              Text('Asked ${formatDate(createdAt)}', style: body.copyWith(fontSize: 11, color: textMuted)),
-            ],
-          ),
-          const SizedBox(width: 12),
-          ImageWidget(
-            bgColor: AppHelper.getBgImageColor(discussionController.author.value?.id),
-            initial: AppHelper.getInitials(discussionController.author.value?.name),
-            imageUrl: discussionController.author.value?.image ?? '',
-            width: 40,
-            height: 40,
-            borderRadius: 20,
-          ),
-        ],
       ),
     );
   }

@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class ForumAnswerModel {
   final String? id;
   String authorId;
+  String authorName; // <-- DENORMALISASI
+  String? authorAvatar; // <-- DENORMALISASI
   String postId;
   List<Map<String, dynamic>> body;
   int upvotes;
@@ -17,6 +19,8 @@ class ForumAnswerModel {
   ForumAnswerModel({
     this.id,
     required this.authorId,
+    this.authorName = '',
+    this.authorAvatar,
     required this.postId,
     required this.body,
     this.upvotes = 0,
@@ -33,6 +37,8 @@ class ForumAnswerModel {
     return ForumAnswerModel(
       id: doc.id,
       authorId: data['author_id'] as String? ?? '',
+      authorName: data['author_name'] as String? ?? '',
+      authorAvatar: data['author_avatar'] as String?,
       postId: data['post_id'] as String? ?? '',
       body: data['body'] is List ? List<Map<String, dynamic>>.from(data['body'].map((e) => Map<String, dynamic>.from(e as Map))) : [],
       upvotes: int.tryParse('${data['upvotes']}') ?? 0,
@@ -48,6 +54,8 @@ class ForumAnswerModel {
   Map<String, dynamic> toFirestore() {
     final Map<String, dynamic> jsonMap = {
       'author_id': authorId,
+      'author_name': authorName,
+      'author_avatar': authorAvatar,
       'post_id': postId,
       'body': body,
       'upvotes': upvotes,
@@ -65,6 +73,8 @@ class ForumAnswerModel {
   ForumAnswerModel copyWith({
     String? id,
     String? authorId,
+    String? authorName,
+    String? authorAvatar,
     String? postId,
     List<Map<String, dynamic>>? body,
     int? upvotes,
@@ -78,6 +88,8 @@ class ForumAnswerModel {
     return ForumAnswerModel(
       id: id ?? this.id,
       authorId: authorId ?? this.authorId,
+      authorName: authorName ?? this.authorName,
+      authorAvatar: authorAvatar ?? this.authorAvatar,
       postId: postId ?? this.postId,
       body: body ?? this.body,
       upvotes: upvotes ?? this.upvotes,

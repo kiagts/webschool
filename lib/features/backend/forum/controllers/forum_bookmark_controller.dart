@@ -1,13 +1,12 @@
+// forum_bookmark_controller.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/forum/forum_answer_model.dart';
 import 'package:skulhub/models/forum/forum_post_model.dart';
-import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/models/user/user_profile.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
-import 'package:skulhub/utils/services/user_service.dart';
 
 class ForumBookmarkController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
@@ -15,7 +14,6 @@ class ForumBookmarkController extends GetxController {
   String? get userId => userController.userData.value?.id;
 
   final bookmarkedItems = RxList<Map<String, dynamic>>([]);
-  final authors = RxList<UserModel>([]);
   final isLoading = false.obs;
   final firstLoading = true.obs;
   final currentPage = 1.obs;
@@ -38,7 +36,7 @@ class ForumBookmarkController extends GetxController {
       isLoading.value = true;
       currentPage.value = page;
 
-      // Fetch user profile to get bookmarked posts and answers
+      // Fetch user profile untuk mendapatkan ID post/answer yang di-bookmark
       DocumentSnapshot userDoc = await dbRefs.userProfilesRef.doc(userId).get();
       if (!userDoc.exists) {
         bookmarkedItems.clear();
@@ -47,41 +45,37 @@ class ForumBookmarkController extends GetxController {
       }
       UserProfileModel userProfile = UserProfileModel.fromFirestore(userDoc);
 
-      // Combine bookmarked posts and answers
       List<String> bookmarkedPostIds = userProfile.bookmarkedPosts;
       List<String> bookmarkedAnswerIds = userProfile.bookmarkedAnswers;
 
-      // Calculate pagination
+      // Kalkulasi paginasi
       int totalItems = bookmarkedPostIds.length + bookmarkedAnswerIds.length;
       totalPages.value = (totalItems / pageSize.value).ceil();
 
-      // Determine items for the current page
       int startIndex = (page - 1) * pageSize.value;
       int endIndex = startIndex + pageSize.value;
       List<String> pageItemIds = [];
       List<String> itemTypes = [];
 
-      // Combine posts and answers, sorted by bookmark order
+      // Gabungkan ID post dan answer
       List<Map<String, String>> allItems = [];
       allItems.addAll(bookmarkedPostIds.map((id) => {'id': id, 'type': 'post'}));
       allItems.addAll(bookmarkedAnswerIds.map((id) => {'id': id, 'type': 'answer'}));
 
-      // Slice for current page
+      // Potong sesuai limit halaman (slice)
       if (startIndex < allItems.length) {
         var pageItems = allItems.sublist(startIndex, endIndex.clamp(0, allItems.length));
         pageItemIds = pageItems.map((item) => item['id']!).toList();
         itemTypes = pageItems.map((item) => item['type']!).toList();
       }
 
-      // Fetch items using whereIn with chunking
       List<Map<String, dynamic>> items = [];
-      List<String> authorIdsToFetch = [];
 
-      // Separate post and answer IDs
+      // Pisahkan ID Post dan Answer untuk batching whereIn
       List<String> postIds = pageItemIds.asMap().entries.where((entry) => itemTypes[entry.key] == 'post').map((entry) => entry.value).toList();
       List<String> answerIds = pageItemIds.asMap().entries.where((entry) => itemTypes[entry.key] == 'answer').map((entry) => entry.value).toList();
 
-      // Fetch posts in chunks of 10
+      // Fetch Posts dalam chunk maksimal 10
       if (postIds.isNotEmpty) {
         for (int i = 0; i < postIds.length; i += 10) {
           List<String> chunk = postIds.sublist(i, (i + 10).clamp(0, postIds.length));
@@ -90,14 +84,11 @@ class ForumBookmarkController extends GetxController {
           for (var doc in postDocs.docs) {
             ForumPostModel post = ForumPostModel.fromFirestore(doc);
             items.add({'type': 'post', 'data': post});
-            if (!authors.any((author) => author.id == post.authorId) && !authorIdsToFetch.contains(post.authorId)) {
-              authorIdsToFetch.add(post.authorId);
-            }
           }
         }
       }
 
-      // Fetch answers in chunks of 10
+      // Fetch Answers dalam chunk maksimal 10
       if (answerIds.isNotEmpty) {
         for (int i = 0; i < answerIds.length; i += 10) {
           List<String> chunk = answerIds.sublist(i, (i + 10).clamp(0, answerIds.length));
@@ -105,34 +96,23 @@ class ForumBookmarkController extends GetxController {
           for (var doc in answerDocs.docs) {
             ForumAnswerModel answer = ForumAnswerModel.fromFirestore(doc);
             items.add({'type': 'answer', 'data': answer});
-            if (!authors.any((author) => author.id == answer.authorId) && !authorIdsToFetch.contains(answer.authorId)) {
-              authorIdsToFetch.add(answer.authorId);
-            }
-            // Fetch parent post for context
+
+            // Ambil Parent Post untuk konteks di UI bookmark
             DocumentSnapshot postDoc = await dbRefs.forumPostsRef.doc(answer.postId).get();
             if (postDoc.exists) {
               ForumPostModel post = ForumPostModel.fromFirestore(postDoc);
               items.last['post'] = post;
-              if (!authors.any((author) => author.id == post.authorId) && !authorIdsToFetch.contains(post.authorId)) {
-                authorIdsToFetch.add(post.authorId);
-              }
             }
           }
         }
       }
 
-      // Sort items to match the order of pageItemIds
+      // Urutkan ulang sesuai urutan awal array bookmark di Profil User
       items.sort((a, b) {
         int indexA = pageItemIds.indexOf(a['data'].id);
         int indexB = pageItemIds.indexOf(b['data'].id);
         return indexA.compareTo(indexB);
       });
-
-      // Fetch authors
-      if (authorIdsToFetch.isNotEmpty) {
-        List<UserModel> fetchedAuthors = await UserService.getUserByListId(authorIdsToFetch);
-        authors.addAll(fetchedAuthors);
-      }
 
       bookmarkedItems.value = items;
     } catch (e) {
@@ -151,7 +131,7 @@ class ForumBookmarkController extends GetxController {
     }
 
     try {
-      // Optimistically update UI
+      // Optimistic update pada UI
       bookmarkedItems.removeWhere((item) => item['data'].id == itemId);
 
       // Update Firestore
@@ -161,22 +141,20 @@ class ForumBookmarkController extends GetxController {
         field: FieldValue.arrayRemove([itemId]),
       });
 
-      // Refresh the list to ensure pagination is correct
+      // Refresh list agar paginasi tetap akurat
       await fetchBookmarkedItems(page: currentPage.value);
     } catch (e) {
       debugPrint('Error unbookmarking item: $e');
-      // Revert UI if update fails
+      // Revert UI jika gagal
       await fetchBookmarkedItems(page: currentPage.value);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to remove bookmark'),
-          duration: Duration(seconds: 3),
-        ),
-      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to remove bookmark'),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
     }
-  }
-
-  UserModel? getAuthorById(String authorId) {
-    return authors.firstWhereOrNull((author) => author.id == authorId);
   }
 }

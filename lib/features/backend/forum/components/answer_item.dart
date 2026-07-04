@@ -1,3 +1,4 @@
+// answer_item.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
@@ -10,10 +11,8 @@ import 'package:skulhub/features/backend/forum/controllers/reply_controller.dart
 import 'package:skulhub/models/forum/forum_answer_model.dart';
 import 'package:skulhub/models/forum/forum_comment_model.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_content_widget.dart';
-import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
-// ADDED: Import ResponsiveBuilder
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -49,7 +48,6 @@ class _AnswerItemState extends State<AnswerItem> {
   final GlobalKey<AnimatedListState> _listKey = GlobalKey<AnimatedListState>();
   final GlobalKey<FormBuilderState> _formKey = GlobalKey<FormBuilderState>();
 
-  // Visual getters for consistency
   Color get primary => Theme.of(context).colorScheme.primary;
   Color get onSurface => Theme.of(context).colorScheme.onSurface;
   TextStyle get bodyStyle => Theme.of(context).textTheme.bodySmall!;
@@ -69,7 +67,6 @@ class _AnswerItemState extends State<AnswerItem> {
     super.dispose();
   }
 
-  // ... [Dialog Methods: showDeleteConfirmationDialog, showCommentDialog remain unchanged] ...
   void showDeleteConfirmationDialog(String commentId, int index) {
     AppDialog.show(
       context: context,
@@ -191,59 +188,55 @@ class _AnswerItemState extends State<AnswerItem> {
   }
 
   Widget _buildCommentItem(ForumCommentModel comment, int index, Animation<double> animation) {
-    return Obx(() {
-      final commentAuthor = commentController.getAuthorById(comment.authorId);
-      final commentAuthorName = commentAuthor?.name ?? (commentController.isLoadingComments.value ? 'Loading...' : 'Unknown');
-
-      return SizeTransition(
-        sizeFactor: animation,
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    commentAuthorName,
-                    style: bodyStyle.copyWith(fontWeight: FontWeight.w700, fontSize: 12, color: primary),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    width: 3,
-                    height: 3,
-                    decoration: BoxDecoration(color: onSurface.withOpacity(0.3), shape: BoxShape.circle),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    formatDate(comment.createdAt),
-                    style: bodyStyle.copyWith(fontSize: 11, color: onSurface.withOpacity(0.4)),
-                  ),
-                  const Spacer(),
-                  if (comment.authorId == user.value?.id) ...[
-                    _iconAction(EvaIcons.editOutline, () => showCommentDialog(existingComment: comment.body, commentId: comment.id)),
-                    const SizedBox(width: 8),
-                    _iconAction(EvaIcons.trash2Outline, () => showDeleteConfirmationDialog(comment.id!, index), color: Colors.red.withOpacity(0.6)),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                comment.body,
-                style: bodyStyle.copyWith(fontSize: 13, color: onSurface.withOpacity(0.8), height: 1.4),
-              ),
-            ],
-          ),
+    return SizeTransition(
+      sizeFactor: animation,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.5),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
         ),
-      );
-    });
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  // MENGGUNAKAN DATA DENORMALISASI
+                  comment.authorName.isNotEmpty ? comment.authorName : 'Unknown',
+                  style: bodyStyle.copyWith(fontWeight: FontWeight.w700, fontSize: 12, color: primary),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  width: 3,
+                  height: 3,
+                  decoration: BoxDecoration(color: onSurface.withOpacity(0.3), shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  formatDate(comment.createdAt),
+                  style: bodyStyle.copyWith(fontSize: 11, color: onSurface.withOpacity(0.4)),
+                ),
+                const Spacer(),
+                if (comment.authorId == user.value?.id) ...[
+                  _iconAction(EvaIcons.editOutline, () => showCommentDialog(existingComment: comment.body, commentId: comment.id)),
+                  const SizedBox(width: 8),
+                  _iconAction(EvaIcons.trash2Outline, () => showDeleteConfirmationDialog(comment.id!, index), color: Colors.red.withOpacity(0.6)),
+                ],
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              comment.body,
+              style: bodyStyle.copyWith(fontSize: 13, color: onSurface.withOpacity(0.8), height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _iconAction(IconData icon, VoidCallback onTap, {Color? color}) {
@@ -261,14 +254,11 @@ class _AnswerItemState extends State<AnswerItem> {
   Widget build(BuildContext context) {
     final isBookmarked = widget.replyController.userAnswerBookmarks[widget.reply.id] ?? false;
     final isPostAuthor = widget.replyController.userId == widget.postAuthorId;
-    final canAccept = widget.userRole == 'admin' || widget.replyController.isModerator.value || isPostAuthor;
-    final isAdminOrModerator = widget.userRole == 'admin' || widget.replyController.isModerator.value;
-    final author = widget.replyController.getAuthorById(widget.reply.authorId);
+    final canAccept = widget.replyController.isModerator.value;
+    final isModerator = widget.replyController.isModerator.value;
 
-    // UPDATED: Check for mobile
     final bool isMobile = ResponsiveBuilder.isMobile(context);
 
-    // DEFINE ACTIONS (Reusable)
     final List<Widget> actionButtons = [
       _actionLink(
         icon: isBookmarked ? EvaIcons.bookmark : EvaIcons.bookmarkOutline,
@@ -276,7 +266,7 @@ class _AnswerItemState extends State<AnswerItem> {
         color: isBookmarked ? primary : null,
         onTap: widget.replyController.isBookmarking.value ? null : () => widget.replyController.toggleAnswerBookmark(widget.reply.id!, isBookmarked, context),
       ),
-      if (author?.id == user.value?.id && !widget.isPostLocked)
+      if (widget.reply.authorId == user.value?.id && !widget.isPostLocked)
         _actionLink(
           icon: EvaIcons.edit2Outline,
           label: 'Edit',
@@ -290,7 +280,7 @@ class _AnswerItemState extends State<AnswerItem> {
           hoverColor: Colors.green,
           onTap: () => widget.replyController.toggleAcceptReply(widget.reply.id!, !widget.reply.isAccepted, widget.reply.postId, context),
         ),
-      if (isAdminOrModerator && widget.reply.isAccepted)
+      if (widget.reply.isAccepted)
         _actionLink(
           icon: EvaIcons.closeCircleOutline,
           label: 'Unaccept',
@@ -299,7 +289,6 @@ class _AnswerItemState extends State<AnswerItem> {
         ),
     ];
 
-    // DEFINE AUTHOR CARD (Reusable)
     final Widget authorCard = Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
@@ -310,9 +299,9 @@ class _AnswerItemState extends State<AnswerItem> {
         mainAxisSize: MainAxisSize.min,
         children: [
           ImageWidget(
-            bgColor: AppHelper.getBgImageColor(author?.id),
-            initial: AppHelper.getInitials(author?.name),
-            imageUrl: author?.image ?? '',
+            bgColor: AppHelper.getBgImageColor(widget.reply.authorId),
+            initial: AppHelper.getInitials(widget.reply.authorName),
+            imageUrl: widget.reply.authorAvatar, // MENGGUNAKAN DATA DENORMALISASI
             width: 32,
             height: 32,
             borderRadius: 8,
@@ -322,7 +311,7 @@ class _AnswerItemState extends State<AnswerItem> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                author?.name ?? 'Unknown',
+                widget.reply.authorName.isNotEmpty ? widget.reply.authorName : 'Unknown', // MENGGUNAKAN DATA DENORMALISASI
                 style: bodyStyle.copyWith(fontSize: 12, fontWeight: FontWeight.bold, color: primary),
               ),
               Text(
@@ -396,19 +385,17 @@ class _AnswerItemState extends State<AnswerItem> {
 
                 const SizedBox(height: 20),
 
-                // UPDATED: Footer Layout (Dynamic based on mobile/desktop)
+                // Footer Layout
                 if (isMobile)
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Scrollable actions row for mobile to save space and prevent overlap
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         physics: const BouncingScrollPhysics(),
                         child: Row(children: actionButtons),
                       ),
                       const SizedBox(height: 12),
-                      // Align Author card to right
                       Align(
                         alignment: Alignment.centerRight,
                         child: authorCard,
@@ -416,7 +403,6 @@ class _AnswerItemState extends State<AnswerItem> {
                     ],
                   )
                 else
-                  // Desktop Row Layout
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -448,7 +434,7 @@ class _AnswerItemState extends State<AnswerItem> {
                         const LoadingAnimationWidget(height: 20)
                       else if (commentController.comments.isNotEmpty)
                         Padding(
-                          padding: const EdgeInsets.only(left: 8), // Indent comments slightly
+                          padding: const EdgeInsets.only(left: 8),
                           child: Container(
                             decoration: BoxDecoration(
                               border: Border(left: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 2)),
@@ -492,7 +478,6 @@ class _AnswerItemState extends State<AnswerItem> {
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           decoration: BoxDecoration(
-                            // Clean background on mobile
                             color: isMobile ? Colors.transparent : Theme.of(context).cardColor,
                             border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
                             borderRadius: BorderRadius.circular(8),
@@ -519,8 +504,6 @@ class _AnswerItemState extends State<AnswerItem> {
       ),
     );
   }
-
-  // --- Helper Widgets ---
 
   Widget _voteButton({
     required BuildContext context,
@@ -576,7 +559,6 @@ class _AnswerItemState extends State<AnswerItem> {
   }
 
   String formatDate(Timestamp timestamp) {
-    // You can also use timeago package here for "2 hours ago" format if preferred
     final dateTime = timestamp.toDate();
     return DateFormat('MMM d, yyyy').format(dateTime);
   }

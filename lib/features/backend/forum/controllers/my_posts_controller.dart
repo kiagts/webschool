@@ -1,21 +1,26 @@
+// my_posts_controller.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/forum/forum_post_model.dart';
-import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 
 class MyPostsController extends GetxController {
   final dbRefs = Get.find<FirestoreReferences>();
   final userController = Get.find<UserController>();
+
   final posts = RxList<ForumPostModel>([]);
-  final authors = <UserModel>[].obs; // Store authors for display
+  // HAPUS: final authors = <UserModel>[].obs;
+
   final totalPosts = 0.obs;
   final isLoading = false.obs;
   final currentPage = 1.obs;
   final totalPages = 1.obs;
-  final pageSize = 10.obs; // Default page size, matching ForumPage options
+  final pageSize = 10.obs; // Default page size
+
+  // Cache cursor paginasi agar tidak query ulang dokumen yang sama
+  final Map<int, DocumentSnapshot> pageCursors = {};
 
   @override
   void onInit() {
@@ -33,40 +38,47 @@ class MyPostsController extends GetxController {
       if (userId == null) {
         debugPrint('User ID not found.');
         posts.clear();
-        isLoading.value = false;
         return;
       }
 
       // Build the query to fetch the user's posts
       Query query = dbRefs.forumPostsRef.where('author_id', isEqualTo: userId).where('type', isEqualTo: 'question').orderBy('created_at', descending: true);
 
-      // Get total count of posts for pagination
-      AggregateQuerySnapshot countSnapshot = await query.count().get();
-      totalPosts.value = countSnapshot.count ?? 0;
-      totalPages.value = (totalPosts.value / pageSize.value).ceil();
+      // Hitung total untuk paginasi (hanya dihitung ulang jika refresh dari hal 1)
+      if (page == 1) {
+        pageCursors.clear();
+        AggregateQuerySnapshot countSnapshot = await query.count().get();
+        totalPosts.value = countSnapshot.count ?? 0;
+        totalPages.value = (totalPosts.value / pageSize.value).ceil();
+      }
 
-      // Implement pagination
+      // [OPTIMASI PAGINASI CURSOR]
       if (page > 1) {
-        Query prevPageQuery = query.limit(pageSize.value * (page - 1));
-        QuerySnapshot prevSnapshot = await prevPageQuery.get();
-        if (prevSnapshot.docs.isNotEmpty) {
-          DocumentSnapshot lastDoc = prevSnapshot.docs.last;
-          query = query.startAfterDocument(lastDoc);
+        if (pageCursors.containsKey(page)) {
+          // Sangat cepat: Gunakan cursor yang sudah di-cache
+          query = query.startAfterDocument(pageCursors[page]!);
+        } else {
+          // Fallback: Jika user melompat halaman
+          Query prevPageQuery = query.limit(pageSize.value * (page - 1));
+          QuerySnapshot prevSnapshot = await prevPageQuery.get();
+          if (prevSnapshot.docs.isNotEmpty) {
+            query = query.startAfterDocument(prevSnapshot.docs.last);
+            pageCursors[page] = prevSnapshot.docs.last;
+          }
         }
       }
 
-      Query limitedQuery = query.limit(pageSize.value);
-      QuerySnapshot querySnapshot = await limitedQuery.get();
+      // Ambil data halaman saat ini
+      QuerySnapshot querySnapshot = await query.limit(pageSize.value).get();
       List<ForumPostModel> fetchedPosts = querySnapshot.docs.map((doc) => ForumPostModel.fromFirestore(doc)).toList();
 
-      // Update authors list (though in this case, the author is the current user)
-      authors.clear();
-      if (userController.userData.value != null) {
-        authors.add(userController.userData.value!);
+      // Simpan dokumen terakhir untuk cursor halaman berikutnya
+      if (querySnapshot.docs.isNotEmpty) {
+        pageCursors[page + 1] = querySnapshot.docs.last;
       }
 
-      posts.clear();
-      posts.addAll(fetchedPosts);
+      // Data langsung diset (sangat cepat)
+      posts.value = fetchedPosts;
     } catch (e) {
       debugPrint('Error fetching my posts: $e');
       posts.clear();
@@ -83,9 +95,5 @@ class MyPostsController extends GetxController {
   void goToPage(int page) {
     if (page < 1 || page > totalPages.value) return;
     fetchMyPosts(page: page);
-  }
-
-  UserModel? getAuthorById(String authorId) {
-    return authors.firstWhereOrNull((author) => author.id == authorId);
   }
 }

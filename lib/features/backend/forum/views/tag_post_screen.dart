@@ -1,10 +1,10 @@
+// tag_post_screen.dart
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import '../components/post_card.dart';
@@ -30,7 +30,6 @@ class _TagPostScreenState extends State<TagPostScreen> {
   @override
   void dispose() {
     super.dispose();
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Get.delete<TagPostsController>(tag: widget.tag);
     });
@@ -43,7 +42,7 @@ class _TagPostScreenState extends State<TagPostScreen> {
       appBar: AppBar(
         leading: IconButton(
           onPressed: () => AppRoutes.goBack(context: context),
-          icon: Icon(EvaIcons.arrowBack),
+          icon: const Icon(EvaIcons.arrowBack),
         ),
         title: Text(
           'Posts tagged with "${widget.tag}"',
@@ -55,10 +54,10 @@ class _TagPostScreenState extends State<TagPostScreen> {
         children: [
           Obx(() {
             if (controller.isLoading.value) {
-              return SizedBox(height: 300, child: const LoadingAnimationWidget());
+              return const SizedBox(height: 300, child: LoadingAnimationWidget());
             }
             if (controller.posts.isEmpty) {
-              return SizedBox(height: 300, child: const Center(child: Text('No posts found for this tag.')));
+              return const SizedBox(height: 300, child: Center(child: Text('No posts found for this tag.')));
             }
 
             return StaggeredGrid.count(
@@ -70,12 +69,12 @@ class _TagPostScreenState extends State<TagPostScreen> {
               mainAxisSpacing: kSpacing,
               crossAxisSpacing: kSpacing,
               children: controller.posts.map((post) {
-                UserModel? author = controller.getAuthorById(post.authorId);
+                // Tidak butuh author lookup lagi
                 return StaggeredGridTile.fit(
                   crossAxisCellCount: 1,
                   child: Column(
                     children: [
-                      PostCard(post: post, author: author),
+                      PostCard(post: post),
                       if (!ResponsiveBuilder.isDesktop(context)) Divider(thickness: 5, color: Theme.of(context).canvasColor),
                     ],
                   ),

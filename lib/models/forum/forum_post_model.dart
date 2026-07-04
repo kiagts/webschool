@@ -4,7 +4,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class ForumPostModel {
   String? id;
   String topicId;
+  String topicName; // <-- DENORMALISASI
   String authorId;
+  String authorName; // <-- DENORMALISASI
+  String? authorAvatar; // <-- DENORMALISASI
   String type;
   String title;
   List<Map<String, dynamic>> body;
@@ -26,7 +29,10 @@ class ForumPostModel {
   ForumPostModel({
     this.id,
     required this.topicId,
+    this.topicName = '',
     required this.authorId,
+    this.authorName = '',
+    this.authorAvatar,
     required this.type,
     required this.title,
     required this.body,
@@ -51,7 +57,10 @@ class ForumPostModel {
     return ForumPostModel(
       id: doc.id,
       topicId: data['topic_id'] as String? ?? '',
+      topicName: data['topic_name'] as String? ?? '',
       authorId: data['author_id'] as String? ?? '',
+      authorName: data['author_name'] as String? ?? '',
+      authorAvatar: data['author_avatar'] as String?,
       type: data['type'] as String? ?? 'question',
       title: data['title'] as String? ?? '',
       body: data['body'] is List ? List<Map<String, dynamic>>.from(data['body'].map((e) => Map<String, dynamic>.from(e as Map))) : [],
@@ -76,7 +85,10 @@ class ForumPostModel {
     final Map<String, dynamic> jsonMap = {
       'id': id,
       'topic_id': topicId,
+      'topic_name': topicName,
       'author_id': authorId,
+      'author_name': authorName,
+      'author_avatar': authorAvatar,
       'type': type,
       'title': title,
       'body': body,
@@ -105,7 +117,10 @@ class ForumPostModel {
   ForumPostModel copyWith({
     String? id,
     String? topicId,
+    String? topicName,
     String? authorId,
+    String? authorName,
+    String? authorAvatar,
     String? type,
     String? title,
     List<Map<String, dynamic>>? body,
@@ -127,7 +142,10 @@ class ForumPostModel {
     return ForumPostModel(
       id: id ?? this.id,
       topicId: topicId ?? this.topicId,
+      topicName: topicName ?? this.topicName,
       authorId: authorId ?? this.authorId,
+      authorName: authorName ?? this.authorName,
+      authorAvatar: authorAvatar ?? this.authorAvatar,
       type: type ?? this.type,
       title: title ?? this.title,
       body: body ?? this.body,

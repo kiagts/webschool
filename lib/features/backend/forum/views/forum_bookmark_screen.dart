@@ -1,3 +1,4 @@
+// forum_bookmark_screen.dart
 import 'package:easy_localization/easy_localization.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
@@ -7,7 +8,6 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/forum/components/answer_card.dart';
 import 'package:skulhub/models/forum/forum_post_model.dart';
-import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/pagination_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
@@ -56,7 +56,6 @@ class _ForumBookmarkScreenState extends State<ForumBookmarkScreen> {
           onPressed: () => AppRoutes.goBack(context: context),
           icon: const Icon(EvaIcons.arrowBack),
         ),
-
         title: Text(AppHelper.translate('bookmarks').toSentenceCase(), style: body.copyWith(fontSize: 15, fontWeight: FontWeight.w600)),
       ),
       body: RefreshIndicator(
@@ -100,15 +99,17 @@ class _ForumBookmarkScreenState extends State<ForumBookmarkScreen> {
               var item = bookmark;
               String type = item['type'];
               dynamic data = item['data'];
-              UserModel? author = controller.getAuthorById(type == 'post' ? data.authorId : data.authorId);
 
               Widget card;
               if (type == 'post') {
-                card = PostCard(post: data, author: author);
+                // PostCard langsung dipanggil tanpa parameter author
+                card = PostCard(post: data);
               } else {
                 ForumPostModel? post = item['post'];
-                card = AnswerCard(answer: data, post: post, author: author);
+                // AnswerCard langsung dipanggil tanpa parameter author
+                card = AnswerCard(answer: data, post: post);
               }
+
               return Stack(
                 clipBehavior: Clip.none,
                 children: [

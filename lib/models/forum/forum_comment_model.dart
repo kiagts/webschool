@@ -5,6 +5,8 @@ class ForumCommentModel {
   final String? id;
   String answerId;
   String authorId;
+  String authorName; // <-- DENORMALISASI
+  String? authorAvatar; // <-- DENORMALISASI
   String body;
   Timestamp createdAt;
   Timestamp? updatedAt;
@@ -13,6 +15,8 @@ class ForumCommentModel {
     this.id,
     required this.answerId,
     required this.authorId,
+    this.authorName = '',
+    this.authorAvatar,
     required this.body,
     required this.createdAt,
     this.updatedAt,
@@ -24,6 +28,8 @@ class ForumCommentModel {
       id: doc.id,
       answerId: data['answer_id'] as String? ?? '',
       authorId: data['author_id'] as String? ?? '',
+      authorName: data['author_name'] as String? ?? '',
+      authorAvatar: data['author_avatar'] as String?,
       body: data['body'] as String? ?? '',
       createdAt: data['created_at'] is Timestamp ? data['created_at'] as Timestamp : Timestamp.now(),
       updatedAt: data['updated_at'] is Timestamp ? data['updated_at'] as Timestamp : null,
@@ -34,6 +40,8 @@ class ForumCommentModel {
     final Map<String, dynamic> jsonMap = {
       'answer_id': answerId,
       'author_id': authorId,
+      'author_name': authorName,
+      'author_avatar': authorAvatar,
       'body': body,
       'created_at': createdAt,
       'updated_at': updatedAt,
@@ -46,6 +54,8 @@ class ForumCommentModel {
     String? id,
     String? answerId,
     String? authorId,
+    String? authorName,
+    String? authorAvatar,
     String? body,
     Timestamp? createdAt,
     Timestamp? updatedAt,
@@ -54,6 +64,8 @@ class ForumCommentModel {
       id: id ?? this.id,
       answerId: answerId ?? this.answerId,
       authorId: authorId ?? this.authorId,
+      authorName: authorName ?? this.authorName,
+      authorAvatar: authorAvatar ?? this.authorAvatar,
       body: body ?? this.body,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,

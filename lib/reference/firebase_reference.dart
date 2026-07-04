@@ -303,13 +303,16 @@ class FirestoreReferences extends GetxController {
   CollectionReference get userCourseLogsRef => _getSubcollectionRef('user_course_logs');
   CollectionReference get studentProfilesRef => _getSubcollectionRef('student_profiles');
   CollectionReference get teacherProfilesRef => _getSubcollectionRef('teacher_profiles');
-  CollectionReference get forumTopicRef => _getSubcollectionRef('forum_topics');
   CollectionReference get userProfilesRef => _getSubcollectionRef('user_profiles');
-  CollectionReference get forumPostsRef => _getSubcollectionRef('forum_posts');
-  CollectionReference get forumAnswersRef => _getSubcollectionRef('forum_answers');
-  CollectionReference get forumCommentsRef => _getSubcollectionRef('forum_comments');
-  CollectionReference get tagsRef => _getSubcollectionRef('tags');
-  CollectionReference get tagMetricsRef => _getSubcollectionRef('tag_metrics');
+
+  // --- FORUM GLOBAL ---
+  CollectionReference get forumTopicRef => _firestore.collection('forum_topics');
+  CollectionReference get forumPostsRef => _firestore.collection('forum_posts');
+  CollectionReference get forumAnswersRef => _firestore.collection('forum_answers');
+  CollectionReference get forumCommentsRef => _firestore.collection('forum_comments');
+  CollectionReference get tagsRef => _firestore.collection('tags');
+  CollectionReference get tagMetricsRef => _firestore.collection('tag_metrics');
+
   CollectionReference get aiCreationRef => _getSubcollectionRef('ai_creation');
   CollectionReference get assignmentGraderSubmissionsRef => _getSubcollectionRef('assignment_grader_submission');
   CollectionReference get studyProgramRef => _getSubcollectionRef('study_program');

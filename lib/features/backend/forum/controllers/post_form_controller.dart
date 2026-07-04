@@ -1,3 +1,4 @@
+// post_form_controller.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -104,10 +105,29 @@ class PostFormController extends GetxController {
   Future<void> addData() async {
     final ref = dbRefs.forumPostsRef.doc();
     final normalizedTags = tags.map((tag) => tag.trim().toLowerCase()).toList();
+
+    // --- PENERAPAN DENORMALISASI ---
+    // Mencari nama topik dari list topics berdasarkan id yang dipilih
+    String topicName = '';
+    for (var t in topics) {
+      if (t.id == selectedTopicId.value) {
+        topicName = t.name;
+        break;
+      }
+    }
+
+    // Mengambil profil pembuat (author) dari userController
+    String authorName = userController.userData.value?.name ?? 'Unknown';
+    String? authorAvatar = userController.userData.value?.image;
+    // ---------------------------------
+
     final postData = ForumPostModel(
       id: ref.id,
       topicId: selectedTopicId.value!,
+      topicName: topicName, // Denormalisasi disematkan
       authorId: userId!,
+      authorName: authorName, // Denormalisasi disematkan
+      authorAvatar: authorAvatar, // Denormalisasi disematkan
       type: 'question',
       title: titleController.text,
       body: contents,
@@ -199,9 +219,30 @@ class PostFormController extends GetxController {
     final normalizedTags = tags.map((tag) => tag.trim().toLowerCase()).toList();
     final oldTags = post.value!.tags;
 
+    // --- PENERAPAN DENORMALISASI SAAT UPDATE ---
+    String topicName = '';
+    for (var t in topics) {
+      if (t.id == selectedTopicId.value) {
+        topicName = t.name;
+        break;
+      }
+    }
+
+    // Gunakan data pembuat aslinya (berjaga-jaga jika admin yang edit),
+    // jika null, perbarui dengan data pengguna saat ini.
+    String authorName = userController.userData.value?.name ?? post.value?.authorName ?? 'Unknown';
+    String? authorAvatar = userController.userData.value?.image ?? post.value?.authorAvatar;
+    // ---------------------------------------------
+
     final updatedPost = post.value!
       ..id = postId
       ..topicId = selectedTopicId.value!
+      ..topicName =
+          topicName // Denormalisasi diperbarui
+      ..authorName =
+          authorName // Denormalisasi diperbarui
+      ..authorAvatar =
+          authorAvatar // Denormalisasi diperbarui
       ..title = titleController.text
       ..body = contents
       ..tags = normalizedTags

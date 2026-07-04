@@ -1,5 +1,6 @@
+// answer_card.dart
 import 'package:easy_separator/easy_separator.dart';
-import 'package:eva_icons_flutter/eva_icons_flutter.dart'; // Added for consistent icons
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +8,6 @@ import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/forum/forum_answer_model.dart';
 import 'package:skulhub/models/forum/forum_post_model.dart';
-import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -16,13 +16,12 @@ import 'package:timeago/timeago.dart' as timeago;
 class AnswerCard extends StatelessWidget {
   final ForumAnswerModel answer;
   final ForumPostModel? post; // Parent post for context
-  final UserModel? author;
 
-  const AnswerCard({super.key, required this.answer, this.post, this.author});
+  // HAPUS: final UserModel? author;
+  const AnswerCard({super.key, required this.answer, this.post});
 
   @override
   Widget build(BuildContext context) {
-    // Visual Getters for Soft UI consistency
     Color cardColor = Theme.of(context).cardColor;
     Color primary = Theme.of(context).colorScheme.primary;
     Color outline = Theme.of(context).colorScheme.outline;
@@ -85,7 +84,7 @@ class AnswerCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Left: Status Badges (Votes + Accepted)
+              // Left: Status Badges
               Row(
                 children: [
                   _buildStatusBadge(
@@ -118,7 +117,6 @@ class AnswerCard extends StatelessWidget {
   }
 
   Widget buildContent(BuildContext context) {
-    // Filter body content into images and plain text
     List<Map<String, dynamic>> images = answer.body.where((e) => e['type'] == 'image').toList();
     List<String> texts = answer.body.where((e) => e['type'] == 'text').map((e) => AppHelper.deltaStringToPlain(e['content'] ?? '')).toList();
 
@@ -128,7 +126,6 @@ class AnswerCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Text Content
         if (fullText.isNotEmpty)
           Text(
             fullText,
@@ -141,12 +138,11 @@ class AnswerCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
 
-        // Image Gallery
         if (images.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 16),
             child: SizedBox(
-              height: 120, // Fixed height for neat row
+              height: 120,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: imageCount > 4 ? 4 : imageCount,
@@ -161,7 +157,7 @@ class AnswerCard extends StatelessWidget {
                           imageUrl: images[index]['content'],
                           width: 120,
                           height: 120,
-                          borderRadius: 0, // Border radius handled by ClipRRect
+                          borderRadius: 0,
                         ),
                         if (isLastVisibleImage)
                           Container(
@@ -208,15 +204,14 @@ class AnswerCard extends StatelessWidget {
   }
 
   Widget _buildAuthorInfo(BuildContext context) {
-    Color primary = Theme.of(context).colorScheme.primary;
-
     return Row(
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              author?.name ?? 'Unknown',
+              // MENGGUNAKAN DATA DENORMALISASI
+              answer.authorName.isNotEmpty ? answer.authorName : 'Unknown',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface),
             ),
             Text(
@@ -227,9 +222,9 @@ class AnswerCard extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         ImageWidget(
-          bgColor: AppHelper.getBgImageColor(author?.id),
-          initial: AppHelper.getInitials(author?.name),
-          imageUrl: author?.image ?? '',
+          bgColor: AppHelper.getBgImageColor(answer.authorId),
+          initial: AppHelper.getInitials(answer.authorName),
+          imageUrl: answer.authorAvatar, // MENGGUNAKAN DATA DENORMALISASI
           height: 36,
           width: 36,
           borderRadius: 10,

@@ -1,3 +1,4 @@
+// post_card.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
@@ -6,7 +7,6 @@ import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/forum/forum_post_model.dart';
-import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -15,9 +15,8 @@ import 'package:timeago/timeago.dart' as timeago;
 
 class PostCard extends StatefulWidget {
   final ForumPostModel post;
-  final UserModel? author;
 
-  const PostCard({super.key, required this.post, this.author});
+  const PostCard({super.key, required this.post});
 
   @override
   State<PostCard> createState() => _PostCardState();
@@ -41,11 +40,10 @@ class _PostCardState extends State<PostCard> {
         onTap: () => context.push('${AppUrl.forum}/details?id=${widget.post.id}'),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          //margin: const EdgeInsets.only(bottom: 16), // More vertical separation between cards
-          padding: const EdgeInsets.all(24), // Increased padding for a spacious look
+          padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
             color: theme.cardColor,
-            borderRadius: BorderRadius.circular(24), // Softer, larger radius
+            borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
                 color: theme.shadowColor.withOpacity(isHovered ? (isDark ? 0.2 : 0.08) : (isDark ? 0.05 : 0.04)),
@@ -64,7 +62,7 @@ class _PostCardState extends State<PostCard> {
               // 1. Header (Author, Time, Badges)
               _buildHeader(theme),
 
-              const SizedBox(height: 16), // Relaxed spacing
+              const SizedBox(height: 16),
               // 2. Title (Hero)
               InkWell(
                 onTap: () => context.push('${AppUrl.forum}/details?id=${widget.post.id}'),
@@ -72,9 +70,11 @@ class _PostCardState extends State<PostCard> {
                 hoverColor: Colors.transparent,
                 child: Text(
                   widget.post.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 16,
+                    fontWeight: FontWeight.w600,
+                    fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 15,
                     color: theme.colorScheme.onSurface,
                     height: 1.3,
                     letterSpacing: -0.5,
@@ -84,10 +84,10 @@ class _PostCardState extends State<PostCard> {
 
               const SizedBox(height: 12),
 
-              // 3. Content Body
+              // 3. Content Body (Teks dan Galeri Gambar)
               _buildContentBody(theme),
 
-              // 4. Tags (More spacious pills)
+              // 4. Tags
               if ((widget.post.tags).where((e) => e != '' && e != ' ').isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 18),
@@ -104,7 +104,7 @@ class _PostCardState extends State<PostCard> {
 
               const SizedBox(height: 16),
 
-              // 5. Footer Stats (Beautiful Icons)
+              // 5. Footer Stats
               _buildFooter(theme),
             ],
           ),
@@ -118,10 +118,10 @@ class _PostCardState extends State<PostCard> {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         ImageWidget(
-          bgColor: AppHelper.getBgImageColor(widget.author?.id),
-          initial: AppHelper.getInitials(widget.author?.name),
-          imageUrl: widget.author?.image,
-          width: 40, // Back to a standard comfortable size
+          bgColor: AppHelper.getBgImageColor(widget.post.authorId),
+          initial: AppHelper.getInitials(widget.post.authorName),
+          imageUrl: widget.post.authorAvatar,
+          width: 40,
           height: 40,
           borderRadius: 14,
         ),
@@ -131,7 +131,7 @@ class _PostCardState extends State<PostCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                widget.author?.name ?? 'Unknown',
+                widget.post.authorName.isNotEmpty ? widget.post.authorName : 'Unknown',
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
@@ -152,8 +152,6 @@ class _PostCardState extends State<PostCard> {
             ],
           ),
         ),
-
-        // Modern Status Badges
         Row(
           children: [
             if (widget.post.isAccepted)
@@ -175,7 +173,6 @@ class _PostCardState extends State<PostCard> {
                   ],
                 ),
               ),
-
             if (widget.post.isLocked)
               Container(
                 margin: const EdgeInsets.only(left: 10),
@@ -206,7 +203,7 @@ class _PostCardState extends State<PostCard> {
       child: Text(
         '#$tag',
         style: TextStyle(
-          fontSize: 13, // Readable size
+          fontSize: 13,
           fontWeight: FontWeight.w600,
           color: color,
         ),
@@ -216,15 +213,12 @@ class _PostCardState extends State<PostCard> {
 
   Widget _buildFooter(ThemeData theme) {
     int netVotes = widget.post.upvotes - widget.post.downvotes;
-
-    // Determine color based on vote count
     Color voteColor = theme.colorScheme.onSurface.withOpacity(0.7);
     if (netVotes > 0) voteColor = Colors.green;
     if (netVotes < 0) voteColor = Colors.red;
 
     return Row(
       children: [
-        // 1. Beautiful Vote Pill
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(color: voteColor == theme.colorScheme.onSurface.withOpacity(0.7) ? theme.colorScheme.surfaceVariant.withOpacity(0.5) : voteColor.withOpacity(0.1), borderRadius: BorderRadius.circular(14)),
@@ -244,16 +238,9 @@ class _PostCardState extends State<PostCard> {
             ],
           ),
         ),
-
         const Spacer(),
-
-        // 2. Modern Action Icons
-        // Comments
         _iconStat(icon: EvaIcons.messageCircleOutline, label: '${widget.post.replies ?? 0}', color: Colors.blueAccent, theme: theme),
-
         const SizedBox(width: 24),
-
-        // Views
         _iconStat(icon: EvaIcons.eyeOutline, label: '${widget.post.views ?? 0}', color: Colors.orange, theme: theme),
       ],
     );
@@ -262,7 +249,7 @@ class _PostCardState extends State<PostCard> {
   Widget _iconStat({required IconData icon, required String label, required Color color, required ThemeData theme}) {
     return Row(
       children: [
-        Icon(icon, color: theme.colorScheme.onSurface.withOpacity(0.5), size: 22), // Larger, cleaner icons
+        Icon(icon, color: theme.colorScheme.onSurface.withOpacity(0.5), size: 22),
         const SizedBox(width: 8),
         Text(
           label,
@@ -276,6 +263,10 @@ class _PostCardState extends State<PostCard> {
     );
   }
 
+  // =========================================================================
+  // LOGIKA KONTEN (TEKS & GAMBAR)
+  // =========================================================================
+
   Widget _buildContentBody(ThemeData theme) {
     List<String> texts = widget.post.body.where((e) => e['type'] == 'text').map((e) => AppHelper.deltaStringToPlain(e['content'] ?? '')).toList();
     var images = widget.post.body.where((e) => e['type'] == 'image').toList();
@@ -288,7 +279,7 @@ class _PostCardState extends State<PostCard> {
             texts.join('\n').trim(),
             style: theme.textTheme.bodySmall?.copyWith(
               fontSize: 13,
-              height: 1.6, // Good readability line-height
+              height: 1.6,
               color: theme.colorScheme.onSurface.withOpacity(0.75),
             ),
             maxLines: 3,
@@ -299,20 +290,103 @@ class _PostCardState extends State<PostCard> {
           Padding(
             padding: const EdgeInsets.only(top: 16),
             child: ClipRRect(
+              // Curve luar saja, border dalam diatur lurus oleh layout galeri
               borderRadius: BorderRadius.circular(18),
-              child: SizedBox(
-                height: 200, // Standard prominent height
-                width: double.infinity,
-                child: ImageWidget(
-                  imageUrl: images[0]['content'],
-                  width: double.infinity,
-                  height: 200,
-                  borderRadius: 0,
-                ),
-              ),
+              child: _buildImageGallery(images),
             ),
           ),
       ],
+    );
+  }
+
+  // =========================================================================
+  // GALERI GAMBAR DINAMIS ALA FACEBOOK/INSTAGRAM
+  // =========================================================================
+
+  Widget _buildImageGallery(List<dynamic> images) {
+    int count = images.length;
+    const double spacing = 2.0; // Garis pembatas antar gambar
+
+    if (count == 1) {
+      return _buildImageItem(images[0]['content'], height: 250);
+    } else if (count == 2) {
+      return Row(
+        children: [
+          Expanded(child: _buildImageItem(images[0]['content'], height: 250)),
+          const SizedBox(width: spacing),
+          Expanded(child: _buildImageItem(images[1]['content'], height: 250)),
+        ],
+      );
+    } else if (count == 3) {
+      return Column(
+        children: [
+          Row(
+            children: [
+              Expanded(child: _buildImageItem(images[0]['content'], height: 160)),
+              const SizedBox(width: spacing),
+              Expanded(child: _buildImageItem(images[1]['content'], height: 160)),
+            ],
+          ),
+          const SizedBox(height: spacing),
+          _buildImageItem(images[2]['content'], height: 160), // Full width bottom
+        ],
+      );
+    } else {
+      // 4 Gambar atau lebih (Grid 2x2)
+      int remaining = count > 4 ? count - 4 : 0;
+      return Column(
+        children: [
+          Row(
+            children: [
+              Expanded(child: _buildImageItem(images[0]['content'], height: 160)),
+              const SizedBox(width: spacing),
+              Expanded(child: _buildImageItem(images[1]['content'], height: 160)),
+            ],
+          ),
+          const SizedBox(height: spacing),
+          Row(
+            children: [
+              Expanded(child: _buildImageItem(images[2]['content'], height: 160)),
+              const SizedBox(width: spacing),
+              // Berikan overlay +X di gambar ke 4 jika ada lebih dari 4 gambar
+              Expanded(child: _buildImageItem(images[3]['content'], height: 160, remainingCount: remaining)),
+            ],
+          ),
+        ],
+      );
+    }
+  }
+
+  Widget _buildImageItem(String url, {required double height, int remainingCount = 0}) {
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ImageWidget(
+            imageUrl: url,
+            width: double.infinity,
+            height: height,
+            borderRadius: 0, // Radius 0 karena ClipRRect luarlah yang akan melengkungkan ujung-ujungnya
+          ),
+          // Overlay jika jumlah gambar > 4
+          if (remainingCount > 0)
+            Container(
+              color: Colors.black.withOpacity(0.55),
+              alignment: Alignment.center,
+              child: Text(
+                '+$remainingCount',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -210,7 +210,7 @@ class FaceVerificationController extends GetxController {
 
       finalScore = response.similarityScore * 100;
 
-      if (response.success && response.similarityScore >= 0.70) {
+      if (response.success && response.similarityScore >= 0.65) {
         isIdentityMatched = true;
         proofImageBytes = response.imageBytes; // 🔹 TANGKAP FOTO BUKTI DI SINI!
       } else {

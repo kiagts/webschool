@@ -50,7 +50,7 @@ class _TagPostScreenState extends State<TagPostScreen> {
         ),
       ),
       body: ListView(
-        padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 0),
+        padding: EdgeInsets.symmetric(vertical: kSpacing, horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : 10),
         children: [
           Obx(() {
             if (controller.isLoading.value) {

@@ -160,11 +160,13 @@ class ReplyController extends GetxController {
       // PENERAPAN DENORMALISASI
       String authorName = userController.userData.value?.name ?? 'Unknown';
       String? authorAvatar = userController.userData.value?.image;
+      String? schoolId = userController.userData.value?.schoolId;
 
       final newReply = ForumAnswerModel(
         id: replyRef.id,
         postId: postId,
         authorId: userId!,
+        schoolId: schoolId ?? '',
         authorName: authorName, // Disematkan saat buat
         authorAvatar: authorAvatar, // Disematkan saat buat
         body: replyBody,

@@ -80,6 +80,7 @@ class CommentController extends GetxController {
       // Siapkan data denormalisasi
       String authorName = userData?.name ?? 'Unknown';
       String? authorAvatar = userData?.image;
+      String? schoolId = userData?.schoolId;
 
       if (commentId == null) {
         // --- BUAT KOMENTAR BARU ---
@@ -88,6 +89,7 @@ class CommentController extends GetxController {
           id: commentRef.id,
           answerId: answerId,
           authorId: userData!.id!,
+          schoolId: schoolId ?? '',
           authorName: authorName, // Disematkan langsung ke dokumen
           authorAvatar: authorAvatar, // Disematkan langsung ke dokumen
           body: commentText.trim(),

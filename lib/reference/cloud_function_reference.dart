@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 
 const String region = 'asia-southeast2';
 //If u use default database not region, just change "instanceFor(region: region)" to "instance";
+HttpsCallable sendTopicNotification = FirebaseFunctions.instanceFor(region: region).httpsCallable('sendTopicNotification');
 HttpsCallable sendMultipleNotification = FirebaseFunctions.instanceFor(region: region).httpsCallable('sendMultipleNotification');
 HttpsCallable getCurrentTime = FirebaseFunctions.instanceFor(region: region).httpsCallable('getCurrentTime');
 HttpsCallable addAuthUser = FirebaseFunctions.instanceFor(region: region).httpsCallable('addAuthUser');

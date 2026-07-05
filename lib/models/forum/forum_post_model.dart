@@ -3,11 +3,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class ForumPostModel {
   String? id;
+  String schoolId; // <-- NEW: Untuk analitik global
   String topicId;
-  String topicName; // <-- DENORMALISASI
+  String topicName;
   String authorId;
-  String authorName; // <-- DENORMALISASI
-  String? authorAvatar; // <-- DENORMALISASI
+  String authorName;
+  String? authorAvatar;
   String type;
   String title;
   List<Map<String, dynamic>> body;
@@ -28,6 +29,7 @@ class ForumPostModel {
 
   ForumPostModel({
     this.id,
+    this.schoolId = '',
     required this.topicId,
     this.topicName = '',
     required this.authorId,
@@ -56,6 +58,7 @@ class ForumPostModel {
     Map<String, dynamic> data = doc.exists ? doc.data() as Map<String, dynamic> : {};
     return ForumPostModel(
       id: doc.id,
+      schoolId: data['school_id'] as String? ?? '',
       topicId: data['topic_id'] as String? ?? '',
       topicName: data['topic_name'] as String? ?? '',
       authorId: data['author_id'] as String? ?? '',
@@ -84,6 +87,7 @@ class ForumPostModel {
   Map<String, dynamic> toFirestore({bool add = true}) {
     final Map<String, dynamic> jsonMap = {
       'id': id,
+      'school_id': schoolId,
       'topic_id': topicId,
       'topic_name': topicName,
       'author_id': authorId,
@@ -116,6 +120,7 @@ class ForumPostModel {
 
   ForumPostModel copyWith({
     String? id,
+    String? schoolId,
     String? topicId,
     String? topicName,
     String? authorId,
@@ -141,6 +146,7 @@ class ForumPostModel {
   }) {
     return ForumPostModel(
       id: id ?? this.id,
+      schoolId: schoolId ?? this.schoolId,
       topicId: topicId ?? this.topicId,
       topicName: topicName ?? this.topicName,
       authorId: authorId ?? this.authorId,

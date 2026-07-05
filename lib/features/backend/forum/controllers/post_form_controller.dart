@@ -8,7 +8,10 @@ import 'package:skulhub/models/forum/forum_post_model.dart';
 import 'package:skulhub/models/forum/forum_topic_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/services/fcm_service.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
+
+import '../../../../config/routes/app_url.dart';
 
 class PostFormController extends GetxController {
   final String? postId;
@@ -119,11 +122,13 @@ class PostFormController extends GetxController {
     // Mengambil profil pembuat (author) dari userController
     String authorName = userController.userData.value?.name ?? 'Unknown';
     String? authorAvatar = userController.userData.value?.image;
+    String? schoolId = userController.userData.value?.schoolId;
     // ---------------------------------
 
     final postData = ForumPostModel(
       id: ref.id,
       topicId: selectedTopicId.value!,
+      schoolId: schoolId ?? '',
       topicName: topicName, // Denormalisasi disematkan
       authorId: userId!,
       authorName: authorName, // Denormalisasi disematkan
@@ -205,6 +210,13 @@ class PostFormController extends GetxController {
     });
 
     increaseUserReputation();
+
+    FcmService.sendBroadcastNotification(
+      topic: 'forum_global',
+      title: '$authorName: ${titleController.text}',
+      message: titleController.text,
+      routes: '${AppUrl.forum}/details?id=${ref.id}',
+    );
 
     if (context.mounted) {
       AppSnackbar.success(context, AppHelper.translate('post_added_successfully'));

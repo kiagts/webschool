@@ -23,7 +23,7 @@ class UserController extends GetxController {
   final userData = Rxn<UserModel>();
   final selectedStudent = Rxn<UserModel>();
 
-  // ---> STATE BARU UNTUK PETUGAS ABSENSI <---
+  // ---> STATE UNTUK PETUGAS ABSENSI <---
   final officerData = Rxn<AttendanceOfficerModel>();
   bool get isAttendanceOfficer => officerData.value != null && officerData.value!.isActive;
 
@@ -32,7 +32,7 @@ class UserController extends GetxController {
   final navigationService = NavigationService(AppRoutes.router);
 
   StreamSubscription? _userSubscription;
-  StreamSubscription? _officerSubscription; // ---> SUBSCRIPTION BARU <---
+  StreamSubscription? _officerSubscription;
 
   static const _userCacheKey = 'cached_user';
 
@@ -46,7 +46,7 @@ class UserController extends GetxController {
   @override
   void onClose() {
     _userSubscription?.cancel();
-    _officerSubscription?.cancel(); // ---> CANCEL SUBSCRIPTION <---
+    _officerSubscription?.cancel();
     super.onClose();
   }
 
@@ -104,6 +104,9 @@ class UserController extends GetxController {
       if (UniversalPlatform.isMobile) {
         await FcmService.saveUserFcmToken(user: userData.value!, updateData: true);
         FcmService.listenForTokenRefresh(user.id!);
+
+        // ---> SUBSCRIBE KE TOPIC DINAMIS SAAT INIT <---
+        _subscribeUserToTopics(user);
       }
     } catch (e, st) {
       debugPrint("❌ initData error: $e\n$st");
@@ -151,6 +154,9 @@ class UserController extends GetxController {
       if (UniversalPlatform.isMobile) {
         await FcmService.saveUserFcmToken(user: userData.value!, updateData: true);
         FcmService.listenForTokenRefresh(user.id!);
+
+        // ---> SUBSCRIBE KE TOPIC DINAMIS SAAT LOGIN <---
+        _subscribeUserToTopics(user);
       }
 
       navigationService.replaceTo(AppUrl.dashboard);
@@ -198,11 +204,17 @@ class UserController extends GetxController {
   Future<void> logOut() async {
     isLoading.value = true;
     try {
+      // ---> UNSUBSCRIBE DARI TOPIC SEBELUM HAPUS DATA <---
+      if (userData.value != null && UniversalPlatform.isMobile) {
+        _unsubscribeUserFromTopics(userData.value!);
+      }
+
       await auth.signOut();
       _userSubscription?.cancel();
-      _officerSubscription?.cancel(); // ---> CANCEL SUBSCRIPTION <---
+      _officerSubscription?.cancel();
       _clearUserData();
       await _clearCache();
+
       if (UniversalPlatform.isMobile) {
         await FcmService.deleteUserFcmToken();
         await LocalNotificationService.cancelAllNotifications();
@@ -237,7 +249,7 @@ class UserController extends GetxController {
         );
   }
 
-  /// 🔹 Firestore listener (real-time updates) untuk Petugas Absensi <--- FUNGSI BARU
+  /// 🔹 Firestore listener (real-time updates) untuk Petugas Absensi
   void _subscribeToOfficerUpdates(String uid) {
     _officerSubscription?.cancel();
     _officerSubscription = dbRefs.attendanceOfficerRef
@@ -257,11 +269,45 @@ class UserController extends GetxController {
         );
   }
 
+  /// 🔹 Helper FCM Topics Subscribe
+  void _subscribeUserToTopics(UserModel user) {
+    // 1. TOPIC FORUM GLOBAL (Semua user aplikasi Skulhub)
+    FcmService.subscribeToTopic('forum_global');
+
+    final schoolId = dbRefs.schoolId.value ?? '';
+    if (schoolId.isEmpty) return;
+
+    // 2. Topic Global untuk 1 Sekolah (Semua warga sekolah tsb)
+    FcmService.subscribeToTopic('school_${schoolId}_all');
+
+    // 3. Topic Spesifik Role (Misal: hanya untuk 'student' atau 'teacher' di sekolah tsb)
+    if (user.role != null && user.role!.isNotEmpty) {
+      FcmService.subscribeToTopic('school_${schoolId}_role_${user.role}');
+    }
+  }
+
+  /// 🔹 Helper FCM Topics Unsubscribe
+  void _unsubscribeUserFromTopics(UserModel user) {
+    // 1. Unsubscribe Topic Forum Global
+    FcmService.unsubscribeFromTopic('forum_global');
+
+    final schoolId = dbRefs.schoolId.value ?? '';
+    if (schoolId.isEmpty) return;
+
+    // 2. Unsubscribe Topic Global Sekolah
+    FcmService.unsubscribeFromTopic('school_${schoolId}_all');
+
+    // 3. Unsubscribe Topic Spesifik Role
+    if (user.role != null && user.role!.isNotEmpty) {
+      FcmService.unsubscribeFromTopic('school_${schoolId}_role_${user.role}');
+    }
+  }
+
   /// 🔹 Helpers
   void _clearUserData() {
     userData.value = null;
     selectedStudent.value = null;
-    officerData.value = null; // ---> CLEAR OFFICER DATA <---
+    officerData.value = null;
     isLoading.value = false;
   }
 

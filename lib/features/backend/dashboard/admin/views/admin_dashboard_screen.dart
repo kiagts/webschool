@@ -401,7 +401,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   const SizedBox(width: 8),
                   const Text(
                     "WAKTU SISTEM",
-                    style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+                    style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w500, letterSpacing: 1.0),
                   ),
                 ],
               ),
@@ -414,7 +414,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             const SizedBox(height: 6),
             Text(
               dateString,
-              style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 12, fontWeight: FontWeight.w500, letterSpacing: 0.5),
+              style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: ResponsiveBuilder.isDesktop(context) ? 13 : 11, fontWeight: FontWeight.w500, letterSpacing: 0.5),
             ),
           ],
         );

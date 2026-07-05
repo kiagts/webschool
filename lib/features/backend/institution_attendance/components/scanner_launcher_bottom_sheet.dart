@@ -8,6 +8,7 @@ import 'package:skulhub/models/institution_attendance/custom_attendance_session_
 import 'package:skulhub/reference/firebase_reference.dart';
 
 import '../views/barcode_attendance_screen.dart';
+import '../views/dynamic_qr_attendance_screen.dart';
 
 class ScannerLauncher {
   /// Panggil fungsi ini dari tombol di Dashboard
@@ -15,9 +16,11 @@ class ScannerLauncher {
     showModalBottomSheet(
       context: context,
       useRootNavigator: true,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
       builder: (context) => const _ScannerLauncherWidget(),
     );
   }
@@ -49,14 +52,14 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
       final startOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day));
       final endOfDay = Timestamp.fromDate(DateTime(today.year, today.month, today.day, 23, 59, 59));
 
-      // 1. Cek Special Case (Libur/Pengecualian) hari ini
+      // 1. Cek Special Case
       final specialSnap = await dbRefs.attendanceSpecialCasesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).limit(1).get();
 
       if (specialSnap.docs.isNotEmpty) {
         todaySpecialCase = AttendanceSpecialCaseModel.fromFirestore(specialSnap.docs.first);
       }
 
-      // 2. Cek Event / Custom Attendance hari ini
+      // 2. Cek Event
       final eventSnap = await dbRefs.customAttendancesRef.where('date', isGreaterThanOrEqualTo: startOfDay).where('date', isLessThanOrEqualTo: endOfDay).get();
 
       todayEvents = eventSnap.docs.map((doc) => CustomAttendanceSessionModel.fromFirestore(doc)).toList();
@@ -68,7 +71,7 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
   }
 
   void _launchScanner({String? eventId, String? eventTitle}) {
-    Navigator.pop(context); // Tutup Bottom Sheet
+    Navigator.pop(context);
     AppRoutes.pushGlobalScreen(
       child: BarcodeAttendanceScreen(eventId: eventId, eventTitle: eventTitle),
     );
@@ -77,134 +80,172 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(24),
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text("Pilih Sesi Absensi", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    SizedBox(height: 2),
-                    Text("Jadwal apa yang ingin Anda pindai saat ini?", style: TextStyle(fontSize: 11, color: Colors.grey)),
-                  ],
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.85,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // --- DRAG HANDLE (Modern Minimalist Pill) ---
+            Center(
+              child: Container(
+                width: 48,
+                height: 5,
+                margin: const EdgeInsets.only(bottom: 24),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).dividerColor.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              IconButton(icon: const Icon(EvaIcons.close), onPressed: () => Navigator.pop(context)),
-            ],
-          ),
-          const SizedBox(height: 16),
+            ),
 
-          if (isLoading)
-            const Padding(
-              padding: EdgeInsets.all(32.0),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else ...[
-            // --- 1. OPSI ABSENSI HARIAN ---
-            _buildDailyOption(),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Mengubah judul agar lebih global mencakup metode & sesi
+                      const Text(
+                        "Opsi Absensi Siswa",
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.5),
+                      ),
+                      const SizedBox(height: 4),
+                      // Mengubah sub-judul agar lebih relevan dengan isi menu
+                      Text(
+                        "Pilih metode pemindaian atau jadwal hari ini.",
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).dividerColor.withOpacity(0.08),
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    icon: const Icon(EvaIcons.close),
+                    iconSize: 20,
+                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                    onPressed: () => Navigator.pop(context),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 28),
 
-            // --- 2. OPSI ABSENSI EVENT (Jika Ada) ---
-            if (todayEvents.isNotEmpty) ...[
-              const SizedBox(height: 24),
-              const Text(
-                "Acara / Event Hari Ini",
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.blue),
+            if (isLoading)
+              const Padding(
+                padding: EdgeInsets.all(40.0),
+                child: Center(child: CircularProgressIndicator(strokeWidth: 3)),
+              )
+            else ...[
+              // --- 1. METODE ABSENSI: KIOSK (Paling Atas) ---
+              _buildOptionItem(
+                icon: EvaIcons.monitorOutline,
+                color: Colors.teal,
+                title: "Kiosk QR Code",
+                subtitle: "Buka layar penuh. Siswa memindai dari HP",
+                onTap: () {
+                  Navigator.pop(context);
+                  AppRoutes.pushGlobalScreen(
+                    child: const DynamicQrAttendanceScreen(),
+                  );
+                },
               ),
-              const SizedBox(height: 12),
-              ...todayEvents.map((event) => _buildEventOption(event)),
+
+              const SizedBox(height: 8), // Whitespace pemisah antar-kategori metode & sesi
+              // --- 2. JADWAL ABSENSI: HARIAN ---
+              _buildDailyOption(),
+
+              // --- 3. JADWAL ABSENSI: EVENT (Jika Ada) ---
+              if (todayEvents.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                Text(
+                  "Acara / Event Hari Ini",
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ...todayEvents.map((event) => _buildEventOption(event)),
+              ],
             ],
           ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDailyOption() {
-    bool isHoliday = false;
-    String holidayNote = "";
-
-    // Cek apakah hari ini diliburkan secara global
-    if (todaySpecialCase != null && todaySpecialCase!.isHoliday && !todaySpecialCase!.allowDailyAttendance) {
-      isHoliday = true;
-      holidayNote = todaySpecialCase!.title ?? "Hari Libur Nasional";
-    }
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: isHoliday ? null : () => _launchScanner(), // Buka Daily Scanner (eventId = null)
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: isHoliday ? Theme.of(context).disabledColor.withOpacity(0.05) : Theme.of(context).primaryColor.withOpacity(0.05),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: isHoliday ? Theme.of(context).dividerColor.withOpacity(0.1) : Theme.of(context).primaryColor.withOpacity(0.3)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: isHoliday ? Theme.of(context).disabledColor.withOpacity(0.1) : Theme.of(context).primaryColor.withOpacity(0.1), shape: BoxShape.circle),
-                child: Icon(EvaIcons.calendarOutline, size: 24, color: isHoliday ? Theme.of(context).disabledColor : Theme.of(context).primaryColor),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Absensi Harian Rutin",
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: isHoliday ? Theme.of(context).disabledColor : null),
-                    ),
-                    const SizedBox(height: 4),
-                    if (isHoliday)
-                      Text(
-                        "Ditutup: $holidayNote",
-                        style: const TextStyle(fontSize: 12, color: Colors.redAccent, fontWeight: FontWeight.w600),
-                      )
-                    else
-                      Text("Pindai kartu siswa untuk absen masuk/pulang.", style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
-                  ],
-                ),
-              ),
-              if (!isHoliday) Icon(EvaIcons.arrowIosForwardOutline, color: Theme.of(context).primaryColor),
-            ],
-          ),
         ),
       ),
     );
   }
 
+  Widget _buildDailyOption() {
+    bool isHoliday = todaySpecialCase?.isHoliday == true && todaySpecialCase?.allowDailyAttendance == false;
+    String holidayNote = todaySpecialCase?.title ?? "Hari Libur Nasional";
+
+    return _buildOptionItem(
+      icon: EvaIcons.calendarOutline,
+      color: Theme.of(context).primaryColor,
+      title: "Absensi Harian Rutin",
+      subtitle: "Pindai kartu siswa untuk absen masuk/pulang.",
+      isDisabled: isHoliday,
+      disabledNote: "Ditutup: $holidayNote",
+      onTap: isHoliday ? null : () => _launchScanner(),
+    );
+  }
+
   Widget _buildEventOption(CustomAttendanceSessionModel event) {
-    final isClosed = event.isClosed;
+    return _buildOptionItem(
+      icon: EvaIcons.starOutline,
+      color: Colors.blue,
+      title: event.title,
+      subtitle: "Jam: ${event.startTime} - ${event.endTime}",
+      isDisabled: event.isClosed,
+      disabledNote: "Sesi telah ditutup",
+      onTap: event.isClosed ? null : () => _launchScanner(eventId: event.id, eventTitle: event.title),
+    );
+  }
+
+  // === REUSABLE COMPONENT BUILDER (SOFT MINIMALIST) ===
+  Widget _buildOptionItem({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback? onTap,
+    bool isDisabled = false,
+    String? disabledNote,
+  }) {
+    final effectiveColor = isDisabled ? Theme.of(context).disabledColor : color;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Material(
-        color: Colors.transparent,
+        color: effectiveColor.withOpacity(0.06),
+        borderRadius: BorderRadius.circular(20),
         child: InkWell(
-          onTap: isClosed ? null : () => _launchScanner(eventId: event.id, eventTitle: event.title),
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isClosed ? Theme.of(context).disabledColor.withOpacity(0.05) : Colors.blue.withOpacity(0.05),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: isClosed ? Theme.of(context).dividerColor.withOpacity(0.1) : Colors.blue.withOpacity(0.3)),
-            ),
             child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: isClosed ? Theme.of(context).disabledColor.withOpacity(0.1) : Colors.blue.withOpacity(0.1), shape: BoxShape.circle),
-                  child: Icon(EvaIcons.starOutline, size: 24, color: isClosed ? Theme.of(context).disabledColor : Colors.blue),
+                  decoration: BoxDecoration(
+                    color: effectiveColor.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(icon, size: 24, color: effectiveColor),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -212,21 +253,40 @@ class _ScannerLauncherWidgetState extends State<_ScannerLauncherWidget> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        event.title,
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: isClosed ? Theme.of(context).disabledColor : null),
+                        title,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.3,
+                          color: isDisabled ? effectiveColor : Theme.of(context).colorScheme.onSurface,
+                        ),
                       ),
                       const SizedBox(height: 4),
-                      if (isClosed)
-                        const Text(
-                          "Sesi telah ditutup",
-                          style: TextStyle(fontSize: 12, color: Colors.redAccent, fontWeight: FontWeight.w600),
+                      if (isDisabled && disabledNote != null)
+                        Text(
+                          disabledNote,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.redAccent,
+                            fontWeight: FontWeight.w500,
+                          ),
                         )
                       else
-                        Text("Jam: ${event.startTime} - ${event.endTime}", style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            fontSize: 11,
+                            height: 1.3,
+                            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+                          ),
+                        ),
                     ],
                   ),
                 ),
-                if (!isClosed) const Icon(EvaIcons.arrowIosForwardOutline, color: Colors.blue),
+                if (!isDisabled) ...[
+                  const SizedBox(width: 12),
+                  Icon(EvaIcons.arrowIosForwardOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3)),
+                ],
               ],
             ),
           ),

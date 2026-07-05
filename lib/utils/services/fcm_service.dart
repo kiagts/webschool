@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/Get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:skulhub/models/user/user_fcm_token.dart';
@@ -16,6 +17,29 @@ class FcmService {
   static final dbRefs = Get.find<FirestoreReferences>();
   static final _fcm = FirebaseMessaging.instance;
   static final _deviceInfo = DeviceInfoPlugin();
+
+  /// Berlangganan ke topik spesifik
+  static Future<void> subscribeToTopic(String topicName) async {
+    try {
+      // Hilangkan spasi atau karakter ilegal pada nama topik
+      final safeTopic = topicName.replaceAll(RegExp(r'[^a-zA-Z0-9-_.~%]'), '_');
+      await _fcm.subscribeToTopic(safeTopic);
+      debugPrint("✅ Berhasil berlangganan topik: $safeTopic");
+    } catch (e) {
+      debugPrint("❌ Gagal berlangganan topik $topicName: $e");
+    }
+  }
+
+  /// Berhenti berlangganan dari topik spesifik (Penting saat Logout)
+  static Future<void> unsubscribeFromTopic(String topicName) async {
+    try {
+      final safeTopic = topicName.replaceAll(RegExp(r'[^a-zA-Z0-9-_.~%]'), '_');
+      await _fcm.unsubscribeFromTopic(safeTopic);
+      debugPrint("✅ Berhenti berlangganan topik: $safeTopic");
+    } catch (e) {
+      debugPrint("❌ Gagal berhenti berlangganan topik $topicName: $e");
+    }
+  }
 
   /// Save or update FCM token in Firestore
   static Future<void> saveUserFcmToken({required UserModel user, bool updateData = false}) async {
@@ -145,6 +169,32 @@ class FcmService {
       };
 
       var sentNotification = await sendMultipleNotification(data);
+    }
+  }
+
+  static Future<void> sendBroadcastNotification({
+    required String topic, // Contoh: 'forum_global' atau 'school_123_all'
+    required String title,
+    required String message,
+    required String routes,
+    String? bigPictureUrl,
+    String? largeIconUrl,
+  }) async {
+    try {
+      var data = {
+        'topic': topic,
+        'title': title,
+        'message': message.isEmpty ? title : message,
+        'routes': routes,
+        'bigPictureUrl': bigPictureUrl,
+        'largeIconUrl': largeIconUrl,
+      };
+
+      // Memanggil Cloud Function baru
+      final result = await sendTopicNotification.call(data);
+      debugPrint("✅ Broadcast sukses terkirim ke topic $topic: ${result.data}");
+    } catch (e) {
+      debugPrint("❌ Gagal mengirim broadcast ke topic $topic: $e");
     }
   }
 }

@@ -4,14 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
+import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/models/setting/id_card_template_model.dart';
+import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
 import '../../../../utils/services/storage_service.dart';
 import '../controllers/student_id_card_print_controller.dart';
 
 // ==============================================================
-// CUSTOM WIDGET: SLIDER DENGAN INPUT TEXT
+// CUSTOM WIDGET: SLIDER DENGAN INPUT TEXT (COMPACT & SOFT)
 // ==============================================================
 class ValueInputSlider extends StatefulWidget {
   final String label;
@@ -58,13 +61,19 @@ class _ValueInputSliderState extends State<ValueInputSlider> {
       child: Row(
         children: [
           SizedBox(
-            width: 80,
-            child: Text(widget.label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+            width: 75,
+            child: Text(widget.label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500)), // Diubah ke w500 agar lebih soft
           ),
           Expanded(
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(trackHeight: 2, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5), overlayShape: const RoundSliderOverlayShape(overlayRadius: 10)),
-              child: Slider(value: widget.value.clamp(0.0, widget.max), max: widget.max, min: 0, activeColor: Theme.of(context).primaryColor, onChanged: widget.onChanged),
+              child: Slider(
+                value: widget.value.clamp(0.0, widget.max),
+                max: widget.max,
+                min: 0,
+                activeColor: Theme.of(context).primaryColor.withOpacity(0.8), // Warna sedikit di-soft-kan
+                onChanged: widget.onChanged,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -73,15 +82,17 @@ class _ValueInputSliderState extends State<ValueInputSlider> {
             child: TextField(
               controller: _ctrl,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+              style: AppDecoration.inputTextStyle(context)?.copyWith(fontWeight: FontWeight.w600, color: Theme.of(context).primaryColor, fontSize: 11),
               textAlign: TextAlign.center,
-              decoration: InputDecoration(
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-                filled: true,
-                fillColor: Theme.of(context).primaryColor.withOpacity(0.05),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide.none),
-              ),
+              decoration:
+                  AppDecoration.customInputDecoration(
+                    context,
+                    bgColor: Theme.of(context).scaffoldBackgroundColor,
+                    borderRadius: 6,
+                  ).copyWith(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                  ),
               onSubmitted: (val) {
                 double? parsed = double.tryParse(val);
                 if (parsed != null) widget.onChanged(parsed.clamp(0.0, widget.max));
@@ -120,9 +131,8 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
     Get.delete<StudentIdCardPrintController>();
   }
 
-  // --- NEW: STUDENT SELECTION DIALOG DENGAN SOFT DESIGN & SEARCH ---
+  // --- STUDENT SELECTION DIALOG (SOFT DESIGN) ---
   void _showStudentSelectionDialog() {
-    // Reset pencarian setiap kali dialog dibuka
     controller.searchStudentQuery.value = '';
 
     showDialog(
@@ -130,29 +140,29 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
       builder: (ctx) {
         return AlertDialog(
           backgroundColor: Theme.of(context).cardColor,
-          elevation: 0, // Menghilangkan shadow kaku
+          elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(16), // Radius dikurangi agar compact namun tetap membulat
             side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.05)),
           ),
-          titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-          actionsPadding: const EdgeInsets.all(24),
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+          actionsPadding: const EdgeInsets.all(20),
           title: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text("Pilih Spesifik Siswa", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const Text("Pilih Spesifik Siswa", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               Obx(
                 () => Text(
                   "${controller.selectedStudentIdsToPrint.length} / ${controller.availableStudentsForPrint.length}",
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600),
                 ),
               ),
             ],
           ),
           content: SizedBox(
-            width: 500,
-            height: 600,
+            width: 450, // Dibuat sedikit lebih compact
+            height: 550,
             child: Obx(() {
               if (controller.isFetchingStudents.value) {
                 return const Center(child: CircularProgressIndicator());
@@ -171,34 +181,34 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
 
               return Column(
                 children: [
-                  // --- SEARCH BAR (SOFT DESIGN) ---
                   TextField(
                     onChanged: (val) => controller.searchStudentQuery.value = val,
-                    decoration: InputDecoration(
-                      hintText: "Cari nama siswa...",
-                      hintStyle: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
-                      prefixIcon: Icon(EvaIcons.searchOutline, color: Theme.of(context).disabledColor, size: 20),
-                      filled: true,
-                      fillColor: Theme.of(context).primaryColor.withOpacity(0.05),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                    ),
+                    style: AppDecoration.inputTextStyle(context),
+                    decoration:
+                        AppDecoration.customInputDecoration(
+                          context,
+                          hintText: "Cari nama siswa...",
+                          prefixIcon: Icon(EvaIcons.searchOutline, color: Theme.of(context).disabledColor, size: 18),
+                          bgColor: Theme.of(context).scaffoldBackgroundColor,
+                          borderRadius: 12,
+                        ).copyWith(
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+                        ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
 
-                  // --- SELECT ALL BUTTON (SOFT BACKGROUND) ---
                   Container(
                     decoration: BoxDecoration(
-                      color: isAllFilteredSelected ? Theme.of(context).primaryColor.withOpacity(0.1) : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
+                      color: isAllFilteredSelected ? Theme.of(context).primaryColor.withOpacity(0.05) : Colors.transparent, // Opacity lebih soft
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: CheckboxListTile(
-                      title: const Text("Pilih Semua (Hasil Pencarian)", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      title: const Text("Pilih Semua (Hasil Pencarian)", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
                       value: isAllFilteredSelected,
                       activeColor: Theme.of(context).primaryColor,
-                      side: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.4)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      side: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                       onChanged: (val) {
                         if (val == true) {
                           for (var s in filteredStudents) {
@@ -214,9 +224,8 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       },
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
 
-                  // --- STUDENT LIST ---
                   Expanded(
                     child: filteredStudents.isEmpty
                         ? Center(
@@ -235,19 +244,19 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                               return Container(
                                 margin: const EdgeInsets.only(bottom: 4),
                                 decoration: BoxDecoration(
-                                  color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.05) : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(12),
+                                  color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.04) : Colors.transparent, // Soft selection
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: CheckboxListTile(
-                                  title: Text(student.name ?? 'Unknown', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                                  title: Text(student.name ?? 'Unknown', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
                                   subtitle: Text(
                                     "Kelas: ${student.className ?? '-'}",
-                                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
                                   ),
                                   value: isSelected,
                                   activeColor: Theme.of(context).primaryColor,
-                                  side: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3)),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  side: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.2)),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                                   onChanged: (val) {
                                     if (val == true) {
                                       controller.selectedStudentIdsToPrint.add(student.id!);
@@ -265,14 +274,18 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
             }),
           ),
           actions: [
-            FilledButton(
-              style: FilledButton.styleFrom(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            DynamicButton(
+              onTap: () => Navigator.pop(ctx),
+              backgroundColor: Theme.of(context).primaryColor,
+              hoverColor: Theme.of(context).primaryColor,
+              borderRadius: BorderRadius.circular(10),
+              minimumSize: const Size(90, 40),
+              builder: (isHovered) => const Center(
+                child: Text(
+                  "Selesai",
+                  style: TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 13),
+                ),
               ),
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text("Selesai", style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
         );
@@ -289,13 +302,13 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
         height: MediaQuery.of(context).size.height * 0.8,
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            const Text("Pilih Dari Galeri Template", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 20),
+            const Text("Pilih Dari Galeri Template", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 16),
             Expanded(
               child: Obx(() {
                 if (controller.globalTemplates.isEmpty) {
@@ -304,7 +317,8 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                   );
                 }
                 return GridView.builder(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 16, mainAxisSpacing: 16, childAspectRatio: 0.8),
+                  physics: const BouncingScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.8),
                   itemCount: controller.globalTemplates.length,
                   itemBuilder: (ctx, idx) {
                     final t = controller.globalTemplates[idx];
@@ -324,14 +338,14 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       },
                       child: Container(
                         decoration: BoxDecoration(
-                          border: Border.all(color: Colors.grey.withOpacity(0.2)),
-                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+                          borderRadius: BorderRadius.circular(10),
                         ),
                         child: Column(
                           children: [
                             Expanded(
                               child: ClipRRect(
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                                borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
                                 child: Image.network(t.frontExampleImage, fit: BoxFit.cover),
                               ),
                             ),
@@ -339,7 +353,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                               padding: const EdgeInsets.all(8),
                               child: Text(
                                 t.name,
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
                                 textAlign: TextAlign.center,
                               ),
                             ),
@@ -419,10 +433,10 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         content: SizedBox(
-          width: 300,
+          width: 280,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -461,25 +475,26 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                               Navigator.pop(ctx);
                             },
                             child: Container(
-                              width: 32,
-                              height: 32,
+                              width: 28,
+                              height: 28,
                               decoration: BoxDecoration(
                                 color: c,
                                 shape: BoxShape.circle,
-                                border: Border.all(color: Colors.grey.withOpacity(0.3)),
+                                border: Border.all(color: Colors.grey.withOpacity(0.2)),
                               ),
                             ),
                           ),
                         )
                         .toList(),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               TextField(
                 controller: hexCtrl,
-                decoration: InputDecoration(
+                style: AppDecoration.inputTextStyle(context),
+                decoration: AppDecoration.customInputDecoration(
+                  context,
                   labelText: 'Atau Masukkan Custom HEX (Tanpa #)',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                  isDense: true,
+                  bgColor: Theme.of(context).scaffoldBackgroundColor,
                 ),
                 onSubmitted: (val) {
                   onColorSelected('#$val');
@@ -489,7 +504,12 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
             ],
           ),
         ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Tutup"))],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Tutup", style: TextStyle(fontWeight: FontWeight.w500)),
+          ),
+        ],
       ),
     );
   }
@@ -503,13 +523,13 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Editor Cetak ID Card", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text("Editor Cetak ID Card", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         elevation: 0,
         centerTitle: true,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
         actions: [
-          IconButton(onPressed: _showTemplateGallery, icon: const Icon(Remix.gallery_line), tooltip: "Galeri Template Global"),
+          IconButton(onPressed: _showTemplateGallery, icon: const Icon(Remix.gallery_line, size: 20), tooltip: "Galeri Template Global"),
           const SizedBox(width: 8),
         ],
       ),
@@ -518,20 +538,20 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
           return Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 1400, minHeight: constraints.maxHeight),
+              constraints: BoxConstraints(maxWidth: 1200, minHeight: constraints.maxHeight), // Disesuaikan untuk compact look
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                 child: Container(
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)), // Border sangat soft
-                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 24, offset: const Offset(0, 4))],
+                    borderRadius: BorderRadius.circular(16), // Radius diperhalus
+                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04)),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.015), blurRadius: 20, offset: const Offset(0, 4))],
                   ),
                   child: Obx(() {
                     if (controller.template.value == null) {
-                      return Center(child: CircularProgressIndicator(color: Theme.of(context).primaryColor));
+                      return Center(child: CircularProgressIndicator(color: Theme.of(context).primaryColor, strokeWidth: 2));
                     }
 
                     bool isVert = controller.template.value!.activeOrientation == 'vertical';
@@ -605,15 +625,15 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
 
   Widget _alignToggle(IdCardElement element) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
           const SizedBox(
-            width: 80,
-            child: Text("Perataan:", style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+            width: 75,
+            child: Text("Perataan:", style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
           ),
           ToggleButtons(
-            constraints: const BoxConstraints(minHeight: 26, minWidth: 32),
+            constraints: const BoxConstraints(minHeight: 24, minWidth: 28),
             borderRadius: BorderRadius.circular(6),
             isSelected: [element.textAlign == 'left', element.textAlign == 'center', element.textAlign == 'right'],
             onPressed: (idx) {
@@ -631,15 +651,15 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
 
   Widget _fontStyleToggle(IdCardElement element) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
           const SizedBox(
-            width: 80,
-            child: Text("Style Teks:", style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+            width: 75,
+            child: Text("Style Teks:", style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
           ),
           ToggleButtons(
-            constraints: const BoxConstraints(minHeight: 26, minWidth: 32),
+            constraints: const BoxConstraints(minHeight: 24, minWidth: 28),
             borderRadius: BorderRadius.circular(6),
             isSelected: [element.isBold, element.isItalic],
             onPressed: (idx) {
@@ -656,31 +676,34 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
 
   Widget _colorInput(String label, String value, Function(String) onChanged) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
           SizedBox(
-            width: 80,
-            child: Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+            width: 75,
+            child: Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w500)),
           ),
           Expanded(
             child: TextFormField(
               key: Key(label + value),
               initialValue: value,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-              decoration: InputDecoration(
-                isDense: true,
-                filled: true,
-                fillColor: Theme.of(context).scaffoldBackgroundColor,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
-              ),
+              style: AppDecoration.inputTextStyle(context)?.copyWith(fontWeight: FontWeight.w500, fontSize: 11),
+              decoration:
+                  AppDecoration.customInputDecoration(
+                    context,
+                    bgColor: Theme.of(context).scaffoldBackgroundColor,
+                    borderRadius: 6,
+                  ).copyWith(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  ),
               onFieldSubmitted: (newVal) {
                 onChanged(newVal);
                 controller.refreshTemplate();
               },
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           InkWell(
             onTap: () {
               _showColorPicker('Pilih $label', value, (newColor) {
@@ -689,11 +712,11 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
               });
             },
             child: Container(
-              width: 24,
-              height: 24,
+              width: 32,
+              height: 32,
               decoration: BoxDecoration(
                 color: _parseColor(value),
-                border: Border.all(color: Colors.grey.withOpacity(0.3)),
+                border: Border.all(color: Colors.grey.withOpacity(0.2)),
                 borderRadius: BorderRadius.circular(6),
               ),
             ),
@@ -716,41 +739,44 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
               physics: const BouncingScrollPhysics(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     "Pengaturan Data & Desain",
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900, color: Theme.of(context).primaryColor),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: Theme.of(context).primaryColor, fontSize: 14),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
 
-                  const Text("Opsi Cetak Sisi:", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  const Text("Opsi Cetak Sisi:", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
                   Row(
                     children: [
-                      Obx(() => Checkbox(activeColor: Theme.of(context).primaryColor, value: controller.printFront.value, onChanged: (v) => controller.printFront.value = v!)),
-                      const Text("Depan", style: TextStyle(fontSize: 12)),
-                      const SizedBox(width: 16),
-                      Obx(() => Checkbox(activeColor: Theme.of(context).primaryColor, value: controller.printBack.value, onChanged: (v) => controller.printBack.value = v!)),
-                      const Text("Belakang", style: TextStyle(fontSize: 12)),
+                      Obx(() => Checkbox(visualDensity: VisualDensity.compact, activeColor: Theme.of(context).primaryColor, value: controller.printFront.value, onChanged: (v) => controller.printFront.value = v!)),
+                      const Text("Depan", style: TextStyle(fontSize: 11)),
+                      const SizedBox(width: 12),
+                      Obx(() => Checkbox(visualDensity: VisualDensity.compact, activeColor: Theme.of(context).primaryColor, value: controller.printBack.value, onChanged: (v) => controller.printBack.value = v!)),
+                      const Text("Belakang", style: TextStyle(fontSize: 11)),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
 
-                  const Text("Ukuran Kertas:", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 8),
+                  const Text("Ukuran Kertas:", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     value: controller.template.value!.paperSize,
                     icon: const Icon(EvaIcons.chevronDownOutline, size: 16),
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: Theme.of(context).scaffoldBackgroundColor,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    ),
-                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold),
+                    decoration:
+                        AppDecoration.customInputDecoration(
+                          context,
+                          bgColor: Theme.of(context).scaffoldBackgroundColor,
+                          borderRadius: 8,
+                        ).copyWith(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          isDense: true,
+                        ),
+                    style: AppDecoration.inputTextStyle(context)?.copyWith(fontWeight: FontWeight.w500, fontSize: 12),
                     items: const [
                       DropdownMenuItem(value: 'A4', child: Text('A4 (210 x 297 mm)')),
                       DropdownMenuItem(value: 'F4', child: Text('F4 / Folio (215 x 330 mm)')),
@@ -763,40 +789,38 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       }
                     },
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
 
-                  const Text("Pilih Kelas untuk Dicetak:", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 8),
+                  const Text("Kelas (Sumber Data):", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 6),
                   if (controller.availableClassroomsForPrint.isEmpty)
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, borderRadius: BorderRadius.circular(8)),
-                      child: const Text("Tidak ada kelas pada tahun ajaran aktif.", style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic)),
+                      child: const Text("Tidak ada kelas aktif.", style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic)),
                     )
                   else
                     Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, borderRadius: BorderRadius.circular(8)),
                       child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                        spacing: 6,
+                        runSpacing: 6,
                         children: controller.availableClassroomsForPrint.map((c) {
                           final isSelected = controller.selectedClassIdsToPrint.contains(c.id);
                           return FilterChip(
                             showCheckmark: false,
                             label: Text(
                               c.name ?? 'Unknown',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface),
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface),
                             ),
                             selected: isSelected,
                             selectedColor: Theme.of(context).primaryColor,
-                            checkmarkColor: Colors.white,
                             backgroundColor: Theme.of(context).cardColor,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              side: BorderSide(color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.1)),
+                              borderRadius: BorderRadius.circular(6),
+                              side: BorderSide(color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.05)),
                             ),
-                            // --- UPDATED ACTION: Uses toggle method that auto fetches students ---
                             onSelected: (bool selected) {
                               controller.toggleClassroomSelection(c.id!, selected);
                             },
@@ -805,40 +829,48 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       ),
                     ),
 
-                  // --- NEW: UI TO FILTER SPECIFIC STUDENTS ---
                   Obx(() {
                     if (controller.selectedClassIdsToPrint.isEmpty) return const SizedBox.shrink();
 
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              "Siswa Terpilih: ${controller.selectedStudentIdsToPrint.length} / ${controller.availableStudentsForPrint.length}",
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                              "Siswa Terpilih: ${controller.selectedStudentIdsToPrint.length}/${controller.availableStudentsForPrint.length}",
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
                             ),
-                            TextButton.icon(
-                              onPressed: () => _showStudentSelectionDialog(),
-                              icon: const Icon(EvaIcons.peopleOutline, size: 16),
-                              label: const Text("Pilih Spesifik Siswa", style: TextStyle(fontSize: 11)),
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                            DynamicButton(
+                              onTap: () => _showStudentSelectionDialog(),
+                              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                              hoverColor: Theme.of(context).scaffoldBackgroundColor,
+                              borderRadius: BorderRadius.circular(8),
+                              minimumSize: const Size(38, 35),
+                              builder: (isHovered) => Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(EvaIcons.peopleOutline, size: 14, color: Theme.of(context).primaryColor),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    "Pilih Spesifik",
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).primaryColor),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
                         if (controller.isFetchingStudents.value) ...[
-                          const SizedBox(height: 8),
-                          LinearProgressIndicator(color: Theme.of(context).primaryColor, backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1)),
+                          const SizedBox(height: 6),
+                          LinearProgressIndicator(color: Theme.of(context).primaryColor, backgroundColor: Theme.of(context).primaryColor.withOpacity(0.05)),
                         ],
                       ],
                     );
                   }),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
 
                   Row(
                     children: [
@@ -846,14 +878,17 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         child: TextFormField(
                           key: Key(controller.activeLayout.backgroundUrl),
                           initialValue: controller.activeLayout.backgroundUrl,
-                          style: const TextStyle(fontSize: 11),
-                          decoration: InputDecoration(
-                            hintText: "URL Background (Opsional)",
-                            isDense: true,
-                            filled: true,
-                            fillColor: Theme.of(context).scaffoldBackgroundColor,
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
-                          ),
+                          style: AppDecoration.inputTextStyle(context)?.copyWith(fontSize: 11),
+                          decoration:
+                              AppDecoration.customInputDecoration(
+                                context,
+                                hintText: "URL Background (Opsional)",
+                                bgColor: Theme.of(context).scaffoldBackgroundColor,
+                                borderRadius: 8,
+                              ).copyWith(
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                              ),
                           onFieldSubmitted: (val) {
                             controller.activeLayout.backgroundUrl = val;
                             controller.refreshTemplate();
@@ -861,34 +896,48 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        ),
-                        onPressed: controller.isUploadingBg.value ? null : _uploadBackground,
-                        icon: controller.isUploadingBg.value ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(EvaIcons.cloudUploadOutline, size: 16),
-                        label: const Text("Upload", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      DynamicButton(
+                        onTap: controller.isUploadingBg.value ? null : _uploadBackground,
+                        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                        hoverColor: Theme.of(context).scaffoldBackgroundColor,
+                        borderRadius: BorderRadius.circular(8),
+                        minimumSize: const Size(38, 38),
+                        builder: (isHovered) => controller.isUploadingBg.value
+                            ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).primaryColor))
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(EvaIcons.cloudUploadOutline, size: 14, color: Theme.of(context).primaryColor),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    "Upload",
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).primaryColor),
+                                  ),
+                                ],
+                              ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
 
-                  const Text("Edit Posisi Elemen", style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
-                  const SizedBox(height: 8),
+                  const Text("Edit Posisi Elemen", style: TextStyle(fontWeight: FontWeight.w500, fontSize: 11)),
+                  const SizedBox(height: 6),
                   Row(
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           value: elementOptions.contains(controller.selectedElement.value) ? controller.selectedElement.value : 'Pilih Elemen...',
                           icon: const Icon(EvaIcons.chevronDownOutline, size: 16),
-                          decoration: InputDecoration(
-                            filled: true,
-                            fillColor: Theme.of(context).scaffoldBackgroundColor,
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          ),
-                          style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold),
+                          decoration:
+                              AppDecoration.customInputDecoration(
+                                context,
+                                bgColor: Theme.of(context).scaffoldBackgroundColor,
+                                borderRadius: 8,
+                              ).copyWith(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                isDense: true,
+                              ),
+                          style: AppDecoration.inputTextStyle(context)?.copyWith(fontWeight: FontWeight.w500, fontSize: 12),
                           items: elementOptions.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
                           onChanged: (val) {
                             controller.selectedElement.value = val!;
@@ -899,9 +948,9 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       const SizedBox(width: 8),
                       PopupMenuButton<String>(
                         child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                          child: Icon(EvaIcons.plus, size: 16, color: Theme.of(context).primaryColor),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, borderRadius: BorderRadius.circular(8)),
+                          child: Icon(EvaIcons.plus, size: 18, color: Theme.of(context).primaryColor),
                         ),
                         onSelected: (value) {
                           if (value == 'text') {
@@ -913,8 +962,14 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                           }
                         },
                         itemBuilder: (context) => [
-                          const PopupMenuItem(value: 'text', child: Text("Tambah Teks Kustom")),
-                          const PopupMenuItem(value: 'image', child: Text("Tambah Gambar/Stempel")),
+                          const PopupMenuItem(
+                            value: 'text',
+                            child: Text("Tambah Teks", style: TextStyle(fontSize: 12)),
+                          ),
+                          const PopupMenuItem(
+                            value: 'image',
+                            child: Text("Tambah Gambar/Stempel", style: TextStyle(fontSize: 12)),
+                          ),
                         ],
                       ),
                     ],
@@ -923,18 +978,18 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
 
                   if (currentElement == null) ...[
                     Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.05), borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.04), borderRadius: BorderRadius.circular(8)),
                       child: Text(
-                        "Silakan klik elemen apa saja pada Canvas Preview di sebelah kanan, atau pilih dari menu dropdown untuk mulai memodifikasi.",
-                        style: TextStyle(fontSize: 12, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600),
+                        "Klik elemen di Preview atau pilih dari menu dropdown untuk mulai memodifikasi.",
+                        style: TextStyle(fontSize: 11, color: Theme.of(context).primaryColor, fontWeight: FontWeight.w500),
                       ),
                     ),
                   ] else ...[
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text("Tampilkan di Kartu", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                        const Text("Tampilkan di Kartu", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
                         Switch(
                           value: currentElement.isVisible,
                           activeColor: Theme.of(context).primaryColor,
@@ -955,19 +1010,17 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                             Expanded(
                               child: TextFormField(
                                 initialValue: currentElement.label,
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                style: AppDecoration.inputTextStyle(context)?.copyWith(fontWeight: FontWeight.w500, fontSize: 12),
                                 maxLines: null,
                                 minLines: 1,
                                 keyboardType: TextInputType.multiline,
                                 textInputAction: TextInputAction.newline,
-                                decoration: InputDecoration(
+                                decoration: AppDecoration.customInputDecoration(
+                                  context,
                                   labelText: 'Isi Teks',
-                                  labelStyle: const TextStyle(fontSize: 10),
-                                  isDense: true,
-                                  filled: true,
-                                  fillColor: Theme.of(context).scaffoldBackgroundColor,
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
-                                ),
+                                  bgColor: Theme.of(context).scaffoldBackgroundColor,
+                                  borderRadius: 8,
+                                ).copyWith(isDense: true, contentPadding: const EdgeInsets.all(10)),
                                 onChanged: (v) {
                                   currentElement.label = v;
                                   controller.refreshTemplate();
@@ -976,7 +1029,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                             ),
                             const SizedBox(width: 8),
                             Padding(
-                              padding: const EdgeInsets.only(top: 4.0),
+                              padding: const EdgeInsets.only(top: 2.0),
                               child: IconButton(
                                 icon: const Icon(EvaIcons.trash2Outline, color: Colors.redAccent, size: 18),
                                 onPressed: () {
@@ -993,20 +1046,18 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       ],
 
                       if (controller.selectedElement.value.startsWith('Gambar Kustom')) ...[
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            TextButton.icon(
-                              icon: const Icon(EvaIcons.trash2Outline, color: Colors.redAccent, size: 16),
-                              label: const Text("Hapus Gambar", style: TextStyle(color: Colors.redAccent, fontSize: 11)),
-                              onPressed: () {
-                                int idx = int.tryParse(controller.selectedElement.value.replaceAll('Gambar Kustom ', '')) ?? 1;
-                                controller.activeLayout.customImages.removeAt(idx - 1);
-                                controller.selectedElement.value = 'Pilih Elemen...';
-                                controller.refreshTemplate();
-                              },
-                            ),
-                          ],
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            icon: const Icon(EvaIcons.trash2Outline, color: Colors.redAccent, size: 14),
+                            label: const Text("Hapus Gambar", style: TextStyle(color: Colors.redAccent, fontSize: 11)),
+                            onPressed: () {
+                              int idx = int.tryParse(controller.selectedElement.value.replaceAll('Gambar Kustom ', '')) ?? 1;
+                              controller.activeLayout.customImages.removeAt(idx - 1);
+                              controller.selectedElement.value = 'Pilih Elemen...';
+                              controller.refreshTemplate();
+                            },
+                          ),
                         ),
                       ],
 
@@ -1015,7 +1066,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         value: currentElement.zIndex.toDouble(),
                         max: 20,
                         onChanged: (v) {
-                          currentElement.zIndex = v.toInt();
+                          currentElement!.zIndex = v.toInt();
                           controller.refreshTemplate();
                         },
                       ),
@@ -1024,7 +1075,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         value: currentElement.x,
                         max: realWidth,
                         onChanged: (v) {
-                          currentElement.x = v;
+                          currentElement!.x = v;
                           controller.refreshTemplate();
                         },
                       ),
@@ -1033,7 +1084,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         value: currentElement.y,
                         max: realHeight,
                         onChanged: (v) {
-                          currentElement.y = v;
+                          currentElement!.y = v;
                           controller.refreshTemplate();
                         },
                       ),
@@ -1042,7 +1093,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         value: currentElement.rotation,
                         max: 360,
                         onChanged: (v) {
-                          currentElement.rotation = v;
+                          currentElement!.rotation = v;
                           controller.refreshTemplate();
                         },
                       ),
@@ -1051,7 +1102,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                         value: currentElement.w,
                         max: 300,
                         onChanged: (v) {
-                          currentElement.w = v;
+                          currentElement!.w = v;
                           controller.refreshTemplate();
                         },
                       ),
@@ -1062,7 +1113,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                           value: currentElement.h,
                           max: 300,
                           onChanged: (v) {
-                            currentElement.h = v;
+                            currentElement!.h = v;
                             controller.refreshTemplate();
                           },
                         ),
@@ -1074,7 +1125,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                           value: currentElement.borderRadius,
                           max: 100,
                           onChanged: (v) {
-                            currentElement.borderRadius = v;
+                            currentElement!.borderRadius = v;
                             controller.refreshTemplate();
                           },
                         ),
@@ -1083,12 +1134,12 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                           value: currentElement.borderWidth,
                           max: 20,
                           onChanged: (v) {
-                            currentElement.borderWidth = v;
+                            currentElement!.borderWidth = v;
                             controller.refreshTemplate();
                           },
                         ),
                         _colorInput("Warna Garis", currentElement.borderColorHex, (val) {
-                          currentElement.borderColorHex = val;
+                          currentElement!.borderColorHex = val;
                         }),
                       ],
 
@@ -1098,20 +1149,20 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                           value: currentElement.fontSize,
                           max: 50,
                           onChanged: (v) {
-                            currentElement.fontSize = v;
+                            currentElement!.fontSize = v;
                             controller.refreshTemplate();
                           },
                         ),
                         _alignToggle(currentElement),
                         _fontStyleToggle(currentElement),
                         _colorInput("Warna Teks", currentElement.colorHex, (val) {
-                          currentElement.colorHex = val;
+                          currentElement!.colorHex = val;
                         }),
                       ],
 
                       if (isQR) ...[
                         _colorInput("Warna QR", currentElement.colorHex, (val) {
-                          currentElement.colorHex = val;
+                          currentElement!.colorHex = val;
                         }),
                       ],
                     ],
@@ -1123,34 +1174,44 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
 
           // --- BOTTOM BUTTONS (APPLY & PRINT) ---
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             color: Theme.of(context).cardColor,
             child: Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      side: BorderSide(color: Theme.of(context).primaryColor),
-                    ),
-                    onPressed: () => controller.saveSettingsOnly(context),
-                    child: Text(
-                      "Apply Setting",
-                      style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold),
+                  child: DynamicButton(
+                    onTap: () => controller.saveSettingsOnly(context),
+                    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                    hoverColor: Theme.of(context).scaffoldBackgroundColor,
+                    borderRadius: BorderRadius.circular(10),
+                    minimumSize: const Size(38, 42),
+                    builder: (isHovered) => Center(
+                      child: Text(
+                        "Apply Setting",
+                        style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.w600, fontSize: 12),
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  child: DynamicButton(
+                    onTap: () => controller.saveTemplateAndPrintIdCards(context),
+                    backgroundColor: Theme.of(context).primaryColor,
+                    hoverColor: Theme.of(context).primaryColor,
+                    borderRadius: BorderRadius.circular(10),
+                    minimumSize: const Size(38, 42),
+                    builder: (isHovered) => Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(EvaIcons.printerOutline, size: 16, color: Colors.white),
+                        const SizedBox(width: 6),
+                        const Text(
+                          "Save & Print",
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.white),
+                        ),
+                      ],
                     ),
-                    onPressed: () => controller.saveTemplateAndPrintIdCards(context),
-                    icon: const Icon(EvaIcons.printerOutline, size: 18),
-                    label: const Text("Save & Print", style: TextStyle(fontWeight: FontWeight.bold)),
                   ),
                 ),
               ],
@@ -1189,7 +1250,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
               ? BoxDecoration(
                   border: Border.all(color: Theme.of(context).primaryColor, width: 1.0),
                   borderRadius: BorderRadius.circular(isText ? 0.0 : el.borderRadius),
-                  color: Theme.of(context).primaryColor.withOpacity(0.05),
+                  color: Theme.of(context).primaryColor.withOpacity(0.04), // Highlight box transparan halus
                 )
               : BoxDecoration(
                   border: Border.all(color: Colors.transparent, width: 1.0),
@@ -1211,7 +1272,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -1220,28 +1281,24 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                   child: Row(
                     children: [
                       InkWell(
-                        onTap: () {
-                          controller.pageController.animateToPage(0, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
-                        },
+                        onTap: () => controller.pageController.animateToPage(0, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(color: controller.activeSide.value == 'front' ? Theme.of(context).primaryColor : Colors.transparent, borderRadius: BorderRadius.circular(8)),
                           child: Text(
-                            "Halaman Depan",
-                            style: TextStyle(color: controller.activeSide.value == 'front' ? Colors.white : Theme.of(context).disabledColor, fontWeight: FontWeight.bold, fontSize: 12),
+                            "Depan",
+                            style: TextStyle(color: controller.activeSide.value == 'front' ? Colors.white : Theme.of(context).disabledColor, fontWeight: FontWeight.w500, fontSize: 11),
                           ),
                         ),
                       ),
                       InkWell(
-                        onTap: () {
-                          controller.pageController.animateToPage(1, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
-                        },
+                        onTap: () => controller.pageController.animateToPage(1, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(color: controller.activeSide.value == 'back' ? Theme.of(context).primaryColor : Colors.transparent, borderRadius: BorderRadius.circular(8)),
                           child: Text(
-                            "Halaman Belakang",
-                            style: TextStyle(color: controller.activeSide.value == 'back' ? Colors.white : Theme.of(context).disabledColor, fontWeight: FontWeight.bold, fontSize: 12),
+                            "Belakang",
+                            style: TextStyle(color: controller.activeSide.value == 'back' ? Colors.white : Theme.of(context).disabledColor, fontWeight: FontWeight.w500, fontSize: 11),
                           ),
                         ),
                       ),
@@ -1255,22 +1312,22 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       InkWell(
                         onTap: () => controller.switchOrientation('vertical'),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(color: isVert ? Theme.of(context).primaryColor : Colors.transparent, borderRadius: BorderRadius.circular(8)),
                           child: Text(
                             "Vert",
-                            style: TextStyle(color: isVert ? Colors.white : Theme.of(context).disabledColor, fontWeight: FontWeight.bold, fontSize: 12),
+                            style: TextStyle(color: isVert ? Colors.white : Theme.of(context).disabledColor, fontWeight: FontWeight.w500, fontSize: 11),
                           ),
                         ),
                       ),
                       InkWell(
                         onTap: () => controller.switchOrientation('horizontal'),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(color: !isVert ? Theme.of(context).primaryColor : Colors.transparent, borderRadius: BorderRadius.circular(8)),
                           child: Text(
                             "Horz",
-                            style: TextStyle(color: !isVert ? Colors.white : Theme.of(context).disabledColor, fontWeight: FontWeight.bold, fontSize: 12),
+                            style: TextStyle(color: !isVert ? Colors.white : Theme.of(context).disabledColor, fontWeight: FontWeight.w500, fontSize: 11),
                           ),
                         ),
                       ),
@@ -1283,7 +1340,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
 
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(32),
+              padding: const EdgeInsets.all(24),
               child: SizedBox.expand(
                 child: FittedBox(
                   fit: BoxFit.contain,
@@ -1298,9 +1355,9 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
                       clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.grey.shade400, width: 0.5),
-                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.15), blurRadius: 30, offset: const Offset(0, 15))],
+                        borderRadius: BorderRadius.circular(8), // ID card standard curve
+                        border: Border.all(color: Colors.grey.shade300, width: 0.5), // Lighter border
+                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 25, offset: const Offset(0, 10))], // Softer drop shadow
                       ),
                       child: PageView(
                         physics: const NeverScrollableScrollPhysics(),
@@ -1332,7 +1389,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
         'Foto',
         Container(
           decoration: BoxDecoration(
-            color: Colors.grey.shade300,
+            color: Colors.grey.shade200, // Warna fill soft
             borderRadius: BorderRadius.circular(layout.photo.borderRadius),
             border: layout.photo.borderWidth > 0 ? Border.all(color: _parseColor(layout.photo.borderColorHex), width: layout.photo.borderWidth) : null,
           ),
@@ -1364,8 +1421,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
         layout.qrCode,
         'QR Code',
         Container(
-          decoration: BoxDecoration(border: Border.all(color: Colors.black87, width: 0.5)),
-
+          decoration: BoxDecoration(border: Border.all(color: Colors.black45, width: 0.5)), // Outline Qr yang halus
           child: FittedBox(
             fit: BoxFit.fill,
             child: Icon(Icons.qr_code_2, color: _parseColor(layout.qrCode.colorHex)),
@@ -1391,7 +1447,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
           Text(
             item['text'].toString(),
             textAlign: el.textAlign == 'center' ? TextAlign.center : (el.textAlign == 'right' ? TextAlign.right : TextAlign.left),
-            style: TextStyle(fontWeight: el.isBold ? FontWeight.bold : FontWeight.normal, fontStyle: el.isItalic ? FontStyle.italic : FontStyle.normal, fontSize: el.fontSize, color: _parseColor(el.colorHex)),
+            style: TextStyle(fontWeight: el.isBold ? FontWeight.w600 : FontWeight.normal, fontStyle: el.isItalic ? FontStyle.italic : FontStyle.normal, fontSize: el.fontSize, color: _parseColor(el.colorHex)), // Menggunakan w600 dibanding .bold penuh
           ),
           isText: true,
         ),
@@ -1408,7 +1464,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
           Text(
             el.label,
             textAlign: el.textAlign == 'center' ? TextAlign.center : (el.textAlign == 'right' ? TextAlign.right : TextAlign.left),
-            style: TextStyle(fontWeight: el.isBold ? FontWeight.bold : FontWeight.normal, fontStyle: el.isItalic ? FontStyle.italic : FontStyle.normal, fontSize: el.fontSize, color: _parseColor(el.colorHex)),
+            style: TextStyle(fontWeight: el.isBold ? FontWeight.w600 : FontWeight.normal, fontStyle: el.isItalic ? FontStyle.italic : FontStyle.normal, fontSize: el.fontSize, color: _parseColor(el.colorHex)), // Sama, diturunkan ke w600
           ),
           isText: true,
         ),
@@ -1441,7 +1497,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
     renderLayers.sort((a, b) => (a['z'] as int).compareTo(b['z'] as int));
 
     List<Widget> stackChildren = [];
-    if (layout.backgroundUrl.isNotEmpty)
+    if (layout.backgroundUrl.isNotEmpty) {
       stackChildren.add(
         Positioned.fill(
           child: Image.network(
@@ -1451,6 +1507,7 @@ class _StudentIdCardPrintScreenState extends State<StudentIdCardPrintScreen> {
           ),
         ),
       );
+    }
 
     stackChildren.addAll(renderLayers.map((e) => e['w'] as Widget));
 

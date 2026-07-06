@@ -64,7 +64,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("Student Graduation", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text("Student Graduation", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), // Diperhalus
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -79,18 +79,18 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildTabToggle(), // Tabs
-                  const SizedBox(height: 16),
+                  _buildTabToggle(),
+                  const SizedBox(height: 12), // Compact spacing
                   Obx(
                     () => Text(
                       "Total ${controller.totalStudents.value} ${controller.currentTab.value == 'active' ? 'Active' : 'Graduated'} Students",
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 12), // Compact spacing
                   Row(
                     children: [
-                      // Master Checkbox HANYA MUNCUL JIKA TAB ACTIVE
+                      // Master Checkbox
                       Obx(
                         () => controller.currentTab.value == 'active'
                             ? Padding(
@@ -99,6 +99,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                                   value: controller.selectedStudents.length == controller.displayItems.length && controller.displayItems.isNotEmpty,
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                                   activeColor: Theme.of(context).primaryColor,
+                                  visualDensity: VisualDensity.compact,
                                   onChanged: (bool? value) {
                                     if (value != null) controller.toggleSelectAll(value);
                                   },
@@ -127,7 +128,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Student Graduation", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text("Student Graduation", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)), // Diperhalus
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -142,17 +143,17 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                borderRadius: BorderRadius.circular(16), // Radius dikurangi agar compact
+                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 24, offset: const Offset(0, -4)),
+                  BoxShadow(color: Colors.black.withOpacity(0.015), blurRadius: 20, offset: const Offset(0, 4)),
                 ],
               ),
               child: Column(
                 children: [
                   // Desktop Header
                   Padding(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(20), // Padding dikurangi
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -164,21 +165,21 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                               children: [
                                 Text(
                                   "Graduation Management",
-                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
+                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 18), // Font soft, ukuran proporsional
                                 ),
                                 const SizedBox(height: 4),
                                 Obx(
                                   () => Text(
                                     "Total ${controller.totalStudents.value} ${controller.currentTab.value == 'active' ? 'active students eligible for graduation' : 'alumni who have graduated'}",
-                                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
+                                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 12),
                                   ),
                                 ),
                               ],
                             ),
-                            _buildTabToggle(), // Tabs
+                            _buildTabToggle(),
                           ],
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 20),
                         Row(
                           children: [
                             Obx(
@@ -189,6 +190,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                                         value: controller.selectedStudents.length == controller.displayItems.length && controller.displayItems.isNotEmpty,
                                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                                         activeColor: Theme.of(context).primaryColor,
+                                        visualDensity: VisualDensity.compact,
                                         onChanged: (bool? value) {
                                           if (value != null) controller.toggleSelectAll(value);
                                         },
@@ -196,8 +198,8 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                                     )
                                   : const SizedBox.shrink(),
                             ),
-                            SizedBox(width: 260, child: searchWidget()),
-                            const SizedBox(width: 16),
+                            SizedBox(width: 240, child: searchWidget()), // Sedikit lebih compact
+                            const SizedBox(width: 12),
                             topMenu(),
                           ],
                         ),
@@ -205,7 +207,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                       ],
                     ),
                   ),
-                  Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.3)),
+                  Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
 
                   Expanded(child: _buildMainContent(isDesktop: true)),
                 ],
@@ -223,8 +225,8 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
       return Container(
         decoration: BoxDecoration(
           color: Theme.of(context).scaffoldBackgroundColor,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+          borderRadius: BorderRadius.circular(10), // Radius lebih compact
+          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
         ),
         padding: const EdgeInsets.all(4),
         child: Row(
@@ -246,13 +248,13 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
       color: Colors.transparent,
       child: InkWell(
         onTap: () => controller.switchTab(tabValue),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6), // Selaras dengan container luar
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: isSelected ? primary.withOpacity(0.1) : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            color: isSelected ? primary.withOpacity(0.08) : Colors.transparent,
+            borderRadius: BorderRadius.circular(6),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -262,8 +264,8 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, // Dari bold ke w600/w500
                   color: isSelected ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                 ),
               ),
@@ -274,43 +276,39 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
     );
   }
 
-  // --- MODERN SEARCH WIDGET ---
+  // --- MODERN SEARCH WIDGET (Optimized) ---
   Widget searchWidget() => SizedBox(
     height: 40,
     child: TextField(
       controller: _searchTextController,
       onChanged: _onSearchTextChanged,
-      style: const TextStyle(fontSize: 13),
-      decoration: InputDecoration(
-        hintText: "Search student, class...",
-        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 13),
-        prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-        filled: true,
-        fillColor: Theme.of(context).scaffoldBackgroundColor,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.5)),
-        ),
-        suffixIcon: _searchTextController.text.isNotEmpty
-            ? IconButton(
-                icon: Icon(EvaIcons.closeCircle, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-                onPressed: () {
-                  _searchTextController.clear();
-                  controller.searchQuery.value = '';
-                  controller.refreshData(reset: true);
-                },
-              )
-            : null,
-      ),
+      style: AppDecoration.inputTextStyle(context)?.copyWith(fontSize: 12),
+      decoration:
+          AppDecoration.customInputDecoration(
+            context,
+            hintText: "Search student, class...",
+            bgColor: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: 10,
+            prefixIcon: Icon(EvaIcons.searchOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+            suffixIcon: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _searchTextController,
+              builder: (context, value, child) {
+                return value.text.isNotEmpty
+                    ? IconButton(
+                        icon: Icon(EvaIcons.closeCircle, size: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                        onPressed: () {
+                          _searchTextController.clear();
+                          controller.searchQuery.value = '';
+                          controller.refreshData(reset: true);
+                        },
+                      )
+                    : const SizedBox.shrink();
+              },
+            ),
+          ).copyWith(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+            hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 12),
+          ),
     ),
   );
 
@@ -339,10 +337,10 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
       if (chips.isEmpty) return const SizedBox.shrink();
 
       return Padding(
-        padding: const EdgeInsets.only(top: 16),
+        padding: const EdgeInsets.only(top: 12), // Dikurangi dari 16
         child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: 6,
+          runSpacing: 6,
           children: chips,
         ),
       );
@@ -351,23 +349,23 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
 
   Widget _filterChip(String label, VoidCallback onRemove) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), // Compact padding
       decoration: BoxDecoration(
-        color: Theme.of(context).primaryColor.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.3)),
+        color: Theme.of(context).primaryColor.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(8), // Pill diganti ke rounded box
+        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.15)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).primaryColor), // Dari bold ke w600
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           InkWell(
             onTap: onRemove,
-            child: Icon(EvaIcons.closeCircle, size: 16, color: Theme.of(context).primaryColor),
+            child: Icon(EvaIcons.closeCircle, size: 14, color: Theme.of(context).primaryColor),
           ),
         ],
       ),
@@ -389,17 +387,17 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                   onTap: () => _showConfirmationDialog(context),
                   backgroundColor: Colors.green,
                   hoverColor: Colors.green.shade600,
-                  borderRadius: BorderRadius.circular(12),
-                  minimumSize: const Size(40, 40),
+                  borderRadius: BorderRadius.circular(10), // Lebih compact
+                  minimumSize: const Size(36, 45),
                   builder: (isHovered) => Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Remix.graduation_cap_line, color: Colors.white, size: 18),
+                      const Icon(Remix.graduation_cap_line, color: Colors.white, size: 16),
                       if (!isMobile) ...[
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Text(
                           'Graduate (${controller.selectedStudents.length})',
-                          style: body?.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                          style: body?.copyWith(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600), // Bold diturunkan
                         ),
                       ],
                     ],
@@ -411,9 +409,9 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
         Obx(
           () => PopupMenuButton<String>(
             color: Theme.of(context).cardColor,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), // Lebih membulat soft
             elevation: 8,
-            shadowColor: Colors.black.withOpacity(0.1),
+            shadowColor: Colors.black.withOpacity(0.05),
             offset: const Offset(0, 45),
             onSelected: (value) async {
               if (value == 'classroom') {
@@ -448,19 +446,19 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
             itemBuilder: (context) => [
               PopupMenuItem(
                 value: 'classroom',
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Obx(
                   () => Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(color: primary.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                        child: Icon(EvaIcons.inboxOutline, size: 18, color: controller.selectedClassroom.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                        child: Icon(EvaIcons.inboxOutline, size: 16, color: controller.selectedClassroom.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                       ),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 12),
                       Text(
                         AppHelper.translate('select_classroom').toSentenceCase(),
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedClassroom.value != null ? primary : Theme.of(context).colorScheme.onSurface),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: controller.selectedClassroom.value != null ? primary : Theme.of(context).colorScheme.onSurface),
                       ),
                     ],
                   ),
@@ -468,39 +466,41 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
               ),
               PopupMenuItem(
                 value: 'running_year',
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Obx(
                   () => Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(color: primary.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                        child: Icon(Remix.calendar_line, size: 18, color: controller.selectedRunningYear.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                        child: Icon(Remix.calendar_line, size: 16, color: controller.selectedRunningYear.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                       ),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 12),
                       Text(
                         AppHelper.translate('select_running_year').toSentenceCase(),
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedRunningYear.value != null ? primary : Theme.of(context).colorScheme.onSurface),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: controller.selectedRunningYear.value != null ? primary : Theme.of(context).colorScheme.onSurface),
                       ),
                     ],
                   ),
                 ),
               ),
-              const PopupMenuDivider(),
+              PopupMenuDivider(
+                color: Theme.of(context).dividerColor,
+              ),
               PopupMenuItem(
                 value: 'reset',
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   children: [
                     Container(
                       padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(color: Colors.redAccent.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                      child: const Icon(Remix.refresh_line, size: 18, color: Colors.redAccent),
+                      decoration: BoxDecoration(color: Colors.redAccent.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
+                      child: const Icon(Remix.refresh_line, size: 16, color: Colors.redAccent),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 12),
                     const Text(
                       "Reset Filters",
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.redAccent),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.redAccent),
                     ),
                   ],
                 ),
@@ -510,12 +510,12 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
               showBadge: controller.selectedClassroom.value != null || controller.selectedRunningYear.value != null,
               badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: primary),
               child: Container(
-                width: 40,
+                width: 40, // Disamakan tingginya dengan searchWidget (40)
                 height: 40,
                 decoration: BoxDecoration(
                   color: Theme.of(context).scaffoldBackgroundColor,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                  borderRadius: BorderRadius.circular(10), // Radius direduksi
+                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
                 ),
                 child: Icon(EvaIcons.funnelOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
               ),
@@ -539,16 +539,16 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const SizedBox(height: 40),
-              Icon(controller.currentTab.value == 'active' ? EvaIcons.peopleOutline : EvaIcons.awardOutline, size: 48, color: Theme.of(context).dividerColor),
-              const SizedBox(height: 16),
-              Text(controller.currentTab.value == 'active' ? "No active students found." : "No graduated alumni found.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+              Icon(controller.currentTab.value == 'active' ? EvaIcons.peopleOutline : EvaIcons.awardOutline, size: 42, color: Theme.of(context).dividerColor),
+              const SizedBox(height: 12),
+              Text(controller.currentTab.value == 'active' ? "No active students found." : "No graduated alumni found.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 12)),
             ],
           ),
         );
       }
 
       return SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(kSpacing, isDesktop ? 24 : kSpacing, kSpacing, 100),
+        padding: EdgeInsets.fromLTRB(kSpacing, isDesktop ? 20 : kSpacing, kSpacing, 100),
         physics: const BouncingScrollPhysics(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -558,13 +558,13 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
               physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.zero,
               itemCount: controller.displayItems.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              separatorBuilder: (_, __) => const SizedBox(height: 6), // Rapat
               itemBuilder: (context, index) {
                 final student = controller.displayItems[index];
                 return _buildCompactStudentRow(student);
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 20),
 
             // INFINITE PAGINATION LOAD MORE BUTTON
             if (controller.hasMorePages.value)
@@ -572,8 +572,9 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                 child: DynamicButton(
                   onTap: controller.isLoading.value ? null : () => controller.loadMore(),
                   backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                  hoverColor: Theme.of(context).primaryColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
+                  hoverColor: Theme.of(context).primaryColor.withOpacity(0.05),
+                  borderRadius: BorderRadius.circular(16),
+                  minimumSize: const Size(120, 45),
                   builder: (isHovered) => Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -585,10 +586,10 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                         )
                       else
                         Icon(EvaIcons.arrowDownwardOutline, size: 16, color: Theme.of(context).primaryColor),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       Text(
                         controller.isLoading.value ? "Loading..." : "Load More",
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).primaryColor),
                       ),
                     ],
                   ),
@@ -607,59 +608,59 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
       final isActive = controller.currentTab.value == 'active';
 
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), // Padding tipis (compact)
         decoration: BoxDecoration(
-          color: isSelected ? Colors.green.withOpacity(0.05) : Theme.of(context).scaffoldBackgroundColor,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: isSelected ? Colors.green.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.08)),
+          color: isSelected ? Colors.green.withOpacity(0.04) : Theme.of(context).scaffoldBackgroundColor, // Soft selection bg
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: isSelected ? Colors.green.withOpacity(0.2) : Theme.of(context).dividerColor.withOpacity(0.04)),
         ),
         child: Row(
           children: [
             if (isActive)
               SizedBox(
-                width: 22,
-                height: 22,
+                width: 20,
+                height: 20,
                 child: Checkbox(
                   value: isSelected,
                   onChanged: (v) => controller.toggleSelection(item.id!),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                  side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.4), width: 1.5),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 1.2),
                   activeColor: Colors.green,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   visualDensity: VisualDensity.compact,
                 ),
               ),
-            if (isActive) const SizedBox(width: 14),
+            if (isActive) const SizedBox(width: 12),
 
             ImageWidget(
               imageUrl: null,
               initial: AppHelper.getInitials(item.name ?? 'US'),
               bgColor: AppHelper.getBgImageColor(item.id ?? ''),
-              width: 44,
-              height: 44,
-              borderRadius: 44,
+              width: 38, // Dirampingkan
+              height: 38,
+              borderRadius: 38,
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     item.name ?? 'Unknown Student',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13), // Dari w700/size 14
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Wrap(
-                    spacing: 8,
+                    spacing: 6,
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).primaryColor.withOpacity(0.1),
+                          color: Theme.of(context).primaryColor.withOpacity(0.08),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Row(
@@ -669,7 +670,7 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                             const SizedBox(width: 4),
                             Text(
                               item.className ?? 'No Class',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: Theme.of(context).primaryColor), // Lebih soft
                             ),
                           ],
                         ),
@@ -678,12 +679,12 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Colors.blue.withOpacity(0.1),
+                            color: Colors.blue.withOpacity(0.08),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: const Text(
                             'ALUMNI',
-                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.blue),
+                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: Colors.blue),
                           ),
                         ),
                     ],
@@ -697,13 +698,13 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
               children: [
                 Text(
                   item.runningYear ?? '',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)), // Diturunkan dari w800
                 ),
                 if (!isActive) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   PopupMenuButton<String>(
-                    icon: Icon(EvaIcons.moreHorizontalOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    icon: Icon(EvaIcons.moreHorizontalOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     elevation: 4,
                     offset: const Offset(0, 30),
                     onSelected: (value) async {
@@ -725,11 +726,11 @@ class _GraduationManagementScreenState extends State<GraduationManagementScreen>
                         value: 'revert',
                         child: Row(
                           children: [
-                            const Icon(Remix.arrow_go_back_line, size: 18, color: Colors.orange),
-                            const SizedBox(width: 12),
+                            const Icon(Remix.arrow_go_back_line, size: 16, color: Colors.orange),
+                            const SizedBox(width: 10),
                             const Text(
                               'Revert to Active',
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.orange),
+                              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: Colors.orange),
                             ),
                           ],
                         ),
@@ -773,11 +774,11 @@ class _RunningYearPickerDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(maxWidth: 400),
+      constraints: const BoxConstraints(maxWidth: 350), // Dialog lebih compact
       margin: const EdgeInsets.all(kSpacing),
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(20), // Padding dikurangi
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16), // Radius diturunkan (24 -> 16)
         color: Theme.of(context).cardColor,
       ),
       child: Column(
@@ -786,25 +787,26 @@ class _RunningYearPickerDialog extends StatelessWidget {
         children: [
           Text(
             AppHelper.translate('select_running_year').toTitleCase(),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15), // Soft font
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 300),
             child: ListView.separated(
               itemCount: runningYears.length + 1,
               padding: EdgeInsets.zero,
               shrinkWrap: true,
-              separatorBuilder: (context, index) => Divider(height: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+              separatorBuilder: (context, index) => Divider(height: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
               itemBuilder: (context, index) {
                 if (index == 0) {
                   final isSelected = selectedRunningYear.value == null;
                   return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                     title: Text(
                       "All Years",
-                      style: TextStyle(fontSize: 14, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500, color: isSelected ? Theme.of(context).primaryColor : null),
+                      style: TextStyle(fontSize: 13, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, color: isSelected ? Theme.of(context).primaryColor : null),
                     ),
-                    trailing: isSelected ? Icon(EvaIcons.checkmarkCircle2, color: Theme.of(context).primaryColor) : null,
+                    trailing: isSelected ? Icon(EvaIcons.checkmarkCircle2, size: 20, color: Theme.of(context).primaryColor) : null,
                     onTap: () {
                       onRunningYearSelected(null);
                       Navigator.pop(context);
@@ -814,11 +816,12 @@ class _RunningYearPickerDialog extends StatelessWidget {
                 final year = runningYears[index - 1];
                 final isSelected = selectedRunningYear.value == year;
                 return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                   title: Text(
                     year,
-                    style: TextStyle(fontSize: 14, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500, color: isSelected ? Theme.of(context).primaryColor : null),
+                    style: TextStyle(fontSize: 13, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, color: isSelected ? Theme.of(context).primaryColor : null),
                   ),
-                  trailing: isSelected ? Icon(EvaIcons.checkmarkCircle2, color: Theme.of(context).primaryColor) : null,
+                  trailing: isSelected ? Icon(EvaIcons.checkmarkCircle2, size: 20, color: Theme.of(context).primaryColor) : null,
                   onTap: () {
                     onRunningYearSelected(year);
                     Navigator.pop(context);

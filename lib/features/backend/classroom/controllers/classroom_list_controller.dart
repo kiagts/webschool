@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -31,18 +30,43 @@ class ClassroomListController extends GetxController {
   final studyYears = RxList<StudyYearModel>([]);
   final displayItems = RxList<ClassroomModel>([]);
   final documents = RxList<DocumentSnapshot>([]);
+
   final isLoading = RxBool(false);
   final firstLoading = RxBool(true);
+  final isDuplicating = RxBool(false);
+
   final searchText = TextEditingController();
   Rxn<UserModel> user = Get.find<UserController>().userData;
+
+  // Fitur Filter Tahun Ajaran
+  final runningYears = <String>[].obs;
   final selectedRunningYear = Rx<String?>(null);
+
+  // Fitur Checkbox & Mass Action
+  final selectedClassrooms = <String>[].obs;
 
   @override
   void onInit() {
     super.onInit();
+    _generateRunningYears();
     InstitutionSettingController setting = Get.find();
     selectedRunningYear.value = setting.schoolSetting.value?.runningYear ?? _getDefaultRunningYear();
+
+    // Auto-fetch saat filter tahun ajaran berubah
+    ever(selectedRunningYear, (_) {
+      refreshData();
+    });
+
     getData();
+  }
+
+  void _generateRunningYears() {
+    final currentYear = DateTime.now().year;
+    for (int i = -2; i <= 3; i++) {
+      final startYear = currentYear + i;
+      final endYear = startYear + 1;
+      runningYears.add('$startYear-$endYear');
+    }
   }
 
   String _getDefaultRunningYear() {
@@ -57,93 +81,47 @@ class ClassroomListController extends GetxController {
     try {
       final institutionId = Get.find<InstitutionSettingController>().schoolSetting.value?.id;
       if (institutionId == null) {
-        debugPrint('No institutionId available');
-        if (context.mounted) {
-          AppSnackbar.error(context, AppHelper.translate('no_institution_selected').toSentenceCase());
-        }
+        if (context.mounted) AppSnackbar.error(context, AppHelper.translate('no_institution_selected').toSentenceCase());
         return;
       }
 
-      // Fetch classrooms
       QuerySnapshot querySnapshot = await dbRefs.classroomRef.where('running_year', isEqualTo: selectedRunningYear.value).get();
       items.assignAll(querySnapshot.docs.map((doc) => ClassroomModel.fromFirestore(doc)).toList());
       documents.assignAll(querySnapshot.docs);
 
-      // Fetch track/majors, sections, and study years for all institutions
-      List trackMajorIds = items.map((e) => e.trackMajorId).toList();
-      List sectionIds = items.map((e) => e.sectionId).toList();
-      List studyYearIds = items.map((e) => e.studyYearId).toList();
-
-      trackMajorIds.removeWhere((e) => e == null || e == '');
-      sectionIds.removeWhere((e) => e == null || e == '');
-      studyYearIds.removeWhere((e) => e == null || e == '');
+      List trackMajorIds = items.map((e) => e.trackMajorId).toList()..removeWhere((e) => e == null || e == '');
+      List sectionIds = items.map((e) => e.sectionId).toList()..removeWhere((e) => e == null || e == '');
+      List studyYearIds = items.map((e) => e.studyYearId).toList()..removeWhere((e) => e == null || e == '');
 
       if (trackMajorIds.isNotEmpty) {
-        trackMajors.assignAll(
-          await FirebaseService.getItemsByListId<TrackMajorModel>(
-            collectionRef: dbRefs.trackMajorRef,
-            listIds: trackMajorIds,
-            fromFirestore: (doc) => TrackMajorModel.fromFirestore(doc),
-          ),
-        );
+        trackMajors.assignAll(await FirebaseService.getItemsByListId<TrackMajorModel>(collectionRef: dbRefs.trackMajorRef, listIds: trackMajorIds, fromFirestore: (doc) => TrackMajorModel.fromFirestore(doc)));
       }
 
       if (sectionIds.isNotEmpty) {
-        sections.assignAll(
-          await FirebaseService.getItemsByListId<SectionModel>(
-            collectionRef: dbRefs.sectionRef,
-            listIds: sectionIds,
-            fromFirestore: (doc) => SectionModel.fromFirestore(doc),
-          ),
-        );
+        sections.assignAll(await FirebaseService.getItemsByListId<SectionModel>(collectionRef: dbRefs.sectionRef, listIds: sectionIds, fromFirestore: (doc) => SectionModel.fromFirestore(doc)));
       }
 
       if (studyYearIds.isNotEmpty) {
-        studyYears.assignAll(
-          await FirebaseService.getItemsByListId<StudyYearModel>(
-            collectionRef: dbRefs.studyYearRef,
-            listIds: studyYearIds,
-            fromFirestore: (doc) => StudyYearModel.fromFirestore(doc),
-          ),
-        );
+        studyYears.assignAll(await FirebaseService.getItemsByListId<StudyYearModel>(collectionRef: dbRefs.studyYearRef, listIds: studyYearIds, fromFirestore: (doc) => StudyYearModel.fromFirestore(doc)));
       }
 
-      // Fetch faculty and department only for universities
       if (Get.find<InstitutionSettingController>().schoolSetting.value?.type == 'university') {
-        List facultyIds = items.map((e) => e.facultyId).toList();
-        List departmentIds = items.map((e) => e.departmentId).toList();
-
-        facultyIds.removeWhere((e) => e == null || e == '');
-        departmentIds.removeWhere((e) => e == null || e == '');
+        List facultyIds = items.map((e) => e.facultyId).toList()..removeWhere((e) => e == null || e == '');
+        List departmentIds = items.map((e) => e.departmentId).toList()..removeWhere((e) => e == null || e == '');
 
         if (facultyIds.isNotEmpty) {
-          faculties.assignAll(
-            await FirebaseService.getItemsByListId<FacultyModel>(
-              collectionRef: dbRefs.facultyRef,
-              listIds: facultyIds,
-              fromFirestore: (doc) => FacultyModel.fromFirestore(doc),
-            ),
-          );
+          faculties.assignAll(await FirebaseService.getItemsByListId<FacultyModel>(collectionRef: dbRefs.facultyRef, listIds: facultyIds, fromFirestore: (doc) => FacultyModel.fromFirestore(doc)));
         }
 
         if (departmentIds.isNotEmpty) {
-          departments.assignAll(
-            await FirebaseService.getItemsByListId<DepartmentModel>(
-              collectionRef: dbRefs.departmentsRef,
-              listIds: departmentIds,
-              fromFirestore: (doc) => DepartmentModel.fromFirestore(doc),
-            ),
-          );
+          departments.assignAll(await FirebaseService.getItemsByListId<DepartmentModel>(collectionRef: dbRefs.departmentsRef, listIds: departmentIds, fromFirestore: (doc) => DepartmentModel.fromFirestore(doc)));
         }
       }
 
-      // Update display items
       updateDisplayItems();
     } catch (e) {
       debugPrint('Error fetching data: $e');
-      if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate('error_fetching_data').toSentenceCase());
-      }
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate('error_fetching_data').toSentenceCase());
     } finally {
       firstLoading.value = false;
       isLoading.value = false;
@@ -151,18 +129,10 @@ class ClassroomListController extends GetxController {
   }
 
   void updateDisplayItems() {
-    final searchQuery = searchText.text.toLowerCase().trim();
-    List<ClassroomModel> tempItems = [];
+    final query = searchText.text.toLowerCase().trim();
+    List<ClassroomModel> tempItems = query.isEmpty ? List.from(items) : items.where((classroom) => (classroom.name ?? '').toLowerCase().contains(query)).toList();
 
-    if (searchQuery.isEmpty) {
-      tempItems = List.from(items);
-    } else {
-      tempItems = items.where((classroom) => (classroom.name ?? '').toLowerCase().contains(searchQuery)).toList();
-    }
-
-    // Sort ascending by classroom name
     tempItems.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
-
     displayItems.assignAll(tempItems);
   }
 
@@ -171,19 +141,104 @@ class ClassroomListController extends GetxController {
     isLoading.value = false;
     documents.clear();
     searchText.clear();
+    selectedClassrooms.clear();
     await getData();
   }
 
+  // --- SELECTION LOGIC ---
+  void toggleSelection(String id) {
+    if (selectedClassrooms.contains(id)) {
+      selectedClassrooms.remove(id);
+    } else {
+      selectedClassrooms.add(id);
+    }
+  }
+
+  void toggleSelectAll(bool selectAll) {
+    if (selectAll) {
+      selectedClassrooms.assignAll(displayItems.map((e) => e.id!).toList());
+    } else {
+      selectedClassrooms.clear();
+    }
+  }
+
+  // --- DUPLICATE LOGIC ---
+  Future<void> duplicateToYear(String targetYear) async {
+    if (selectedClassrooms.isEmpty) return;
+    if (targetYear == selectedRunningYear.value) {
+      AppSnackbar.warning(context, 'Tahun ajaran tujuan tidak boleh sama dengan tahun ajaran asal.');
+      return;
+    }
+
+    isDuplicating.value = true;
+    try {
+      final batch = FirebaseFirestore.instance.batch();
+      int successCount = 0;
+      int skippedCount = 0;
+
+      // 1. Ambil nama kelas yang sudah ada di tahun target untuk mencegah nama ganda
+      final targetSnap = await dbRefs.classroomRef.where('running_year', isEqualTo: targetYear).get();
+      final existingNames = targetSnap.docs.map((d) => (d.data() as Map<String, dynamic>)['name']?.toString().toLowerCase()).toSet();
+
+      final classesToDuplicate = displayItems.where((c) => selectedClassrooms.contains(c.id)).toList();
+
+      for (var c in classesToDuplicate) {
+        if (existingNames.contains((c.name ?? '').toLowerCase())) {
+          skippedCount++;
+          continue; // Skip jika nama kelas sudah ada di tahun tersebut
+        }
+
+        final newDocRef = dbRefs.classroomRef.doc();
+        final newClass = ClassroomModel(
+          id: newDocRef.id,
+          name: c.name,
+          code: c.code,
+          image: c.image, // Pakai gambar yang sama
+          runningYear: targetYear, // Ganti dengan tahun ajaran tujuan
+          status: 'active',
+          note: 'Diduplikasi dari tahun ajaran ${c.runningYear}',
+          searchIndex: c.searchIndex,
+          departmentId: c.departmentId,
+          facultyId: c.facultyId,
+          trackMajorId: c.trackMajorId,
+          sectionId: c.sectionId,
+          studyYearId: c.studyYearId,
+        );
+
+        batch.set(newDocRef, newClass.toFirestore(exceptNull: true));
+        successCount++;
+      }
+
+      if (successCount > 0) {
+        await batch.commit();
+      }
+
+      selectedClassrooms.clear();
+
+      if (context.mounted) {
+        if (skippedCount > 0 && successCount > 0) {
+          AppSnackbar.warning(context, '$successCount berhasil diduplikasi. $skippedCount dilewati karena nama kelas sudah ada di target.');
+        } else if (successCount > 0) {
+          AppSnackbar.success(context, 'Berhasil menduplikasi $successCount kelas ke tahun ajaran $targetYear!');
+        } else {
+          AppSnackbar.warning(context, 'Tidak ada yang diduplikasi (semua kelas sudah ada di target).');
+        }
+      }
+    } catch (e) {
+      debugPrint('Error duplicating classrooms: $e');
+      if (context.mounted) AppSnackbar.error(context, 'Gagal menduplikasi kelas.');
+    } finally {
+      isDuplicating.value = false;
+    }
+  }
+
   Future<bool> deleteData({required ClassroomModel data, required BuildContext context}) async {
-    // Check for dependent student admissions and teaching assignments
     QuerySnapshot admissionSnapshot = await dbRefs.studentAdmissionRef.where('classroom_id', isEqualTo: data.id).get();
     QuerySnapshot teachingAssignmentSnapshot = await dbRefs.teachingAssignmentRef.where('classroom_id', isEqualTo: data.id).get();
 
     if (admissionSnapshot.size > 0 || teachingAssignmentSnapshot.size > 0) {
-      if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate('classroom_has_teaching_assignment').toSentenceCase());
-        return false;
-      }
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate('classroom_has_teaching_assignment').toSentenceCase());
+      return false;
     }
 
     try {
@@ -194,9 +249,7 @@ class ClassroomListController extends GetxController {
       return true;
     } catch (e) {
       debugPrint('Error deleting classroom: $e');
-      if (context.mounted) {
-        AppSnackbar.error(context, AppHelper.translate('error_deleting_classroom').toSentenceCase());
-      }
+      if (context.mounted) AppSnackbar.error(context, AppHelper.translate('error_deleting_classroom').toSentenceCase());
       return false;
     }
   }

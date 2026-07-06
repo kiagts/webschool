@@ -35,6 +35,9 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
   Timer? _debounceTimer;
   late TeachingAssignmentListController controller;
 
+  // Key untuk memanggil Filter Menu dari Dynamic Button
+  final GlobalKey<PopupMenuButtonState<String>> _filterMenuKey = GlobalKey<PopupMenuButtonState<String>>();
+
   @override
   void initState() {
     super.initState();
@@ -44,7 +47,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
 
   void _onSearchTextChanged(String text) {
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 500), () {
+    _debounceTimer = Timer(const Duration(milliseconds: 400), () {
       controller.searchQuery.value = text;
     });
   }
@@ -70,7 +73,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("Teaching Assignments", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text("Assignments", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -81,17 +84,17 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
         slivers: [
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Obx(
                     () => Text(
-                      "Total ${controller.totalAssignments.value} Records",
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                      "${controller.totalAssignments.value} Records",
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(child: searchWidget()),
@@ -115,7 +118,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Teaching Assignments", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text("Teaching Assignments", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -123,24 +126,24 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1200),
+          constraints: const BoxConstraints(maxWidth: 1100),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(kSpacing, 0, kSpacing, kSpacing),
             child: Container(
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.06)),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 24, offset: const Offset(0, -4)),
+                  BoxShadow(color: Colors.black.withOpacity(0.015), blurRadius: 16, offset: const Offset(0, 4)),
                 ],
               ),
               child: Column(
                 children: [
                   // Desktop Header
                   Padding(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -152,21 +155,21 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                               children: [
                                 Text(
                                   "Assignments Overview",
-                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
+                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 2),
                                 Obx(
                                   () => Text(
                                     "Showing ${controller.totalAssignments.value} teaching records",
-                                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
+                                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 12, fontWeight: FontWeight.w600),
                                   ),
                                 ),
                               ],
                             ),
                             Row(
                               children: [
-                                SizedBox(width: 260, child: searchWidget()),
-                                const SizedBox(width: 16),
+                                SizedBox(width: 220, child: searchWidget()),
+                                const SizedBox(width: 12),
                                 topMenu(),
                               ],
                             ),
@@ -176,8 +179,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                       ],
                     ),
                   ),
-                  Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.3)),
-
+                  Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.06)),
                   Expanded(child: _buildMainContent(isDesktop: true)),
                 ],
               ),
@@ -188,35 +190,35 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
     );
   }
 
-  // --- MODERN SEARCH WIDGET ---
+  // --- MODERN COMPACT SEARCH WIDGET ---
   Widget searchWidget() => SizedBox(
-    height: 40,
+    height: 38,
     child: TextField(
       controller: _searchTextController,
       onChanged: _onSearchTextChanged,
-      style: const TextStyle(fontSize: 13),
+      style: const TextStyle(fontSize: 12),
       decoration: InputDecoration(
         hintText: "Search teacher, subject...",
-        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 13),
-        prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 12),
+        prefixIcon: Icon(EvaIcons.searchOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
         filled: true,
         fillColor: Theme.of(context).scaffoldBackgroundColor,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.08)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.08)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.5)),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3)),
         ),
         suffixIcon: _searchTextController.text.isNotEmpty
             ? IconButton(
-                icon: Icon(EvaIcons.closeCircle, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                icon: Icon(EvaIcons.closeCircle, size: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
                 onPressed: () {
                   _searchTextController.clear();
                   controller.searchQuery.value = '';
@@ -261,10 +263,10 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
       if (chips.isEmpty) return const SizedBox.shrink();
 
       return Padding(
-        padding: const EdgeInsets.only(top: 16),
+        padding: const EdgeInsets.only(top: 12),
         child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: 6,
+          runSpacing: 6,
           children: chips,
         ),
       );
@@ -273,23 +275,23 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
 
   Widget _filterChip(String label, VoidCallback onRemove) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: Theme.of(context).primaryColor.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.3)),
+        color: Theme.of(context).primaryColor.withOpacity(0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.1)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).primaryColor),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           InkWell(
             onTap: onRemove,
-            child: Icon(EvaIcons.closeCircle, size: 16, color: Theme.of(context).primaryColor),
+            child: Icon(EvaIcons.closeCircle, size: 14, color: Theme.of(context).primaryColor),
           ),
         ],
       ),
@@ -299,155 +301,157 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
   // --- TOP MENU BUTTONS & SOFT FILTER POPUP ---
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodySmall;
 
     return Wrap(
-      spacing: 8,
+      spacing: 6,
       children: [
         Obx(
-          () => PopupMenuButton<String>(
-            color: Theme.of(context).cardColor,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            elevation: 8,
-            shadowColor: Colors.black.withOpacity(0.1),
-            offset: const Offset(0, 45),
-            onSelected: (value) async {
-              if (value == 'classroom') {
-                AppModal.show(
-                  context: context,
-                  builder: (ctx) => ClassroomPickerDialog(
-                    selectedClassroom: controller.selectedClassroom,
-                    onClassroomSelected: (classroom) {
-                      controller.selectedClassroom.value = classroom;
-                      controller.refreshData();
-                    },
-                  ),
-                );
-              } else if (value == 'subject') {
-                AppModal.show(
-                  context: context,
-                  builder: (ctx) => SubjectPickerDialog(
-                    selectedSubject: controller.selectedSubject,
-                    onSubjectSelected: (subject) {
-                      controller.selectedSubject.value = subject;
-                      controller.refreshData();
-                    },
-                  ),
-                );
-              } else if (value == 'teacher') {
-                AppModal.show(
-                  context: context,
-                  builder: (ctx) => TeacherPickerDialog(
-                    selectedTeacher: controller.selectedTeacher,
-                    onTeacherSelected: (teacher) {
-                      controller.selectedTeacher.value = teacher;
-                      controller.refreshData();
-                    },
-                  ),
-                );
-              } else if (value == 'reset') {
-                if (controller.selectedSubject.value != null || controller.selectedClassroom.value != null || controller.selectedTeacher.value != null) {
-                  controller.selectedSubject.value = null;
-                  controller.selectedClassroom.value = null;
-                  controller.selectedTeacher.value = null;
-                  controller.refreshData();
-                }
-              }
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'classroom',
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Obx(
-                  () => Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(color: primary.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                        child: Icon(EvaIcons.inboxOutline, size: 18, color: controller.selectedClassroom.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+          () => badges.Badge(
+            showBadge: controller.selectedTeacher.value != null || controller.selectedSubject.value != null || controller.selectedClassroom.value != null,
+            badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: primary, padding: const EdgeInsets.all(4)),
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                // Hidden Popup Menu
+                PopupMenuButton<String>(
+                  key: _filterMenuKey,
+                  color: Theme.of(context).cardColor,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  elevation: 8,
+                  offset: const Offset(0, 50),
+                  onSelected: (value) async {
+                    if (value == 'classroom') {
+                      AppModal.show(
+                        context: context,
+                        builder: (ctx) => ClassroomPickerDialog(
+                          selectedClassroom: controller.selectedClassroom,
+                          onClassroomSelected: (c) {
+                            controller.selectedClassroom.value = c;
+                            controller.refreshData();
+                          },
+                        ),
+                      );
+                    } else if (value == 'subject') {
+                      AppModal.show(
+                        context: context,
+                        builder: (ctx) => SubjectPickerDialog(
+                          selectedSubject: controller.selectedSubject,
+                          onSubjectSelected: (s) {
+                            controller.selectedSubject.value = s;
+                            controller.refreshData();
+                          },
+                        ),
+                      );
+                    } else if (value == 'teacher') {
+                      AppModal.show(
+                        context: context,
+                        builder: (ctx) => TeacherPickerDialog(
+                          selectedTeacher: controller.selectedTeacher,
+                          onTeacherSelected: (t) {
+                            controller.selectedTeacher.value = t;
+                            controller.refreshData();
+                          },
+                        ),
+                      );
+                    } else if (value == 'reset') {
+                      if (controller.selectedSubject.value != null || controller.selectedClassroom.value != null || controller.selectedTeacher.value != null) {
+                        controller.selectedSubject.value = null;
+                        controller.selectedClassroom.value = null;
+                        controller.selectedTeacher.value = null;
+                        controller.refreshData();
+                      }
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'classroom',
+                      height: 42,
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(color: primary.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
+                            child: Icon(EvaIcons.layoutOutline, size: 16, color: controller.selectedClassroom.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            "Filter by Class",
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: controller.selectedClassroom.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 14),
-                      Text(
-                        AppHelper.translate('select_classroom').toSentenceCase(),
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedClassroom.value != null ? primary : Theme.of(context).colorScheme.onSurface),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'subject',
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Obx(
-                  () => Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(color: primary.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                        child: Icon(Remix.book_read_line, size: 18, color: controller.selectedSubject.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                      ),
-                      const SizedBox(width: 14),
-                      Text(
-                        AppHelper.translate('select_subject').toSentenceCase(),
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedSubject.value != null ? primary : Theme.of(context).colorScheme.onSurface),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'teacher',
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Obx(
-                  () => Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(color: primary.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                        child: Icon(Remix.user_3_line, size: 18, color: controller.selectedTeacher.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                      ),
-                      const SizedBox(width: 14),
-                      Text(
-                        AppHelper.translate('select_teacher').toSentenceCase(),
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedTeacher.value != null ? primary : Theme.of(context).colorScheme.onSurface),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const PopupMenuDivider(),
-              PopupMenuItem(
-                value: 'reset',
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(color: Colors.redAccent.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                      child: const Icon(Remix.refresh_line, size: 18, color: Colors.redAccent),
                     ),
-                    const SizedBox(width: 14),
-                    const Text(
-                      "Reset Filters",
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.redAccent),
+                    PopupMenuItem(
+                      value: 'subject',
+                      height: 42,
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(color: primary.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
+                            child: Icon(EvaIcons.bookOpenOutline, size: 16, color: controller.selectedSubject.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            "Filter by Subject",
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: controller.selectedSubject.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'teacher',
+                      height: 42,
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(color: primary.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
+                            child: Icon(EvaIcons.personOutline, size: 16, color: controller.selectedTeacher.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            "Filter by Teacher",
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: controller.selectedTeacher.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuDivider(height: 1, color: Theme.of(context).dividerColor),
+                    PopupMenuItem(
+                      value: 'reset',
+                      height: 42,
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(color: Colors.redAccent.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
+                            child: const Icon(EvaIcons.refreshOutline, size: 16, color: Colors.redAccent),
+                          ),
+                          const SizedBox(width: 12),
+                          const Text(
+                            "Reset Filters",
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.redAccent),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
+                  child: const SizedBox(width: 1, height: 1), // Invisible trigger
                 ),
-              ),
-            ],
-            child: badges.Badge(
-              showBadge: controller.selectedTeacher.value != null || controller.selectedSubject.value != null || controller.selectedClassroom.value != null,
-              badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: primary),
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+
+                // Visible Dynamic Button
+                DynamicButton(
+                  onTap: () {
+                    _filterMenuKey.currentState?.showButtonMenu();
+                  },
+                  backgroundColor: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(10),
+                  minimumSize: const Size(38, 45),
+                  builder: (isHovered) => Icon(EvaIcons.funnelOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
                 ),
-                child: Icon(EvaIcons.funnelOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-              ),
+              ],
             ),
           ),
         ),
@@ -459,17 +463,17 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
           },
           backgroundColor: primary,
           hoverColor: primary.withOpacity(0.8),
-          borderRadius: BorderRadius.circular(12),
-          minimumSize: const Size(40, 40),
+          borderRadius: BorderRadius.circular(10),
+          minimumSize: const Size(38, 45),
           builder: (isHovered) => Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(EvaIcons.plus, color: Colors.white, size: 18),
+              const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                Text(
+                const Text(
                   "Add Assign",
-                  style: body?.copyWith(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ],
             ],
@@ -483,7 +487,7 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
   Widget _buildMainContent({bool isDesktop = false}) {
     return Obx(() {
       if (controller.firstLoading.value) {
-        return SizedBox(height: 300, child: const Center(child: LoadingAnimationWidget()));
+        return const SizedBox(height: 300, child: Center(child: LoadingAnimationWidget()));
       }
 
       if (controller.items.isEmpty) {
@@ -492,16 +496,16 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const SizedBox(height: 40),
-              Icon(EvaIcons.layersOutline, size: 48, color: Theme.of(context).dividerColor),
-              const SizedBox(height: 16),
-              Text("No assignments found.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+              Icon(EvaIcons.layersOutline, size: 40, color: Theme.of(context).dividerColor.withOpacity(0.4)),
+              const SizedBox(height: 12),
+              Text("No assignments found.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 12)),
             ],
           ),
         );
       }
 
       return SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(kSpacing, isDesktop ? 24 : kSpacing, kSpacing, 100),
+        padding: EdgeInsets.fromLTRB(kSpacing, isDesktop ? 16 : 8, kSpacing, 100),
         physics: const BouncingScrollPhysics(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -511,37 +515,30 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
               physics: const NeverScrollableScrollPhysics(),
               itemCount: controller.items.length,
               padding: EdgeInsets.zero,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              separatorBuilder: (_, __) => const SizedBox(height: 8), // Compact gap
               itemBuilder: (context, index) {
                 final assignment = controller.items[index];
                 return _buildCompactAssignmentRow(assignment);
               },
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 14),
 
-            // INFINITE PAGINATION LOAD MORE BUTTON
             if (controller.hasMorePages.value)
               Center(
                 child: DynamicButton(
                   onTap: controller.isLoading.value ? null : () => controller.loadMore(),
                   backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                   hoverColor: Theme.of(context).primaryColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(14),
+                  minimumSize: const Size(120, 36),
                   builder: (isHovered) => Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (controller.isLoading.value)
-                        SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).primaryColor),
-                        )
-                      else
-                        Icon(EvaIcons.arrowDownwardOutline, size: 16, color: Theme.of(context).primaryColor),
-                      const SizedBox(width: 8),
+                      if (controller.isLoading.value) SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).primaryColor)) else Icon(EvaIcons.arrowDownwardOutline, size: 14, color: Theme.of(context).primaryColor),
+                      const SizedBox(width: 6),
                       Text(
                         controller.isLoading.value ? "Loading..." : "Load More",
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                       ),
                     ],
                   ),
@@ -556,11 +553,11 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
   // --- COMPACT ASSIGNMENT ROW ---
   Widget _buildCompactAssignmentRow(TeachingAssignmentModel assignment) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
         color: Theme.of(context).scaffoldBackgroundColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.06)),
       ),
       child: Row(
         children: [
@@ -568,59 +565,61 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
             imageUrl: null,
             initial: AppHelper.getInitials(assignment.teacherName),
             bgColor: AppHelper.getBgImageColor(assignment.teacherId),
-            width: 44,
-            height: 44,
-            borderRadius: 44,
+            width: 40, // Compact avatar
+            height: 40,
+            borderRadius: 40,
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   assignment.teacherName ?? 'Unknown Teacher',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 6),
                 Wrap(
-                  spacing: 8,
+                  spacing: 6,
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).primaryColor.withOpacity(0.1),
+                        color: Theme.of(context).primaryColor.withOpacity(0.06),
                         borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.08)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(EvaIcons.inboxOutline, size: 12, color: Theme.of(context).primaryColor),
+                          Icon(EvaIcons.inboxOutline, size: 10, color: Theme.of(context).primaryColor),
                           const SizedBox(width: 4),
                           Text(
                             assignment.className ?? 'No Class',
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                           ),
                         ],
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Colors.orange.withOpacity(0.1),
+                        color: Colors.orange.withOpacity(0.06),
                         borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: Colors.orange.withOpacity(0.08)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Remix.book_read_line, size: 12, color: Colors.orange.shade700),
+                          Icon(EvaIcons.bookOpenOutline, size: 10, color: Colors.orange.shade700),
                           const SizedBox(width: 4),
                           Text(
                             assignment.subjectName ?? 'No Subject',
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.orange.shade700),
+                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.orange.shade700),
                           ),
                         ],
                       ),
@@ -636,14 +635,13 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
             children: [
               Text(
                 '${assignment.weeklyMeetings ?? 0} Hrs',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.35)),
               ),
-              const SizedBox(height: 4),
-              // Modern Action Popup Menu
+              const SizedBox(height: 2),
               PopupMenuButton<String>(
-                icon: Icon(EvaIcons.moreHorizontalOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                elevation: 4,
+                icon: Icon(EvaIcons.moreHorizontalOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                elevation: 6,
                 offset: const Offset(0, 30),
                 onSelected: (value) async {
                   if (value == 'edit') {
@@ -672,23 +670,25 @@ class _TeachingAssignmentManagementScreenState extends State<TeachingAssignmentM
                     menuItems.addAll([
                       PopupMenuItem(
                         value: 'edit',
+                        height: 38,
                         child: Row(
                           children: [
-                            const Icon(EvaIcons.editOutline, size: 18, color: Colors.orange),
-                            const SizedBox(width: 12),
-                            const Text('Edit', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                            const Icon(EvaIcons.editOutline, size: 16, color: Colors.orange),
+                            const SizedBox(width: 10),
+                            const Text('Edit', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                           ],
                         ),
                       ),
                       PopupMenuItem(
                         value: 'delete',
+                        height: 38,
                         child: Row(
                           children: [
-                            const Icon(EvaIcons.trashOutline, size: 18, color: Colors.redAccent),
-                            const SizedBox(width: 12),
+                            const Icon(EvaIcons.trashOutline, size: 16, color: Colors.redAccent),
+                            const SizedBox(width: 10),
                             const Text(
                               'Delete',
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.redAccent),
+                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.redAccent),
                             ),
                           ],
                         ),

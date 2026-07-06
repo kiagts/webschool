@@ -1,11 +1,11 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart'; // Added GetX import
-import 'package:remixicon_updated/remixicon_updated.dart';
+import 'package:get/get.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/controller/institution_setting_controller.dart'; // Added controller import
+import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/features/backend/face_recognition/views/biometric_management_screen.dart';
+import 'package:skulhub/features/backend/id_card_generator/views/student_id_card_print_screen.dart';
 import 'package:skulhub/features/backend/institution_attendance/views/institution_attendance_management_screen.dart';
 import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
 import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
@@ -38,6 +38,9 @@ import 'package:skulhub/features/backend/teaching_assignment/views/teaching_assi
 import 'package:skulhub/features/backend/student_admission/views/student_admission_management_screen.dart';
 import 'package:skulhub/features/backend/graduation/views/graduation_management_screen.dart';
 
+// Import Screen Tambahan
+import '../student_promotion/views/student_promotion_screen.dart';
+
 class MasterManagementDashboard extends StatelessWidget {
   const MasterManagementDashboard({super.key});
 
@@ -45,7 +48,6 @@ class MasterManagementDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).colorScheme.surface,
-      // Wrapped ResponsiveBuilder with Obx for reactivity
       body: ResponsiveBuilder(
         mobileBuilder: (context, constraints) => _buildMobile(context),
         desktopBuilder: (context, constraints) => _buildDesktop(context),
@@ -104,14 +106,12 @@ class MasterManagementDashboard extends StatelessWidget {
     final Color primaryColor = Theme.of(context).primaryColor;
     List<Widget> slivers = [];
 
-    // Fetch the controller and check the institution type
     final settingController = Get.find<InstitutionSettingController>();
     final isSchool = (settingController.schoolSetting.value?.type ?? 'school') == 'school';
 
     for (var i = 0; i < _managementCategories.length; i++) {
       var category = _managementCategories[i];
 
-      // Filter out faculty and department if it's a school
       final filteredItems = category.items.where((item) {
         if (isSchool && (item.key == 'faculty' || item.key == 'department')) {
           return false;
@@ -119,7 +119,6 @@ class MasterManagementDashboard extends StatelessWidget {
         return true;
       }).toList();
 
-      // Skip the category entirely if all items inside it are filtered out
       if (filteredItems.isEmpty) continue;
 
       slivers.add(
@@ -160,14 +159,12 @@ class MasterManagementDashboard extends StatelessWidget {
               builder: (context, constraints) {
                 final double width = constraints.maxWidth;
                 final int columnCount = ResponsiveBuilder.isDesktop(context) ? 7 : 3;
-                // Compact spacing
                 const double spacing = 12.0;
                 final double itemWidth = (width - (spacing * (columnCount - 1))) / columnCount;
 
                 return Wrap(
                   spacing: spacing,
                   runSpacing: spacing,
-                  // Use the filteredItems list instead of category.items
                   children: filteredItems.map((item) {
                     return SizedBox(
                       width: itemWidth,
@@ -186,7 +183,6 @@ class MasterManagementDashboard extends StatelessWidget {
   }
 }
 
-// --- Interactive Card Widget ---
 class InteractiveMenuCard extends StatefulWidget {
   final MenuItem item;
 
@@ -202,16 +198,8 @@ class _InteractiveMenuCardState extends State<InteractiveMenuCard> {
 
   @override
   Widget build(BuildContext context) {
-    // Base color untuk accent
     final Color primaryColor = Theme.of(context).primaryColor;
-
-    // Scale transformation logic
-    double scale = 1.0;
-    if (_isPressed) {
-      scale = 0.94; // Shrink saat di-tap
-    } else if (_isHovered) {
-      scale = 1.03; // Enlarge sedikit saat di-hover (desktop)
-    }
+    double scale = _isPressed ? 0.94 : (_isHovered ? 1.03 : 1.0);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -241,25 +229,25 @@ class _InteractiveMenuCardState extends State<InteractiveMenuCard> {
                 ),
               ],
               border: Border.all(
-                color: _isHovered ? primaryColor.withOpacity(0.3) : Colors.transparent, // Clean look tanpa border tegas
+                color: _isHovered ? primaryColor.withOpacity(0.3) : Colors.transparent,
                 width: 1,
               ),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8), // Lebih compact
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.all(10), // Ikon background lebih kecil
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: _isHovered ? primaryColor.withOpacity(0.15) : primaryColor.withOpacity(0.08), // Soft pastel background
+                      color: _isHovered ? primaryColor.withOpacity(0.15) : primaryColor.withOpacity(0.08),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       widget.item.icon,
-                      size: 22, // Ukuran ikon diperkecil agar compact
+                      size: 22,
                       color: primaryColor,
                     ),
                   ),
@@ -268,11 +256,9 @@ class _InteractiveMenuCardState extends State<InteractiveMenuCard> {
                     AppHelper.translate(widget.item.key).toTitleCase(),
                     textAlign: TextAlign.center,
                     softWrap: true,
-                    //maxLines: 2,
-                    //overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w600,
-                      fontSize: 10, // Ukuran font disesuaikan
+                      fontSize: 10,
                       color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
                       height: 1.4,
                     ),
@@ -294,17 +280,12 @@ class _InteractiveMenuCardState extends State<InteractiveMenuCard> {
   }
 }
 
-// --- Data Models ---
 class MenuCategory {
   final String title;
   final IconData icon;
   final List<MenuItem> items;
 
-  MenuCategory({
-    required this.title,
-    required this.icon,
-    required this.items,
-  });
+  MenuCategory({required this.title, required this.icon, required this.items});
 }
 
 class MenuItem {
@@ -312,27 +293,23 @@ class MenuItem {
   final IconData icon;
   final Widget targetScreen;
 
-  MenuItem({
-    required this.key,
-    required this.icon,
-    required this.targetScreen,
-  });
+  MenuItem({required this.key, required this.icon, required this.targetScreen});
 }
 
-// --- Data Kategori ---
 final List<MenuCategory> _managementCategories = [
   MenuCategory(
     title: 'User & Assignment',
     icon: EvaIcons.personOutline,
     items: [
       MenuItem(key: 'user_management', icon: EvaIcons.peopleOutline, targetScreen: const UserManagementScreen()),
-      MenuItem(
-        key: 'biometric_data', // Pastikan key ini didaftarkan di file translasi JSON Anda (misal: "biometric_data": "Biometric Faces")
-        icon: Icons.face_retouching_natural_sharp,
-        targetScreen: const BiometricManagementScreen(),
-      ),
+      MenuItem(key: 'biometric_data', icon: Icons.face_retouching_natural_sharp, targetScreen: const BiometricManagementScreen()),
       MenuItem(key: 'teaching_assignment', icon: EvaIcons.briefcaseOutline, targetScreen: const TeachingAssignmentManagementScreen()),
       MenuItem(key: 'student_admission', icon: EvaIcons.folderAddOutline, targetScreen: const StudentAdmissionManagementScreen()),
+      MenuItem(key: 'student_promotion', icon: EvaIcons.trendingUpOutline, targetScreen: const StudentPromotionScreen()),
+
+      // [TAMBAHAN: Menu Print ID Card Generator]
+      MenuItem(key: 'id_card_generator', icon: EvaIcons.creditCardOutline, targetScreen: const StudentIdCardPrintScreen()),
+
       MenuItem(key: 'graduation', icon: EvaIcons.awardOutline, targetScreen: const GraduationManagementScreen()),
     ],
   ),
@@ -370,11 +347,7 @@ final List<MenuCategory> _managementCategories = [
     items: [
       MenuItem(key: 'timetable', icon: EvaIcons.clockOutline, targetScreen: const ScheduleManagementScreen()),
       MenuItem(key: 'community', icon: EvaIcons.peopleOutline, targetScreen: const LearningCenterManagementScreen()),
-      MenuItem(
-        key: 'institution_attendance',
-        icon: EvaIcons.checkmarkSquare2Outline,
-        targetScreen: InstitutionAttendanceManagementScreen(),
-      ),
+      MenuItem(key: 'institution_attendance', icon: EvaIcons.checkmarkSquare2Outline, targetScreen: InstitutionAttendanceManagementScreen()),
     ],
   ),
   MenuCategory(

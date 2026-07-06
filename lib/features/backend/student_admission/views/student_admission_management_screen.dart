@@ -5,7 +5,7 @@ import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/models/classroom/classroom_model.dart'; // Needed for transfer class
+import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -17,7 +17,6 @@ import 'package:skulhub/utils/ui/app_modal.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 import 'package:badges/badges.dart' as badges;
 import '../components/classroom_picker_dialog.dart';
-import '../../id_card_generator/views/student_id_card_print_screen.dart';
 import '../controllers/student_admission_list_controller.dart';
 import 'student_admission_form_screen.dart';
 
@@ -33,6 +32,8 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
   Timer? _debounceTimer;
   late StudentAdmissionListController controller;
 
+  final GlobalKey<PopupMenuButtonState<String>> _filterMenuKey = GlobalKey<PopupMenuButtonState<String>>();
+
   @override
   void initState() {
     super.initState();
@@ -42,7 +43,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
 
   void _onSearchTextChanged(String text) {
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 500), () {
+    _debounceTimer = Timer(const Duration(milliseconds: 400), () {
       controller.searchQuery.value = text;
     });
   }
@@ -55,9 +56,6 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
     super.dispose();
   }
 
-  // ==========================================
-  // SYNC BOTTOM SHEET
-  // ==========================================
   void _showSyncBottomSheet(BuildContext context) {
     if (controller.selectedAdmissions.isEmpty) {
       AppSnackbar.warning(context, 'Pilih (centang) minimal satu siswa terlebih dahulu.');
@@ -71,9 +69,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
     showModalBottomSheet(
       context: context,
       backgroundColor: Theme.of(context).cardColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setState) {
@@ -83,37 +79,40 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Sinkronisasi Informasi Siswa', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
+                  Text('Sinkronisasi Data', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const SizedBox(height: 6),
                   Text(
-                    'Pilih data yang ingin diperbarui untuk ${controller.selectedAdmissions.length} siswa yang dicentang.',
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 13),
+                    'Perbarui data untuk ${controller.selectedAdmissions.length} siswa.',
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 12),
                   ),
                   const SizedBox(height: 16),
 
                   CheckboxListTile(
-                    title: const Text('Nama Siswa (beserta Search Index)', style: TextStyle(fontSize: 14)),
+                    title: const Text('Nama & Search Index', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     value: syncName,
                     onChanged: (v) => setState(() => syncName = v ?? true),
                     activeColor: Theme.of(context).primaryColor,
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
+                    visualDensity: VisualDensity.compact,
                   ),
                   CheckboxListTile(
-                    title: const Text('Foto Profil (Avatar)', style: TextStyle(fontSize: 14)),
+                    title: const Text('Foto Profil (Avatar)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     value: syncImage,
                     onChanged: (v) => setState(() => syncImage = v ?? true),
                     activeColor: Theme.of(context).primaryColor,
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
+                    visualDensity: VisualDensity.compact,
                   ),
                   CheckboxListTile(
-                    title: const Text('Nama Kelas', style: TextStyle(fontSize: 14)),
+                    title: const Text('Nama Kelas', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     value: syncClass,
                     onChanged: (v) => setState(() => syncClass = v ?? true),
                     activeColor: Theme.of(context).primaryColor,
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
+                    visualDensity: VisualDensity.compact,
                   ),
 
                   const SizedBox(height: 24),
@@ -123,7 +122,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).primaryColor,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         elevation: 0,
                       ),
                       onPressed: () {
@@ -132,15 +131,11 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                           return;
                         }
                         Navigator.pop(context);
-                        controller.syncSelectedRecords(
-                          syncName: syncName,
-                          syncImage: syncImage,
-                          syncClass: syncClass,
-                        );
+                        controller.syncSelectedRecords(syncName: syncName, syncImage: syncImage, syncClass: syncClass);
                       },
                       child: const Text(
                         'Mulai Sinkronisasi',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                     ),
                   ),
@@ -165,7 +160,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("Student Admissions", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text("Admissions", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -176,29 +171,34 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
         slivers: [
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Obx(
                     () => Text(
-                      "Total ${controller.totalAdmissions.value} Records",
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                      "${controller.totalAdmissions.value} Records",
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       Obx(
-                        () => Checkbox(
-                          value: controller.selectedAdmissions.length == controller.displayItems.length && controller.displayItems.isNotEmpty,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                          activeColor: Theme.of(context).primaryColor,
-                          onChanged: (bool? value) {
-                            if (value != null) controller.toggleSelectAll(value);
-                          },
+                        () => SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: Checkbox(
+                            value: controller.selectedAdmissions.length == controller.displayItems.length && controller.displayItems.isNotEmpty,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                            activeColor: Theme.of(context).primaryColor,
+                            onChanged: (bool? value) {
+                              if (value != null) controller.toggleSelectAll(value);
+                            },
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 10),
                       Expanded(child: searchWidget()),
                       const SizedBox(width: 8),
                       topMenu(isMobile: true),
@@ -219,7 +219,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Student Admissions", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text("Student Admissions", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -227,23 +227,23 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1200),
+          constraints: const BoxConstraints(maxWidth: 1100),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(kSpacing, 0, kSpacing, kSpacing),
             child: Container(
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.06)),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 24, offset: const Offset(0, -4)),
+                  BoxShadow(color: Colors.black.withOpacity(0.015), blurRadius: 16, offset: const Offset(0, 4)),
                 ],
               ),
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -255,13 +255,13 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                               children: [
                                 Text(
                                   "Admission Records",
-                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
+                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 2),
                                 Obx(
                                   () => Text(
                                     "Showing ${controller.totalAdmissions.value} student admissions",
-                                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
+                                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 12, fontWeight: FontWeight.w600),
                                   ),
                                 ),
                               ],
@@ -279,8 +279,8 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                SizedBox(width: 260, child: searchWidget()),
-                                const SizedBox(width: 16),
+                                SizedBox(width: 220, child: searchWidget()),
+                                const SizedBox(width: 12),
                                 topMenu(),
                               ],
                             ),
@@ -290,7 +290,7 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                       ],
                     ),
                   ),
-                  Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.3)),
+                  Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.06)),
                   Expanded(child: _buildMainContent(isDesktop: true)),
                 ],
               ),
@@ -302,33 +302,33 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
   }
 
   Widget searchWidget() => SizedBox(
-    height: 40,
+    height: 38,
     child: TextField(
       controller: _searchTextController,
       onChanged: _onSearchTextChanged,
-      style: const TextStyle(fontSize: 13),
+      style: const TextStyle(fontSize: 12),
       decoration: InputDecoration(
-        hintText: "Search student, class...",
-        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 13),
-        prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+        hintText: "Search student...",
+        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 12),
+        prefixIcon: Icon(EvaIcons.searchOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
         filled: true,
         fillColor: Theme.of(context).scaffoldBackgroundColor,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.08)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.08)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.5)),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.3)),
         ),
         suffixIcon: _searchTextController.text.isNotEmpty
             ? IconButton(
-                icon: Icon(EvaIcons.closeCircle, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                icon: Icon(EvaIcons.closeCircle, size: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
                 onPressed: () {
                   _searchTextController.clear();
                   controller.searchQuery.value = '';
@@ -369,62 +369,63 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
       }
       if (chips.isEmpty) return const SizedBox.shrink();
       return Padding(
-        padding: const EdgeInsets.only(top: 16),
-        child: Wrap(spacing: 8, runSpacing: 8, children: chips),
+        padding: const EdgeInsets.only(top: 12),
+        child: Wrap(spacing: 6, runSpacing: 6, children: chips),
       );
     });
   }
 
   Widget _filterChip(String label, VoidCallback onRemove) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: Theme.of(context).primaryColor.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.3)),
+        color: Theme.of(context).primaryColor.withOpacity(0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.1)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).primaryColor),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           InkWell(
             onTap: onRemove,
-            child: Icon(EvaIcons.closeCircle, size: 16, color: Theme.of(context).primaryColor),
+            child: Icon(EvaIcons.closeCircle, size: 14, color: Theme.of(context).primaryColor),
           ),
         ],
       ),
     );
   }
 
+  // ==========================================
+  // MODERN TOP MENU BUTTONS
+  // ==========================================
   Widget topMenu({bool isMobile = false}) {
     Color primary = Theme.of(context).colorScheme.primary;
-    TextStyle? body = Theme.of(context).textTheme.bodySmall;
 
     return Wrap(
-      spacing: 8,
+      spacing: 6,
       children: [
         Obx(
           () => controller.selectedAdmissions.isNotEmpty
               ? DynamicButton(
                   isLoading: controller.isBulkDeleting.value,
                   onTap: () => _showBulkDeleteDialog(context),
-                  backgroundColor: Colors.redAccent,
-                  hoverColor: Colors.redAccent.withOpacity(0.8),
-                  borderRadius: BorderRadius.circular(12),
-                  minimumSize: const Size(40, 40),
+                  backgroundColor: const Color(0xFFEF4444),
+                  borderRadius: BorderRadius.circular(10),
+                  minimumSize: const Size(38, 45),
                   builder: (isHovered) => Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Remix.delete_bin_4_line, color: Colors.white, size: 18),
+                      const Icon(Remix.delete_bin_4_line, color: Colors.white, size: 16),
                       if (!isMobile) ...[
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Text(
-                          '${controller.selectedAdmissions.length} Selected',
-                          style: body?.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                          '${controller.selectedAdmissions.length}',
+                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ],
@@ -433,46 +434,22 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
               : const SizedBox.shrink(),
         ),
 
-        DynamicButton(
-          onTap: () {
-            AppRoutes.pushGlobalScreen(child: const StudentIdCardPrintScreen());
-          },
-          backgroundColor: const Color(0xFF10B981),
-          hoverColor: const Color(0xFF10B981).withOpacity(0.8),
-          borderRadius: BorderRadius.circular(12),
-          minimumSize: const Size(40, 40),
-          builder: (isHovered) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Remix.ri_id_card_line, color: Colors.white, size: 18),
-              if (!isMobile) ...[
-                const SizedBox(width: 8),
-                Text(
-                  "Print ID Card",
-                  style: body?.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ],
-            ],
-          ),
-        ),
-
         Obx(
           () => DynamicButton(
             isLoading: controller.exporting.value,
             onTap: () => controller.exportToExcel(context),
-            backgroundColor: Colors.blueAccent,
-            hoverColor: Colors.blueAccent.withOpacity(0.8),
-            borderRadius: BorderRadius.circular(12),
-            minimumSize: const Size(40, 40),
+            backgroundColor: const Color(0xFF3B82F6),
+            borderRadius: BorderRadius.circular(10),
+            minimumSize: const Size(38, 45),
             builder: (isHovered) => Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Remix.file_excel_2_line, color: Colors.white, size: 18),
+                const Icon(Remix.file_excel_2_line, color: Colors.white, size: 16),
                 if (!isMobile) ...[
-                  const SizedBox(width: 8),
-                  Text(
+                  const SizedBox(width: 6),
+                  const Text(
                     "Export",
-                    style: body?.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                 ],
               ],
@@ -480,172 +457,177 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
           ),
         ),
 
+        // FILTER MENU DENGAN SOFT DESIGN & EVA ICONS
         Obx(
-          () => PopupMenuButton<String>(
-            color: Theme.of(context).cardColor,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            elevation: 8,
-            shadowColor: Colors.black.withOpacity(0.1),
-            offset: const Offset(0, 45),
-            onSelected: (value) async {
-              if (value == 'classroom') {
-                AppModal.show(
-                  context: context,
-                  builder: (ctx) => ClassroomPickerDialog(
-                    selectedClassroom: controller.selectedClassroom,
-                    onClassroomSelected: (classroom) {
-                      controller.selectedClassroom.value = classroom;
-                      controller.refreshData();
-                    },
-                  ),
-                );
-              } else if (value == 'running_year') {
-                AppModal.show(
-                  context: context,
-                  builder: (ctx) => _RunningYearPickerDialog(
-                    selectedRunningYear: controller.selectedRunningYear,
-                    runningYears: controller.runningYears,
-                    onRunningYearSelected: (year) {
-                      controller.selectedRunningYear.value = year;
-                      controller.refreshData();
-                    },
-                  ),
-                );
-              } else if (value == 'status') {
-                AppModal.show(
-                  context: context,
-                  builder: (ctx) => _StatusPickerDialog(
-                    selectedStatus: controller.selectedAdmissionStatus,
-                    onStatusSelected: (status) {
-                      controller.selectedAdmissionStatus.value = status;
-                      controller.refreshData();
-                    },
-                  ),
-                );
-              } else if (value == 'sync_data') {
-                _showSyncBottomSheet(context);
-              } else if (value == 'reset') {
-                controller.selectedClassroom.value = null;
-                controller.selectedRunningYear.value = null;
-                controller.selectedAdmissionStatus.value = null;
-                controller.refreshData(reset: true);
-              }
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'classroom',
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Obx(
-                  () => Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(color: primary.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                        child: Icon(Remix.building_2_line, size: 18, color: controller.selectedClassroom.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+          () => badges.Badge(
+            showBadge: controller.selectedClassroom.value != null || controller.selectedRunningYear.value != null || controller.selectedAdmissionStatus.value != null,
+            badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: primary, padding: const EdgeInsets.all(4)),
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                PopupMenuButton<String>(
+                  key: _filterMenuKey,
+                  color: Theme.of(context).cardColor,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  elevation: 8,
+                  offset: const Offset(0, 50),
+                  onSelected: (value) async {
+                    if (value == 'classroom') {
+                      AppModal.show(
+                        context: context,
+                        builder: (ctx) => ClassroomPickerDialog(
+                          selectedClassroom: controller.selectedClassroom,
+                          onClassroomSelected: (c) {
+                            controller.selectedClassroom.value = c;
+                            controller.refreshData();
+                          },
+                        ),
+                      );
+                    } else if (value == 'running_year') {
+                      AppModal.show(
+                        context: context,
+                        builder: (ctx) => _RunningYearPickerDialog(
+                          selectedRunningYear: controller.selectedRunningYear,
+                          runningYears: controller.runningYears,
+                          onRunningYearSelected: (y) {
+                            controller.selectedRunningYear.value = y;
+                            controller.refreshData();
+                          },
+                        ),
+                      );
+                    } else if (value == 'status') {
+                      AppModal.show(
+                        context: context,
+                        builder: (ctx) => _StatusPickerDialog(
+                          selectedStatus: controller.selectedAdmissionStatus,
+                          onStatusSelected: (s) {
+                            controller.selectedAdmissionStatus.value = s;
+                            controller.refreshData();
+                          },
+                        ),
+                      );
+                    } else if (value == 'sync_data') {
+                      _showSyncBottomSheet(context);
+                    } else if (value == 'reset') {
+                      controller.selectedClassroom.value = null;
+                      controller.selectedRunningYear.value = null;
+                      controller.selectedAdmissionStatus.value = null;
+                      controller.refreshData(reset: true);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'classroom',
+                      height: 42,
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(color: primary.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
+                            child: Icon(EvaIcons.layoutOutline, size: 16, color: controller.selectedClassroom.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            "Filter by Class",
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: controller.selectedClassroom.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 14),
-                      Text(
-                        "Filter by Classroom",
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedClassroom.value != null ? primary : Theme.of(context).colorScheme.onSurface),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'running_year',
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Obx(
-                  () => Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(color: primary.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                        child: Icon(Remix.calendar_line, size: 18, color: controller.selectedRunningYear.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                      ),
-                      const SizedBox(width: 14),
-                      Text(
-                        "Filter by Year",
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedRunningYear.value != null ? primary : Theme.of(context).colorScheme.onSurface),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'status',
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Obx(
-                  () => Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(color: primary.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                        child: Icon(Remix.user_settings_line, size: 18, color: controller.selectedAdmissionStatus.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                      ),
-                      const SizedBox(width: 14),
-                      Text(
-                        "Filter by Status",
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: controller.selectedAdmissionStatus.value != null ? primary : Theme.of(context).colorScheme.onSurface),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const PopupMenuDivider(),
-              PopupMenuItem(
-                value: 'sync_data',
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Obx(
-                  () => Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(color: Colors.blueAccent.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                        child: controller.isSyncing.value ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Remix.loop_left_line, size: 18, color: Colors.blueAccent),
-                      ),
-                      const SizedBox(width: 14),
-                      Text(
-                        controller.isSyncing.value ? "Syncing..." : "Sync Student Info",
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.blueAccent),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const PopupMenuDivider(),
-              PopupMenuItem(
-                value: 'reset',
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(color: Colors.redAccent.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                      child: const Icon(Remix.refresh_line, size: 18, color: Colors.redAccent),
                     ),
-                    const SizedBox(width: 14),
-                    const Text(
-                      "Reset Filters",
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.redAccent),
+                    PopupMenuItem(
+                      value: 'running_year',
+                      height: 42,
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(color: primary.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
+                            child: Icon(EvaIcons.calendarOutline, size: 16, color: controller.selectedRunningYear.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            "Filter by Year",
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: controller.selectedRunningYear.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'status',
+                      height: 42,
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(color: primary.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
+                            child: Icon(EvaIcons.options2Outline, size: 16, color: controller.selectedAdmissionStatus.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            "Filter by Status",
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: controller.selectedAdmissionStatus.value != null ? primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuDivider(
+                      height: 1,
+                      color: Theme.of(context).dividerColor,
+                    ),
+                    PopupMenuItem(
+                      value: 'sync_data',
+                      height: 42,
+                      child: Obx(
+                        () => Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(color: Colors.teal.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
+                              child: controller.isSyncing.value ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.teal)) : const Icon(EvaIcons.syncOutline, size: 16, color: Colors.teal),
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              controller.isSyncing.value ? "Syncing..." : "Sync User Info",
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.teal),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    PopupMenuDivider(height: 1, color: Theme.of(context).dividerColor),
+                    PopupMenuItem(
+                      value: 'reset',
+                      height: 42,
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(color: Colors.redAccent.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
+                            child: const Icon(EvaIcons.refreshOutline, size: 16, color: Colors.redAccent),
+                          ),
+                          const SizedBox(width: 12),
+                          const Text(
+                            "Reset Filters",
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.redAccent),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
+                  child: const SizedBox(width: 1, height: 1), // Invisible trigger
                 ),
-              ),
-            ],
-            child: badges.Badge(
-              showBadge: controller.selectedClassroom.value != null || controller.selectedRunningYear.value != null || controller.selectedAdmissionStatus.value != null,
-              badgeStyle: badges.BadgeStyle(shape: badges.BadgeShape.circle, badgeColor: primary),
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+
+                DynamicButton(
+                  onTap: () {
+                    _filterMenuKey.currentState?.showButtonMenu();
+                  },
+                  backgroundColor: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(10),
+                  minimumSize: const Size(38, 45),
+                  builder: (isHovered) => Icon(EvaIcons.funnelOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
                 ),
-                child: Icon(EvaIcons.funnelOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-              ),
+              ],
             ),
           ),
         ),
@@ -656,18 +638,17 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
             controller.refreshData();
           },
           backgroundColor: primary,
-          hoverColor: primary.withOpacity(0.8),
-          borderRadius: BorderRadius.circular(12),
-          minimumSize: const Size(40, 40),
+          borderRadius: BorderRadius.circular(10),
+          minimumSize: const Size(38, 45),
           builder: (isHovered) => Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(EvaIcons.plus, color: Colors.white, size: 18),
+              const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
-                Text(
+                const Text(
                   "Add Record",
-                  style: body?.copyWith(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ],
             ],
@@ -687,16 +668,16 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const SizedBox(height: 40),
-              Icon(EvaIcons.folderOutline, size: 48, color: Theme.of(context).dividerColor),
-              const SizedBox(height: 16),
-              Text("No student records found.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+              Icon(Remix.inbox_line, size: 40, color: Theme.of(context).dividerColor.withOpacity(0.4)),
+              const SizedBox(height: 12),
+              Text("No student records found.", style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 12)),
             ],
           ),
         );
       }
 
       return SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(kSpacing, isDesktop ? 24 : kSpacing, kSpacing, 100),
+        padding: EdgeInsets.fromLTRB(kSpacing, isDesktop ? 16 : 8, kSpacing, 100),
         physics: const BouncingScrollPhysics(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -715,16 +696,16 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                 child: DynamicButton(
                   onTap: controller.isLoading.value ? null : () => controller.loadMore(),
                   backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                  hoverColor: Theme.of(context).primaryColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(14),
+                  minimumSize: const Size(120, 36),
                   builder: (isHovered) => Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (controller.isLoading.value) SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).primaryColor)) else Icon(EvaIcons.arrowDownwardOutline, size: 16, color: Theme.of(context).primaryColor),
-                      const SizedBox(width: 8),
+                      if (controller.isLoading.value) SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).primaryColor)) else Icon(EvaIcons.arrowDownwardOutline, size: 14, color: Theme.of(context).primaryColor),
+                      const SizedBox(width: 6),
                       Text(
                         controller.isLoading.value ? "Loading..." : "Load More",
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                       ),
                     ],
                   ),
@@ -742,79 +723,87 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
       Color statusColor;
       switch (item.admissionStatus) {
         case 'active':
-          statusColor = Colors.green;
+          statusColor = const Color(0xFF10B981);
           break;
         case 'graduated':
-          statusColor = Colors.blue;
+          statusColor = Colors.blueAccent;
           break;
         default:
-          statusColor = Colors.red;
+          statusColor = Colors.redAccent;
       }
 
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.05) : Theme.of(context).scaffoldBackgroundColor,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.08)),
+          color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.03) : Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.2) : Theme.of(context).dividerColor.withOpacity(0.06)),
         ),
         child: Row(
           children: [
             SizedBox(
-              width: 22,
-              height: 22,
+              width: 20,
+              height: 20,
               child: Checkbox(
                 value: isSelected,
                 onChanged: (v) => controller.toggleAdmissionSelection(item.id!),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.4), width: 1.5),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.3), width: 1.5),
                 activeColor: Theme.of(context).primaryColor,
               ),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             ImageWidget(
-              imageUrl: item.studentImage, // Gambar profil denormalisasi
+              imageUrl: item.studentImage,
               initial: AppHelper.getInitials(item.name ?? 'US'),
               bgColor: AppHelper.getBgImageColor(item.id ?? ''),
-              width: 44,
-              height: 44,
-              borderRadius: 44,
+              width: 40,
+              height: 40,
+              borderRadius: 40,
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     item.name ?? 'Unknown Student',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 6),
                   Wrap(
-                    spacing: 8,
+                    spacing: 6,
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).primaryColor.withOpacity(0.06),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.08)),
+                        ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(EvaIcons.inboxOutline, size: 12, color: Theme.of(context).primaryColor),
+                            Icon(EvaIcons.inboxOutline, size: 10, color: Theme.of(context).primaryColor),
                             const SizedBox(width: 4),
                             Text(
                               item.className ?? 'No Class',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                             ),
                           ],
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: statusColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: statusColor.withOpacity(0.06),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: statusColor.withOpacity(0.08)),
+                        ),
                         child: Text(
                           (item.admissionStatus ?? '').toUpperCase(),
                           style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: statusColor),
@@ -830,25 +819,25 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
               children: [
                 Text(
                   item.runningYear ?? '',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.35)),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 PopupMenuButton<String>(
-                  icon: Icon(EvaIcons.moreHorizontalOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  elevation: 4,
+                  icon: Icon(EvaIcons.moreHorizontalOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  elevation: 6,
                   offset: const Offset(0, 30),
                   onSelected: (value) async {
                     if (value == 'delete') {
                       AppDialog.show(
                         context: context,
-                        title: AppHelper.translate('delete_confirmation').toSentenceCase(),
-                        content: AppHelper.translate('delete_item_confirmation').toSentenceCase(),
-                        confirmText: AppHelper.translate('yes').toSentenceCase(),
-                        cancelText: AppHelper.translate('cancel').toSentenceCase(),
+                        title: 'Hapus Data',
+                        content: 'Apakah Anda yakin ingin menghapus data siswa ini?',
+                        confirmText: 'Ya',
+                        cancelText: 'Batal',
                         onConfirm: () async {
                           bool success = await controller.deleteData(data: item, context: context);
-                          if (success) AppSnackbar.success(context, AppHelper.translate('student_deleted').toSentenceCase());
+                          if (success) AppSnackbar.success(context, 'Data berhasil dihapus');
                         },
                       );
                     } else if (value == 'terminate') {
@@ -860,10 +849,8 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                         context: context,
                         builder: (ctx) => ClassroomPickerDialog(
                           selectedClassroom: Rxn<ClassroomModel>(),
-                          onClassroomSelected: (classroom) async {
-                            if (classroom != null) {
-                              await controller.transferStudentClass(oldAdmission: item, targetClassroom: classroom);
-                            }
+                          onClassroomSelected: (c) async {
+                            if (c != null) await controller.transferStudentClass(oldAdmission: item, targetClassroom: c);
                           },
                         ),
                       );
@@ -873,26 +860,28 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                     if (item.admissionStatus == 'active')
                       PopupMenuItem(
                         value: 'transfer',
+                        height: 38,
                         child: Row(
                           children: const [
-                            Icon(Remix.arrow_left_right_line, size: 18, color: Colors.blueAccent),
-                            SizedBox(width: 12),
+                            Icon(Remix.arrow_left_right_line, size: 16, color: Colors.blueAccent),
+                            SizedBox(width: 10),
                             Text(
                               'Transfer Kelas',
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.blueAccent),
+                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.blueAccent),
                             ),
                           ],
                         ),
                       ),
                     PopupMenuItem(
                       value: 'delete',
+                      height: 38,
                       child: Row(
                         children: const [
-                          Icon(EvaIcons.trashOutline, size: 18, color: Colors.redAccent),
-                          SizedBox(width: 12),
+                          Icon(EvaIcons.trashOutline, size: 16, color: Colors.redAccent),
+                          SizedBox(width: 10),
                           Text(
                             'Delete',
-                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.redAccent),
+                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.redAccent),
                           ),
                         ],
                       ),
@@ -900,13 +889,14 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                     if (item.admissionStatus == 'active')
                       PopupMenuItem(
                         value: 'terminate',
+                        height: 38,
                         child: Row(
                           children: const [
-                            Icon(Remix.forbid_line, size: 18, color: Colors.orange),
-                            SizedBox(width: 12),
+                            Icon(Remix.forbid_line, size: 16, color: Colors.orange),
+                            SizedBox(width: 10),
                             Text(
                               'Terminate',
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.orange),
+                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.orange),
                             ),
                           ],
                         ),
@@ -914,13 +904,14 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
                     if (item.admissionStatus != 'active')
                       PopupMenuItem(
                         value: 'activate',
+                        height: 38,
                         child: Row(
                           children: const [
-                            Icon(Remix.checkbox_circle_line, size: 18, color: Colors.green),
-                            SizedBox(width: 12),
+                            Icon(Remix.checkbox_circle_line, size: 16, color: Colors.green),
+                            SizedBox(width: 10),
                             Text(
                               'Activate',
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.green),
+                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Colors.green),
                             ),
                           ],
                         ),
@@ -938,16 +929,18 @@ class _StudentAdmissionManagementScreenState extends State<StudentAdmissionManag
   void _showBulkDeleteDialog(BuildContext ctx) {
     AppDialog.show(
       context: ctx,
-      title: AppHelper.translate('delete_selected').toTitleCase(),
-      content: AppHelper.translate('delete_selected_confirmation', args: [controller.selectedAdmissions.length.toString()]).toSentenceCase(),
-      confirmText: AppHelper.translate('delete').toTitleCase(),
-      cancelText: AppHelper.translate('cancel').toTitleCase(),
-      onConfirm: () async {
-        await controller.bulkDeleteSelected(ctx);
-      },
+      title: 'Hapus Terpilih',
+      content: 'Apakah Anda yakin menghapus ${controller.selectedAdmissions.length} data yang dicentang?',
+      confirmText: 'Hapus',
+      cancelText: 'Batal',
+      onConfirm: () async => await controller.bulkDeleteSelected(ctx),
     );
   }
 }
+
+// ==========================================
+// SOFT & MODERN DIALOG COMPONENTS
+// ==========================================
 
 class _RunningYearPickerDialog extends StatelessWidget {
   final Rxn<String> selectedRunningYear;
@@ -967,42 +960,38 @@ class _RunningYearPickerDialog extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(AppHelper.translate('select_running_year').toTitleCase(), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          Text('Pilih Tahun Ajaran', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
           const SizedBox(height: 16),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 300),
+            constraints: const BoxConstraints(maxHeight: 320),
             child: ListView.separated(
               itemCount: runningYears.length + 1,
               padding: EdgeInsets.zero,
               shrinkWrap: true,
-              separatorBuilder: (context, index) => Divider(height: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+              separatorBuilder: (context, index) => Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.04)),
               itemBuilder: (context, index) {
-                if (index == 0) {
-                  final isSelected = selectedRunningYear.value == null;
-                  return ListTile(
+                final year = index == 0 ? null : runningYears[index - 1];
+                final label = index == 0 ? "All Years" : year!;
+                final isSelected = selectedRunningYear.value == year;
+
+                return Container(
+                  decoration: BoxDecoration(
+                    color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.06) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                     title: Text(
-                      "All Years",
-                      style: TextStyle(fontSize: 14, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500, color: isSelected ? Theme.of(context).primaryColor : null),
+                      label,
+                      style: TextStyle(fontSize: 13, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500, color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
                     ),
-                    trailing: isSelected ? Icon(EvaIcons.checkmarkCircle2, color: Theme.of(context).primaryColor) : null,
+                    trailing: isSelected ? Icon(EvaIcons.checkmarkCircle2, color: Theme.of(context).primaryColor, size: 18) : null,
                     onTap: () {
-                      onRunningYearSelected(null);
+                      onRunningYearSelected(year);
                       Navigator.pop(context);
                     },
-                  );
-                }
-                final year = runningYears[index - 1];
-                final isSelected = selectedRunningYear.value == year;
-                return ListTile(
-                  title: Text(
-                    year,
-                    style: TextStyle(fontSize: 14, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500, color: isSelected ? Theme.of(context).primaryColor : null),
                   ),
-                  trailing: isSelected ? Icon(EvaIcons.checkmarkCircle2, color: Theme.of(context).primaryColor) : null,
-                  onTap: () {
-                    onRunningYearSelected(year);
-                    Navigator.pop(context);
-                  },
                 );
               },
             ),
@@ -1031,28 +1020,37 @@ class _StatusPickerDialog extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(AppHelper.translate('select_status').toTitleCase(), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          Text('Pilih Status', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16)),
           const SizedBox(height: 16),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 300),
+            constraints: const BoxConstraints(maxHeight: 320),
             child: ListView.separated(
               itemCount: statuses.length,
               padding: EdgeInsets.zero,
               shrinkWrap: true,
-              separatorBuilder: (context, index) => Divider(height: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+              separatorBuilder: (context, index) => Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.04)),
               itemBuilder: (context, index) {
                 final status = statuses[index];
                 final isSelected = selectedStatus.value == status;
-                return ListTile(
-                  title: Text(
-                    status == null ? 'All Status' : status.toSentenceCase(),
-                    style: TextStyle(fontSize: 14, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500, color: isSelected ? Theme.of(context).primaryColor : null),
+
+                return Container(
+                  decoration: BoxDecoration(
+                    color: isSelected ? Theme.of(context).primaryColor.withOpacity(0.06) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  trailing: isSelected ? Icon(EvaIcons.checkmarkCircle2, color: Theme.of(context).primaryColor) : null,
-                  onTap: () {
-                    onStatusSelected(status);
-                    Navigator.pop(context);
-                  },
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                    title: Text(
+                      status == null ? 'All Status' : status.toSentenceCase(),
+                      style: TextStyle(fontSize: 13, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500, color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                    ),
+                    trailing: isSelected ? Icon(EvaIcons.checkmarkCircle2, color: Theme.of(context).primaryColor, size: 18) : null,
+                    onTap: () {
+                      onStatusSelected(status);
+                      Navigator.pop(context);
+                    },
+                  ),
                 );
               },
             ),

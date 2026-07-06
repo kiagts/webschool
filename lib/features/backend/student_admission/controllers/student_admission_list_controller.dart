@@ -293,40 +293,30 @@ class StudentAdmissionListController extends GetxController {
   }
 
   // TRANSFER CLASS (PINDAH KELAS)
+  // TRANSFER CLASS (PINDAH KELAS)
   Future<void> transferStudentClass({
     required StudentAdmissionModel oldAdmission,
     required ClassroomModel targetClassroom,
   }) async {
     isLoading.value = true;
     try {
-      final batch = FirebaseFirestore.instance.batch();
-
-      final oldDocRef = dbRefs.studentAdmissionRef.doc(oldAdmission.id);
+      final docRef = dbRefs.studentAdmissionRef.doc(oldAdmission.id);
       final String transferDate = DateTime.now().toString().split(' ')[0];
-      final String transferNote = 'Dipindah ke kelas ${targetClassroom.name} pada $transferDate';
 
-      // Update Old Admission
-      batch.update(oldDocRef, {
-        'admission_status': 'inactive',
-        'note': oldAdmission.note != null && oldAdmission.note!.isNotEmpty ? '${oldAdmission.note} \n$transferNote' : transferNote,
+      // Menambahkan catatan agar riwayat perpindahan kelas tetap terlacak
+      final String transferNote = 'Dipindah dari kelas ${oldAdmission.className} ke ${targetClassroom.name} pada $transferDate';
+      final String updatedNote = oldAdmission.note != null && oldAdmission.note!.isNotEmpty ? '${oldAdmission.note} \n$transferNote' : transferNote;
+
+      // Buat search index baru karena className berubah
+      List<String> newIndex = _generateSearchIndex('${oldAdmission.name} ${targetClassroom.name} ${oldAdmission.runningYear} ${oldAdmission.admissionStatus}');
+
+      // Lakukan update langsung ke dokumen yang bersangkutan
+      await docRef.update({
+        'classroom_id': targetClassroom.id,
+        'className': targetClassroom.name,
+        'note': updatedNote,
+        'search_index': newIndex,
       });
-
-      // Create New Admission
-      final newDocRef = dbRefs.studentAdmissionRef.doc();
-      final newAdmission = oldAdmission.copyWith(
-        id: newDocRef.id,
-        classroomId: targetClassroom.id,
-        className: targetClassroom.name,
-        admissionStatus: 'active',
-        note: 'Pindahan dari kelas ${oldAdmission.className} pada $transferDate',
-      );
-
-      // Generate Fresh Search Index for the new record
-      List<String> newIndex = _generateSearchIndex('${newAdmission.name} ${newAdmission.className} ${newAdmission.runningYear} active');
-
-      batch.set(newDocRef, newAdmission.toFirestore()..addAll({'search_index': newIndex}));
-
-      await batch.commit();
 
       if (context.mounted) {
         AppSnackbar.success(context, 'Berhasil memindahkan ${oldAdmission.name} ke kelas ${targetClassroom.name}');

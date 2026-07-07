@@ -287,18 +287,23 @@ class UserBulkImportController extends GetxController {
             }
           }
 
+          String? registrationId = (userType.value == UserType.student || userType.value == UserType.teacher || userType.value == UserType.staff) ? regId : null;
+
+          List<String>? searchIndex = {...AppHelper.searchIndexGenerator(name), email, registrationId ?? ''}.toList();
+
+          searchIndex.removeWhere((e) => e == '');
+
           UserModel user = UserModel(
             id: uid,
             name: name,
             email: email,
             role: UserModel.userTypeString(userType.value),
-            regId: (userType.value == UserType.student || userType.value == UserType.teacher || userType.value == UserType.staff) ? regId : null,
-            // LOGIKA TEACHER CODE HANYA UNTUK GURU
+            regId: registrationId,
             teacherCode: userType.value == UserType.teacher ? (teacherCode.isNotEmpty ? teacherCode : null) : null,
             phone: phone.isNotEmpty ? phone : null,
             address: address.isNotEmpty ? address : null,
             birthdate: parsedBirthdate,
-            searchIndex: AppHelper.searchIndexGenerator(name),
+            searchIndex: searchIndex,
             status: UserStatus.active,
           );
 
@@ -311,9 +316,10 @@ class UserBulkImportController extends GetxController {
               id: admRef.id,
               userId: uid,
               classroomId: selectedClassroom.value?.id,
+              className: selectedClassroom.value?.name,
               runningYear: currentYear,
               name: name,
-              searchIndex: AppHelper.searchIndexGenerator(name),
+              searchIndex: searchIndex,
               admissionStatus: 'active',
               facultyId: setting.schoolSetting.value?.type == 'university' ? selectedFaculty.value?.id : null,
               departmentId: setting.schoolSetting.value?.type == 'university' ? selectedDepartment.value?.id : null,

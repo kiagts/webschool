@@ -4,6 +4,10 @@ import 'package:file_saver/file_saver.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
@@ -16,7 +20,6 @@ import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
-import 'package:cloud_firestore/cloud_firestore.dart' as firestore;
 
 class ExamMonitorController extends GetxController {
   final String examId;
@@ -35,14 +38,61 @@ class ExamMonitorController extends GetxController {
   final selectedFilter = AppHelper.translate('total').obs;
   final monitoredClasses = <ClassroomModel>[].obs;
 
-  void setFilter(String filter) {
-    selectedFilter.value = filter;
+  // --- TIME CALIBRATION (Anti-Lag & Anti-Cheat) ---
+  Duration _timeOffset = Duration.zero;
+  bool _isTimeCalibrated = false;
+
+  // Mendapatkan waktu sekarang yang sudah disinkronisasi ke server (tanpa delay await)
+  DateTime get trueTimeNowUtc => DateTime.now().toUtc().add(_timeOffset);
+
+  // --- ROLE IDENTIFICATION HELPERS ---
+  bool get isAdmin => ['admin'].contains(userController.userData.value?.role);
+
+  bool hasAcademicRights(String classId) {
+    if (isAdmin) return true;
+    final uid = userController.userData.value?.id;
+    final e = exam.value;
+    if (e == null || uid == null) return false;
+    return e.teacherIds.contains(uid) || (e.classTeachers[classId]?.contains(uid) ?? false);
   }
+
+  bool hasTechnicalRights(String classId) {
+    if (isAdmin) return true;
+    final uid = userController.userData.value?.id;
+    final e = exam.value;
+    if (e == null || uid == null) return false;
+    return e.proctorIds.contains(uid) || e.pengawasIds.contains(uid) || (e.classProctors[classId]?.contains(uid) ?? false) || (e.classPengawas[classId]?.contains(uid) ?? false);
+  }
+
+  bool canPrintToken() {
+    if (isAdmin) return true;
+    final uid = userController.userData.value?.id;
+    final e = exam.value;
+    if (e == null || uid == null) return false;
+    bool isGlobalProctor = e.proctorIds.contains(uid);
+    bool isClassProctor = e.classProctors.values.any((list) => list.contains(uid));
+    return isGlobalProctor || isClassProctor;
+  }
+
+  void setFilter(String filter) => selectedFilter.value = filter;
 
   @override
   void onInit() {
     super.onInit();
+    _calibrateTime();
     _loadMonitorData();
+  }
+
+  Future<void> _calibrateTime() async {
+    try {
+      final internetTimeUtc = await AppService.getInternetTime(returnUtc: true);
+      if (internetTimeUtc != null) {
+        _timeOffset = internetTimeUtc.difference(DateTime.now().toUtc());
+        _isTimeCalibrated = true;
+      }
+    } catch (e) {
+      debugPrint("Gagal kalibrasi waktu di ExamMonitor: $e");
+    }
   }
 
   Future<void> _loadMonitorData() async {
@@ -61,32 +111,27 @@ class ExamMonitorController extends GetxController {
 
       List<String> relevantClassIds = [];
 
-      if (currentUser.role == 'admin' || currentUser.role == 'adminDepartment') {
+      if (isAdmin) {
         relevantClassIds = examData.assignedClassIds;
       } else {
-        bool isSpecificClassProctor = false;
-        examData.classProctors.forEach((classId, proctors) {
-          if (proctors.contains(currentUser.id) && examData.assignedClassIds.contains(classId)) {
-            relevantClassIds.add(classId);
-            isSpecificClassProctor = true;
-          }
-        });
+        for (var classId in examData.assignedClassIds) {
+          bool isTeacher = examData.teacherIds.contains(currentUser.id) || (examData.classTeachers[classId]?.contains(currentUser.id) ?? false);
+          bool isProctor = examData.proctorIds.contains(currentUser.id) || (examData.classProctors[classId]?.contains(currentUser.id) ?? false);
+          bool isPengawas = examData.pengawasIds.contains(currentUser.id) || (examData.classPengawas[classId]?.contains(currentUser.id) ?? false);
 
-        if (!isSpecificClassProctor) {
-          relevantClassIds = examData.assignedClassIds;
+          if (isTeacher || isProctor || isPengawas) relevantClassIds.add(classId);
         }
       }
+
+      relevantClassIds = relevantClassIds.toSet().toList();
 
       if (relevantClassIds.isNotEmpty) {
         List<ClassroomModel> fetchedClasses = [];
         for (var i = 0; i < relevantClassIds.length; i += 10) {
           final chunk = relevantClassIds.skip(i).take(10).toList();
           final classDocs = await dbRefs.classroomRef.where(FieldPath.documentId, whereIn: chunk).get();
-          for (var c in classDocs.docs) {
-            fetchedClasses.add(ClassroomModel.fromFirestore(c));
-          }
+          fetchedClasses.addAll(classDocs.docs.map((c) => ClassroomModel.fromFirestore(c)));
         }
-
         fetchedClasses.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
         monitoredClasses.assignAll(fetchedClasses);
       } else {
@@ -103,14 +148,9 @@ class ExamMonitorController extends GetxController {
   Future<List<UserModel>> getStudentsForClass(String classId) async {
     try {
       List<UserModel> students = await UserService.getStudentByClass(classId);
-      students.sort((a, b) {
-        final nameA = (a.name ?? '').toLowerCase();
-        final nameB = (b.name ?? '').toLowerCase();
-        return nameA.compareTo(nameB);
-      });
+      students.sort((a, b) => (a.name ?? '').toLowerCase().compareTo((b.name ?? '').toLowerCase()));
       return students;
     } catch (e) {
-      debugPrint("Error fetching students for class $classId: $e");
       return [];
     }
   }
@@ -121,30 +161,38 @@ class ExamMonitorController extends GetxController {
     });
   }
 
-  void _showSnackBar(BuildContext context, String message, {bool isError = false}) {
+  void showSnackBar(BuildContext context, String message, {bool isError = false}) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? Colors.red.shade700 : Colors.green.shade700,
+        content: Text(message, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13)),
+        backgroundColor: isError ? Colors.red.shade700 : Colors.green.shade600,
         behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }
 
+  // --- ACTIONS: MESSAGING ---
   Future<void> sendStudentMessage(BuildContext context, String resultId, String message) async {
     try {
-      await dbRefs.examResultsRef.doc(resultId).update({'proctorMessage': message});
-      _showSnackBar(context, AppHelper.translate('msg_sent_success'));
+      String finalMessage = '';
+      if (message.trim().isNotEmpty) {
+        final senderName = userController.userData.value?.name ?? 'Pengawas';
+        finalMessage = '[$senderName]: $message';
+      }
+      await dbRefs.examResultsRef.doc(resultId).update({'proctorMessage': finalMessage});
+      showSnackBar(context, AppHelper.translate('msg_sent_success'));
     } catch (e) {
-      _showSnackBar(context, AppHelper.translate('msg_sent_failed', args: [e.toString()]), isError: true);
+      showSnackBar(context, AppHelper.translate('msg_sent_failed', args: [e.toString()]), isError: true);
     }
   }
 
+  // --- ACTIONS: TECHNICAL (PROCTOR/PENGAWAS) ---
   Future<void> toggleStudentPause(BuildContext context, ExamResultModel result, {String? pauseMessage}) async {
     try {
-      // MENGGUNAKAN WAKTU INTERNET UNTUK AKURASI DURASI
-      final now = await AppService.getInternetTime() ?? DateTime.now();
+      // Menggunakan trueTimeNowUtc (Instant/Synchronous) hasil kalibrasi
+      final now = trueTimeNowUtc;
 
       if (result.isPaused) {
         final newEndAt = now.add(Duration(seconds: result.remainingSeconds));
@@ -154,49 +202,49 @@ class ExamMonitorController extends GetxController {
           'remainingSeconds': 0,
           'proctorMessage': '',
         });
-        _showSnackBar(context, AppHelper.translate('exam_resumed'));
+        showSnackBar(context, AppHelper.translate('exam_resumed'));
       } else {
-        int remaining = 0;
-        if (result.endAt != null) {
-          remaining = result.endAt!.toDate().difference(now).inSeconds;
-          if (remaining < 0) remaining = 0;
+        int remaining = result.endAt != null ? result.endAt!.toDate().toUtc().difference(now).inSeconds : 0;
+        if (remaining < 0) remaining = 0;
+
+        String finalMessage = '';
+        if (pauseMessage != null && pauseMessage.isNotEmpty) {
+          final senderName = userController.userData.value?.name ?? 'Pengawas';
+          finalMessage = '[$senderName]: $pauseMessage';
         }
+
         await dbRefs.examResultsRef.doc(result.id).update({
           'isPaused': true,
           'remainingSeconds': remaining,
           'endAt': FieldValue.delete(),
-          if (pauseMessage != null && pauseMessage.isNotEmpty) 'proctorMessage': pauseMessage,
+          if (finalMessage.isNotEmpty) 'proctorMessage': finalMessage,
         });
-        _showSnackBar(context, AppHelper.translate('exam_paused'));
+        showSnackBar(context, AppHelper.translate('exam_paused'));
       }
     } catch (e) {
-      _showSnackBar(context, AppHelper.translate('pause_resume_failed', args: [e.toString()]), isError: true);
+      showSnackBar(context, 'Gagal menjeda/melanjutkan ujian: $e', isError: true);
     }
   }
 
   Future<void> suspendStudentExam(BuildContext context, String resultId) async {
     try {
-      await _forceSubmitAndGradeExam(
-        context,
-        resultId,
-        ExamResultStatus.suspended,
-        AppHelper.translate('exam_force_stopped_msg'),
-      );
-      _showSnackBar(context, AppHelper.translate('exam_suspended_success'));
+      await _forceSubmitAndGradeExam(context, resultId, ExamResultStatus.suspended, "Ujian dihentikan paksa oleh pengawas.");
+      showSnackBar(context, AppHelper.translate('exam_suspended_success'));
     } catch (e) {
-      _showSnackBar(context, AppHelper.translate('exam_suspend_failed', args: [e.toString()]), isError: true);
+      showSnackBar(context, 'Gagal menghentikan ujian: $e', isError: true);
     }
   }
 
   Future<void> markExamAsDone(BuildContext context, String resultId) async {
     try {
-      await _forceSubmitAndGradeExam(context, resultId, ExamResultStatus.submitted, AppHelper.translate('exam_manual_finish_msg'));
-      _showSnackBar(context, AppHelper.translate('exam_marked_done_success'));
+      await _forceSubmitAndGradeExam(context, resultId, ExamResultStatus.submitted, "Diselesaikan manual oleh pengawas.");
+      showSnackBar(context, AppHelper.translate('exam_marked_done_success'));
     } catch (e) {
-      _showSnackBar(context, AppHelper.translate('exam_mark_done_failed', args: [e.toString()]), isError: true);
+      showSnackBar(context, 'Gagal menandai selesai: $e', isError: true);
     }
   }
 
+  // --- ACTIONS: ADMIN ONLY ---
   Future<void> resetStudentExam(BuildContext context, String resultId) async {
     try {
       await dbRefs.examResultsRef.doc(resultId).update({
@@ -209,14 +257,24 @@ class ExamMonitorController extends GetxController {
         'timeSpentSeconds': 0,
         'remainingSeconds': 0,
         'isPaused': false,
-        'proctorMessage': AppHelper.translate('exam_reset_msg'),
+        'proctorMessage': "Ujian telah di-reset oleh Admin.",
       });
-      _showSnackBar(context, AppHelper.translate('exam_reset_success'));
+      showSnackBar(context, AppHelper.translate('exam_reset_success'));
     } catch (e) {
-      _showSnackBar(context, AppHelper.translate('exam_reset_failed', args: [e.toString()]), isError: true);
+      showSnackBar(context, 'Gagal mereset ujian: $e', isError: true);
     }
   }
 
+  Future<void> deleteStudentExam(BuildContext context, String resultId) async {
+    try {
+      await dbRefs.examResultsRef.doc(resultId).delete();
+      showSnackBar(context, AppHelper.translate('exam_delete_success'));
+    } catch (e) {
+      showSnackBar(context, 'Gagal menghapus: $e', isError: true);
+    }
+  }
+
+  // --- ACTIONS: ACADEMIC (TEACHER/ADMIN) ---
   Future<void> resyncStudentScore(BuildContext context, String resultId, {bool showSnack = true}) async {
     try {
       final resultDoc = await dbRefs.examResultsRef.doc(resultId).get();
@@ -241,19 +299,14 @@ class ExamMonitorController extends GetxController {
         final question = questionMap[questionId];
 
         if (question == null || question.mark == null) continue;
-
         maxTotalMark += question.mark!;
 
         if (answer != null) {
           answer.maxMark = question.mark!;
-
           if (question.questionType == QuestionType.mcqSingleAnswer) {
             final questionAnswerList = [...(question.mcqAnswers ?? [])];
             final userAnswerList = [...(answer.mcqAnswer)];
-            if (userAnswerList.length != 1 || questionAnswerList.length != 1) {
-              answer.mark = 0;
-              answer.isCorrect = false;
-            } else if (questionAnswerList.first == userAnswerList.first) {
+            if (userAnswerList.length == 1 && questionAnswerList.length == 1 && questionAnswerList.first == userAnswerList.first) {
               totalMark += question.mark!;
               answer.mark = question.mark!;
               answer.isCorrect = true;
@@ -262,65 +315,40 @@ class ExamMonitorController extends GetxController {
               answer.isCorrect = false;
             }
           } else if (question.questionType == QuestionType.mcqMultipleAnswer) {
-            if ((question.mcqAnswers ?? []).isEmpty || (question.mcqOptions ?? []).isEmpty) {
-              answer.mark = 0;
-              answer.isCorrect = false;
-            } else {
-              final correctAnswers = [...(question.mcqAnswers ?? [])];
-              final userAnswers = [...(answer.mcqAnswer)];
-
-              int correctCount = 0;
-              for (var ua in userAnswers) {
-                if (correctAnswers.contains(ua)) {
-                  correctCount++;
-                }
-              }
-              double percentage = correctCount / correctAnswers.length;
-              if (percentage > 1.0) percentage = 1.0;
-
-              answer.mark = (percentage * question.mark!).clamp(0.0, question.mark!);
-              totalMark += answer.mark;
-              answer.isCorrect = (answer.mark == question.mark!);
+            final correctAnswers = [...(question.mcqAnswers ?? [])];
+            final userAnswers = [...(answer.mcqAnswer)];
+            int correctCount = 0;
+            for (var ua in userAnswers) {
+              if (correctAnswers.contains(ua)) correctCount++;
             }
+            double percentage = correctAnswers.isNotEmpty ? correctCount / correctAnswers.length : 0.0;
+            answer.mark = (percentage * question.mark!).clamp(0.0, question.mark!);
+            totalMark += answer.mark;
+            answer.isCorrect = (answer.mark == question.mark!);
           } else if (question.questionType == QuestionType.crossWord) {
             final questionAnswerList = (question.crosswordAnswers ?? []).map((e) => e.toString().trim().toLowerCase()).toList();
             final userAnswerList = (answer.crosswordAnswer).map((e) => e.toString().trim().toLowerCase()).toList();
-
-            if (questionAnswerList.isEmpty) {
-              answer.mark = 0;
-              answer.isCorrect = false;
-            } else {
+            if (questionAnswerList.isNotEmpty) {
               int correctCount = 0;
-              int totalCrosswordAnswers = questionAnswerList.length;
-
               for (var ua in userAnswerList) {
-                if (ua.isNotEmpty && questionAnswerList.contains(ua)) {
-                  correctCount++;
-                }
+                if (ua.isNotEmpty && questionAnswerList.contains(ua)) correctCount++;
               }
-
-              double percentage = correctCount / totalCrosswordAnswers;
+              double percentage = correctCount / questionAnswerList.length;
               if (percentage > 1.0) percentage = 1.0;
-
               answer.mark = percentage * question.mark!;
               totalMark += answer.mark;
               answer.isCorrect = (answer.mark == question.mark!);
+            } else {
+              answer.mark = 0;
+              answer.isCorrect = false;
             }
-          } else if (question.questionType == QuestionType.subjective) {
-            if (question.subjectiveAutoValidate ?? false) {
-              if ((question.subjectivePossibleAnswers ?? []).isEmpty) {
-                answer.mark = 0;
-                answer.isCorrect = false;
-              } else {
-                final userAnswerText = answer.subjectiveAnswer.trim().toLowerCase();
-                final possibleAnswers = question.subjectivePossibleAnswers!.map((e) => e.trim().toLowerCase()).toList();
-
-                final isCorrect = possibleAnswers.contains(userAnswerText);
-                answer.mark = isCorrect ? question.mark! : 0;
-                answer.isCorrect = isCorrect;
-                totalMark += answer.mark;
-              }
-            }
+          } else if (question.questionType == QuestionType.subjective && (question.subjectiveAutoValidate ?? false)) {
+            final userAnswerText = answer.subjectiveAnswer.trim().toLowerCase();
+            final possibleAnswers = (question.subjectivePossibleAnswers ?? []).map((e) => e.trim().toLowerCase()).toList();
+            final isCorrect = possibleAnswers.contains(userAnswerText);
+            answer.mark = isCorrect ? question.mark! : 0;
+            answer.isCorrect = isCorrect;
+            totalMark += answer.mark;
           }
         }
       }
@@ -336,28 +364,33 @@ class ExamMonitorController extends GetxController {
         'passingStatus': examPassingStatusRequest(passingStatus),
       });
 
-      if (showSnack) _showSnackBar(context, 'Berhasil melakukan sinkronisasi nilai.');
+      if (showSnack) showSnackBar(context, 'Berhasil melakukan sinkronisasi nilai.');
     } catch (e) {
-      if (showSnack) _showSnackBar(context, 'Gagal sinkronisasi: $e', isError: true);
+      if (showSnack) showSnackBar(context, 'Gagal sinkronisasi: $e', isError: true);
     }
   }
 
   Future<void> bulkResyncClassScores(BuildContext context, String classId) async {
     if (isResyncing.value) return;
-    isResyncing.value = true;
+    if (!hasAcademicRights(classId)) {
+      showSnackBar(context, 'Anda tidak memiliki hak akademik di kelas ini.', isError: true);
+      return;
+    }
 
+    isResyncing.value = true;
     try {
       final resultsSnapshot = await dbRefs.examResultsRef.where('examId', isEqualTo: examId).where('classroomId', isEqualTo: classId).get();
-
-      int count = 0;
-      for (var doc in resultsSnapshot.docs) {
-        await resyncStudentScore(context, doc.id, showSnack: false);
-        count++;
+      if (resultsSnapshot.docs.isEmpty) {
+        showSnackBar(context, 'Belum ada data nilai di kelas ini.', isError: true);
+        return;
       }
 
-      _showSnackBar(context, 'Berhasil sinkronisasi ulang nilai untuk $count siswa.');
+      for (var doc in resultsSnapshot.docs) {
+        await resyncStudentScore(context, doc.id, showSnack: false);
+      }
+      showSnackBar(context, 'Resynchronize berhasil untuk ${resultsSnapshot.docs.length} siswa.');
     } catch (e) {
-      _showSnackBar(context, 'Gagal sinkronisasi massal: $e', isError: true);
+      showSnackBar(context, 'Gagal sinkronisasi massal: $e', isError: true);
     } finally {
       isResyncing.value = false;
     }
@@ -366,168 +399,174 @@ class ExamMonitorController extends GetxController {
   Future<void> _forceSubmitAndGradeExam(BuildContext context, String resultId, ExamResultStatus status, String proctorMessage) async {
     try {
       final resultDoc = await dbRefs.examResultsRef.doc(resultId).get();
-      if (!resultDoc.exists) throw Exception("Exam result document not found");
+      if (!resultDoc.exists) throw Exception("Document not found");
 
       final examResult = ExamResultModel.fromFirestore(resultDoc);
-      final listAnswer = examResult.answers.toList();
 
-      final listQuestion = await FirebaseService.getItemsByListId<QuestionModel>(
-        collectionRef: dbRefs.questionRef,
-        listIds: examResult.questions.map((e) => e.toString()).toList(),
-        fromFirestore: (doc) => QuestionModel.fromFirestore(doc),
-      );
+      // Menggunakan trueTimeNowUtc (Instant/Synchronous)
+      final now = trueTimeNowUtc;
+      final spentTime = now.difference((examResult.startAt ?? Timestamp.now()).toDate().toUtc()).inSeconds;
 
-      final questionMap = {for (var q in listQuestion) q.id!: q};
-
-      double maxTotalMark = 0;
-      double totalMark = 0;
-      ExamPassingStatus passingStatus;
-      bool isValidated = true;
-
-      for (final questionId in examResult.questions) {
-        final answer = listAnswer.firstWhereOrNull((element) => element.questionId == questionId);
-        final question = questionMap[questionId];
-
-        if (question == null || question.mark == null) continue;
-
-        maxTotalMark += question.mark!;
-
-        if (answer != null) {
-          answer.maxMark = question.mark!;
-
-          if (question.questionType == QuestionType.mcqSingleAnswer) {
-            final questionAnswerList = [...(question.mcqAnswers ?? [])];
-            final userAnswerList = [...(answer.mcqAnswer)];
-            if (userAnswerList.length != 1 || questionAnswerList.length != 1) {
-              answer.mark = 0;
-              answer.isCorrect = false;
-            } else if (questionAnswerList.first == userAnswerList.first) {
-              totalMark += question.mark!;
-              answer.mark = question.mark!;
-              answer.isCorrect = true;
-            } else {
-              answer.mark = 0;
-              answer.isCorrect = false;
-            }
-          } else if (question.questionType == QuestionType.mcqMultipleAnswer) {
-            if ((question.mcqAnswers ?? []).isEmpty || (question.mcqOptions ?? []).isEmpty) {
-              answer.mark = 0;
-              answer.isCorrect = false;
-            } else {
-              final correctAnswers = [...(question.mcqAnswers ?? [])];
-              final userAnswers = [...(answer.mcqAnswer)];
-
-              int correctCount = 0;
-              for (var ua in userAnswers) {
-                if (correctAnswers.contains(ua)) {
-                  correctCount++;
-                }
-              }
-
-              double percentage = correctCount / correctAnswers.length;
-              if (percentage > 1.0) percentage = 1.0;
-
-              answer.mark = (percentage * question.mark!).clamp(0.0, question.mark!);
-              totalMark += answer.mark;
-              answer.isCorrect = (answer.mark == question.mark!);
-            }
-          } else if (question.questionType == QuestionType.crossWord) {
-            final questionAnswerList = (question.crosswordAnswers ?? []).map((e) => e.toString().trim().toLowerCase()).toList();
-            final userAnswerList = (answer.crosswordAnswer).map((e) => e.toString().trim().toLowerCase()).toList();
-
-            if (questionAnswerList.isEmpty) {
-              answer.mark = 0;
-              answer.isCorrect = false;
-            } else {
-              int correctCount = 0;
-              int totalCrosswordAnswers = questionAnswerList.length;
-
-              for (var ua in userAnswerList) {
-                if (ua.isNotEmpty && questionAnswerList.contains(ua)) {
-                  correctCount++;
-                }
-              }
-
-              double percentage = correctCount / totalCrosswordAnswers;
-              if (percentage > 1.0) percentage = 1.0;
-
-              answer.mark = percentage * question.mark!;
-              totalMark += answer.mark;
-              answer.isCorrect = (answer.mark == question.mark!);
-            }
-          } else if (question.questionType == QuestionType.subjective) {
-            if (question.subjectiveAutoValidate ?? false) {
-              if ((question.subjectivePossibleAnswers ?? []).isEmpty) {
-                answer.mark = 0;
-                answer.isCorrect = false;
-              } else {
-                final userAnswerText = answer.subjectiveAnswer.trim().toLowerCase();
-                final possibleAnswers = question.subjectivePossibleAnswers!.map((e) => e.trim().toLowerCase()).toList();
-
-                final isCorrect = possibleAnswers.contains(userAnswerText);
-                answer.mark = isCorrect ? question.mark! : 0;
-                answer.isCorrect = isCorrect;
-                totalMark += answer.mark;
-              }
-            } else {
-              isValidated = false;
-              answer.mark = 0;
-              answer.isCorrect = false;
-            }
-          }
-        } else {
-          listAnswer.add(ExamResultAnswerModel(questionId: questionId, mcqAnswer: [], crosswordAnswer: [], subjectiveAnswer: '', answerFile: '', isCorrect: false, inReview: false, mark: 0, maxMark: question.mark!));
-        }
+      String finalMessage = '';
+      if (proctorMessage.isNotEmpty) {
+        final senderName = userController.userData.value?.name ?? 'Sistem';
+        finalMessage = '[$senderName]: $proctorMessage';
       }
 
-      final markPercentage = (maxTotalMark == 0) ? 0 : (totalMark / maxTotalMark) * 100;
-      passingStatus = markPercentage >= (examResult.passingGrade) ? ExamPassingStatus.passed : ExamPassingStatus.failed;
-
-      final internetTime = await AppService.getInternetTime() ?? DateTime.now();
-      final difference = internetTime.difference((examResult.startAt ?? firestore.Timestamp.now()).toDate());
-      final spentTime = difference.inSeconds;
-
       await dbRefs.examResultsRef.doc(resultId).update({
-        'answers': listAnswer.map((e) => e.toMap()).toList(),
-        'totalMark': totalMark,
-        'maxMark': maxTotalMark,
-        'markPercentage': double.tryParse('$markPercentage') ?? 0,
-        'passingStatus': examPassingStatusRequest(passingStatus),
-        'finishAt': firestore.FieldValue.serverTimestamp(),
+        'finishAt': FieldValue.serverTimestamp(),
         'timeSpentSeconds': spentTime,
         'status': examResultStatusRequest(status),
-        'isValidated': isValidated,
-        'isGraded': isValidated,
         'isPaused': false,
-        'proctorMessage': proctorMessage,
+        'proctorMessage': finalMessage,
       });
+      await resyncStudentScore(context, resultId, showSnack: false);
     } catch (e) {
       throw Exception(AppHelper.translate('grade_submit_failed', args: [e.toString()]));
     }
   }
 
-  Future<void> deleteStudentExam(BuildContext context, String resultId) async {
-    try {
-      await dbRefs.examResultsRef.doc(resultId).delete();
-      _showSnackBar(context, AppHelper.translate('exam_delete_success'));
-    } catch (e) {
-      _showSnackBar(context, AppHelper.translate('exam_delete_failed', args: [e.toString()]), isError: true);
+  // --- PRINT TOKENS PDF ---
+  Future<void> printTokensPdf(BuildContext context) async {
+    if (!canPrintToken()) {
+      showSnackBar(context, 'Hanya Admin atau Proktor yang dapat mencetak token.', isError: true);
+      return;
     }
+
+    final currentExam = exam.value;
+    if (currentExam == null) return;
+
+    final doc = pw.Document();
+    final classNames = monitoredClasses.map((c) => c.name ?? 'Unknown Class').join(', ');
+    final currentDate = AppHelper.dateFormat(timestamp: Timestamp.now(), format: 'dd MMM yyyy, HH:mm');
+
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(32),
+        build: (pw.Context context) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.center,
+            children: [
+              pw.Text('EXAM TOKEN CREDENTIALS', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, letterSpacing: 2)),
+              pw.SizedBox(height: 12),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(12),
+                decoration: pw.BoxDecoration(
+                  color: PdfColors.grey100,
+                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
+                  border: pw.Border.all(color: PdfColors.grey300),
+                ),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.center,
+                  children: [
+                    pw.Text('Online Exam Title:', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+                    pw.Text(currentExam.title, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                    pw.SizedBox(height: 4),
+                    pw.Text('Associated Classrooms:', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+                    pw.Text(classNames, style: pw.TextStyle(fontSize: 12)),
+                    pw.SizedBox(height: 4),
+                    pw.Text('Printed on: $currentDate', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 24),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.center,
+                children: [
+                  _buildPdfToken('START TOKEN', currentExam.startToken),
+                  pw.SizedBox(height: 24),
+                  pw.Container(
+                    width: 300,
+                    child: pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.center,
+                      children: [
+                        pw.Expanded(
+                          child: pw.Divider(color: PdfColors.grey400, borderStyle: pw.BorderStyle.dashed),
+                        ),
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.symmetric(horizontal: 12),
+                          child: pw.Text('FOLD HERE', style: pw.TextStyle(fontSize: 10, color: PdfColors.grey500, letterSpacing: 2)),
+                        ),
+                        pw.Expanded(
+                          child: pw.Divider(color: PdfColors.grey400, borderStyle: pw.BorderStyle.dashed),
+                        ),
+                      ],
+                    ),
+                  ),
+                  pw.SizedBox(height: 24),
+                  _buildPdfToken('END TOKEN', currentExam.endToken),
+                ],
+              ),
+              pw.Spacer(),
+              pw.Divider(color: PdfColors.grey300),
+              pw.SizedBox(height: 8),
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text('Start Token: ${currentExam.startToken?.isNotEmpty == true ? currentExam.startToken : "NOT SET"}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
+                  pw.Text('Strictly confidential. Do not share.', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
+                  pw.Text('End Token: ${currentExam.endToken?.isNotEmpty == true ? currentExam.endToken : "NOT SET"}', style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    await Printing.layoutPdf(
+      onLayout: (PdfPageFormat format) async => doc.save(),
+      name: 'Exam_Tokens_${currentExam.title.replaceAll(' ', '_')}',
+    );
   }
 
+  pw.Widget _buildPdfToken(String label, String? token) {
+    final bool hasToken = token != null && token.isNotEmpty;
+    return pw.Container(
+      padding: const pw.EdgeInsets.all(24),
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: PdfColors.grey400, width: 1.5),
+        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(16)),
+      ),
+      child: pw.Column(
+        mainAxisSize: pw.MainAxisSize.min,
+        children: [
+          pw.Text(label, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, letterSpacing: 2.0)),
+          pw.SizedBox(height: 20),
+          if (hasToken)
+            pw.Container(
+              height: 140,
+              width: 140,
+              child: pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: token, color: PdfColors.black),
+            )
+          else
+            pw.Container(
+              height: 140,
+              width: 140,
+              alignment: pw.Alignment.center,
+              child: pw.Text(
+                'NOT SET',
+                style: pw.TextStyle(fontSize: 18, color: PdfColors.red, fontWeight: pw.FontWeight.bold),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // --- EXPORT TO EXCEL ---
   void _setCell(excel_package.Sheet sheet, int colIndex, int rowIndex, dynamic value, excel_package.CellStyle style) {
     var cell = sheet.cell(excel_package.CellIndex.indexByColumnRow(columnIndex: colIndex, rowIndex: rowIndex));
-    if (value is String) {
+    if (value is String)
       cell.value = excel_package.TextCellValue(value);
-    } else if (value is int) {
+    else if (value is int)
       cell.value = excel_package.IntCellValue(value);
-    } else if (value is double) {
+    else if (value is double)
       cell.value = excel_package.DoubleCellValue(value);
-    }
     cell.cellStyle = style;
   }
 
-  // Fungsi Helper untuk membersihkan nama sheet (Excel punya limit 31 karakter & dilarang simbol tertentu)
   String _sanitizeSheetName(String name) {
     String clean = name.replaceAll(RegExp(r'[\\/?*\[\]:]'), '');
     if (clean.length > 30) return clean.substring(0, 30);
@@ -559,7 +598,6 @@ class ExamMonitorController extends GetxController {
         String sheetName = _sanitizeSheetName(classroom.name ?? 'Kelas');
         excel_package.Sheet sheet = excel[sheetName];
 
-        // --- STYLING AREA ---
         final borderSide = excel_package.Border(
           borderStyle: excel_package.BorderStyle.Thin,
           borderColorHex: excel_package.ExcelColor.fromHexString('FFD6D6D6'),
@@ -599,14 +637,12 @@ class ExamMonitorController extends GetxController {
           backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FF1A237E'),
         );
 
-        // Style khusus untuk Highlight Merah (Status Belum Mulai / Pending)
         final alertStyle = baseStyle.copyWith(
           boldVal: true,
           fontColorHexVal: excel_package.ExcelColor.white,
-          backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FFD32F2F'), // Merah Solid
+          backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FFD32F2F'),
         );
 
-        // --- DATA PREPARATION ---
         final students = await getStudentsForClass(classroom.id ?? '');
         final resultsSnapshot = await dbRefs.examResultsRef.where('examId', isEqualTo: examId).where('classroomId', isEqualTo: classroom.id).get();
 
@@ -617,7 +653,7 @@ class ExamMonitorController extends GetxController {
           AppHelper.translate('col_no').toTitleCase(),
           AppHelper.translate('col_student_name').toTitleCase(),
           AppHelper.translate('col_status').toTitleCase(),
-          AppHelper.translate('col_suspicious').toTitleCase(), // Pastikan key ini sudah ada di file terjemahan Anda
+          AppHelper.translate('col_suspicious').toTitleCase(),
           AppHelper.translate('col_answered').toTitleCase(),
           AppHelper.translate('col_mark').toTitleCase(),
           AppHelper.translate('col_start_time').toTitleCase(),
@@ -627,7 +663,6 @@ class ExamMonitorController extends GetxController {
           AppHelper.translate('col_proctor_message').toTitleCase(),
         ];
 
-        // --- DRAW PROFESSIONAL HEADER ---
         sheet.merge(excel_package.CellIndex.indexByString("A1"), excel_package.CellIndex.indexByColumnRow(columnIndex: columns.length - 1, rowIndex: 0));
         var cellA1 = sheet.cell(excel_package.CellIndex.indexByString("A1"));
         cellA1.value = excel_package.TextCellValue("LAPORAN HASIL UJIAN ONLINE");
@@ -647,7 +682,7 @@ class ExamMonitorController extends GetxController {
         cellA3.cellStyle = infoStyle.copyWith(fontSizeVal: 9, fontColorHexVal: excel_package.ExcelColor.fromHexString('FF757575'));
         sheet.setRowHeight(2, 20);
 
-        sheet.setRowHeight(3, 15); // Spasi
+        sheet.setRowHeight(3, 15);
 
         int headerRow = 4;
         sheet.setRowHeight(headerRow, 30);
@@ -655,7 +690,6 @@ class ExamMonitorController extends GetxController {
           _setCell(sheet, i, headerRow, columns[i], headerTableStyle);
         }
 
-        // --- DRAW TABLE BODY ---
         int currentRow = headerRow + 1;
         int no = 1;
 
@@ -666,7 +700,6 @@ class ExamMonitorController extends GetxController {
           _setCell(sheet, 1, currentRow, student.name ?? '-', baseStyle.copyWith(horizontalAlignVal: excel_package.HorizontalAlign.Left));
 
           if (result == null) {
-            // Highlight Merah jika data result kosong (Belum Mulai)
             _setCell(sheet, 2, currentRow, "BELUM MULAI", alertStyle);
             _setCell(sheet, 3, currentRow, "-", baseStyle);
             for (int c = 4; c < columns.length; c++) _setCell(sheet, c, currentRow, "-", baseStyle);
@@ -674,10 +707,9 @@ class ExamMonitorController extends GetxController {
             String statusText = result.status.name.toUpperCase();
             bool isPending = statusText == 'PENDING';
 
-            // Gunakan alertStyle jika statusnya PENDING, selain itu pakai baseStyle biasa
             _setCell(sheet, 2, currentRow, statusText, isPending ? alertStyle : baseStyle);
 
-            _setCell(sheet, 3, currentRow, "${result.suspiciousAttempts ?? 0} Kali", baseStyle);
+            _setCell(sheet, 3, currentRow, "${(result.suspiciousAttempts) + (result.aiSuspiciousAttempts)} Kali", baseStyle);
             _setCell(sheet, 4, currentRow, '${result.answeredCount}/${result.totalQuestionsCount}', baseStyle);
             _setCell(sheet, 5, currentRow, result.markPercentage.toStringAsFixed(1), baseStyle.copyWith(boldVal: true));
             _setCell(sheet, 6, currentRow, result.startAt != null ? result.startAt!.toDate().toString().substring(11, 16) : '-', baseStyle);
@@ -690,7 +722,6 @@ class ExamMonitorController extends GetxController {
           no++;
         }
 
-        // --- COLUMN WIDTH ADJUSTMENTS ---
         sheet.setColumnWidth(0, 6.0);
         sheet.setColumnWidth(1, 35.0);
         sheet.setColumnWidth(2, 20.0);
@@ -730,9 +761,9 @@ class ExamMonitorController extends GetxController {
         }
       }
 
-      _showSnackBar(context, "Export Berhasil!");
+      showSnackBar(context, "Export Laporan Excel Berhasil!");
     } catch (e) {
-      _showSnackBar(context, "Export Gagal: $e", isError: true);
+      showSnackBar(context, "Export Gagal: $e", isError: true);
     } finally {
       isExporting.value = false;
     }

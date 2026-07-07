@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:get/get.dart';
 import 'package:skulhub/models/online_exam/exam_event_model.dart';
 import 'package:skulhub/models/online_exam/online_exam_model.dart';
@@ -23,11 +22,29 @@ class OnlineExamFormController extends GetxController {
     this.examId,
   });
 
-  final GlobalKey<FormBuilderState> formKey = GlobalKey<FormBuilderState>();
   final FirestoreReferences dbRefs = Get.find<FirestoreReferences>();
 
   final isLoading = RxBool(false);
   final isSaving = RxBool(false);
+
+  // --- MANUAL CONTROLLERS (MENGGANTIKAN FORM BUILDER) ---
+  final titleCtrl = TextEditingController();
+  final codeCtrl = TextEditingController();
+  final startTokenCtrl = TextEditingController();
+  final endTokenCtrl = TextEditingController();
+  final allowedTimeCtrl = TextEditingController(text: '0');
+  final suspiciousTolCtrl = TextEditingController(text: '3');
+  final aiProctoringTolCtrl = TextEditingController(text: '2');
+  final durationCtrl = TextEditingController(text: '90');
+  final numberOfQuestionsController = TextEditingController();
+
+  // --- RX STATES ---
+  final selectedPlatforms = RxList<String>(['Web', 'Android', 'iOS', 'Windows']);
+  final startDate = Rx<DateTime?>(null);
+  final endDate = Rx<DateTime?>(null);
+  final isRandomQuestion = RxBool(true);
+  final kioskMode = RxBool(false);
+  final disableScreenCapture = RxBool(false);
 
   // Data Sources
   final parentEvent = Rxn<ExamEventModel>();
@@ -35,25 +52,29 @@ class OnlineExamFormController extends GetxController {
   final availableClasses = RxList<Map<String, dynamic>>([]);
   final teachers = RxList<Map<String, dynamic>>([]);
 
-  // Form Initial Data
-  Map<String, dynamic> initialValues = {};
-
   // Dropdown States
   final selectedSubject = RxnString();
   final selectedCategory = RxnString();
 
-  // UI Logic
+  // UI Toggles State
   final isSuspicionProtectionEnabled = RxBool(true);
-  final isAiProctoringEnabled = RxBool(false); // <-- State untuk AI Proctoring
+  final isAiProctoringEnabled = RxBool(false);
 
   // Advanced Configuration per Class
   final selectedClassIds = RxList<String>([]);
   final customClassSchedules = RxMap<String, ExamTimeWindow>({});
+
+  // Pemisahan 3 Role Per Kelas
+  final customClassTeachers = RxMap<String, List<String>>({});
   final customClassProctors = RxMap<String, List<String>>({});
+  final customClassPengawas = RxMap<String, List<String>>({});
 
   // Questions Configuration
-  final numberOfQuestionsController = TextEditingController();
   final examQuestions = RxList<dynamic>([]);
+
+  // Default hidden values
+  final int _defaultPassingGrade = 75;
+  final int _defaultMaxAttempts = 1;
 
   // Helper: Get Sorted Class IDs for UI Display (A-Z)
   List<String> get sortedSelectedClassIds {
@@ -70,6 +91,14 @@ class OnlineExamFormController extends GetxController {
 
   @override
   void onClose() {
+    titleCtrl.dispose();
+    codeCtrl.dispose();
+    startTokenCtrl.dispose();
+    endTokenCtrl.dispose();
+    allowedTimeCtrl.dispose();
+    suspiciousTolCtrl.dispose();
+    aiProctoringTolCtrl.dispose();
+    durationCtrl.dispose();
     numberOfQuestionsController.dispose();
     super.onClose();
   }
@@ -99,25 +128,20 @@ class OnlineExamFormController extends GetxController {
 
   void _setDefaults() {
     isSuspicionProtectionEnabled.value = true;
-    isAiProctoringEnabled.value = false; // <-- Default AI Mati
+    isAiProctoringEnabled.value = false;
+    isRandomQuestion.value = true;
+    kioskMode.value = false;
+    disableScreenCapture.value = false;
 
-    initialValues = {
-      'durationMinutes': '90',
-      'passingGrade': '75',
-      'maxAttempts': '1',
-      'isRandomQuestion': true,
-      'enableSuspiciousProtection': true,
-      'suspiciousTolerance': '3',
-      'enableAiProctoring': false, // <-- Inisialisasi Default
-      'aiProctoringTolerance': '2', // <-- Inisialisasi Default
-      'disableScreenCapture': false,
-      'kioskMode': false,
-      'supportedPlatforms': ['Web', 'Android', 'iOS', 'Windows'],
-      'startDate': parentEvent.value?.startDate,
-      'endDate': parentEvent.value?.endDate,
-      'category': parentEvent.value?.type ?? 'UAS',
-      'submissionAllowedInLastMinutes': '0',
-    };
+    durationCtrl.text = '90';
+    allowedTimeCtrl.text = '0';
+    suspiciousTolCtrl.text = '3';
+    aiProctoringTolCtrl.text = '2';
+
+    selectedPlatforms.assignAll(['Web', 'Android', 'iOS', 'Windows']);
+
+    startDate.value = parentEvent.value?.startDate;
+    endDate.value = parentEvent.value?.endDate;
     selectedCategory.value = parentEvent.value?.type ?? 'UAS';
   }
 
@@ -144,9 +168,7 @@ class OnlineExamFormController extends GetxController {
     try {
       final result = await UserService.getUserByType('teacher');
       final fetchedTeachers = result.map((u) => {'id': u.id, 'name': u.name}).toList();
-
       fetchedTeachers.sort((a, b) => (a['name'] as String).toLowerCase().compareTo((b['name'] as String).toLowerCase()));
-
       teachers.assignAll(fetchedTeachers);
     } catch (e) {
       debugPrint("Err teachers: $e");
@@ -163,35 +185,27 @@ class OnlineExamFormController extends GetxController {
       List<Map<String, dynamic>> allClasses = [];
       List<List<String>> chunks = [];
 
-      // 1. Pecah targetIds menjadi chunk per 10 elemen
       int chunkSize = 10;
       for (var i = 0; i < targetIds.length; i += chunkSize) {
         int end = (i + chunkSize < targetIds.length) ? i + chunkSize : targetIds.length;
         chunks.add(targetIds.sublist(i, end).cast<String>());
       }
 
-      // 2. Siapkan list futures untuk query setiap chunk
       final futures = chunks.map((chunk) {
         return dbRefs.classroomRef.where(FieldPath.documentId, whereIn: chunk).get();
       });
 
-      // 3. Eksekusi semua query secara paralel
       final snapshots = await Future.wait(futures);
 
-      // 4. Gabungkan hasil dari semua snapshot
       for (var snapshot in snapshots) {
         final classes = snapshot.docs.map((doc) {
           final data = doc.data() as Map<String, dynamic>;
           return {'id': doc.id, 'name': data['name'] ?? 'Unknown Class'};
         }).toList();
-
         allClasses.addAll(classes);
       }
 
-      // 5. Urutkan berdasarkan nama
       allClasses.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
-
-      // 6. Assign ke state
       availableClasses.assignAll(allClasses);
     } catch (e) {
       debugPrint("Err classes: $e");
@@ -203,50 +217,48 @@ class OnlineExamFormController extends GetxController {
     if (doc.exists) {
       final exam = OnlineExamModel.fromFirestore(doc);
 
+      // Setup controllers text
+      titleCtrl.text = exam.title;
+      codeCtrl.text = exam.code ?? '';
+      startTokenCtrl.text = exam.startToken ?? '';
+      endTokenCtrl.text = exam.endToken ?? '';
+      durationCtrl.text = exam.durationMinutes.toString();
+      allowedTimeCtrl.text = exam.submissionAllowedInLastMinutes?.toString() ?? '0';
+      suspiciousTolCtrl.text = exam.suspiciousTolerance.toString();
+      aiProctoringTolCtrl.text = exam.aiProctoringTolerance.toString();
+      numberOfQuestionsController.text = exam.numberOfQuestions?.toString() ?? '';
+
+      // Setup Rx states
       selectedSubject.value = exam.subjectId;
       selectedCategory.value = exam.category;
       isSuspicionProtectionEnabled.value = exam.enableSuspiciousProtection;
-      isAiProctoringEnabled.value = exam.enableAiProctoring; // <-- Load State
+      isAiProctoringEnabled.value = exam.enableAiProctoring;
+      kioskMode.value = exam.kioskMode;
+      disableScreenCapture.value = exam.disableScreenCapture;
+      isRandomQuestion.value = exam.isRandomQuestion;
+      selectedPlatforms.assignAll(exam.supportedPlatforms);
       selectedClassIds.assignAll(exam.assignedClassIds);
-      customClassSchedules.assignAll(exam.classSchedules);
-      customClassProctors.assignAll(exam.classProctors);
 
-      numberOfQuestionsController.text = exam.numberOfQuestions?.toString() ?? '';
+      customClassSchedules.assignAll(exam.classSchedules);
+      customClassTeachers.assignAll(exam.classTeachers);
+      customClassProctors.assignAll(exam.classProctors);
+      customClassPengawas.assignAll(exam.classPengawas);
+
+      startDate.value = exam.classSchedules.isNotEmpty ? exam.classSchedules.values.first.start : null;
+      endDate.value = exam.classSchedules.isNotEmpty ? exam.classSchedules.values.first.end : null;
+
       if (exam.questions != null) {
         examQuestions.assignAll(exam.questions!);
       }
-
-      initialValues = {
-        'title': exam.title,
-        'code': exam.code,
-        'description': exam.description,
-        'durationMinutes': exam.durationMinutes.toString(),
-        'passingGrade': exam.passingGrade.toString(),
-        'maxAttempts': exam.maxAttempts.toString(),
-        'isRandomQuestion': exam.isRandomQuestion,
-        'assignedClassIds': exam.assignedClassIds,
-        'startDate': exam.classSchedules.isNotEmpty ? exam.classSchedules.values.first.start : null,
-        'endDate': exam.classSchedules.isNotEmpty ? exam.classSchedules.values.first.end : null,
-        'enableSuspiciousProtection': exam.enableSuspiciousProtection,
-        'suspiciousTolerance': exam.suspiciousTolerance.toString(),
-        'enableAiProctoring': exam.enableAiProctoring, // <-- Load AI Proctoring
-        'aiProctoringTolerance': exam.aiProctoringTolerance.toString(), // <-- Load AI Tolerance
-        'disableScreenCapture': exam.disableScreenCapture,
-        'kioskMode': exam.kioskMode,
-        'supportedPlatforms': exam.supportedPlatforms,
-        'startToken': exam.startToken,
-        'endToken': exam.endToken,
-        'submissionAllowedInLastMinutes': exam.submissionAllowedInLastMinutes?.toString(),
-      };
     }
   }
 
   // --- Logic Helpers ---
-  void generateToken(String fieldName) {
+  void generateToken(TextEditingController ctrl) {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final rnd = Random();
     String token = String.fromCharCodes(Iterable.generate(6, (_) => chars.codeUnitAt(rnd.nextInt(chars.length))));
-    formKey.currentState?.fields[fieldName]?.didChange(token);
+    ctrl.text = token;
   }
 
   String getTeacherName(String id) {
@@ -254,120 +266,158 @@ class OnlineExamFormController extends GetxController {
     return t != null ? t['name'] : 'Unknown';
   }
 
+  void togglePlatform(String platform) {
+    if (selectedPlatforms.contains(platform)) {
+      selectedPlatforms.remove(platform);
+    } else {
+      selectedPlatforms.add(platform);
+    }
+  }
+
   // --- STATE MODIFICATION METHODS (called by UI) ---
-  void updateClassConfig(String classId, ExamTimeWindow schedule, List<String>? proctors) {
+  void updateClassConfig(String classId, ExamTimeWindow schedule, List<String>? tIds, List<String>? pIds, List<String>? pwIds) {
     customClassSchedules[classId] = schedule;
-    if (proctors != null && proctors.isNotEmpty) {
-      customClassProctors[classId] = proctors;
+
+    if (tIds != null && tIds.isNotEmpty) {
+      customClassTeachers[classId] = tIds;
+    } else {
+      customClassTeachers.remove(classId);
+    }
+
+    if (pIds != null && pIds.isNotEmpty) {
+      customClassProctors[classId] = pIds;
     } else {
       customClassProctors.remove(classId);
+    }
+
+    if (pwIds != null && pwIds.isNotEmpty) {
+      customClassPengawas[classId] = pwIds;
+    } else {
+      customClassPengawas.remove(classId);
     }
   }
 
   void removeClassConfig(String classId) {
     customClassSchedules.remove(classId);
+    customClassTeachers.remove(classId);
     customClassProctors.remove(classId);
+    customClassPengawas.remove(classId);
   }
 
   ExamTimeWindow getClassScheduleOrGlobal(String classId) {
     if (customClassSchedules.containsKey(classId)) {
       return customClassSchedules[classId]!;
     }
-    final globalStart = formKey.currentState?.fields['startDate']?.value as DateTime?;
-    final globalEnd = formKey.currentState?.fields['endDate']?.value as DateTime?;
-    return ExamTimeWindow(start: globalStart ?? DateTime.now(), end: globalEnd ?? DateTime.now());
+    return ExamTimeWindow(start: startDate.value ?? DateTime.now(), end: endDate.value ?? DateTime.now());
   }
 
-  List<String> getClassProctors(String classId) {
-    return customClassProctors[classId] ?? [];
-  }
+  List<String> getClassTeachers(String classId) => customClassTeachers[classId] ?? [];
+  List<String> getClassProctors(String classId) => customClassProctors[classId] ?? [];
+  List<String> getClassPengawas(String classId) => customClassPengawas[classId] ?? [];
 
   void onGlobalScheduleChanged() {
     Future.microtask(() {
-      final start = formKey.currentState?.fields['startDate']?.value as DateTime?;
-      final end = formKey.currentState?.fields['endDate']?.value as DateTime?;
-
-      if (start != null && end != null) {
+      if (startDate.value != null && endDate.value != null) {
         for (var classId in selectedClassIds) {
-          customClassSchedules[classId] = ExamTimeWindow(start: start, end: end);
+          customClassSchedules[classId] = ExamTimeWindow(start: startDate.value!, end: endDate.value!);
         }
       }
     });
   }
 
-  // --- SAVE ---
+  // --- SAVE DATA WITH MANUAL VALIDATION ---
   Future<void> saveData() async {
-    if (formKey.currentState?.saveAndValidate() != true) {
-      AppSnackbar.error(context, 'Please correct the errors in the form.');
+    if (titleCtrl.text.trim().isEmpty) {
+      AppSnackbar.error(context, 'Exam Title is required');
       return;
     }
-
-    final formData = formKey.currentState!.value;
-
-    if (selectedSubject.value == null) {
+    if (selectedSubject.value == null || selectedSubject.value!.isEmpty) {
       AppSnackbar.error(context, 'Please select a Subject');
       return;
     }
-
-    final DateTime globalStart = formData['startDate'];
-    final DateTime globalEnd = formData['endDate'];
-
-    if (globalEnd.isBefore(globalStart)) {
+    if (startDate.value == null || endDate.value == null) {
+      AppSnackbar.error(context, 'Please set Default Start and End Date');
+      return;
+    }
+    if (endDate.value!.isBefore(startDate.value!)) {
       AppSnackbar.error(context, 'End date cannot be before start date');
+      return;
+    }
+    if (durationCtrl.text.trim().isEmpty) {
+      AppSnackbar.error(context, 'Duration is required');
       return;
     }
 
     isSaving.value = true;
     try {
-      final List<String> finalClassIds = List<String>.from(formData['assignedClassIds'] ?? []);
+      final List<String> finalClassIds = selectedClassIds.toList();
 
       Map<String, ExamTimeWindow> finalSchedules = {};
+      Map<String, List<String>> finalTeachers = {};
       Map<String, List<String>> finalProctors = {};
+      Map<String, List<String>> finalPengawas = {};
 
       for (var cid in finalClassIds) {
         if (customClassSchedules.containsKey(cid)) {
           finalSchedules[cid] = customClassSchedules[cid]!;
         } else {
-          finalSchedules[cid] = ExamTimeWindow(start: globalStart, end: globalEnd);
+          finalSchedules[cid] = ExamTimeWindow(start: startDate.value!, end: endDate.value!);
         }
-        if (customClassProctors.containsKey(cid)) {
-          finalProctors[cid] = customClassProctors[cid]!;
-        }
+        if (customClassTeachers.containsKey(cid)) finalTeachers[cid] = customClassTeachers[cid]!;
+        if (customClassProctors.containsKey(cid)) finalProctors[cid] = customClassProctors[cid]!;
+        if (customClassPengawas.containsKey(cid)) finalPengawas[cid] = customClassPengawas[cid]!;
+      }
+
+      Set<String> uniqueTeacherIds = {};
+      for (var t in finalTeachers.values) {
+        uniqueTeacherIds.addAll(t);
       }
 
       Set<String> uniqueProctorIds = {};
-      for (var proctors in finalProctors.values) {
-        uniqueProctorIds.addAll(proctors);
+      for (var p in finalProctors.values) {
+        uniqueProctorIds.addAll(p);
+      }
+
+      Set<String> uniquePengawasIds = {};
+      for (var pw in finalPengawas.values) {
+        uniquePengawasIds.addAll(pw);
       }
 
       final model = OnlineExamModel(
         id: examId ?? '',
         examEventId: eventId,
-        title: formData['title'],
-        code: formData['code'],
-        description: formData['description'],
+        title: titleCtrl.text.trim(),
+        code: codeCtrl.text.trim().isNotEmpty ? codeCtrl.text.trim() : null,
+        description: null,
         academicYear: parentEvent.value!.academicYear,
         semester: parentEvent.value!.semester,
         category: selectedCategory.value ?? 'UAS',
         subjectId: selectedSubject.value!,
-        teacherId: 'CURRENT_USER_ID', // Replace with Actual ID
-        classProctors: finalProctors,
+
+        teacherIds: uniqueTeacherIds.toList(),
+        classTeachers: finalTeachers,
+
         proctorIds: uniqueProctorIds.toList(),
-        startToken: formData['startToken'],
-        endToken: formData['endToken'],
-        submissionAllowedInLastMinutes: int.tryParse(formData['submissionAllowedInLastMinutes'].toString()),
+        classProctors: finalProctors,
+
+        pengawasIds: uniquePengawasIds.toList(),
+        classPengawas: finalPengawas,
+
+        startToken: startTokenCtrl.text.trim().isNotEmpty ? startTokenCtrl.text.trim() : null,
+        endToken: endTokenCtrl.text.trim().isNotEmpty ? endTokenCtrl.text.trim() : null,
+        submissionAllowedInLastMinutes: int.tryParse(allowedTimeCtrl.text),
         classSchedules: finalSchedules,
-        durationMinutes: int.tryParse(formData['durationMinutes'].toString()) ?? 90,
-        passingGrade: int.tryParse(formData['passingGrade'].toString()) ?? 75,
-        maxAttempts: int.tryParse(formData['maxAttempts'].toString()) ?? 1,
-        isRandomQuestion: formData['isRandomQuestion'] ?? false,
-        enableSuspiciousProtection: formData['enableSuspiciousProtection'] ?? false,
-        suspiciousTolerance: int.tryParse(formData['suspiciousTolerance'].toString()) ?? 3,
-        enableAiProctoring: formData['enableAiProctoring'] ?? false, // <-- Mapping Form Data
-        aiProctoringTolerance: int.tryParse(formData['aiProctoringTolerance'].toString()) ?? 2, // <-- Mapping Form Data
-        disableScreenCapture: formData['disableScreenCapture'] ?? false,
-        kioskMode: formData['kioskMode'] ?? false,
-        supportedPlatforms: List<String>.from(formData['supportedPlatforms'] ?? []),
+        durationMinutes: int.tryParse(durationCtrl.text) ?? 90,
+        passingGrade: _defaultPassingGrade,
+        maxAttempts: _defaultMaxAttempts,
+        isRandomQuestion: isRandomQuestion.value,
+        enableSuspiciousProtection: isSuspicionProtectionEnabled.value,
+        suspiciousTolerance: int.tryParse(suspiciousTolCtrl.text) ?? 3,
+        enableAiProctoring: isAiProctoringEnabled.value,
+        aiProctoringTolerance: int.tryParse(aiProctoringTolCtrl.text) ?? 2,
+        disableScreenCapture: disableScreenCapture.value,
+        kioskMode: kioskMode.value,
+        supportedPlatforms: selectedPlatforms.toList(),
         numberOfQuestions: int.tryParse(numberOfQuestionsController.text),
         questions: examQuestions.toList(),
       );

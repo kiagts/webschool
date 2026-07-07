@@ -455,6 +455,10 @@ class UserFormController extends GetxController {
         await uploadImage();
       }
 
+      List<String>? searchIndex = {...AppHelper.searchIndexGenerator(nameController.text.trim()), emailController.text.toLowerCase().trim(), regIdController.text.trim()}.toList();
+
+      searchIndex.removeWhere((e) => e == '');
+
       UserModel dataUser = UserModel(
         id: currentUserId,
         name: nameController.text,
@@ -469,8 +473,7 @@ class UserFormController extends GetxController {
         birthdate: birthdate.value,
         gender: gender.value,
         role: UserModel.userTypeString(userType.value),
-
-        searchIndex: AppHelper.searchIndexGenerator(nameController.text.trim()),
+        searchIndex: searchIndex,
         status: UserStatus.active,
       );
 
@@ -536,9 +539,11 @@ class UserFormController extends GetxController {
           id: primaryAdmId,
           userId: currentUserId,
           classroomId: selectedClassroom.value!.id,
+          className: selectedClassroom.value!.name,
+          studentImage: imageUrl.value,
           runningYear: currentYear,
           name: nameController.text,
-          searchIndex: AppHelper.searchIndexGenerator(nameController.text),
+          searchIndex: searchIndex,
           admissionStatus: StudentAdmissionModel.studentAdmissionStatusString(StudentAdmissionStatus.active),
           facultyId: setting.schoolSetting.value?.type == 'university' ? selectedFaculty.value?.id : null,
           departmentId: setting.schoolSetting.value?.type == 'university' ? selectedDepartment.value?.id : null,
@@ -556,9 +561,11 @@ class UserFormController extends GetxController {
             id: secondaryAdmId,
             userId: currentUserId,
             classroomId: selectedClassroomSecondary.value!.id,
+            className: selectedClassroom.value!.name,
+            studentImage: imageUrl.value,
             runningYear: currentYear,
             name: nameController.text,
-            searchIndex: AppHelper.searchIndexGenerator(nameController.text),
+            searchIndex: searchIndex,
             admissionStatus: StudentAdmissionModel.studentAdmissionStatusString(StudentAdmissionStatus.active),
             facultyId: setting.schoolSetting.value?.type == 'university' ? selectedFacultySecondary.value?.id : null,
             departmentId: setting.schoolSetting.value?.type == 'university' ? selectedDepartmentSecondary.value?.id : null,

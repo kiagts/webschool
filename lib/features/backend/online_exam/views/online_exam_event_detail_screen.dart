@@ -88,7 +88,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text("Filter Mata Pelajaran", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      const Text("Filter Mata Pelajaran", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                       InkWell(
                         borderRadius: BorderRadius.circular(20),
                         onTap: () => Navigator.pop(context),
@@ -113,8 +113,8 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                           title: Text(
                             subject,
                             style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                              fontSize: 14,
+                              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                               color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).textTheme.bodyLarge?.color,
                             ),
                           ),
@@ -145,7 +145,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
         return Container(
           decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           ),
           padding: const EdgeInsets.all(24),
           child: SafeArea(
@@ -157,10 +157,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                   child: Container(
                     width: 40,
                     height: 5,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).dividerColor.withOpacity(0.5),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                    decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.5), borderRadius: BorderRadius.circular(10)),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -169,18 +166,12 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                   children: [
                     Container(
                       padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).primaryColor.withOpacity(0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(EvaIcons.infoOutline, color: Theme.of(context).primaryColor),
+                      decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.08), shape: BoxShape.circle),
+                      child: Icon(EvaIcons.infoOutline, color: Theme.of(context).primaryColor, size: 20),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        "Detail Ujian Online",
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                      ),
+                      child: Text("Detail Ujian Online", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),
@@ -190,41 +181,28 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                   spacing: 12,
                   runSpacing: 12,
                   children: [
-                    _buildInfoChip(
-                      icon: EvaIcons.calendarOutline,
-                      text: "${dateFormat.format(event.startDate)} - ${dateFormat.format(event.endDate)}",
-                      color: const Color(0xFF0EA5E9),
-                    ),
-                    _buildInfoChip(
-                      icon: EvaIcons.bookOpenOutline,
-                      text: 'T.A ${event.academicYear} • Sem ${event.semester}',
-                      color: const Color(0xFFF59E0B),
-                    ),
-                    _buildInfoChip(
-                      icon: EvaIcons.bookmarkOutline,
-                      text: event.type.toUpperCase(),
-                      color: const Color(0xFF10B981),
-                    ),
+                    _buildInfoChip(icon: EvaIcons.calendarOutline, text: "${dateFormat.format(event.startDate)} - ${dateFormat.format(event.endDate)}", color: const Color(0xFF0EA5E9)),
+                    _buildInfoChip(icon: EvaIcons.bookOpenOutline, text: 'T.A ${event.academicYear} • Sem ${event.semester}', color: const Color(0xFFF59E0B)),
+                    _buildInfoChip(icon: EvaIcons.bookmarkOutline, text: event.type.toUpperCase(), color: const Color(0xFF10B981)),
                   ],
                 ),
                 const SizedBox(height: 24),
 
                 Text(
                   "Deskripsi",
-                  style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
                 ),
                 const SizedBox(height: 8),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).dividerColor.withOpacity(0.04),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    (event.description == null || event.description!.isEmpty) ? "Tidak ada deskripsi yang ditambahkan untuk event ujian ini." : event.description!,
-                    style: TextStyle(fontSize: 13, height: 1.6, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                    (event.description == null || event.description!.isEmpty) ? "Tidak ada deskripsi." : event.description!,
+                    style: TextStyle(fontSize: 13, height: 1.5, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -238,19 +216,16 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
 
   Widget _buildInfoChip({required IconData icon, required String text, required Color color}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(10),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: color.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 8),
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 6),
           Text(
             text,
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
           ),
         ],
       ),
@@ -269,13 +244,13 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
       context: context,
       builder: (context) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           backgroundColor: Theme.of(context).cardColor,
           title: Row(
             children: [
-              Icon(EvaIcons.printerOutline, color: Theme.of(context).primaryColor),
+              Icon(EvaIcons.printerOutline, color: Theme.of(context).primaryColor, size: 20),
               const SizedBox(width: 10),
-              const Text("Cetak Kartu Peserta", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              const Text("Cetak Kartu Peserta", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
             ],
           ),
           content: SizedBox(
@@ -289,13 +264,12 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor.withOpacity(0.05),
+                      color: Theme.of(context).scaffoldBackgroundColor,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.1)),
                     ),
                     child: Text(
-                      "Fitur ini akan menghasilkan file PDF berisi Kartu Peserta Ujian yang memuat nomor peserta, foto, dan ruang ujian. Kartu ini dapat dicetak dan dibagikan kepada peserta.",
-                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                      "Fitur ini akan menghasilkan file PDF berisi Kartu Peserta Ujian. Kartu ini dapat dicetak dan dibagikan kepada peserta.",
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -305,29 +279,29 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text("Pilih Kelas", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                            const Text("Pilih Kelas", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11)),
                             const SizedBox(height: 6),
                             DropdownButtonFormField<String>(
                               value: _selectedClassId,
                               isExpanded: true,
                               style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 13),
                               decoration: InputDecoration(
-                                contentPadding: const EdgeInsets.all(10),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                filled: true,
+                                fillColor: Theme.of(context).scaffoldBackgroundColor,
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
                               ),
                               items: [
                                 const DropdownMenuItem(
                                   value: 'all',
-                                  child: Text("Semua Kelas", style: TextStyle(fontSize: 13)),
+                                  child: Text("Semua Kelas", style: TextStyle(fontSize: 12)),
                                 ),
-                                ...sortedClasses
-                                    .map(
-                                      (c) => DropdownMenuItem(
-                                        value: c.id,
-                                        child: Text(c.name ?? 'Unknown Class', style: const TextStyle(fontSize: 13)),
-                                      ),
-                                    )
-                                    .toList(),
+                                ...sortedClasses.map(
+                                  (c) => DropdownMenuItem(
+                                    value: c.id,
+                                    child: Text(c.name ?? 'Unknown', style: const TextStyle(fontSize: 12)),
+                                  ),
+                                ),
                               ],
                               onChanged: (value) => setState(() => _selectedClassId = value!),
                             ),
@@ -339,24 +313,26 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text("Ukuran Kertas", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                            const Text("Ukuran Kertas", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11)),
                             const SizedBox(height: 6),
                             DropdownButtonFormField<String>(
                               value: _selectedPageSize,
                               isExpanded: true,
                               style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 13),
                               decoration: InputDecoration(
-                                contentPadding: const EdgeInsets.all(10),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                filled: true,
+                                fillColor: Theme.of(context).scaffoldBackgroundColor,
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
                               ),
                               items: const [
                                 DropdownMenuItem(
                                   value: 'A4',
-                                  child: Text("A4", style: TextStyle(fontSize: 13)),
+                                  child: Text("A4", style: TextStyle(fontSize: 12)),
                                 ),
                                 DropdownMenuItem(
                                   value: 'Legal',
-                                  child: Text("Legal", style: TextStyle(fontSize: 13)),
+                                  child: Text("Legal", style: TextStyle(fontSize: 12)),
                                 ),
                               ],
                               onChanged: (value) => setState(() => _selectedPageSize = value!),
@@ -368,11 +344,11 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Divider(color: Theme.of(context).dividerColor.withOpacity(0.5)),
+                    child: Divider(color: Theme.of(context).dividerColor.withOpacity(0.1)),
                   ),
                   Text(
                     "Sesuaikan Teks Kartu (Opsional)",
-                    style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Theme.of(context).primaryColor),
                   ),
                   const SizedBox(height: 12),
                   _buildDialogTextField("Judul Kartu", _cardTitleCtrl, "Contoh: KARTU PESERTA UJIAN"),
@@ -397,13 +373,16 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text("Batal", style: TextStyle(color: Theme.of(context).disabledColor)),
+              child: Text(
+                "Batal",
+                style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600),
+              ),
             ),
             FilledButton.icon(
               onPressed: () => _onPrintSubmit(context),
-              style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-              icon: const Icon(EvaIcons.printerOutline, size: 18),
-              label: const Text("Simpan & Cetak", style: TextStyle(fontWeight: FontWeight.bold)),
+              style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)), elevation: 0),
+              icon: const Icon(EvaIcons.printerOutline, size: 16),
+              label: const Text("Simpan & Cetak", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
             ),
           ],
         );
@@ -415,17 +394,20 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+        Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11)),
         const SizedBox(height: 6),
         TextFormField(
           controller: controller,
           decoration: InputDecoration(
             hintText: hint,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            hintStyle: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), // 45px height
+            filled: true,
+            fillColor: Theme.of(context).scaffoldBackgroundColor,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
             isDense: true,
           ),
-          style: const TextStyle(fontSize: 13),
+          style: const TextStyle(fontSize: 12),
         ),
       ],
     );
@@ -475,7 +457,7 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                   backgroundColor: Theme.of(context).cardColor,
                   elevation: 0,
                   scrolledUnderElevation: 0,
-                  title: innerBoxIsScrolled ? Text(event.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)) : const Text("Detail Ujian", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  title: innerBoxIsScrolled ? Text(event.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)) : const Text("Detail Ujian", style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                   actions: [
                     Obx(() {
                       final hasFilter = controller.selectedSubjectFilter.value != 'Semua Mata Pelajaran';
@@ -490,91 +472,104 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                             controller.isExporting.value || controller.isPrinting.value
                                 ? const Padding(
                                     padding: EdgeInsets.all(12),
-                                    child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                                    child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
                                   )
-                                : PopupMenuButton<String>(
-                                    icon: Icon(EvaIcons.moreVerticalOutline, color: Theme.of(context).colorScheme.onSurface),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                    color: Theme.of(context).cardColor,
-                                    onSelected: (value) {
-                                      if (value == 'filter') {
-                                        _showSubjectFilterBottomSheet(context);
-                                      } else if (value == 'detail') {
-                                        _showEventInfoBottomSheet(context, event);
-                                      } else if (value == 'print') {
-                                        _showPrintCardsDialog(context);
-                                      } else if (value == 'export') {
-                                        controller.exportAllResultsToExcel(context);
-                                      } else if (value == 'print_detail_pdf') {
-                                        controller.printDetailedReportPdf(context);
-                                      }
-                                    },
-                                    itemBuilder: (context) => [
-                                      PopupMenuItem(
-                                        value: 'filter',
-                                        child: Row(
-                                          children: [
-                                            Icon(EvaIcons.funnelOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                                            const SizedBox(width: 12),
-                                            const Text("Filter Mata Pelajaran", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                                          ],
-                                        ),
+                                : Theme(
+                                    data: Theme.of(context).copyWith(
+                                      popupMenuTheme: PopupMenuThemeData(
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                        elevation: 4,
                                       ),
-                                      PopupMenuItem(
-                                        value: 'detail',
-                                        child: Row(
-                                          children: [
-                                            Icon(EvaIcons.infoOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                                            const SizedBox(width: 12),
-                                            const Text("Detail Ujian Online", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                                          ],
-                                        ),
-                                      ),
-                                      if (isAdmin) ...[
+                                    ),
+                                    child: PopupMenuButton<String>(
+                                      icon: Icon(EvaIcons.moreVerticalOutline, color: Theme.of(context).colorScheme.onSurface, size: 20),
+                                      color: Theme.of(context).cardColor,
+                                      onSelected: (value) {
+                                        if (value == 'filter') {
+                                          _showSubjectFilterBottomSheet(context);
+                                        } else if (value == 'detail') {
+                                          _showEventInfoBottomSheet(context, event);
+                                        } else if (value == 'print') {
+                                          _showPrintCardsDialog(context);
+                                        } else if (value == 'export') {
+                                          controller.exportAllResultsToExcel(context);
+                                        } else if (value == 'print_detail_pdf') {
+                                          controller.printDetailedReportPdf(context);
+                                        }
+                                      },
+                                      itemBuilder: (context) => [
                                         PopupMenuItem(
-                                          value: 'print',
+                                          value: 'filter',
+                                          height: 40,
                                           child: Row(
                                             children: [
-                                              Icon(EvaIcons.printerOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                                              const SizedBox(width: 12),
-                                              const Text("Cetak Kartu Peserta", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                                              Icon(EvaIcons.funnelOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                                              const SizedBox(width: 10),
+                                              const Text("Filter Mata Pelajaran", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                                             ],
                                           ),
                                         ),
                                         PopupMenuItem(
-                                          value: 'export',
+                                          value: 'detail',
+                                          height: 40,
                                           child: Row(
                                             children: [
-                                              Icon(EvaIcons.downloadOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                                              const SizedBox(width: 12),
-                                              const Text("Rekap Semua Nilai", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                                              Icon(EvaIcons.infoOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                                              const SizedBox(width: 10),
+                                              const Text("Detail Ujian Online", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
                                             ],
                                           ),
                                         ),
-                                        PopupMenuItem(
-                                          value: 'print_detail_pdf',
-                                          child: Row(
-                                            children: [
-                                              Icon(EvaIcons.bookOpenOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
-                                              const SizedBox(width: 12),
-                                              const Text("Laporan Detail (PDF)", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                                            ],
+                                        if (isAdmin) ...[
+                                          PopupMenuDivider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
+                                          PopupMenuItem(
+                                            value: 'print',
+                                            height: 40,
+                                            child: Row(
+                                              children: [
+                                                Icon(EvaIcons.printerOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                                                const SizedBox(width: 10),
+                                                const Text("Cetak Kartu Peserta", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                                              ],
+                                            ),
                                           ),
-                                        ),
+                                          PopupMenuItem(
+                                            value: 'export',
+                                            height: 40,
+                                            child: Row(
+                                              children: [
+                                                Icon(EvaIcons.downloadOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                                                const SizedBox(width: 10),
+                                                const Text("Rekap Semua Nilai", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                                              ],
+                                            ),
+                                          ),
+                                          PopupMenuItem(
+                                            value: 'print_detail_pdf',
+                                            height: 40,
+                                            child: Row(
+                                              children: [
+                                                Icon(EvaIcons.bookOpenOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                                                const SizedBox(width: 10),
+                                                const Text("Laporan Detail (PDF)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
                                       ],
-                                    ],
+                                    ),
                                   ),
                             if (hasFilter && !controller.isExporting.value)
                               Positioned(
                                 top: 12,
                                 right: 12,
                                 child: Container(
-                                  width: 10,
-                                  height: 10,
+                                  width: 8,
+                                  height: 8,
                                   decoration: BoxDecoration(
                                     color: Theme.of(context).primaryColor,
                                     shape: BoxShape.circle,
-                                    border: Border.all(color: Theme.of(context).cardColor, width: 2),
+                                    border: Border.all(color: Theme.of(context).cardColor, width: 1.5),
                                   ),
                                 ),
                               ),
@@ -588,10 +583,10 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                 SliverToBoxAdapter(
                   child: Container(
                     color: Colors.transparent,
-                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                     child: Text(
                       event.title,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, height: 1.3),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, height: 1.3, fontSize: 16), // Diperhalus
                     ),
                   ),
                 ),
@@ -604,12 +599,13 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                   scrolledUnderElevation: 0,
                   backgroundColor: Theme.of(context).cardColor,
                   bottom: PreferredSize(
+                    // 👇 UBAH TINGGI DI SINI DARI 45 MENJADI 50
                     preferredSize: const Size.fromHeight(50),
                     child: Container(
                       width: double.infinity,
                       decoration: BoxDecoration(
                         color: Theme.of(context).cardColor,
-                        border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1))),
+                        border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.05))),
                       ),
                       child: Align(
                         alignment: Alignment.centerLeft,
@@ -618,15 +614,15 @@ class _OnlineExamEventDetailScreenState extends State<OnlineExamEventDetailScree
                           tabAlignment: TabAlignment.start,
                           dividerColor: Colors.transparent,
                           indicatorSize: TabBarIndicatorSize.label,
-                          indicatorWeight: 3,
+                          indicatorWeight: 2.5,
                           indicatorColor: Theme.of(context).primaryColor,
                           labelColor: Theme.of(context).primaryColor,
-                          labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                          labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
                           unselectedLabelColor: Theme.of(context).disabledColor,
-                          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+                          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           tabs: const [
-                            Tab(text: "Ujian Hari Ini"),
+                            Tab(text: "Hari Ini"),
                             Tab(text: "Akan Datang"),
                             Tab(text: "Selesai"),
                           ],
@@ -678,14 +674,14 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(color: Theme.of(context).disabledColor.withOpacity(0.05), shape: BoxShape.circle),
-              child: Icon(EvaIcons.inboxOutline, size: 48, color: Theme.of(context).disabledColor.withOpacity(0.5)),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(color: Theme.of(context).disabledColor.withOpacity(0.04), shape: BoxShape.circle),
+              child: Icon(EvaIcons.inboxOutline, size: 42, color: Theme.of(context).disabledColor.withOpacity(0.5)),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             Text(
               widget.emptyMsg,
-              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 15, fontWeight: FontWeight.w500),
+              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13, fontWeight: FontWeight.w500),
             ),
           ],
         ).animate().fade().scale(curve: Curves.easeOutBack),
@@ -700,7 +696,7 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
           padding: EdgeInsets.fromLTRB(kSpacing, 16, kSpacing, ResponsiveBuilder.isDesktop(context) ? kSpacing : 100),
           physics: const BouncingScrollPhysics(),
           itemCount: widget.exams.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 16),
+          separatorBuilder: (_, __) => const SizedBox(height: 12),
           itemBuilder: (context, index) => _buildModernTimelineCard(context, widget.exams[index], index),
         ),
       ),
@@ -737,19 +733,16 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
       const Color(0xFF0EA5E9),
     ];
     final accentColor = softAccents[index % softAccents.length];
-    final softBgColor = accentColor.withOpacity(0.1);
+    final softBgColor = accentColor.withOpacity(0.08); // Lebih soft
 
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 16, offset: const Offset(0, 4)),
-        ],
+        color: Theme.of(context).scaffoldBackgroundColor, // Flat design
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04)),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
@@ -762,46 +755,46 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Container(
-                    width: 90,
+                    width: 80, // Dirampingkan
                     decoration: BoxDecoration(
-                      color: Theme.of(context).dividerColor.withOpacity(0.04),
-                      border: Border(right: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.08))),
+                      color: Theme.of(context).dividerColor.withOpacity(0.02),
+                      border: Border(right: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.04))),
                     ),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
                           monthFormat.format(earliestStart).toUpperCase(),
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: accentColor, letterSpacing: 1),
+                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: accentColor, letterSpacing: 0.5),
                         ),
                         Text(
                           dayFormat.format(earliestStart),
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: accentColor, height: 1.1),
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: accentColor, height: 1.1),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           timeFormat.format(earliestStart),
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentColor),
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: accentColor),
                         ),
 
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Icon(EvaIcons.arrowDownwardOutline, size: 16, color: onSurfaceColor.withOpacity(0.2)),
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Icon(EvaIcons.arrowDownwardOutline, size: 14, color: onSurfaceColor.withOpacity(0.2)),
                         ),
 
                         Text(
                           monthFormat.format(latestEnd).toUpperCase(),
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.redAccent, letterSpacing: 1),
+                          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.redAccent, letterSpacing: 0.5),
                         ),
                         Text(
                           dayFormat.format(latestEnd),
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.redAccent, height: 1.1),
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.redAccent, height: 1.1),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           timeFormat.format(latestEnd),
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.redAccent),
+                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.redAccent),
                         ),
                       ],
                     ),
@@ -809,16 +802,16 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
 
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(14),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(color: softBgColor, borderRadius: BorderRadius.circular(6)),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(color: softBgColor, borderRadius: BorderRadius.circular(4)),
                             child: Text(
                               subjectName,
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accentColor, letterSpacing: 0.5),
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: accentColor, letterSpacing: 0.5),
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -826,12 +819,12 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                           Text(
                             exam.title,
                             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
                               height: 1.3,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 10),
 
                           Row(
                             mainAxisSize: MainAxisSize.min,
@@ -841,14 +834,14 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                               Flexible(
                                 child: Text(
                                   widget.controller.getClassNames(relevantClassIds),
-                                  style: TextStyle(fontSize: 12, color: onSurfaceColor.withOpacity(0.6), fontWeight: FontWeight.w500),
+                                  style: TextStyle(fontSize: 11, color: onSurfaceColor.withOpacity(0.6), fontWeight: FontWeight.w500),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 6),
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -856,19 +849,19 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                               const SizedBox(width: 4),
                               Text(
                                 "${exam.numberOfQuestions ?? exam.questions?.length ?? 0} Soal",
-                                style: TextStyle(fontSize: 12, color: onSurfaceColor.withOpacity(0.6), fontWeight: FontWeight.w500),
+                                style: TextStyle(fontSize: 11, color: onSurfaceColor.withOpacity(0.6), fontWeight: FontWeight.w500),
                               ),
 
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                                child: Text("•", style: TextStyle(fontSize: 12, color: onSurfaceColor.withOpacity(0.3))),
+                                child: Text("•", style: TextStyle(fontSize: 12, color: onSurfaceColor.withOpacity(0.2))),
                               ),
 
                               Icon(EvaIcons.clockOutline, size: 14, color: onSurfaceColor.withOpacity(0.4)),
                               const SizedBox(width: 4),
                               Text(
                                 "${exam.durationMinutes} Menit",
-                                style: TextStyle(fontSize: 12, color: onSurfaceColor.withOpacity(0.6), fontWeight: FontWeight.w500),
+                                style: TextStyle(fontSize: 11, color: onSurfaceColor.withOpacity(0.6), fontWeight: FontWeight.w500),
                               ),
                             ],
                           ),
@@ -884,10 +877,10 @@ class _ExamTabContentState extends State<_ExamTabContent> with AutomaticKeepAliv
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Container(
-                            height: 36,
-                            width: 36,
+                            height: 32,
+                            width: 32,
                             decoration: BoxDecoration(color: softBgColor, shape: BoxShape.circle),
-                            child: Icon(EvaIcons.arrowForwardOutline, color: accentColor, size: 18),
+                            child: Icon(EvaIcons.arrowForwardOutline, color: accentColor, size: 16),
                           ),
                         ],
                       ),

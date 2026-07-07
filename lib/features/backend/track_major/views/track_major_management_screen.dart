@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
+import 'package:skulhub/config/themes/app_decoration.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/controller/user_controller.dart';
@@ -68,7 +69,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
     return Scaffold(
       backgroundColor: Theme.of(context).cardColor,
       appBar: AppBar(
-        title: const Text("Track / Major", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text("Track / Major", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         elevation: 0,
         backgroundColor: Theme.of(context).cardColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -86,7 +87,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                   Obx(
                     () => Text(
                       "Total ${controller.displayItems.length} Records",
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -112,7 +113,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Track / Major", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text("Track / Major", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         elevation: 0,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
@@ -120,24 +121,24 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1200), // Max Width Constraints
+          constraints: const BoxConstraints(maxWidth: 1200),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(kSpacing, 0, kSpacing, kSpacing),
             child: Container(
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 24, offset: const Offset(0, -4)),
+                  BoxShadow(color: Colors.black.withOpacity(0.015), blurRadius: 20, offset: const Offset(0, 4)),
                 ],
               ),
               child: Column(
                 children: [
                   // Desktop Header
                   Padding(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(20),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -146,28 +147,28 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                           children: [
                             Text(
                               "Tracks & Majors Overview",
-                              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, fontSize: 20),
+                              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 18),
                             ),
                             const SizedBox(height: 4),
                             Obx(
                               () => Text(
                                 "Showing ${controller.displayItems.length} active tracks or majors",
-                                style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
+                                style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 12),
                               ),
                             ),
                           ],
                         ),
                         Row(
                           children: [
-                            SizedBox(width: 260, child: searchWidget()),
-                            const SizedBox(width: 16),
+                            SizedBox(width: 240, child: searchWidget()),
+                            const SizedBox(width: 12),
                             topMenu(),
                           ],
                         ),
                       ],
                     ),
                   ),
-                  Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.3)),
+                  Divider(height: 1, thickness: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
 
                   // Main Content
                   Expanded(child: _buildMainContent(isDesktop: true)),
@@ -180,43 +181,39 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
     );
   }
 
-  // --- MODERN SEARCH WIDGET ---
+  // --- MODERN SEARCH WIDGET (Optimized) ---
   Widget searchWidget() => SizedBox(
     height: 40,
     child: TextField(
       controller: _searchTextController,
       onChanged: _onSearchTextChanged,
-      style: const TextStyle(fontSize: 13),
-      decoration: InputDecoration(
-        hintText: "Search track/major...",
-        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 13),
-        prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-        filled: true,
-        fillColor: Theme.of(context).scaffoldBackgroundColor,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Theme.of(context).primaryColor.withOpacity(0.5)),
-        ),
-        suffixIcon: _searchTextController.text.isNotEmpty
-            ? IconButton(
-                icon: Icon(EvaIcons.closeCircle, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
-                onPressed: () {
-                  _searchTextController.clear();
-                  controller.searchText.text = '';
-                  controller.updateDisplayItems();
-                },
-              )
-            : null,
-      ),
+      style: AppDecoration.inputTextStyle(context)?.copyWith(fontSize: 12),
+      decoration:
+          AppDecoration.customInputDecoration(
+            context,
+            hintText: "Search track/major...",
+            bgColor: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: 10,
+            prefixIcon: Icon(EvaIcons.searchOutline, size: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+            suffixIcon: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _searchTextController,
+              builder: (context, value, child) {
+                return value.text.isNotEmpty
+                    ? IconButton(
+                        icon: Icon(EvaIcons.closeCircle, size: 14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                        onPressed: () {
+                          _searchTextController.clear();
+                          controller.searchText.text = '';
+                          controller.updateDisplayItems();
+                        },
+                      )
+                    : const SizedBox.shrink();
+              },
+            ),
+          ).copyWith(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+            hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 12),
+          ),
     ),
   );
 
@@ -235,17 +232,17 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
           },
           backgroundColor: primary,
           hoverColor: primary.withOpacity(0.8),
-          borderRadius: BorderRadius.circular(12),
-          minimumSize: const Size(40, 40),
+          borderRadius: BorderRadius.circular(10),
+          minimumSize: const Size(40, 45),
           builder: (isHovered) => Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(EvaIcons.plus, color: Colors.white, size: 18),
+              const Icon(EvaIcons.plus, color: Colors.white, size: 16),
               if (!isMobile) ...[
                 const SizedBox(width: 6),
                 Text(
                   "Add Major",
-                  style: body?.copyWith(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                  style: body?.copyWith(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ],
             ],
@@ -268,11 +265,11 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const SizedBox(height: 40),
-              Icon(EvaIcons.awardOutline, size: 48, color: Theme.of(context).dividerColor),
-              const SizedBox(height: 16),
+              Icon(EvaIcons.awardOutline, size: 42, color: Theme.of(context).dividerColor),
+              const SizedBox(height: 12),
               Text(
                 AppHelper.translate('no_track_majors_found').toSentenceCase(),
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 12),
               ),
             ],
           ),
@@ -280,14 +277,14 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
       }
 
       return SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(kSpacing, isDesktop ? 24 : kSpacing, kSpacing, 100),
+        padding: EdgeInsets.fromLTRB(kSpacing, isDesktop ? 20 : kSpacing, kSpacing, 100),
         physics: const BouncingScrollPhysics(),
         child: ListView.separated(
           shrinkWrap: true,
           padding: EdgeInsets.zero,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: controller.displayItems.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          separatorBuilder: (_, __) => const SizedBox(height: 6),
           itemBuilder: (context, index) {
             final trackMajor = controller.displayItems[index];
             return _buildCompactTrackMajorRow(trackMajor);
@@ -300,55 +297,50 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
   // --- COMPACT TRACK/MAJOR ROW ---
   Widget _buildCompactTrackMajorRow(trackMajor) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: Theme.of(context).scaffoldBackgroundColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04)),
       ),
       child: Row(
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
               color: AppHelper.getBgImageColor(trackMajor.id ?? ''),
-              borderRadius: BorderRadius.circular(44),
+              borderRadius: BorderRadius.circular(38),
             ),
             child: Center(
               child: Text(
                 AppHelper.getInitials(trackMajor.name),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16,
-                ),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
               ),
             ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   trackMajor.name ?? 'Unknown',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Wrap(
-                  spacing: 8,
+                  spacing: 6,
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    // Learning Mode Badge
                     if (trackMajor.learningMode != null && trackMajor.learningMode!.isNotEmpty)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: Colors.blue.withOpacity(0.1),
+                          color: Colors.blue.withOpacity(0.08),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Row(
@@ -359,7 +351,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                             Flexible(
                               child: Text(
                                 trackMajor.learningMode!,
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blue.shade700),
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: Colors.blue.shade700),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -367,15 +359,13 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                           ],
                         ),
                       ),
-
-                    // Faculty Badge (Khusus Universitas)
                     if (institutionController.schoolSetting.value?.type == 'university')
                       Obx(() {
                         FacultyModel? faculty = controller.faculties.firstWhereOrNull((e) => e.id == trackMajor.facultyId);
                         return Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).primaryColor.withOpacity(0.1),
+                            color: Theme.of(context).primaryColor.withOpacity(0.08),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Row(
@@ -386,7 +376,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                               Flexible(
                                 child: Text(
                                   faculty?.name ?? 'No Faculty',
-                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: Theme.of(context).primaryColor),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -395,15 +385,13 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                           ),
                         );
                       }),
-
-                    // Department Badge (Khusus Universitas)
                     if (institutionController.schoolSetting.value?.type == 'university')
                       Obx(() {
                         DepartmentModel? department = controller.departments.firstWhereOrNull((e) => e.id == trackMajor.departmentId);
                         return Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Colors.orange.withOpacity(0.1),
+                            color: Colors.orange.withOpacity(0.08),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Row(
@@ -414,7 +402,7 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                               Flexible(
                                 child: Text(
                                   department?.name ?? 'No Department',
-                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.orange.shade700),
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: Colors.orange.shade700),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -432,10 +420,9 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              // Modern Action Popup Menu
               PopupMenuButton<String>(
-                icon: Icon(EvaIcons.moreHorizontalOutline, size: 20, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                icon: Icon(EvaIcons.moreHorizontalOutline, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 elevation: 4,
                 offset: const Offset(0, 30),
                 onSelected: (value) async {
@@ -468,9 +455,9 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                         value: 'edit',
                         child: Row(
                           children: [
-                            const Icon(EvaIcons.editOutline, size: 18, color: Colors.orange),
-                            const SizedBox(width: 12),
-                            const Text('Edit', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                            const Icon(EvaIcons.editOutline, size: 16, color: Colors.orange),
+                            const SizedBox(width: 10),
+                            const Text('Edit', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12)),
                           ],
                         ),
                       ),
@@ -478,11 +465,11 @@ class _TrackMajorManagementScreenState extends State<TrackMajorManagementScreen>
                         value: 'delete',
                         child: Row(
                           children: [
-                            const Icon(EvaIcons.trashOutline, size: 18, color: Colors.redAccent),
-                            const SizedBox(width: 12),
+                            const Icon(EvaIcons.trashOutline, size: 16, color: Colors.redAccent),
+                            const SizedBox(width: 10),
                             const Text(
                               'Delete',
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.redAccent),
+                              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 12, color: Colors.redAccent),
                             ),
                           ],
                         ),

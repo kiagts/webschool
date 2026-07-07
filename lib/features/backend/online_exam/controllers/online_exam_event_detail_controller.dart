@@ -86,10 +86,13 @@ class OnlineExamEventDetailController extends GetxController {
       final userId = currentUser.id ?? '';
       final role = currentUser.role ?? '';
 
-      // 3. Base Query
-      Query query = dbRefs.onlineExamRef.where('examEventId', isEqualTo: eventId);
+      // 3. Base Query (Ambil semua ujian dalam event ini)
+      // Karena keterbatasan logika "OR" multi-array pada Firestore (teacherIds ATAU proctorIds ATAU pengawasIds),
+      // kita fetch berdasarkan eventId saja, lalu filter secara manual di client-side untuk role Teacher.
+      final examsSnapshot = await dbRefs.onlineExamRef.where('examEventId', isEqualTo: eventId).get();
+      List<OnlineExamModel> fetchedExams = examsSnapshot.docs.map((doc) => OnlineExamModel.fromFirestore(doc)).toList();
 
-      // 4. DB Filters
+      // 4. Client-Side Filters
       if (role == 'student') {
         final classrooms = await AcademyService.getStudentClassroom(userId);
         studentClassIds.assignAll(classrooms.map((c) => c.id ?? '').toList());
@@ -100,15 +103,33 @@ class OnlineExamEventDetailController extends GetxController {
           isLoading.value = false;
           return;
         }
-        query = query.where('assignedClassIds', arrayContainsAny: studentClassIds);
+
+        // Filter ujian yang di-assign ke kelas si murid
+        fetchedExams = fetchedExams.where((exam) {
+          return exam.assignedClassIds.any((id) => studentClassIds.contains(id));
+        }).toList();
       } else if (role == 'teacher') {
-        query = query.where('proctorIds', arrayContains: userId);
+        // Teacher bisa melihat ujian jika ID-nya ada di teacherIds, proctorIds, ATAU pengawasIds
+        fetchedExams = fetchedExams.where((exam) {
+          bool isGlobalRole = exam.teacherIds.contains(userId) || exam.proctorIds.contains(userId) || exam.pengawasIds.contains(userId);
+
+          if (isGlobalRole) return true;
+
+          // Cek spesifik role per kelas
+          bool isClassRole = false;
+          for (var classId in exam.assignedClassIds) {
+            bool inTeacher = exam.classTeachers[classId]?.contains(userId) ?? false;
+            bool inProctor = exam.classProctors[classId]?.contains(userId) ?? false;
+            bool inPengawas = exam.classPengawas[classId]?.contains(userId) ?? false;
+
+            if (inTeacher || inProctor || inPengawas) {
+              isClassRole = true;
+              break;
+            }
+          }
+          return isClassRole;
+        }).toList();
       }
-
-      // 5. Execute Query
-      final examsSnapshot = await query.get();
-
-      final fetchedExams = examsSnapshot.docs.map((doc) => OnlineExamModel.fromFirestore(doc)).toList();
 
       _allExams.assignAll(fetchedExams);
 
@@ -482,7 +503,6 @@ class OnlineExamEventDetailController extends GetxController {
       final excel = excel_package.Excel.createExcel();
       String? defaultSheet = excel.getDefaultSheet();
 
-      // 1. Kumpulkan semua ID kelas yang terlibat
       final Set<String> allInvolvedClassIds = {};
       for (var exam in _allExams) {
         allInvolvedClassIds.addAll(exam.assignedClassIds);
@@ -490,7 +510,6 @@ class OnlineExamEventDetailController extends GetxController {
 
       if (allInvolvedClassIds.isEmpty) throw Exception("Tidak ada kelas yang terhubung dengan event ini.");
 
-      // 2. Ubah Set ID menjadi List Objek Kelas agar bisa di-sort
       List<ClassroomModel> sortedClasses = [];
       for (var classId in allInvolvedClassIds) {
         final classroom = classroomsMap[classId];
@@ -499,10 +518,8 @@ class OnlineExamEventDetailController extends GetxController {
         }
       }
 
-      // Urutkan List kelas berdasarkan nama secara Ascending (A, B, C...)
       sortedClasses.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
 
-      // 3. Loop per Kelas yang sudah diurutkan
       for (var classroom in sortedClasses) {
         String classId = classroom.id ?? '';
 
@@ -511,7 +528,6 @@ class OnlineExamEventDetailController extends GetxController {
 
         excel_package.Sheet sheet = excel[sheetName];
 
-        // --- STYLING ---
         final borderSide = excel_package.Border(
           borderStyle: excel_package.BorderStyle.Thin,
           borderColorHex: excel_package.ExcelColor.fromHexString('FFD6D6D6'),
@@ -538,10 +554,9 @@ class OnlineExamEventDetailController extends GetxController {
           horizontalAlign: excel_package.HorizontalAlign.Left,
         );
 
-        // Style Background Merah untuk nilai yang kosong / tidak hadir
         final missingStyle = baseStyle.copyWith(
           fontColorHexVal: excel_package.ExcelColor.white,
-          backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FFD32F2F'), // Merah
+          backgroundColorHexVal: excel_package.ExcelColor.fromHexString('FFD32F2F'),
           boldVal: true,
         );
 
@@ -603,14 +618,11 @@ class OnlineExamEventDetailController extends GetxController {
             int colPos = 2 + cIndex;
 
             if (resultData != null) {
-              // Jika ada nilainya, pakai baseStyle biasa
               double score = double.tryParse('${resultData['markPercentage']}') ?? 0.0;
               totalScore += score;
               examTaken++;
-
               _setCell(sheet, colPos, currentRow, double.parse(score.toStringAsFixed(1)), baseStyle);
             } else {
-              // Jika kosong, gunakan missingStyle (Background Merah)
               _setCell(sheet, colPos, currentRow, "-", missingStyle);
             }
           }
@@ -664,7 +676,6 @@ class OnlineExamEventDetailController extends GetxController {
       final currentEvent = event.value;
       if (currentEvent == null) throw Exception("Event tidak ditemukan");
 
-      // 1. Ambil Nama Sekolah
       String schoolName = "NAMA INSTITUSI / SEKOLAH";
       try {
         final settingDoc = await dbRefs.settingRef.get();
@@ -680,13 +691,11 @@ class OnlineExamEventDetailController extends GetxController {
       final timestamp = DateFormat('dd MMM yyyy, HH:mm').format(DateTime.now());
       bool hasData = false;
 
-      // 2. Kumpulkan semua ID Kelas secara unik dari semua ujian
       Set<String> uniqueClassIds = {};
       for (var examModel in _allExams) {
         uniqueClassIds.addAll(examModel.assignedClassIds);
       }
 
-      // 3. Konversi ke Model dan Urutkan Kelas secara Ascending (A-Z)
       List<ClassroomModel> sortedClasses = [];
       for (var classId in uniqueClassIds) {
         if (classroomsMap.containsKey(classId)) {
@@ -695,18 +704,15 @@ class OnlineExamEventDetailController extends GetxController {
       }
       sortedClasses.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
 
-      // 4. Loop Kelas Terlebih Dahulu
       for (var classroom in sortedClasses) {
         final classId = classroom.id ?? '';
         final students = await getStudentsForClass(classId);
 
         if (students.isEmpty) continue;
 
-        // Ambil semua ujian yang ditugaskan ke kelas ini & Urutkan
         List<OnlineExamModel> classExams = _allExams.where((e) => e.assignedClassIds.contains(classId)).toList();
         classExams.sort((a, b) => (a.title).compareTo(b.title));
 
-        // 5. Loop Ujian di dalam Kelas tersebut
         for (var examModel in classExams) {
           final resultsSnap = await dbRefs.examResultsRef.where('examId', isEqualTo: examModel.id).where('classroomId', isEqualTo: classId).get();
 
@@ -718,11 +724,9 @@ class OnlineExamEventDetailController extends GetxController {
 
           hasData = true;
 
-          // 6. Tambahkan Halaman PDF
           doc.addPage(
             pw.MultiPage(
-              pageFormat: PdfPageFormat.a4, // A4 Portrait
-              // Memperbesar margin bottom agar tabel tidak mepet ke bawah saat page-break
+              pageFormat: PdfPageFormat.a4,
               margin: const pw.EdgeInsets.fromLTRB(24, 24, 24, 40),
               header: (pw.Context context) {
                 return pw.Column(
@@ -756,7 +760,6 @@ class OnlineExamEventDetailController extends GetxController {
               footer: (pw.Context context) {
                 return pw.Container(
                   alignment: pw.Alignment.centerRight,
-                  // Memberi jarak ekstra antara tabel dan footer
                   margin: const pw.EdgeInsets.only(top: 16),
                   child: pw.Text('Halaman ${context.pageNumber} dari ${context.pagesCount}', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey)),
                 );
@@ -774,7 +777,7 @@ class OnlineExamEventDetailController extends GetxController {
                     columnWidths: {
                       0: const pw.FixedColumnWidth(25),
                       1: const pw.FlexColumnWidth(3.0),
-                      2: const pw.FlexColumnWidth(1.2), // Kolom status
+                      2: const pw.FlexColumnWidth(1.2),
                       3: const pw.FlexColumnWidth(1.2),
                       4: const pw.FlexColumnWidth(1.2),
                       5: const pw.FlexColumnWidth(1.0),
@@ -783,7 +786,6 @@ class OnlineExamEventDetailController extends GetxController {
                       8: const pw.FlexColumnWidth(1.0),
                     },
                     headers: ['No', 'Nama Siswa', 'Status', 'Pelanggaran', 'Terjawab', 'Nilai', 'Mulai', 'Selesai', 'Durasi'],
-                    // Menggunakan List<List<dynamic>> agar cell Status bisa disisipi Widget Text khusus
                     data: List<List<dynamic>>.generate(students.length, (index) {
                       final student = students[index];
                       final resultData = studentResultsMap[student.id];
@@ -792,9 +794,13 @@ class OnlineExamEventDetailController extends GetxController {
                         return [
                           '${index + 1}',
                           student.name ?? '-',
-                          // Styling font sangat kecil untuk yang belum ujian
                           pw.Text('BELUM MULAI', style: const pw.TextStyle(fontSize: 5), textAlign: pw.TextAlign.center),
-                          '-', '-', '-', '-', '-', '-',
+                          '-',
+                          '-',
+                          '-',
+                          '-',
+                          '-',
+                          '-',
                         ];
                       }
 
@@ -819,7 +825,6 @@ class OnlineExamEventDetailController extends GetxController {
                       return [
                         '${index + 1}',
                         student.name ?? '-',
-                        // Styling font sangat kecil untuk teks status
                         pw.Text(statusText, style: const pw.TextStyle(fontSize: 5), textAlign: pw.TextAlign.center),
                         '$suspicious Kali',
                         answered,
@@ -839,7 +844,6 @@ class OnlineExamEventDetailController extends GetxController {
 
       if (!hasData) throw Exception("Tidak ada data nilai yang bisa dicetak.");
 
-      // 7. Cetak/Tampilkan PDF
       await Printing.layoutPdf(
         onLayout: (PdfPageFormat format) async => doc.save(),
         name: 'Laporan_Detail_${currentEvent.title.replaceAll(' ', '_')}',
@@ -915,7 +919,7 @@ class OnlineExamEventDetailController extends GetxController {
   }
 
   // ==========================================
-  // EXISTING HELPERS
+  // EXISTING HELPERS (UPDATED UNTUK 3 ROLE)
   // ==========================================
 
   List<String> getRelevantClassIds(OnlineExamModel exam) {
@@ -923,19 +927,33 @@ class OnlineExamEventDetailController extends GetxController {
     final role = userController.userData.value?.role ?? '';
 
     if (role == 'admin') return exam.assignedClassIds;
-    if (role == 'student') return exam.assignedClassIds.where((id) => studentClassIds.contains(id)).toList();
+
+    if (role == 'student') {
+      return exam.assignedClassIds.where((id) => studentClassIds.contains(id)).toList();
+    }
 
     if (role == 'teacher') {
       List<String> monitoredClasses = [];
-      bool isSpecificClassProctor = false;
-      exam.classProctors.forEach((classId, proctors) {
-        if (proctors.contains(userId) && exam.assignedClassIds.contains(classId)) {
+      bool isSpecificClassRole = false;
+
+      for (var classId in exam.assignedClassIds) {
+        bool inTeacher = exam.classTeachers[classId]?.contains(userId) ?? false;
+        bool inProctor = exam.classProctors[classId]?.contains(userId) ?? false;
+        bool inPengawas = exam.classPengawas[classId]?.contains(userId) ?? false;
+
+        if (inTeacher || inProctor || inPengawas) {
           monitoredClasses.add(classId);
-          isSpecificClassProctor = true;
+          isSpecificClassRole = true;
         }
-      });
-      if (isSpecificClassProctor) return monitoredClasses;
-      return exam.assignedClassIds;
+      }
+
+      // Jika guru ini tidak di-assign secara spesifik ke kelas manapun,
+      // tetapi statusnya adalah guru/proktor/pengawas GLOBAL, maka beri akses ke semua kelas ujian tsb.
+      if (!isSpecificClassRole && (exam.teacherIds.contains(userId) || exam.proctorIds.contains(userId) || exam.pengawasIds.contains(userId))) {
+        return exam.assignedClassIds;
+      }
+
+      return monitoredClasses;
     }
     return [];
   }

@@ -10,11 +10,19 @@ class OnlineExamModel {
   final String semester;
   final String category;
   final String subjectId;
-  final String teacherId;
 
-  // Pengawas
+  // Guru Pengampu (Pembuat Soal / Penilai)
+  final List<String> teacherIds;
+  final Map<String, List<String>> classTeachers;
+
+  // Proktor (Admin Sistem/Kendala Teknis)
   final List<String> proctorIds;
   final Map<String, List<String>> classProctors;
+
+  // Pengawas (Penjaga Ruangan/Kelas)
+  final List<String> pengawasIds;
+  final Map<String, List<String>> classPengawas;
+
   final Map<String, ExamTimeWindow> classSchedules;
   final List<String> assignedClassIds;
 
@@ -52,9 +60,16 @@ class OnlineExamModel {
     required this.semester,
     required this.category,
     required this.subjectId,
-    required this.teacherId,
+
+    this.teacherIds = const [], // Tambahan Guru Global
+    this.classTeachers = const {}, // Tambahan Guru per Kelas
+
     this.proctorIds = const [],
     this.classProctors = const {},
+
+    this.pengawasIds = const [],
+    this.classPengawas = const {},
+
     required this.classSchedules,
     required this.durationMinutes,
     this.passingGrade = 75,
@@ -64,8 +79,8 @@ class OnlineExamModel {
     this.enableSuspiciousProtection = false,
     this.suspiciousTolerance = 0,
 
-    this.enableAiProctoring = false, // Default AI Mati
-    this.aiProctoringTolerance = 0, // Default Toleransi AI
+    this.enableAiProctoring = false,
+    this.aiProctoringTolerance = 0,
 
     this.disableScreenCapture = false,
     this.kioskMode = false,
@@ -77,9 +92,6 @@ class OnlineExamModel {
     this.questions,
   }) : assignedClassIds = classSchedules.keys.toList();
 
-  // ===============================================
-  // FUNGSI COPY WITH YANG SUDAH DIPERBARUI
-  // ===============================================
   OnlineExamModel copyWith({
     String? id,
     String? examEventId,
@@ -89,8 +101,17 @@ class OnlineExamModel {
     String? academicYear,
     String? semester,
     String? category,
+    String? subjectId,
+
+    List<String>? teacherIds,
+    Map<String, List<String>>? classTeachers,
+
     List<String>? proctorIds,
     Map<String, List<String>>? classProctors,
+
+    List<String>? pengawasIds,
+    Map<String, List<String>>? classPengawas,
+
     Map<String, ExamTimeWindow>? classSchedules,
     int? durationMinutes,
     int? passingGrade,
@@ -100,8 +121,8 @@ class OnlineExamModel {
     bool? enableSuspiciousProtection,
     int? suspiciousTolerance,
 
-    bool? enableAiProctoring, // <-- TAMBAHAN PARAMETER BARU
-    int? aiProctoringTolerance, // <-- TAMBAHAN PARAMETER BARU
+    bool? enableAiProctoring,
+    int? aiProctoringTolerance,
 
     bool? disableScreenCapture,
     bool? kioskMode,
@@ -121,10 +142,17 @@ class OnlineExamModel {
       academicYear: academicYear ?? this.academicYear,
       semester: semester ?? this.semester,
       category: category ?? this.category,
-      subjectId: this.subjectId,
-      teacherId: this.teacherId,
+      subjectId: subjectId ?? this.subjectId,
+
+      teacherIds: teacherIds ?? this.teacherIds,
+      classTeachers: classTeachers ?? this.classTeachers,
+
       proctorIds: proctorIds ?? this.proctorIds,
       classProctors: classProctors ?? this.classProctors,
+
+      pengawasIds: pengawasIds ?? this.pengawasIds,
+      classPengawas: classPengawas ?? this.classPengawas,
+
       classSchedules: classSchedules ?? this.classSchedules,
       durationMinutes: durationMinutes ?? this.durationMinutes,
       passingGrade: passingGrade ?? this.passingGrade,
@@ -134,8 +162,8 @@ class OnlineExamModel {
       enableSuspiciousProtection: enableSuspiciousProtection ?? this.enableSuspiciousProtection,
       suspiciousTolerance: suspiciousTolerance ?? this.suspiciousTolerance,
 
-      enableAiProctoring: enableAiProctoring ?? this.enableAiProctoring, // <-- IMPLEMENTASI BARU
-      aiProctoringTolerance: aiProctoringTolerance ?? this.aiProctoringTolerance, // <-- IMPLEMENTASI BARU
+      enableAiProctoring: enableAiProctoring ?? this.enableAiProctoring,
+      aiProctoringTolerance: aiProctoringTolerance ?? this.aiProctoringTolerance,
 
       disableScreenCapture: disableScreenCapture ?? this.disableScreenCapture,
       kioskMode: kioskMode ?? this.kioskMode,
@@ -159,22 +187,26 @@ class OnlineExamModel {
       'semester': semester,
       'category': category,
       'subjectId': subjectId,
-      'teacherId': teacherId,
+
+      'teacherIds': teacherIds,
+      'classTeachers': classTeachers,
+
       'proctorIds': proctorIds,
       'classProctors': classProctors,
+
+      'pengawasIds': pengawasIds,
+      'classPengawas': classPengawas,
+
       'classSchedules': classSchedules.map((key, value) => MapEntry(key, value.toFirestore())),
       'assignedClassIds': classSchedules.keys.toList(),
       'durationMinutes': durationMinutes,
       'passingGrade': passingGrade,
       'maxAttempts': maxAttempts,
       'isRandomQuestion': isRandomQuestion,
-
       'enableSuspiciousProtection': enableSuspiciousProtection,
       'suspiciousTolerance': suspiciousTolerance,
-
-      'enableAiProctoring': enableAiProctoring, // <-- SIMPAN KE DB
-      'aiProctoringTolerance': aiProctoringTolerance, // <-- SIMPAN KE DB
-
+      'enableAiProctoring': enableAiProctoring,
+      'aiProctoringTolerance': aiProctoringTolerance,
       'disableScreenCapture': disableScreenCapture,
       'kiosk_mode': kioskMode,
       'supportedPlatforms': supportedPlatforms,
@@ -197,10 +229,24 @@ class OnlineExamModel {
       });
     }
 
+    Map<String, List<String>> cTeachers = {};
+    if (map['classTeachers'] != null) {
+      (map['classTeachers'] as Map<String, dynamic>).forEach((key, value) {
+        if (value != null) cTeachers[key] = List<String>.from(value);
+      });
+    }
+
     Map<String, List<String>> cProctors = {};
     if (map['classProctors'] != null) {
       (map['classProctors'] as Map<String, dynamic>).forEach((key, value) {
         if (value != null) cProctors[key] = List<String>.from(value);
+      });
+    }
+
+    Map<String, List<String>> cPengawas = {};
+    if (map['classPengawas'] != null) {
+      (map['classPengawas'] as Map<String, dynamic>).forEach((key, value) {
+        if (value != null) cPengawas[key] = List<String>.from(value);
       });
     }
 
@@ -214,9 +260,16 @@ class OnlineExamModel {
       semester: map['semester'] ?? '',
       category: map['category'] ?? 'UAS',
       subjectId: map['subjectId'] ?? '',
-      teacherId: map['teacherId'] ?? '',
+
+      teacherIds: List<String>.from(map['teacherIds'] ?? []),
+      classTeachers: cTeachers,
+
       proctorIds: List<String>.from(map['proctorIds'] ?? []),
       classProctors: cProctors,
+
+      pengawasIds: List<String>.from(map['pengawasIds'] ?? []),
+      classPengawas: cPengawas,
+
       classSchedules: schedules,
       durationMinutes: map['durationMinutes'] ?? 90,
       passingGrade: map['passingGrade'] ?? 75,
@@ -226,8 +279,8 @@ class OnlineExamModel {
       enableSuspiciousProtection: map['enableSuspiciousProtection'] ?? false,
       suspiciousTolerance: map['suspiciousTolerance'] ?? 3,
 
-      enableAiProctoring: map['enableAiProctoring'] ?? false, // <-- BACA DARI DB
-      aiProctoringTolerance: map['aiProctoringTolerance'] ?? 2, // <-- BACA DARI DB
+      enableAiProctoring: map['enableAiProctoring'] ?? false,
+      aiProctoringTolerance: map['aiProctoringTolerance'] ?? 2,
 
       disableScreenCapture: map['disableScreenCapture'] ?? false,
       kioskMode: map['kiosk_mode'] ?? false,

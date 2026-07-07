@@ -24,11 +24,11 @@ class AppDecoration {
       contentPadding: const EdgeInsets.all(kSpacing),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(borderRadius ?? 10),
-        borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.02), width: 1),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(borderRadius ?? 10),
-        borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.02), width: 1),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(borderRadius ?? 10),

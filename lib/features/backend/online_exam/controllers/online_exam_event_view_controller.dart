@@ -8,12 +8,15 @@ import 'package:skulhub/models/student/student_admission_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/ui/app_snackbar.dart';
 
+import '../../../../controller/institution_setting_controller.dart';
+
 class OnlineExamEventViewController extends GetxController {
   final BuildContext context;
   OnlineExamEventViewController({required this.context});
 
   final dbRefs = Get.find<FirestoreReferences>();
   final userController = Get.find<UserController>();
+  final settingController = Get.find<InstitutionSettingController>();
 
   final isLoading = RxBool(false);
 
@@ -68,6 +71,8 @@ class OnlineExamEventViewController extends GetxController {
         // Teachers/Admins (View Mode): Show all Published events
         query = query.where('status', isEqualTo: 'PUBLISHED');
       }
+
+      query = query.where('academicYear', isEqualTo: settingController.schoolSetting.value?.runningYear ?? "xxx");
 
       // ---------------------------------------------------------
       // 2. FETCH DATA

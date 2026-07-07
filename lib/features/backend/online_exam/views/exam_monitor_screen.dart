@@ -8,6 +8,7 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/models/online_exam/exam_result_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/services/user_service.dart';
 
 import '../components/monitor_stats_board.dart';
 import '../components/student_monitor_card.dart';
@@ -88,7 +89,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
           onPressed: () => TokenDialog.show(context, exam, controller),
         ),
 
-        // 2. TOMBOL MORE / POPUP MENU (Export & Resync)
+        // 2. TOMBOL MORE / POPUP MENU (Export, Resync, Info Staff)
         Builder(
           builder: (builderContext) {
             return PopupMenuButton<String>(
@@ -105,6 +106,8 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                   _showExportDialog(context, activeClassId);
                 } else if (val == 'resync') {
                   _showBulkResyncConfirmation(context, activeClassId);
+                } else if (val == 'staff_info') {
+                  _showClassStaffInfo(context, controller, activeClassId);
                 }
               },
               itemBuilder: (ctx) {
@@ -112,6 +115,18 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                 final activeClassId = controller.monitoredClasses.isNotEmpty ? controller.monitoredClasses[tabController?.index ?? 0].id ?? '' : '';
 
                 return [
+                  PopupMenuItem(
+                    value: 'staff_info',
+                    height: 40,
+                    child: const Row(
+                      children: [
+                        Icon(EvaIcons.peopleOutline, size: 16, color: Color(0xFF8B5CF6)),
+                        SizedBox(width: 10),
+                        Text("Info Petugas Kelas", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                      ],
+                    ),
+                  ),
+                  PopupMenuDivider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.05)),
                   PopupMenuItem(
                     value: 'export',
                     height: 40,
@@ -130,11 +145,11 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
                     PopupMenuItem(
                       value: 'resync',
                       height: 40,
-                      child: Row(
+                      child: const Row(
                         children: [
-                          Icon(EvaIcons.syncOutline, size: 16, color: const Color(0xFFF59E0B)),
-                          const SizedBox(width: 10),
-                          const Text(
+                          Icon(EvaIcons.syncOutline, size: 16, color: Color(0xFFF59E0B)),
+                          SizedBox(width: 10),
+                          Text(
                             "Resync Nilai Sekelas",
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFF59E0B)),
                           ),
@@ -153,6 +168,7 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
           ? TabBar(
               isScrollable: true,
               dividerColor: Colors.transparent,
+              tabAlignment: TabAlignment.start,
               indicatorSize: TabBarIndicatorSize.label,
               indicatorWeight: 2.5,
               indicatorColor: Theme.of(context).primaryColor,
@@ -331,6 +347,162 @@ class _ExamMonitorScreenState extends State<ExamMonitorScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  // --- BOTTOM SHEET: INFO PETUGAS KELAS (BATCH FETCHING) ---
+  void _showClassStaffInfo(BuildContext context, ExamMonitorController controller, String classId) {
+    final exam = controller.exam.value;
+    if (exam == null) return;
+
+    final teacherIds = exam.classTeachers[classId] ?? [];
+    final proctorIds = exam.classProctors[classId] ?? [];
+    final pengawasIds = exam.classPengawas[classId] ?? [];
+
+    // Gabungkan semua ID untuk dipanggil dalam SATU KALI request ke Firebase
+    final List<String> allStaffIds = {...teacherIds, ...proctorIds, ...pengawasIds}.toList();
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      isScrollControlled: true,
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8), // Batas tinggi maksimal 80%
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.2), borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: const Color(0xFF8B5CF6).withOpacity(0.08), shape: BoxShape.circle),
+                      child: const Icon(EvaIcons.peopleOutline, color: Color(0xFF8B5CF6), size: 20),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("Info Petugas Kelas", style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                          Text("Daftar staf yang bertugas di kelas ini", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Gunakan FutureBuilder di level atas untuk melakukan Batch Fetching
+              Flexible(
+                child: FutureBuilder<List<UserModel>>(
+                  future: UserService.getUserByListId(allStaffIds),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const SizedBox(
+                        height: 200,
+                        child: LoadingAnimationWidget(height: 25),
+                      );
+                    }
+
+                    // Buat Hash Map agar pencarian nama instan tanpa loop
+                    final staffList = snapshot.data ?? [];
+                    final Map<String, UserModel> staffMap = {
+                      for (var staff in staffList)
+                        if (staff.id != null) staff.id!: staff,
+                    };
+
+                    return SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                      physics: const BouncingScrollPhysics(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildStaffGroupList("Guru Pengampu", teacherIds, EvaIcons.bookOpenOutline, const Color(0xFF3B82F6), context, staffMap),
+                          const SizedBox(height: 16),
+                          _buildStaffGroupList("Proktor (Teknis)", proctorIds, EvaIcons.monitorOutline, const Color(0xFFF59E0B), context, staffMap),
+                          const SizedBox(height: 16),
+                          _buildStaffGroupList("Pengawas Ruangan", pengawasIds, EvaIcons.eyeOutline, const Color(0xFF8B5CF6), context, staffMap),
+                          const SizedBox(height: 20),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildStaffGroupList(String title, List<String> ids, IconData icon, Color color, BuildContext context, Map<String, UserModel> staffMap) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 8),
+            Text(
+              title,
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: color),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+              child: Text(
+                ids.length.toString(),
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: color),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (ids.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(left: 24, bottom: 8),
+            child: Text(
+              "Tidak ada staf ditugaskan.",
+              style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontStyle: FontStyle.italic),
+            ),
+          )
+        else
+          // Render nama langsung dari Map yang sudah di-fetch dalam satu tembakan
+          ...ids.map((id) {
+            final name = staffMap[id]?.name ?? 'Unknown Staff ($id)';
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8, left: 24),
+              child: Row(
+                children: [
+                  Container(
+                    width: 4,
+                    height: 4,
+                    decoration: BoxDecoration(color: Theme.of(context).disabledColor.withOpacity(0.5), shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                  ),
+                ],
+              ),
+            );
+          }),
+      ],
     );
   }
 }

@@ -6,14 +6,13 @@ import 'package:skulhub/models/online_exam/exam_result_model.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/photo_viewer.dart';
-
 import '../controllers/exam_monitor_controller.dart';
 import '../views/exam_result_statistic_screen.dart';
 import '../views/exam_result_validation_screen.dart';
 
 class ActionMenuBottomSheet {
-  // Tampilan instan (Synchronous) tanpa memblokir UI
   static void show(BuildContext context, UserModel student, ExamResultModel liveData, ExamMonitorController controller, String classId) {
+    // 1. Menggunakan waktu perangkat agar instan
     final now = DateTime.now();
 
     final isFinished = liveData.status == ExamResultStatus.submitted || liveData.status == ExamResultStatus.auto_submitted || liveData.status == ExamResultStatus.suspended;
@@ -28,10 +27,17 @@ class ActionMenuBottomSheet {
     final canManageAcad = controller.hasAcademicRights(classId);
     final canManageTech = controller.hasTechnicalRights(classId);
 
-    // Fitur Teknis hanya muncul jika siswa sedang 'working'
+    // Fitur Teknis (Pause, Done, Suspend) hanya jika siswa sedang working
     final bool showTech = canManageTech && isWorking;
-    // Fitur Admin (Reset/Delete) hanya muncul jika waktu ujian sudah berakhir & dia adalah Admin
-    final bool showAdminDanger = isAdmin && isScheduleEnded;
+
+    // Fitur Buka Akses:
+    // Bisa dilakukan oleh Tech/Admin JIKA statusnya sudah selesai/suspend
+    // Tech hanya bisa membuka akses jika jadwal belum berakhir. Admin bisa kapan saja.
+    final bool showReactivate = (isAdmin && isFinished) || (canManageTech && isFinished && !isScheduleEnded);
+
+    // Fitur Reset & Delete:
+    // Admin bisa kapan saja. Proktor & Pengawas hanya bisa jika waktu ujian BELUM BERAKHIR.
+    final bool showResetDelete = isAdmin || (canManageTech && !isScheduleEnded);
 
     showModalBottomSheet(
       context: context,
@@ -72,7 +78,7 @@ class ActionMenuBottomSheet {
                     context,
                     icon: EvaIcons.videoOutline,
                     color: const Color(0xFFEF4444),
-                    title: "Log Pelanggaran",
+                    title: "Log Pelanggaran (${liveData.violationLogs.length})",
                     subtitle: "Lihat foto bukti kecurangan",
                     onTap: () {
                       Navigator.pop(bottomContext);
@@ -138,7 +144,23 @@ class ActionMenuBottomSheet {
                   ),
                 ],
 
-                // 3. ACADEMIC (TEACHER/ADMIN): STATS, VALIDATE, RESYNC
+                // 3. TECHNICAL & ADMIN: BUKA AKSES (RESET STATUS TANPA RESET WAKTU)
+                if (showReactivate) ...[
+                  _buildActionCard(
+                    context,
+                    icon: EvaIcons.unlockOutline,
+                    color: const Color(0xFF10B981),
+                    title: "Buka Akses (Lanjutkan Ujian)",
+                    subtitle: "Reset status selesai tanpa mereset waktu siswa",
+                    onTap: () {
+                      Navigator.pop(bottomContext);
+                      _confirmAction(context, "Buka Akses", "Siswa dapat melanjutkan ujian dengan sisa waktu yang dimilikinya. Yakin?", const Color(0xFF10B981), () => controller.reactivateStudentExam(context, liveData.id));
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                // 4. ACADEMIC (TEACHER/ADMIN): STATS, VALIDATE, RESYNC
                 if (isFinished && canManageAcad) ...[
                   _buildActionCard(
                     context,
@@ -181,18 +203,18 @@ class ActionMenuBottomSheet {
                   ),
                 ],
 
-                // 4. ADMIN ONLY (RESET & DELETE) - JIKA SUDAH SELESAI WAKTUNYA
-                if (showAdminDanger) ...[
+                // 5. RESET & DELETE (ADMIN ATAU TECH JIKA BELUM BERAKHIR)
+                if (showResetDelete) ...[
                   const SizedBox(height: 10),
                   _buildActionCard(
                     context,
                     icon: EvaIcons.refreshOutline,
                     color: Colors.purple,
-                    title: "Reset Ujian",
-                    subtitle: "Hapus jawaban, siswa mengulang dari awal",
+                    title: "Reset Total Waktu",
+                    subtitle: "Waktu akan diulang dari awal",
                     onTap: () {
                       Navigator.pop(bottomContext);
-                      _confirmAction(context, "Reset Ujian", "Siswa akan mengulang dari 0. Yakin?", Colors.purple, () => controller.resetStudentExam(context, liveData.id));
+                      _confirmAction(context, "Reset Total Ujian", "Waktu siswa akan diulang dari awal (Jawaban aman). Yakin?", Colors.purple, () => controller.resetStudentExam(context, liveData.id, classId));
                     },
                   ),
                   const SizedBox(height: 10),
@@ -205,7 +227,7 @@ class ActionMenuBottomSheet {
                     isDestructive: true,
                     onTap: () {
                       Navigator.pop(bottomContext);
-                      _confirmAction(context, "Hapus Permanen", "Data tidak dapat dikembalikan. Lanjutkan?", const Color(0xFFEF4444), () => controller.deleteStudentExam(context, liveData.id));
+                      _confirmAction(context, "Hapus Permanen", "Data tidak dapat dikembalikan. Lanjutkan?", const Color(0xFFEF4444), () => controller.deleteStudentExam(context, liveData.id, classId));
                     },
                   ),
                 ],
@@ -554,4 +576,5 @@ class ActionMenuBottomSheet {
       ),
     );
   }
+  
 }

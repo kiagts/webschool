@@ -27,7 +27,6 @@ import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../../models/online_exam/exam_result_model.dart';
-import '../helpers/report_all_result_isolate_payload.dart';
 
 enum ExamStatus { active, upcoming, completed }
 

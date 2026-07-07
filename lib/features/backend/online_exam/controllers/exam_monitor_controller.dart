@@ -40,10 +40,11 @@ class ExamMonitorController extends GetxController {
 
   // --- TIME CALIBRATION (Anti-Lag & Anti-Cheat) ---
   Duration _timeOffset = Duration.zero;
-  bool _isTimeCalibrated = false;
+  bool _isTimeCalibrated = false; // Akan kita gunakan untuk mencegah redundant call
 
-  // Mendapatkan waktu sekarang yang sudah disinkronisasi ke server (tanpa delay await)
   DateTime get trueTimeNowUtc => DateTime.now().toUtc().add(_timeOffset);
+
+  void setFilter(String filter) => selectedFilter.value = filter;
 
   // --- ROLE IDENTIFICATION HELPERS ---
   bool get isAdmin => ['admin'].contains(userController.userData.value?.role);
@@ -74,8 +75,6 @@ class ExamMonitorController extends GetxController {
     return isGlobalProctor || isClassProctor;
   }
 
-  void setFilter(String filter) => selectedFilter.value = filter;
-
   @override
   void onInit() {
     super.onInit();
@@ -84,6 +83,9 @@ class ExamMonitorController extends GetxController {
   }
 
   Future<void> _calibrateTime() async {
+    // FIX WARNING: Menggunakan variabel ini agar jika sudah kalibrasi, tidak dipanggil ulang
+    if (_isTimeCalibrated) return;
+
     try {
       final internetTimeUtc = await AppService.getInternetTime(returnUtc: true);
       if (internetTimeUtc != null) {
@@ -191,7 +193,6 @@ class ExamMonitorController extends GetxController {
   // --- ACTIONS: TECHNICAL (PROCTOR/PENGAWAS) ---
   Future<void> toggleStudentPause(BuildContext context, ExamResultModel result, {String? pauseMessage}) async {
     try {
-      // Menggunakan trueTimeNowUtc (Instant/Synchronous) hasil kalibrasi
       final now = trueTimeNowUtc;
 
       if (result.isPaused) {
@@ -244,12 +245,46 @@ class ExamMonitorController extends GetxController {
     }
   }
 
-  // --- ACTIONS: ADMIN ONLY ---
-  Future<void> resetStudentExam(BuildContext context, String resultId) async {
+  // --- ACTIONS: BUKA AKSES KEMBALI (RESET STATUS TANPA RESET WAKTU) ---
+  Future<void> reactivateStudentExam(BuildContext context, String resultId) async {
     try {
       await dbRefs.examResultsRef.doc(resultId).update({
         'status': examResultStatusRequest(ExamResultStatus.pending),
-        'answers': [],
+        'finishAt': FieldValue.delete(),
+        'isPaused': false,
+        'proctorMessage': "Akses ujian dibuka kembali. Silakan lanjutkan.",
+      });
+      showSnackBar(context, 'Akses ujian berhasil dibuka kembali (Waktu dilanjutkan).');
+    } catch (e) {
+      showSnackBar(context, 'Gagal membuka akses ujian: $e', isError: true);
+    }
+  }
+
+  // --- ACTIONS: ADMIN & TECH (RESET & DELETE) ---
+  Future<void> resetStudentExam(BuildContext context, String resultId, String classId) async {
+    try {
+      final now = trueTimeNowUtc;
+      bool isScheduleEnded = false;
+
+      final schedule = exam.value?.classSchedules[classId];
+      if (schedule != null && now.isAfter(schedule.end.toUtc())) {
+        isScheduleEnded = true;
+      }
+
+      // Validasi ketat di Backend
+      if (!isAdmin) {
+        if (!hasTechnicalRights(classId)) {
+          showSnackBar(context, 'Anda tidak memiliki hak akses teknis di kelas ini.', isError: true);
+          return;
+        }
+        if (isScheduleEnded) {
+          showSnackBar(context, 'Akses ditolak: Waktu ujian untuk kelas ini sudah berakhir.', isError: true);
+          return;
+        }
+      }
+
+      await dbRefs.examResultsRef.doc(resultId).update({
+        'status': examResultStatusRequest(ExamResultStatus.pending),
         'currentQuestionId': FieldValue.delete(),
         'startAt': FieldValue.delete(),
         'endAt': FieldValue.delete(),
@@ -257,7 +292,7 @@ class ExamMonitorController extends GetxController {
         'timeSpentSeconds': 0,
         'remainingSeconds': 0,
         'isPaused': false,
-        'proctorMessage': "Ujian telah di-reset oleh Admin.",
+        'proctorMessage': "Waktu ujian telah di-reset dari 0. Silakan lanjutkan.",
       });
       showSnackBar(context, AppHelper.translate('exam_reset_success'));
     } catch (e) {
@@ -265,12 +300,32 @@ class ExamMonitorController extends GetxController {
     }
   }
 
-  Future<void> deleteStudentExam(BuildContext context, String resultId) async {
+  Future<void> deleteStudentExam(BuildContext context, String resultId, String classId) async {
     try {
+      final now = trueTimeNowUtc;
+      bool isScheduleEnded = false;
+
+      final schedule = exam.value?.classSchedules[classId];
+      if (schedule != null && now.isAfter(schedule.end.toUtc())) {
+        isScheduleEnded = true;
+      }
+
+      // Validasi ketat di Backend
+      if (!isAdmin) {
+        if (!hasTechnicalRights(classId)) {
+          showSnackBar(context, 'Anda tidak memiliki hak akses teknis di kelas ini.', isError: true);
+          return;
+        }
+        if (isScheduleEnded) {
+          showSnackBar(context, 'Akses ditolak: Waktu ujian untuk kelas ini sudah berakhir.', isError: true);
+          return;
+        }
+      }
+
       await dbRefs.examResultsRef.doc(resultId).delete();
       showSnackBar(context, AppHelper.translate('exam_delete_success'));
     } catch (e) {
-      showSnackBar(context, 'Gagal menghapus: $e', isError: true);
+      showSnackBar(context, 'Gagal menghapus riwayat ujian: $e', isError: true);
     }
   }
 
@@ -289,7 +344,7 @@ class ExamMonitorController extends GetxController {
         fromFirestore: (doc) => QuestionModel.fromFirestore(doc),
       );
 
-      final questionMap = {for (var q in listQuestion) q.id!: q};
+      final questionMap = {for (var q in listQuestion) q.id: q};
 
       double maxTotalMark = 0;
       double totalMark = 0;
@@ -403,7 +458,7 @@ class ExamMonitorController extends GetxController {
 
       final examResult = ExamResultModel.fromFirestore(resultDoc);
 
-      // Menggunakan trueTimeNowUtc (Instant/Synchronous)
+      // Menggunakan trueTimeNowUtc
       final now = trueTimeNowUtc;
       final spentTime = now.difference((examResult.startAt ?? Timestamp.now()).toDate().toUtc()).inSeconds;
 

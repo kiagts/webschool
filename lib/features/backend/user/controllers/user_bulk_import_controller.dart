@@ -265,6 +265,7 @@ class UserBulkImportController extends GetxController {
             'email': email,
             'password': password,
             'name': name,
+            'agencyId': setting.schoolSetting.value?.agencyId,
             'schoolId': dbRefs.schoolId.value,
             'role': UserModel.userTypeString(userType.value),
           });
@@ -305,6 +306,9 @@ class UserBulkImportController extends GetxController {
             birthdate: parsedBirthdate,
             searchIndex: searchIndex,
             status: UserStatus.active,
+            schoolId: dbRefs.schoolId.value,
+            agencyId: setting.schoolSetting.value?.agencyId,
+            subscriptionTier: 'free',
           );
 
           await userRef.set(user.toFirestore(), SetOptions(merge: true));

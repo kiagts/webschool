@@ -2,16 +2,58 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
 
-// 🔹 Ditambahkan 'staff' untuk mencakup TU, Satpam, dan pegawai non-guru lainnya
 enum UserType { teacher, student, parent, adminDepartment, staff }
 
 enum UserStatus { active, inactive }
 
+// ==========================================
+// KELAS SUBSCRIPTION DETAILS (Nested Object)
+// ==========================================
+class UserSubscriptionDetails {
+  final String packageId;
+  final String packageName;
+  final Timestamp startDate;
+
+  UserSubscriptionDetails({
+    required this.packageId,
+    required this.packageName,
+    required this.startDate,
+  });
+
+  factory UserSubscriptionDetails.fromMap(Map<String, dynamic> data) {
+    return UserSubscriptionDetails(
+      packageId: data['package_id'] ?? '',
+      packageName: data['package_name'] ?? '',
+      startDate: data['start_date'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['start_date']) : data['start_date'] as Timestamp,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'package_id': packageId,
+      'package_name': packageName,
+      'start_date': startDate.millisecondsSinceEpoch,
+    };
+  }
+
+  Map<String, dynamic> toFirestore() {
+    return {
+      'package_id': packageId,
+      'package_name': packageName,
+      'start_date': startDate,
+    };
+  }
+}
+
+// ==========================================
+// USER MODEL UTAMA
+// ==========================================
 class UserModel {
   final String? id;
   final String? schoolId;
+  final String? agencyId;
   final String? image;
-  final Timestamp? joinedAt;
+  final Timestamp? createdAt; // 🔹 Diubah dari joinedAt ke createdAt
   final String? name;
   final String? gender;
   final Timestamp? lastActivity;
@@ -31,15 +73,21 @@ class UserModel {
   final Map<String, dynamic>? motherDetail;
   final Map<String, dynamic>? guardianDetail;
 
+  // 🔹 ROOT LEVEL SUBSCRIPTION FIELDS (Untuk Kemudahan Query & Scheduler)
+  final String subscriptionTier; // 'free' atau 'premium'
+  final Timestamp? subscriptionEndDate; // Null jika 'free' selamanya
+  final UserSubscriptionDetails? subscriptionDetails; // Detail tambahan paket
+
   // New Permission Fields
   final bool canManageTeacherAttendance;
   final bool canShowTeacherAttendaceReport;
 
   UserModel({
     this.id,
-    this.schoolId, // 🔹 Added to constructor
+    this.schoolId,
+    this.agencyId,
     this.image,
-    this.joinedAt,
+    this.createdAt, // 🔹 Diubah
     this.name,
     this.gender,
     this.lastActivity,
@@ -58,9 +106,19 @@ class UserModel {
     this.fatherDetail,
     this.motherDetail,
     this.guardianDetail,
+    this.subscriptionTier = 'free', // Default awal adalah free tier
+    this.subscriptionEndDate,
+    this.subscriptionDetails,
     this.canManageTeacherAttendance = false,
     this.canShowTeacherAttendaceReport = false,
   });
+
+  /// 🔹 Helper internal untuk cek status aktif secara real-time di aplikasi
+  bool get isPremiumActive {
+    if (subscriptionTier != 'premium') return false;
+    if (subscriptionEndDate == null) return false;
+    return subscriptionEndDate!.toDate().isAfter(DateTime.now());
+  }
 
   /// 🔹 Firestore → Model
   factory UserModel.fromFirestore(DocumentSnapshot document) {
@@ -68,9 +126,10 @@ class UserModel {
 
     return UserModel(
       id: data['id'] as String? ?? document.id,
-      schoolId: data['schoolId'] as String?, // 🔹 Read from Firestore
+      schoolId: data['schoolId'] as String?,
+      agencyId: data['agencyId'] as String?,
       image: data['image'] as String?,
-      joinedAt: data['joined_at'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['joined_at']) : data['joined_at'] as Timestamp?,
+      createdAt: data['created_at'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['created_at']) : data['created_at'] as Timestamp?, // 🔹 Diubah
       name: data['name'] as String?,
       gender: data['gender'] as String?,
       lastActivity: data['last_activity'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['last_activity']) : data['last_activity'] as Timestamp?,
@@ -89,6 +148,12 @@ class UserModel {
       fatherDetail: data['father_detail'] is Map ? Map<String, dynamic>.from(data['father_detail']) : null,
       motherDetail: data['mother_detail'] is Map ? Map<String, dynamic>.from(data['mother_detail']) : null,
       guardianDetail: data['guardian_detail'] is Map ? Map<String, dynamic>.from(data['guardian_detail']) : null,
+
+      // 🔹 Parsing Root Subscription Fields
+      subscriptionTier: data['subscription_tier'] as String? ?? 'free',
+      subscriptionEndDate: data['subscription_end_date'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['subscription_end_date']) : data['subscription_end_date'] as Timestamp?,
+      subscriptionDetails: data['subscription_details'] != null ? UserSubscriptionDetails.fromMap(Map<String, dynamic>.from(data['subscription_details'])) : null,
+
       canManageTeacherAttendance: data['can_manage_teacher_attendance'] ?? false,
       canShowTeacherAttendaceReport: data['can_show_teacher_attendance_report'] ?? false,
     );
@@ -98,9 +163,10 @@ class UserModel {
   Map<String, dynamic> toMap() {
     return {
       'id': id,
-      'schoolId': schoolId, // 🔹 Added to Map
+      'schoolId': schoolId,
+      'agencyId': agencyId,
       'image': image,
-      'joined_at': joinedAt?.millisecondsSinceEpoch,
+      'created_at': createdAt?.millisecondsSinceEpoch, // 🔹 Diubah
       'name': name,
       'gender': gender,
       'last_activity': lastActivity?.millisecondsSinceEpoch,
@@ -119,6 +185,12 @@ class UserModel {
       'father_detail': fatherDetail,
       'mother_detail': motherDetail,
       'guardian_detail': guardianDetail,
+
+      // 🔹 Serialisasi ke JSON Map
+      'subscription_tier': subscriptionTier,
+      'subscription_end_date': subscriptionEndDate?.millisecondsSinceEpoch,
+      'subscription_details': subscriptionDetails?.toMap(),
+
       'can_manage_teacher_attendance': canManageTeacherAttendance,
       'can_show_teacher_attendance_report': canShowTeacherAttendaceReport,
     }..removeWhere((_, v) => v == null);
@@ -128,9 +200,10 @@ class UserModel {
   Map<String, dynamic> toFirestore() {
     return {
       'id': id,
-      'schoolId': schoolId, // 🔹 Added to Firestore Map
+      'schoolId': schoolId,
+      'agencyId': agencyId,
       'image': image,
-      'joined_at': joinedAt,
+      'created_at': createdAt, // 🔹 Diubah
       'name': name,
       'gender': gender,
       'last_activity': lastActivity,
@@ -149,6 +222,12 @@ class UserModel {
       'father_detail': fatherDetail,
       'mother_detail': motherDetail,
       'guardian_detail': guardianDetail,
+
+      // 🔹 Serialisasi ke Firestore
+      'subscription_tier': subscriptionTier,
+      'subscription_end_date': subscriptionEndDate,
+      'subscription_details': subscriptionDetails?.toFirestore(),
+
       'can_manage_teacher_attendance': canManageTeacherAttendance,
       'can_show_teacher_attendance_report': canShowTeacherAttendaceReport,
     }..removeWhere((_, v) => v == null);
@@ -158,9 +237,10 @@ class UserModel {
   factory UserModel.fromMap(Map<String, dynamic> data) {
     return UserModel(
       id: data['id'],
-      schoolId: data['schoolId'], // 🔹 Added here
+      schoolId: data['schoolId'],
+      agencyId: data['agencyId'],
       image: data['image'],
-      joinedAt: data['joined_at'] != null ? Timestamp.fromMillisecondsSinceEpoch(data['joined_at']) : null,
+      createdAt: data['created_at'] != null ? Timestamp.fromMillisecondsSinceEpoch(data['created_at']) : null, // 🔹 Diubah
       name: data['name'],
       gender: data['gender'],
       lastActivity: data['last_activity'] != null ? Timestamp.fromMillisecondsSinceEpoch(data['last_activity']) : null,
@@ -179,6 +259,12 @@ class UserModel {
       fatherDetail: data['father_detail'],
       motherDetail: data['mother_detail'],
       guardianDetail: data['guardian_detail'],
+
+      // 🔹 Parsing dari Map biasa
+      subscriptionTier: data['subscription_tier'] ?? 'free',
+      subscriptionEndDate: data['subscription_end_date'] != null ? (data['subscription_end_date'] is int ? Timestamp.fromMillisecondsSinceEpoch(data['subscription_end_date']) : data['subscription_end_date'] as Timestamp) : null,
+      subscriptionDetails: data['subscription_details'] != null ? UserSubscriptionDetails.fromMap(Map<String, dynamic>.from(data['subscription_details'])) : null,
+
       canManageTeacherAttendance: data['can_manage_teacher_attendance'] ?? false,
       canShowTeacherAttendaceReport: data['can_show_teacher_attendance_report'] ?? false,
     );
@@ -187,9 +273,10 @@ class UserModel {
   /// 🔹 Copy with updated values
   UserModel copyWith({
     String? id,
-    String? schoolId, // 🔹 Added parameter
+    String? schoolId,
+    String? agencyId,
     String? image,
-    Timestamp? joinedAt,
+    Timestamp? createdAt, // 🔹 Diubah
     String? name,
     String? gender,
     Timestamp? lastActivity,
@@ -208,15 +295,18 @@ class UserModel {
     Map<String, dynamic>? fatherDetail,
     Map<String, dynamic>? motherDetail,
     Map<String, dynamic>? guardianDetail,
-    String? password,
+    String? subscriptionTier,
+    Timestamp? subscriptionEndDate,
+    UserSubscriptionDetails? subscriptionDetails,
     bool? canManageTeacherAttendance,
     bool? canShowTeacherAttendaceReport,
   }) {
     return UserModel(
       id: id ?? this.id,
-      schoolId: schoolId ?? this.schoolId, // 🔹 Added assignment
+      schoolId: schoolId ?? this.schoolId,
+      agencyId: agencyId ?? this.agencyId,
       image: image ?? this.image,
-      joinedAt: joinedAt ?? this.joinedAt,
+      createdAt: createdAt ?? this.createdAt, // 🔹 Diubah
       name: name ?? this.name,
       gender: gender ?? this.gender,
       lastActivity: lastActivity ?? this.lastActivity,
@@ -235,33 +325,22 @@ class UserModel {
       fatherDetail: fatherDetail ?? this.fatherDetail,
       motherDetail: motherDetail ?? this.motherDetail,
       guardianDetail: guardianDetail ?? this.guardianDetail,
+
+      // 🔹 CopyWith Fields
+      subscriptionTier: subscriptionTier ?? this.subscriptionTier,
+      subscriptionEndDate: subscriptionEndDate ?? this.subscriptionEndDate,
+      subscriptionDetails: subscriptionDetails ?? this.subscriptionDetails,
+
       canManageTeacherAttendance: canManageTeacherAttendance ?? this.canManageTeacherAttendance,
       canShowTeacherAttendaceReport: canShowTeacherAttendaceReport ?? this.canShowTeacherAttendaceReport,
     );
   }
 
-  /// 🔹 JSON Encoding (for SharedPreferences)
   String toJson() => jsonEncode(toMap());
   factory UserModel.fromJson(String source) => UserModel.fromMap(jsonDecode(source));
 
-  /// 🔹 Enum helpers
-  static UserType? userTypeEnum(String? value) {
-    final data = EnumHelper.mapStringKey(UserType.values);
-    return data[value];
-  }
-
-  static String? userTypeString(UserType? value) {
-    final data = EnumHelper.mapEnumKey(UserType.values);
-    return data[value];
-  }
-
-  static UserStatus? userStatusEnum(String? value) {
-    final data = EnumHelper.mapStringKey(UserStatus.values);
-    return data[value];
-  }
-
-  static String? userStatusString(UserStatus? value) {
-    final data = EnumHelper.mapEnumKey(UserStatus.values);
-    return data[value];
-  }
+  static UserType? userTypeEnum(String? value) => EnumHelper.mapStringKey(UserType.values)[value];
+  static String? userTypeString(UserType? value) => EnumHelper.mapEnumKey(UserType.values)[value];
+  static UserStatus? userStatusEnum(String? value) => EnumHelper.mapStringKey(UserStatus.values)[value];
+  static String? userStatusString(UserStatus? value) => EnumHelper.mapEnumKey(UserStatus.values)[value];
 }

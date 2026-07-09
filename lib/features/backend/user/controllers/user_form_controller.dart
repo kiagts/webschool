@@ -472,9 +472,12 @@ class UserFormController extends GetxController {
         image: imageUrl.value,
         birthdate: birthdate.value,
         gender: gender.value,
+        schoolId: dbRefs.schoolId.value,
+        agencyId: setting.schoolSetting.value?.agencyId,
         role: UserModel.userTypeString(userType.value),
         searchIndex: searchIndex,
         status: UserStatus.active,
+        subscriptionTier: 'free',
       );
 
       if (userType.value == UserType.student) {

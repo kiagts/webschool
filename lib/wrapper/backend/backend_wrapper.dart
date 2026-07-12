@@ -1,5 +1,7 @@
+// backend_wrapper.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import 'package:skulhub/config/routes/app_url.dart';
@@ -15,6 +17,8 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/global_controller.dart';
 
+import 'backend_appbar.dart';
+
 class BackendWrapper extends StatefulWidget {
   final Widget child;
   final GoRouterState state;
@@ -29,7 +33,7 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
   final NotificationController notificationController = Get.put(NotificationController());
   final FirestoreReferences firestoreRefs = Get.find<FirestoreReferences>();
 
-  GlobalController globalController = Get.find<GlobalController>();
+  final GlobalController globalController = Get.find<GlobalController>();
   final userController = Get.find<UserController>();
 
   bool isResume = true;
@@ -38,18 +42,14 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
 
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    //Lazy put of ForumController for better experiences
     Get.lazyPut(() => ForumController());
     Get.lazyPut(() => ClassroomController(context: context));
   }
 
   @override
   void dispose() {
-    // TODO: implement dispose
-    super.dispose();
     WidgetsBinding.instance.removeObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Get.delete<ForumController>();
@@ -57,6 +57,7 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
       Get.delete<ClassroomController>();
       Get.delete<NotificationController>();
     });
+    super.dispose();
   }
 
   @override
@@ -79,7 +80,6 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
         'last_activity': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     }
-
     isResume = newResume;
     isInactive = newInactive;
     isDetached = newDetached;
@@ -87,58 +87,68 @@ class _BackendWrapperState extends State<BackendWrapper> with WidgetsBindingObse
 
   @override
   Widget build(BuildContext context) {
-    /// 🔹 cek login
     if (userController.userData.value == null) {
       Future.microtask(() => context.go(AppUrl.login));
       return const SizedBox.shrink();
     }
 
-    return Obx(
-      () => Scaffold(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final String currentPath = widget.state.uri.toString();
+
+    // Perhitungan padding dinamis & presisi
+    final double appBarHeight = 56.0; // Tinggi appbar baru yang lebih compact
+    final double topPadding = MediaQuery.of(context).padding.top + appBarHeight + 8; // +8 jarak nafas
+    final double bottomPadding = ResponsiveBuilder.isMobile(context) ? 90.0 : 0;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        systemNavigationBarColor: isDark ? Theme.of(context).cardColor : Colors.transparent,
+        systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        statusBarColor: Colors.transparent,
+      ),
+      child: Scaffold(
         key: globalController.scaffoldKey,
-        drawer: (ResponsiveBuilder.isDesktop(context))
+        extendBodyBehindAppBar: true,
+        extendBody: true,
+        backgroundColor: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).cardColor,
+        drawer: ResponsiveBuilder.isDesktop(context)
             ? null
             : Drawer(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: kSpacing),
+                backgroundColor: Theme.of(context).cardColor,
+                elevation: 0,
+                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero), // Hilangkan Radius di Drawer
+                child: SafeArea(
                   child: Sidebar(
-                    currentLocation: widget.state.uri.toString(),
-                    insideDrawer: true,
+                    currentLocation: currentPath,
+                    insideDrawer: true, // Parameter ini yang mengatur hilangnya border/radius
                   ),
                 ),
               ),
-        body: ResponsiveBuilder(
-          mobileBuilder: (context, constraints) => widget.child,
-          tabletBuilder: (context, constraints) => widget.child,
-          desktopBuilder: (context, constraints) {
-            return Padding(
-              padding: const EdgeInsets.only(left: 10, right: 10, top: 10),
+
+        appBar: const BackendAppBar(),
+
+        body: Stack(
+          children: [
+            Padding(
+              padding: EdgeInsets.only(top: topPadding, bottom: bottomPadding),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 10,
                 children: [
-                  SizedBox(
-                    width: 300,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(kBorderRadius),
-                        child: Sidebar(
-                          currentLocation: widget.state.uri.toString(),
-                        ),
-                      ),
-                    ),
-                  ),
+                  if (ResponsiveBuilder.isDesktop(context)) Sidebar(currentLocation: currentPath),
+
                   Expanded(
-                    child: widget.child,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: ResponsiveBuilder.isDesktop(context) ? 8 : 0),
+                      child: widget.child,
+                    ),
                   ),
                 ],
               ),
-            );
-          },
+            ),
+          ],
         ),
-        extendBody: true,
-        bottomNavigationBar: globalController.hideBottomNavbar.value || (!ResponsiveBuilder.isMobile(context)) ? null : BottomNavigation(currentLocation: widget.state.uri.toString()),
+
+        bottomNavigationBar: globalController.hideBottomNavbar.value || !ResponsiveBuilder.isMobile(context) ? null : BottomNavigation(currentLocation: currentPath),
       ),
     );
   }

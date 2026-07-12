@@ -13,6 +13,8 @@ import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 import 'package:skulhub/utils/services/firebase_service.dart';
+import 'package:skulhub/utils/helpers/app_helper.dart';
+import 'package:skulhub/utils/helpers/capitalize.dart';
 
 // --- MODEL HELPER ---
 class TodayRoutineEntry {
@@ -46,6 +48,10 @@ class ClassTodaySlots extends StatefulWidget {
 class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   Timer? _timer;
 
+  // Soft Modern Color Palette for Live Card
+  final Color liveColor = const Color(0xFF3B82F6);
+  final Color urgentColor = const Color(0xFFE56A63);
+
   ClassTodaySlotsController get controller => Get.put(
     ClassTodaySlotsController(classroomId: widget.classroomId, user: widget.user),
     tag: widget.classroomId,
@@ -54,6 +60,7 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   @override
   void initState() {
     super.initState();
+    // Update progress bar every 10 seconds
     _timer = Timer.periodic(const Duration(seconds: 10), (timer) {
       if (mounted && controller.isSelectedDateToday) {
         setState(() {});
@@ -80,15 +87,15 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
         children: [
           // 1. SECTION HEADER
           _buildSectionHeader(
-            title: "Jadwal Pelajaran",
+            title: AppHelper.translate('class_schedule').toTitleCase(),
             icon: EvaIcons.calendarOutline,
-            color: const Color(0xFF00C6FF),
+            color: liveColor,
           ),
 
           // 2. DATE NAVIGATOR
           _buildDateNavigator(context),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
 
           // 3. CONTENT
           controller.isSlotsLoading.value
@@ -102,16 +109,15 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   }
 
   Widget _buildSectionHeader({required String title, required IconData icon, required Color color}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: color.withOpacity(isDark ? 0.2 : 0.1),
-              shape: BoxShape.circle,
+              color: color.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, size: 18, color: color),
           ),
@@ -121,8 +127,8 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: Theme.of(context).textTheme.titleLarge?.color,
-              letterSpacing: 0.3,
+              color: Theme.of(context).colorScheme.onSurface,
+              letterSpacing: 0.2,
             ),
           ),
         ],
@@ -135,48 +141,47 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 4),
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: isDark ? Colors.white.withOpacity(0.08) : Colors.grey.withOpacity(0.05), width: 1),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: isDark ? Colors.white.withOpacity(0.08) : Colors.grey.withOpacity(0.06), width: 1.2),
         boxShadow: [
-          if (!isDark) BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 12, offset: const Offset(0, 4)),
+          if (!isDark) BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4)),
         ],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          InkWell(
-            onTap: controller.previousDay,
-            borderRadius: BorderRadius.circular(20),
-            child: Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Icon(EvaIcons.chevronLeft, color: isDark ? Colors.grey.shade400 : Colors.grey.shade700),
-            ),
+          IconButton(
+            onPressed: controller.previousDay,
+            icon: Icon(EvaIcons.chevronLeft, color: Theme.of(context).disabledColor),
+            splashRadius: 20,
           ),
           InkWell(
             onTap: () => _showDatePicker(context),
-            child: Column(
-              children: [
-                Text(
-                  controller.isSelectedDateToday ? "Hari Ini" : DateFormat('EEEE', 'id_ID').format(controller.selectedDate.value),
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Theme.of(context).textTheme.bodyLarge?.color),
-                ),
-                Text(
-                  DateFormat('d MMMM yyyy', 'id_ID').format(controller.selectedDate.value),
-                  style: TextStyle(fontSize: 11, color: isDark ? Colors.grey.shade500 : Colors.grey.shade600),
-                ),
-              ],
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Column(
+                children: [
+                  Text(
+                    controller.isSelectedDateToday ? AppHelper.translate('today') : DateFormat('EEEE', 'en_US').format(controller.selectedDate.value), // Strict en_US for EEE
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    DateFormat('d MMMM yyyy').format(controller.selectedDate.value),
+                    style: TextStyle(fontSize: 11, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
             ),
           ),
-          InkWell(
-            onTap: controller.nextDay,
-            borderRadius: BorderRadius.circular(20),
-            child: Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Icon(EvaIcons.chevronRight, color: isDark ? Colors.grey.shade400 : Colors.grey.shade700),
-            ),
+          IconButton(
+            onPressed: controller.nextDay,
+            icon: Icon(EvaIcons.chevronRight, color: Theme.of(context).disabledColor),
+            splashRadius: 20,
           ),
         ],
       ),
@@ -189,6 +194,16 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
       initialDate: controller.selectedDate.value,
       firstDate: DateTime(2020),
       lastDate: DateTime(2030),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: Theme.of(context).colorScheme.copyWith(
+              primary: liveColor,
+            ),
+          ),
+          child: child!,
+        );
+      },
     );
     if (picked != null && picked != controller.selectedDate.value) {
       controller.changeDate(picked);
@@ -205,94 +220,89 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final hasAttendance = slot.studentStatus != null;
 
-        // Setup warna berdasarkan status
         Color statusColor = Colors.grey;
-        String statusLabel = "Belum Ada Status";
+        String statusLabel = AppHelper.translate('no_status_yet');
         IconData statusIcon = EvaIcons.questionMarkCircle;
 
         if (hasAttendance) {
           switch (slot.studentStatus!.toLowerCase()) {
             case 'present':
-              statusColor = Colors.green;
-              statusLabel = "Hadir";
+              statusColor = const Color(0xFF10B981);
+              statusLabel = AppHelper.translate('present');
               statusIcon = EvaIcons.checkmarkCircle2;
               break;
             case 'sick':
-              statusColor = Colors.orange;
-              statusLabel = "Sakit";
+              statusColor = const Color(0xFFF59E0B);
+              statusLabel = AppHelper.translate('sick');
               statusIcon = EvaIcons.thermometer;
               break;
             case 'permission':
-              statusColor = Colors.blue;
-              statusLabel = "Izin";
+              statusColor = liveColor;
+              statusLabel = AppHelper.translate('permission');
               statusIcon = EvaIcons.info;
               break;
             case 'absent':
             case 'alpha':
-              statusColor = Colors.red;
-              statusLabel = "Alfa";
+              statusColor = urgentColor;
+              statusLabel = AppHelper.translate('absent');
               statusIcon = EvaIcons.closeCircle;
               break;
             case 'late':
-              statusColor = Colors.amber.shade800;
-              statusLabel = "Terlambat";
+              statusColor = const Color(0xFFD97706);
+              statusLabel = AppHelper.translate('late');
               statusIcon = EvaIcons.clock;
               break;
           }
         }
 
         return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           backgroundColor: Theme.of(context).cardColor,
-          insetPadding: EdgeInsets.all(20),
+          insetPadding: const EdgeInsets.all(20),
           elevation: 10,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
+            constraints: const BoxConstraints(maxWidth: 400),
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Header: Subject & Teacher
                   Text(
                     slot.subject,
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Text(
                     slot.teacher,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
+                    style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
                   ),
                   const SizedBox(height: 24),
 
                   if (!hasAttendance) ...[
-                    // TAMPILAN BELUM ABSEN
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: Colors.grey.withOpacity(0.05),
+                        color: Theme.of(context).dividerColor.withOpacity(0.05),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(EvaIcons.calendarOutline, size: 40, color: Colors.grey.shade400),
+                      child: Icon(EvaIcons.calendarOutline, size: 40, color: Theme.of(context).disabledColor),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      "Guru belum absen di slot ini",
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    Text(
+                      AppHelper.translate('teacher_not_attended_yet'),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      "Silakan tunggu guru melakukan absensi atau hubungi guru yang bersangkutan.",
+                      AppHelper.translate('please_wait_for_teacher'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                      style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12),
                     ),
                   ] else ...[
-                    // TAMPILAN SUDAH ABSEN (DETAIL)
-
-                    // 1. Status Besar
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                       decoration: BoxDecoration(
@@ -303,18 +313,16 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(statusIcon, color: statusColor, size: 24),
-                          const SizedBox(width: 12),
+                          Icon(statusIcon, color: statusColor, size: 20),
+                          const SizedBox(width: 10),
                           Text(
                             statusLabel.toUpperCase(),
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: statusColor, letterSpacing: 1),
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: statusColor, letterSpacing: 0.5),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 24),
-
-                    // 2. Grid Info
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -323,12 +331,11 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                         border: Border.all(color: Colors.grey.withOpacity(0.1)),
                       ),
                       child: Column(
-                        spacing: 8,
+                        spacing: 12,
                         children: [
-                          _buildDetailRow(context, "Slot Jam", "${slot.timeRange.startTime.format(context)} - ${slot.timeRange.endTime.format(context)}"),
-
-                          _buildDetailRow(context, "Tanggal Absen", slot.attendanceTime != null ? DateFormat('d MMMM yyyy, HH:mm', 'id_ID').format(slot.attendanceTime!) : "-"),
-                          _buildDetailRow(context, "Catatan", (slot.attendanceNote != null && slot.attendanceNote!.isNotEmpty) ? slot.attendanceNote! : "Tidak ada catatan", isNote: true),
+                          _buildDetailRow(context, AppHelper.translate('time_slot'), "${slot.timeRange.startTime.format(context)} - ${slot.timeRange.endTime.format(context)}"),
+                          _buildDetailRow(context, AppHelper.translate('attendance_date'), slot.attendanceTime != null ? DateFormat('d MMMM yyyy, HH:mm').format(slot.attendanceTime!) : "-"),
+                          _buildDetailRow(context, AppHelper.translate('note'), (slot.attendanceNote != null && slot.attendanceNote!.isNotEmpty) ? slot.attendanceNote! : AppHelper.translate('no_note'), isNote: true),
                         ],
                       ),
                     ),
@@ -341,12 +348,12 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                       onPressed: () => Navigator.pop(context),
                       style: TextButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        backgroundColor: liveColor.withOpacity(0.1),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       child: Text(
-                        "Tutup",
-                        style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                        AppHelper.translate('close'),
+                        style: TextStyle(fontWeight: FontWeight.bold, color: liveColor),
                       ),
                     ),
                   ),
@@ -364,16 +371,16 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 100,
+          width: 110,
           child: Text(
             label,
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade500, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600),
           ),
         ),
         Expanded(
           child: Text(
             value,
-            style: TextStyle(fontSize: 12, fontWeight: isNote ? null : FontWeight.bold, color: isNote ? Colors.grey.shade700 : Theme.of(context).textTheme.bodyLarge?.color, fontStyle: isNote && value == "Tidak ada catatan" ? FontStyle.italic : FontStyle.normal),
+            style: TextStyle(fontSize: 12, fontWeight: isNote ? FontWeight.w500 : FontWeight.bold, color: isNote ? Theme.of(context).disabledColor : Theme.of(context).colorScheme.onSurface, fontStyle: isNote && value == AppHelper.translate('no_note') ? FontStyle.italic : FontStyle.normal),
             textAlign: TextAlign.right,
           ),
         ),
@@ -438,23 +445,30 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
     );
   }
 
-  // --- CARD 1: LIVE CLASS (SEDANG BERLANGSUNG) ---
+  // --- CARD 1: LIVE CLASS (FUTURISTIC & ENGAGING) ---
   Widget _buildLiveClassCard(BuildContext context, TodayRoutineEntry entry, double progress) {
     final slot = entry.slotData!;
     final percentage = (progress * 100).toInt();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isStudent = widget.user.role == 'student';
+    final theme = Theme.of(context);
 
     return InkWell(
       onTap: isStudent ? () => _showStudentAttendanceDialog(context, slot) : null,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.3), width: 1.5),
-          boxShadow: [BoxShadow(color: Theme.of(context).primaryColor.withOpacity(0.25), blurRadius: 16, offset: const Offset(0, 6))],
+          color: theme.cardColor,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: liveColor.withOpacity(0.4), width: 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: liveColor.withOpacity(0.15),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+              spreadRadius: 2,
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -463,56 +477,93 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(color: urgentColor.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
                   child: Row(
-                    children: const [
-                      Icon(EvaIcons.recordingOutline, color: Colors.red, size: 14),
-                      SizedBox(width: 4),
+                    children: [
+                      Pulse(
+                        infinite: true,
+                        child: Icon(EvaIcons.radioOutline, color: urgentColor, size: 14),
+                      ),
+                      const SizedBox(width: 6),
                       Text(
-                        "BERLANGSUNG",
-                        style: TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.w800),
+                        AppHelper.translate('ongoing').toUpperCase(),
+                        style: TextStyle(color: urgentColor, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5),
                       ),
                     ],
                   ),
                 ),
-                Text(
-                  "${entry.timeRange!.startTime.format(context)} - ${entry.timeRange!.endTime.format(context)}",
-                  style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor, fontSize: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: liveColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    "${entry.timeRange!.startTime.format(context)} - ${entry.timeRange!.endTime.format(context)}",
+                    style: TextStyle(fontWeight: FontWeight.w700, color: liveColor, fontSize: 11),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
 
             Text(
               slot.subject,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Theme.of(context).textTheme.bodyLarge?.color),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: theme.colorScheme.onSurface, letterSpacing: -0.2),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-            ),
-
-            Text(
-              slot.teacher,
-              style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600, fontSize: 12),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-
-            const SizedBox(height: 14),
-
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: progress,
-                backgroundColor: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
-                valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
-                minHeight: 6,
-              ),
             ),
             const SizedBox(height: 4),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text("$percentage% Selesai", style: TextStyle(fontSize: 10, color: isDark ? Colors.grey.shade500 : Colors.grey.shade600)),
+            Text(
+              slot.teacher,
+              style: TextStyle(color: theme.disabledColor, fontSize: 13, fontWeight: FontWeight.w500),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+
+            const SizedBox(height: 20),
+
+            // Futuristic Progress Bar
+            Stack(
+              children: [
+                Container(
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: theme.dividerColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                AnimatedContainer(
+                  duration: const Duration(seconds: 1),
+                  curve: Curves.easeOutQuint,
+                  height: 8,
+                  width: progress * (MediaQuery.of(context).size.width - 36), // Approximate width calculation
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [liveColor.withOpacity(0.6), liveColor],
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(color: liveColor.withOpacity(0.4), blurRadius: 6, offset: const Offset(0, 2)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  "${(progress * 100).toStringAsFixed(1)}%",
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: liveColor),
+                ),
+                Text(
+                  AppHelper.translate('completed'),
+                  style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w600),
+                ),
+              ],
             ),
           ],
         ),
@@ -520,28 +571,26 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
     );
   }
 
-  // --- CARD 2: COMPACT SLOT (STANDARD) ---
+  // --- CARD 2: COMPACT SLOT (CLEAN & MINIMALIST) ---
   Widget _buildCompactClassCard(BuildContext context, ScheduleSlotData slot, bool isPast) {
     final isStudent = widget.user.role == 'student';
     final bool isTeacherMissed = !isStudent && isPast && (slot.status == 'N/A' || slot.status == null);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final secondaryText = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+    final theme = Theme.of(context);
 
     return Opacity(
-      opacity: isPast ? 0.6 : 1.0,
+      opacity: isPast ? 0.5 : 1.0,
       child: InkWell(
         onTap: isStudent ? () => _showStudentAttendanceDialog(context, slot) : null,
         borderRadius: BorderRadius.circular(16),
         child: Container(
-          height: 130,
+          height: 115, // More compact
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
+            color: theme.cardColor,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: isTeacherMissed ? Colors.red.withOpacity(0.3) : (isDark ? Colors.white.withOpacity(0.08) : Colors.grey.withOpacity(0.05)), width: 1),
+            border: Border.all(color: isTeacherMissed ? urgentColor.withOpacity(0.3) : theme.dividerColor.withOpacity(0.06), width: 1.2),
             boxShadow: [
-              if (!isDark) BoxShadow(color: Colors.black.withOpacity(0.09), blurRadius: 10, offset: const Offset(0, 4)),
+              BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
             ],
           ),
           child: Column(
@@ -549,15 +598,15 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
             children: [
               Row(
                 children: [
-                  Icon(EvaIcons.clockOutline, size: 12, color: isTeacherMissed ? Colors.red : secondaryText),
+                  Icon(EvaIcons.clockOutline, size: 12, color: isTeacherMissed ? urgentColor : theme.disabledColor),
                   const SizedBox(width: 4),
                   Text(
                     "${slot.timeRange.startTime.format(context)} - ${slot.timeRange.endTime.format(context)}",
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: isTeacherMissed ? Colors.red : secondaryText),
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: isTeacherMissed ? urgentColor : theme.disabledColor),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
 
               Expanded(
                 child: Column(
@@ -565,22 +614,20 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
                   children: [
                     Text(
                       slot.subject,
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).textTheme.bodyLarge?.color, height: 1.2),
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: theme.colorScheme.onSurface, letterSpacing: -0.2),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       slot.teacher,
-                      style: TextStyle(color: secondaryText, fontSize: 11),
+                      style: TextStyle(color: theme.disabledColor.withOpacity(0.6), fontSize: 11, fontWeight: FontWeight.w500),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-
-              Divider(height: 16, color: isDark ? Colors.grey.shade800 : Colors.grey.withOpacity(0.3)),
 
               if (isStudent) _buildStudentAttendanceStatus(slot.studentStatus) else _buildTeacherAttendanceStatus(slot, isTeacherMissed),
             ],
@@ -593,12 +640,20 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   // --- HELPER: STATUS ABSENSI ---
   Widget _buildStudentAttendanceStatus(String? status) {
     if (status == null) {
-      return Row(
-        children: [
-          Icon(EvaIcons.loaderOutline, size: 14, color: Colors.grey.shade400),
-          const SizedBox(width: 4),
-          Text("Belum Absen", style: TextStyle(fontSize: 10, color: Colors.grey.shade500)),
-        ],
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+        decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(6)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(EvaIcons.moreHorizontalOutline, size: 12, color: Theme.of(context).disabledColor),
+            const SizedBox(width: 4),
+            Text(
+              AppHelper.translate('not_attended'),
+              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
+            ),
+          ],
+        ),
       );
     }
 
@@ -609,55 +664,54 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
 
     switch (status.toLowerCase()) {
       case 'present':
-        bg = Colors.green.withOpacity(0.1);
-        text = Colors.green;
-        label = "Hadir";
+        bg = const Color(0xFF10B981).withOpacity(0.12);
+        text = const Color(0xFF10B981);
+        label = AppHelper.translate('present');
         icon = EvaIcons.checkmarkCircle2;
         break;
       case 'sick':
-        bg = Colors.orange.withOpacity(0.1);
-        text = Colors.orange;
-        label = "Sakit";
+        bg = const Color(0xFFF59E0B).withOpacity(0.12);
+        text = const Color(0xFFD97706);
+        label = AppHelper.translate('sick');
         icon = EvaIcons.thermometer;
         break;
       case 'permission':
-        bg = Colors.blue.withOpacity(0.1);
-        text = Colors.blue;
-        label = "Izin";
+        bg = liveColor.withOpacity(0.12);
+        text = liveColor;
+        label = AppHelper.translate('permission');
         icon = EvaIcons.info;
         break;
       case 'absent':
       case 'alpha':
-        bg = Colors.red.withOpacity(0.1);
-        text = Colors.red;
-        label = "Alfa";
+        bg = urgentColor.withOpacity(0.12);
+        text = urgentColor;
+        label = AppHelper.translate('absent');
         icon = EvaIcons.closeCircle;
         break;
       case 'late':
-        bg = Colors.amber.withOpacity(0.1);
-        text = Colors.amber.shade800;
-        label = "Terlambat";
+        bg = const Color(0xFFF59E0B).withOpacity(0.12);
+        text = const Color(0xFFD97706);
+        label = AppHelper.translate('late');
         icon = EvaIcons.clock;
         break;
       default:
-        bg = Colors.grey.withOpacity(0.1);
-        text = Colors.grey;
+        bg = Theme.of(context).dividerColor.withOpacity(0.05);
+        text = Theme.of(context).disabledColor;
         label = status;
         icon = EvaIcons.questionMarkCircle;
     }
 
     return Container(
-      width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 12, color: text),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
           Text(
             label,
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: text),
+            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: text),
           ),
         ],
       ),
@@ -669,19 +723,17 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
         decoration: BoxDecoration(
-          color: Colors.red.withOpacity(0.05),
+          color: urgentColor.withOpacity(0.1),
           borderRadius: BorderRadius.circular(6),
         ),
         child: Row(
-          children: const [
-            Icon(EvaIcons.alertTriangleOutline, size: 14, color: Colors.red),
-            SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                "Tidak Absen",
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.red),
-                overflow: TextOverflow.ellipsis,
-              ),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(EvaIcons.alertTriangleOutline, size: 12, color: urgentColor),
+            const SizedBox(width: 4),
+            Text(
+              AppHelper.translate('no_attendance'),
+              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: urgentColor),
             ),
           ],
         ),
@@ -693,53 +745,55 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
       return Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _buildTinyStat(EvaIcons.checkmarkCircle2, Colors.green, stats['present'] ?? 0),
-          _buildTinyStat(EvaIcons.thermometer, Colors.orange, stats['sick'] ?? 0),
-          _buildTinyStat(EvaIcons.info, Colors.blue, stats['permission'] ?? 0),
-          _buildTinyStat(EvaIcons.closeCircle, Colors.red, stats['absent'] ?? 0),
+          _buildTinyStat(EvaIcons.checkmarkCircle2, const Color(0xFF10B981), stats['present'] ?? 0),
+          _buildTinyStat(EvaIcons.thermometer, const Color(0xFFF59E0B), stats['sick'] ?? 0),
+          _buildTinyStat(EvaIcons.info, liveColor, stats['permission'] ?? 0),
+          _buildTinyStat(EvaIcons.closeCircle, urgentColor, stats['absent'] ?? 0),
         ],
       );
     }
 
     return Text(
-      "Menunggu...",
-      style: TextStyle(fontSize: 10, color: Colors.grey.shade400, fontStyle: FontStyle.italic),
+      AppHelper.translate('waiting'),
+      style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor, fontStyle: FontStyle.italic, fontWeight: FontWeight.w500),
     );
   }
 
   Widget _buildTinyStat(IconData icon, Color color, int count) {
-    return Row(
-      children: [
-        Icon(icon, size: 13, color: color),
-        const SizedBox(width: 2),
-        Text(
-          "$count",
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
-        ),
-      ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+      child: Row(
+        children: [
+          Icon(icon, size: 10, color: color),
+          const SizedBox(width: 2),
+          Text(
+            "$count",
+            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: color),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildCompactEmptySlot(BuildContext context, bool isPast) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Opacity(
-      opacity: 0.5,
+      opacity: 0.4,
       child: Container(
-        height: 130,
+        height: 115,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.1), width: 1),
+          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 1.2, style: BorderStyle.solid),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(EvaIcons.minusCircleOutline, size: 24, color: Colors.grey.shade400),
+            Icon(EvaIcons.minusCircleOutline, size: 20, color: Theme.of(context).disabledColor),
             const SizedBox(height: 4),
             Text(
-              "Kosong",
-              style: TextStyle(color: Colors.grey.shade400, fontSize: 11, fontWeight: FontWeight.w600),
+              AppHelper.translate('empty'),
+              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 10, fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -748,35 +802,34 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
   }
 
   Widget _buildCompactBreak(BuildContext context, BreakConfig config, bool isPast) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final separatorColor = isDark ? Colors.grey.shade800 : config.color.withOpacity(0.2);
+    final separatorColor = Theme.of(context).dividerColor.withOpacity(0.05);
 
     return Opacity(
-      opacity: isPast ? 0.6 : 1.0,
+      opacity: isPast ? 0.5 : 1.0,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           children: [
-            Expanded(child: Divider(color: separatorColor, thickness: 1)),
+            Expanded(child: Divider(color: separatorColor, thickness: 1.5)),
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 12),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
-                color: config.color.withOpacity(0.08),
+                color: config.color.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
                 children: [
-                  Icon(EvaIcons.bellOutline, size: 14, color: config.color),
-                  const SizedBox(width: 8),
+                  Icon(EvaIcons.bellOutline, size: 12, color: config.color),
+                  const SizedBox(width: 6),
                   Text(
-                    config.name,
-                    style: TextStyle(color: config.color, fontSize: 11, fontWeight: FontWeight.bold),
+                    config.name.toUpperCase(),
+                    style: TextStyle(color: config.color, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5),
                   ),
                 ],
               ),
             ),
-            Expanded(child: Divider(color: separatorColor, thickness: 1)),
+            Expanded(child: Divider(color: separatorColor, thickness: 1.5)),
           ],
         ),
       ),
@@ -790,9 +843,9 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
       children: List.generate(
         4,
         (index) => Container(
-          width: 160,
-          height: 130,
-          decoration: BoxDecoration(color: Colors.grey.withOpacity(0.05), borderRadius: BorderRadius.circular(16)),
+          width: 150,
+          height: 115,
+          decoration: BoxDecoration(color: Theme.of(context).dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(16)),
         ),
       ),
     );
@@ -802,19 +855,19 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
     return Center(
       child: Container(
         margin: const EdgeInsets.all(20),
-        padding: const EdgeInsets.all(30),
+        padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.grey.withOpacity(0.1)),
+          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.06)),
         ),
         child: Column(
           children: [
-            Icon(EvaIcons.calendarOutline, size: 40, color: Colors.grey.shade300),
-            const SizedBox(height: 10),
+            Icon(EvaIcons.calendarOutline, size: 36, color: Theme.of(context).disabledColor.withOpacity(0.5)),
+            const SizedBox(height: 12),
             Text(
-              "Tidak ada jadwal",
-              style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.w600),
+              AppHelper.translate('no_schedule'),
+              style: TextStyle(color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600, fontSize: 13),
             ),
           ],
         ),
@@ -824,9 +877,8 @@ class _ClassTodaySlotsState extends State<ClassTodaySlots> {
 }
 
 // ---------------------------------------------------------------------------
-// CONTROLLER (Updated)
+// CONTROLLER (Tetap sama)
 // ---------------------------------------------------------------------------
-
 class ClassTodaySlotsController extends GetxController {
   final String classroomId;
   final UserModel user;
@@ -949,7 +1001,6 @@ class ClassTodaySlotsController extends GetxController {
 
           if (matchingAttendance != null) {
             slotStatus = 'Already Set';
-            // Simpan waktu absen
             if (matchingAttendance.dateTime is Timestamp) {
               attendanceTime = (matchingAttendance.dateTime as Timestamp).toDate();
             }
@@ -959,10 +1010,11 @@ class ClassTodaySlotsController extends GetxController {
               final data = matchingAttendance.attendanceData ?? {};
               data.forEach((_, val) {
                 String s = "";
-                if (val is Map)
+                if (val is Map) {
                   s = (val['status'] ?? "").toString().toLowerCase();
-                else if (val is String)
+                } else if (val is String) {
                   s = val.toLowerCase();
+                }
 
                 if (s == 'present')
                   present++;
@@ -981,7 +1033,6 @@ class ClassTodaySlotsController extends GetxController {
               if (myData != null) {
                 if (myData is Map) {
                   studentStatus = myData['status'];
-                  // Ambil catatan jika ada
                   studentNote = myData['note'] ?? myData['remarks'];
                 } else if (myData is String) {
                   studentStatus = myData;
@@ -1003,8 +1054,8 @@ class ClassTodaySlotsController extends GetxController {
                 status: slotStatus,
                 studentStatus: studentStatus,
                 attendanceStats: teacherStats,
-                attendanceNote: studentNote, // NEW
-                attendanceTime: attendanceTime, // NEW
+                attendanceNote: studentNote,
+                attendanceTime: attendanceTime,
               ),
             ),
           );
@@ -1050,8 +1101,6 @@ class ScheduleSlotData {
   final String? subjectId;
   final String? studentStatus;
   final Map<String, int>? attendanceStats;
-
-  // New Fields for Dialog
   final String? attendanceNote;
   final DateTime? attendanceTime;
 

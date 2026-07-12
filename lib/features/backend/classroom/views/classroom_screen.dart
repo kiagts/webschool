@@ -1,20 +1,16 @@
+// classroom_screen.dart
 import 'package:flutter/material.dart';
-import 'package:flutter_sticky_header/flutter_sticky_header.dart';
-import 'package:flutter_svg/svg.dart';
-import 'package:get/Get.dart';
-import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/constans/assets_path.dart';
+import 'package:get/get.dart';
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/classroom/views/classroom_detail_screen.dart';
 import 'package:skulhub/features/backend/classroom/views/classroom_detail_parent_screen.dart';
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
+import 'package:skulhub/models/classroom/classroom_model.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:universal_platform/universal_platform.dart';
 import '../controllers/classroom_controller.dart';
 
 class ClassroomScreen extends StatefulWidget {
@@ -38,39 +34,22 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
     }
   }
 
-  // --- REFRESH BUTTON (Soft & Friendly) ---
-  Widget _buildRefreshButton() {
-    final colorScheme = Theme.of(context).colorScheme;
+  Widget _buildSleekRefreshButton({bool isDesktop = false}) {
+    final theme = Theme.of(context);
     return Tooltip(
-      message: AppHelper.translate('Refresh Data'),
-      decoration: BoxDecoration(
-        color: colorScheme.onSurface.withOpacity(0.8),
+      message: AppHelper.translate('refresh_data').toTitleCase(),
+      child: InkWell(
+        onTap: _onRefresh,
         borderRadius: BorderRadius.circular(8),
-      ),
-      textStyle: const TextStyle(color: Colors.white, fontSize: 12),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: _onRefresh,
-          borderRadius: BorderRadius.circular(12),
-          splashColor: colorScheme.primary.withOpacity(0.2),
-          highlightColor: colorScheme.primary.withOpacity(0.1),
-          child: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: colorScheme.primary.withOpacity(0.08), // Sangat soft
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: colorScheme.primary.withOpacity(0.15),
-                width: 1,
-              ),
-            ),
-            child: Icon(
-              Icons.refresh_rounded,
-              color: colorScheme.primary,
-              size: 22,
-            ),
+        child: Container(
+          padding: EdgeInsets.all(isDesktop ? 8 : 8),
+          decoration: BoxDecoration(
+            color: isDesktop ? theme.scaffoldBackgroundColor : theme.cardColor,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
+            boxShadow: isDesktop ? [] : [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 4, offset: const Offset(0, 2))],
           ),
+          child: Icon(EvaIcons.sync, color: isDesktop ? theme.disabledColor : theme.primaryColor, size: 18),
         ),
       ),
     );
@@ -78,635 +57,450 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = ResponsiveBuilder.isDesktop(context) ? null : Theme.of(context).cardColor;
-
-    if (isParent) {
-      return Scaffold(
-        backgroundColor: bgColor,
-        body: ResponsiveBuilder(
-          mobileBuilder: (context, constraints) => _parentMobileBuilder(),
-          desktopBuilder: (context, constraints) => _parentDesktopBuilder(),
-        ),
-      );
-    }
-
     return Scaffold(
-      backgroundColor: bgColor,
-      body: ResponsiveBuilder(
-        mobileBuilder: (context, constraints) => mobileBuilder(),
-        tabletBuilder: (context, constraints) => tabletBuilder(),
-        desktopBuilder: (context, constraints) => desktopBuilder(),
-      ),
+      backgroundColor: Colors.transparent,
+      body: Obx(() {
+        if (controller.isLoading.value || controller.isLoadingParentData.value) {
+          return const LoadingAnimationWidget();
+        }
+
+        if (!isParent && controller.classrooms.isEmpty) {
+          return _buildGlobalEmptyState(AppHelper.translate('no_classrooms_available_admin'));
+        }
+        if (isParent && controller.myChildren.isEmpty) {
+          return _buildGlobalEmptyState(AppHelper.translate('no_student_data_linked'));
+        }
+
+        return RefreshIndicator(
+          onRefresh: _onRefresh,
+          child: isParent
+              ? _buildParentContent()
+              : ResponsiveBuilder(
+                  mobileBuilder: (context, constraints) => _buildMobileTeacherStudentLayout(),
+                  desktopBuilder: (context, constraints) => _buildDesktopTeacherStudentLayout(),
+                ),
+        );
+      }),
     );
   }
 
-  // ... [Parent Builders tetap sama] ...
-  Widget _parentDesktopBuilder() {
+  // --- 1. PARENT LAYOUT ---
+  Widget _buildParentContent() {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const DesktopAppBar(),
-        const SizedBox(height: kSpacing),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              _buildSleekRefreshButton(isDesktop: ResponsiveBuilder.isDesktop(context)),
+            ],
+          ),
+        ),
         Expanded(
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
-              color: Theme.of(context).cardColor,
-              border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-            ),
-            child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
-              child: _buildParentContent(),
-            ),
+          child: Obx(() {
+            if (controller.selectedClassroom.value == null) {
+              return _buildEmptyStateCard(AppHelper.translate('no_classroom_found_for_child', args: [controller.selectedChild.value?.name ?? AppHelper.translate('this_child')]));
+            }
+            return _buildCardWrapper(
+              child: ClassroomDetailParentScreen(
+                controller: controller,
+                classroom: controller.selectedClassroom.value!,
+                student: controller.selectedChild.value!,
+              ),
+            );
+          }),
+        ),
+      ],
+    );
+  }
+
+  // --- 2. MOBILE STUDENT/TEACHER LAYOUT ---
+  Widget _buildMobileTeacherStudentLayout() {
+    return Obx(() {
+      final selected = controller.selectedClassroom.value;
+
+      if (selected == null) {
+        return _buildModernMobileClassSelector();
+      }
+
+      return _buildCardWrapper(
+        child: ClassroomDetailScreen(
+          classroom: selected,
+          key: ValueKey(selected.id),
+        ),
+      );
+    });
+  }
+
+  // Desain List Mobile yang User Friendly & Eye Catching
+  Widget _buildModernMobileClassSelector() {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppHelper.translate('classroom_list'),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      AppHelper.translate('select_classroom_to_view_activity'),
+                      style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.5)),
+                    ),
+                  ],
+                ),
+              ),
+              _buildSleekRefreshButton(isDesktop: false),
+            ],
+          ),
+        ),
+
+        // List Kelas Modern
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 32),
+            itemCount: controller.classrooms.length,
+            itemBuilder: (context, index) {
+              final classroom = controller.classrooms[index];
+              return _buildModernListTile(classroom);
+            },
           ),
         ),
       ],
     );
   }
 
-  Widget _parentMobileBuilder() {
-    return RefreshIndicator(
-      onRefresh: _onRefresh,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          const MobileSliverAppbar(),
-          SliverToBoxAdapter(
-            child: _buildParentContent(),
+  // List Item Minimalis & Produktif
+  Widget _buildModernListTile(ClassroomModel classroom) {
+    final theme = Theme.of(context);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.04)),
+        boxShadow: [
+          BoxShadow(
+            color: theme.shadowColor.withOpacity(0.015),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildParentContent() {
-    return Obx(() {
-      if (controller.isLoadingParentData.value) {
-        return const Center(child: CircularProgressIndicator());
-      }
-      if (controller.selectedClassroom.value == null) {
-        return Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox(
-                height: 200,
-                child: SvgPicture.asset(ImageVectorPath.happy2, fit: BoxFit.contain),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                "No Classroom found for ${controller.selectedChild.value?.name ?? 'selected child'}",
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 16),
-              _buildRefreshButton(),
-            ],
-          ),
-        );
-      }
-      return ClassroomDetailParentScreen(
-        controller: controller,
-        classroom: controller.selectedClassroom.value!,
-        student: controller.selectedChild.value!,
-      );
-    });
-  }
-
-  // --- MOBILE BUILDER ---
-  Widget mobileBuilder() {
-    return RefreshIndicator(
-      onRefresh: _onRefresh,
-      child: CustomScrollView(
-        cacheExtent: 10000,
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          const MobileSliverAppbar(),
-          SliverStickyHeader.builder(
-            builder: (context, state) {
-              return Obx(() {
-                if (controller.classrooms.length == 1) {
-                  return const SizedBox.shrink();
-                }
-
-                return Container(
-                  color: Theme.of(context).cardColor,
-                  padding: EdgeInsets.fromLTRB(kSpacing, state.isPinned ? (UniversalPlatform.isMobile ? 40 : kSpacing) : 0, kSpacing, state.isPinned ? 10 : 0),
-                  child: Row(
-                    children: [
-                      // Classroom Picker
-                      Expanded(
-                        child: InkWell(
-                          // MENGGUNAKAN BOTTOM SHEET DISINI
-                          onTap: () => _showClassroomBottomSheet(context),
-                          borderRadius: BorderRadius.circular(8),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8.0),
-                            child: Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    controller.selectedClassroom.value == null ? AppHelper.translate('select_classroom').toTitleCase() : controller.selectedClassroom.value!.name ?? '',
-                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: controller.selectedClassroom.value == null ? Theme.of(context).colorScheme.onSurface.withOpacity(0.8) : Theme.of(context).colorScheme.onSurface,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Icon(
-                                  Icons.keyboard_arrow_down_rounded, // Icon yang lebih soft
-                                  size: 20,
-                                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      _buildRefreshButton(),
-                    ],
-                  ),
-                );
-              });
-            },
-            sliver: SliverToBoxAdapter(
-              child: Obx(
-                () => controller.selectedClassroom.value == null
-                    ? placeHolderEmptyClass()
-                    : ClassroomDetailScreen(
-                        classroom: controller.selectedClassroom.value!,
-                        key: ValueKey(controller.selectedClassroom.value),
-                      ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- NEW: AESTHETIC BOTTOM SHEET (FINAL DYNAMIC VERSION) ---
-  void _showClassroomBottomSheet(BuildContext context) {
-    // 1. Tentukan Deskripsi Berdasarkan Role
-    final role = userController.userData.value?.role;
-    String description = "";
-
-    if (role == 'student') {
-      description = "Pilih kelas untuk mengakses materi pelajaran, jadwal, dan tugas Anda.";
-    } else if (role == 'parent') {
-      description = "Pilih kelas untuk memantau perkembangan dan aktivitas akademik anak.";
-    } else {
-      // Untuk Admin / Guru
-      description = "Pilih kelas untuk melihat detail akademik dan mengelola data siswa.";
-    }
-
-    showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        final theme = Theme.of(context);
-
-        return Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.85,
-          ),
-          decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.08),
-                blurRadius: 40,
-                offset: const Offset(0, -10),
-                spreadRadius: 0,
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Drag Handle
-              Center(
-                child: Container(
-                  margin: const EdgeInsets.only(top: 12, bottom: 8),
-                  width: 40,
-                  height: 4,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => controller.selectClassroom(classroom),
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                // Avatar Simpel
+                Container(
                   decoration: BoxDecoration(
-                    color: theme.dividerColor.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(10),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: theme.dividerColor.withOpacity(0.1)),
+                  ),
+                  child: ImageWidget(
+                    width: 42,
+                    height: 42,
+                    borderRadius: 100,
+                    imageUrl: classroom.image,
+                    initial: AppHelper.getInitials(classroom.name),
+                    bgColor: AppHelper.getBgImageColor(classroom.id),
+                    initialFontSize: 14,
                   ),
                 ),
-              ),
+                const SizedBox(width: 14),
 
-              // Header: Judul & Keterangan Dinamis
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 10, 24, 16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                // Informasi Utama (Rapi & Mudah Dibaca)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        classroom.name ?? AppHelper.translate('unknown'),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                          color: theme.colorScheme.onSurface.withOpacity(0.9),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
                         children: [
+                          Icon(EvaIcons.calendarOutline, size: 12, color: theme.disabledColor),
+                          const SizedBox(width: 4),
                           Text(
-                            AppHelper.translate('select_classroom').toTitleCase(),
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 20,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          // MENGGUNAKAN VARIABEL DESCRIPTION
-                          Text(
-                            description,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.textTheme.bodySmall?.color?.withOpacity(0.6),
-                              fontSize: 13,
-                              height: 1.4,
+                            classroom.runningYear ?? '-',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: theme.disabledColor,
+                              fontWeight: FontWeight.w400,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    InkWell(
-                      onTap: () => Navigator.pop(context),
-                      borderRadius: BorderRadius.circular(30),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: theme.dividerColor.withOpacity(0.05),
-                        ),
-                        child: Icon(Icons.close_rounded, size: 20, color: theme.iconTheme.color?.withOpacity(0.5)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              Divider(height: 1, thickness: 1, color: theme.dividerColor.withOpacity(0.05)),
-
-              // List Kelas
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-                  child: Obx(
-                    () => Column(
-                      children: controller.classrooms.map((classroom) {
-                        bool isSelected = controller.selectedClassroom.value?.id == classroom.id;
-                        final colorScheme = theme.colorScheme;
-
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              onTap: () {
-                                controller.selectClassroom(classroom);
-                                Navigator.pop(context);
-                              },
-                              borderRadius: BorderRadius.circular(20),
-                              splashColor: colorScheme.primary.withOpacity(0.05),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: isSelected ? colorScheme.primary.withOpacity(0.04) : theme.scaffoldBackgroundColor.withOpacity(0.5),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: isSelected ? colorScheme.primary.withOpacity(0.3) : Colors.transparent,
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    ImageWidget(
-                                      imageUrl: classroom.image,
-                                      height: 52,
-                                      width: 52,
-                                      borderRadius: 16,
-                                      initial: AppHelper.getInitials(classroom.name),
-                                      bgColor: AppHelper.getBgImageColor(classroom.id ?? ''),
-                                      initialFontSize: 18,
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            classroom.name ?? '',
-                                            style: theme.textTheme.bodyLarge?.copyWith(
-                                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                                              fontSize: 15,
-                                              color: isSelected ? colorScheme.primary : theme.textTheme.bodyLarge?.color,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          const SizedBox(height: 4),
-                                          if (isSelected)
-                                            Row(
-                                              children: [
-                                                Icon(Icons.circle, size: 6, color: colorScheme.primary),
-                                                const SizedBox(width: 6),
-                                                Text(
-                                                  "Sedang Aktif",
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                    color: colorScheme.primary.withOpacity(0.8),
-                                                    fontWeight: FontWeight.w500,
-                                                  ),
-                                                ),
-                                              ],
-                                            )
-                                          else
-                                            Text(
-                                              "Ketuk untuk memilih",
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: theme.disabledColor,
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                    Padding(
-                                      padding: const EdgeInsets.only(left: 8.0),
-                                      child: isSelected
-                                          ? Container(
-                                              padding: const EdgeInsets.all(6),
-                                              decoration: BoxDecoration(
-                                                color: colorScheme.primary,
-                                                shape: BoxShape.circle,
-                                                boxShadow: [BoxShadow(color: colorScheme.primary.withOpacity(0.4), blurRadius: 8, offset: const Offset(0, 4))],
-                                              ),
-                                              child: const Icon(Icons.check, size: 14, color: Colors.white),
-                                            )
-                                          : Icon(
-                                              Icons.radio_button_unchecked,
-                                              size: 24,
-                                              color: theme.disabledColor.withOpacity(0.4),
-                                            ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
+                    ],
                   ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
 
-  // --- TABLET BUILDER ---
-  Widget tabletBuilder() {
-    return Column(
-      children: [
-        const MobileAppbar(),
-        const SizedBox(height: kSpacing),
-        Expanded(
-          child: Obx(
-            () => Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // SIDEBAR
-                if (controller.classrooms.length != 1) ...[
-                  SizedBox(
-                    width: 70,
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8.0, bottom: 16.0),
-                          child: _buildRefreshButton(),
-                        ),
-                        Expanded(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.symmetric(vertical: 0, horizontal: 0),
-                            child: Column(
-                              children: controller.classrooms.map((classroom) {
-                                Color primary = Theme.of(context).colorScheme.primary;
-                                return Tooltip(
-                                  padding: const EdgeInsets.all(10),
-                                  margin: const EdgeInsets.only(left: 50),
-                                  decoration: BoxDecoration(color: primary, borderRadius: BorderRadius.circular(5)),
-                                  preferBelow: false,
-                                  textStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.white),
-                                  message: classroom.name ?? '',
-                                  child: Stack(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(vertical: 5),
-                                        width: double.infinity,
-                                        alignment: Alignment.center,
-                                        color: Colors.transparent,
-                                        child: InkWell(
-                                          onTap: () => controller.selectClassroom(classroom),
-                                          splashFactory: InkRipple.splashFactory,
-                                          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-                                          child: ImageWidget(
-                                            width: 50,
-                                            height: 50,
-                                            imageUrl: classroom.image,
-                                            bgColor: AppHelper.getBgImageColor(classroom.id),
-                                            initial: AppHelper.getInitials(classroom.name),
-                                            initialFontSize: 16,
-                                            borderRadius: 25,
-                                          ),
-                                        ),
-                                      ),
-                                      if (controller.selectedClassroom.value?.id == classroom.id)
-                                        Positioned.fill(
-                                          child: Align(
-                                            alignment: Alignment.centerLeft,
-                                            child: Container(
-                                              width: 4,
-                                              height: 30,
-                                              decoration: BoxDecoration(
-                                                color: primary,
-                                                borderRadius: const BorderRadius.horizontal(right: Radius.circular(15)),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                // Aksen Panah Modern (Soft Color Accent)
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: theme.primaryColor.withOpacity(0.08),
+                    shape: BoxShape.circle,
                   ),
-                  VerticalDivider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
-                ],
-                // MAIN CONTENT
-                Obx(
-                  () => Expanded(
-                    child: controller.selectedClassroom.value == null
-                        ? placeHolderEmptyClass()
-                        : ClassroomDetailScreen(
-                            classroom: controller.selectedClassroom.value!,
-                            key: ValueKey(controller.selectedClassroom.value),
-                          ),
-                  ),
+                  child: Icon(EvaIcons.arrowIosForward, color: theme.primaryColor, size: 16),
                 ),
               ],
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 
-  // --- DESKTOP BUILDER (Sama seperti sebelumnya dengan refresh button baru) ---
-  Widget desktopBuilder() {
-    return Column(
-      children: [
-        const DesktopAppBar(),
-        const SizedBox(height: kSpacing),
-        Expanded(
-          child: Obx(
-            () => Container(
-              decoration: BoxDecoration(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
-                color: Theme.of(context).cardColor,
-                border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+  // --- 3. DESKTOP/TABLET STUDENT/TEACHER LAYOUT ---
+  Widget _buildDesktopTeacherStudentLayout() {
+    final theme = Theme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
+      ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 260,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          AppHelper.translate('classrooms'),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+                        ),
+                        _buildSleekRefreshButton(isDesktop: true),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, color: theme.dividerColor.withOpacity(0.05)),
+                  Expanded(
+                    child: Obx(() {
+                      if (controller.classrooms.isEmpty) {
+                        return Center(
+                          child: Text(AppHelper.translate('no_classrooms_available'), style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+                        );
+                      }
+                      return ListView.builder(
+                        padding: EdgeInsets.zero,
+                        itemCount: controller.classrooms.length,
+                        itemBuilder: (context, index) {
+                          final classroom = controller.classrooms[index];
+                          final isSelected = controller.selectedClassroom.value?.id == classroom.id;
+                          return _buildSeamlessClassroomTile(classroom, isSelected);
+                        },
+                      );
+                    }),
+                  ),
+                ],
               ),
-              child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
-                child: Row(
+            ),
+            VerticalDivider(width: 1, thickness: 1, color: theme.dividerColor.withOpacity(0.05)),
+            Expanded(
+              child: Obx(() {
+                final selected = controller.selectedClassroom.value;
+                return AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  child: selected == null ? _buildEmptyStateContent(AppHelper.translate('learning_your_academic_lesson').toSentenceCase()) : ClassroomDetailScreen(classroom: selected, key: ValueKey(selected.id)),
+                );
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSeamlessClassroomTile(ClassroomModel classroom, bool isSelected) {
+    final theme = Theme.of(context);
+    return Material(
+      color: isSelected ? theme.primaryColor.withOpacity(0.03) : Colors.transparent,
+      child: InkWell(
+        onTap: () => controller.selectClassroom(classroom),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(color: isSelected ? theme.primaryColor : Colors.transparent, width: 3),
+              bottom: BorderSide(color: theme.dividerColor.withOpacity(0.02), width: 1),
+            ),
+          ),
+          child: Row(
+            children: [
+              ImageWidget(
+                width: 32,
+                height: 32,
+                borderRadius: 8,
+                imageUrl: classroom.image,
+                initial: AppHelper.getInitials(classroom.name),
+                bgColor: AppHelper.getBgImageColor(classroom.id),
+                initialFontSize: 12,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (controller.classrooms.length != 1) ...[
-                      SizedBox(
-                        width: 70,
-                        child: Column(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 12.0, bottom: 16.0),
-                              child: _buildRefreshButton(),
-                            ),
-                            Expanded(
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.symmetric(vertical: 0, horizontal: 0),
-                                child: Column(
-                                  children: controller.classrooms.map((classroom) {
-                                    Color primary = Theme.of(context).colorScheme.primary;
-                                    return Tooltip(
-                                      padding: const EdgeInsets.all(10),
-                                      margin: const EdgeInsets.only(left: 50),
-                                      decoration: BoxDecoration(color: primary, borderRadius: BorderRadius.circular(5)),
-                                      preferBelow: false,
-                                      textStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Colors.white),
-                                      message: classroom.name ?? '',
-                                      child: Stack(
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(vertical: 5),
-                                            width: double.infinity,
-                                            alignment: Alignment.center,
-                                            color: Colors.transparent,
-                                            child: InkWell(
-                                              onTap: () => controller.selectClassroom(classroom),
-                                              splashFactory: InkRipple.splashFactory,
-                                              customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-                                              child: ImageWidget(
-                                                width: 50,
-                                                height: 50,
-                                                imageUrl: classroom.image,
-                                                bgColor: AppHelper.getBgImageColor(classroom.id),
-                                                initial: AppHelper.getInitials(classroom.name),
-                                                initialFontSize: 16,
-                                                borderRadius: 25,
-                                              ),
-                                            ),
-                                          ),
-                                          if (controller.selectedClassroom.value?.id == classroom.id)
-                                            Positioned.fill(
-                                              child: Align(
-                                                alignment: Alignment.centerLeft,
-                                                child: Container(
-                                                  width: 4,
-                                                  height: 30,
-                                                  decoration: BoxDecoration(
-                                                    color: primary,
-                                                    borderRadius: const BorderRadius.horizontal(right: Radius.circular(15)),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    );
-                                  }).toList(),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      VerticalDivider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
-                    ],
-                    Obx(
-                      () => Expanded(
-                        child: controller.selectedClassroom.value == null
-                            ? placeHolderEmptyClass()
-                            : ClassroomDetailScreen(
-                                classroom: controller.selectedClassroom.value!,
-                                key: ValueKey(controller.selectedClassroom.value),
-                              ),
-                      ),
+                    Text(
+                      classroom.name ?? AppHelper.translate('unknown'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500, color: isSelected ? theme.primaryColor : theme.colorScheme.onSurface),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Icon(EvaIcons.hash, size: 10, color: theme.disabledColor),
+                        const SizedBox(width: 4),
+                        Text(classroom.code ?? '-', style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                      ],
                     ),
                   ],
                 ),
               ),
-            ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 
-  Widget placeHolderEmptyClass() => Padding(
-    padding: const EdgeInsets.all(20),
-    child: Center(
+  Widget _buildCardWrapper({required Widget child}) {
+    if (!ResponsiveBuilder.isDesktop(context)) {
+      return child;
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+      ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        child: child,
+      ),
+    );
+  }
+
+  // --- EMPTY STATES ---
+
+  Widget _buildGlobalEmptyState(String subtitle) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(EvaIcons.alertCircleOutline, size: 54, color: Theme.of(context).disabledColor.withOpacity(0.5)),
+            const SizedBox(height: 16),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13),
+            ),
+            const SizedBox(height: 24),
+            OutlinedButton.icon(
+              onPressed: _onRefresh,
+              icon: const Icon(EvaIcons.sync, size: 16),
+              label: Text(AppHelper.translate('reload_data'), style: const TextStyle(fontSize: 13)),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                foregroundColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyStateContent(String subtitle) {
+    return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          SizedBox(
-            height: ResponsiveBuilder.isDesktop(context) ? 240 : 200,
-            child: SvgPicture.asset(ImageVectorPath.happy2, fit: BoxFit.contain),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Theme.of(context).scaffoldBackgroundColor,
+              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.08)),
+            ),
+            child: Icon(EvaIcons.inbox, size: 42, color: Theme.of(context).disabledColor.withOpacity(0.6)),
           ),
-          const SizedBox(height: kSpacing),
+          const SizedBox(height: 20),
           Text(
             AppHelper.translate('select_your_classroom').toSentenceCase(),
-            style: ResponsiveBuilder.isDesktop(context) ? Theme.of(context).textTheme.titleLarge : Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface),
+            textAlign: TextAlign.center,
           ),
+          const SizedBox(height: 6),
           Text(
-            AppHelper.translate('learning_your_academic_lesson').toSentenceCase(),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontSize: ResponsiveBuilder.isDesktop(context) ? 14 : 13,
+            subtitle,
+            style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 24),
+          OutlinedButton.icon(
+            onPressed: _onRefresh,
+            icon: const Icon(EvaIcons.sync, size: 16),
+            label: Text(AppHelper.translate('reload_data'), style: const TextStyle(fontSize: 13)),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              foregroundColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
             ),
           ),
         ],
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _buildEmptyStateCard(String subtitle) {
+    return _buildCardWrapper(child: _buildEmptyStateContent(subtitle));
+  }
 }

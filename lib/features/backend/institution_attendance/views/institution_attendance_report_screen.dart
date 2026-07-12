@@ -1,3 +1,4 @@
+// institution_attendance_report_screen.dart
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -6,14 +7,9 @@ import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp;
 
 import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
-
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 
 import '../controllers/institution_attendance_report_controller.dart';
 import 'package:skulhub/models/student/student_admission_model.dart';
@@ -62,6 +58,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     if (picked != null) controller.updateDateRange(picked);
   }
 
+  // ... (Metode _showSessionsBottomSheet, _showClassFilterBottomSheet, _formatDateRange tetap sama persis seperti kode aslimu sebelumnya)
   void _showSessionsBottomSheet() {
     showModalBottomSheet(
       context: context,
@@ -76,7 +73,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
           ),
           constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
           child: Column(
-            mainAxisSize: MainAxisSize.min, // -> TINGGI MENGGUNAKAN MIN
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Center(
@@ -99,7 +96,6 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
               ),
               Divider(height: 24, color: Theme.of(context).dividerColor.withOpacity(0.05)),
               Flexible(
-                // -> FLEXIBLE + SHRINKWRAP AGAR BOTTOM SHEET COMPACT
                 child: ListView.separated(
                   shrinkWrap: true,
                   physics: const BouncingScrollPhysics(),
@@ -180,7 +176,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           ),
           child: Column(
-            mainAxisSize: MainAxisSize.min, // -> TINGGI MINIMAL
+            mainAxisSize: MainAxisSize.min,
             children: [
               Center(
                 child: Container(
@@ -202,7 +198,6 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
               ),
               Divider(height: 24, color: Theme.of(context).dividerColor.withOpacity(0.05)),
               Flexible(
-                // -> AGAR BISA SHRINKWRAP SEMPURNA
                 child: Obx(
                   () => ListView.builder(
                     shrinkWrap: true,
@@ -244,57 +239,95 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
 
   @override
   Widget build(BuildContext context) {
-    // -> PENGGUNAAN CARD COLOR SEBAGAI BG MOBILE
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = Theme.of(context).primaryColor;
+
     return Scaffold(
-      backgroundColor: ResponsiveBuilder.isMobile(context) ? Theme.of(context).cardColor : Theme.of(context).scaffoldBackgroundColor,
-      body: ResponsiveBuilder(
-        mobileBuilder: (context, constraints) => CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            const MobileSliverAppbar(),
-            ..._buildBodySlivers(context, isMobile: true),
-          ],
-        ),
-        tabletBuilder: (context, constraints) => Column(
-          children: [
-            const MobileAppbar(),
-            const SizedBox(height: 16), // -> JARAK 16px KE APPBAR
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                  color: Theme.of(context).cardColor,
-                  border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
+      backgroundColor: Colors.transparent, // Menyatu dengan BackendWrapper
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // === GLOBAL HEADER TITLE & EXPORT ===
+          Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Laporan Kehadiran',
+                        style: TextStyle(
+                          fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Pantau dan ekspor data kehadiran institusi secara menyeluruh',
+                        style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 16),
+                // Export Button
+                Obx(
+                  () => controller.isExporting.value
+                      ? const SizedBox(
+                          height: 36,
+                          width: 36,
+                          child: Padding(padding: EdgeInsets.all(8.0), child: CircularProgressIndicator(strokeWidth: 3)),
+                        )
+                      : DynamicButton(
+                          onTap: () => controller.exportToExcel(),
+                          backgroundColor: Colors.green.shade600,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          borderRadius: BorderRadius.circular(10),
+                          builder: (_) => Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Remix.file_excel_2_line, color: Colors.white, size: 18),
+                              if (!ResponsiveBuilder.isMobile(context)) ...[
+                                const SizedBox(width: 8),
+                                const Text(
+                                  "Export",
+                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+
+          // === MAIN CONTENT CARD ===
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: isDark ? Colors.white10 : Colors.grey.shade200, width: 1.5),
+                boxShadow: [
+                  BoxShadow(color: primaryColor.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
                 child: CustomScrollView(
                   physics: const BouncingScrollPhysics(),
-                  slivers: _buildBodySlivers(context, isMobile: false),
+                  slivers: _buildBodySlivers(context, isMobile: ResponsiveBuilder.isMobile(context)),
                 ),
               ),
             ),
-          ],
-        ),
-        desktopBuilder: (context, constraints) => Column(
-          children: [
-            const DesktopAppBar(),
-            const SizedBox(height: 16), // -> JARAK 16px KE APPBAR
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                  color: Theme.of(context).cardColor,
-                  border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
-                ),
-                child: CustomScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  slivers: _buildBodySlivers(context, isMobile: false),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -302,152 +335,125 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
   List<Widget> _buildBodySlivers(BuildContext context, {required bool isMobile}) {
     return [
       SliverToBoxAdapter(
-        child: Center(
-          child: Padding(
-            padding: isMobile ? const EdgeInsets.all(kSpacing) : EdgeInsets.zero,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // --- JUDUL & EXPORT ---
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text("Laporan Kehadiran", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    Obx(
-                      () => controller.isExporting.value
-                          ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                          : DynamicButton(
-                              onTap: () => controller.exportToExcel(),
-                              backgroundColor: Colors.green.shade600,
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                              borderRadius: BorderRadius.circular(10),
-                              builder: (_) => const Row(
-                                children: [
-                                  Icon(Remix.file_excel_2_line, color: Colors.white, size: 16),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    "Export",
-                                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                            ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-
-                // --- RENTANG TANGGAL & DAFTAR ABSENSI (SPACE BETWEEN) ---
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    InkWell(
-                      onTap: _showDateRangePicker,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.05), borderRadius: BorderRadius.circular(12)),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(EvaIcons.calendarOutline, size: 18, color: Theme.of(context).primaryColor),
-                            const SizedBox(width: 8),
-                            Text(
-                              _formatDateRange(short: isMobile),
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).primaryColor),
-                            ),
-                            const SizedBox(width: 4),
-                            Icon(Icons.arrow_drop_down, size: 20, color: Theme.of(context).primaryColor),
-                          ],
-                        ),
-                      ),
-                    ),
-                    DynamicButton(
-                      onTap: _showSessionsBottomSheet,
-                      backgroundColor: Theme.of(context).cardColor,
+        child: Padding(
+          padding: const EdgeInsets.all(20.0), // Padding rapi untuk kontainer dalam
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // --- RENTANG TANGGAL & DAFTAR ABSENSI ---
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  InkWell(
+                    onTap: _showDateRangePicker,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      borderRadius: BorderRadius.circular(12),
-                      builder: (_) => Row(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).primaryColor.withOpacity(0.05),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.1)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Remix.file_list_3_line, size: 18, color: Theme.of(context).colorScheme.onSurface),
-                          if (!isMobile) ...[
-                            const SizedBox(width: 6),
-                            Text(
-                              "Daftar Absensi",
-                              style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 13),
-                            ),
-                          ],
+                          Icon(EvaIcons.calendarOutline, size: 18, color: Theme.of(context).primaryColor),
+                          const SizedBox(width: 8),
+                          Text(
+                            _formatDateRange(short: isMobile),
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).primaryColor),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.arrow_drop_down, size: 20, color: Theme.of(context).primaryColor),
                         ],
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-
-                // --- GRID STATISTIK TOTAL ---
-                _buildGlobalStatsGrid(isMobile),
-                const SizedBox(height: 24),
-
-                // --- BARIS PENCARIAN & FILTER KELAS ---
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween, // -> FILTER ADA DI KANAN
-                  children: [
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 450), // -> MEMBATASI LEBAR SEARCH FIELD
-                        child: TextField(
-                          onChanged: (val) => controller.searchQuery.value = val,
-                          decoration: AppDecoration.customInputDecoration(
-                            context,
-                            hintText: "Cari nama siswa...",
-                            prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).disabledColor),
-                            borderRadius: 12,
+                  ),
+                  DynamicButton(
+                    onTap: _showSessionsBottomSheet,
+                    backgroundColor: Theme.of(context).scaffoldBackgroundColor, // Warna lebih soft
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    borderRadius: BorderRadius.circular(12),
+                    builder: (_) => Row(
+                      children: [
+                        Icon(Remix.file_list_3_line, size: 18, color: Theme.of(context).colorScheme.onSurface),
+                        if (!isMobile) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            "Daftar Absensi",
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 13),
                           ),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              // --- GRID STATISTIK TOTAL ---
+              _buildGlobalStatsGrid(isMobile),
+              const SizedBox(height: 24),
+
+              // --- BARIS PENCARIAN & FILTER KELAS ---
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 450),
+                      child: TextField(
+                        onChanged: (val) => controller.searchQuery.value = val,
+                        decoration: AppDecoration.customInputDecoration(
+                          context,
+                          hintText: "Cari nama siswa...",
+                          prefixIcon: Icon(EvaIcons.searchOutline, size: 18, color: Theme.of(context).disabledColor),
+                          borderRadius: 12,
+                          bgColor: Theme.of(context).scaffoldBackgroundColor, // Background lebih soft
                         ),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
                       ),
                     ),
-                    const SizedBox(width: 16),
-                    InkWell(
-                      onTap: _showClassFilterBottomSheet,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Obx(() {
-                        final isFiltered = controller.selectedClassroom.value != 'Semua Kelas';
-                        return Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: isFiltered ? Theme.of(context).primaryColor.withOpacity(0.1) : Theme.of(context).dividerColor.withOpacity(0.03),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: isFiltered ? Theme.of(context).primaryColor.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.05)),
-                          ),
-                          child: Icon(EvaIcons.funnelOutline, size: 20, color: isFiltered ? Theme.of(context).primaryColor : Theme.of(context).disabledColor),
-                        );
-                      }),
+                  ),
+                  const SizedBox(width: 16),
+                  InkWell(
+                    onTap: _showClassFilterBottomSheet,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Obx(() {
+                      final isFiltered = controller.selectedClassroom.value != 'Semua Kelas';
+                      return Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isFiltered ? Theme.of(context).primaryColor.withOpacity(0.1) : Theme.of(context).scaffoldBackgroundColor,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: isFiltered ? Theme.of(context).primaryColor.withOpacity(0.3) : Theme.of(context).dividerColor.withOpacity(0.05)),
+                        ),
+                        child: Icon(EvaIcons.funnelOutline, size: 20, color: isFiltered ? Theme.of(context).primaryColor : Theme.of(context).disabledColor),
+                      );
+                    }),
+                  ),
+                ],
+              ),
+              Obx(() {
+                if (controller.selectedClassroom.value != 'Semua Kelas') {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8, left: 4),
+                    child: Text(
+                      "Filter Aktif: ${controller.selectedClassroom.value}",
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
                     ),
-                  ],
-                ),
-                Obx(() {
-                  if (controller.selectedClassroom.value != 'Semua Kelas') {
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        "Filter Aktif: ${controller.selectedClassroom.value}",
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
-                      ),
-                    );
-                  }
-                  return const SizedBox.shrink();
-                }),
-                const SizedBox(height: 16),
-              ],
-            ),
+                  );
+                }
+                return const SizedBox.shrink();
+              }),
+            ],
           ),
         ),
       ),
 
       // --- DAFTAR SISWA ---
       SliverPadding(
-        padding: EdgeInsets.symmetric(horizontal: isMobile ? kSpacing : 0),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         sliver: Obx(() {
           if (controller.isLoading.value) {
             return const SliverToBoxAdapter(
@@ -499,12 +505,12 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
             spacing: spacing,
             runSpacing: spacing,
             children: [
-              _buildStatBox(width, "Hadir", controller.totalPresent.value, Colors.green, isMobile),
-              _buildStatBox(width, "Cepat", controller.totalEarly.value, Colors.blue, isMobile),
-              _buildStatBox(width, "Telat", controller.totalLate.value, Colors.orange, isMobile),
-              _buildStatBox(width, "Izin", controller.totalPermission.value, Colors.purple, isMobile),
-              _buildStatBox(width, "Sakit", controller.totalSick.value, Colors.amber, isMobile),
-              _buildStatBox(width, "Alpa", controller.totalAbsent.value, Colors.redAccent, isMobile),
+              _buildStatBox(width, "Hadir", controller.totalPresent.value, Colors.green),
+              _buildStatBox(width, "Cepat", controller.totalEarly.value, Colors.blue),
+              _buildStatBox(width, "Telat", controller.totalLate.value, Colors.orange),
+              _buildStatBox(width, "Izin", controller.totalPermission.value, Colors.purple),
+              _buildStatBox(width, "Sakit", controller.totalSick.value, Colors.amber),
+              _buildStatBox(width, "Alpa", controller.totalAbsent.value, Colors.redAccent),
             ],
           ),
         );
@@ -512,16 +518,13 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
     );
   }
 
-  Widget _buildStatBox(double width, String label, int value, Color color, bool isMobile) {
-    // Pada mobile gunakan warna dasar yg berbeda sedikit jika backgroundnya cardColor
-    final bgColor = isMobile ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).cardColor;
-
+  Widget _buildStatBox(double width, String label, int value, Color color) {
     return Container(
       width: width,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(16),
+        color: Theme.of(context).scaffoldBackgroundColor, // Soft background
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
       ),
       child: Column(
@@ -568,7 +571,7 @@ class _InstitutionAttendanceReportScreenState extends State<InstitutionAttendanc
 }
 
 // ============================================================================
-// WIDGET KARTU SISWA COMPACT (MENGGUNAKAN BOTTOM SHEET UNTUK HISTORY)
+// WIDGET KARTU SISWA COMPACT
 // ============================================================================
 class _StudentCompactCard extends StatelessWidget {
   final StudentAdmissionModel student;
@@ -591,7 +594,7 @@ class _StudentCompactCard extends StatelessWidget {
           ),
           constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
           child: Column(
-            mainAxisSize: MainAxisSize.min, // -> TINGGI DINAMIS SESUAI KONTEN
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Center(
@@ -653,7 +656,6 @@ class _StudentCompactCard extends StatelessWidget {
               ),
               Divider(height: 24, color: Theme.of(context).dividerColor.withOpacity(0.05)),
               Flexible(
-                // -> SHRINK WRAP UNTUK ISI BOTTOM SHEET
                 child: stats.history.isEmpty
                     ? Padding(
                         padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -769,25 +771,21 @@ class _StudentCompactCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // -> PENGATURAN WARNA KARTU AGAR KONTRAS DI MOBILE
-    final cardBgColor = isMobile ? Theme.of(context).scaffoldBackgroundColor : Theme.of(context).cardColor;
-
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: () => _showHistoryBottomSheet(context),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         child: Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: cardBgColor,
-            borderRadius: BorderRadius.circular(14),
+            color: Theme.of(context).scaffoldBackgroundColor, // Soft card background
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.06)),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 8, offset: const Offset(0, 4))],
           ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start, // -> RATA ATAS (CROSS AXIS ALIGNMENT START)
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               CircleAvatar(
                 radius: 18,

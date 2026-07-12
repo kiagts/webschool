@@ -1,14 +1,9 @@
-import 'package:contentsize_tabbarview/contentsize_tabbarview.dart';
+// finance_management_screen.dart
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/finance/views/institution_invoice_management_screen.dart';
 import 'package:skulhub/features/backend/finance/views/payment_transaction_screen.dart';
-import 'package:skulhub/features/backend/question/views/question_list_screen.dart';
-import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
@@ -22,136 +17,125 @@ class FinanceManagementScreen extends StatefulWidget {
 
 class _FinanceManagementScreenState extends State<FinanceManagementScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  ScrollController? _scrollController;
-  final List<String> _tabKeys = [
-    'institution_invoices',
-    'transaction_payments',
-  ];
-  final RxInt _activeTabIndex = 0.obs; // GetX reactive variable for active tab
+  final List<String> _tabKeys = ['institution_invoices', 'transaction_payments'];
+  final RxInt _activeTabIndex = 0.obs;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-    _tabController.addListener(_handleTabChange);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _updateScrollController();
-  }
-
-  void _updateScrollController() {
-    if (ResponsiveBuilder.isMobile(context)) {
-      _scrollController ??= ScrollController();
-    } else {
-      _scrollController?.dispose();
-      _scrollController = null;
-    }
-  }
-
-  void _handleTabChange() {
-    if (_tabController.indexIsChanging) {
-      _activeTabIndex.value = _tabController.index; // Update reactive variable
-      if (_scrollController != null) {
-        _scrollToSelectedTab(_tabController.index);
+    _tabController = TabController(length: _tabKeys.length, vsync: this);
+    _tabController.addListener(() {
+      if (_tabController.indexIsChanging) {
+        _activeTabIndex.value = _tabController.index;
       }
-    }
+    });
   }
 
   @override
   void dispose() {
-    _tabController.removeListener(_handleTabChange);
     _tabController.dispose();
-    _scrollController?.dispose();
     super.dispose();
-  }
-
-  void _scrollToSelectedTab(int index) {
-    if (_scrollController == null) return;
-    final itemWidth = 140.0;
-    final screenWidth = MediaQuery.of(context).size.width;
-    final scrollOffset = (index * itemWidth) - (screenWidth / 2) + (itemWidth / 2);
-    _scrollController!.animateTo(
-      scrollOffset.clamp(0.0, _scrollController!.position.maxScrollExtent),
-      duration: Duration(milliseconds: 250),
-      curve: Curves.easeInOut,
-    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = Theme.of(context).primaryColor;
+
     return Scaffold(
-      backgroundColor: ResponsiveBuilder.isDesktop(context) ? null : Theme.of(context).cardColor,
-      body: ResponsiveBuilder(
-        mobileBuilder: (context, constraints) => mobileBuilder(),
-        desktopBuilder: (context, constraints) => desktopBuilder(),
+      backgroundColor: Colors.transparent, // Menyatu dengan BackendWrapper
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // === HEADER TITLE ===
+          Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Finance Management',
+                  style: TextStyle(
+                    fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Manage institutional invoices and monitor all payment transactions',
+                  style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
+                ),
+              ],
+            ),
+          ),
+
+          // === MAIN CONTENT CARD ===
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: isDark ? Colors.white10 : Colors.grey.shade200, width: 1.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: primaryColor.withOpacity(0.02),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: ResponsiveBuilder.isMobile(context) ? _buildMobileLayout(primaryColor, isDark) : _buildDesktopLayout(primaryColor, isDark),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget mobileBuilder() {
-    return CustomScrollView(
-      slivers: [
-        MobileSliverAppbar(),
-        SliverToBoxAdapter(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.zero,
-            controller: _scrollController,
-            child: Container(
-              margin: EdgeInsets.symmetric(horizontal: kSpacing / 2, vertical: kSpacing / 2),
-              decoration: BoxDecoration(
-                color: Theme.of(context).canvasColor,
-                borderRadius: BorderRadius.circular(kBorderRadius * 2),
-              ),
-              child: TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                physics: NeverScrollableScrollPhysics(),
-                tabAlignment: TabAlignment.start,
-                labelColor: Colors.white,
-                splashBorderRadius: BorderRadius.circular(kBorderRadius * 2),
-                indicatorSize: TabBarIndicatorSize.tab,
-                unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                indicator: BoxDecoration(
-                  borderRadius: BorderRadius.circular(kBorderRadius * 2),
-                  color: Theme.of(context).colorScheme.primary,
+  // --- MOBILE LAYOUT: Top Scrollable Tabs ---
+  Widget _buildMobileLayout(Color primaryColor, bool isDark) {
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: isDark ? Colors.white10 : Colors.grey.shade100, width: 1.5)),
+          ),
+          child: TabBar(
+            controller: _tabController,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelColor: primaryColor,
+            unselectedLabelColor: Theme.of(context).disabledColor,
+            indicatorColor: primaryColor,
+            indicatorWeight: 3,
+            dividerColor: Colors.transparent,
+            labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+            unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            tabs: _tabKeys.map((key) {
+              return Tab(
+                height: 44,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(_getIconForTab(key), size: 16),
+                    const SizedBox(width: 8),
+                    Text(AppHelper.translate(key).toTitleCase()),
+                  ],
                 ),
-                dividerColor: Colors.transparent,
-                labelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
-                unselectedLabelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w500),
-                padding: EdgeInsets.all(5),
-                tabs: _tabKeys.asMap().entries.map((entry) {
-                  final key = entry.value;
-                  return Tab(
-                    height: 40,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          {
-                            'institution_invoices': EvaIcons.fileTextOutline,
-                            'transaction_payments': EvaIcons.swapOutline,
-                          }[key]!,
-                          size: 18,
-                        ),
-                        SizedBox(width: 8),
-                        Text(AppHelper.translate(key).toTitleCase()),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
+              );
+            }).toList(),
           ),
         ),
-        SliverToBoxAdapter(
-          child: ContentSizeTabBarView(
-            physics: NeverScrollableScrollPhysics(),
+        Expanded(
+          child: TabBarView(
             controller: _tabController,
-            children: [
+            children: const [
               InstitutionInvoiceManagementScreen(),
               PaymentTransactionScreen(),
             ],
@@ -161,97 +145,85 @@ class _FinanceManagementScreenState extends State<FinanceManagementScreen> with 
     );
   }
 
-  Widget desktopBuilder() {
-    return Column(
+  // --- DESKTOP LAYOUT: Left Vertical Menu ---
+  Widget _buildDesktopLayout(Color primaryColor, bool isDark) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DesktopAppBar(),
-        SizedBox(height: kSpacing),
-        Expanded(
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
-              color: Theme.of(context).cardColor,
-              border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(kBorderRadius)),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 230,
-                    padding: EdgeInsets.all(kSpacing),
-                    child: Obx(
-                      () => Column(
-                        children: _tabKeys.asMap().entries.map((entry) {
-                          final index = entry.key;
-                          final key = entry.value;
-                          final label = AppHelper.translate(key).toTitleCase();
-                          final icon = {
-                            'institution_invoices': EvaIcons.fileTextOutline,
-                            'transaction_payments': EvaIcons.swapOutline,
-                          }[key]!;
-                          final isSelected = _activeTabIndex.value == index;
-                          return InkWell(
-                            splashColor: Colors.transparent,
-                            hoverColor: Colors.transparent,
-                            onTap: () {
-                              _tabController.animateTo(index); // Updates _activeTabIndex via listener
-                            },
-                            child: Container(
-                              width: double.infinity,
-                              margin: EdgeInsets.symmetric(vertical: 5),
-                              padding: EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-                              decoration: BoxDecoration(
-                                color: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).canvasColor,
-                                borderRadius: BorderRadius.circular(kBorderRadius),
-                                border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(
-                                    icon,
-                                    size: 20,
-                                    color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                  ),
-                                  SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      label,
-                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                        color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+        Container(
+          width: 220,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+          decoration: BoxDecoration(
+            border: Border(right: BorderSide(color: isDark ? Colors.white10 : Colors.grey.shade100, width: 1.5)),
+          ),
+          child: Obx(
+            () => Column(
+              children: _tabKeys.asMap().entries.map((entry) {
+                final index = entry.key;
+                final key = entry.value;
+                final isSelected = _activeTabIndex.value == index;
+
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 4),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => _tabController.animateTo(index),
+                      borderRadius: BorderRadius.circular(8),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: isSelected ? primaryColor.withOpacity(0.08) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                          border: isSelected ? Border(left: BorderSide(color: primaryColor, width: 3)) : null,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _getIconForTab(key),
+                              size: 18,
+                              color: isSelected ? primaryColor : (isDark ? Colors.grey.shade400 : const Color(0xFF6B7280)),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                AppHelper.translate(key).toTitleCase(),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                  color: isSelected ? primaryColor : (isDark ? Colors.grey.shade400 : const Color(0xFF6B7280)),
+                                ),
                               ),
                             ),
-                          );
-                        }).toList(),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                  VerticalDivider(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1), width: 1),
-                  Expanded(
-                    child: TabBarView(
-                      physics: NeverScrollableScrollPhysics(),
-                      controller: _tabController,
-                      children: [
-                        InstitutionInvoiceManagementScreen(),
-                        PaymentTransactionScreen(),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                );
+              }).toList(),
             ),
+          ),
+        ),
+        Expanded(
+          child: TabBarView(
+            physics: const NeverScrollableScrollPhysics(),
+            controller: _tabController,
+            children: const [
+              InstitutionInvoiceManagementScreen(),
+              PaymentTransactionScreen(),
+            ],
           ),
         ),
       ],
     );
+  }
+
+  IconData _getIconForTab(String key) {
+    return {
+      'institution_invoices': EvaIcons.fileTextOutline,
+      'transaction_payments': EvaIcons.swapOutline,
+    }[key]!;
   }
 }

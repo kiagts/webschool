@@ -1,11 +1,9 @@
+// classroom_detail_screen.dart
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/routes/app_routes.dart';
-import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/constans/assets_path.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/classroom/components/class_study_program.dart';
 import 'package:skulhub/features/backend/classroom/components/class_today_slots.dart';
@@ -19,6 +17,10 @@ import 'package:skulhub/shared_components/backend/widget/side_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
+
+import 'package:skulhub/shared_components/backend/widget/classroom_select_bottom_sheet.dart';
+import '../components/class_statistic_component.dart';
+import '../controllers/classroom_controller.dart';
 
 import '../../subject_attendance/views/subject_attendance_admin_view_screen.dart';
 import '../../subject_attendance/views/subject_attendance_student_view_screen.dart';
@@ -41,96 +43,170 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return ResponsiveBuilder(
-      mobileBuilder: (context, constraints) => _buildMobileLayout(),
-      tabletBuilder: (context, constraints) => _buildDesktopLayout(isTablet: true),
-      desktopBuilder: (context, constraints) => _buildDesktopLayout(isTablet: false),
+      // Mobile & Tablet sekarang berbagi logika struktur yang sama (full screen)
+      mobileBuilder: (context, constraints) => _buildMobileTabletLayout(isTablet: false),
+      tabletBuilder: (context, constraints) => _buildMobileTabletLayout(isTablet: true),
+      // Desktop tetap terpusat dengan constrained box
+      desktopBuilder: (context, constraints) => _buildDesktopLayout(),
     );
   }
 
   // ===========================================================================
-  // MOBILE LAYOUT
+  // MOBILE & TABLET LAYOUT (Full Screen Adaptif)
   // ===========================================================================
-  Widget _buildMobileLayout() {
+  Widget _buildMobileTabletLayout({required bool isTablet}) {
+    // Margin horizontal disesuaikan, tablet sedikit lebih lega
+    final double horizontalPadding = isTablet ? kSpacing * 2.5 : kSpacing * 1.5;
+
+    // Persiapan Card Widgets untuk layouting yang lebih bersih
+    final subjectCard = Expanded(
+      child: _buildCompactMenuCard(
+        title: AppHelper.translate('subject').toTitleCase(),
+        icon: Remix.book_open_line,
+        color: const Color(0xFF3B82F6),
+        onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: widget.classroom)),
+      ),
+    );
+
+    final lessonCard = Expanded(
+      child: _buildCompactMenuCard(
+        title: AppHelper.translate('lesson').toTitleCase(),
+        icon: Remix.file_list_3_line,
+        color: const Color(0xFFF59E0B),
+        onTap: () => _handleStudyProgramNavigation(),
+      ),
+    );
+
+    final attendanceCard = Expanded(
+      child: _buildCompactMenuCard(
+        title: AppHelper.translate('attendance').toTitleCase(),
+        icon: Remix.calendar_check_line,
+        color: const Color(0xFF10B981),
+        onTap: () => _handleAttendanceNavigation(),
+      ),
+    );
+
+    final timetableCard = Expanded(
+      child: _buildCompactMenuCard(
+        title: AppHelper.translate('timetable').toTitleCase(),
+        icon: Remix.time_line,
+        color: const Color(0xFF8B5CF6),
+        onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx')),
+      ),
+    );
+
+    final usersCard = Expanded(
+      child: _buildCompactMenuCard(
+        title: AppHelper.translate('users').toTitleCase(),
+        icon: Remix.team_line,
+        color: const Color(0xFFF43F5E),
+        onTap: () => _openMembersSheet(),
+      ),
+    );
+
+    final reportCard = Expanded(
+      child: _buildCompactMenuCard(
+        title: AppHelper.translate('report').toTitleCase(),
+        icon: Remix.bar_chart_box_line,
+        color: const Color(0xFF06B6D4),
+        onTap: () => _handleReportNavigation(),
+      ),
+    );
+
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Header (Clean tanpa tombol report)
+          // 1. Futuristic Header
           Padding(
-            padding: const EdgeInsets.all(kSpacing),
-            child: _buildModernHeader(true),
+            padding: EdgeInsets.fromLTRB(horizontalPadding, kSpacing * 0.5, horizontalPadding, kSpacing * 1.5),
+            // Header menggunakan ukuran desktop jika tablet agar proporsional
+            child: _buildFuturisticHeader(!isTablet),
           ),
 
-          // 2. Menu Grid
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: kSpacing),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                // Hitung lebar agar muat 2 kolom
-                double itemWidth = (constraints.maxWidth - kSpacing) / 2;
-                return Wrap(
-                  spacing: kSpacing,
-                  runSpacing: kSpacing,
-                  children: [
-                    // 1. Mapel
-                    _buildMenuCard(
-                      title: AppHelper.translate('subject').toTitleCase(),
-                      icon: Symbols.book_2_rounded,
-                      color: const Color(0xFF5B8DEF),
-                      width: itemWidth,
-                      onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: widget.classroom)),
-                    ),
-                    // 2. Materi (Study Program)
-                    _buildMenuCard(
-                      title: AppHelper.translate('lesson').toTitleCase(),
-                      icon: Symbols.menu_book_rounded,
-                      color: const Color(0xFFFFA000),
-                      width: itemWidth,
-                      onTap: () => _handleStudyProgramNavigation(),
-                    ),
-                    // 3. Absensi
-                    _buildMenuCard(
-                      title: AppHelper.translate('attendance').toTitleCase(),
-                      icon: Symbols.event_available_rounded,
-                      color: const Color(0xFF32C596),
-                      width: itemWidth,
-                      onTap: () => _handleAttendanceNavigation(),
-                    ),
-                    // 4. Jadwal (Timetable)
-                    _buildMenuCard(
-                      title: AppHelper.translate('timetable').toTitleCase(),
-                      icon: Symbols.calendar_clock_rounded,
-                      color: const Color(0xFF8B5CF6),
-                      width: itemWidth,
-                      onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx')),
-                    ),
-                    // 5. Anggota (Users)
-                    _buildMenuCard(
-                      title: AppHelper.translate('users').toTitleCase(),
-                      icon: Symbols.group_rounded,
-                      color: const Color(0xFFFF6B6B),
-                      width: itemWidth,
-                      onTap: () => _openMembersSheet(),
-                    ),
-                    // 6. Laporan (Report) - Posisi Terakhir di Mobile
-                    _buildMenuCard(
-                      title: AppHelper.translate('report').toTitleCase(),
-                      icon: Symbols.finance_mode_rounded,
-                      color: const Color(0xFFE91E63), // Pink Accent
-                      width: itemWidth,
-                      onTap: () => _handleReportNavigation(),
-                    ),
-                  ],
-                );
-              },
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+            child: ClassStatisticComponent(classroomId: widget.classroom.id ?? ''),
+          ),
+
+          const SizedBox(height: kSpacing * 1.5),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+            child: Text(
+              AppHelper.translate('menu_access').toTitleCase(),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.onSurface,
+                letterSpacing: 0.5,
+              ),
             ),
           ),
+          const SizedBox(height: kSpacing),
 
-          const SizedBox(height: kSpacing * 3),
+          // 2. Compact Menu Grid Adaptif
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+            child: isTablet
+                // TABLET: 3 Kolom per Baris agar tidak over-stretched
+                ? Column(
+                    children: [
+                      Row(
+                        children: [
+                          subjectCard,
+                          const SizedBox(width: kSpacing),
+                          lessonCard,
+                          const SizedBox(width: kSpacing),
+                          attendanceCard,
+                        ],
+                      ),
+                      const SizedBox(height: kSpacing),
+                      Row(
+                        children: [
+                          timetableCard,
+                          const SizedBox(width: kSpacing),
+                          usersCard,
+                          const SizedBox(width: kSpacing),
+                          reportCard,
+                        ],
+                      ),
+                    ],
+                  )
+                // MOBILE: 2 Kolom per Baris
+                : Column(
+                    children: [
+                      Row(
+                        children: [
+                          subjectCard,
+                          const SizedBox(width: kSpacing),
+                          lessonCard,
+                        ],
+                      ),
+                      const SizedBox(height: kSpacing),
+                      Row(
+                        children: [
+                          attendanceCard,
+                          const SizedBox(width: kSpacing),
+                          timetableCard,
+                        ],
+                      ),
+                      const SizedBox(height: kSpacing),
+                      Row(
+                        children: [
+                          usersCard,
+                          const SizedBox(width: kSpacing),
+                          reportCard,
+                        ],
+                      ),
+                    ],
+                  ),
+          ),
+
+          const SizedBox(height: kSpacing * 2.5),
 
           // 3. Content Sections
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: kSpacing),
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -138,13 +214,13 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
                   classroomId: widget.classroom.id ?? '',
                   user: user.value,
                 ),
-                const SizedBox(height: kSpacing * 2),
+                const SizedBox(height: kSpacing * 1.5),
                 ClassTodaySlots(
                   classroomId: widget.classroom.id ?? '',
                   user: user.value ?? UserModel(),
                   key: ValueKey(widget.classroom.id),
                 ),
-                const SizedBox(height: kSpacing * 4),
+                const SizedBox(height: kSpacing * 3.5),
               ],
             ),
           ),
@@ -155,97 +231,93 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
   }
 
   // ===========================================================================
-  // DESKTOP & TABLET LAYOUT
+  // DESKTOP LAYOUT (Terpusat & Bebas Distraksi)
   // ===========================================================================
-  Widget _buildDesktopLayout({required bool isTablet}) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: ListView(
-            cacheExtent: 100000,
-            padding: const EdgeInsets.all(kSpacing * 2),
+  Widget _buildDesktopLayout() {
+    return Center(
+      child: ListView(
+        cacheExtent: 100000,
+        padding: const EdgeInsets.fromLTRB(kSpacing * 2.5, kSpacing, kSpacing * 2.5, kSpacing * 2.5),
+        children: [
+          _buildFuturisticHeader(false),
+          const SizedBox(height: kSpacing * 2),
+          ClassStatisticComponent(classroomId: widget.classroom.id ?? ''),
+
+          const SizedBox(height: kSpacing * 1.5),
+          Text(
+            AppHelper.translate('menu_access').toTitleCase(),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: Theme.of(context).colorScheme.onSurface,
+              letterSpacing: 0.5,
+            ),
+          ),
+          const SizedBox(height: kSpacing),
+
+          // Menu Cards Horizontal Wrap
+          Wrap(
+            spacing: kSpacing,
+            runSpacing: kSpacing,
             children: [
-              _buildModernHeader(false),
-              const SizedBox(height: kSpacing * 2),
-
-              // Desktop Menu Row
-              Wrap(
-                spacing: kSpacing,
-                runSpacing: kSpacing,
-                children: [
-                  // 1. Mapel
-                  _buildMenuCard(
-                    title: AppHelper.translate('subject').toTitleCase(),
-                    icon: Symbols.book_2_rounded,
-                    color: const Color(0xFF5B8DEF),
-                    width: 150,
-                    onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: widget.classroom)),
-                  ),
-                  // 2. Materi
-                  _buildMenuCard(
-                    title: AppHelper.translate('lesson').toTitleCase(),
-                    icon: Symbols.menu_book_rounded,
-                    color: const Color(0xFFFFA000),
-                    width: 150,
-                    onTap: () => _handleStudyProgramNavigation(),
-                  ),
-                  // 3. Absensi
-                  _buildMenuCard(
-                    title: AppHelper.translate('attendance').toTitleCase(),
-                    icon: Symbols.event_available_rounded,
-                    color: const Color(0xFF32C596),
-                    width: 150,
-                    onTap: () => _handleAttendanceNavigation(),
-                  ),
-                  // 4. Jadwal
-                  _buildMenuCard(
-                    title: AppHelper.translate('timetable').toTitleCase(),
-                    icon: Symbols.calendar_clock_rounded,
-                    color: const Color(0xFF8B5CF6),
-                    width: 150,
-                    onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx')),
-                  ),
-
-                  // NOTE: Tombol Member DI-HIDE di Desktop (sesuai request)
-
-                  // 5. Laporan (Report) - Posisi setelah Jadwal di Desktop
-                  _buildMenuCard(
-                    title: AppHelper.translate('report').toTitleCase(),
-                    icon: Symbols.finance_mode_rounded,
-                    color: const Color(0xFFE91E63),
-                    width: 150,
-                    onTap: () => _handleReportNavigation(),
-                  ),
-                ],
+              _buildCompactMenuCard(
+                title: AppHelper.translate('subject').toTitleCase(),
+                icon: Remix.book_open_line,
+                color: const Color(0xFF3B82F6),
+                width: 170,
+                onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: widget.classroom)),
               ),
-
-              const SizedBox(height: kSpacing * 3),
-              ClassActiveTaskQuizComponent(
-                classroomId: widget.classroom.id ?? '',
-                user: user.value,
+              _buildCompactMenuCard(
+                title: AppHelper.translate('lesson').toTitleCase(),
+                icon: Remix.file_list_3_line,
+                color: const Color(0xFFF59E0B),
+                width: 170,
+                onTap: () => _handleStudyProgramNavigation(),
               ),
-              const SizedBox(height: kSpacing * 2),
-              ClassTodaySlots(
-                classroomId: widget.classroom.id ?? '',
-                user: user.value ?? UserModel(),
+              _buildCompactMenuCard(
+                title: AppHelper.translate('attendance').toTitleCase(),
+                icon: Remix.calendar_check_line,
+                color: const Color(0xFF10B981),
+                width: 170,
+                onTap: () => _handleAttendanceNavigation(),
+              ),
+              _buildCompactMenuCard(
+                title: AppHelper.translate('timetable').toTitleCase(),
+                icon: Remix.time_line,
+                color: const Color(0xFF8B5CF6),
+                width: 170,
+                onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: widget.classroom.id ?? 'xxx')),
+              ),
+              _buildCompactMenuCard(
+                title: AppHelper.translate('users').toTitleCase(),
+                icon: Remix.team_line,
+                color: const Color(0xFFF43F5E),
+                width: 170,
+                onTap: () => _openMembersSheet(),
+              ),
+              _buildCompactMenuCard(
+                title: AppHelper.translate('report').toTitleCase(),
+                icon: Remix.bar_chart_box_line,
+                color: const Color(0xFF06B6D4),
+                width: 170,
+                onTap: () => _handleReportNavigation(),
               ),
             ],
           ),
-        ),
-        // Sidebar Member List (Untuk Desktop)
-        VerticalDivider(
-          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-          width: 8,
-        ),
-        SizedBox(
-          width: isTablet ? 250 : 300,
-          child: ClassMembers(
-            classroom: widget.classroom,
-            key: ValueKey(widget.classroom),
+          const SizedBox(height: kSpacing * 3),
+
+          // Konten Utama Kelas
+          ClassActiveTaskQuizComponent(
+            classroomId: widget.classroom.id ?? '',
+            user: user.value,
           ),
-        ),
-      ],
+          const SizedBox(height: kSpacing * 1.5),
+          ClassTodaySlots(
+            classroomId: widget.classroom.id ?? '',
+            user: user.value ?? UserModel(),
+          ),
+        ],
+      ),
     );
   }
 
@@ -253,160 +325,186 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
   // WIDGETS
   // ===========================================================================
 
-  Widget _buildModernHeader(bool isMobile) {
+  Widget _buildFuturisticHeader(bool isMobile) {
+    final theme = Theme.of(context);
+    final classroomController = Get.find<ClassroomController>();
+    final hasMultipleClasses = classroomController.classrooms.length > 1;
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 20, 16, 20),
+      padding: const EdgeInsets.all(kSpacing * 1.5),
       decoration: BoxDecoration(
-        gradient: AppTheme.primaryGradient,
-        borderRadius: BorderRadius.circular(24),
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.08)),
         boxShadow: [
           BoxShadow(
-            color: Theme.of(context).primaryColor.withOpacity(0.3),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
+            color: theme.shadowColor.withOpacity(0.03),
+            blurRadius: 15,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Stack(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Background Decoration
-          Positioned(
-            right: -20,
-            top: -30,
-            child: Opacity(
-              opacity: 0.1,
-              child: SvgPicture.asset(
-                ImageVectorPath.happy2,
-                height: 140,
-                colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
-              ),
+          Container(
+            padding: const EdgeInsets.all(2.5),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: theme.primaryColor.withOpacity(0.3), width: 1.2),
+            ),
+            child: ImageWidget(
+              width: isMobile ? 48 : 56,
+              height: isMobile ? 48 : 56,
+              borderRadius: 100,
+              imageUrl: widget.classroom.image,
+              initial: AppHelper.getInitials(widget.classroom.name),
+              bgColor: AppHelper.getBgImageColor(widget.classroom.id),
+              initialFontSize: isMobile ? 18 : 22,
             ),
           ),
+          const SizedBox(width: 14),
 
-          Row(
-            children: [
-              // Avatar Image
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white.withOpacity(0.3), width: 1),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  margin: const EdgeInsets.only(bottom: 4),
+                  decoration: BoxDecoration(
+                    color: theme.primaryColor.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Remix.price_tag_3_line, color: theme.primaryColor, size: 9),
+                      const SizedBox(width: 4),
+                      Text(
+                        widget.classroom.runningYear ?? AppHelper.translate('academic_year'),
+                        style: TextStyle(
+                          fontSize: 9,
+                          color: theme.primaryColor,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: ImageWidget(
-                  width: isMobile ? 56 : 72,
-                  height: isMobile ? 56 : 72,
-                  borderRadius: 100,
-                  imageUrl: widget.classroom.image,
-                  initial: AppHelper.getInitials(widget.classroom.name),
-                  bgColor: AppHelper.getBgImageColor(widget.classroom.id),
-                ),
-              ),
-              const SizedBox(width: 16),
 
-              // Text Details
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.classroom.name ?? AppHelper.translate('classroom'),
-                      style: TextStyle(
-                        fontSize: isMobile ? 20 : 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        letterSpacing: 0.5,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: hasMultipleClasses
+                        ? () {
+                            ClassroomSelectBottomSheet.show(
+                              context,
+                              classrooms: classroomController.classrooms,
+                              selectedClassroom: widget.classroom,
+                              onClassroomSelected: (newClassroom) {
+                                classroomController.selectClassroom(newClassroom);
+                              },
+                            );
+                          }
+                        : null,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.school_outlined, color: Colors.white70, size: 14),
-                          const SizedBox(width: 6),
-                          Text(
-                            widget.classroom.runningYear ?? AppHelper.translate('academic_year'),
-                            style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w500),
+                          Flexible(
+                            child: Text(
+                              widget.classroom.name ?? AppHelper.translate('classroom'),
+                              style: TextStyle(
+                                fontSize: isMobile ? 16 : 18,
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
+                          if (hasMultipleClasses) ...[
+                            const SizedBox(width: 4),
+                            Icon(
+                              Remix.arrow_down_s_line,
+                              color: theme.disabledColor,
+                              size: 18,
+                            ),
+                          ],
                         ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-
-              // Tombol Report sudah dihapus dari sini (Header Clean)
-            ],
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildMenuCard({
+  Widget _buildCompactMenuCard({
     required String title,
     required IconData icon,
     required Color color,
     required VoidCallback onTap,
     double? width,
   }) {
+    final theme = Theme.of(context);
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(12),
         child: Container(
           width: width,
-          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+          height: 56,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+            color: theme.cardColor,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: theme.dividerColor.withOpacity(0.06)),
             boxShadow: [
               BoxShadow(
-                color: Theme.of(context).shadowColor.withOpacity(0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
+                color: theme.shadowColor.withOpacity(0.02),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
               ),
             ],
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          child: Row(
             children: [
               Container(
-                height: 50,
-                width: 50,
+                height: 32,
+                width: 32,
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
-                  shape: BoxShape.circle,
+                  color: color.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(
-                  icon,
-                  color: color,
-                  size: 26,
+                child: Icon(icon, color: color, size: 16),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurface.withOpacity(0.9),
+                  ),
                 ),
               ),
-              const SizedBox(height: 12),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                  color: Theme.of(context).textTheme.bodyLarge?.color,
-                ),
-              ),
+              Icon(Remix.arrow_right_s_line, size: 14, color: theme.disabledColor.withOpacity(0.5)),
             ],
           ),
         ),
@@ -414,14 +512,8 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
     );
   }
 
-  // ===========================================================================
-  // LOGIC
-  // ===========================================================================
-
   void _handleStudyProgramNavigation() {
-    AppRoutes.pushGlobalScreen(
-      child: ClassStudyProgram(classroomId: widget.classroom.id ?? ''),
-    );
+    AppRoutes.pushGlobalScreen(child: ClassStudyProgram(classroomId: widget.classroom.id ?? ''));
   }
 
   void _openMembersSheet() {
@@ -429,13 +521,10 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
       context: context,
       useRootNavigator: true,
       sheetColor: Theme.of(context).cardColor,
-      width: 300,
+      width: 320,
       body: (BuildContext modalContext) => SafeArea(
         bottom: false,
-        child: ClassMembers(
-          classroom: widget.classroom,
-          key: ValueKey(widget.classroom),
-        ),
+        child: ClassMembers(classroom: widget.classroom, key: ValueKey(widget.classroom)),
       ),
     );
   }

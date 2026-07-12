@@ -342,8 +342,8 @@ class _TeacherAttendanceAdminScreenState extends State<TeacherAttendanceAdminScr
       backgroundColor: isMobile ? Theme.of(context).cardColor : Theme.of(context).scaffoldBackgroundColor,
       body: Column(
         children: [
-          isMobile ? const MobileAppbar() : const DesktopAppBar(),
-          if (!isMobile) const SizedBox(height: kSpacing),
+          // isMobile ? const MobileAppbar() : const DesktopAppBar(),
+          // if (!isMobile) const SizedBox(height: kSpacing),
           Expanded(
             child: isMobile
                 ? _buildBodyContent(isMobile)

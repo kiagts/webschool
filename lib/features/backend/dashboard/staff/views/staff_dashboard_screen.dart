@@ -92,7 +92,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     return StickyHeader(
       child: CustomScrollView(
         slivers: [
-          const MobileSliverAppbar(),
+          //const MobileSliverAppbar(),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.all(kSpacing),
@@ -119,7 +119,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   Widget _tabletDesktopBuilder({required bool isDesktop}) {
     return Column(
       children: [
-        isDesktop ? const DesktopAppBar() : const MobileAppbar(),
+        //isDesktop ? const DesktopAppBar() : const MobileAppbar(),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(kSpacing * 2),

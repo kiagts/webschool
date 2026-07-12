@@ -643,7 +643,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
   Widget _buildDesktopLayout() {
     return Column(
       children: [
-        const DesktopAppBar(),
+        //const DesktopAppBar(),
         SizedBox(height: kSpacing),
         Expanded(
           child: Container(
@@ -1055,7 +1055,7 @@ class _SubjectAttendanceStudentReportScreenState extends State<SubjectAttendance
   Widget _buildMobileLayout() {
     return Column(
       children: [
-        const MobileAppbar(),
+        //const MobileAppbar(),
         Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           color: Colors.white,

@@ -141,8 +141,8 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
   Widget _buildDesktopLayout() {
     return Column(
       children: [
-        const DesktopAppBar(),
-        SizedBox(height: kSpacing),
+        // const DesktopAppBar(),
+        // SizedBox(height: kSpacing),
         Expanded(
           child: Container(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -260,7 +260,7 @@ class _StudentMarksManagementScreenState extends State<StudentMarksManagementScr
   Widget _buildMobileLayout() {
     return Column(
       children: [
-        const MobileAppbar(),
+        //const MobileAppbar(),
         //_buildMobileHeader(),
         SizedBox(height: 8),
         _buildFiltersMobileLikeReport(),

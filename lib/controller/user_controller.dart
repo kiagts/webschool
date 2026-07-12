@@ -273,7 +273,7 @@ class UserController extends GetxController {
   void _subscribeUserToTopics(UserModel user) {
     // 1. TOPIC FORUM GLOBAL (Semua user aplikasi Skulhub)
     FcmService.subscribeToTopic('forum_global');
-
+    FcmService.subscribeToTopic('all_users');
     final schoolId = dbRefs.schoolId.value ?? '';
     if (schoolId.isEmpty) return;
 
@@ -290,6 +290,7 @@ class UserController extends GetxController {
   void _unsubscribeUserFromTopics(UserModel user) {
     // 1. Unsubscribe Topic Forum Global
     FcmService.unsubscribeFromTopic('forum_global');
+    FcmService.unsubscribeFromTopic('all_users');
 
     final schoolId = dbRefs.schoolId.value ?? '';
     if (schoolId.isEmpty) return;

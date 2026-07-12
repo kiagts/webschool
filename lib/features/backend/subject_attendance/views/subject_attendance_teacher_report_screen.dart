@@ -106,7 +106,7 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Column(
         children: [
-          const MobileAppbar(),
+          //const MobileAppbar(),
           const SizedBox(height: 12),
           _buildMobileHeaderBar(context),
           const SizedBox(height: 10),
@@ -180,7 +180,7 @@ class _SubjectAttendanceTeacherReportScreenState extends State<SubjectAttendance
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Column(
         children: [
-          const DesktopAppBar(),
+          //const DesktopAppBar(),
           const SizedBox(height: kSpacing),
           Expanded(
             child: Container(

@@ -155,7 +155,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return StickyHeader(
       child: CustomScrollView(
         slivers: [
-          const MobileSliverAppbar(),
+          //const MobileSliverAppbar(),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.all(kSpacing),
@@ -200,7 +200,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _tabletBuilder() {
     return Column(
       children: [
-        const MobileAppbar(),
+        //const MobileAppbar(),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(kSpacing * 2),
@@ -263,7 +263,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _desktopBuilder() {
     return Column(
       children: [
-        const DesktopAppBar(),
+        //const DesktopAppBar(),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(kSpacing * 2),

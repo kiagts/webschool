@@ -2,12 +2,9 @@ import 'package:contentsize_tabbarview/contentsize_tabbarview.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sticky_header/flutter_sticky_header.dart';
 import 'package:skulhub/constans/app_constants.dart';
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:universal_platform/universal_platform.dart';
 
 // Screens
 import 'package:skulhub/features/backend/user/views/user_management_screen.dart';
@@ -46,7 +43,7 @@ class _StudentStaffScreenState extends State<StudentStaffScreen> with SingleTick
   Widget _buildMobile() {
     return CustomScrollView(
       slivers: [
-        MobileSliverAppbar(),
+        // MobileSliverAppbar() DIHAPUS karena sudah ditangani BackendWrapper
         SliverStickyHeader.builder(
           builder: (context, state) => _buildTabHeader(state),
           sliver: SliverToBoxAdapter(
@@ -63,7 +60,7 @@ class _StudentStaffScreenState extends State<StudentStaffScreen> with SingleTick
   Widget _buildDesktop() {
     return Column(
       children: [
-        DesktopAppBar(),
+        // DesktopAppBar() DIHAPUS karena sudah ditangani BackendWrapper
         Expanded(
           child: Container(
             margin: EdgeInsets.all(kSpacing),
@@ -88,7 +85,8 @@ class _StudentStaffScreenState extends State<StudentStaffScreen> with SingleTick
 
   Widget _buildTabHeader(SliverStickyHeaderState state) {
     return Container(
-      padding: EdgeInsets.only(top: (state.isPinned && UniversalPlatform.isMobile) ? kToolbarHeight / 2 : 0),
+      // Padding disesuaikan karena tidak ada sliver appbar lagi di atasnya
+      padding: EdgeInsets.only(top: 10),
       color: state.isPinned ? Theme.of(context).canvasColor : Theme.of(context).cardColor,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,

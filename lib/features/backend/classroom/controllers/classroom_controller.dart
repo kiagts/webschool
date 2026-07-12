@@ -50,6 +50,8 @@ class ClassroomController extends GetxController {
 
   // --- Teacher/Student/Admin Logic ---
   Future<void> fetchClassrooms() async {
+    print('fetching.classroom');
+
     try {
       isLoading.value = true;
       List<ClassroomModel> fetchedClassrooms = [];
@@ -62,6 +64,8 @@ class ClassroomController extends GetxController {
       } else if (user?.role == 'student') {
         fetchedClassrooms = await AcademyService.getStudentClassroom(user?.id ?? 'xxx');
       }
+
+      print(fetchedClassrooms.length);
 
       fetchedClassrooms.sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
       classrooms.assignAll(fetchedClassrooms);
@@ -156,13 +160,20 @@ class ClassroomController extends GetxController {
     }
   }
 
-  void selectClassroom(ClassroomModel classroom) {
+  void selectClassroom(ClassroomModel? classroom) {
     selectedClassroom.value = classroom;
     updateUrl(classroom);
   }
 
-  void updateUrl(ClassroomModel classroom) {
-    final path = '${AppUrl.classroom}/${classroom.id}';
+  void updateUrl(ClassroomModel? classroom) {
+    String path = '';
+
+    if (classroom == null) {
+      path = AppUrl.classroom;
+    } else {
+      path = '${AppUrl.classroom}/${classroom.id}';
+    }
+
     GoRouter.of(context).go(path);
   }
 

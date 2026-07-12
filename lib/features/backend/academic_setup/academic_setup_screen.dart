@@ -1,15 +1,9 @@
-import 'package:contentsize_tabbarview/contentsize_tabbarview.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_sticky_header/flutter_sticky_header.dart';
 import 'package:get/get.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
-import 'package:universal_platform/universal_platform.dart';
 
 // Screens
 import 'package:skulhub/features/backend/classroom/views/classroom_management_screen.dart';
@@ -44,104 +38,115 @@ class _AcademicSetupScreenState extends State<AcademicSetupScreen> with SingleTi
   }
 
   @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = Theme.of(context).primaryColor;
+
     return Scaffold(
-      backgroundColor: ResponsiveBuilder.isDesktop(context) ? null : Theme.of(context).cardColor,
-      body: ResponsiveBuilder(
-        mobileBuilder: (context, constraints) => _buildMobile(),
-        desktopBuilder: (context, constraints) => _buildDesktop(),
-      ),
-    );
-  }
-
-  Widget _buildMobile() {
-    return CustomScrollView(
-      slivers: [
-        MobileSliverAppbar(),
-        SliverStickyHeader.builder(
-          builder: (context, state) => _buildTabHeader(state),
-          sliver: SliverToBoxAdapter(
-            child: ContentSizeTabBarView(
-              controller: _tabController,
-              children: _getViews(),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDesktop() {
-    return Column(
-      children: [
-        DesktopAppBar(),
-        Expanded(
-          child: Container(
-            margin: EdgeInsets.all(kSpacing),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(kBorderRadius),
-              border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
-            ),
+      // Background transparan agar menyatu dengan background dari BackendWrapper
+      backgroundColor: Colors.transparent,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // === HEADER ===
+          Padding(
+            padding: const EdgeInsets.only(bottom: 20),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildDesktopTabBar(),
-                Expanded(
-                  child: TabBarView(controller: _tabController, children: _getViews()),
+                Text(
+                  'Academic Setup',
+                  style: TextStyle(
+                    fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Manage your academic structures and configurations',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Theme.of(context).disabledColor,
+                  ),
                 ),
               ],
             ),
           ),
-        ),
-      ],
-    );
-  }
 
-  Widget _buildTabHeader(SliverStickyHeaderState state) {
-    return Container(
-      padding: EdgeInsets.only(top: (state.isPinned && UniversalPlatform.isMobile) ? kToolbarHeight / 2 : 0),
-      color: state.isPinned ? Theme.of(context).canvasColor : Theme.of(context).cardColor,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Container(
-          margin: EdgeInsets.all(kSpacing),
-          padding: EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            color: Theme.of(context).canvasColor,
-            borderRadius: BorderRadius.circular(kBorderRadius * 2),
-          ),
-          child: TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            indicatorSize: TabBarIndicatorSize.tab,
-            labelColor: Colors.white,
-            unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-            indicator: BoxDecoration(
-              borderRadius: BorderRadius.circular(kBorderRadius * 2),
-              color: Theme.of(context).colorScheme.primary,
+          // === MAIN CONTENT CARD (TABS + VIEW) ===
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: isDark ? Colors.white10 : Colors.grey.shade200, width: 1.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: primaryColor.withOpacity(0.03),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildTabBar(primaryColor, isDark),
+                  Expanded(
+                    child: TabBarView(
+                      controller: _tabController,
+                      physics: const BouncingScrollPhysics(),
+                      children: _getViews(),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            dividerColor: Colors.transparent,
-            tabs: _tabKeys.map((key) => Tab(text: AppHelper.translate(key).toTitleCase())).toList(),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildDesktopTabBar() {
+  // Desain TabBar yang Clean & Compact
+  Widget _buildTabBar(Color primaryColor, bool isDark) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1))),
+        border: Border(
+          bottom: BorderSide(
+            color: isDark ? Colors.white10 : Colors.grey.shade100,
+            width: 1.5,
+          ),
+        ),
       ),
       child: TabBar(
         controller: _tabController,
         isScrollable: true,
         tabAlignment: TabAlignment.start,
-        labelColor: Theme.of(context).colorScheme.primary,
-        indicatorColor: Theme.of(context).colorScheme.primary,
-        tabs: _tabKeys.map((key) => Tab(text: AppHelper.translate(key).toTitleCase())).toList(),
+        labelColor: primaryColor,
+        unselectedLabelColor: Theme.of(context).disabledColor,
+        indicatorColor: primaryColor,
+        indicatorWeight: 3,
+        indicatorSize: TabBarIndicatorSize.tab,
+        dividerColor: Colors.transparent, // Menghilangkan garis default Material 3
+        labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+        unselectedLabelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        tabs: _tabKeys
+            .map(
+              (key) => Tab(
+                text: AppHelper.translate(key).toTitleCase(),
+              ),
+            )
+            .toList(),
       ),
     );
   }
@@ -149,13 +154,13 @@ class _AcademicSetupScreenState extends State<AcademicSetupScreen> with SingleTi
   List<Widget> _getViews() {
     return _tabKeys.map((key) {
       return {
-        'faculty': FacultyManagementScreen(),
-        'department': DepartmentManagementScreen(),
-        'major': TrackMajorManagementScreen(),
-        'study_year': StudyYearManagementScreen(),
-        'section': SectionManagementScreen(),
-        'classroom': ClassroomManagementScreen(),
-        'subject': SubjectManagementScreen(),
+        'faculty': const FacultyManagementScreen(),
+        'department': const DepartmentManagementScreen(),
+        'major': const TrackMajorManagementScreen(),
+        'study_year': const StudyYearManagementScreen(),
+        'section': const SectionManagementScreen(),
+        'classroom': const ClassroomManagementScreen(),
+        'subject': const SubjectManagementScreen(),
       }[key]!;
     }).toList();
   }

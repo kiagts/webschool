@@ -8,10 +8,8 @@ import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/curriculum/study_program.dart';
 import 'package:skulhub/models/user/user_model.dart';
-import 'package:skulhub/models/classroom/classroom_model.dart'; // Import Model Classroom
-import 'package:skulhub/utils/services/academy_service.dart'; // Import Service Academy
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
+import 'package:skulhub/models/classroom/classroom_model.dart';
+import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
@@ -220,9 +218,8 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
       backgroundColor: Theme.of(context).cardColor,
       body: Column(
         children: [
-          const MobileAppbar(),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: kSpacing, vertical: 16),
             child: Row(
               children: [
                 Expanded(child: _buildSearchWidget()),
@@ -243,10 +240,9 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Column(
         children: [
-          const DesktopAppBar(),
-          const SizedBox(height: kSpacing),
           Expanded(
             child: Container(
+              margin: const EdgeInsets.only(top: kSpacing),
               decoration: BoxDecoration(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                 color: Theme.of(context).cardColor,

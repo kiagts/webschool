@@ -1,3 +1,4 @@
+// parent_attendance_report_screen.dart
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -8,10 +9,6 @@ import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
-
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 
 import '../controllers/parent_attendance_report_controller.dart';
 
@@ -68,56 +65,59 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = Theme.of(context).primaryColor;
+    final isMobile = ResponsiveBuilder.isMobile(context);
+
     return Scaffold(
-      backgroundColor: ResponsiveBuilder.isMobile(context) ? Theme.of(context).cardColor : Theme.of(context).scaffoldBackgroundColor,
-      body: ResponsiveBuilder(
-        mobileBuilder: (context, constraints) => CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            const MobileSliverAppbar(),
-            ..._buildBodySlivers(context, isMobile: true),
-          ],
-        ),
-        tabletBuilder: (context, constraints) => Column(
-          children: [
-            const MobileAppbar(),
-            const SizedBox(height: 16),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                  color: Theme.of(context).cardColor,
-                  border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
+      backgroundColor: Colors.transparent, // Menyatu dengan BackendWrapper
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // === GLOBAL HEADER TITLE ===
+          Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Laporan Kehadiran Anak',
+                  style: TextStyle(
+                    fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  'Pantau riwayat absensi dan persentase kehadiran anak Anda',
+                  style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
+                ),
+              ],
+            ),
+          ),
+
+          // === MAIN CONTENT CARD ===
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: isDark ? Colors.white10 : Colors.grey.shade200, width: 1.5),
+                boxShadow: [
+                  BoxShadow(color: primaryColor.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
                 child: CustomScrollView(
                   physics: const BouncingScrollPhysics(),
-                  slivers: _buildBodySlivers(context, isMobile: false),
+                  slivers: _buildBodySlivers(context, isMobile: isMobile),
                 ),
               ),
             ),
-          ],
-        ),
-        desktopBuilder: (context, constraints) => Column(
-          children: [
-            const DesktopAppBar(),
-            const SizedBox(height: 16),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                  color: Theme.of(context).cardColor,
-                  border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
-                ),
-                child: CustomScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  slivers: _buildBodySlivers(context, isMobile: false),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -125,123 +125,124 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
   List<Widget> _buildBodySlivers(BuildContext context, {required bool isMobile}) {
     return [
       SliverToBoxAdapter(
-        child: Center(
-          child: Padding(
-            padding: isMobile ? const EdgeInsets.all(kSpacing) : EdgeInsets.zero,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // --- HEADER & DATE PICKER ---
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text("Laporan Kehadiran Anak", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    InkWell(
-                      onTap: _showDateRangePicker,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.05), borderRadius: BorderRadius.circular(12)),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(EvaIcons.calendarOutline, size: 16, color: Theme.of(context).primaryColor),
-                            const SizedBox(width: 8),
-                            Text(
-                              _formatDateRange(short: isMobile),
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).primaryColor),
-                            ),
-                          ],
-                        ),
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // --- DATE PICKER ---
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text("Ringkasan Data", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  InkWell(
+                    onTap: _showDateRangePicker,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).primaryColor.withOpacity(0.05),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.1)),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-
-                // --- CHILD SELECTOR (JIKA ANAK > 1) ---
-                Obx(() {
-                  if (controller.isLoading.value || controller.linkedStudents.isEmpty) return const SizedBox.shrink();
-
-                  if (controller.linkedStudents.length == 1) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 24),
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text("Siswa: ", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13)),
-                          Text(controller.selectedStudent.value?.name ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                          Icon(EvaIcons.calendarOutline, size: 16, color: Theme.of(context).primaryColor),
+                          const SizedBox(width: 8),
+                          Text(
+                            _formatDateRange(short: isMobile),
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).primaryColor),
+                          ),
                         ],
                       ),
-                    );
-                  }
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
 
+              // --- CHILD SELECTOR (JIKA ANAK > 1) ---
+              Obx(() {
+                if (controller.isLoading.value || controller.linkedStudents.isEmpty) return const SizedBox.shrink();
+
+                if (controller.linkedStudents.length == 1) {
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    child: SizedBox(
-                      height: 44,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: controller.linkedStudents.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 10),
-                        itemBuilder: (context, index) {
-                          final student = controller.linkedStudents[index];
-                          final isSelected = controller.selectedStudent.value?.id == student.id;
-
-                          return GestureDetector(
-                            onTap: () => controller.changeSelectedStudent(student),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.05),
-                                borderRadius: BorderRadius.circular(22),
-                                border: Border.all(color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.1)),
-                                boxShadow: isSelected ? [BoxShadow(color: Theme.of(context).primaryColor.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 4))] : [],
-                              ),
-                              child: Row(
-                                children: [
-                                  CircleAvatar(
-                                    radius: 10,
-                                    backgroundColor: isSelected ? Colors.white.withOpacity(0.2) : Theme.of(context).primaryColor.withOpacity(0.1),
-                                    child: Text(
-                                      student.name![0].toUpperCase(),
-                                      style: TextStyle(color: isSelected ? Colors.white : Theme.of(context).primaryColor, fontSize: 10, fontWeight: FontWeight.bold),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    student.name ?? 'Unknown',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                      color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+                    padding: const EdgeInsets.only(bottom: 20),
+                    child: Row(
+                      children: [
+                        Text("Siswa: ", style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13)),
+                        Text(controller.selectedStudent.value?.name ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      ],
                     ),
                   );
-                }),
+                }
 
-                // --- KARTU PERSENTASE & STATISTIK ---
-                _buildSummaryCard(isMobile),
-                const SizedBox(height: 24),
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  child: SizedBox(
+                    height: 44,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: controller.linkedStudents.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 10),
+                      itemBuilder: (context, index) {
+                        final student = controller.linkedStudents[index];
+                        final isSelected = controller.selectedStudent.value?.id == student.id;
 
-                const Text("Riwayat Kehadiran", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                const SizedBox(height: 12),
-              ],
-            ),
+                        return GestureDetector(
+                          onTap: () => controller.changeSelectedStudent(student),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.05),
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(color: isSelected ? Theme.of(context).primaryColor : Theme.of(context).dividerColor.withOpacity(0.1)),
+                              boxShadow: isSelected ? [BoxShadow(color: Theme.of(context).primaryColor.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 4))] : [],
+                            ),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 10,
+                                  backgroundColor: isSelected ? Colors.white.withOpacity(0.2) : Theme.of(context).primaryColor.withOpacity(0.1),
+                                  child: Text(
+                                    student.name![0].toUpperCase(),
+                                    style: TextStyle(color: isSelected ? Colors.white : Theme.of(context).primaryColor, fontSize: 10, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  student.name ?? 'Unknown',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                    color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                );
+              }),
+
+              // --- KARTU PERSENTASE & STATISTIK ---
+              _buildSummaryCard(isMobile),
+              const SizedBox(height: 24),
+
+              const Text("Riwayat Kehadiran", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            ],
           ),
         ),
       ),
 
       // --- DAFTAR RIWAYAT HARIAN (SLIVER LIST) ---
       SliverPadding(
-        padding: EdgeInsets.symmetric(horizontal: isMobile ? kSpacing : 0),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         sliver: Obx(() {
           if (controller.isLoading.value || controller.isFetchingAttendance.value) {
             return const SliverToBoxAdapter(
@@ -398,7 +399,7 @@ class _ParentAttendanceReportScreenState extends State<ParentAttendanceReportScr
   }
 
   // --- KARTU HISTORY PER HARI ---
-  Widget _buildHistoryCard(SessionAttendanceDetail detail, bool isMobile) {
+  Widget _buildHistoryCard(dynamic detail, bool isMobile) {
     Color statusColor = Colors.redAccent;
     String statusText = "Alpa";
 

@@ -1,3 +1,4 @@
+// student_attendance_report_screen.dart
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -8,10 +9,6 @@ import 'package:flutter_date_range_picker/flutter_date_range_picker.dart' as drp
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
-
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 
 import '../controllers/student_attendance_report_controller.dart';
 
@@ -93,56 +90,59 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = Theme.of(context).primaryColor;
+    final isMobile = ResponsiveBuilder.isMobile(context);
+
     return Scaffold(
-      backgroundColor: ResponsiveBuilder.isMobile(context) ? Theme.of(context).cardColor : Theme.of(context).scaffoldBackgroundColor,
-      body: ResponsiveBuilder(
-        mobileBuilder: (context, constraints) => CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            const MobileSliverAppbar(),
-            ..._buildBodySlivers(context, isMobile: true),
-          ],
-        ),
-        tabletBuilder: (context, constraints) => Column(
-          children: [
-            const MobileAppbar(),
-            const SizedBox(height: 16),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                  color: Theme.of(context).cardColor,
-                  border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
+      backgroundColor: Colors.transparent, // Menyatu dengan BackendWrapper
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // === GLOBAL HEADER TITLE ===
+          Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Laporan Kehadiranku',
+                  style: TextStyle(
+                    fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  'Pantau riwayat absensi dan persentase kehadiran Anda',
+                  style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
+                ),
+              ],
+            ),
+          ),
+
+          // === MAIN CONTENT CARD ===
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: isDark ? Colors.white10 : Colors.grey.shade200, width: 1.5),
+                boxShadow: [
+                  BoxShadow(color: primaryColor.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
                 child: CustomScrollView(
                   physics: const BouncingScrollPhysics(),
-                  slivers: _buildBodySlivers(context, isMobile: false),
+                  slivers: _buildBodySlivers(context, isMobile: isMobile),
                 ),
               ),
             ),
-          ],
-        ),
-        desktopBuilder: (context, constraints) => Column(
-          children: [
-            const DesktopAppBar(),
-            const SizedBox(height: 16),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                  color: Theme.of(context).cardColor,
-                  border: Border.all(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05)),
-                ),
-                child: CustomScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  slivers: _buildBodySlivers(context, isMobile: false),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -150,55 +150,56 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
   List<Widget> _buildBodySlivers(BuildContext context, {required bool isMobile}) {
     return [
       SliverToBoxAdapter(
-        child: Center(
-          child: Padding(
-            padding: isMobile ? const EdgeInsets.all(kSpacing) : EdgeInsets.zero,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // --- HEADER & DATE PICKER ---
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text("Laporan Kehadiranku", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    InkWell(
-                      onTap: _showDateRangePicker,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(color: Theme.of(context).primaryColor.withOpacity(0.05), borderRadius: BorderRadius.circular(12)),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(EvaIcons.calendarOutline, size: 16, color: Theme.of(context).primaryColor),
-                            const SizedBox(width: 8),
-                            Text(
-                              _formatDateRange(short: isMobile),
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).primaryColor),
-                            ),
-                          ],
-                        ),
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // --- HEADER & DATE PICKER ---
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text("Ringkasan Data", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  InkWell(
+                    onTap: _showDateRangePicker,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).primaryColor.withOpacity(0.05),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.1)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(EvaIcons.calendarOutline, size: 16, color: Theme.of(context).primaryColor),
+                          const SizedBox(width: 8),
+                          Text(
+                            _formatDateRange(short: isMobile),
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).primaryColor),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 24),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
 
-                // --- KARTU PERSENTASE & STATISTIK ---
-                _buildSummaryCard(isMobile),
-                const SizedBox(height: 24),
+              // --- KARTU PERSENTASE & STATISTIK ---
+              _buildSummaryCard(isMobile),
+              const SizedBox(height: 24),
 
-                const Text("Riwayat Kehadiran", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                const SizedBox(height: 12),
-              ],
-            ),
+              const Text("Riwayat Kehadiran", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            ],
           ),
         ),
       ),
 
       // --- DAFTAR RIWAYAT HARIAN (SLIVER LIST) ---
       SliverPadding(
-        padding: EdgeInsets.symmetric(horizontal: isMobile ? kSpacing : 0),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         sliver: Obx(() {
           if (controller.isLoading.value) {
             return const SliverToBoxAdapter(
@@ -331,7 +332,7 @@ class _StudentAttendanceReportScreenState extends State<StudentAttendanceReportS
   }
 
   // --- KARTU HISTORY PER HARI ---
-  Widget _buildHistoryCard(SessionAttendanceDetail detail, bool isMobile) {
+  Widget _buildHistoryCard(dynamic detail, bool isMobile) {
     Color statusColor = Colors.redAccent;
     String statusText = "Alpa";
 

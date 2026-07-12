@@ -21,7 +21,6 @@ import 'package:skulhub/utils/services/firebase_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/helpers/enum_helper.dart';
 
-// --- TAMBAHAN IMPORT UNTUK KEAMANAN WAKTU ---
 import 'package:skulhub/controller/institution_setting_controller.dart';
 import 'package:skulhub/utils/services/app_service.dart';
 
@@ -56,23 +55,19 @@ class ActivitySecondaryDetails {
   final int submittedCount;
   final int totalStudents;
 
-  // Student Status
   final bool isSubmitted;
   final bool isGraded;
   final double? obtainedScore;
   final double maxScore;
-
-  // Status Kelulusan (True = Lulus/Hijau, False = Gagal/Merah)
   final bool? isPassed;
 
-  // Meta Info
   final int questionCount;
   final String durationString;
   final bool isGroupTask;
   final int attemptCount;
 
   ActivitySecondaryDetails({
-    this.subjectName = 'Loading...',
+    this.subjectName = '...',
     this.teacherName = '...',
     this.teacherAvatarUrl,
     this.submittedCount = 0,
@@ -125,10 +120,6 @@ class ActivitySecondaryDetails {
 
 enum ActivityDueStatus { passed, nearDue, dueToday, upcoming }
 
-// =============================================================================
-// CONTROLLER
-// =============================================================================
-
 class ClassActiveTaskQuizController extends GetxController {
   final String classroomId;
   final UserModel? user;
@@ -143,22 +134,18 @@ class ClassActiveTaskQuizController extends GetxController {
   final RxMap<String, ActivitySecondaryDetails> detailsCache = <String, ActivitySecondaryDetails>{}.obs;
 
   int? _totalStudentsInClass;
-
-  // --- TIME MANAGEMENT ---
   final InstitutionSettingController _settingController = Get.find<InstitutionSettingController>();
   Duration _timeOffset = Duration.zero;
 
   int get _schoolGmtOffset => _settingController.schoolSetting.value?.gmtOffset ?? 7;
   DateTime get _trueNowUtc => DateTime.now().toUtc().add(_timeOffset);
 
-  // Waktu dinding absolut sekolah (Aman dari HP siswa)
   DateTime get trueSchoolTime {
     final utc = _trueNowUtc;
     final shifted = utc.add(Duration(hours: _schoolGmtOffset));
     return DateTime(shifted.year, shifted.month, shifted.day, shifted.hour, shifted.minute, shifted.second);
   }
 
-  // Mencegah konversi Timestamp otomatis Dart ke Timezone HP siswa
   DateTime _convertTimestampToSchoolTime(Timestamp ts) {
     final utc = ts.toDate().toUtc();
     final shifted = utc.add(Duration(hours: _schoolGmtOffset));
@@ -186,15 +173,12 @@ class ClassActiveTaskQuizController extends GetxController {
     isInitialLoading.value = true;
     try {
       if (user == null) return;
-
-      // Sinkronkan waktu saat mengambil data
       await _syncTimeOffset();
 
       final String currentUserId = user?.id ?? '';
       final String userRole = user?.role ?? 'student';
 
       final snapshot = await dbRefs.activityRef.where('assignedClassIds', arrayContains: classroomId).where('type', whereIn: ['quiz', 'task']).get();
-
       final List<Activity> allActivities = snapshot.docs.map((doc) => Activity.fromFirebase(doc)).toList();
 
       final now = trueSchoolTime;
@@ -209,11 +193,9 @@ class ClassActiveTaskQuizController extends GetxController {
         final dueDateTimestamp = scheduleMap['endTime'];
         if (dueDateTimestamp is! Timestamp) continue;
 
-        // Gunakan konversi waktu sekolah yang aman
         final dueDate = _convertTimestampToSchoolTime(dueDateTimestamp);
         final dueDateTime = DateTime(dueDate.year, dueDate.month, dueDate.day);
 
-        // Tampilkan aktivitas aktif atau yang baru lewat (max 7 hari) agar siswa bisa lihat nilai
         if (dueDateTime.isBefore(today.subtract(const Duration(days: 7)))) continue;
 
         relevantActivities.add(activity);
@@ -233,12 +215,9 @@ class ClassActiveTaskQuizController extends GetxController {
       for (var activity in relevantActivities) {
         final program = studyProgramMap[activity.studyProgramId];
         if (program == null) continue;
-
         if (userRole == 'teacher' && program.userId != currentUserId) continue;
 
         final scheduleMap = activity.classSchedules?[classroomId];
-
-        // Gunakan konversi waktu sekolah yang aman
         final dueDate = _convertTimestampToSchoolTime(scheduleMap?['endTime'] as Timestamp);
         final dueDateTime = DateTime(dueDate.year, dueDate.month, dueDate.day);
 
@@ -327,13 +306,11 @@ class ClassActiveTaskQuizController extends GetxController {
       for (var item in allItems) {
         final teacherUser = teacherMap[item.teacherId];
         final currentDetails = detailsCache[item.activity.id]!;
-
         detailsCache[item.activity.id] = currentDetails.copyWith(
-          subjectName: subjectMap[item.subjectId] ?? 'Subject',
-          teacherName: teacherUser?.name ?? 'Teacher',
+          subjectName: subjectMap[item.subjectId] ?? AppHelper.translate('subject'),
+          teacherName: teacherUser?.name ?? AppHelper.translate('teacher'),
           teacherAvatarUrl: teacherUser?.image,
         );
-
         _loadStatsForItem(item.activity, currentUserId, userRole);
       }
     } catch (e) {
@@ -345,7 +322,6 @@ class ClassActiveTaskQuizController extends GetxController {
   Future<void> _loadStatsForItem(Activity activity, String userId, String userRole) async {
     if (userRole == 'student') {
       final result = await _checkStudentStatus(activity, userId);
-
       if (detailsCache.containsKey(activity.id)) {
         final currentDetails = detailsCache[activity.id]!;
         detailsCache[activity.id] = currentDetails.copyWith(
@@ -373,7 +349,6 @@ class ClassActiveTaskQuizController extends GetxController {
     try {
       if (activity.type == ActivityType.quiz) {
         final qSnap = await dbRefs.quizResultRef.where('activityId', isEqualTo: activity.id).where('userId', isEqualTo: studentId).get();
-
         if (qSnap.docs.isNotEmpty) {
           double highestScore = 0.0;
           double maxScore = 100.0;
@@ -383,26 +358,20 @@ class ClassActiveTaskQuizController extends GetxController {
           for (var doc in qSnap.docs) {
             final result = QuizResultModel.fromFirestore(doc);
             double currentScore = result.markPercentage ?? result.totalMark ?? 0.0;
-
             if (currentScore >= highestScore) {
               highestScore = currentScore;
-              if (result.passingStatus == QuizResultPassingStatus.passed) {
+              if (result.passingStatus == QuizResultPassingStatus.passed)
                 finalPassedStatus = true;
-              } else if (result.passingStatus == QuizResultPassingStatus.failed) {
+              else if (result.passingStatus == QuizResultPassingStatus.failed)
                 finalPassedStatus = false;
-              }
             }
           }
-
           if (highestScore > maxScore) maxScore = 100.0;
-
           return {'isSubmitted': true, 'isGraded': true, 'score': highestScore, 'maxScore': maxScore, 'isPassed': finalPassedStatus, 'attempts': attempts};
         }
       } else {
         final tSnap = await dbRefs.taskSubmissionsRef.where('activityId', isEqualTo: activity.id).where('submittedBy', isEqualTo: studentId).limit(1).get();
-
         DocumentSnapshot? submissionDoc;
-
         if (tSnap.docs.isNotEmpty) {
           submissionDoc = tSnap.docs.first;
         } else {
@@ -412,19 +381,14 @@ class ClassActiveTaskQuizController extends GetxController {
 
         if (submissionDoc != null) {
           final task = TaskSubmission.fromFirestore(submissionDoc);
-
           bool? taskPassed;
           if (task.grade != null) {
             int kkm = 70;
             try {
-              if ((activity as dynamic).taskPassingGrade != null) {
-                kkm = (activity as dynamic).taskPassingGrade;
-              }
+              if ((activity as dynamic).taskPassingGrade != null) kkm = (activity as dynamic).taskPassingGrade;
             } catch (_) {}
-
             taskPassed = task.grade! >= kkm;
           }
-
           return {'isSubmitted': true, 'isGraded': task.grade != null, 'score': task.grade?.toDouble(), 'maxScore': 100.0, 'isPassed': taskPassed, 'attempts': activity.quizNumberOfAttempt};
         }
       }
@@ -450,7 +414,7 @@ class ClassActiveTaskQuizController extends GetxController {
 }
 
 // =============================================================================
-// UI COMPONENT
+// UI COMPONENT (Futuristic & Clean Redesign)
 // =============================================================================
 
 class ClassActiveTaskQuizComponent extends StatefulWidget {
@@ -465,6 +429,10 @@ class ClassActiveTaskQuizComponent extends StatefulWidget {
 
 class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizComponent> {
   late final ClassActiveTaskQuizController controller;
+
+  // Soft Modern Colors Palette
+  final Color softBlue = const Color(0xFF3B82F6);
+  final Color softCoral = const Color(0xFFE56A63);
 
   @override
   void initState() {
@@ -494,19 +462,22 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 10,
         children: [
           // --- SECTION: QUIZZES ---
           if (hasQuizzes) ...[
-            _buildSectionHeader(title: "Kuis & Ujian", icon: EvaIcons.bulbOutline, color: const Color(0xFF8E2DE2), onViewAll: () {}),
+            _buildSectionHeader(
+              title: AppHelper.translate('quizzes').toTitleCase(),
+              icon: EvaIcons.bulbOutline,
+              color: softBlue,
+            ),
             SizedBox(
-              height: 240,
+              height: 195, // Compact height
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                 itemCount: controller.quizList.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 14),
-                itemBuilder: (_, i) => _buildElegantCard(controller.quizList[i], isQuiz: true),
+                separatorBuilder: (_, __) => const SizedBox(width: 16),
+                itemBuilder: (_, i) => _buildFuturisticCard(controller.quizList[i], isQuiz: true),
               ),
             ),
             if (hasTasks) const SizedBox(height: 24),
@@ -514,15 +485,19 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
 
           // --- SECTION: TASKS ---
           if (hasTasks) ...[
-            _buildSectionHeader(title: "Tugas Sekolah", icon: EvaIcons.fileTextOutline, color: const Color(0xFF0072FF), onViewAll: () {}),
+            _buildSectionHeader(
+              title: AppHelper.translate('school_tasks').toTitleCase(),
+              icon: EvaIcons.fileTextOutline,
+              color: softCoral,
+            ),
             SizedBox(
-              height: 240,
+              height: 195,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                 itemCount: controller.taskList.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 14),
-                itemBuilder: (_, i) => _buildElegantCard(controller.taskList[i], isQuiz: false),
+                separatorBuilder: (_, __) => const SizedBox(width: 16),
+                itemBuilder: (_, i) => _buildFuturisticCard(controller.taskList[i], isQuiz: false),
               ),
             ),
           ],
@@ -531,215 +506,209 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
     });
   }
 
-  Widget _buildSectionHeader({required String title, required IconData icon, required Color color, required VoidCallback onViewAll}) {
+  Widget _buildSectionHeader({required String title, required IconData icon, required Color color, VoidCallback? onViewAll}) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
-              shape: BoxShape.circle,
+              color: color.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, size: 18, color: color),
           ),
           const SizedBox(width: 12),
-
           Text(
             title,
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: Theme.of(context).textTheme.titleLarge?.color,
-              letterSpacing: 0.3,
+              color: Theme.of(context).colorScheme.onSurface,
+              letterSpacing: 0.2,
             ),
           ),
-
           const Spacer(),
-
-          InkWell(
-            onTap: onViewAll,
-            borderRadius: BorderRadius.circular(20),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Row(
-                children: [
-                  Text(
-                    "Lihat Semua",
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade500, fontWeight: FontWeight.w500),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(EvaIcons.arrowIosForward, size: 14, color: Colors.grey.shade400),
-                ],
+          if (onViewAll != null)
+            InkWell(
+              onTap: onViewAll,
+              borderRadius: BorderRadius.circular(20),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Row(
+                  children: [
+                    Text(
+                      AppHelper.translate('see_all').toTitleCase(),
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(EvaIcons.arrowIosForward, size: 14, color: Theme.of(context).disabledColor),
+                  ],
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildElegantCard(ActivityMainData mainData, {required bool isQuiz}) {
+  Widget _buildFuturisticCard(ActivityMainData mainData, {required bool isQuiz}) {
     final activity = mainData.activity;
-    final userRole = controller.user?.role;
-    final isStudent = userRole == 'student';
-    final themeColor = isQuiz ? const Color(0xFF8E2DE2) : const Color(0xFF0072FF);
+    final isStudent = controller.user?.role == 'student';
+    final themeColor = isQuiz ? softBlue : softCoral;
+    final theme = Theme.of(context);
 
-    double cardWidth = ResponsiveBuilder.isMobile(context) ? 290.0 : 310.0;
+    // Compact width
+    double cardWidth = ResponsiveBuilder.isMobile(context) ? 280.0 : 300.0;
 
-    return InkWell(
-      onTap: () => context.push('${AppUrl.classroom}/${widget.classroomId}/study-program/${activity.studyProgramId}?activity=${activity.id}'),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        width: cardWidth,
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(color: Theme.of(context).shadowColor.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4)),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Column(
-            children: [
-              // 1. HEADER
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: themeColor.withOpacity(0.05),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Obx(() {
-                        final details = controller.detailsCache[activity.id]!;
-                        return Text(
-                          details.subjectName.toUpperCase(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: themeColor, letterSpacing: 0.8),
-                        );
-                      }),
-                    ),
-                    Icon(isQuiz ? EvaIcons.bulb : EvaIcons.fileText, size: 16, color: themeColor.withOpacity(0.7)),
-                  ],
-                ),
-              ),
+    // --- BUNGKUS KESELURUHAN CARD DENGAN SATU OBX ---
+    return Obx(() {
+      // Ambil details dari cache secara reaktif.
+      // Karena ini di dalam Obx, jika key ini di-update, seluruh card akan otomatis me-rebuild dirinya.
+      final details = controller.detailsCache[activity.id];
 
-              // 2. BODY
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        activity.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, height: 1.3),
-                      ),
-                      const SizedBox(height: 8),
+      // Safety check jika data cache tiba-tiba kosong (meskipun logic kita sudah memastikannya ada)
+      if (details == null) return const SizedBox.shrink();
 
-                      _buildDeadlineInfo(mainData),
-
-                      const Spacer(),
-                      Divider(height: 16, color: Colors.grey.withOpacity(0.1)),
-
-                      // Meta Info
-                      Obx(() {
-                        final details = controller.detailsCache[activity.id]!;
-                        return Row(
-                          children: [
-                            if (isQuiz) ...[
-                              _buildMetaBadge(EvaIcons.listOutline, "${details.questionCount} Soal"),
-                              const SizedBox(width: 8),
-                              _buildMetaBadge(EvaIcons.clockOutline, details.durationString.isNotEmpty ? details.durationString : "-"),
-                              const SizedBox(width: 8),
-                              _buildMetaBadge(
-                                EvaIcons.refreshOutline,
-                                "${activity.quizNumberOfAttempt ?? 1}x Max",
-                              ),
-                            ] else ...[
-                              _buildMetaBadge(details.isGroupTask ? EvaIcons.peopleOutline : EvaIcons.personOutline, details.isGroupTask ? "Kelompok" : "Individu"),
-                            ],
-                          ],
-                        );
-                      }),
-                    ],
-                  ),
-                ),
-              ),
-
-              // 3. FOOTER
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                child: Obx(() {
-                  final details = controller.detailsCache[activity.id]!;
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            ImageWidget(
-                              width: 24,
-                              height: 24,
-                              borderRadius: 12,
-                              imageUrl: details.teacherAvatarUrl,
-                              initial: AppHelper.getInitials(details.teacherName),
-                              bgColor: AppHelper.getBgImageColor(mainData.teacherId),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                details.teacherName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 11, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-
-                      if (isStudent)
-                        _buildStudentAction(details, isQuiz, themeColor)
-                      else
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(color: themeColor.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                          child: Text(
-                            "${details.submittedCount}/${details.totalStudents}",
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: themeColor),
-                          ),
-                        ),
-                    ],
-                  );
-                }),
+      return InkWell(
+        onTap: () => context.push('${AppUrl.classroom}/${widget.classroomId}/study-program/${activity.studyProgramId}?activity=${activity.id}'),
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          width: cardWidth,
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: themeColor.withOpacity(0.15), width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                color: themeColor.withOpacity(0.04),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. TOP TAG & ICONS (Tidak perlu Obx lagi di sini)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: themeColor.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          details.subjectName.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: themeColor, letterSpacing: 0.5),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(isQuiz ? EvaIcons.bulbOutline : EvaIcons.fileTextOutline, size: 18, color: themeColor.withOpacity(0.6)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                // 2. TITLE & DEADLINE
+                Text(
+                  activity.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, height: 1.3, color: theme.colorScheme.onSurface),
+                ),
+                const SizedBox(height: 6),
+                _buildDeadlineInfo(mainData),
+
+                const Spacer(),
+
+                // 3. META INFO (Pill Chips) (Tidak perlu Obx lagi di sini)
+                Row(
+                  children: [
+                    if (isQuiz) ...[
+                      _buildPillChip(EvaIcons.listOutline, "${details.questionCount} ${AppHelper.translate('questions')}"),
+                      const SizedBox(width: 6),
+                      _buildPillChip(EvaIcons.clockOutline, details.durationString.isNotEmpty ? details.durationString : "-"),
+                    ] else ...[
+                      _buildPillChip(details.isGroupTask ? EvaIcons.peopleOutline : EvaIcons.personOutline, details.isGroupTask ? AppHelper.translate('group') : AppHelper.translate('individual')),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                // 4. FOOTER (Teacher / Action Button) (Tidak perlu Obx lagi di sini)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          ImageWidget(
+                            width: 26,
+                            height: 26,
+                            borderRadius: 13,
+                            imageUrl: details.teacherAvatarUrl,
+                            initial: AppHelper.getInitials(details.teacherName),
+                            bgColor: AppHelper.getBgImageColor(mainData.teacherId),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              details.teacherName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, color: theme.disabledColor, fontWeight: FontWeight.w500),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+
+                    if (isStudent)
+                      _buildStudentAction(details, isQuiz, themeColor)
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(color: themeColor.withOpacity(0.08), borderRadius: BorderRadius.circular(10)),
+                        child: Text(
+                          "${details.submittedCount}/${details.totalStudents}",
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: themeColor),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 
-  Widget _buildMetaBadge(IconData icon, String label) {
+  Widget _buildPillChip(IconData icon, String label) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(color: Colors.grey.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Theme.of(context).dividerColor.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(12), // Pill shape
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 10, color: Colors.grey.shade700),
+          Icon(icon, size: 10, color: Theme.of(context).disabledColor),
           const SizedBox(width: 4),
           Text(
             label,
-            style: TextStyle(fontSize: 10, color: Colors.grey.shade800, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7), fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -747,23 +716,23 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
   }
 
   Widget _buildDeadlineInfo(ActivityMainData mainData) {
-    // Ambil waktu dari controller yang kebal manipulasi
     final now = controller.trueSchoolTime;
     final diff = mainData.dueDate.difference(now);
+    final theme = Theme.of(context);
 
     bool isUrgent = mainData.dueStatus == ActivityDueStatus.dueToday || (diff.inHours < 24 && !diff.isNegative);
-    Color color = isUrgent ? const Color(0xFFFF6B6B) : Colors.grey.shade600;
+    Color color = isUrgent ? const Color(0xFFF87171) : theme.disabledColor;
 
     String dateText;
     if (mainData.dueStatus == ActivityDueStatus.passed) {
-      dateText = "Berakhir: ${DateFormat('d MMM, HH:mm').format(mainData.dueDate)}";
-      color = Colors.red;
+      dateText = "${AppHelper.translate('ends_at')} ${DateFormat('d MMM, HH:mm').format(mainData.dueDate)}";
+      color = const Color(0xFFEF4444); // Stronger red
     } else if (isUrgent) {
       if (diff.isNegative) {
         final hoursAgo = diff.inHours.abs();
-        dateText = "Berakhir $hoursAgo jam yang lalu";
+        dateText = AppHelper.translate('ended_hours_ago', args: [hoursAgo.toString()]);
       } else {
-        dateText = "Sisa ${diff.inHours} Jam lagi";
+        dateText = AppHelper.translate('hours_left', args: [diff.inHours.toString()]);
       }
     } else {
       dateText = DateFormat('d MMM, HH:mm').format(mainData.dueDate);
@@ -771,49 +740,42 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
 
     return Row(
       children: [
-        Icon(isUrgent ? EvaIcons.alertCircleOutline : EvaIcons.calendarOutline, size: 13, color: color),
+        Icon(isUrgent ? EvaIcons.alertCircleOutline : EvaIcons.calendarOutline, size: 12, color: color),
         const SizedBox(width: 5),
         Text(
           dateText,
-          style: TextStyle(fontSize: 11, color: color, fontWeight: isUrgent ? FontWeight.bold : FontWeight.w500),
+          style: TextStyle(fontSize: 11, color: color, fontWeight: isUrgent ? FontWeight.w700 : FontWeight.w500),
         ),
       ],
     );
   }
 
-  Widget _buildStudentAction(ActivitySecondaryDetails details, bool isQuiz, Color color) {
+  Widget _buildStudentAction(ActivitySecondaryDetails details, bool isQuiz, Color themeColor) {
     if (details.isGraded && details.obtainedScore != null) {
       final double score = details.obtainedScore!;
       final double max = details.maxScore > 0 ? details.maxScore : 100.0;
 
-      bool isSuccess;
-      if (details.isPassed != null) {
-        isSuccess = details.isPassed!;
-      } else {
-        isSuccess = (score / max * 100) >= 70;
-      }
-
-      final Color statusColor = isSuccess ? Colors.green : Colors.red;
-      final Color bgStatusColor = isSuccess ? Colors.green.withOpacity(0.1) : Colors.red.withOpacity(0.1);
+      bool isSuccess = details.isPassed ?? ((score / max * 100) >= 70);
+      final Color statusColor = isSuccess ? const Color(0xFF10B981) : const Color(0xFFF43F5E);
 
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: bgStatusColor,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: statusColor.withOpacity(0.3)),
+          color: statusColor.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: statusColor.withOpacity(0.2)),
         ),
         child: RichText(
           text: TextSpan(
-            style: TextStyle(fontFamily: 'PlusJakartaSans', color: statusColor.withOpacity(1.0)),
+            style: TextStyle(fontFamily: 'PlusJakartaSans', color: statusColor),
             children: [
               TextSpan(
                 text: score % 1 == 0 ? score.toInt().toString() : score.toStringAsFixed(1),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
               ),
               TextSpan(
                 text: "/${max.toInt()}",
-                style: TextStyle(fontSize: 10, color: statusColor.withOpacity(0.7)),
+                style: TextStyle(fontSize: 10, color: statusColor.withOpacity(0.6), fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -823,15 +785,18 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
 
     if (details.isSubmitted) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: Colors.amber.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF59E0B).withOpacity(0.1),
+          borderRadius: BorderRadius.circular(10),
+        ),
         child: Row(
           children: [
-            Icon(EvaIcons.clockOutline, size: 12, color: Colors.amber[900]),
+            const Icon(EvaIcons.clockOutline, size: 12, color: Color(0xFFD97706)),
             const SizedBox(width: 4),
             Text(
-              "Menunggu Nilai",
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.amber[900]),
+              AppHelper.translate('waiting_for_grade'),
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFD97706)),
             ),
           ],
         ),
@@ -839,21 +804,21 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: color.withOpacity(0.3), blurRadius: 4, offset: const Offset(0, 2))],
+        color: themeColor,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(color: themeColor.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 3)),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            isQuiz ? "Mulai" : "Kerjakan",
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+            isQuiz ? AppHelper.translate('start') : AppHelper.translate('do_it'),
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 0.5),
           ),
-          const SizedBox(width: 4),
-          const Icon(EvaIcons.arrowIosForward, size: 12, color: Colors.white),
         ],
       ),
     );
@@ -865,28 +830,28 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
       padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.06)),
       ),
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.green.withOpacity(0.1),
+              color: const Color(0xFF10B981).withOpacity(0.08),
               shape: BoxShape.circle,
             ),
-            child: const Icon(EvaIcons.smilingFaceOutline, size: 28, color: Colors.green),
+            child: const Icon(EvaIcons.doneAllOutline, size: 28, color: Color(0xFF10B981)),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
           Text(
-            "Hore! Tidak ada tanggungan.",
-            style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).textTheme.bodyLarge?.color, fontSize: 13),
+            AppHelper.translate('yay_no_pending_work'),
+            style: TextStyle(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
           ),
           const SizedBox(height: 4),
           Text(
-            "Tidak ada kuis atau tugas aktif saat ini.",
-            style: TextStyle(fontSize: 11, color: Theme.of(context).textTheme.bodySmall?.color),
+            AppHelper.translate('no_active_quiz_or_task'),
+            style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor),
           ),
         ],
       ),

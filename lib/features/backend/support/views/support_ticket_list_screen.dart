@@ -132,7 +132,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
       controller: _scrollController,
       cacheExtent: 10000,
       slivers: [
-        MobileSliverAppbar(),
+        //MobileSliverAppbar(),
         SliverToBoxAdapter(
           child: Obx(
             () => controller.isLoading.value
@@ -166,7 +166,7 @@ class _SupportTicketListScreenState extends State<SupportTicketListScreen> with 
   Widget desktopBuilder() {
     return Column(
       children: [
-        DesktopAppBar(),
+        //DesktopAppBar(),
         SizedBox(height: kSpacing),
         Expanded(
           child: Obx(

@@ -148,7 +148,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     return StickyHeader(
       child: CustomScrollView(
         slivers: [
-          const MobileSliverAppbar(),
+          //const MobileSliverAppbar(),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.all(kSpacing),
@@ -191,7 +191,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   Widget _tabletBuilder() {
     return Column(
       children: [
-        const MobileAppbar(),
+        //const MobileAppbar(),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(kSpacing * 2),
@@ -247,7 +247,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   Widget _desktopBuilder() {
     return Column(
       children: [
-        const DesktopAppBar(),
+        //const DesktopAppBar(),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(kSpacing * 2),

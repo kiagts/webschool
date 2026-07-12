@@ -98,8 +98,8 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
   Widget _buildDesktopLayout() {
     return Column(
       children: [
-        const DesktopAppBar(),
-        SizedBox(height: kSpacing),
+        // const DesktopAppBar(),
+        // SizedBox(height: kSpacing),
         Expanded(
           child: Container(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -140,8 +140,8 @@ class _StudentMarksReportScreenState extends State<StudentMarksReportScreen> {
   Widget _buildMobileLayout() {
     return Column(
       children: [
-        const MobileAppbar(),
-        SizedBox(height: 8),
+        // const MobileAppbar(),
+        // SizedBox(height: 8),
         _buildFiltersMobile(),
         Expanded(
           child: Obx(() {

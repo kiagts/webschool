@@ -1,5 +1,5 @@
 // forum_screen.dart
-import 'dart:ui'; // Required for ImageFilter
+import 'dart:ui';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
@@ -12,8 +12,6 @@ import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/features/backend/forum/controllers/forum_controller.dart';
 import 'package:skulhub/features/backend/forum/views/my_post_screen.dart';
-import 'package:skulhub/shared_components/backend/desktop_appbar.dart';
-import 'package:skulhub/shared_components/backend/mobile_sliver_appbar.dart';
 import 'package:skulhub/shared_components/backend/widget/custom_floating_menu_button.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
@@ -44,7 +42,6 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
     _fabController = AnimationController(duration: const Duration(milliseconds: 500), vsync: this);
 
     _scrollController.addListener(() {
-      // 1. Logika untuk menyembunyikan Floating Action Button (FAB)
       if (!_isUpdatingFab) {
         _isUpdatingFab = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -58,8 +55,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
         });
       }
 
-      // 2. Logika INFINITE SCROLL
-      // Jika scroll sudah mencapai batas bawah (sisa 200 pixel), fetch halaman berikutnya
+      // Infinite scroll logic
       if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 200) {
         if (!controller.isFetchingMore.value && controller.hasMore.value) {
           controller.fetchPosts(isRefresh: false);
@@ -78,10 +74,41 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: ResponsiveBuilder(
-        mobileBuilder: mobileBuilder,
-        desktopBuilder: desktopBuilder,
+      backgroundColor: Colors.transparent, // Transparan agar mengikuti BackendWrapper
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // === GLOBAL HEADER TITLE ===
+          Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Community Forum',
+                  style: TextStyle(
+                    fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Discuss, share knowledge, and connect with your academic community',
+                  style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor),
+                ),
+              ],
+            ),
+          ),
+
+          // === MAIN CONTENT (Scrollable Area) ===
+          Expanded(
+            child: ResponsiveBuilder(
+              mobileBuilder: (context, constraints) => mobileBuilder(context, constraints),
+              desktopBuilder: (context, constraints) => desktopBuilder(context, constraints),
+            ),
+          ),
+        ],
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: floatingButton(),
@@ -96,11 +123,9 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          const MobileSliverAppbar(),
           SliverToBoxAdapter(
             child: Padding(
-              // Padding diperkecil agar compact
-              padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+              padding: const EdgeInsets.only(bottom: 12),
               child: buildHeader(),
             ),
           ),
@@ -110,24 +135,21 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                   child: Container(
-                    color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.9),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8), // Padding ditipiskan
+                    // Membuat sticky header sedikit transparan dan serasi dengan warna scaffold
+                    color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.85),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
                     child: buildTabsAndFilter(),
                   ),
                 ),
               );
             },
-            sliver: SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              sliver: SliverList(delegate: SliverChildListDelegate([_buildPostList()])),
-            ),
+            sliver: SliverList(delegate: SliverChildListDelegate([_buildPostList()])),
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.only(top: 10, bottom: 100), // Ruang bawah untuk FAB
               child: Column(
                 children: [
-                  // INDIKATOR LOADING INFINITE SCROLL
                   if (controller.isFetchingMore.value)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
@@ -140,7 +162,6 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                     const SizedBox(height: 16),
                     _buildSideCard(child: _popularTags()),
                   ],
-                  const SizedBox(height: 100), // Ruang ekstra untuk FAB
                 ],
               ),
             ),
@@ -151,83 +172,88 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
   );
 
   Widget desktopBuilder(BuildContext context, BoxConstraints constrain) {
-    return Column(
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const DesktopAppBar(),
-        const SizedBox(height: 20),
+        // AREA POSTING UTAMA
         Expanded(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: CustomScrollView(
-                    controller: _scrollController,
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 20),
-                          child: buildHeader(),
-                        ),
-                      ),
-                      SliverStickyHeader(
-                        header: Container(color: Theme.of(context).scaffoldBackgroundColor, padding: const EdgeInsets.only(bottom: 20), child: buildTabsAndFilter()),
-                        sliver: SliverList(
-                          delegate: SliverChildListDelegate([
-                            _buildPostList(),
-                            Obx(() {
-                              if (controller.isFetchingMore.value) {
-                                return Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(24.0),
-                                    child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
-                                  ),
-                                );
-                              }
-                              return const SizedBox(height: 30);
-                            }),
-                            const SizedBox(height: 50),
-                          ]),
-                        ),
-                      ),
-                    ],
-                  ),
+          child: CustomScrollView(
+            controller: _scrollController,
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16, right: 20),
+                  child: buildHeader(),
                 ),
               ),
-              SizedBox(
-                width: 320, // Agak dikecilkan agar UI list lebih lebar
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(right: 20, bottom: 20),
-                  child: Column(
-                    children: [
-                      _buildSideCard(child: _buildPopularPost()),
-                      const SizedBox(height: 20),
-                      _buildSideCard(child: _popularTags()),
-                    ],
+              SliverStickyHeader(
+                header: ClipRRect(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                    child: Container(
+                      padding: const EdgeInsets.only(bottom: 16, right: 20, top: 4),
+                      color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.85),
+                      child: buildTabsAndFilter(),
+                    ),
+                  ),
+                ),
+                sliver: SliverPadding(
+                  padding: const EdgeInsets.only(right: 20),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      _buildPostList(),
+                      Obx(() {
+                        if (controller.isFetchingMore.value) {
+                          return Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24.0),
+                              child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
+                            ),
+                          );
+                        }
+                        return const SizedBox(height: 30);
+                      }),
+                      const SizedBox(height: 50),
+                    ]),
                   ),
                 ),
               ),
             ],
           ),
         ),
+        // AREA SIDEBAR KANAN (POPULAR POSTS & TAGS)
+        SizedBox(
+          width: 300,
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                _buildSideCard(child: _buildPopularPost()),
+                const SizedBox(height: 16),
+                _buildSideCard(child: _popularTags()),
+                const SizedBox(height: 50), // Ruang untuk scroll
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
 
+  // --- KUMPULAN WIDGET PENDUKUNG ---
+
   Widget _buildSideCard({required Widget child}) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20), // Padding dipertipis (dari 24 ke 20)
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Theme.of(context).colorScheme.outline.withOpacity(0.05)),
+        borderRadius: BorderRadius.circular(16), // Radius disamakan dengan panel lain
+        border: Border.all(color: Theme.of(context).colorScheme.outline.withOpacity(0.05), width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: Theme.of(context).shadowColor.withOpacity(0.04),
-            blurRadius: 20,
+            color: Theme.of(context).shadowColor.withOpacity(0.02),
+            blurRadius: 10,
             offset: const Offset(0, 4),
           ),
         ],
@@ -242,12 +268,12 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
       children: [
         Expanded(
           child: Container(
-            height: 45, // Direndahkan dari 50 ke 45 (Compact)
+            height: 44,
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Theme.of(context).colorScheme.outline.withOpacity(0.05)),
-              boxShadow: [BoxShadow(color: Theme.of(context).shadowColor.withOpacity(0.04), blurRadius: 16, offset: const Offset(0, 4))],
+              borderRadius: BorderRadius.circular(12), // Menggunakan radius card biasa
+              border: Border.all(color: Theme.of(context).colorScheme.outline.withOpacity(0.05), width: 1.5),
+              boxShadow: [BoxShadow(color: Theme.of(context).shadowColor.withOpacity(0.02), blurRadius: 8, offset: const Offset(0, 2))],
             ),
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
@@ -262,7 +288,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                       hintText: AppHelper.translate('search_topics').toSentenceCase(),
                       enabledBorder: InputBorder.none,
                       border: InputBorder.none,
-                      hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 13),
+                      hintStyle: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13),
                     ),
                     style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
                   ),
@@ -277,16 +303,15 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
           style: ElevatedButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
-            minimumSize: const Size(45, 45), // Dikecilkan (Compact)
-            padding: EdgeInsets.symmetric(horizontal: isMobile ? 14 : 20, vertical: 0),
-            elevation: 4,
-            shadowColor: Theme.of(context).colorScheme.primary.withOpacity(0.3),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            minimumSize: const Size(44, 44),
+            padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 20, vertical: 0),
+            elevation: 0, // Dibuat flat
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
-          icon: Icon(EvaIcons.editOutline, size: isMobile ? 18 : 20),
+          icon: Icon(EvaIcons.editOutline, size: isMobile ? 16 : 18),
           label: Text(
             isMobile ? AppHelper.translate('ask').toTitleCase() : AppHelper.translate('ask_question').toTitleCase(),
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: isMobile ? 12 : 14),
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: isMobile ? 12 : 13),
           ),
         ),
       ],
@@ -314,12 +339,11 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
           ),
           const SizedBox(width: 10),
           Container(
-            height: 36, // Lebih pendek
+            height: 36,
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
               shape: BoxShape.circle,
               border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-              boxShadow: [BoxShadow(color: Theme.of(context).shadowColor.withOpacity(0.05), blurRadius: 10)],
             ),
             child: PopupMenuButton<String>(
               icon: Icon(Icons.filter_list_rounded, size: 18, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
@@ -359,19 +383,18 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), // Padding text ditipiskan
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isActive ? primary : Theme.of(context).colorScheme.surface,
+          color: isActive ? primary : Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: isActive ? primary : Theme.of(context).dividerColor.withOpacity(0.1), width: 1),
-          boxShadow: isActive ? [BoxShadow(color: primary.withOpacity(0.3), blurRadius: 6, offset: const Offset(0, 2))] : null,
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: isActive ? Colors.white : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-            fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-            fontSize: 12, // Dikecilkan untuk mobile
+            color: isActive ? Colors.white : Theme.of(context).disabledColor,
+            fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+            fontSize: 12,
           ),
         ),
       ),
@@ -386,8 +409,8 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
           ? _buildEmptyState()
           : StaggeredGrid.count(
               crossAxisCount: ResponsiveBuilder.isMobile(context) ? 1 : 2,
-              mainAxisSpacing: 12, // Dikurangi dari 16 ke 12 (Compact Layout)
-              crossAxisSpacing: 12, // Dikurangi dari 16 ke 12 (Compact Layout)
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
               children: controller.posts.map((post) {
                 return PostCard(post: post);
               }).toList(),
@@ -404,10 +427,10 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
         4,
         (index) => Shimmer.fromColors(
           baseColor: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.5),
-          highlightColor: Theme.of(context).colorScheme.surface,
+          highlightColor: Theme.of(context).cardColor,
           child: Container(
-            height: 180, // Direndahkan sedikit untuk shimmer compact
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+            height: 180,
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
           ),
         ),
       ),
@@ -428,7 +451,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
             const SizedBox(height: 16),
             Text(
               AppHelper.translate('no_questions_found').toTitleCase(),
-              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 14, fontWeight: FontWeight.w600),
+              style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -444,13 +467,13 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
           children: [
             Container(
               padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), shape: BoxShape.circle),
+              decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
               child: const Icon(EvaIcons.trendingUpOutline, color: Colors.orange, size: 16),
             ),
             const SizedBox(width: 10),
             Text(
               AppHelper.translate('popular_posts').toTitleCase(),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15), // Dikecilkan
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
             ),
           ],
         ),
@@ -461,7 +484,7 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
               final post = entry.value;
               final index = entry.key;
               return Padding(
-                padding: const EdgeInsets.only(bottom: 16), // Jarak antar item dikurangi
+                padding: const EdgeInsets.only(bottom: 12),
                 child: InkWell(
                   onTap: () => context.go('${AppUrl.forum}/details?id=${post.id}'),
                   child: Row(
@@ -469,13 +492,13 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                     children: [
                       Text(
                         "${index + 1}",
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary.withOpacity(0.2)),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary.withOpacity(0.3)),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           post.title,
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.4, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.85)),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, height: 1.4, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.85)),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -498,19 +521,19 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
         children: [
           Container(
             padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(color: Colors.purple.withOpacity(0.1), shape: BoxShape.circle),
+            decoration: BoxDecoration(color: Colors.purple.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
             child: const Icon(EvaIcons.hashOutline, color: Colors.purple, size: 16),
           ),
           const SizedBox(width: 10),
           Text(
             AppHelper.translate('trending_tags').toSentenceCase(),
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           ),
         ],
       ),
       const SizedBox(height: 16),
       _buildTagSection('Today', controller.dailyTags),
-      Divider(height: 32, color: Theme.of(context).dividerColor.withOpacity(0.05)), // Spasi ditipiskan
+      Divider(height: 24, color: Theme.of(context).dividerColor.withOpacity(0.05)),
       _buildTagSection('Weekly', controller.weeklyTags),
     ],
   );
@@ -521,9 +544,9 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
       children: [
         Text(
           title.toUpperCase(),
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: Theme.of(context).disabledColor), // Teks indikator dikecilkan
+          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: Theme.of(context).disabledColor),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Obx(() {
           if (tags.isEmpty) return Text("No tags yet", style: TextStyle(fontSize: 12, color: Theme.of(context).disabledColor));
           return Wrap(
@@ -537,12 +560,12 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.secondary.withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(6), // Radius diperkecil agar rapi
                         border: Border.all(color: Theme.of(context).colorScheme.secondary.withOpacity(0.1)),
                       ),
                       child: Text(
                         '#${t['tag']}',
-                        style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w700), // Dikecilkan
+                        style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),
@@ -563,12 +586,6 @@ class _ForumScreenState extends State<ForumScreen> with TickerProviderStateMixin
       animationController: _fabController,
       isVisible: isFabVisible,
       items: [
-        // if (isAdmin)
-        //   FloatingMenuItem(
-        //     icon: const Icon(EvaIcons.folderOutline),
-        //     label: Text(AppHelper.translate('topics'), style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13)),
-        //     onTap: () => AppRoutes.pushGlobalScreen(child: const TopicsScreen()),
-        //   ),
         FloatingMenuItem(
           icon: const Icon(EvaIcons.paperPlaneOutline),
           label: Text(AppHelper.translate('my_posts'), style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13)),

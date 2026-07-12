@@ -40,46 +40,34 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
   Rxn<UserModel> get user => Get.find<UserController>().userData;
 
   bool isExporting = false;
-  bool _isStatsExpanded = true;
 
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
 
-  Color get _bgPresent => _isDark ? Colors.green.withOpacity(0.15) : const Color(0xFFE8F5E9);
-  Color get _iconPresent => const Color(0xFF4CAF50);
+  // Futuristic Soft Pastel Palette
+  final Color _bgScaffold = const Color(0xFFF4F7FC);
+  final Color _primarySoft = const Color(0xFF5B8DEF);
+  final Color _accentGlow = const Color(0xFF5B8DEF).withOpacity(0.15);
 
-  Color get _bgAbsent => _isDark ? Colors.red.withOpacity(0.15) : const Color(0xFFFFEBEE);
-  Color get _iconAbsent => const Color(0xFFE56A63); // Soft red
+  Color get _colorPresent => const Color(0xFF2DD4BF); // Mint Cyan
+  Color get _colorAbsent => const Color(0xFFE56A63); // Soft Coral Red
+  Color get _colorPerm => const Color(0xFF818CF8); // Soft Indigo
+  Color get _colorSick => const Color(0xFFFBBF24); // Warm Amber
+  Color get _colorNa => _isDark ? const Color(0xFF4B5563) : const Color(0xFFD1D5DB);
 
-  Color get _bgPerm => _isDark ? Colors.blue.withOpacity(0.15) : const Color(0xFFE3F2FD);
-  Color get _iconPerm => const Color(0xFF42A5F5);
+  Color get _bgPresent => _isDark ? _colorPresent.withOpacity(0.1) : _colorPresent.withOpacity(0.08);
+  Color get _bgAbsent => _isDark ? _colorAbsent.withOpacity(0.1) : _colorAbsent.withOpacity(0.08);
+  Color get _bgPerm => _isDark ? _colorPerm.withOpacity(0.1) : _colorPerm.withOpacity(0.08);
+  Color get _bgSick => _isDark ? _colorSick.withOpacity(0.1) : _colorSick.withOpacity(0.08);
 
-  Color get _bgSick => _isDark ? Colors.orange.withOpacity(0.15) : const Color(0xFFFFF3E0);
-  Color get _iconSick => const Color(0xFFFFA726);
-
-  Color get _iconNa => const Color(0xFFBDBDBD);
   Color get _textPrimary => Theme.of(context).colorScheme.onSurface;
   Color get _textSecondary => Theme.of(context).colorScheme.onSurface.withOpacity(0.5);
   Color get _cardBg => Theme.of(context).cardColor;
-  Color get _borderColor => Theme.of(context).dividerColor.withOpacity(0.05); // Sangat transparan
-
-  List<BoxShadow> get _softShadow => [
-    BoxShadow(
-      color: Colors.black.withOpacity(_isDark ? 0.05 : 0.02),
-      blurRadius: 24,
-      offset: const Offset(0, 4),
-    ),
-  ];
+  Color get _borderColor => Theme.of(context).dividerColor.withOpacity(0.08);
 
   @override
   void initState() {
     super.initState();
     controller = Get.put(SubjectAttendanceAdminViewController(classroom: widget.classroom), tag: widget.classroom.id);
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      setState(() {
-        _isStatsExpanded = !ResponsiveBuilder.isMobile(context);
-      });
-    });
   }
 
   @override
@@ -96,11 +84,11 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
           children: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text(AppHelper.translate('close')),
+              child: Text(AppHelper.translate('close'), style: const TextStyle(fontWeight: FontWeight.w500)),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(selectedDateRange),
-              child: Text(AppHelper.translate('confirm')),
+              child: Text(AppHelper.translate('confirm'), style: const TextStyle(fontWeight: FontWeight.w500)),
             ),
           ],
         );
@@ -112,13 +100,13 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
           if (newRange != null) onDateRangeChanged(newRange);
         },
         theme: drp.CalendarTheme(
-          selectedColor: Theme.of(context).primaryColor,
-          inRangeColor: Theme.of(context).primaryColor.withOpacity(0.1),
-          inRangeTextStyle: TextStyle(color: Theme.of(context).primaryColor),
-          selectedTextStyle: const TextStyle(color: Colors.white),
-          todayTextStyle: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+          selectedColor: _primarySoft,
+          inRangeColor: _primarySoft.withOpacity(0.1),
+          inRangeTextStyle: TextStyle(color: _primarySoft, fontWeight: FontWeight.w500),
+          selectedTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
+          todayTextStyle: TextStyle(fontWeight: FontWeight.w600, color: _primarySoft),
           disabledTextStyle: TextStyle(color: _textPrimary.withOpacity(0.3)),
-          defaultTextStyle: TextStyle(color: _textPrimary),
+          defaultTextStyle: TextStyle(color: _textPrimary, fontWeight: FontWeight.w500),
           radius: 12,
           tileSize: 40,
         ),
@@ -132,31 +120,40 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
   }
 
   void _openSubjectPicker() {
-    AppModal.show(
+    showModalBottomSheet(
       context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       builder: (context) {
         return Container(
-          constraints: const BoxConstraints(maxHeight: 500, maxWidth: 500),
-          padding: const EdgeInsets.all(20),
-          margin: const EdgeInsets.all(20),
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
+          padding: const EdgeInsets.only(top: 16, bottom: 24, left: 24, right: 24),
           decoration: BoxDecoration(
             color: _cardBg,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 5,
+                  decoration: BoxDecoration(color: _borderColor, borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              const SizedBox(height: 24),
               Text(
-                AppHelper.translate('subject'),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                AppHelper.translate('subject').toUpperCase(),
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _textSecondary, letterSpacing: 1.2),
               ),
               const SizedBox(height: 16),
               Expanded(
                 child: Obx(
                   () => controller.subjects.isEmpty
                       ? Center(
-                          child: Text(AppHelper.translate('data_not_found'), style: TextStyle(color: _textSecondary)),
+                          child: Text(AppHelper.translate('data_not_found'), style: TextStyle(color: _textSecondary, fontSize: 13)),
                         )
                       : ListView.separated(
                           padding: EdgeInsets.zero,
@@ -167,24 +164,27 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                             final subject = controller.subjects[index];
                             final isSelected = controller.selectedSubject.value?.id == subject.id;
                             return ListTile(
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                              tileColor: isSelected ? Theme.of(context).primaryColor.withOpacity(0.08) : Colors.transparent,
+                              tileColor: isSelected ? _primarySoft.withOpacity(0.08) : Colors.transparent,
                               leading: ImageWidget(
-                                borderRadius: 20,
-                                width: 30,
-                                height: 30,
+                                borderRadius: 12,
+                                width: 40,
+                                height: 40,
                                 imageUrl: subject.image,
                                 initial: AppHelper.getInitials(subject.name),
                                 bgColor: AppHelper.getBgImageColor(subject.id),
+                                initialFontSize: 14,
                               ),
                               title: Text(
                                 subject.name ?? '',
                                 style: TextStyle(
-                                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                  color: isSelected ? Theme.of(context).primaryColor : _textPrimary,
+                                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                                  fontSize: 14,
+                                  color: isSelected ? _primarySoft : _textPrimary,
                                 ),
                               ),
+                              trailing: isSelected ? Icon(Remix.check_line, color: _primarySoft, size: 20) : null,
                               onTap: () {
                                 controller.selectedSubject.value = subject;
                                 controller.getAttendance();
@@ -212,8 +212,9 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           color: _cardBg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20)],
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: _borderColor),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 40)],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -223,16 +224,16 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
               child: Container(
                 width: 40,
                 height: 4,
-                decoration: BoxDecoration(color: _borderColor, borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: _borderColor, borderRadius: BorderRadius.circular(4)),
               ),
             ),
             const SizedBox(height: 24),
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), borderRadius: BorderRadius.circular(16)),
-                  child: const Icon(Remix.calendar_event_line, color: Colors.blue, size: 24),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(14)),
+                  child: Icon(Remix.calendar_event_line, color: _primarySoft, size: 20),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -241,10 +242,10 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                     children: [
                       Text(
                         timestampToString(attendance.dateTime),
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.2),
                       ),
-                      const SizedBox(height: 4),
-                      Text(AppHelper.translate('info'), style: TextStyle(fontSize: 13, color: _textSecondary)),
+                      const SizedBox(height: 2),
+                      Text(AppHelper.translate('info'), style: TextStyle(fontSize: 12, color: _textSecondary)),
                     ],
                   ),
                 ),
@@ -255,8 +256,8 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
               padding: const EdgeInsets.all(16),
               width: double.infinity,
               decoration: BoxDecoration(
-                color: _isDark ? Theme.of(context).scaffoldBackgroundColor : const Color(0xFFF9FAFB),
-                borderRadius: BorderRadius.circular(20),
+                color: _isDark ? Theme.of(context).scaffoldBackgroundColor : const Color(0xFFFAFAFA),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: _borderColor),
               ),
               child: Column(
@@ -267,14 +268,14 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                     const SizedBox(height: 4),
                     Text(
                       attendance.title!,
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: _textPrimary),
+                      style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: _textPrimary),
                     ),
                     const SizedBox(height: 16),
                   ],
                   if (attendance.note != null && attendance.note!.isNotEmpty) ...[
                     _buildInfoLabel(AppHelper.translate('note')),
                     const SizedBox(height: 4),
-                    Text(attendance.note!, style: TextStyle(fontSize: 13, color: _textPrimary)),
+                    Text(attendance.note!, style: TextStyle(fontSize: 12, color: _textPrimary)),
                     const SizedBox(height: 16),
                   ],
                   _buildInfoLabel(AppHelper.translate('slot')),
@@ -283,18 +284,18 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             if (controller.canEditSelectedAttendance.value)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Container(
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: Colors.blueGrey.withOpacity(0.1), shape: BoxShape.circle),
-                  child: const Icon(Remix.edit_2_line, color: Colors.blueGrey, size: 20),
+                  decoration: BoxDecoration(color: Colors.blueGrey.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                  child: const Icon(Remix.edit_2_line, color: Colors.blueGrey, size: 18),
                 ),
                 title: Text(
                   AppHelper.translate('edit_attendance'),
-                  style: TextStyle(fontWeight: FontWeight.w600, color: _textPrimary),
+                  style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: _textPrimary),
                 ),
                 trailing: Icon(Remix.arrow_right_s_line, size: 18, color: _textSecondary),
                 onTap: () {
@@ -306,12 +307,12 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
               contentPadding: EdgeInsets.zero,
               leading: Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), shape: BoxShape.circle),
-                child: const Icon(Remix.delete_bin_line, color: Colors.redAccent, size: 20),
+                decoration: BoxDecoration(color: _colorAbsent.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                child: Icon(Remix.delete_bin_line, color: _colorAbsent, size: 18),
               ),
               title: Text(
                 AppHelper.translate('delete_attendance'),
-                style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600),
+                style: TextStyle(color: _colorAbsent, fontSize: 13, fontWeight: FontWeight.w500),
               ),
               trailing: Icon(Remix.arrow_right_s_line, size: 18, color: _textSecondary),
               onTap: () {
@@ -333,11 +334,12 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
       builder: (p0) {
         return Container(
           margin: EdgeInsets.all(kSpacing),
-          constraints: const BoxConstraints(maxWidth: 450),
+          constraints: const BoxConstraints(maxWidth: 400),
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
             color: _cardBg,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _borderColor),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -349,7 +351,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                   Expanded(
                     child: Text(
                       student.name!,
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _textPrimary),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _textPrimary, letterSpacing: -0.2),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -357,18 +359,18 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                   _attStatusFullLabel(attendance.attendanceData?[student.id]?['status'] ?? ''),
                 ],
               ),
-              const SizedBox(height: 24),
-              _detailRow(Remix.calendar_event_line, AppHelper.dateFormat(timestamp: attendance.dateTime ?? Timestamp.now(), format: 'dd MMMM yyyy')),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
+              _detailRow(Remix.calendar_event_line, AppHelper.dateFormat(timestamp: attendance.dateTime ?? Timestamp.now(), format: 'dd MMM yyyy')),
+              const SizedBox(height: 12),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Remix.time_line, size: 18, color: _textSecondary),
-                  const SizedBox(width: 12),
+                  Icon(Remix.time_line, size: 16, color: _textSecondary),
+                  const SizedBox(width: 10),
                   Expanded(child: _buildSlotPills(attendance)),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               _detailRow(Remix.message_3_line, (attendance.attendanceData?[student.id]?['note']) ?? '-'),
             ],
           ),
@@ -384,40 +386,42 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          const SizedBox(height: 60),
           Container(
-            padding: const EdgeInsets.all(28),
+            padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: noSubjectSelected ? Theme.of(context).primaryColor.withOpacity(0.08) : (_isDark ? Colors.grey[800] : const Color(0xFFF9FAFB)),
+              color: noSubjectSelected ? _primarySoft.withOpacity(0.05) : (_isDark ? Colors.grey[900] : const Color(0xFFFAFAFA)),
               shape: BoxShape.circle,
+              border: Border.all(color: _borderColor),
             ),
             child: Icon(
-              noSubjectSelected ? EvaIcons.bookOutline : Remix.inbox_archive_line,
-              size: 54,
-              color: noSubjectSelected ? Theme.of(context).primaryColor : _textSecondary,
+              noSubjectSelected ? Remix.book_3_line : Remix.inbox_archive_line,
+              size: 32,
+              color: noSubjectSelected ? _primarySoft : _textSecondary,
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           Text(
             noSubjectSelected ? AppHelper.translate('subject') : AppHelper.translate('data_not_found'),
-            style: TextStyle(color: _textPrimary, fontSize: 16, fontWeight: FontWeight.w700),
+            style: TextStyle(color: _textPrimary, fontSize: 14, fontWeight: FontWeight.w600),
           ),
           if (noSubjectSelected) ...[
-            const SizedBox(height: 8),
-            Text(AppHelper.translate('select_class_filter'), style: TextStyle(color: _textSecondary, fontSize: 13)),
-            const SizedBox(height: 28),
+            const SizedBox(height: 6),
+            Text(AppHelper.translate('select_class_filter'), style: TextStyle(color: _textSecondary, fontSize: 12)),
+            const SizedBox(height: 24),
             DynamicButton(
               onTap: _openSubjectPicker,
-              backgroundColor: Theme.of(context).primaryColor,
-              borderRadius: BorderRadius.circular(16),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              backgroundColor: _primarySoft,
+              borderRadius: BorderRadius.circular(30),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               builder: (_) => Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Remix.search_line, size: 18, color: Colors.white),
+                  const Icon(Remix.search_line, size: 16, color: Colors.white),
                   const SizedBox(width: 8),
                   Text(
                     AppHelper.translate('subject'),
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12, letterSpacing: 0.5),
                   ),
                 ],
               ),
@@ -428,163 +432,189 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
     );
   }
 
-  Widget _buildStatisticsSection(BuildContext context) {
-    int totalSessions = controller.listData.length;
-    int totalStudents = controller.listStudent.length;
+  // --- STATISTIK LENGKAP: PIE CHART + COMPACT CARDS ---
+  Widget _buildStatisticsGrid(BuildContext context) {
     final stats = controller.getAggregatedStats();
     int totalChecks = stats.values.fold(0, (sum, val) => sum + val);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        bool isMobile = constraints.maxWidth < 800;
-
-        Widget studentStat = _buildStatItem(AppHelper.translate('student_list'), totalStudents.toString(), Remix.group_line, Colors.blue);
-        Widget sessionStat = _buildStatItem(AppHelper.translate('slot'), totalSessions.toString(), Remix.calendar_check_line, Colors.purple);
-
-        Widget pieChartSection = Container(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox(
-                height: 90,
-                width: 90,
-                child: CustomPaint(
-                  painter: _SimplePieChartPainter(
-                    values: [stats['present']!.toDouble(), stats['absent']!.toDouble(), stats['permission']!.toDouble(), stats['sick']!.toDouble(), stats['na']!.toDouble()],
-                    colors: [_iconPresent, _iconAbsent, _iconPerm, _iconSick, _isDark ? Colors.grey.withOpacity(0.3) : _iconNa.withOpacity(0.3)],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 24),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _buildLegendItem(AppHelper.translate('present'), stats['present']!, totalChecks, _iconPresent),
-                  _buildLegendItem(AppHelper.translate('absent'), stats['absent']!, totalChecks, _iconAbsent),
-                  _buildLegendItem(AppHelper.translate('sick'), stats['sick']!, totalChecks, _iconSick),
-                  _buildLegendItem(AppHelper.translate('permission'), stats['permission']!, totalChecks, _iconPerm),
-                  _buildLegendItem(AppHelper.translate('unknown'), stats['na']!, totalChecks, _isDark ? Colors.grey : _iconNa.withOpacity(0.5)),
-                ],
-              ),
-            ],
-          ),
-        );
-
-        Widget expandedContent = Padding(
-          padding: const EdgeInsets.only(top: 20),
-          child: isMobile
-              ? Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: studentStat),
-                        Container(width: 1, height: 40, color: _borderColor),
-                        Expanded(child: sessionStat),
-                      ],
-                    ),
-                    Divider(height: 30, color: _borderColor),
-                    pieChartSection,
-                  ],
-                )
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    Expanded(child: studentStat),
-                    Container(height: 40, width: 1, color: _borderColor),
-                    Expanded(child: sessionStat),
-                    Container(height: 40, width: 1, color: _borderColor),
-                    Expanded(flex: 2, child: pieChartSection),
-                  ],
-                ),
-        );
-
-        return AnimatedSize(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOutCubic,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
-            decoration: BoxDecoration(
-              color: _cardBg,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: _borderColor),
-              boxShadow: _softShadow,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                InkWell(
-                  onTap: () => setState(() => _isStatsExpanded = !_isStatsExpanded),
-                  splashColor: Colors.transparent,
-                  highlightColor: Colors.transparent,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Remix.pie_chart_2_fill, size: 20, color: Theme.of(context).primaryColor),
-                          const SizedBox(width: 12),
-                          Text(
-                            "Statistik",
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: _textPrimary),
-                          ),
-                        ],
-                      ),
-                      Icon(_isStatsExpanded ? Remix.arrow_up_s_line : Remix.arrow_down_s_line, color: _textSecondary, size: 20),
-                    ],
-                  ),
-                ),
-                if (_isStatsExpanded) expandedContent,
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildStatItem(String title, String value, IconData icon, Color color) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: _textPrimary),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 6),
-            Text(
-              title.toUpperCase(),
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _textSecondary, letterSpacing: 0.5),
+    Widget buildCompactStatCard(String title, int count, Color color, IconData icon) {
+      return Container(
+        height: 64,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _borderColor),
+          boxShadow: [
+            BoxShadow(
+              color: Theme.of(context).shadowColor.withOpacity(0.02),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
+        child: Row(
+          children: [
+            Container(
+              height: 36,
+              width: 36,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 11,
+                      color: _textSecondary,
+                    ),
+                  ),
+                  Text(
+                    count.toString(),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                      color: _textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget pieChartSection = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 80,
+          width: 80,
+          child: CustomPaint(
+            painter: _SimplePieChartPainter(
+              values: [stats['present']!.toDouble(), stats['absent']!.toDouble(), stats['permission']!.toDouble(), stats['sick']!.toDouble(), stats['na']!.toDouble()],
+              colors: [_colorPresent, _colorAbsent, _colorPerm, _colorSick, _colorNa],
+            ),
+          ),
+        ),
+        const SizedBox(width: 20),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _buildLegendItem(AppHelper.translate('present'), stats['present']!, totalChecks, _colorPresent),
+            _buildLegendItem(AppHelper.translate('absent'), stats['absent']!, totalChecks, _colorAbsent),
+            _buildLegendItem(AppHelper.translate('sick'), stats['sick']!, totalChecks, _colorSick),
+            _buildLegendItem(AppHelper.translate('permission'), stats['permission']!, totalChecks, _colorPerm),
+          ],
+        ),
       ],
+    );
+
+    bool isMobileOrTablet = !ResponsiveBuilder.isDesktop(context);
+
+    if (isMobileOrTablet) {
+      return Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            alignment: Alignment.center,
+            child: pieChartSection,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: buildCompactStatCard(AppHelper.translate('present').toTitleCase(), stats['present'] ?? 0, _colorPresent, Remix.check_line)),
+              const SizedBox(width: 12),
+              Expanded(child: buildCompactStatCard(AppHelper.translate('absent').toTitleCase(), stats['absent'] ?? 0, _colorAbsent, Remix.close_line)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: buildCompactStatCard(AppHelper.translate('sick').toTitleCase(), stats['sick'] ?? 0, _colorSick, Remix.capsule_line)),
+              const SizedBox(width: 12),
+              Expanded(child: buildCompactStatCard(AppHelper.translate('permission').toTitleCase(), stats['permission'] ?? 0, _colorPerm, Remix.information_line)),
+            ],
+          ),
+        ],
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: _isDark ? const Color(0xFF1E1E1E) : const Color(0xFFFAFAFA),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Row(
+        children: [
+          pieChartSection,
+          Container(
+            height: 60,
+            width: 1,
+            color: _borderColor,
+            margin: const EdgeInsets.symmetric(horizontal: 24),
+          ),
+          Expanded(
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: buildCompactStatCard(AppHelper.translate('present').toTitleCase(), stats['present'] ?? 0, _colorPresent, Remix.check_line)),
+                    const SizedBox(width: 16),
+                    Expanded(child: buildCompactStatCard(AppHelper.translate('absent').toTitleCase(), stats['absent'] ?? 0, _colorAbsent, Remix.close_line)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(child: buildCompactStatCard(AppHelper.translate('sick').toTitleCase(), stats['sick'] ?? 0, _colorSick, Remix.capsule_line)),
+                    const SizedBox(width: 16),
+                    Expanded(child: buildCompactStatCard(AppHelper.translate('permission').toTitleCase(), stats['permission'] ?? 0, _colorPerm, Remix.information_line)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildLegendItem(String label, int value, int total, Color color) {
     double percentage = total > 0 ? (value / total * 100) : 0;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3.0),
+      padding: const EdgeInsets.symmetric(vertical: 2.0),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Text(
-            "$label: $value (${percentage.toStringAsFixed(1)}%)",
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textSecondary),
+            "$label: $value",
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _textPrimary),
+          ),
+          Text(
+            " (${percentage.toStringAsFixed(1)}%)",
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: _textSecondary),
           ),
         ],
       ),
@@ -601,24 +631,24 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
 
     Color color;
     if (value >= 0.75)
-      color = Colors.green;
+      color = _colorPresent;
     else if (value >= 0.5)
-      color = Colors.orange;
+      color = _colorSick;
     else
-      color = _iconAbsent;
+      color = _colorAbsent;
 
     return Container(
-      width: 70,
+      width: 60,
       alignment: Alignment.center,
       child: Stack(
         alignment: Alignment.center,
         children: [
           SizedBox(
-            width: 38,
-            height: 38,
+            width: 32,
+            height: 32,
             child: CircularProgressIndicator(
               value: value,
-              strokeWidth: 4,
+              strokeWidth: 3.5,
               backgroundColor: _isDark ? Colors.grey[800] : const Color(0xFFF0F0F0),
               color: color,
               strokeCap: StrokeCap.round,
@@ -626,7 +656,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
           ),
           Text(
             "$percentageInt%",
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _textPrimary),
+            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _textPrimary),
           ),
         ],
       ),
@@ -635,11 +665,57 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
 
   Widget _buildStatCell(String value, Color color) {
     return Container(
-      width: 50,
+      width: 40,
       alignment: Alignment.center,
       child: Text(
         value,
-        style: TextStyle(fontWeight: FontWeight.w800, color: color, fontSize: 13),
+        style: TextStyle(fontWeight: FontWeight.w600, color: color, fontSize: 12),
+      ),
+    );
+  }
+
+  // --- LOGIC MENGHITUNG TREND SPARKLINE ---
+  List<double> _getTrendData(String studentId) {
+    if (controller.listData.isEmpty) return [0.0];
+
+    List<double> points = [];
+    int totalSessions = 0;
+    int presentCount = 0;
+
+    // Iterasi dari yang TERLAMA (index paling bawah) ke yang TERBARU (index 0)
+    for (int i = controller.listData.length - 1; i >= 0; i--) {
+      totalSessions++;
+      final status = controller.listData[i].attendanceData?[studentId]?['status'] ?? '';
+      if (status == 'present') {
+        presentCount++;
+      }
+      points.add(presentCount / totalSessions);
+    }
+
+    return points;
+  }
+
+  Widget _buildTrendSparkline(String studentId, {double width = 80, double height = 24}) {
+    final points = _getTrendData(studentId);
+
+    double lastValue = points.isNotEmpty ? points.last : 0.0;
+    Color trendColor;
+    if (lastValue >= 0.75)
+      trendColor = _colorPresent;
+    else if (lastValue >= 0.5)
+      trendColor = _colorSick;
+    else
+      trendColor = _colorAbsent;
+
+    return Container(
+      width: width,
+      height: height,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: CustomPaint(
+        painter: _TrendLinePainter(
+          dataPoints: points,
+          color: trendColor,
+        ),
       ),
     );
   }
@@ -648,10 +724,10 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 18, color: _textSecondary),
-        const SizedBox(width: 12),
+        Icon(icon, size: 16, color: _textSecondary),
+        const SizedBox(width: 10),
         Expanded(
-          child: Text(text, style: TextStyle(fontSize: 13, color: _textPrimary, height: 1.4)),
+          child: Text(text, style: TextStyle(fontSize: 12, color: _textPrimary, height: 1.4)),
         ),
       ],
     );
@@ -664,34 +740,38 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
     switch (status) {
       case 'present':
         icon = Remix.check_line;
-        color = _iconPresent;
+        color = _colorPresent;
         bgColor = _bgPresent;
         break;
       case 'absent':
         icon = Remix.close_line;
-        color = _iconAbsent;
+        color = _colorAbsent;
         bgColor = _bgAbsent;
         break;
       case 'permission':
         icon = Remix.information_line;
-        color = _iconPerm;
+        color = _colorPerm;
         bgColor = _bgPerm;
         break;
       case 'sick':
         icon = Remix.capsule_line;
-        color = _iconSick;
+        color = _colorSick;
         bgColor = _bgSick;
         break;
       default:
         icon = Remix.subtract_line;
-        color = _iconNa;
+        color = _colorNa;
         bgColor = _isDark ? Colors.grey[800]! : const Color(0xFFF5F5F5);
     }
     return Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(10)),
-      child: Icon(icon, size: 18, color: color),
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withOpacity(0.3), width: 1),
+      ),
+      child: Icon(icon, size: 14, color: color),
     );
   }
 
@@ -701,22 +781,22 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
     String text;
     switch (status) {
       case 'present':
-        color = _iconPresent;
+        color = _colorPresent;
         bg = _bgPresent;
         text = AppHelper.translate('present');
         break;
       case 'absent':
-        color = _iconAbsent;
+        color = _colorAbsent;
         bg = _bgAbsent;
         text = AppHelper.translate('absent');
         break;
       case 'permission':
-        color = _iconPerm;
+        color = _colorPerm;
         bg = _bgPerm;
         text = AppHelper.translate('permission');
         break;
       case 'sick':
-        color = _iconSick;
+        color = _colorSick;
         bg = _bgSick;
         text = AppHelper.translate('sick');
         break;
@@ -727,10 +807,14 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withOpacity(0.3), width: 1),
+      ),
       child: Text(
-        text,
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color),
+        text.toUpperCase(),
+        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: color, letterSpacing: 0.5),
       ),
     );
   }
@@ -738,27 +822,24 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
   Widget _buildInfoLabel(String text) {
     return Text(
       text.toUpperCase(),
-      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: _textSecondary, letterSpacing: 0.5),
+      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _textSecondary, letterSpacing: 1.0),
     );
   }
 
   Widget _buildSlotPills(SubjectAttendanceModel attendance) {
     String slotsString = controller.formatSlots(attendance, context);
-    if (slotsString.isEmpty) return Text("-", style: TextStyle(color: _textPrimary));
+    if (slotsString.isEmpty) return Text("-", style: TextStyle(color: _textPrimary, fontSize: 12));
     List<String> slots = slotsString.split(',').map((e) => e.trim()).toList();
     return Wrap(
-      spacing: 6,
-      runSpacing: 6,
+      spacing: 8,
+      runSpacing: 8,
       children: slots.map((slot) {
         return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: Theme.of(context).primaryColor.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(8),
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(color: _primarySoft.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
           child: Text(
             "${AppHelper.translate('slot')} $slot",
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _primarySoft),
           ),
         );
       }).toList(),
@@ -773,22 +854,28 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           AppHelper.translate('delete_attendance'),
-          style: TextStyle(color: _textPrimary, fontWeight: FontWeight.bold),
+          style: TextStyle(color: _textPrimary, fontWeight: FontWeight.w600, fontSize: 16),
         ),
-        content: Text(AppHelper.translate('delete_recap_desc'), style: TextStyle(color: _textSecondary)),
+        content: Text(AppHelper.translate('delete_recap_desc'), style: TextStyle(color: _textSecondary, fontSize: 13)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(AppHelper.translate('cancel'))),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(
+              AppHelper.translate('cancel'),
+              style: TextStyle(fontWeight: FontWeight.w600, color: _textSecondary),
+            ),
+          ),
           DynamicButton(
             onTap: () {
               controller.deleteAttendance(context, attendanceId);
               Navigator.pop(dialogContext);
             },
-            backgroundColor: Colors.redAccent,
-            borderRadius: BorderRadius.circular(12),
+            backgroundColor: _colorAbsent,
+            borderRadius: BorderRadius.circular(10),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             builder: (_) => Text(
               AppHelper.translate('delete'),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
             ),
           ),
         ],
@@ -797,6 +884,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
   }
 
   void exportToExcel() async {
+    // [LOGIC EXPORT SAMA SEPERTI SEBELUMNYA]
     if (isExporting) return;
     setState(() => isExporting = true);
 
@@ -935,21 +1023,54 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
     return AppHelper.dateFormat(timestamp: timestamp ?? Timestamp.now(), format: 'd MMM');
   }
 
-  // --- MODERN DATA GRID UNTUK DESKTOP/TABLET ---
+  Widget _buildPillFilter({required IconData icon, required String text, required VoidCallback onTap, bool isPrimary = false}) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(30),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: isPrimary ? _primarySoft.withOpacity(0.1) : (_isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.04)),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: isPrimary ? _primarySoft.withOpacity(0.3) : Colors.transparent, width: 1),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: isPrimary ? _primarySoft : _textPrimary),
+              const SizedBox(width: 8),
+              Text(
+                text,
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: isPrimary ? _primarySoft : _textPrimary, letterSpacing: 0.3),
+              ),
+              if (!isPrimary) ...[
+                const SizedBox(width: 6),
+                Icon(Remix.arrow_down_s_line, size: 16, color: _textSecondary),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- MODERN DATA GRID UNTUK DESKTOP (SUDAH DI PERBAIKI MIN_WIDTH NYA AGAR TIDAK OVERFLOW) ---
   Widget _buildModernDataGrid(BoxConstraints constraints) {
-    // Kalkulasi lebar minimum yang dibutuhkan untuk menampung seluruh kolom tanpa overflow
-    double minNeededWidth = 40 + 200 + (controller.listData.length * 80) + 70 + (4 * 50);
+    // PERBAIKAN: Menambahkan total 532 pixel untuk semua kolom static + margin
+    // # (40) + SizedBox(12) + Name(180) + %(60) + P(40) + A(40) + I(40) + S(40) + Trend(80) = 532px
+    double minNeededWidth = 532 + (controller.listData.length * 70);
     double targetWidth = math.max(constraints.maxWidth, minNeededWidth);
 
     return Container(
       decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(24), // Sudut lebih halus
+        color: _isDark ? const Color(0xFF1E1E1E) : const Color(0xFFFAFAFA),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _borderColor),
-        boxShadow: _softShadow,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           physics: const BouncingScrollPhysics(),
@@ -959,9 +1080,9 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
               children: [
                 // HEADER ROW
                 Container(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
                   decoration: BoxDecoration(
-                    color: _isDark ? Colors.white.withOpacity(0.02) : const Color(0xFFF9FAFB),
+                    color: _isDark ? Colors.white.withOpacity(0.02) : Colors.black.withOpacity(0.02),
                     border: Border(bottom: BorderSide(color: _borderColor)),
                   ),
                   child: Row(
@@ -971,23 +1092,59 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                         child: Center(
                           child: Text(
                             '#',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _textSecondary),
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _textSecondary),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       SizedBox(
-                        width: 200,
+                        width: 180,
                         child: Text(
                           AppHelper.translate('student_name').toUpperCase(),
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _textSecondary, letterSpacing: 0.5),
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _textSecondary, letterSpacing: 0.8),
                         ),
                       ),
 
-                      // Dinamis: Sesi / Tanggal
-                      ...controller.listData.asMap().entries.map((entry) {
+                      // --- STATS & TREND DI DEPAN ---
+                      SizedBox(
+                        width: 60,
+                        child: Center(
+                          child: Text(
+                            '%',
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _textSecondary),
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 40,
+                        child: Center(child: Icon(Remix.check_line, size: 14, color: _colorPresent)),
+                      ),
+                      SizedBox(
+                        width: 40,
+                        child: Center(child: Icon(Remix.close_line, size: 14, color: _colorAbsent)),
+                      ),
+                      SizedBox(
+                        width: 40,
+                        child: Center(child: Icon(Remix.information_line, size: 14, color: _colorPerm)),
+                      ),
+                      SizedBox(
+                        width: 40,
+                        child: Center(child: Icon(Remix.capsule_line, size: 14, color: _colorSick)),
+                      ),
+                      SizedBox(
+                        width: 80,
+                        child: Center(
+                          child: Text(
+                            'TREND',
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _textSecondary, letterSpacing: 0.8),
+                          ),
+                        ),
+                      ),
+
+                      // --- DATES DI BELAKANG (Di-mapping dengan toList untuk keamanan compiler) ---
+                      ...controller.listData.asMap().entries.map<Widget>((entry) {
                         return SizedBox(
-                          width: 80,
+                          width: 70,
                           child: InkWell(
                             onTap: () => _showSessionOptions(entry.value, entry.key),
                             borderRadius: BorderRadius.circular(8),
@@ -996,44 +1153,18 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                               children: [
                                 Text(
                                   timestampToString(entry.value.dateTime),
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _primarySoft),
                                 ),
                               ],
                             ),
                           ),
                         );
-                      }),
-
-                      SizedBox(
-                        width: 70,
-                        child: Center(
-                          child: Text(
-                            '%',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _textSecondary),
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 50,
-                        child: Center(child: Icon(Remix.check_line, size: 18, color: _iconPresent)),
-                      ),
-                      SizedBox(
-                        width: 50,
-                        child: Center(child: Icon(Remix.close_line, size: 18, color: _iconAbsent)),
-                      ),
-                      SizedBox(
-                        width: 50,
-                        child: Center(child: Icon(Remix.information_line, size: 18, color: _iconPerm)),
-                      ),
-                      SizedBox(
-                        width: 50,
-                        child: Center(child: Icon(Remix.capsule_line, size: 18, color: _iconSick)),
-                      ),
+                      }).toList(),
                     ],
                   ),
                 ),
 
-                // BODY ROWS (Updated)
+                // BODY ROWS
                 ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -1042,8 +1173,7 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                   itemBuilder: (context, index) {
                     final student = controller.listStudent[index];
                     return Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      color: Colors.transparent,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Row(
                         children: [
                           SizedBox(
@@ -1051,39 +1181,42 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                             child: Center(
                               child: Text(
                                 '${index + 1}',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _textSecondary),
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _textSecondary),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 16),
+                          const SizedBox(width: 12),
                           SizedBox(
-                            width: 200,
+                            width: 180,
                             child: Text(
                               student.name ?? '',
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: _textPrimary),
+                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _textPrimary),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
 
-                          // Status Sesi
-                          ...controller.listData.map((attendance) {
+                          // --- STATS DI DEPAN ---
+                          _buildProgressCell(student.id ?? ''),
+                          _buildStatCell(controller.getTotalAttendance(status: 'present', studentId: student.id ?? ''), _colorPresent),
+                          _buildStatCell(controller.getTotalAttendance(status: 'absent', studentId: student.id ?? ''), _colorAbsent),
+                          _buildStatCell(controller.getTotalAttendance(status: 'permission', studentId: student.id ?? ''), _colorPerm),
+                          _buildStatCell(controller.getTotalAttendance(status: 'sick', studentId: student.id ?? ''), _colorSick),
+                          _buildTrendSparkline(student.id ?? ''),
+
+                          // --- DATES DI BELAKANG (Menggunakan toList) ---
+                          ...controller.listData.map<Widget>((attendance) {
                             return SizedBox(
-                              width: 80,
+                              width: 70,
                               child: Center(
                                 child: InkWell(
                                   onTap: () => viewAttDetails(attendance: attendance, student: student),
+                                  borderRadius: BorderRadius.circular(8),
                                   child: _attStatusIcon(attendance.attendanceData?[student.id]?['status'] ?? ''),
                                 ),
                               ),
                             );
-                          }),
-
-                          _buildProgressCell(student.id ?? ''),
-                          _buildStatCell(controller.getTotalAttendance(status: 'present', studentId: student.id ?? ''), _iconPresent),
-                          _buildStatCell(controller.getTotalAttendance(status: 'absent', studentId: student.id ?? ''), _iconAbsent),
-                          _buildStatCell(controller.getTotalAttendance(status: 'permission', studentId: student.id ?? ''), _iconPerm),
-                          _buildStatCell(controller.getTotalAttendance(status: 'sick', studentId: student.id ?? ''), _iconSick),
+                          }).toList(),
                         ],
                       ),
                     );
@@ -1097,7 +1230,6 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
     );
   }
 
-  // --- MODERN DAFTAR SESI UNTUK MOBILE ---
   Widget _buildMobileSessionList() {
     if (controller.listData.isEmpty) return const SizedBox.shrink();
 
@@ -1109,26 +1241,26 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
           final index = entry.key;
           final attendance = entry.value;
           return Padding(
-            padding: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.only(right: 10),
             child: Material(
               color: Colors.transparent,
               child: InkWell(
                 onTap: () => _showSessionOptions(attendance, index),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.2)),
+                    color: _primarySoft.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _primarySoft.withOpacity(0.2), width: 1),
                   ),
                   child: Row(
                     children: [
-                      Icon(Remix.calendar_event_fill, size: 20, color: Theme.of(context).primaryColor),
+                      Icon(Remix.calendar_event_line, size: 14, color: _primarySoft),
                       const SizedBox(width: 8),
                       Text(
                         timestampToString(attendance.dateTime),
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _primarySoft),
                       ),
                     ],
                   ),
@@ -1141,61 +1273,77 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
     );
   }
 
-  // --- MODERN CARD UNTUK MOBILE ---
+  // --- MODERN CARD UNTUK MOBILE & TABLET (SUDAH ADA SPARKLINE TREND) ---
   Widget _buildMobileStudentList() {
     return ListView.separated(
       physics: const NeverScrollableScrollPhysics(),
       shrinkWrap: true,
       itemCount: controller.listStudent.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 16),
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final student = controller.listStudent[index];
 
         return Container(
           decoration: BoxDecoration(
             color: _cardBg,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: _borderColor),
-            boxShadow: _softShadow,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Identitas Siswa & Persentase Total
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
                     CircleAvatar(
                       radius: 18,
-                      backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                      backgroundColor: _primarySoft.withOpacity(0.1),
                       child: Text(
                         '${index + 1}',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).primaryColor),
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: _primarySoft),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            student.name ?? '',
+                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: _textPrimary),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 6),
+                          // --- TREND SPARKLINE DI BAWAH NAMA (HANYA MOBILE/TABLET) ---
+                          Row(
+                            children: [
+                              Icon(Remix.pulse_line, size: 12, color: _textSecondary),
+                              const SizedBox(width: 4),
+                              Text(
+                                'TREND',
+                                style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _textSecondary, letterSpacing: 0.5),
+                              ),
+                              const SizedBox(width: 8),
+                              _buildTrendSparkline(student.id ?? '', width: 50, height: 14),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        student.name ?? '',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: _textPrimary),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
                     _buildProgressCell(student.id ?? ''),
                   ],
                 ),
               ),
               Divider(height: 1, color: _borderColor),
-
-              // Timeline Absen Horizontal
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 decoration: BoxDecoration(
-                  color: _isDark ? Colors.white.withOpacity(0.01) : const Color(0xFFF9FAFB),
-                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
+                  color: _isDark ? Colors.white.withOpacity(0.01) : const Color(0xFFFAFAFA),
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
                 ),
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -1204,15 +1352,15 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                   child: Row(
                     children: controller.listData.map((attendance) {
                       return Padding(
-                        padding: const EdgeInsets.only(right: 16),
+                        padding: const EdgeInsets.only(right: 14),
                         child: InkWell(
                           onTap: () => viewAttDetails(attendance: attendance, student: student),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(8),
                           child: Column(
                             children: [
                               Text(
                                 timestampToString(attendance.dateTime),
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _textSecondary),
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _textSecondary),
                               ),
                               const SizedBox(height: 8),
                               _attStatusIcon(attendance.attendanceData?[student.id]?['status'] ?? ''),
@@ -1231,14 +1379,164 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
     );
   }
 
+  // --- MEMISAHKAN STRUKTUR BUILDER UNTUK MOBILE/TABLET VS DESKTOP ---
+  Widget _buildMobileTabletLayout(BuildContext context, {required bool isTablet}) {
+    // Pada Tablet, kita berikan padding samping yang lebih luas persis desain Tablet
+    final double horizontalPadding = isTablet ? 40.0 : 16.0;
+
+    return ListView(
+      physics: const BouncingScrollPhysics(),
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 12),
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
+            children: [
+              _buildPillFilter(
+                icon: Remix.book_3_line,
+                text: controller.selectedSubject.value?.name ?? AppHelper.translate('select_subject'),
+                isPrimary: controller.selectedSubject.value != null,
+                onTap: _openSubjectPicker,
+              ),
+              const SizedBox(width: 12),
+              Obx(() {
+                final range = controller.selectedDateRange.value;
+                final dateText = range == null ? AppHelper.translate('all_dates') : "${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.start), format: 'd MMM')} - ${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.end), format: 'd MMM')}";
+
+                return _buildPillFilter(
+                  icon: Remix.calendar_event_line,
+                  text: dateText,
+                  isPrimary: range != null,
+                  onTap: () => _pickDateRange(context),
+                );
+              }),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+
+        if (controller.isLoading.value || controller.gettingStudent.value)
+          const Padding(
+            padding: EdgeInsets.only(top: 60),
+            child: Center(child: LoadingAnimationWidget()),
+          )
+        else if (controller.listData.isEmpty)
+          _buildEmptyState()
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildStatisticsGrid(context),
+              const SizedBox(height: 24),
+              _buildMobileSessionList(),
+              const SizedBox(height: 16),
+              _buildMobileStudentList(),
+              SizedBox(height: MediaQuery.of(context).padding.bottom + 80),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _buildDesktopLayout(BuildContext context, BoxConstraints constraints) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1200), // Max Width 1200 Tetap Terjaga
+        child: ListView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.all(24),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  if (!_isDark) BoxShadow(color: _accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+                ],
+                border: Border.all(color: _isDark ? Colors.white.withOpacity(0.05) : Colors.white.withOpacity(0.5), width: 2),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: [
+                        _buildPillFilter(
+                          icon: Remix.book_3_line,
+                          text: controller.selectedSubject.value?.name ?? AppHelper.translate('select_subject'),
+                          isPrimary: controller.selectedSubject.value != null,
+                          onTap: _openSubjectPicker,
+                        ),
+                        const SizedBox(width: 12),
+                        Obx(() {
+                          final range = controller.selectedDateRange.value;
+                          final dateText = range == null ? AppHelper.translate('all_dates') : "${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.start), format: 'd MMM')} - ${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.end), format: 'd MMM')}";
+
+                          return _buildPillFilter(
+                            icon: Remix.calendar_event_line,
+                            text: dateText,
+                            isPrimary: range != null,
+                            onTap: () => _pickDateRange(context),
+                          );
+                        }),
+                        const SizedBox(width: 12),
+                        _buildPillFilter(
+                          icon: Remix.add_line,
+                          text: "Add Session",
+                          isPrimary: true,
+                          onTap: () {
+                            if (controller.selectedSubject.value == null) {
+                              AppSnackbar.error(context, AppHelper.translate('please_select_subject_first'));
+                              return;
+                            }
+                            controller.getToAdd(context);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  if (controller.isLoading.value || controller.gettingStudent.value)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 60),
+                      child: Center(child: LoadingAnimationWidget()),
+                    )
+                  else if (controller.listData.isEmpty)
+                    _buildEmptyState()
+                  else
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildStatisticsGrid(context),
+                        const SizedBox(height: 24),
+                        _buildModernDataGrid(constraints),
+                        SizedBox(height: MediaQuery.of(context).padding.bottom + 80),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    bool isMobile = ResponsiveBuilder.isMobile(context);
+    bool isDesktop = ResponsiveBuilder.isDesktop(context);
+    final scaffoldBg = isDesktop ? (_isDark ? Theme.of(context).scaffoldBackgroundColor : _bgScaffold) : Theme.of(context).cardColor;
 
     return Obx(
       () => Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        floatingActionButton: isMobile
+        backgroundColor: scaffoldBg,
+        floatingActionButton: !isDesktop
             ? FloatingActionButton(
                 onPressed: () {
                   if (controller.selectedSubject.value == null) {
@@ -1247,176 +1545,48 @@ class _SubjectAttendanceAdminViewScreenState extends State<SubjectAttendanceAdmi
                   }
                   controller.getToAdd(context);
                 },
-                backgroundColor: Theme.of(context).primaryColor,
+                backgroundColor: _primarySoft,
                 elevation: 4,
-                child: const Icon(Remix.add_line, color: Colors.white),
+                child: const Icon(Remix.add_line, color: Colors.white, size: 22),
               )
             : null,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          leading: Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: CircleAvatar(
-              backgroundColor: _cardBg,
-              child: IconButton(
-                icon: Icon(EvaIcons.arrowBackOutline, color: _textPrimary, size: 20),
-                onPressed: () => AppRoutes.goBack(context: context),
-              ),
-            ),
-          ),
+          scrolledUnderElevation: 0,
+          iconTheme: IconThemeData(color: _isDark ? Colors.white70 : Colors.black87),
           centerTitle: true,
+          leading: IconButton(
+            onPressed: () => AppRoutes.goBack(context: context),
+            icon: const Icon(Remix.arrow_left_s_line, size: 22),
+          ),
           title: Text(
-            AppHelper.translate('attendance_record').toTitleCase(),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _textPrimary),
+            AppHelper.translate('attendance_record').toUpperCase(),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _isDark ? Colors.white60 : Colors.black54, letterSpacing: 1.5),
           ),
           actions: [
             if (controller.listData.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: IconButton(
-                  onPressed: exportToExcel,
-                  icon: isExporting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Remix.file_excel_2_line, color: Colors.green),
-                  tooltip: AppHelper.translate('export_excel'),
-                  style: IconButton.styleFrom(backgroundColor: _cardBg),
-                ),
+              IconButton(
+                onPressed: exportToExcel,
+                icon: isExporting ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Remix.file_excel_2_line, size: 18),
+                tooltip: AppHelper.translate('export_excel'),
+                splashRadius: 20,
               ),
           ],
         ),
-        body: Container(
-          height: double.infinity,
-          margin: EdgeInsets.symmetric(
-            horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: _openSubjectPicker,
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                        decoration: BoxDecoration(
-                          color: _cardBg,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: _borderColor),
-                          boxShadow: _softShadow,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Remix.book_3_line, size: 18, color: Theme.of(context).primaryColor),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                controller.selectedSubject.value?.name ?? AppHelper.translate('select_subject'),
-                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textPrimary),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            Icon(Remix.arrow_down_s_line, size: 18, color: _textSecondary),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => _pickDateRange(context),
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                        decoration: BoxDecoration(
-                          color: _cardBg,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: _borderColor),
-                          boxShadow: _softShadow,
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Remix.calendar_event_line, size: 18, color: Colors.blueGrey),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Obx(() {
-                                final range = controller.selectedDateRange.value;
-                                return Text(
-                                  range == null ? AppHelper.translate('all_dates') : "${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.start), format: 'd MMM')} - ${AppHelper.dateFormat(timestamp: Timestamp.fromDate(range.end), format: 'd MMM')}",
-                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _textPrimary),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                );
-                              }),
-                            ),
-                            Icon(Remix.arrow_down_s_line, size: 18, color: _textSecondary),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (!isMobile) ...[
-                    const SizedBox(width: 12),
-                    DynamicButton(
-                      onTap: () {
-                        if (controller.selectedSubject.value == null) {
-                          AppSnackbar.error(context, AppHelper.translate('please_select_subject_first'));
-                          return;
-                        }
-                        controller.getToAdd(context);
-                      },
-                      padding: const EdgeInsets.all(14),
-                      borderRadius: BorderRadius.circular(16),
-                      backgroundColor: Theme.of(context).primaryColor,
-                      builder: (isHovered) => const Center(child: Icon(Remix.add_line, color: Colors.white)),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 20),
-              Expanded(
-                child: controller.isLoading.value || controller.gettingStudent.value
-                    ? const Center(child: LoadingAnimationWidget())
-                    : controller.listData.isEmpty
-                    ? _buildEmptyState()
-                    : LayoutBuilder(
-                        builder: (context, constraints) {
-                          // BUNGKUS DENGAN SINGLECHILDSCOLLVIEW AGAR STATISTIK IKUT SCROLL (Updated)
-                          return SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _buildStatisticsSection(context),
-                                const SizedBox(height: 20),
 
-                                if (isMobile) ...[
-                                  _buildMobileSessionList(), // Menambahkan card sesi mobile
-                                  const SizedBox(height: 20),
-                                  _buildMobileStudentList(),
-                                ] else ...[
-                                  _buildModernDataGrid(constraints),
-                                ],
-
-                                // Beri ruang kosong di bawah agar nyaman di-scroll
-                                SizedBox(height: MediaQuery.of(context).padding.bottom + 80),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
+        // --- RESPONSIVE BUILDER TERAPLIKASIKAN ---
+        body: ResponsiveBuilder(
+          mobileBuilder: (context, constraints) => _buildMobileTabletLayout(context, isTablet: false),
+          tabletBuilder: (context, constraints) => _buildMobileTabletLayout(context, isTablet: true),
+          desktopBuilder: (context, constraints) => _buildDesktopLayout(context, constraints),
         ),
       ),
     );
   }
 }
 
+// --- PAINTER UNTUK PIE CHART ---
 class _SimplePieChartPainter extends CustomPainter {
   final List<double> values;
   final List<Color> colors;
@@ -1434,7 +1604,7 @@ class _SimplePieChartPainter extends CustomPainter {
 
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 14;
+      ..strokeWidth = 12;
 
     for (int i = 0; i < values.length; i++) {
       final sweepAngle = (values[i] / total) * 2 * math.pi;
@@ -1452,6 +1622,64 @@ class _SimplePieChartPainter extends CustomPainter {
       }
       startAngle += sweepAngle;
     }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+
+// --- PAINTER UNTUK LINEAR PROGRESS (SPARKLINE) ---
+class _TrendLinePainter extends CustomPainter {
+  final List<double> dataPoints;
+  final Color color;
+
+  _TrendLinePainter({required this.dataPoints, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (dataPoints.isEmpty) return;
+
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    final path = Path();
+
+    // dx menghitung jarak horizontal per titik
+    final dx = size.width / (dataPoints.length > 1 ? dataPoints.length - 1 : 1);
+
+    for (int i = 0; i < dataPoints.length; i++) {
+      final x = i * dx;
+      // y dihitung terbalik (0 berada di atas, 1 berada di bawah)
+      final y = size.height - (dataPoints[i] * size.height);
+
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+
+    // Menggambar grafik garis
+    canvas.drawPath(path, paint);
+
+    // Membuat soft gradient di bawah garis untuk efek futuristik
+    final fillPath = Path.from(path)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+
+    final fillPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [color.withOpacity(0.3), color.withOpacity(0.0)],
+      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
+      ..style = PaintingStyle.fill;
+
+    canvas.drawPath(fillPath, fillPaint);
   }
 
   @override

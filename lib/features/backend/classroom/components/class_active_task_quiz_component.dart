@@ -486,7 +486,7 @@ class _ClassActiveTaskQuizComponentState extends State<ClassActiveTaskQuizCompon
           // --- SECTION: TASKS ---
           if (hasTasks) ...[
             _buildSectionHeader(
-              title: AppHelper.translate('school_tasks').toTitleCase(),
+              title: AppHelper.translate('tasks').toTitleCase(),
               icon: EvaIcons.fileTextOutline,
               color: softCoral,
             ),

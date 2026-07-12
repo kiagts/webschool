@@ -14,7 +14,7 @@ class AppDecoration {
     return InputDecoration(
       hintText: hintText,
       label: labelText == null ? null : Text(labelText, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600)),
-      hintStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
+      hintStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
       floatingLabelBehavior: FloatingLabelBehavior.always,
       floatingLabelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13),
       prefixIcon: prefixIcon,

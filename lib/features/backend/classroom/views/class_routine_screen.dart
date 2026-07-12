@@ -1,10 +1,10 @@
 import 'dart:math';
-import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:skulhub/config/themes/app_theme.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/controller/institution_setting_controller.dart';
@@ -17,7 +17,7 @@ import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 
-// Ensure this points to your actual AppTheme file
+// Pastikan import model Anda sesuai
 import '../../../../models/schedule/academic_schedule_model.dart';
 
 // --- MODELS ---
@@ -63,18 +63,16 @@ class ClassRoutineController extends GetxController {
   String? runningYear;
   final List<String> days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-  // Solid palette - will be made soft/transparent in the UI
+  // Palet dasar, nanti akan dirender dengan opacity di UI agar soft
   final List<Color> _subjectPalette = [
-    const Color(0xFF4A90E2), // Blue
-    const Color(0xFF9013FE), // Purple
-    const Color(0xFF50E3C2), // Teal
-    const Color(0xFFF5A623), // Orange
-    const Color(0xFFE91E63), // Pink
-    const Color(0xFF7ED321), // Green
-    const Color(0xFF00BCD4), // Cyan
-    const Color(0xFFFF5722), // Deep Orange
-    const Color(0xFF673AB7), // Deep Purple
-    const Color(0xFF8BC34A), // Light Green
+    const Color(0xFF3B82F6), // Soft Blue
+    const Color(0xFF8B5CF6), // Soft Purple
+    const Color(0xFF10B981), // Emerald
+    const Color(0xFFF59E0B), // Amber
+    const Color(0xFFF43F5E), // Rose
+    const Color(0xFF06B6D4), // Cyan
+    const Color(0xFFE56A63), // Soft Coral
+    const Color(0xFF8B5CF6), // Violet
   ];
 
   @override
@@ -190,7 +188,7 @@ class ClassRoutineController extends GetxController {
   }
 
   Color getColorForEntry(ClassRoutineEntry entry) {
-    if (entry.isBreak) return entry.breakConfig?.color ?? const Color(0xFFF5F5F5);
+    if (entry.isBreak) return entry.breakConfig?.color ?? const Color(0xFFF59E0B);
     if (entry.subjectName == null) return Colors.transparent;
 
     MapEntry<String, SubjectModel>? subjectEntry;
@@ -217,6 +215,11 @@ class ClassRoutineScreen extends StatefulWidget {
 
 class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
   late ClassRoutineController controller;
+
+  // Clean Futuristic Pastel Palette
+  final Color _bgScaffold = const Color(0xFFF4F7FC);
+  final Color _primarySoft = const Color(0xFF3B82F6);
+  final Color _accentGlow = const Color(0xFF3B82F6).withOpacity(0.15);
 
   @override
   void initState() {
@@ -279,7 +282,7 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                 child: Container(
                   width: 40,
                   height: 4,
-                  decoration: BoxDecoration(color: theme.dividerColor, borderRadius: BorderRadius.circular(4)),
+                  decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                 ),
               ),
               const SizedBox(height: 24),
@@ -289,13 +292,13 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: cardColor.withOpacity(0.2),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: cardColor, width: 2),
+                      color: cardColor.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(
-                      entry.isBreak ? Icons.coffee_rounded : Icons.menu_book_rounded,
+                      entry.isBreak ? Remix.cup_line : Remix.book_open_line,
                       color: cardColor,
+                      size: 20,
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -305,12 +308,12 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                       children: [
                         Text(
                           entry.isBreak ? entry.breakConfig!.name : (entry.subjectName ?? "Free Slot"),
-                          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: theme.colorScheme.onSurface),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           entry.timeRange?.format(context) ?? "--:--",
-                          style: theme.textTheme.bodySmall?.copyWith(color: theme.primaryColor, fontWeight: FontWeight.w600),
+                          style: TextStyle(color: cardColor, fontWeight: FontWeight.w600, fontSize: 13),
                         ),
                       ],
                     ),
@@ -319,21 +322,9 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
               ),
               const SizedBox(height: 24),
               if (!entry.isBreak && entry.subjectName != null) ...[
-                Row(
-                  children: [
-                    const Icon(Icons.person_outline_rounded, size: 20, color: Colors.grey),
-                    const SizedBox(width: 12),
-                    Text("Teacher: ${entry.teacherName ?? 'Not Assigned'}", style: theme.textTheme.titleMedium),
-                  ],
-                ),
+                _buildModalRowInfo(context, Remix.user_smile_line, "Teacher", entry.teacherName ?? 'Not Assigned'),
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    const Icon(Icons.calendar_today_rounded, size: 20, color: Colors.grey),
-                    const SizedBox(width: 12),
-                    Text("Day: ${entry.day}", style: theme.textTheme.titleMedium),
-                  ],
-                ),
+                _buildModalRowInfo(context, Remix.calendar_line, "Day", entry.day),
                 const SizedBox(height: 32),
               ],
             ],
@@ -343,20 +334,59 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
     );
   }
 
+  Widget _buildModalRowInfo(BuildContext context, IconData icon, String label, String value) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(8)),
+          child: Icon(icon, size: 16, color: theme.disabledColor),
+        ),
+        const SizedBox(width: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+            Text(
+              value,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final isDesktop = ResponsiveBuilder.isDesktop(context);
+
+    // Edge-to-edge on mobile, soft background on desktop
+    final scaffoldBg = isDesktop ? (isDark ? theme.scaffoldBackgroundColor : _bgScaffold) : theme.cardColor;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        backgroundColor: theme.scaffoldBackgroundColor,
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: isDark ? Colors.white70 : Colors.black87),
         centerTitle: true,
-        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Remix.arrow_left_s_line, size: 22),
+        ),
         title: Text(
-          AppHelper.translate('class_routine').toTitleCase(),
-          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+          AppHelper.translate('class_routine').toUpperCase(),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: isDark ? Colors.white60 : Colors.black54,
+            letterSpacing: 1.5,
+          ),
         ),
       ),
       body: Obx(() {
@@ -368,16 +398,26 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
 
         if (days.isEmpty) {
           return Center(
-            child: Text(AppHelper.translate('no_active_days'), style: theme.textTheme.titleMedium?.copyWith(color: theme.disabledColor)),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Remix.calendar_close_line, size: 36, color: theme.disabledColor.withOpacity(0.4)),
+                const SizedBox(height: 14),
+                Text(
+                  AppHelper.translate('no_active_days'),
+                  style: TextStyle(color: theme.disabledColor, fontSize: 13, fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
           );
         }
 
         return LayoutBuilder(
           builder: (context, constraints) {
             if (constraints.maxWidth < 750) {
-              return _buildMobileLayout(context, days);
+              return _buildMobileLayout(context, days, isDark);
             } else {
-              return _buildDesktopLayout(context, days);
+              return _buildDesktopLayout(context, days, isDark);
             }
           },
         );
@@ -386,12 +426,10 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
   }
 
   // ==============================================================
-  // MOBILE LAYOUT (Swipeable TabBar with Arrows & TabBarView)
+  // MOBILE LAYOUT (Soft Stacked Layout)
   // ==============================================================
-  Widget _buildMobileLayout(BuildContext context, List<String> days) {
+  Widget _buildMobileLayout(BuildContext context, List<String> days, bool isDark) {
     final theme = Theme.of(context);
-
-    // Automatically select 'today' if it exists in active days, else default to first day
     final today = DateFormat('EEEE', 'en_US').format(DateTime.now());
     int initialIndex = days.indexOf(today);
     if (initialIndex == -1) initialIndex = 0;
@@ -401,96 +439,38 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
       initialIndex: initialIndex,
       child: Column(
         children: [
-          // 1. Horizontal Scrollable TabBar with Arrows
+          // 1. Sleek TabBar
           Container(
-            height: 46, // Compact height
+            height: 48,
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 6, offset: const Offset(0, 2))],
+              color: isDark ? const Color(0xFF1E1E1E) : const Color(0xFFF8F9FA),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
             ),
-            child: Builder(
-              // Needed to access the DefaultTabController
-              builder: (BuildContext context) {
-                final tabController = DefaultTabController.of(context);
-
-                return Row(
-                  children: [
-                    // LEFT ARROW BUTTON
-                    AnimatedBuilder(
-                      animation: tabController,
-                      builder: (context, child) {
-                        final isFirst = tabController.index == 0;
-                        return InkWell(
-                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(24)),
-                          onTap: isFirst
-                              ? null
-                              : () {
-                                  tabController.animateTo(tabController.index - 1);
-                                },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            child: Icon(Icons.chevron_left_rounded, color: isFirst ? theme.disabledColor.withOpacity(0.3) : theme.primaryColor, size: 24),
-                          ),
-                        );
-                      },
-                    ),
-
-                    // TAB BAR
-                    Expanded(
-                      child: TabBar(
-                        isScrollable: true,
-                        tabAlignment: TabAlignment.center, // Keeps items centered cleanly
-                        dividerColor: Colors.transparent, // Hides native bottom underline
-                        indicatorSize: TabBarIndicatorSize.tab,
-                        indicatorPadding: const EdgeInsets.all(4),
-                        labelPadding: const EdgeInsets.symmetric(horizontal: 16),
-                        indicator: BoxDecoration(
-                          color: theme.primaryColor,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        labelColor: Colors.white,
-                        unselectedLabelColor: theme.disabledColor,
-                        labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                        unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                        splashBorderRadius: BorderRadius.circular(20),
-                        tabs: days
-                            .map(
-                              (day) => Tab(
-                                child: Text(day.substring(0, 3)), // Mon, Tue, Wed
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ),
-
-                    // RIGHT ARROW BUTTON
-                    AnimatedBuilder(
-                      animation: tabController,
-                      builder: (context, child) {
-                        final isLast = tabController.index == days.length - 1;
-                        return InkWell(
-                          borderRadius: const BorderRadius.horizontal(right: Radius.circular(24)),
-                          onTap: isLast
-                              ? null
-                              : () {
-                                  tabController.animateTo(tabController.index + 1);
-                                },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            child: Icon(Icons.chevron_right_rounded, color: isLast ? theme.disabledColor.withOpacity(0.3) : theme.primaryColor, size: 24),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                );
-              },
+            child: TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.center,
+              dividerColor: Colors.transparent,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicatorPadding: const EdgeInsets.all(4),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 20),
+              indicator: BoxDecoration(
+                color: theme.cardColor,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 2)),
+                ],
+              ),
+              labelColor: _primarySoft,
+              unselectedLabelColor: theme.disabledColor,
+              labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: 0.5),
+              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+              tabs: days.map((day) => Tab(text: day.substring(0, 3).toUpperCase())).toList(),
             ),
           ),
 
-          // 2. Swipeable TabBarView Content
+          // 2. TabBarView Content
           Expanded(
             child: TabBarView(
               physics: const BouncingScrollPhysics(),
@@ -519,12 +499,13 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                   );
                 }
 
-                return ListView.builder(
+                return ListView.separated(
                   physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                   itemCount: entries.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
-                    return _buildMobileCard(context, entries[index]!);
+                    return _buildMobileFuturisticCard(context, entries[index]!);
                   },
                 );
               }).toList(),
@@ -535,43 +516,42 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
     );
   }
 
-  Widget _buildMobileCard(BuildContext context, ClassRoutineEntry entry) {
+  Widget _buildMobileFuturisticCard(BuildContext context, ClassRoutineEntry entry) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final timeText = entry.timeRange?.format(context) ?? "--:--";
     final isNow = _isTimeActive(timeText, entry.day);
 
-    // 1. FREE SLOT (Compact)
+    // 1. FREE SLOT (Clean)
     if (!entry.isBreak && entry.subjectName == null) {
       return Container(
-        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF2A2D3E) : Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: theme.disabledColor.withOpacity(0.15)),
+          color: isDark ? const Color(0xFF1E1E1E) : const Color(0xFFFAFAFA),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
         ),
-        padding: const EdgeInsets.all(12),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: theme.primaryColor, borderRadius: BorderRadius.circular(6)),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(8)),
               child: Text(
                 "${entry.slotNumber}",
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                style: TextStyle(color: theme.disabledColor, fontWeight: FontWeight.w700, fontSize: 11),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   timeText,
-                  style: TextStyle(color: theme.disabledColor, fontWeight: FontWeight.w600, fontSize: 13),
+                  style: TextStyle(color: theme.disabledColor, fontWeight: FontWeight.w600, fontSize: 12),
                 ),
                 Text(
                   "Free Slot",
-                  style: TextStyle(color: theme.disabledColor.withOpacity(0.6), fontStyle: FontStyle.italic, fontSize: 13),
+                  style: TextStyle(color: theme.disabledColor.withOpacity(0.5), fontStyle: FontStyle.italic, fontSize: 11),
                 ),
               ],
             ),
@@ -580,109 +560,128 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
       );
     }
 
-    // 2. BREAK SLOT (Compact)
+    // 2. BREAK SLOT (Pill Soft)
     if (entry.isBreak) {
-      final breakColor = entry.breakConfig?.color ?? Colors.orange;
+      final breakColor = entry.breakConfig?.color ?? const Color(0xFFF59E0B);
       return Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: breakColor,
-          borderRadius: BorderRadius.circular(12),
-        ),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+        decoration: BoxDecoration(
+          color: breakColor.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: breakColor.withOpacity(0.2)),
+        ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.local_cafe_rounded, color: Colors.white, size: 18),
+            Icon(Remix.cup_line, color: breakColor, size: 16),
             const SizedBox(width: 8),
             Text(
-              entry.breakConfig!.name,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+              entry.breakConfig!.name.toUpperCase(),
+              style: TextStyle(color: breakColor, fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.5),
             ),
           ],
         ),
       );
     }
 
-    // 3. ACTIVE SUBJECT CARD (Compact)
+    // 3. ACTIVE SUBJECT CARD (Futuristic)
     final cardColor = controller.getColorForEntry(entry);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF2A2D3E) : Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        color: isDark ? const Color(0xFF1E1E1E) : theme.cardColor,
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
-          BoxShadow(color: cardColor.withOpacity(0.06), spreadRadius: 0, blurRadius: 8, offset: const Offset(0, 3)),
+          if (isNow) BoxShadow(color: cardColor.withOpacity(0.15), spreadRadius: 0, blurRadius: 16, offset: const Offset(0, 4)),
         ],
-        border: isNow ? Border.all(color: cardColor, width: 2) : Border.all(color: Colors.transparent),
+        border: Border.all(color: isNow ? cardColor.withOpacity(0.5) : theme.dividerColor.withOpacity(0.06), width: isNow ? 1.5 : 1),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Material(
-          color: cardColor.withOpacity(0.06), // Soft background
-          child: InkWell(
-            onTap: () => _showClassDetails(context, entry, cardColor),
-            child: Padding(
-              padding: const EdgeInsets.all(12.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _showClassDetails(context, entry, cardColor),
+          child: Padding(
+            padding: const EdgeInsets.all(14.0),
+            child: Row(
+              children: [
+                // Kiri: Waktu & Status
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      timeText.split(' - ').first,
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: theme.colorScheme.onSurface),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      timeText.split(' - ').last,
+                      style: TextStyle(fontWeight: FontWeight.w500, fontSize: 10, color: theme.disabledColor),
+                    ),
+                    if (isNow) ...[
+                      const SizedBox(height: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: theme.primaryColor,
-                          borderRadius: BorderRadius.circular(6),
-                          boxShadow: [BoxShadow(color: theme.primaryColor.withOpacity(0.2), blurRadius: 4, offset: const Offset(0, 2))],
-                        ),
-                        child: Text(
-                          "${entry.slotNumber}",
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(color: const Color(0xFFE56A63).withOpacity(0.15), borderRadius: BorderRadius.circular(6)),
+                        child: const Text(
+                          "NOW",
+                          style: TextStyle(color: Color(0xFFE56A63), fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 0.5),
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Text(timeText, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                      const Spacer(),
-                      if (isNow) _buildLiveBadge(),
+                    ],
+                  ],
+                ),
+
+                // Pemisah vertikal
+                Container(
+                  height: 40,
+                  width: 2,
+                  margin: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(color: cardColor.withOpacity(isNow ? 0.5 : 0.2), borderRadius: BorderRadius.circular(2)),
+                ),
+
+                // Kanan: Info Subject
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(color: cardColor.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                            child: Text(
+                              "SLOT ${entry.slotNumber}",
+                              style: TextStyle(fontSize: 8, color: cardColor, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        entry.subjectName!,
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: theme.colorScheme.onSurface, letterSpacing: -0.2),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(Remix.user_smile_line, color: theme.disabledColor, size: 12),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              entry.teacherName ?? "Not Assigned",
+                              style: TextStyle(color: theme.disabledColor.withOpacity(0.8), fontSize: 11, fontWeight: FontWeight.w500),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
-
-                  const SizedBox(height: 12),
-
-                  Padding(
-                    padding: const EdgeInsets.only(left: 42.0), // Indent aligned to slot badge width
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          entry.subjectName!,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15, // Compact subject text
-                            color: isDark ? Colors.white : const Color(0xFF2D3142),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                entry.teacherName ?? "Not Assigned",
-                                style: TextStyle(color: theme.disabledColor, fontSize: 13),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            Icon(Icons.people_alt_outlined, color: theme.disabledColor, size: 16),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -690,57 +689,54 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
     );
   }
 
-  Widget _buildLiveBadge() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(color: Colors.redAccent, borderRadius: BorderRadius.circular(4)),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.fiber_manual_record, color: Colors.white, size: 6),
-          SizedBox(width: 4),
-          Text(
-            "NOW",
-            style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
-  }
-
   // ==============================================================
-  // DESKTOP LAYOUT (Independent Column Grid)
+  // DESKTOP LAYOUT (Center Aligned, Futuristic Timetable)
   // ==============================================================
-  Widget _buildDesktopLayout(BuildContext context, List<String> days) {
+  Widget _buildDesktopLayout(BuildContext context, List<String> days, bool isDark) {
     final theme = Theme.of(context);
     final today = DateFormat('EEEE', 'en_US').format(DateTime.now());
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24.0),
-      child: Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFFF4F8FB),
-          border: Border.all(color: const Color(0xFFD0D9E2), width: 1.5),
-        ),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: days.map((day) {
-              bool isToday = day == today;
-              return Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: isToday ? Colors.white : Colors.transparent, // Highlight today background slightly
-                    border: Border(
-                      left: day != days.first ? const BorderSide(color: Colors.white, width: 2) : BorderSide.none,
-                      // We use a transparent 3px border for non-active days to guarantee perfect height alignment
-                      top: BorderSide(color: isToday ? theme.primaryColor : Colors.transparent, width: 3),
-                    ),
-                  ),
-                  child: _buildDesktopDayColumn(context, day, isToday),
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1100), // Lebih lebar untuk menampung kolom hari
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          child: Container(
+            decoration: BoxDecoration(
+              color: theme.cardColor,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                if (!isDark) BoxShadow(color: _accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+              ],
+              border: Border.all(
+                color: isDark ? Colors.white.withOpacity(0.05) : Colors.white.withOpacity(0.5),
+                width: 2,
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: days.map((day) {
+                    bool isToday = day == today;
+                    return Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: isToday ? _primarySoft.withOpacity(0.03) : Colors.transparent,
+                          border: Border(
+                            left: day != days.first ? BorderSide(color: theme.dividerColor.withOpacity(0.05), width: 1) : BorderSide.none,
+                          ),
+                        ),
+                        child: _buildDesktopDayColumn(context, day, isToday),
+                      ),
+                    );
+                  }).toList(),
                 ),
-              );
-            }).toList(),
+              ),
+            ),
           ),
         ),
       ),
@@ -757,28 +753,34 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
     // --- Column Header ---
     items.add(
       Container(
-        color: isToday ? theme.primaryColor : Colors.grey.shade200, // Muted grey for non-active days
+        color: isToday ? _primarySoft.withOpacity(0.1) : theme.dividerColor.withOpacity(0.03),
         padding: const EdgeInsets.symmetric(vertical: 16),
         alignment: Alignment.center,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: Column(
           children: [
             Text(
-              day,
+              day.toUpperCase(),
               style: TextStyle(
-                color: isToday ? Colors.white : Colors.black87, // High contrast
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
+                color: isToday ? _primarySoft : theme.colorScheme.onSurface.withOpacity(0.6),
+                fontWeight: FontWeight.w700,
+                fontSize: 11,
+                letterSpacing: 1.0,
               ),
             ),
             if (isToday) ...[
-              const SizedBox(width: 6),
-              const Icon(Icons.star, color: Colors.yellow, size: 14),
+              const SizedBox(height: 4),
+              Container(
+                width: 20,
+                height: 3,
+                decoration: BoxDecoration(color: _primarySoft, borderRadius: BorderRadius.circular(2)),
+              ),
             ],
           ],
         ),
       ),
     );
+
+    items.add(Divider(height: 1, color: theme.dividerColor.withOpacity(0.05)));
 
     if (isActive) {
       for (int i = 0; i < dayConfig.slots; i++) {
@@ -796,12 +798,9 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
             Container(
               height: 110,
               decoration: BoxDecoration(
-                color: cardColor.withOpacity(0.06), // Very soft and clean opacity
+                color: isSlotActive ? cardColor.withOpacity(0.1) : Colors.transparent,
                 border: Border(
-                  bottom: const BorderSide(color: Colors.white, width: 2),
-                  top: isSlotActive ? BorderSide(color: cardColor, width: 1.5) : BorderSide.none,
-                  right: isSlotActive ? BorderSide(color: cardColor, width: 1.5) : BorderSide.none,
-                  left: isSlotActive ? BorderSide(color: cardColor, width: 1.5) : BorderSide.none,
+                  bottom: BorderSide(color: theme.dividerColor.withOpacity(0.05), width: 1),
                 ),
               ),
               child: Material(
@@ -818,22 +817,29 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(color: theme.primaryColor, borderRadius: BorderRadius.circular(4)),
+                              decoration: BoxDecoration(color: cardColor.withOpacity(0.15), borderRadius: BorderRadius.circular(4)),
                               child: Text(
                                 "$slotNum",
-                                style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
+                                style: TextStyle(fontSize: 10, color: cardColor, fontWeight: FontWeight.w800),
                               ),
                             ),
                             if (isSlotActive)
-                              _buildLiveBadge()
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                decoration: BoxDecoration(color: const Color(0xFFE56A63).withOpacity(0.2), borderRadius: BorderRadius.circular(4)),
+                                child: const Text(
+                                  "NOW",
+                                  style: TextStyle(color: Color(0xFFE56A63), fontSize: 8, fontWeight: FontWeight.w800),
+                                ),
+                              )
                             else
                               Text(
                                 cellTime?.format(context) ?? "--:--",
-                                style: const TextStyle(fontSize: 11, color: Colors.black54, fontWeight: FontWeight.w600),
+                                style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w600),
                               ),
                           ],
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -841,14 +847,14 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                             children: [
                               Text(
                                 entry.subjectName!,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF2D3142)),
+                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: theme.colorScheme.onSurface, letterSpacing: -0.2),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 entry.teacherName ?? "",
-                                style: const TextStyle(fontSize: 11, color: Color(0xFF4F5B66)),
+                                style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w500),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -867,8 +873,8 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
           items.add(
             Container(
               height: 110,
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: Colors.white, width: 2)),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: theme.dividerColor.withOpacity(0.05), width: 1)),
               ),
               padding: const EdgeInsets.all(12),
               child: Column(
@@ -879,21 +885,21 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: theme.primaryColor, borderRadius: BorderRadius.circular(4)),
+                        decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.05), borderRadius: BorderRadius.circular(4)),
                         child: Text(
                           "$slotNum",
-                          style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
+                          style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w800),
                         ),
                       ),
                       Text(
                         cellTime?.format(context) ?? "--:--",
-                        style: const TextStyle(fontSize: 11, color: Colors.black54, fontWeight: FontWeight.w600),
+                        style: TextStyle(fontSize: 10, color: theme.disabledColor.withOpacity(0.5), fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Center(
-                      child: Text("-", style: TextStyle(color: Colors.black26, fontSize: 16)),
+                      child: Text("-", style: TextStyle(color: theme.disabledColor.withOpacity(0.3), fontSize: 16)),
                     ),
                   ),
                 ],
@@ -905,27 +911,27 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
         // --- 2. BREAK CARD ---
         var brk = dayConfig.breaks.firstWhereOrNull((b) => b.afterSlot == i);
         if (brk != null) {
-          final breakColor = brk.color ?? Colors.orangeAccent;
+          final breakColor = brk.color ?? const Color(0xFFF59E0B);
 
           items.add(
             Container(
-              height: 50,
+              height: 40, // Dibuat lebih tipis agar rapi
               decoration: BoxDecoration(
-                color: breakColor, // Restored raw break color with no opacity drop
-                border: const Border(
-                  bottom: BorderSide(color: Colors.white, width: 2),
+                color: breakColor.withOpacity(0.1),
+                border: Border(
+                  bottom: BorderSide(color: theme.dividerColor.withOpacity(0.05), width: 1),
                 ),
               ),
               alignment: Alignment.center,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.coffee_rounded, color: Colors.white, size: 16),
+                  Icon(Remix.cup_line, color: breakColor, size: 14),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      brk.name,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                      brk.name.toUpperCase(),
+                      style: TextStyle(color: breakColor, fontWeight: FontWeight.w700, fontSize: 10, letterSpacing: 0.5),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -937,10 +943,12 @@ class _ClassRoutineScreenState extends State<ClassRoutineScreen> {
       }
     } else {
       items.add(
-        const Padding(
-          padding: EdgeInsets.all(24.0),
-          child: Center(
-            child: Text("No Classes", style: TextStyle(color: Colors.black26)),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Center(
+              child: Icon(Remix.prohibited_line, size: 24, color: theme.dividerColor.withOpacity(0.2)),
+            ),
           ),
         ),
       );

@@ -136,7 +136,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
               AppHelper.translate('menu_access').toTitleCase(),
               style: TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: Theme.of(context).colorScheme.onSurface,
                 letterSpacing: 0.5,
               ),
@@ -248,7 +248,7 @@ class _ClassroomDetailScreenState extends State<ClassroomDetailScreen> {
             AppHelper.translate('menu_access').toTitleCase(),
             style: TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               color: Theme.of(context).colorScheme.onSurface,
               letterSpacing: 0.5,
             ),

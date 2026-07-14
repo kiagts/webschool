@@ -1,31 +1,25 @@
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
+// study_program_form_screen.dart
 import 'package:flutter/material.dart';
-import 'package:flutter_form_builder/flutter_form_builder.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
-import 'package:form_builder_validators/form_builder_validators.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:remixicon_updated/remixicon_updated.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/study_program/controllers/study_program_form_controller.dart';
-import 'package:skulhub/models/user/user_model.dart';
-import 'package:skulhub/shared_components/backend/widget/dropdown_search_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/dynamic_button.dart';
 import 'package:skulhub/shared_components/backend/widget/image_field_widget.dart';
 import 'package:skulhub/shared_components/backend/widget/imaget_picker_sheet.dart';
-import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/backend/widget/subject_select_bottom_sheet.dart';
+import 'package:skulhub/shared_components/backend/widget/teacher_select_bottom_sheet.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/utils/services/storage_service.dart';
-import 'package:skulhub/utils/services/user_service.dart';
 import 'package:skulhub/utils/ui/app_modal.dart';
 
 class StudyProgramFormScreen extends StatefulWidget {
   final String? studyProgramId;
-
   const StudyProgramFormScreen({super.key, this.studyProgramId});
 
   @override
@@ -41,553 +35,341 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Obx(
-      () => Scaffold(
-        appBar: AppBar(
-          title: Text(
-            AppHelper.translate(widget.studyProgramId == null ? 'add_study_program' : 'edit_study_program').toTitleCase(),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15, fontWeight: FontWeight.bold),
+  Widget _futuristicInputField(
+    String title,
+    TextEditingController ctrl, {
+    TextInputType? type,
+    int maxLines = 1,
+    String? Function(String?)? validator,
+    void Function(String)? onChanged,
+    String? hint,
+    required bool isDark,
+    required Color textSub,
+    required Color inputBg,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
+        ),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: maxLines == 1 ? 45 : null,
+          child: TextFormField(
+            controller: ctrl,
+            keyboardType: type,
+            maxLines: maxLines,
+            onChanged: onChanged,
+            style: AppDecoration.inputTextStyle(context),
+            validator: validator ?? (value) => (value == null || value.trim().isEmpty) ? AppHelper.translate('required') : null,
+            decoration: AppDecoration.customInputDecoration(
+              context,
+              hintText: hint ?? '${AppHelper.translate('enter')} $title...',
+              borderRadius: 8,
+              bgColor: inputBg,
+            ),
           ),
         ),
-        body: Stack(
-          children: [
-            controller.firstLoading.value || !controller.firestoreRefs.isInitialized.value
-                ? LoadingAnimationWidget()
-                : SingleChildScrollView(
-                    padding: EdgeInsets.symmetric(
-                      vertical: kSpacing,
-                      horizontal: ResponsiveBuilder.isDesktop(context) ? desktopContentPadding : kSpacing,
-                    ),
-                    child: Container(
-                      padding: EdgeInsets.symmetric(vertical: kSpacing),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // === THEME ADAPTATION VARIABLES ===
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color primaryColor = Theme.of(context).primaryColor;
+    final Color scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    final Color cardBg = Theme.of(context).cardColor;
+
+    // Adaptive colors based on theme
+    final Color textMain = isDark ? Colors.white : Colors.black87;
+    final Color textSub = isDark ? Colors.white70 : Colors.grey.shade600;
+    final Color borderColor = isDark ? const Color(0xFF35384B) : Colors.grey.shade200;
+    final Color inputBg = isDark ? scaffoldBg : const Color(0xFFF9FAFB);
+    final Color accentGlow = primaryColor.withOpacity(isDark ? 0.05 : 0.15);
+
+    return Obx(
+      () => Scaffold(
+        backgroundColor: scaffoldBg,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          iconTheme: IconThemeData(color: textMain),
+          centerTitle: true,
+          title: Text(
+            AppHelper.translate(widget.studyProgramId == null ? 'add_study_program' : 'edit_study_program').toUpperCase(),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.5),
+          ),
+        ),
+        body: Form(
+          key: controller.formKey,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 800),
+              child: controller.firstLoading.value || !controller.firestoreRefs.isInitialized.value
+                  ? const Center(child: CupertinoActivityIndicator())
+                  : Container(
+                      height: double.infinity,
                       decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(kBorderRadius),
+                        color: cardBg,
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                        boxShadow: [
+                          BoxShadow(color: accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+                        ],
+                        border: Border.all(color: isDark ? Colors.white10 : Colors.white.withOpacity(0.5), width: 2),
                       ),
-                      child: Padding(
-                        padding: EdgeInsets.all(kSpacing),
-                        child: FormBuilder(
-                          key: controller.formKey,
-                          child: StaggeredGrid.count(
-                            crossAxisCount: ResponsiveBuilder.isDesktop(context) ? 2 : 1,
-                            crossAxisSpacing: kSpacing,
-                            mainAxisSpacing: kSpacing * 2,
-                            children: [
-                              StaggeredGridTile.fit(
-                                crossAxisCellCount: 2,
-                                child: _buildAiGenerationSection(),
-                              ),
-                              StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildImageField(controller)),
-                              StaggeredGridTile.fit(
-                                crossAxisCellCount: 2,
-                                child: FormBuilderTextField(
-                                  name: 'title',
-                                  controller: controller.titleController,
-                                  decoration: AppDecoration.customInputDecoration(
-                                    context,
-                                    labelText: '${AppHelper.translate('title').toTitleCase()}*',
-                                    hintText: AppHelper.translate('enter_study_program_title').toTitleCase(),
-                                    prefixIcon: Icon(Remix.text, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-                                  ),
-                                  style: AppDecoration.inputTextStyle(context),
-                                  validator: FormBuilderValidators.compose([
-                                    FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                                  ]),
+                      child: SingleChildScrollView(
+                        padding: EdgeInsets.all(ResponsiveBuilder.isDesktop(context) ? 30 : 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // === HEADER FORM ===
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(color: primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                                  child: Icon(Remix.book_open_line, color: primaryColor, size: 20),
                                 ),
-                              ),
-                              StaggeredGridTile.fit(
-                                crossAxisCellCount: 2,
-                                child: FormBuilderTextField(
-                                  name: 'brief_description',
-                                  controller: controller.briefDescriptionController,
-                                  decoration: AppDecoration.customInputDecoration(
-                                    context,
-                                    labelText: '${AppHelper.translate('brief_description').toTitleCase()}*',
-                                    hintText: AppHelper.translate('enter_brief_description').toTitleCase(),
-                                    prefixIcon: Icon(Remix.file_text_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-                                  ),
-                                  style: AppDecoration.inputTextStyle(context),
-                                  maxLines: 3,
-                                  validator: FormBuilderValidators.compose([
-                                    FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-                                    FormBuilderValidators.minWordsCount(20, errorText: AppHelper.translate('minimum_20_words')),
-                                    FormBuilderValidators.maxWordsCount(150, errorText: AppHelper.translate('maximum_150_words')),
-                                  ]),
-                                ),
-                              ),
-                              if (controller.userController.userData.value?.role == 'admin') StaggeredGridTile.fit(crossAxisCellCount: 2, child: _buildTeacherField(controller)),
-                              StaggeredGridTile.fit(crossAxisCellCount: 1, child: _buildRunningYearField(controller)),
-                              StaggeredGridTile.fit(
-                                crossAxisCellCount: 1,
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: FormBuilderTextField(
-                                        name: 'syllabus_url',
-                                        controller: controller.syllabusUrlController,
-                                        decoration: AppDecoration.customInputDecoration(
-                                          context,
-                                          labelText: AppHelper.translate('syllabus_url').toTitleCase(),
-                                          hintText: AppHelper.translate('enter_syllabus_url').toTitleCase(),
-                                          prefixIcon: Icon(Remix.file_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-                                        ),
-                                        style: AppDecoration.inputTextStyle(context),
-                                      ),
-                                    ),
-                                    SizedBox(width: 8),
-                                    IconButton(
-                                      icon: const Icon(EvaIcons.cloudUpload),
-                                      onPressed: () async {
-                                        final file = await StorageService.pickFile(allowedType: ['pdf', 'doc', 'docx']);
-                                        if (file != null) {
-                                          controller.syllabusFile.value = file;
-                                          controller.syllabusUrlController.text = file.name;
-                                        }
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (controller.selectedTeacher.value != null)
-                                StaggeredGridTile.fit(
-                                  crossAxisCellCount: 2,
+                                const SizedBox(width: 14),
+                                Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        AppHelper.translate('subject').toSentenceCase(),
-                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+                                        AppHelper.translate('study_program_details'),
+                                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textMain),
                                       ),
-                                      const SizedBox(height: 8),
-                                      SizedBox(
-                                        height: 40,
-                                        child: SingleChildScrollView(
-                                          scrollDirection: Axis.horizontal,
-                                          child: Obx(
-                                            () => controller.fetchingSubjects.value
-                                                ? _buildShimmerPlaceholder(context)
-                                                : controller.subjects.isEmpty
-                                                ? Text(
-                                                    AppHelper.translate('no_subjects_associated').toSentenceCase(),
-                                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                                    ),
-                                                  )
-                                                : Row(
-                                                    children: controller.subjects.map((subject) {
-                                                      return Padding(
-                                                        padding: const EdgeInsets.only(right: 8),
-                                                        child: ChoiceChip(
-                                                          showCheckmark: false,
-                                                          shape: RoundedRectangleBorder(
-                                                            borderRadius: BorderRadius.circular(kBorderRadius),
-                                                            side: BorderSide(
-                                                              color: controller.selectedSubject.value?.id == subject.id ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-                                                            ),
-                                                          ),
-                                                          label: Text(
-                                                            subject.name ?? 'Unknown Subject',
-                                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                                              color: controller.selectedSubject.value?.id == subject.id ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                                            ),
-                                                          ),
-                                                          selected: controller.selectedSubject.value?.id == subject.id,
-                                                          onSelected: (selected) {
-                                                            if (selected) {
-                                                              controller.selectedSubject.value = subject;
-                                                              controller.loadClasses();
-                                                            } else {
-                                                              controller.selectedSubject.value = null;
-                                                              controller.classes.clear();
-                                                            }
-                                                          },
-                                                          selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                                                          backgroundColor: Theme.of(context).cardColor,
-                                                        ),
-                                                      );
-                                                    }).toList(),
-                                                  ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              if (controller.selectedTeacher.value != null && controller.selectedSubject.value != null)
-                                StaggeredGridTile.fit(
-                                  crossAxisCellCount: 2,
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
                                       Text(
-                                        AppHelper.translate('assigned_classes').toSentenceCase(),
-                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      SizedBox(
-                                        height: 40,
-                                        child: SingleChildScrollView(
-                                          scrollDirection: Axis.horizontal,
-                                          child: Obx(
-                                            () => controller.fetchingClasses.value
-                                                ? _buildShimmerPlaceholder(context)
-                                                : controller.classes.isEmpty
-                                                ? Text(
-                                                    AppHelper.translate('no_classes_associated').toSentenceCase(),
-                                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                                    ),
-                                                  )
-                                                : Row(
-                                                    children: controller.classes.map((c) {
-                                                      return Padding(
-                                                        padding: const EdgeInsets.only(right: 8),
-                                                        child: ChoiceChip(
-                                                          showCheckmark: false,
-                                                          shape: RoundedRectangleBorder(
-                                                            borderRadius: BorderRadius.circular(kBorderRadius),
-                                                            side: BorderSide(
-                                                              color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-                                                            ),
-                                                          ),
-                                                          label: Text(
-                                                            c.name ?? 'Unknown Class',
-                                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                                              color: controller.selectedClassIds.contains(c.id) ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                                            ),
-                                                          ),
-                                                          selected: controller.selectedClassIds.contains(c.id),
-                                                          onSelected: (selected) {
-                                                            if (selected) {
-                                                              controller.selectedClassIds.add(c.id ?? '');
-                                                            } else {
-                                                              controller.selectedClassIds.remove(c.id);
-                                                            }
-                                                          },
-                                                          selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                                                          backgroundColor: Theme.of(context).cardColor,
-                                                        ),
-                                                      );
-                                                    }).toList(),
-                                                  ),
-                                          ),
-                                        ),
+                                        AppHelper.translate('study_program_desc'),
+                                        style: TextStyle(fontSize: 12, color: textSub),
                                       ),
                                     ],
                                   ),
                                 ),
-                              StaggeredGridTile.fit(
-                                crossAxisCellCount: 2,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      AppHelper.translate('objectives').toTitleCase(),
-                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
-                                    ),
-                                    const SizedBox(height: kSpacing),
-                                    Obx(
-                                      () => Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          for (int i = 0; i < controller.objectives.length; i++) ...[
-                                            // Updated: Row with TextField and Remove Button
-                                            Row(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Expanded(
-                                                  child: FormBuilderTextField(
-                                                    name: 'objective_$i',
-                                                    initialValue: controller.objectives[i],
-                                                    onChanged: (value) => controller.objectives[i] = value ?? '',
-                                                    decoration: AppDecoration.customInputDecoration(
-                                                      context,
-                                                      labelText: '${AppHelper.translate('objective').toSentenceCase()} ${i + 1}',
-                                                      hintText: AppHelper.translate('enter_learning_objective').toTitleCase(),
-                                                    ),
-                                                    style: AppDecoration.inputTextStyle(context),
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Padding(
-                                                  padding: const EdgeInsets.only(top: 4.0),
-                                                  child: IconButton(
-                                                    onPressed: () {
-                                                      controller.objectives.removeAt(i);
-                                                    },
-                                                    icon: const Icon(
-                                                      Remix.delete_bin_line,
-                                                      color: Colors.red,
-                                                      size: 20,
-                                                    ),
-                                                    tooltip: AppHelper.translate('remove'),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                            const SizedBox(height: kSpacing),
-                                          ],
-                                          if (controller.objectives.isEmpty)
-                                            Padding(
-                                              padding: const EdgeInsets.only(bottom: kSpacing),
-                                              child: Text(
-                                                AppHelper.translate('no_objectives_added').toTitleCase(),
-                                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                                                ),
-                                              ),
-                                            ),
-                                          DynamicButton(
-                                            isLoading: false,
-                                            onTap: controller.addObjective,
-                                            builder: (isHovered) => Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(Remix.add_line, color: Colors.white),
-                                                SizedBox(width: 5),
-                                                Text(
-                                                  AppHelper.translate('add_objective').toTitleCase(),
-                                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: Colors.white,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                            backgroundColor: Theme.of(context).primaryColor,
-                                            hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                                            padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                                            borderRadius: BorderRadius.circular(5),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              StaggeredGridTile.fit(
-                                crossAxisCellCount: 2,
-                                child: Align(
-                                  alignment: Alignment.topRight,
-                                  child: DynamicButton(
-                                    isLoading: controller.isLoading.value,
-                                    onTap: () => controller.saveData(context),
-                                    builder: (isHovered) => Row(
-                                      mainAxisSize: MainAxisSize.min,
+                              ],
+                            ),
+                            const SizedBox(height: 32),
+
+                            // === AI GENERATION SECTION ===
+                            _buildAiGenerationSection(isDark, primaryColor, cardBg, textMain, textSub, borderColor, inputBg),
+                            const SizedBox(height: 24),
+
+                            // === IMAGE PICKER FIELD ===
+                            Center(child: _buildImageField(controller)),
+                            const SizedBox(height: 24),
+
+                            // === GENERAL INFO ===
+                            _futuristicInputField(AppHelper.translate('title'), controller.titleController, isDark: isDark, textSub: textSub, inputBg: inputBg),
+                            const SizedBox(height: 16),
+                            _futuristicInputField(AppHelper.translate('brief_description'), controller.briefDescriptionController, maxLines: 3, isDark: isDark, textSub: textSub, inputBg: inputBg),
+                            const SizedBox(height: 16),
+
+                            // === FULL WIDTH UPLOAD SYLLABUS ===
+                            _buildSyllabusUploadField(isDark, textMain, textSub, borderColor, inputBg),
+                            const SizedBox(height: 24),
+
+                            // === RESPONSIVE TEACHER & RUNNING YEAR ===
+                            _buildResponsiveTeacherAndYear(isDark, primaryColor, textMain, textSub, borderColor, inputBg),
+                            const SizedBox(height: 16),
+
+                            // === MODULAR SELECTORS ===
+                            _buildModularSubjectSelector(isDark, primaryColor, textMain, textSub, borderColor, inputBg),
+                            const SizedBox(height: 16),
+                            _buildClassesSelector(isDark, primaryColor, textMain, textSub, borderColor, inputBg),
+
+                            const SizedBox(height: 32),
+                            Divider(color: isDark ? Colors.white10 : Colors.grey.shade100, height: 1),
+                            const SizedBox(height: 32),
+
+                            // === OBJECTIVES SECTION ===
+                            Text(
+                              AppHelper.translate('objectives').toUpperCase(),
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.2),
+                            ),
+                            const SizedBox(height: 16),
+
+                            Obx(
+                              () => Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  for (int i = 0; i < controller.objectives.length; i++) ...[
+                                    Row(
+                                      crossAxisAlignment: CrossAxisAlignment.end,
                                       children: [
-                                        Icon(EvaIcons.paperPlaneOutline, color: Colors.white),
-                                        SizedBox(width: 5),
-                                        Text(
-                                          AppHelper.translate(widget.studyProgramId == null ? 'add_study_program' : 'update_study_program').toTitleCase(),
-                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.white,
+                                        Expanded(
+                                          child: _futuristicInputField(
+                                            '${AppHelper.translate('objective').toSentenceCase()} ${i + 1}',
+                                            TextEditingController(text: controller.objectives[i]),
+                                            onChanged: (value) => controller.objectives[i] = value,
+                                            validator: (val) => (val == null || val.trim().isEmpty) ? AppHelper.translate('required') : null,
+                                            hint: '${AppHelper.translate('enter')} ${AppHelper.translate('objective').toLowerCase()} ${i + 1}...',
+                                            isDark: isDark,
+                                            textSub: textSub,
+                                            inputBg: inputBg,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        SizedBox(
+                                          height: 45,
+                                          width: 45,
+                                          child: IconButton(
+                                            style: IconButton.styleFrom(
+                                              backgroundColor: Colors.red.withOpacity(0.08),
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                            ),
+                                            onPressed: () => controller.removeObjective(i),
+                                            icon: const Icon(Remix.delete_bin_6_line, color: Colors.red, size: 16),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    backgroundColor: Theme.of(context).primaryColor,
-                                    hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                                    padding: EdgeInsets.symmetric(horizontal: kSpacing, vertical: 18),
-                                    borderRadius: BorderRadius.circular(5),
+                                    const SizedBox(height: 12),
+                                  ],
+                                  const SizedBox(height: 8),
+                                  DynamicButton(
+                                    isLoading: false,
+                                    onTap: controller.addObjective,
+                                    backgroundColor: isDark ? inputBg : Colors.white,
+                                    borderRadius: BorderRadius.circular(30),
+                                    builder: (isHovered) => Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Remix.add_line, color: textSub, size: 14),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          AppHelper.translate('add_objective').toTitleCase(),
+                                          style: TextStyle(color: textSub, fontSize: 11, fontWeight: FontWeight.w600),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+
+                            const SizedBox(height: 40),
+
+                            // === ACTION BUTTON ===
+                            SizedBox(
+                              width: double.infinity,
+                              height: 45,
+                              child: DynamicButton(
+                                onTap: () => controller.saveData(context),
+                                backgroundColor: primaryColor,
+                                hoverColor: primaryColor.withOpacity(0.85),
+                                borderRadius: BorderRadius.circular(8),
+                                isLoading: controller.isLoading.value,
+                                builder: (isHovered) {
+                                  return Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        AppHelper.translate(widget.studyProgramId == null ? 'add_study_program' : 'update_study_program').toUpperCase(),
+                                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Icon(Remix.arrow_right_up_line, color: Colors.white, size: 16),
+                                    ],
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  ),
-            if (controller.isGeneratingAi.value) _AiThinkingOverlay(controller: controller),
-          ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildImageField(StudyProgramFormController controller) => Center(
-    child: ImageFieldWidget(
-      imageUrl: controller.imageUrl.value,
-      fileImage: controller.imageFile.value,
-      width: 100,
-      height: 100,
-      borderRadius: 100,
-      onTap: () => AppModal.show(
-        context: context,
-        builder: (ctx) => ImagePickerSheet(
-          cameraTap: () async {
-            Navigator.pop(ctx);
-            var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
-            if (getImage == null) return;
-            controller.imageFile.value = getImage;
-          },
-          galleryTap: () async {
-            Navigator.pop(ctx);
-            var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
-            if (getImage == null) return;
-            controller.imageFile.value = getImage;
-          },
-        ),
-        alignment: Alignment.bottomCenter,
+  Widget _buildAiGenerationSection(bool isDark, Color primaryColor, Color cardBg, Color textMain, Color textSub, Color borderColor, Color inputBg) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? inputBg : const Color(0xFFFAFAFA),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor),
       ),
-    ),
-  );
-
-  Widget _buildRunningYearField(StudyProgramFormController controller) => Obx(
-    () => FormBuilderDropdown<String>(
-      name: 'running_year',
-      decoration: AppDecoration.customInputDecoration(
-        context,
-        labelText: '${AppHelper.translate('running_year').toTitleCase()}*',
-        hintText: AppHelper.translate('select_running_year').toSentenceCase(),
-        prefixIcon: Icon(Remix.calendar_line, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
-      ),
-      items: controller.runningYears.map((year) {
-        return DropdownMenuItem<String>(
-          value: year,
-          child: Text(year, style: AppDecoration.inputTextStyle(context)),
-        );
-      }).toList(),
-      initialValue: controller.selectedRunningYear.value,
-      onChanged: (value) {
-        controller.selectedRunningYear.value = value;
-        controller.loadSubjects();
-      },
-      validator: FormBuilderValidators.required(errorText: AppHelper.translate('required')),
-    ),
-  );
-
-  Widget _buildTeacherField(StudyProgramFormController controller) => Obx(
-    () => DropdownSearchFieldWidget<UserModel>(
-      labelText: '${AppHelper.translate('teacher').toTitleCase()}*',
-      hintText: AppHelper.translate('select_teacher').toSentenceCase(),
-      selectedValue: controller.selectedTeacher.value,
-      asyncItems: (filter) async => UserService.getUserByType('teacher'),
-      itemAsString: (UserModel item) => item.name ?? '',
-      dropdownBuilder: (context, selectedItem) => Text(
-        controller.selectedTeacher.value?.name ?? AppHelper.translate('select_teacher').toSentenceCase(),
-        style: AppDecoration.inputTextStyle(context),
-      ),
-      onChanged: (item) {
-        controller.selectedTeacher.value = item;
-        controller.subjects.clear();
-        controller.classes.clear();
-        controller.selectedSubject.value = null;
-        controller.selectedClassIds.clear();
-        controller.fetchingSubjects.value = false;
-        controller.fetchingClasses.value = false;
-        controller.loadSubjects();
-      },
-      compareFn: (i, s) => i.id == s.id,
-    ),
-  );
-
-  Widget _buildShimmerPlaceholder(BuildContext context) => Shimmer.fromColors(
-    baseColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.05),
-    highlightColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.1),
-    child: Row(
-      children: List.generate(
-        3,
-        (index) => Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: Container(
-            width: 100,
-            height: 32,
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(kBorderRadius),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-
-  Widget _buildAiGenerationSection() {
-    return _buildModernContainer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Remix.magic_line, color: Theme.of(context).primaryColor),
+              Icon(Remix.magic_line, color: primaryColor, size: 18),
               const SizedBox(width: 8),
               Text(
                 AppHelper.translate('generate_with_ai').toTitleCase(),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: Theme.of(context).primaryColor,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold, fontSize: 13),
               ),
             ],
           ),
-          const SizedBox(height: kSpacing),
-          Text(
-            AppHelper.translate('enter_topic_prompt').toSentenceCase(),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           TextFormField(
             controller: controller.aiPromptController,
             decoration: AppDecoration.customInputDecoration(
               context,
               hintText: 'e.g., The French Revolution: Causes and Effects',
+              bgColor: isDark ? cardBg : Colors.white,
             ),
             style: AppDecoration.inputTextStyle(context),
             maxLines: 2,
           ),
-          const SizedBox(height: kSpacing),
+          const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
+                height: 38,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(kBorderRadius),
-                  border: Border.all(color: Theme.of(context).dividerColor),
+                  color: isDark ? cardBg : Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: borderColor),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Obx(
-                  () => DropdownButton<String>(
-                    value: controller.selectedAiLanguage.value,
-                    underline: const SizedBox(),
-                    items: ['English', 'Indonesian'].map((lang) {
-                      return DropdownMenuItem(
-                        value: lang,
-                        child: Text(
-                          lang,
-                          style: AppDecoration.inputTextStyle(context),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: DropdownButton<String>(
+                  value: controller.selectedAiLanguage.value,
+                  underline: const SizedBox(),
+                  icon: Icon(Remix.arrow_down_s_line, size: 16, color: textSub),
+                  dropdownColor: cardBg,
+                  items: ['English', 'Indonesian']
+                      .map(
+                        (lang) => DropdownMenuItem(
+                          value: lang,
+                          child: Text(lang, style: TextStyle(fontSize: 12, color: textMain)),
                         ),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) controller.setAiLanguage(val);
-                    },
-                  ),
+                      )
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) controller.setAiLanguage(val);
+                  },
                 ),
               ),
-              const SizedBox(width: kSpacing),
-              DynamicButton(
-                onTap: () => controller.generateAiContent(context),
-                builder: (isHovered) => Row(
-                  children: [
-                    Icon(Remix.sparkling_line, color: Colors.white, size: 18),
-                    const SizedBox(width: 8),
-                    Text(
-                      AppHelper.translate('generate').toTitleCase(),
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                    ),
-                  ],
+              SizedBox(
+                height: 38,
+                child: DynamicButton(
+                  onTap: () => controller.generateAiContent(context),
+                  backgroundColor: primaryColor,
+                  borderRadius: BorderRadius.circular(8),
+                  builder: (isHovered) => Row(
+                    children: [
+                      const Icon(Remix.sparkling_line, color: Colors.white, size: 14),
+                      const SizedBox(width: 6),
+                      Text(
+                        AppHelper.translate('generate'),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                      ),
+                    ],
+                  ),
                 ),
-                backgroundColor: Theme.of(context).primaryColor,
-                hoverColor: Theme.of(context).primaryColor.withOpacity(0.8),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                borderRadius: BorderRadius.circular(kBorderRadius),
               ),
             ],
           ),
@@ -596,151 +378,362 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
     );
   }
 
-  Widget _buildModernContainer({required Widget child}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.05),
+  Widget _buildSyllabusUploadField(bool isDark, Color textMain, Color textSub, Color borderColor, Color inputBg) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppHelper.translate('syllabus_file').toTitleCase(),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
         ),
-        boxShadow: isDark
-            ? []
-            : [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.03),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
+        const SizedBox(height: 6),
+        InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () async {
+            final file = await StorageService.pickFile(allowedType: ['pdf', 'doc', 'docx']);
+            if (file != null) {
+              controller.syllabusFile.value = file;
+              controller.syllabusFileName.value = file.name;
+            }
+          },
+          child: Container(
+            height: 45,
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: inputBg,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: borderColor),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Obx(
+                    () => Text(
+                      controller.syllabusFileName.value.isNotEmpty ? controller.syllabusFileName.value : AppHelper.translate('upload_syllabus'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: controller.syllabusFileName.value.isNotEmpty ? textMain : textSub,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
+                Icon(Remix.upload_cloud_2_line, color: textSub, size: 18),
               ],
-      ),
-      child: child,
-    );
-  }
-}
-
-class _AiThinkingOverlay extends StatefulWidget {
-  final StudyProgramFormController controller;
-  const _AiThinkingOverlay({required this.controller});
-
-  @override
-  State<_AiThinkingOverlay> createState() => _AiThinkingOverlayState();
-}
-
-class _AiThinkingOverlayState extends State<_AiThinkingOverlay> with SingleTickerProviderStateMixin {
-  late AnimationController _animController;
-  late Animation<double> _scaleAnimation;
-  int _textIndex = 0;
-
-  final List<String> _thinkingMessages = ["Analyzing topic...", "Drafting structure...", "Writing introduction...", "Expanding key concepts...", "Polishing content..."];
-
-  @override
-  void initState() {
-    super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 1),
-    )..repeat(reverse: true);
-
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.2).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeInOut),
-    );
-
-    _startTextRotation();
-  }
-
-  void _startTextRotation() async {
-    while (mounted) {
-      await Future.delayed(const Duration(seconds: 2));
-      if (mounted) {
-        setState(() {
-          _textIndex = (_textIndex + 1) % _thinkingMessages.length;
-        });
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _animController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    String currentMsg = _thinkingMessages[_textIndex];
-    if (widget.controller.selectedAiLanguage.value == 'Indonesian') {
-      final indoMessages = ["Menganalisis topik...", "Menyusun struktur...", "Menulis pendahuluan...", "Mengembangkan konsep kunci...", "Menyelesaikan konten..."];
-      currentMsg = indoMessages[_textIndex];
-    }
-
-    return Container(
-      width: double.infinity,
-      height: double.infinity,
-      color: Colors.black.withOpacity(0.4),
-      child: Center(
-        child: Container(
-          height: 250,
-          width: 250,
-          padding: const EdgeInsets.all(32),
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.2),
-                blurRadius: 20,
-                spreadRadius: 5,
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.max,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ScaleTransition(
-                scale: _scaleAnimation,
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor.withOpacity(0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Remix.openai_fill,
-                    size: 48,
-                    color: Theme.of(context).primaryColor,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 500),
-                transitionBuilder: (Widget child, Animation<double> animation) {
-                  return FadeTransition(opacity: animation, child: child);
-                },
-                child: Text(
-                  currentMsg,
-                  key: ValueKey<String>(currentMsg),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500, color: Theme.of(context).textTheme.titleMedium?.color, fontSize: 13),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: 150,
-                child: LinearProgressIndicator(
-                  backgroundColor: Theme.of(context).dividerColor,
-                  valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
+
+  Widget _buildResponsiveTeacherAndYear(bool isDark, Color primaryColor, Color textMain, Color textSub, Color borderColor, Color inputBg) {
+    final bool isAdmin = controller.userController.userData.value?.role == 'admin';
+
+    if (ResponsiveBuilder.isDesktop(context)) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (isAdmin) ...[
+            Expanded(child: _buildModularTeacherSelector(isDark, primaryColor, textMain, textSub, borderColor, inputBg)),
+            const SizedBox(width: 16),
+          ],
+          Expanded(child: _buildRunningYearField(isDark, primaryColor, textMain, textSub, borderColor, inputBg)),
+        ],
+      );
+    } else {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (isAdmin) ...[
+            _buildModularTeacherSelector(isDark, primaryColor, textMain, textSub, borderColor, inputBg),
+            const SizedBox(height: 16),
+          ],
+          _buildRunningYearField(isDark, primaryColor, textMain, textSub, borderColor, inputBg),
+        ],
+      );
+    }
+  }
+
+  Widget _buildRunningYearField(bool isDark, Color primaryColor, Color textMain, Color textSub, Color borderColor, Color inputBg) {
+    return FormField<String>(
+      initialValue: controller.selectedRunningYear.value,
+      validator: (value) => (controller.selectedRunningYear.value == null || controller.selectedRunningYear.value!.isEmpty) ? AppHelper.translate('required') : null,
+      builder: (FormFieldState<String> field) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              AppHelper.translate('running_year'),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub, letterSpacing: 0.3),
+            ),
+            const SizedBox(height: 6),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () async {
+                final selected = await showModalBottomSheet<String>(
+                  context: context,
+                  backgroundColor: Theme.of(context).cardColor,
+                  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+                  builder: (ctx) => SafeArea(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: controller.runningYears
+                          .map(
+                            (year) => ListTile(
+                              title: Text(
+                                year,
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: textMain),
+                              ),
+                              trailing: controller.selectedRunningYear.value == year ? Icon(Remix.check_line, color: primaryColor) : null,
+                              onTap: () => Navigator.pop(ctx, year),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
+                );
+                if (selected != null) {
+                  field.didChange(selected);
+                  controller.selectedRunningYear.value = selected;
+                  controller.selectedSubject.value = null;
+                  controller.selectedClassIds.clear();
+                  controller.loadSubjects();
+                }
+              },
+              child: Container(
+                height: 45,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: inputBg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: field.hasError ? Colors.red : borderColor),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      controller.selectedRunningYear.value ?? AppHelper.translate('select_year'),
+                      style: TextStyle(fontSize: 13, color: controller.selectedRunningYear.value != null ? textMain : textSub),
+                    ),
+                    Icon(Remix.arrow_down_s_line, color: textSub, size: 16),
+                  ],
+                ),
+              ),
+            ),
+            if (field.hasError)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, left: 4),
+                child: Text(field.errorText ?? '', style: const TextStyle(color: Colors.red, fontSize: 10)),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildModularTeacherSelector(bool isDark, Color primaryColor, Color textMain, Color textSub, Color borderColor, Color inputBg) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "${AppHelper.translate('teacher')}*",
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
+        ),
+        const SizedBox(height: 6),
+        InkWell(
+          onTap: () => TeacherSelectBottomSheet.show(
+            context,
+            selectedTeacher: controller.selectedTeacher.value,
+            onTeacherSelected: (teacher) {
+              controller.selectedTeacher.value = teacher;
+              controller.selectedSubject.value = null;
+              controller.selectedClassIds.clear();
+              controller.classes.clear();
+              controller.loadSubjects();
+            },
+          ),
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            height: 45,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: isDark ? inputBg : const Color(0xFFFAFAFA),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: borderColor),
+            ),
+            child: Row(
+              children: [
+                Icon(Remix.user_3_line, color: primaryColor, size: 18),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    controller.selectedTeacher.value?.name ?? AppHelper.translate('choose_teacher'),
+                    style: TextStyle(fontSize: 13, color: controller.selectedTeacher.value != null ? textMain : textSub),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Icon(Remix.arrow_right_s_line, color: textSub, size: 16),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildModularSubjectSelector(bool isDark, Color primaryColor, Color textMain, Color textSub, Color borderColor, Color inputBg) {
+    if (controller.selectedTeacher.value == null) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "${AppHelper.translate('subject')}*",
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: textSub),
+        ),
+        const SizedBox(height: 6),
+        controller.fetchingSubjects.value
+            ? _buildShimmerPlaceholder(context, isDark)
+            : InkWell(
+                onTap: () => SubjectSelectBottomSheet.show(
+                  context,
+                  subjects: controller.subjects,
+                  selectedSubject: controller.selectedSubject.value,
+                  onSubjectSelected: (subject) {
+                    controller.selectedSubject.value = subject;
+                    controller.selectedClassIds.clear();
+                    controller.loadClasses();
+                  },
+                ),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  height: 45,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: isDark ? inputBg : const Color(0xFFFAFAFA),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Remix.book_3_line, color: primaryColor, size: 18),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          controller.selectedSubject.value?.name ?? AppHelper.translate('choose_subject'),
+                          style: TextStyle(fontSize: 13, color: controller.selectedSubject.value != null ? textMain : textSub),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Icon(Remix.arrow_right_s_line, color: textSub, size: 16),
+                    ],
+                  ),
+                ),
+              ),
+      ],
+    );
+  }
+
+  Widget _buildClassesSelector(bool isDark, Color primaryColor, Color textMain, Color textSub, Color borderColor, Color inputBg) {
+    if (controller.selectedSubject.value == null) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "${AppHelper.translate('assigned_classes')}*",
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.2),
+        ),
+        const SizedBox(height: 12),
+        controller.fetchingClasses.value
+            ? _buildShimmerPlaceholder(context, isDark)
+            : controller.classes.isEmpty
+            ? Text(AppHelper.translate('no_classes_associated'), style: TextStyle(color: textSub, fontSize: 12))
+            : Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: controller.classes.map((c) {
+                  final isSelected = controller.selectedClassIds.contains(c.id);
+                  return InkWell(
+                    onTap: () {
+                      if (isSelected) {
+                        controller.selectedClassIds.remove(c.id);
+                      } else {
+                        controller.selectedClassIds.add(c.id ?? '');
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(30),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isSelected ? primaryColor : (isDark ? inputBg : Colors.white),
+                        borderRadius: BorderRadius.circular(30),
+                        border: Border.all(color: isSelected ? primaryColor : borderColor, width: 1.5),
+                        boxShadow: isSelected ? [BoxShadow(color: primaryColor.withOpacity(0.25), blurRadius: 8, offset: const Offset(0, 3))] : [],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isSelected ? Remix.check_line : Remix.add_line,
+                            color: isSelected ? Colors.white : textSub,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            c.name ?? '',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                              color: isSelected ? Colors.white : textSub,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+      ],
+    );
+  }
+
+  Widget _buildImageField(StudyProgramFormController controller) => ImageFieldWidget(
+    imageUrl: controller.imageUrl.value,
+    fileImage: controller.imageFile.value,
+    width: 80,
+    height: 80,
+    borderRadius: 80,
+    onTap: () => AppModal.show(
+      context: context,
+      builder: (ctx) => ImagePickerSheet(
+        cameraTap: () async {
+          Navigator.pop(ctx);
+          var getImage = await StorageService.getImage(source: ImageSource.camera, context: context);
+          if (getImage != null) controller.imageFile.value = getImage;
+        },
+        galleryTap: () async {
+          Navigator.pop(ctx);
+          var getImage = await StorageService.getImage(source: ImageSource.gallery, context: context);
+          if (getImage != null) controller.imageFile.value = getImage;
+        },
+      ),
+      alignment: Alignment.bottomCenter,
+    ),
+  );
+
+  Widget _buildShimmerPlaceholder(BuildContext context, bool isDark) => Shimmer.fromColors(
+    baseColor: isDark ? const Color(0xFF262837) : Colors.grey.shade100,
+    highlightColor: isDark ? const Color(0xFF35384B) : Colors.grey.shade200,
+    child: Container(
+      width: double.infinity,
+      height: 45,
+      decoration: BoxDecoration(color: isDark ? const Color(0xFF262837) : Colors.white, borderRadius: BorderRadius.circular(8)),
+    ),
+  );
 }

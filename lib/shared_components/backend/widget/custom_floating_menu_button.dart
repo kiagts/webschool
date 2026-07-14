@@ -41,7 +41,7 @@ class CustomFloatingMenuButton extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Padding(
-      padding: padding ?? EdgeInsets.only(bottom: ResponsiveBuilder.isMobile(context) ? kBottomNavigationBarHeight + 40 : 0),
+      padding: padding ?? EdgeInsets.only(bottom: ResponsiveBuilder.isDesktop(context) ? 0 : 10),
       child: SlideTransition(
         position:
             Tween<Offset>(

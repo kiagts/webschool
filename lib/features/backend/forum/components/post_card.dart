@@ -30,6 +30,7 @@ class _PostCardState extends State<PostCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final bool isDesktop = ResponsiveBuilder.isDesktop(context);
 
     return MouseRegion(
       onEnter: (_) => setState(() => isHovered = true),
@@ -40,20 +41,20 @@ class _PostCardState extends State<PostCard> {
         onTap: () => context.push('${AppUrl.forum}/details?id=${widget.post.id}'),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(isDesktop ? 20 : 16), // Padding dioptimalkan (Compact)
           decoration: BoxDecoration(
             color: theme.cardColor,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(16), // Radius diperkecil dan rapi
             boxShadow: [
               BoxShadow(
-                color: theme.shadowColor.withOpacity(isHovered ? (isDark ? 0.2 : 0.08) : (isDark ? 0.05 : 0.04)),
-                blurRadius: isHovered ? 24 : 12,
-                offset: const Offset(0, 6),
+                color: theme.shadowColor.withOpacity(isHovered ? (isDark ? 0.15 : 0.05) : (isDark ? 0.03 : 0.02)),
+                blurRadius: isHovered ? 16 : 8,
+                offset: const Offset(0, 4),
               ),
             ],
             border: Border.all(
-              color: isHovered ? theme.colorScheme.primary.withOpacity(0.3) : theme.dividerColor.withOpacity(0.05),
-              width: 1.5,
+              color: isHovered ? theme.colorScheme.primary.withOpacity(0.2) : theme.dividerColor.withOpacity(0.04),
+              width: 1,
             ),
           ),
           child: Column(
@@ -62,47 +63,41 @@ class _PostCardState extends State<PostCard> {
               // 1. Header (Author, Time, Badges)
               _buildHeader(theme),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+
               // 2. Title (Hero)
-              InkWell(
-                onTap: () => context.push('${AppUrl.forum}/details?id=${widget.post.id}'),
-                splashColor: Colors.transparent,
-                hoverColor: Colors.transparent,
-                child: Text(
-                  widget.post.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    fontSize: ResponsiveBuilder.isDesktop(context) ? 18 : 15,
-                    color: theme.colorScheme.onSurface,
-                    height: 1.3,
-                    letterSpacing: -0.5,
-                  ),
+              Text(
+                widget.post.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontSize: isDesktop ? 16 : 15, // Ukuran diatur proporsional
+                  color: theme.colorScheme.onSurface.withOpacity(0.9),
+                  height: 1.3,
+                  letterSpacing: -0.3,
                 ),
               ),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
 
               // 3. Content Body (Teks dan Galeri Gambar)
               _buildContentBody(theme),
 
-              // 4. Tags
+              // 4. Tags (Kecil, soft pastel)
               if ((widget.post.tags).where((e) => e != '' && e != ' ').isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: 18),
+                  padding: const EdgeInsets.only(top: 14),
                   child: Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: widget.post.tags.map((tag) => _buildDynamicTag(tag, theme)).toList(),
                   ),
                 ),
 
-              const SizedBox(height: 16),
-
-              Divider(height: 1, color: theme.dividerColor.withOpacity(0.05)),
-
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+              Divider(height: 1, color: theme.dividerColor.withOpacity(0.04)),
+              const SizedBox(height: 12),
 
               // 5. Footer Stats
               _buildFooter(theme),
@@ -121,11 +116,11 @@ class _PostCardState extends State<PostCard> {
           bgColor: AppHelper.getBgImageColor(widget.post.authorId),
           initial: AppHelper.getInitials(widget.post.authorName),
           imageUrl: widget.post.authorAvatar,
-          width: 40,
-          height: 40,
-          borderRadius: 14,
+          width: 36, // Ukuran avatar diperkecil sedikit
+          height: 36,
+          borderRadius: 12,
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,7 +128,7 @@ class _PostCardState extends State<PostCard> {
               Text(
                 widget.post.authorName.isNotEmpty ? widget.post.authorName : 'Unknown',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   fontSize: 13,
                   color: theme.colorScheme.onSurface,
                 ),
@@ -144,7 +139,7 @@ class _PostCardState extends State<PostCard> {
               Text(
                 timeago.format((widget.post.createdAt ?? Timestamp.now()).toDate(), allowFromNow: true),
                 style: theme.textTheme.bodySmall?.copyWith(
-                  fontSize: 12,
+                  fontSize: 11, // Tanggal dibuat lebih subtle
                   fontWeight: FontWeight.w500,
                   color: theme.colorScheme.onSurface.withOpacity(0.5),
                 ),
@@ -156,32 +151,26 @@ class _PostCardState extends State<PostCard> {
           children: [
             if (widget.post.isAccepted)
               Container(
-                margin: const EdgeInsets.only(left: 10),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.teal.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                margin: const EdgeInsets.only(left: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: Colors.teal.withOpacity(0.08), borderRadius: BorderRadius.circular(8)),
                 child: Row(
                   children: const [
-                    Icon(EvaIcons.checkmarkCircle2, size: 16, color: Colors.teal),
+                    Icon(EvaIcons.checkmarkCircle2, size: 14, color: Colors.teal),
                     SizedBox(width: 4),
                     Text(
                       'Solved',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.teal),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.teal),
                     ),
                   ],
                 ),
               ),
             if (widget.post.isLocked)
               Container(
-                margin: const EdgeInsets.only(left: 10),
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.error.withOpacity(0.08),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(EvaIcons.lockOutline, size: 16, color: theme.colorScheme.error),
+                margin: const EdgeInsets.only(left: 8),
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(color: theme.colorScheme.error.withOpacity(0.06), shape: BoxShape.circle),
+                child: Icon(EvaIcons.lockOutline, size: 14, color: theme.colorScheme.error),
               ),
           ],
         ),
@@ -194,19 +183,15 @@ class _PostCardState extends State<PostCard> {
     final color = colors[tag.hashCode.abs() % colors.length];
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), // Padding sangat compact
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.1)),
+        color: color.withOpacity(0.06), // Warna lebih soft pastel
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withOpacity(0.03)),
       ),
       child: Text(
         '#$tag',
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color.withOpacity(0.9)), // Size tulisan proporsional
       ),
     );
   }
@@ -214,49 +199,45 @@ class _PostCardState extends State<PostCard> {
   Widget _buildFooter(ThemeData theme) {
     int netVotes = widget.post.upvotes - widget.post.downvotes;
     Color voteColor = theme.colorScheme.onSurface.withOpacity(0.7);
-    if (netVotes > 0) voteColor = Colors.green;
-    if (netVotes < 0) voteColor = Colors.red;
+    if (netVotes > 0) voteColor = Colors.green.withOpacity(0.8);
+    if (netVotes < 0) voteColor = Colors.red.withOpacity(0.8);
 
     return Row(
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(color: voteColor == theme.colorScheme.onSurface.withOpacity(0.7) ? theme.colorScheme.surfaceVariant.withOpacity(0.5) : voteColor.withOpacity(0.1), borderRadius: BorderRadius.circular(14)),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), // Wrapper counter diperkecil
+          decoration: BoxDecoration(color: voteColor == theme.colorScheme.onSurface.withOpacity(0.7) ? theme.colorScheme.surfaceVariant.withOpacity(0.3) : voteColor.withOpacity(0.08), borderRadius: BorderRadius.circular(10)),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(netVotes >= 0 ? EvaIcons.arrowUpOutline : EvaIcons.arrowDownOutline, size: 20, color: voteColor),
-              const SizedBox(width: 6),
+              Icon(netVotes >= 0 ? EvaIcons.arrowUpOutline : EvaIcons.arrowDownOutline, size: 16, color: voteColor),
+              const SizedBox(width: 4),
               Text(
                 '$netVotes',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15,
-                  color: voteColor,
-                ),
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: voteColor),
               ),
             ],
           ),
         ),
         const Spacer(),
-        _iconStat(icon: EvaIcons.messageCircleOutline, label: '${widget.post.replies ?? 0}', color: Colors.blueAccent, theme: theme),
-        const SizedBox(width: 24),
-        _iconStat(icon: EvaIcons.eyeOutline, label: '${widget.post.views ?? 0}', color: Colors.orange, theme: theme),
+        _iconStat(icon: EvaIcons.messageCircleOutline, label: '${widget.post.replies ?? 0}', theme: theme),
+        const SizedBox(width: 16), // Jarak antar icon diperkecil sedikit
+        _iconStat(icon: EvaIcons.eyeOutline, label: '${widget.post.views ?? 0}', theme: theme),
       ],
     );
   }
 
-  Widget _iconStat({required IconData icon, required String label, required Color color, required ThemeData theme}) {
+  Widget _iconStat({required IconData icon, required String label, required ThemeData theme}) {
     return Row(
       children: [
-        Icon(icon, color: theme.colorScheme.onSurface.withOpacity(0.5), size: 22),
-        const SizedBox(width: 8),
+        Icon(icon, color: theme.colorScheme.onSurface.withOpacity(0.4), size: 18), // Icon size lebih compact
+        const SizedBox(width: 6),
         Text(
           label,
           style: theme.textTheme.bodySmall?.copyWith(
             fontWeight: FontWeight.w600,
-            fontSize: 13,
-            color: theme.colorScheme.onSurface.withOpacity(0.6),
+            fontSize: 12,
+            color: theme.colorScheme.onSurface.withOpacity(0.5),
           ),
         ),
       ],
@@ -278,9 +259,9 @@ class _PostCardState extends State<PostCard> {
           Text(
             texts.join('\n').trim(),
             style: theme.textTheme.bodySmall?.copyWith(
-              fontSize: 13,
-              height: 1.6,
-              color: theme.colorScheme.onSurface.withOpacity(0.75),
+              fontSize: 12,
+              height: 1.5,
+              color: theme.colorScheme.onSurface.withOpacity(0.65),
             ),
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
@@ -288,10 +269,9 @@ class _PostCardState extends State<PostCard> {
 
         if (images.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 16),
+            padding: const EdgeInsets.only(top: 12),
             child: ClipRRect(
-              // Curve luar saja, border dalam diatur lurus oleh layout galeri
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(12),
               child: _buildImageGallery(images),
             ),
           ),
@@ -300,21 +280,21 @@ class _PostCardState extends State<PostCard> {
   }
 
   // =========================================================================
-  // GALERI GAMBAR DINAMIS ALA FACEBOOK/INSTAGRAM
+  // GALERI GAMBAR
   // =========================================================================
 
   Widget _buildImageGallery(List<dynamic> images) {
     int count = images.length;
-    const double spacing = 2.0; // Garis pembatas antar gambar
+    const double spacing = 2.0;
 
     if (count == 1) {
-      return _buildImageItem(images[0]['content'], height: 250);
+      return _buildImageItem(images[0]['content'], height: 200);
     } else if (count == 2) {
       return Row(
         children: [
-          Expanded(child: _buildImageItem(images[0]['content'], height: 250)),
+          Expanded(child: _buildImageItem(images[0]['content'], height: 200)),
           const SizedBox(width: spacing),
-          Expanded(child: _buildImageItem(images[1]['content'], height: 250)),
+          Expanded(child: _buildImageItem(images[1]['content'], height: 200)),
         ],
       );
     } else if (count == 3) {
@@ -322,34 +302,32 @@ class _PostCardState extends State<PostCard> {
         children: [
           Row(
             children: [
-              Expanded(child: _buildImageItem(images[0]['content'], height: 160)),
+              Expanded(child: _buildImageItem(images[0]['content'], height: 120)),
               const SizedBox(width: spacing),
-              Expanded(child: _buildImageItem(images[1]['content'], height: 160)),
+              Expanded(child: _buildImageItem(images[1]['content'], height: 120)),
             ],
           ),
           const SizedBox(height: spacing),
-          _buildImageItem(images[2]['content'], height: 160), // Full width bottom
+          _buildImageItem(images[2]['content'], height: 120),
         ],
       );
     } else {
-      // 4 Gambar atau lebih (Grid 2x2)
       int remaining = count > 4 ? count - 4 : 0;
       return Column(
         children: [
           Row(
             children: [
-              Expanded(child: _buildImageItem(images[0]['content'], height: 160)),
+              Expanded(child: _buildImageItem(images[0]['content'], height: 120)),
               const SizedBox(width: spacing),
-              Expanded(child: _buildImageItem(images[1]['content'], height: 160)),
+              Expanded(child: _buildImageItem(images[1]['content'], height: 120)),
             ],
           ),
           const SizedBox(height: spacing),
           Row(
             children: [
-              Expanded(child: _buildImageItem(images[2]['content'], height: 160)),
+              Expanded(child: _buildImageItem(images[2]['content'], height: 120)),
               const SizedBox(width: spacing),
-              // Berikan overlay +X di gambar ke 4 jika ada lebih dari 4 gambar
-              Expanded(child: _buildImageItem(images[3]['content'], height: 160, remainingCount: remaining)),
+              Expanded(child: _buildImageItem(images[3]['content'], height: 120, remainingCount: remaining)),
             ],
           ),
         ],
@@ -368,9 +346,8 @@ class _PostCardState extends State<PostCard> {
             imageUrl: url,
             width: double.infinity,
             height: height,
-            borderRadius: 0, // Radius 0 karena ClipRRect luarlah yang akan melengkungkan ujung-ujungnya
+            borderRadius: 0,
           ),
-          // Overlay jika jumlah gambar > 4
           if (remainingCount > 0)
             Container(
               color: Colors.black.withOpacity(0.55),
@@ -379,7 +356,7 @@ class _PostCardState extends State<PostCard> {
                 '+$remainingCount',
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 26,
+                  fontSize: 22,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.2,
                 ),

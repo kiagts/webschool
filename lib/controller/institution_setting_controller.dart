@@ -81,10 +81,25 @@ class InstitutionSettingController extends GetxController {
   Future<void> _cacheSettings(InstitutionSettingModel setting) async {
     final prefs = await SharedPreferences.getInstance();
     final jsonMap = setting.toFirestore();
+
     jsonMap.remove('gpt_api_key');
     jsonMap.remove('pexel_api_key');
     jsonMap.remove('agency_id');
-    await prefs.setString(_schoolCacheKey, jsonEncode(jsonMap));
+
+    // ✅ FIX: Konversi Timestamp dan FieldValue menjadi format yang bisa di-encode oleh jsonEncode
+    final encodableMap = jsonMap.map((key, value) {
+      if (value is Timestamp) {
+        // Ubah Timestamp menjadi integer (milliseconds)
+        return MapEntry(key, value.millisecondsSinceEpoch);
+      } else if (value is FieldValue) {
+        // Jika ada FieldValue.serverTimestamp(), fallback ke waktu lokal saat ini
+        return MapEntry(key, DateTime.now().millisecondsSinceEpoch);
+      }
+      return MapEntry(key, value);
+    });
+
+    // Gunakan encodableMap untuk disimpan ke cache
+    await prefs.setString(_schoolCacheKey, jsonEncode(encodableMap));
   }
 
   /// 🔹 Clear cache

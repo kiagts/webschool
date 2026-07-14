@@ -86,34 +86,18 @@ class _ClassroomScreenState extends State<ClassroomScreen> {
 
   // --- 1. PARENT LAYOUT ---
   Widget _buildParentContent() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              _buildSleekRefreshButton(isDesktop: ResponsiveBuilder.isDesktop(context)),
-            ],
-          ),
+    return Obx(() {
+      if (controller.selectedClassroom.value == null) {
+        return _buildEmptyStateCard(AppHelper.translate('no_classroom_found_for_child', args: [controller.selectedChild.value?.name ?? AppHelper.translate('this_child')]));
+      }
+      return _buildCardWrapper(
+        child: ClassroomDetailParentScreen(
+          controller: controller,
+          classroom: controller.selectedClassroom.value!,
+          student: controller.selectedChild.value!,
         ),
-        Expanded(
-          child: Obx(() {
-            if (controller.selectedClassroom.value == null) {
-              return _buildEmptyStateCard(AppHelper.translate('no_classroom_found_for_child', args: [controller.selectedChild.value?.name ?? AppHelper.translate('this_child')]));
-            }
-            return _buildCardWrapper(
-              child: ClassroomDetailParentScreen(
-                controller: controller,
-                classroom: controller.selectedClassroom.value!,
-                student: controller.selectedChild.value!,
-              ),
-            );
-          }),
-        ),
-      ],
-    );
+      );
+    });
   }
 
   // --- 2. MOBILE STUDENT/TEACHER LAYOUT ---

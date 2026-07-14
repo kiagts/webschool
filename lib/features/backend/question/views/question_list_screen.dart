@@ -11,6 +11,8 @@ import 'package:flutter_markdown_plus_latex/flutter_markdown_plus_latex.dart';
 import 'package:markdown/markdown.dart' as md;
 
 import 'package:skulhub/controller/user_controller.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
+import 'package:skulhub/shared_components/backend/widget/teacher_select_bottom_sheet.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/models/question/question_group_model.dart';
@@ -40,14 +42,15 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
   late TextEditingController _searchCtrl;
   Timer? _debounceTimer;
 
-  // Color Palette (Futuristic Clean & Compact - Matched with Reference)
+  final RxBool _isSearchExpanded = false.obs;
+
+  // Color Palette
   final Color _bgScaffold = const Color(0xFFF9FAFC);
   final Color _primarySoft = const Color(0xFF5B8DEF);
   final Color _dangerSoft = const Color(0xFFE56A63);
   final Color _successSoft = const Color(0xFF23C16B);
   final Color _warningSoft = const Color(0xFFF6C23E);
   final Color _borderColor = const Color(0xFFE8EEF5);
-  final Color _cardBg = Colors.white;
 
   @override
   void initState() {
@@ -81,52 +84,42 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isMobile = MediaQuery.of(context).size.width < 900;
+    final theme = Theme.of(context);
+    final bool isMobile = !ResponsiveBuilder.isDesktop(context);
 
     return Scaffold(
-      backgroundColor: Colors.transparent, // Tetap transparent agar fluid dengan BackendWrapper
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 24),
-          // HEADER AREA
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: isMobile ? _buildMobileHeader() : _buildDesktopHeader(),
-          ),
-          const SizedBox(height: 20),
-          // MAIN CONTENT AREA
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: _cardBg,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: _borderColor),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.015),
-                      blurRadius: 15,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
+      backgroundColor: Colors.transparent,
+      body: Container(
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+          border: isMobile ? null : Border.all(color: theme.dividerColor.withOpacity(0.06)),
+          boxShadow: isMobile ? [] : [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 15, offset: const Offset(0, -2))],
+        ),
+        child: ClipRRect(
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+          child: Container(
+            color: theme.cardColor,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // HEADER AREA
+                Padding(
+                  padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 16, isMobile ? 16 : 24, 16),
+                  child: isMobile ? _buildMobileHeader() : _buildDesktopHeader(),
                 ),
-                child: Column(
-                  children: [
-                    // Scrolling View
-                    Expanded(
-                      child: _buildContentScroll(isMobile: isMobile),
-                    ),
-                    // Footer / Load More
-                    _buildFooter(isMobile),
-                  ],
+
+                // MAIN CONTENT AREA
+                Expanded(
+                  child: _buildContentScroll(isMobile: isMobile),
                 ),
-              ),
+
+                // FOOTER
+                _buildFooter(isMobile),
+              ],
             ),
           ),
-          const SizedBox(height: 24),
-        ],
+        ),
       ),
     );
   }
@@ -135,9 +128,12 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
   // HEADERS
   // ==========================================
   Widget _buildDesktopHeader() {
+    final theme = Theme.of(context);
+    final isAdmin = controller.user?.role == 'admin';
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Column(
@@ -145,7 +141,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             children: [
               Text(
                 AppHelper.translate('question_bank').toTitleCase(),
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.black87, letterSpacing: -0.5),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
               ),
               const SizedBox(height: 6),
               _buildBreadcrumbs(),
@@ -158,6 +154,28 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
           children: [
             _buildSearchField(width: 240),
             const SizedBox(width: 8),
+            if (isAdmin) ...[
+              Obx(
+                () => _buildFilterChipButton(
+                  hint: AppHelper.translate('teacher') ?? 'Teacher',
+                  selectedName: controller.selectedTeacher.value?.name,
+                  icon: Remix.user_3_line,
+                  onTap: () => TeacherSelectBottomSheet.show(
+                    context,
+                    selectedTeacher: controller.selectedTeacher.value,
+                    onTeacherSelected: (teacher) {
+                      controller.selectedTeacher.value = teacher;
+                      controller.refreshData();
+                    },
+                  ),
+                  onClear: () {
+                    controller.selectedTeacher.value = null;
+                    controller.refreshData();
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             _buildTopMenuActions(isMobile: false),
           ],
         ),
@@ -166,24 +184,133 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
   }
 
   Widget _buildMobileHeader() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          AppHelper.translate('question_bank').toTitleCase(),
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
-        ),
-        const SizedBox(height: 6),
-        _buildBreadcrumbs(),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(child: _buildSearchField()),
-            const SizedBox(width: 8),
-            _buildTopMenuActions(isMobile: true),
-          ],
-        ),
-      ],
+    final theme = Theme.of(context);
+    final isAdmin = controller.user?.role == 'admin';
+    final screenWidth = MediaQuery.of(context).size.width;
+
+    return SizedBox(
+      height: 42,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.centerLeft,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      AppHelper.translate('question_bank').toTitleCase(),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+                    ),
+                    const SizedBox(height: 4),
+                    _buildBreadcrumbs(),
+                  ],
+                ),
+              ),
+              Row(
+                children: [
+                  _buildHeaderCircleIconButton(
+                    icon: Remix.search_line,
+                    isActive: controller.searchQuery.value.isNotEmpty,
+                    color: theme.primaryColor,
+                    onTap: () => _isSearchExpanded.value = true,
+                  ),
+                  const SizedBox(width: 8),
+                  if (isAdmin) ...[
+                    _buildHeaderCircleIconButton(
+                      icon: Remix.user_3_line,
+                      isActive: controller.selectedTeacher.value != null,
+                      color: Colors.orange,
+                      onTap: () => TeacherSelectBottomSheet.show(
+                        context,
+                        selectedTeacher: controller.selectedTeacher.value,
+                        onTeacherSelected: (teacher) {
+                          controller.selectedTeacher.value = teacher;
+                          controller.refreshData();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  _buildTopMenuActions(isMobile: true),
+                ],
+              ),
+            ],
+          ),
+
+          // Overlay: Form Search Slide-In
+          Obx(() {
+            final isExpanded = _isSearchExpanded.value;
+            return AnimatedPositioned(
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.fastOutSlowIn,
+              top: 0,
+              bottom: 0,
+              left: isExpanded ? 0 : screenWidth,
+              right: isExpanded ? 0 : -screenWidth,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: theme.scaffoldBackgroundColor,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: theme.primaryColor.withOpacity(0.3)),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  children: [
+                    Icon(Remix.search_line, size: 16, color: theme.primaryColor),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: IgnorePointer(
+                        ignoring: !isExpanded,
+                        child: TextField(
+                          controller: _searchCtrl,
+                          decoration: InputDecoration(
+                            hintText: AppHelper.translate('search_here').toSentenceCase(),
+                            border: InputBorder.none,
+                            isDense: true,
+                            hintStyle: TextStyle(fontSize: 12, color: theme.disabledColor),
+                          ),
+                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
+                        ),
+                      ),
+                    ),
+                    if (_searchCtrl.text.isNotEmpty)
+                      InkWell(
+                        onTap: () {
+                          _searchCtrl.clear();
+                          controller.searchQuery.value = '';
+                          controller.updateDisplayItems();
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(4.0),
+                          child: Icon(Remix.close_circle_fill, size: 16, color: theme.disabledColor),
+                        ),
+                      ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () {
+                        _isSearchExpanded.value = false;
+                        FocusScope.of(context).unfocus();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(4.0),
+                        child: Text(
+                          AppHelper.translate('cancel') ?? "Cancel",
+                          style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.w600, fontSize: 12),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
     );
   }
 
@@ -198,15 +325,15 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
           onTap: () => controller.goToBreadcrumb(-1),
           borderRadius: BorderRadius.circular(6),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+            padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Remix.folder_2_fill, size: 14, color: _primarySoft),
-                const SizedBox(width: 6),
+                Icon(Remix.folder_2_fill, size: 12, color: _primarySoft),
+                const SizedBox(width: 4),
                 Text(
                   'Root',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: _primarySoft, fontSize: 12),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: _primarySoft, fontSize: 11),
                 ),
               ],
             ),
@@ -218,8 +345,8 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
         bool isLast = i == controller.breadcrumbs.length - 1;
         trails.add(
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Icon(Remix.arrow_right_s_line, size: 14, color: Colors.grey.shade400),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Icon(Remix.arrow_right_s_line, size: 12, color: Colors.grey.shade400),
           ),
         );
         trails.add(
@@ -227,7 +354,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             onTap: isLast ? null : () => controller.goToBreadcrumb(i),
             borderRadius: BorderRadius.circular(6),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: isLast ? _primarySoft.withOpacity(0.1) : Colors.transparent,
                 borderRadius: BorderRadius.circular(6),
@@ -236,8 +363,8 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                 controller.breadcrumbs[i].title ?? 'Unknown',
                 style: TextStyle(
                   fontWeight: isLast ? FontWeight.w600 : FontWeight.w500,
-                  color: isLast ? _primarySoft : Colors.grey.shade600,
-                  fontSize: 12,
+                  color: isLast ? _primarySoft : Colors.grey.shade500,
+                  fontSize: 11,
                 ),
               ),
             ),
@@ -255,34 +382,127 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
   Widget _buildSearchField({double? width}) {
     return SizedBox(
       width: width,
-      height: 40,
+      height: 38,
       child: TextField(
         controller: _searchCtrl,
-        style: AppDecoration.inputTextStyle(context),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12),
         decoration:
             AppDecoration.customInputDecoration(
               context,
-              hintText: 'Search question...',
-              prefixIcon: Icon(Remix.search_line, color: Colors.grey.shade400, size: 16),
-              borderRadius: 8,
-              bgColor: Colors.white,
+              hintText: AppHelper.translate('search_here').toSentenceCase(),
+              prefixIcon: Icon(Remix.search_line, color: Theme.of(context).disabledColor, size: 16),
+              borderRadius: 10,
             ).copyWith(
               isDense: true,
               suffixIcon: Obx(
                 () => controller.searchQuery.value.isNotEmpty
                     ? IconButton(
-                        iconSize: 16,
+                        iconSize: 14,
                         splashRadius: 20,
                         onPressed: () {
                           _searchCtrl.clear();
                           controller.searchQuery.value = '';
                           controller.updateDisplayItems();
                         },
-                        icon: Icon(Remix.close_circle_fill, color: Colors.grey.shade400),
+                        icon: Icon(Remix.close_circle_fill, color: Theme.of(context).disabledColor),
                       )
                     : const SizedBox.shrink(),
               ),
             ),
+      ),
+    );
+  }
+
+  Widget _buildHeaderCircleIconButton({required IconData icon, required bool isActive, required VoidCallback onTap, Color? color}) {
+    final theme = Theme.of(context);
+    final finalColor = color ?? theme.primaryColor;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            height: 36,
+            width: 36,
+            decoration: BoxDecoration(
+              color: finalColor,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: [
+                BoxShadow(
+                  color: finalColor.withOpacity(0.3),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Icon(
+              icon,
+              size: 18,
+              color: Colors.white,
+            ),
+          ),
+        ),
+        if (isActive)
+          Positioned(
+            top: -2,
+            right: -2,
+            child: Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                color: Colors.redAccent,
+                shape: BoxShape.circle,
+                border: Border.all(color: theme.scaffoldBackgroundColor, width: 2),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildFilterChipButton({required String hint, required String? selectedName, required IconData icon, required VoidCallback onTap, required VoidCallback onClear}) {
+    final theme = Theme.of(context);
+    final isActive = selectedName != null;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        height: 38,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: isActive ? theme.primaryColor.withOpacity(0.08) : theme.scaffoldBackgroundColor.withOpacity(0.5),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: isActive ? theme.primaryColor.withOpacity(0.2) : theme.dividerColor.withOpacity(0.06)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: isActive ? theme.primaryColor : theme.disabledColor),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 100),
+              child: Text(
+                selectedName ?? hint,
+                style: TextStyle(fontSize: 12, fontWeight: isActive ? FontWeight.w600 : FontWeight.w500, color: isActive ? theme.primaryColor : theme.colorScheme.onSurface),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (isActive) ...[
+              const SizedBox(width: 6),
+              InkWell(
+                onTap: onClear,
+                child: Icon(Remix.close_circle_fill, size: 14, color: theme.primaryColor),
+              ),
+            ] else ...[
+              const SizedBox(width: 6),
+              Icon(Remix.arrow_down_s_line, size: 14, color: theme.disabledColor),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -298,11 +518,11 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             // Bulk Delete Button
             if (controller.selectedQuestions.isNotEmpty)
               SizedBox(
-                height: 40,
+                height: 36,
                 child: DynamicButton(
                   onTap: () => controller.deleteBulk(),
                   backgroundColor: _dangerSoft,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
                   padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 16),
                   builder: (_) => Row(
                     mainAxisSize: MainAxisSize.min,
@@ -312,7 +532,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                         const SizedBox(width: 6),
                         Text(
                           'Delete (${controller.selectedQuestions.length})',
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
                         ),
                       ],
                     ],
@@ -321,22 +541,22 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
               ),
 
             // Select All Button
-            if (controller.displayItems.isNotEmpty)
+            if (controller.displayItems.isNotEmpty && !isMobile)
               InkWell(
                 onTap: controller.toggleSelectAll,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  height: 40,
-                  width: 40,
+                  height: 36,
+                  width: 36,
                   decoration: BoxDecoration(
                     color: allSelected ? _primarySoft.withOpacity(0.1) : Colors.white,
-                    border: Border.all(color: allSelected ? _primarySoft.withOpacity(0.5) : Colors.grey.shade300),
-                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: allSelected ? _primarySoft.withOpacity(0.5) : Theme.of(context).dividerColor.withOpacity(0.1)),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
                     allSelected ? Remix.checkbox_circle_fill : Remix.checkbox_blank_circle_line,
-                    size: 20,
-                    color: allSelected ? _primarySoft : Colors.grey.shade400,
+                    size: 18,
+                    color: allSelected ? _primarySoft : Theme.of(context).disabledColor,
                   ),
                 ),
               ),
@@ -344,7 +564,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             // Create Dropdown Menu
             PopupMenuButton<int>(
               tooltip: AppHelper.translate('add_new'),
-              offset: const Offset(0, 48),
+              offset: const Offset(0, 42),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               color: Colors.white,
               elevation: 4,
@@ -366,9 +586,9 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   value: 0,
                   child: Row(
                     children: [
-                      const Icon(Remix.folder_add_line, color: Color(0xFFFFB020), size: 18),
+                      const Icon(Remix.folder_add_fill, color: Color(0xFFFFB020), size: 16),
                       const SizedBox(width: 10),
-                      const Text("New Folder", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      const Text("New Folder", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
@@ -377,9 +597,9 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   value: 1,
                   child: Row(
                     children: [
-                      Icon(Remix.quill_pen_line, color: _primarySoft, size: 18),
+                      Icon(Remix.quill_pen_line, color: _primarySoft, size: 16),
                       const SizedBox(width: 10),
-                      Text(AppHelper.translate('add_new').toTitleCase(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      Text(AppHelper.translate('add_new').toTitleCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
@@ -387,9 +607,9 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   value: 2,
                   child: Row(
                     children: [
-                      const Icon(Remix.file_excel_2_line, color: Colors.teal, size: 18),
+                      const Icon(Remix.file_excel_2_line, color: Colors.teal, size: 16),
                       const SizedBox(width: 10),
-                      Text(AppHelper.translate('import_excel').toTitleCase(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      Text(AppHelper.translate('import_excel').toTitleCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
@@ -397,33 +617,40 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   value: 3,
                   child: Row(
                     children: [
-                      Icon(Remix.ri_robot_2_line, color: _primarySoft, size: 18),
+                      Icon(Remix.ri_robot_2_line, color: _primarySoft, size: 16),
                       const SizedBox(width: 10),
-                      Text(AppHelper.translate('create_with_ai').toTitleCase(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      Text(AppHelper.translate('create_with_ai').toTitleCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
               ],
               child: Container(
-                height: 40,
-                padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 16),
+                height: 36,
+                padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 14),
                 decoration: BoxDecoration(
                   color: _primarySoft,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _primarySoft.withOpacity(0.3),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Remix.add_line, color: Colors.white, size: 18),
+                    const Icon(Remix.add_line, color: Colors.white, size: 16),
                     if (!isMobile) ...[
                       const SizedBox(width: 6),
                       const Text(
                         'Create',
-                        style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ],
                     const SizedBox(width: 4),
-                    const Icon(Remix.arrow_down_s_line, color: Colors.white, size: 16),
+                    const Icon(Remix.arrow_down_s_line, color: Colors.white, size: 14),
                   ],
                 ),
               ),
@@ -448,7 +675,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
       }
 
       return SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         physics: const BouncingScrollPhysics(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -487,7 +714,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
       children: [
         Text(
           title,
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Colors.grey.shade700),
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
         ),
         Obx(() {
           int cols = 1;
@@ -510,7 +737,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             },
             child: Padding(
               padding: const EdgeInsets.all(4.0),
-              child: Icon(icon, size: 18, color: Colors.grey.shade400),
+              child: Icon(icon, size: 16, color: Theme.of(context).disabledColor),
             ),
           );
         }),
@@ -528,7 +755,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
           crossAxisCount: isMobile ? controller.folderMobileCols.value : controller.folderDesktopCols.value,
           crossAxisSpacing: 16,
           mainAxisSpacing: 16,
-          mainAxisExtent: 56,
+          mainAxisExtent: 72,
         ),
         itemCount: controller.currentGroups.length,
         itemBuilder: (context, index) {
@@ -537,7 +764,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             group: group,
             isMobile: isMobile,
             isAdmin: user?.role == 'admin' ?? false,
-            borderColor: _borderColor,
+            borderColor: Theme.of(context).dividerColor.withOpacity(0.06),
             primaryColor: _primarySoft,
             onTap: () => controller.enterGroup(group),
             onEdit: () => _showAddFolderDialog(context, existingGroup: group),
@@ -568,7 +795,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             group: group,
             isMobile: isMobile,
             isSelected: controller.selectedQuestions.contains(item.id),
-            borderColor: _borderColor,
+            borderColor: Theme.of(context).dividerColor.withOpacity(0.06),
             primaryColor: _primarySoft,
             onToggleSelect: () => controller.toggleSelection(item.id),
             onEdit: () => controller.edit(item),
@@ -611,38 +838,39 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
     return Obx(() {
       final isLoading = controller.isLoading.value;
       final hasMore = controller.hasMorePages.value;
+      final theme = Theme.of(context);
 
       return Container(
         padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(14)),
-          border: Border(top: BorderSide(color: _borderColor)),
+          color: theme.cardColor,
+          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+          border: Border(top: BorderSide(color: theme.dividerColor.withOpacity(0.06))),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
               'Showing ${controller.displayItems.length} questions in this view',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.grey.shade500),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.disabledColor),
             ),
             if (hasMore)
               SizedBox(
                 height: 32,
                 child: DynamicButton(
                   onTap: isLoading ? () {} : () => SchedulerBinding.instance.addPostFrameCallback((_) => controller.loadMore()),
-                  backgroundColor: _primarySoft.withOpacity(0.1),
-                  hoverColor: _primarySoft.withOpacity(0.2),
+                  backgroundColor: _primarySoft,
+                  hoverColor: _primarySoft,
                   borderRadius: BorderRadius.circular(8),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   builder: (_) => Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (isLoading) SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: _primarySoft, strokeWidth: 2)) else Icon(Remix.download_cloud_2_line, color: _primarySoft, size: 14),
+                      if (isLoading) SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) else Icon(Remix.download_cloud_2_line, color: Colors.white, size: 14),
                       const SizedBox(width: 6),
                       Text(
                         isLoading ? 'Loading...' : 'Load More',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _primarySoft),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
                       ),
                     ],
                   ),
@@ -840,11 +1068,11 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             onPressed: () => Navigator.pop(context),
             child: Text(
               "Cancel",
-              style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.w600),
+              style: TextStyle(color: Colors.grey.shade600, fontWeight: FontWeight.w500, fontSize: 13),
             ),
           ),
-          ElevatedButton(
-            onPressed: () {
+          DynamicButton(
+            onTap: () {
               if (isEdit) {
                 controller.updateGroup(existingGroup.id, nameCtrl.text.trim());
               } else {
@@ -852,15 +1080,9 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
               }
               Navigator.pop(context);
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _primarySoft,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              elevation: 0,
-            ),
-            child: Text(
+            builder: (isHovered) => Text(
               isEdit ? "Update" : "Create",
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: 13),
             ),
           ),
         ],
@@ -955,7 +1177,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                       child: Row(
                         children: [
                           if (node.depth > 0) ...[Icon(Remix.corner_down_right_line, color: Colors.grey.shade400, size: 18), const SizedBox(width: 8)],
-                          const Icon(Remix.folder_2_fill, color: Color(0xFFFFB020), size: 20),
+                          const Icon(Remix.folder_2_fill, color: Color(0xFF5B8DEF), size: 20),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Text(
@@ -990,7 +1212,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
 }
 
 // =========================================================================
-// CUSTOM WIDGETS (STYLED TO MATCH NEW LAYOUT)
+// CUSTOM WIDGETS
 // =========================================================================
 
 class _FolderCardWidget extends StatefulWidget {
@@ -1022,54 +1244,6 @@ class _FolderCardWidget extends StatefulWidget {
 
 class _FolderCardWidgetState extends State<_FolderCardWidget> {
   bool isHovered = false;
-  Offset? _tapPosition;
-
-  void _showMenuManual() {
-    if (_tapPosition == null) return;
-
-    showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(_tapPosition!.dx, _tapPosition!.dy, _tapPosition!.dx, _tapPosition!.dy),
-      items: [
-        PopupMenuItem(
-          value: 'edit',
-          child: Row(
-            children: [
-              Icon(Remix.edit_box_line, size: 16, color: widget.primaryColor),
-              const SizedBox(width: 10),
-              const Text("Rename", style: TextStyle(fontSize: 13)),
-            ],
-          ),
-        ),
-        const PopupMenuItem(
-          value: 'move',
-          child: Row(
-            children: [
-              Icon(Remix.folder_transfer_line, size: 16),
-              SizedBox(width: 10),
-              Text("Move Folder", style: TextStyle(fontSize: 13)),
-            ],
-          ),
-        ),
-        const PopupMenuItem(
-          value: 'delete',
-          child: Row(
-            children: [
-              Icon(Remix.delete_bin_4_line, size: 16, color: Colors.redAccent),
-              SizedBox(width: 10),
-              Text("Delete", style: TextStyle(fontSize: 13, color: Colors.redAccent)),
-            ],
-          ),
-        ),
-      ],
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ).then((value) {
-      if (value == 'edit') widget.onEdit();
-      if (value == 'move') widget.onMove();
-      if (value == 'delete') widget.onDelete();
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1077,47 +1251,105 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
       onEnter: (_) => setState(() => isHovered = true),
       onExit: (_) => setState(() => isHovered = false),
       child: GestureDetector(
-        onTapDown: (details) => _tapPosition = details.globalPosition,
-        onSecondaryTapDown: (details) {
-          _tapPosition = details.globalPosition;
-          _showMenuManual();
-        },
-        onLongPress: _showMenuManual,
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: isHovered ? widget.primaryColor.withOpacity(0.4) : widget.borderColor),
             boxShadow: isHovered ? [BoxShadow(color: widget.primaryColor.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))] : [],
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const Icon(Remix.folder_3_fill, color: Color(0xFFFFB020), size: 28),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: widget.primaryColor.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Remix.folder_2_fill, color: widget.primaryColor, size: 20),
+              ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  widget.group.title ?? 'Untitled',
-                  style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black87, fontSize: 13),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.group.title ?? 'Untitled',
+                      style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(Remix.user_3_line, size: 11, color: Theme.of(context).disabledColor),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            widget.group.authorName ?? 'Unknown Author',
+                            style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              if (!widget.isMobile)
-                AnimatedOpacity(
-                  opacity: isHovered ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: IconButton(
-                    icon: Icon(Remix.more_2_fill, color: Colors.grey.shade400, size: 20),
-                    splashRadius: 20,
-                    constraints: const BoxConstraints(),
-                    padding: EdgeInsets.zero,
-                    onPressed: _showMenuManual,
-                  ),
+              AnimatedOpacity(
+                opacity: (isHovered || widget.isMobile) ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 200),
+                child: PopupMenuButton<String>(
+                  icon: Icon(Remix.more_2_fill, color: Theme.of(context).disabledColor, size: 18),
+                  padding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  elevation: 4,
+                  tooltip: "Options",
+                  onSelected: (value) {
+                    if (value == 'edit') widget.onEdit();
+                    if (value == 'move') widget.onMove();
+                    if (value == 'delete') widget.onDelete();
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Row(
+                        children: [
+                          Icon(Remix.edit_box_line, size: 16, color: widget.primaryColor),
+                          const SizedBox(width: 10),
+                          const Text("Rename", style: TextStyle(fontSize: 13)),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'move',
+                      child: Row(
+                        children: [
+                          Icon(Remix.folder_transfer_line, size: 16),
+                          SizedBox(width: 10),
+                          Text("Move Folder", style: TextStyle(fontSize: 13)),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(Remix.delete_bin_4_line, size: 16, color: Colors.redAccent),
+                          SizedBox(width: 10),
+                          Text("Delete", style: TextStyle(fontSize: 13, color: Colors.redAccent)),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
+              ),
             ],
           ),
         ),
@@ -1161,57 +1393,6 @@ class _QuestionCardWidget extends StatefulWidget {
 
 class _QuestionCardWidgetState extends State<_QuestionCardWidget> {
   bool isHovered = false;
-  Offset? _tapPosition;
-
-  void _showMenuManual() {
-    if (_tapPosition == null) return;
-
-    showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(_tapPosition!.dx, _tapPosition!.dy, _tapPosition!.dx, _tapPosition!.dy),
-      items: [
-        PopupMenuItem(
-          value: 'edit',
-          child: Row(
-            children: [
-              Icon(Remix.edit_box_line, size: 16, color: widget.primaryColor),
-              const SizedBox(width: 10),
-              const Text('Edit', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-            ],
-          ),
-        ),
-        const PopupMenuItem(
-          value: 'move',
-          child: Row(
-            children: [
-              Icon(Remix.folder_transfer_line, size: 16),
-              SizedBox(width: 10),
-              Text('Move to Folder', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'delete',
-          child: Row(
-            children: [
-              Icon(Remix.delete_bin_4_line, size: 16, color: Colors.red.shade400),
-              const SizedBox(width: 10),
-              const Text(
-                'Delete',
-                style: TextStyle(fontSize: 13, color: Colors.red, fontWeight: FontWeight.w500),
-              ),
-            ],
-          ),
-        ),
-      ],
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ).then((value) {
-      if (value == 'edit') widget.onEdit();
-      if (value == 'move') widget.onMove();
-      if (value == 'delete') widget.onDelete();
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1220,16 +1401,10 @@ class _QuestionCardWidgetState extends State<_QuestionCardWidget> {
       onExit: (_) => setState(() => isHovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
-        onTapDown: (details) => _tapPosition = details.globalPosition,
-        onSecondaryTapDown: (details) {
-          _tapPosition = details.globalPosition;
-          _showMenuManual();
-        },
-        onLongPress: _showMenuManual,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           decoration: BoxDecoration(
-            color: widget.isSelected ? widget.primaryColor.withOpacity(0.02) : Colors.white,
+            color: widget.isSelected ? widget.primaryColor.withOpacity(0.02) : Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: widget.isSelected ? widget.primaryColor.withOpacity(0.5) : (isHovered ? widget.primaryColor.withOpacity(0.3) : widget.borderColor),
@@ -1273,43 +1448,82 @@ class _QuestionCardWidgetState extends State<_QuestionCardWidget> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: Colors.grey.shade50,
+                          color: Theme.of(context).scaffoldBackgroundColor,
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: Colors.grey.shade200),
+                          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
                         ),
                         child: Text(
                           QuestionModel.questionTypeText(widget.question.questionType) ?? '',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.grey.shade600),
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Theme.of(context).disabledColor),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ),
                   ),
-                  if (!widget.isMobile)
-                    AnimatedOpacity(
-                      opacity: isHovered ? 1.0 : 0.0,
-                      duration: const Duration(milliseconds: 200),
-                      child: IconButton(
-                        icon: Icon(Remix.more_2_fill, color: Colors.grey.shade400, size: 18),
-                        constraints: const BoxConstraints(),
-                        padding: EdgeInsets.zero,
-                        splashRadius: 20,
-                        onPressed: _showMenuManual,
-                      ),
+                  AnimatedOpacity(
+                    opacity: (isHovered || widget.isMobile) ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 200),
+                    child: PopupMenuButton<String>(
+                      icon: Icon(Remix.more_2_fill, color: Theme.of(context).disabledColor, size: 18),
+                      padding: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      elevation: 4,
+                      tooltip: "Options",
+                      onSelected: (value) {
+                        if (value == 'edit') widget.onEdit();
+                        if (value == 'move') widget.onMove();
+                        if (value == 'delete') widget.onDelete();
+                      },
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Row(
+                            children: [
+                              Icon(Remix.edit_box_line, size: 16, color: widget.primaryColor),
+                              const SizedBox(width: 10),
+                              const Text('Edit', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'move',
+                          child: Row(
+                            children: [
+                              Icon(Remix.folder_transfer_line, size: 16),
+                              SizedBox(width: 10),
+                              Text('Move to Folder', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(Remix.delete_bin_4_line, size: 16, color: Colors.red.shade400),
+                              const SizedBox(width: 10),
+                              const Text(
+                                'Delete',
+                                style: TextStyle(fontSize: 13, color: Colors.red, fontWeight: FontWeight.w500),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
                 ],
               ),
               const SizedBox(height: 14),
               ViewQuestionContent(question: widget.question),
               const SizedBox(height: 14),
-              Divider(height: 1, color: Colors.grey.shade100),
+              Divider(height: 1, color: Theme.of(context).dividerColor.withOpacity(0.1)),
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _buildMetaTag(Remix.medal_line, '${widget.question.mark} Marks', const Color(0xFFF6C23E)),
-                  Icon(Remix.arrow_right_s_line, size: 16, color: Colors.grey.shade300),
+                  Icon(Remix.arrow_right_s_line, size: 16, color: Theme.of(context).disabledColor.withOpacity(0.5)),
                 ],
               ),
             ],

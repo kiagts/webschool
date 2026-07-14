@@ -6,6 +6,8 @@ import 'package:skulhub/config/routes/app_routes.dart';
 import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/features/backend/classroom/components/class_members.dart';
 import 'package:skulhub/features/backend/classroom/components/class_today_slots.dart';
+import 'package:skulhub/features/backend/classroom/components/class_statistic_component.dart';
+import 'package:skulhub/features/backend/classroom/components/class_active_task_quiz_component.dart';
 import 'package:skulhub/features/backend/classroom/controllers/classroom_controller.dart';
 import 'package:skulhub/features/backend/classroom/views/class_routine_screen.dart';
 import 'package:skulhub/features/backend/classroom/views/class_subject_screen.dart';
@@ -44,175 +46,213 @@ class ClassroomDetailParentScreen extends StatelessWidget {
   }
 
   // ===========================================================================
-  // MOBILE & TABLET LAYOUT (Sama seperti screen student)
+  // MOBILE & TABLET LAYOUT (Selaras dengan classroom_detail_screen)
   // ===========================================================================
   Widget _buildMobileTabletLayout(BuildContext context, {required bool isTablet}) {
-    final double horizontalPadding = isTablet ? kSpacing * 2.5 : kSpacing * 1.5;
+    return Obx(() {
+      final currentChild = controller.selectedChild.value ?? student;
+      final double horizontalPadding = isTablet ? kSpacing * 2.5 : kSpacing * 1.5;
 
-    final subjectCard = Expanded(
-      child: _buildCompactMenuCard(
-        context,
-        title: AppHelper.translate('subject').toTitleCase(),
-        icon: Remix.book_open_line,
-        color: const Color(0xFF3B82F6),
-        onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: classroom)),
-      ),
-    );
+      final subjectCard = Expanded(
+        child: _buildCompactMenuCard(
+          context,
+          title: AppHelper.translate('subject').toTitleCase(),
+          icon: Remix.book_open_line,
+          color: const Color(0xFF3B82F6),
+          onTap: () => AppRoutes.pushGlobalScreen(child: ClassSubjectScreen(classroom: classroom)),
+        ),
+      );
 
-    final attendanceCard = Expanded(
-      child: _buildCompactMenuCard(
-        context,
-        title: AppHelper.translate('attendance').toTitleCase(),
-        icon: Remix.calendar_check_line,
-        color: const Color(0xFF10B981),
-        onTap: () {
-          AppRoutes.pushGlobalScreen(
-            child: SubjectAttendanceStudentViewScreen(
-              classroom: classroom,
-              user: student ?? UserModel(),
+      final attendanceCard = Expanded(
+        child: _buildCompactMenuCard(
+          context,
+          title: AppHelper.translate('attendance').toTitleCase(),
+          icon: Remix.calendar_check_line,
+          color: const Color(0xFF10B981),
+          onTap: () {
+            AppRoutes.pushGlobalScreen(
+              child: SubjectAttendanceStudentViewScreen(
+                classroom: classroom,
+                user: currentChild ?? UserModel(),
+              ),
+            );
+          },
+        ),
+      );
+
+      final timetableCard = Expanded(
+        child: _buildCompactMenuCard(
+          context,
+          title: AppHelper.translate('timetable').toTitleCase(),
+          icon: Remix.time_line,
+          color: const Color(0xFF8B5CF6),
+          onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: classroom.id ?? 'xxx')),
+        ),
+      );
+
+      final usersCard = Expanded(
+        child: _buildCompactMenuCard(
+          context,
+          title: AppHelper.translate('users').toTitleCase(),
+          icon: Remix.team_line,
+          color: const Color(0xFFF43F5E),
+          onTap: () => _openMembersSheet(context),
+        ),
+      );
+
+      final reportCard = Expanded(
+        child: _buildCompactMenuCard(
+          context,
+          title: AppHelper.translate('report').toTitleCase(),
+          icon: Remix.bar_chart_box_line,
+          color: const Color(0xFF06B6D4),
+          onTap: () {
+            if (currentChild == null) return;
+            AppRoutes.pushGlobalScreen(
+              child: StudentReportViewScreen(classroom: classroom, student: currentChild),
+            );
+          },
+        ),
+      );
+
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 1. Futuristic Header
+            Padding(
+              padding: EdgeInsets.fromLTRB(horizontalPadding, kSpacing * 0.5, horizontalPadding, kSpacing * 1.5),
+              child: _buildFuturisticHeader(context, !isTablet, currentChild),
             ),
-          );
-        },
-      ),
-    );
 
-    final timetableCard = Expanded(
-      child: _buildCompactMenuCard(
-        context,
-        title: AppHelper.translate('timetable').toTitleCase(),
-        icon: Remix.time_line,
-        color: const Color(0xFF8B5CF6),
-        onTap: () => AppRoutes.pushGlobalScreen(child: ClassRoutineScreen(classroomId: classroom.id ?? 'xxx')),
-      ),
-    );
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+              child: ClassStatisticComponent(classroomId: classroom.id ?? ''),
+            ),
 
-    final usersCard = Expanded(
-      child: _buildCompactMenuCard(
-        context,
-        title: AppHelper.translate('users').toTitleCase(),
-        icon: Remix.team_line,
-        color: const Color(0xFFF43F5E),
-        onTap: () => _openMembersSheet(context),
-      ),
-    );
-
-    final reportCard = Expanded(
-      child: _buildCompactMenuCard(
-        context,
-        title: AppHelper.translate('report').toTitleCase(),
-        icon: Remix.bar_chart_box_line,
-        color: const Color(0xFF06B6D4),
-        onTap: () {
-          if (student == null) return;
-          AppRoutes.pushGlobalScreen(
-            child: StudentReportViewScreen(classroom: classroom, student: student!),
-          );
-        },
-      ),
-    );
-
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 1. Futuristic Header
-          Padding(
-            padding: EdgeInsets.fromLTRB(horizontalPadding, kSpacing * 0.5, horizontalPadding, kSpacing * 1.5),
-            child: _buildFuturisticHeader(context, !isTablet),
-          ),
-
-          // 2. Compact Menu Grid Adaptif (Parent tidak ada Lesson program)
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-            child: isTablet
-                ? Column(
-                    children: [
-                      Row(
-                        children: [
-                          subjectCard,
-                          const SizedBox(width: kSpacing),
-                          attendanceCard,
-                          const SizedBox(width: kSpacing),
-                          timetableCard,
-                        ],
-                      ),
-                      const SizedBox(height: kSpacing),
-                      Row(
-                        children: [
-                          usersCard,
-                          const SizedBox(width: kSpacing),
-                          reportCard,
-                          const SizedBox(width: kSpacing),
-                          Expanded(child: const SizedBox()), // Spacer agar rata kiri
-                        ],
-                      ),
-                    ],
-                  )
-                : Column(
-                    children: [
-                      Row(
-                        children: [
-                          subjectCard,
-                          const SizedBox(width: kSpacing),
-                          attendanceCard,
-                        ],
-                      ),
-                      const SizedBox(height: kSpacing),
-                      Row(
-                        children: [
-                          timetableCard,
-                          const SizedBox(width: kSpacing),
-                          usersCard,
-                        ],
-                      ),
-                      const SizedBox(height: kSpacing),
-                      Row(
-                        children: [
-                          reportCard,
-                          const SizedBox(width: kSpacing),
-                          Expanded(child: const SizedBox()),
-                        ],
-                      ),
-                    ],
-                  ),
-          ),
-
-          const SizedBox(height: kSpacing * 2.5),
-
-          // 3. Content Sections
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClassTodaySlots(
-                  classroomId: classroom.id ?? '',
-                  key: ValueKey(classroom.id),
-                  user: student ?? UserModel(),
+            const SizedBox(height: kSpacing * 1.5),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+              child: Text(
+                AppHelper.translate('menu_access').toTitleCase(),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Theme.of(context).colorScheme.onSurface,
+                  letterSpacing: 0.5,
                 ),
-                const SizedBox(height: kSpacing * 3.5),
-              ],
+              ),
             ),
-          ),
-          const SafeArea(top: false, child: SizedBox()),
-        ],
-      ),
-    );
+            const SizedBox(height: kSpacing),
+
+            // 2. Compact Menu Grid Adaptif (Parent tidak ada Lesson program -> 5 items)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+              child: isTablet
+                  ? Column(
+                      children: [
+                        Row(
+                          children: [
+                            subjectCard,
+                            const SizedBox(width: kSpacing),
+                            attendanceCard,
+                            const SizedBox(width: kSpacing),
+                            timetableCard,
+                          ],
+                        ),
+                        const SizedBox(height: kSpacing),
+                        Row(
+                          children: [
+                            usersCard,
+                            const SizedBox(width: kSpacing),
+                            reportCard,
+                            const SizedBox(width: kSpacing),
+                            Expanded(child: const SizedBox()), // Spacer
+                          ],
+                        ),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        Row(
+                          children: [
+                            subjectCard,
+                            const SizedBox(width: kSpacing),
+                            attendanceCard,
+                          ],
+                        ),
+                        const SizedBox(height: kSpacing),
+                        Row(
+                          children: [
+                            timetableCard,
+                            const SizedBox(width: kSpacing),
+                            usersCard,
+                          ],
+                        ),
+                        const SizedBox(height: kSpacing),
+                        Row(
+                          children: [
+                            reportCard,
+                            const SizedBox(width: kSpacing),
+                            Expanded(child: const SizedBox()), // Spacer
+                          ],
+                        ),
+                      ],
+                    ),
+            ),
+
+            const SizedBox(height: kSpacing * 2.5),
+
+            // 3. Content Sections
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClassTodaySlots(
+                    classroomId: classroom.id ?? '',
+                    key: ValueKey('${classroom.id}_${currentChild?.id}'), // Force update bila child ganti
+                    user: currentChild ?? UserModel(),
+                  ),
+                  const SizedBox(height: kSpacing * 3.5),
+                ],
+              ),
+            ),
+            const SafeArea(top: false, child: SizedBox()),
+          ],
+        ),
+      );
+    });
   }
 
   // ===========================================================================
-  // DESKTOP LAYOUT
+  // DESKTOP LAYOUT (Selaras dengan classroom_detail_screen)
   // ===========================================================================
   Widget _buildDesktopLayout(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1100),
+    return Obx(() {
+      final currentChild = controller.selectedChild.value ?? student;
+
+      return Center(
         child: ListView(
           cacheExtent: 100000,
           padding: const EdgeInsets.fromLTRB(kSpacing * 2.5, kSpacing, kSpacing * 2.5, kSpacing * 2.5),
           children: [
-            _buildFuturisticHeader(context, false),
+            _buildFuturisticHeader(context, false, currentChild),
             const SizedBox(height: kSpacing * 2),
+
+            ClassStatisticComponent(classroomId: classroom.id ?? ''),
+
+            const SizedBox(height: kSpacing * 1.5),
+            Text(
+              AppHelper.translate('menu_access').toTitleCase(),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).colorScheme.onSurface,
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: kSpacing),
 
             Wrap(
               spacing: kSpacing,
@@ -236,7 +276,7 @@ class ClassroomDetailParentScreen extends StatelessWidget {
                     AppRoutes.pushGlobalScreen(
                       child: SubjectAttendanceStudentViewScreen(
                         classroom: classroom,
-                        user: student ?? UserModel(),
+                        user: currentChild ?? UserModel(),
                       ),
                     );
                   },
@@ -264,32 +304,32 @@ class ClassroomDetailParentScreen extends StatelessWidget {
                   color: const Color(0xFF06B6D4),
                   width: 170,
                   onTap: () {
-                    if (student == null) return;
+                    if (currentChild == null) return;
                     AppRoutes.pushGlobalScreen(
-                      child: StudentReportViewScreen(classroom: classroom, student: student!),
+                      child: StudentReportViewScreen(classroom: classroom, student: currentChild),
                     );
                   },
                 ),
               ],
             ),
-            const SizedBox(height: kSpacing * 3),
 
+            const SizedBox(height: kSpacing * 1.5),
             ClassTodaySlots(
               classroomId: classroom.id ?? '',
-              key: ValueKey(classroom.id),
-              user: student ?? UserModel(),
+              key: ValueKey('${classroom.id}_${currentChild?.id}'),
+              user: currentChild ?? UserModel(),
             ),
           ],
         ),
-      ),
-    );
+      );
+    });
   }
 
   // ===========================================================================
   // WIDGETS
   // ===========================================================================
 
-  Widget _buildFuturisticHeader(BuildContext context, bool isMobile) {
+  Widget _buildFuturisticHeader(BuildContext context, bool isMobile, UserModel? currentChild) {
     final theme = Theme.of(context);
 
     return Container(
@@ -310,69 +350,66 @@ class ClassroomDetailParentScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Row 1: Student Switcher
-          Obx(() {
-            final currentChild = controller.selectedChild.value ?? student;
-            return PopupMenuButton<UserModel>(
-              tooltip: "Switch Child",
-              offset: const Offset(0, 40),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              itemBuilder: (context) {
-                return controller.myChildren.map((child) {
-                  return PopupMenuItem(
-                    value: child,
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 14,
-                          backgroundImage: NetworkImage(child.image ?? ''),
-                          backgroundColor: theme.primaryColor.withOpacity(0.1),
-                          onBackgroundImageError: (_, __) {},
-                          child: child.image == null ? Icon(Remix.user_line, size: 14, color: theme.primaryColor) : null,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(child.name ?? "Student", style: const TextStyle(fontSize: 13)),
-                        if (child.id == currentChild?.id) ...[
-                          const Spacer(),
-                          Icon(Remix.check_line, size: 16, color: theme.primaryColor),
-                        ],
+          // Row 1: Student Switcher (Fitur khusus Parent)
+          PopupMenuButton<UserModel>(
+            tooltip: "Switch Child",
+            offset: const Offset(0, 40),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            itemBuilder: (context) {
+              return controller.myChildren.map((child) {
+                return PopupMenuItem(
+                  value: child,
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 14,
+                        backgroundImage: NetworkImage(child.image ?? ''),
+                        backgroundColor: theme.primaryColor.withOpacity(0.1),
+                        onBackgroundImageError: (_, __) {},
+                        child: child.image == null ? Icon(Remix.user_line, size: 14, color: theme.primaryColor) : null,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(child.name ?? "Student", style: const TextStyle(fontSize: 13)),
+                      if (child.id == currentChild?.id) ...[
+                        const Spacer(),
+                        Icon(Remix.check_line, size: 16, color: theme.primaryColor),
                       ],
-                    ),
-                  );
-                }).toList();
-              },
-              onSelected: (selected) {
-                if (selected.id != currentChild?.id) {
-                  controller.selectChild(selected);
-                }
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: theme.primaryColor.withOpacity(0.05),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: theme.primaryColor.withOpacity(0.2)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Remix.parent_line, color: theme.primaryColor, size: 14),
-                    const SizedBox(width: 8),
-                    Text(
-                      "Viewing for ${currentChild?.name ?? 'Student'}",
-                      style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.w600, fontSize: 11),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(Remix.arrow_down_s_line, color: theme.primaryColor, size: 16),
-                  ],
-                ),
+                    ],
+                  ),
+                );
+              }).toList();
+            },
+            onSelected: (selected) {
+              if (selected.id != currentChild?.id) {
+                controller.selectChild(selected);
+              }
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: theme.primaryColor.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: theme.primaryColor.withOpacity(0.2)),
               ),
-            );
-          }),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Remix.parent_line, color: theme.primaryColor, size: 14),
+                  const SizedBox(width: 8),
+                  Text(
+                    "Viewing for ${currentChild?.name ?? 'Student'}",
+                    style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.w600, fontSize: 11),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Remix.arrow_down_s_line, color: theme.primaryColor, size: 16),
+                ],
+              ),
+            ),
+          ),
 
           const SizedBox(height: 16),
 
-          // Row 2: Classroom Info
+          // Row 2: Classroom Info (Style mengacu ke classroom_detail_screen)
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -422,15 +459,18 @@ class ClassroomDetailParentScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Text(
-                      classroom.name ?? AppHelper.translate('classroom'),
-                      style: TextStyle(
-                        fontSize: isMobile ? 16 : 18,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurface,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+                      child: Text(
+                        classroom.name ?? AppHelper.translate('classroom'),
+                        style: TextStyle(
+                          fontSize: isMobile ? 16 : 18,
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),

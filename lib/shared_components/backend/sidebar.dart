@@ -349,9 +349,20 @@ class _SidebarState extends State<Sidebar> {
                   ),
                   child: Column(
                     children: [
-                      // Panggilan _buildSubMenuItem sekarang TANPA IKON
+                      // Menu Institution Attendance (Admin & Teacher)
                       if (userData?.role == 'admin' || userData?.role == 'teacher') _buildSubMenuItem(context, "institution_attendance", AppUrl.institutionAttendanceReport, primaryColor, textInactive),
+
+                      // Menu Teacher Attendance (Teacher)
                       if (userData?.role == 'teacher') _buildSubMenuItem(context, "teacher_attendance", AppUrl.teacherAttendance, primaryColor, textInactive),
+
+                      // TAMBAHAN: Menu Manage Teacher Attendance (Admin)
+                      if (userData?.role == 'admin') _buildSubMenuItem(context, "manage_teacher_attendance", AppUrl.manageTeacherAttendance, primaryColor, textInactive),
+
+                      // TAMBAHAN: Menu Subject Attendance Teacher Report (Admin & Teacher)
+                      if (userData?.role == 'admin' || userData?.role == 'teacher') _buildSubMenuItem(context, "subject_attendance_teacher", AppUrl.subjectAttendanceTeacherReport, primaryColor, textInactive),
+
+                      // TAMBAHAN: Menu Subject Attendance Student Report (Admin & Teacher)
+                      if (userData?.role == 'admin' || userData?.role == 'teacher') _buildSubMenuItem(context, "subject_attendance_student", AppUrl.subjectAttendanceStudentReport, primaryColor, textInactive),
                     ],
                   ),
                 )

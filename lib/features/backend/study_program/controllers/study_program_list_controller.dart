@@ -1,3 +1,4 @@
+// study_program_list_controller.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -5,6 +6,7 @@ import 'package:skulhub/controller/user_controller.dart';
 import 'package:skulhub/models/curriculum/study_program.dart';
 import 'package:skulhub/models/user/user_model.dart';
 import 'package:skulhub/models/subject/subject_model.dart';
+import 'package:skulhub/models/teracher/teaching_assignment_model.dart';
 import 'package:skulhub/reference/firebase_reference.dart';
 import 'package:skulhub/utils/services/academy_service.dart';
 import 'package:skulhub/utils/services/user_service.dart';
@@ -29,10 +31,39 @@ class StudyProgramListController extends GetxController {
   final searchQuery = ''.obs;
   String _lastSearchQuery = '';
 
+  // --- FILTER STATE (MODULAR) ---
+  final selectedTeacherFilter = Rxn<UserModel>();
+  final selectedSubjectFilter = Rxn<SubjectModel>();
+  final filterSubjects = <SubjectModel>[].obs;
+
   @override
   void onInit() {
     super.onInit();
     getData();
+    _loadFilterSubjects();
+  }
+
+  // Mengambil daftar Subject untuk filter BottomSheet
+  Future<void> _loadFilterSubjects() async {
+    try {
+      if (user.value?.role == 'admin') {
+        // Admin bisa memilih semua subject tanpa batasan teacher
+        final subs = await AcademyService.getSubject('');
+        filterSubjects.assignAll(subs);
+      } else {
+        // Teacher hanya filter subject yang ditugaskan kepada mereka
+        final teacherId = user.value?.id ?? '';
+        final assignments = await dbRefs.teachingAssignmentRef.where('teacher_id', isEqualTo: teacherId).get();
+        final subjectIds = assignments.docs.map((doc) => TeachingAssignmentModel.fromFirestore(doc).subjectId).where((id) => id != null).cast<String>().toSet().toList();
+
+        if (subjectIds.isNotEmpty) {
+          final subs = await AcademyService.getSubjectByListId(subjectIds);
+          filterSubjects.assignAll(subs);
+        }
+      }
+    } catch (e) {
+      debugPrint('Error loading filter subjects: $e');
+    }
   }
 
   Future<void> getData() async {
@@ -50,12 +81,8 @@ class StudyProgramListController extends GetxController {
       QuerySnapshot querySnapshot = await query.get();
       List<StudyProgram> fetchedItems = querySnapshot.docs.map<StudyProgram>((doc) => StudyProgram.fromFirestore(doc)).toList();
 
-      // --- PROSES MIGRASI DENORMALISASI & SEARCH INDEX ---
       bool needsMigration = fetchedItems.any((item) => item.authorName == null || item.subjectName == null || item.searchIndex == null || (item.searchIndex ?? []).isEmpty);
-
-      if (needsMigration) {
-        await _runDenormalizationBatch(fetchedItems);
-      }
+      if (needsMigration) await _runDenormalizationBatch(fetchedItems);
 
       items.assignAll(fetchedItems);
       items.sort((a, b) => a.name.compareTo(b.name));
@@ -70,21 +97,16 @@ class StudyProgramListController extends GetxController {
     }
   }
 
-  // --- BATCH PROCESS UNTUK DENORMALISASI (Self-Healing) ---
   Future<void> _runDenormalizationBatch(List<StudyProgram> currentList) async {
     final userIdsToFetch = currentList.where((p) => p.authorName == null).map((p) => p.userId).toSet().toList();
     final subjectIdsToFetch = currentList.where((p) => p.subjectName == null).map((p) => p.subjectId).toSet().toList();
 
     List<UserModel> fetchedUsers = [];
-    if (userIdsToFetch.isNotEmpty) {
-      fetchedUsers = await UserService.getUserByListId(userIdsToFetch.cast<String>());
-    }
+    if (userIdsToFetch.isNotEmpty) fetchedUsers = await UserService.getUserByListId(userIdsToFetch.cast<String>());
     Map<String, String> userMap = {for (var u in fetchedUsers) u.id!: u.name ?? 'Unknown User'};
 
     List<SubjectModel> fetchedSubjects = [];
-    if (subjectIdsToFetch.isNotEmpty) {
-      fetchedSubjects = await AcademyService.getSubjectByListId(subjectIdsToFetch.cast<String>());
-    }
+    if (subjectIdsToFetch.isNotEmpty) fetchedSubjects = await AcademyService.getSubjectByListId(subjectIdsToFetch.cast<String>());
     Map<String, String> subjectMap = {for (var s in fetchedSubjects) s.id!: s.name ?? 'Unknown Subject'};
 
     var batch = FirebaseFirestore.instance.batch();
@@ -96,7 +118,6 @@ class StudyProgramListController extends GetxController {
 
       String newAuthor = p.authorName ?? userMap[p.userId] ?? 'Unknown User';
       String newSubject = p.subjectName ?? subjectMap[p.subjectId] ?? 'Unknown Subject';
-
       if (p.authorName == null || p.subjectName == null) changed = true;
 
       List<String> newIndex = _generateSearchIndex('${p.name} ${p.academicYear} $newAuthor $newSubject');
@@ -104,12 +125,7 @@ class StudyProgramListController extends GetxController {
 
       if (changed) {
         currentList[i] = p.copyWith(authorName: newAuthor, subjectName: newSubject, searchIndex: newIndex);
-
-        batch.update(dbRefs.studyProgramRef.doc(p.id), {
-          'authorName': newAuthor,
-          'subjectName': newSubject,
-          'searchIndex': newIndex,
-        });
+        batch.update(dbRefs.studyProgramRef.doc(p.id), {'authorName': newAuthor, 'subjectName': newSubject, 'searchIndex': newIndex});
         count++;
       }
 
@@ -119,31 +135,23 @@ class StudyProgramListController extends GetxController {
         count = 0;
       }
     }
-
-    if (count > 0) {
-      await batch.commit();
-    }
+    if (count > 0) await batch.commit();
   }
 
   List<String> _generateSearchIndex(String text) {
     final Set<String> index = {};
     final words = text.toLowerCase().split(RegExp(r'\s+'));
-
     for (var word in words) {
       word = word.replaceAll(RegExp(r'[^a-z0-9]'), '');
       if (word.isEmpty) continue;
-
       index.add(word);
       if (word.length >= 3) {
-        for (int i = 3; i <= word.length; i++) {
-          index.add(word.substring(0, i));
-        }
+        for (int i = 3; i <= word.length; i++) index.add(word.substring(0, i));
       }
     }
     return index.toList();
   }
 
-  // --- UPDATE DATA LOKAL SECARA INSTAN ---
   void updateDisplayItems() {
     if (_lastSearchQuery != searchQuery.value) {
       currentPage.value = 1;
@@ -154,15 +162,27 @@ class StudyProgramListController extends GetxController {
 
     if (searchQuery.value.trim().isNotEmpty) {
       final query = searchQuery.value.trim().toLowerCase();
-      filteredItems = items.where((item) {
-        return item.searchIndex?.contains(query) ?? false;
-      }).toList();
+      filteredItems = items.where((item) => item.searchIndex?.contains(query) ?? false).toList();
     }
 
-    final int itemsToShow = currentPage.value * pageSize;
-    final newDisplayList = filteredItems.take(itemsToShow).toList();
+    // Terapkan Filter Berdasarkan Model Tersimpan
+    if (selectedTeacherFilter.value != null) {
+      filteredItems = filteredItems.where((item) => item.userId == selectedTeacherFilter.value!.id || item.authorName == selectedTeacherFilter.value!.name).toList();
+    }
+    if (selectedSubjectFilter.value != null) {
+      filteredItems = filteredItems.where((item) => item.subjectId == selectedSubjectFilter.value!.id || item.subjectName == selectedSubjectFilter.value!.name).toList();
+    }
 
-    hasMorePages.value = itemsToShow < filteredItems.length;
+    // --- BAGIAN YANG DIPERBAIKI ---
+
+    // 1. Update jumlah total item berdasarkan hasil filter
+    totalItems.value = filteredItems.length;
+
+    // 2. Gunakan logika Pagination (Skip & Take) bukan Load More
+    int start = (currentPage.value - 1) * pageSize;
+    final newDisplayList = filteredItems.skip(start).take(pageSize).toList();
+
+    hasMorePages.value = (start + pageSize) < filteredItems.length;
 
     displayItems.assignAll(newDisplayList);
     update();
@@ -174,13 +194,8 @@ class StudyProgramListController extends GetxController {
       final learningUnitSnapshot = await dbRefs.learningUnitRef.where('studyProgramId', isEqualTo: studyProgramId).get();
       final activitySnapshot = await dbRefs.activityRef.where('studyProgramId', isEqualTo: studyProgramId).get();
 
-      return {
-        'modules': moduleSnapshot.docs,
-        'learningUnits': learningUnitSnapshot.docs,
-        'activities': activitySnapshot.docs,
-      };
+      return {'modules': moduleSnapshot.docs, 'learningUnits': learningUnitSnapshot.docs, 'activities': activitySnapshot.docs};
     } catch (e) {
-      debugPrint('Error checking associated data: $e');
       return {'modules': [], 'learningUnits': [], 'activities': []};
     }
   }
@@ -194,7 +209,6 @@ class StudyProgramListController extends GetxController {
       cancelText: 'No',
       onConfirm: () async {
         final associatedData = await checkAssociatedData(studyProgramId);
-
         final modules = associatedData['modules'] as List<QueryDocumentSnapshot>;
         final learningUnits = associatedData['learningUnits'] as List<QueryDocumentSnapshot>;
         final activities = associatedData['activities'] as List<QueryDocumentSnapshot>;
@@ -214,7 +228,6 @@ class StudyProgramListController extends GetxController {
             try {
               isLoading.value = true;
               final batch = FirebaseFirestore.instance.batch();
-
               batch.delete(dbRefs.studyProgramRef.doc(studyProgramId));
               for (var module in modules) batch.delete(dbRefs.learningModuleRef.doc(module.id));
               for (var unit in learningUnits) batch.delete(dbRefs.learningUnitRef.doc(unit.id));
@@ -222,10 +235,9 @@ class StudyProgramListController extends GetxController {
               await batch.commit();
               isLoading.value = false;
               await refreshData();
-              AppSnackbar.success(context, 'Study program and associated data deleted successfully.');
+              AppSnackbar.success(context, 'Study program deleted successfully.');
             } catch (e) {
-              debugPrint('Error deleting study program: $e');
-              AppSnackbar.error(context, 'Failed to delete study program: $e');
+              AppSnackbar.error(context, 'Failed to delete: $e');
             } finally {
               isLoading.value = false;
             }
@@ -237,6 +249,8 @@ class StudyProgramListController extends GetxController {
 
   Future<void> refreshData() async {
     currentPage.value = 1;
+    selectedTeacherFilter.value = null;
+    selectedSubjectFilter.value = null;
     items.clear();
     displayItems.clear();
     await getData();

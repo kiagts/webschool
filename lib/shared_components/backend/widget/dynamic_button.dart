@@ -24,7 +24,7 @@ class DynamicButton extends StatelessWidget {
     this.hoverStrokeColor,
     this.padding,
     // Increased default size and radius for modern look
-    this.minimumSize = const Size(48, 48),
+    this.minimumSize = const Size(45, 45),
     this.borderRadius = const BorderRadius.all(Radius.circular(12)),
     this.isLoading = false,
     this.loadingColor = Colors.white,

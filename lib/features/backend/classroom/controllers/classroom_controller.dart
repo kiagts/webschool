@@ -36,12 +36,54 @@ class ClassroomController extends GetxController {
   final Rxn<UserModel> selectedChild = Rxn<UserModel>();
   final RxBool isLoadingParentData = false.obs;
 
+  // --- Workers & Tracking ---
+  Worker? _userWorker;
+  String? _lastUserId;
+
+  @override
+  void onInit() {
+    super.onInit();
+    // Memantau perubahan userData dari UserController
+    _userWorker = ever(_userController.userData, _handleUserChange);
+  }
+
   @override
   void onReady() {
     super.onReady();
-    final role = _userController.userData.value?.role;
+    // Panggil manual saat pertama kali controller siap
+    _handleUserChange(_userController.userData.value);
+  }
 
-    if (role == 'parent') {
+  @override
+  void onClose() {
+    _userWorker?.dispose();
+    super.onClose();
+  }
+
+  void _handleUserChange(UserModel? user) {
+    final newId = user?.id;
+
+    // 1. Jika data user atau ID masih null (belum kelar init / logout)
+    if (newId == null) {
+      debugPrint("ClassroomController: Menunggu userData siap...");
+      isLoading.value = true;
+      isLoadingParentData.value = true;
+      _lastUserId = null;
+      return;
+    }
+
+    // 2. Filter: Jika ID baru sama dengan ID sebelumnya, skip proses fetch.
+    // Ini mencegah re-fetch ke Firestore jika hanya sekadar nama/foto profil yang update.
+    if (newId == _lastUserId) {
+      return;
+    }
+
+    // 3. Update track ID dan jalankan fetch
+    _lastUserId = newId;
+    debugPrint("ClassroomController: Menjalankan fetch untuk user ID: $newId dengan role: ${user?.role}");
+
+    if (user!.role == 'parent') {
+      isLoading.value = false; // Matikan default loading untuk UI parent
       fetchChildrenForParent();
     } else {
       fetchClassrooms();
@@ -137,6 +179,7 @@ class ClassroomController extends GetxController {
   Future<void> selectChild(UserModel child) async {
     selectedChild.value = child;
     selectedClassroom.value = null; // Clear current view while loading
+    isLoadingParentData.value = true; // Nyalakan loading untuk mencegah UI flickering
 
     final runningYear = _institutionSettingController?.schoolSetting.value?.runningYear ?? '2025-2026';
 
@@ -157,6 +200,8 @@ class ClassroomController extends GetxController {
       }
     } catch (e) {
       debugPrint("Error fetching child classroom: $e");
+    } finally {
+      isLoadingParentData.value = false; // Matikan loading
     }
   }
 

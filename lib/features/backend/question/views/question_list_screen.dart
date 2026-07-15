@@ -1,5 +1,6 @@
 // question_list_screen.dart
 import 'dart:async';
+import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -225,7 +226,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
 
     return SizedBox(
-      height: 52,
+      height: 55,
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.centerLeft,
@@ -246,13 +247,13 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                   Row(
                     children: [
                       _buildHeaderCleanIconButton(
-                        icon: Remix.search_line,
+                        icon: EvaIcons.searchOutline,
                         isActive: controller.searchQuery.value.isNotEmpty,
                         onTap: () => _isSearchExpanded.value = true,
                       ),
                       if (isAdmin) ...[
                         _buildHeaderCleanIconButton(
-                          icon: Remix.user_3_line,
+                          icon: EvaIcons.personOutline,
                           isActive: controller.selectedTeacher.value != null,
                           onTap: () => TeacherSelectBottomSheet.show(
                             context,
@@ -485,7 +486,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
       children: [
         IconButton(
           onPressed: onTap,
-          icon: Icon(icon, color: theme.colorScheme.onSurface, size: 20),
+          icon: Icon(icon, color: theme.colorScheme.onSurface, size: 22),
           splashRadius: 20,
           padding: const EdgeInsets.all(6),
           constraints: const BoxConstraints(),
@@ -900,7 +901,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
       final theme = Theme.of(context);
 
       return Container(
-        padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: 12),
+        padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: 8),
         decoration: BoxDecoration(
           color: theme.cardColor,
           borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),

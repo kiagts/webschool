@@ -187,41 +187,44 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                   offset: isVisible ? Offset.zero : const Offset(0, 2.5),
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeOutCubic,
-                  child: FloatingActionButton(
-                    mini: true,
-                    onPressed: () async {
-                      // Buka Form dengan BottomSheet khusus untuk Mobile
-                      final result = await showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        useRootNavigator: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (context) {
-                          return Container(
-                            height: MediaQuery.of(context).size.height * 0.85, // 85% tinggi layar
-                            decoration: BoxDecoration(
-                              color: theme.scaffoldBackgroundColor,
-                              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                              child: const StudyProgramFormScreen(),
-                            ),
-                          );
-                        },
-                      );
-                      if (result != null) await controller.refreshData();
-                    },
-                    backgroundColor: theme.colorScheme.primary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    highlightElevation: 0,
-                    focusElevation: 0,
-                    hoverElevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
+                  child: Padding(
+                    // Padding ditambahkan agar posisi FAB sedikit ke atas dan tidak tertimpa sticky footer
+                    padding: const EdgeInsets.only(bottom: 60.0),
+                    child: FloatingActionButton(
+                      mini: true,
+                      onPressed: () async {
+                        final result = await showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          useRootNavigator: true,
+                          backgroundColor: Colors.transparent,
+                          builder: (context) {
+                            return Container(
+                              height: MediaQuery.of(context).size.height * 0.85,
+                              decoration: BoxDecoration(
+                                color: theme.scaffoldBackgroundColor,
+                                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                                child: const StudyProgramFormScreen(),
+                              ),
+                            );
+                          },
+                        );
+                        if (result != null) await controller.refreshData();
+                      },
+                      backgroundColor: theme.colorScheme.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      highlightElevation: 0,
+                      focusElevation: 0,
+                      hoverElevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      child: const Icon(EvaIcons.plus, size: 18),
                     ),
-                    child: const Icon(EvaIcons.plus, size: 18),
                   ),
                 );
               },
@@ -292,16 +295,14 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                                 childCount: filteredList.length,
                               ),
                             ),
-                          if (isMobile && !(filteredList.isEmpty && !controller.isLoading.value))
-                            SliverToBoxAdapter(
-                              child: Padding(padding: const EdgeInsets.only(top: 8.0), child: _buildPaginationFooter(totalItems, validPage, totalPages, isMobile)),
-                            ),
-                          if (isMobile) const SliverToBoxAdapter(child: SizedBox(height: 90)),
+                          // Jarak bawah saat discroll di mobile agar item terakhir tidak menempel banget dengan bagian bawah/FAB
+                          if (isMobile) SliverToBoxAdapter(child: SizedBox(height: MediaQuery.of(context).padding.bottom)),
                         ],
                       ),
                     ),
                   ),
-                  if (!isMobile && !(filteredList.isEmpty && !controller.isLoading.value)) _buildPaginationFooter(totalItems, validPage, totalPages, isMobile),
+                  // Sticky Footer untuk Desktop & Mobile
+                  if (!(filteredList.isEmpty && !controller.isLoading.value)) _buildPaginationFooter(totalItems, validPage, totalPages, isMobile),
                 ],
               ),
             ),
@@ -368,7 +369,6 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                   _buildHeaderCircleIconButton(
                     icon: EvaIcons.searchOutline,
                     isActive: controller.searchQuery.value.isNotEmpty,
-                    color: theme.primaryColor,
                     onTap: () => _isSearchExpanded.value = true,
                   ),
                   const SizedBox(width: 4),
@@ -376,7 +376,6 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                     _buildHeaderCircleIconButton(
                       icon: EvaIcons.personOutline,
                       isActive: controller.selectedTeacherFilter.value != null,
-                      color: Colors.orange,
                       onTap: () => TeacherSelectBottomSheet.show(
                         context,
                         selectedTeacher: controller.selectedTeacherFilter.value,
@@ -391,7 +390,6 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                   _buildHeaderCircleIconButton(
                     icon: EvaIcons.bookOpenOutline,
                     isActive: controller.selectedSubjectFilter.value != null,
-                    color: Colors.blueAccent,
                     onTap: () => SubjectSelectBottomSheet.show(
                       context,
                       subjects: controller.filterSubjects,
@@ -479,10 +477,9 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
     );
   }
 
-  // Tampilan Clean IconButton untuk Filter & Search
-  Widget _buildHeaderCircleIconButton({required IconData icon, required bool isActive, required VoidCallback onTap, Color? color}) {
+  Widget _buildHeaderCircleIconButton({required IconData icon, required bool isActive, required VoidCallback onTap}) {
     final theme = Theme.of(context);
-    final finalColor = color ?? theme.primaryColor;
+    final finalColor = theme.colorScheme.onSurface;
 
     return Stack(
       clipBehavior: Clip.none,
@@ -1018,19 +1015,26 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
     String paginationText = totalPages > 1 ? '${AppHelper.translate('showing_records', args: [totalItems.toString()])} • ${AppHelper.translate('page_of', args: [validPage.toString(), totalPages.toString()])}' : AppHelper.translate('showing_records', args: [totalItems.toString()]);
 
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: isMobile ? 12 : 12),
+      padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: 8),
       decoration: BoxDecoration(
-        color: isMobile ? Colors.transparent : theme.cardColor,
-        border: Border(top: BorderSide(color: isMobile ? Colors.transparent : theme.dividerColor.withOpacity(0.06))),
+        color: theme.cardColor,
+        border: Border(top: BorderSide(color: theme.dividerColor.withOpacity(0.06))),
       ),
       child: Row(
-        mainAxisAlignment: isMobile ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween, // Teks Kiri - Tombol Kanan
         children: [
-          if (!isMobile)
-            Text(
+          // Teks Showing (Kiri)
+          Expanded(
+            child: Text(
               paginationText,
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.disabledColor),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
+          ),
+          const SizedBox(width: 8),
+
+          // Tombol Navigasi / Pagination (Kanan)
           if (totalPages > 1)
             Row(
               mainAxisSize: MainAxisSize.min,
@@ -1041,12 +1045,12 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                 }),
                 const SizedBox(width: 6),
                 if (!isMobile) _buildPageNumbers(validPage, totalPages),
-                if (isMobile)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Text('$validPage / $totalPages', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  ),
-                const SizedBox(width: 6),
+                // if (isMobile)
+                //   Padding(
+                //     padding: const EdgeInsets.symmetric(horizontal: 10),
+                //     child: Text('$validPage / $totalPages', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                //   ),
+                // const SizedBox(width: 6),
                 _buildPageNavBtn(EvaIcons.arrowIosForward, validPage < totalPages, () {
                   controller.currentPage.value++;
                   controller.updateDisplayItems();

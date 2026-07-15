@@ -1,3 +1,4 @@
+// online_exam_event_view_screen.dart
 import 'dart:async';
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
@@ -7,8 +8,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:skulhub/config/routes/app_url.dart';
 import 'package:skulhub/config/themes/app_decoration.dart';
-import 'package:skulhub/constans/app_constants.dart';
 import 'package:skulhub/shared_components/backend/widget/loading_animation_widget.dart';
+import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/utils/helpers/app_helper.dart';
 import 'package:skulhub/utils/helpers/capitalize.dart';
 import 'package:skulhub/models/classroom/classroom_model.dart';
@@ -27,9 +28,8 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
   late TextEditingController _searchTextController;
   Timer? _debounceTimer;
 
-  // Pastel Color Palette Harmony matching PackageListPage
-  final Color _bgScaffold = const Color(0xFFF8F9FA);
-  final Color _tableHeaderBg = const Color(0xFFF1F4F8);
+  // State untuk kontrol search animasi di mobile
+  final RxBool _isSearchExpanded = false.obs;
 
   @override
   void initState() {
@@ -54,9 +54,9 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
     });
   }
 
-  int _getCrossAxisCount(BuildContext context) {
+  int _getCrossAxisCount(BuildContext context, bool isMobile) {
     double width = MediaQuery.of(context).size.width;
-    if (width >= 1100) return 3;
+    if (!isMobile && width >= 1100) return 3;
     if (width >= 650) return 2;
     return 1;
   }
@@ -83,6 +83,7 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
   }
 
   void _showClassesBottomSheet(BuildContext context, List<String> classIds) {
+    final theme = Theme.of(context);
     showModalBottomSheet(
       context: context,
       useRootNavigator: true,
@@ -92,10 +93,10 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
         return Container(
           height: MediaQuery.of(context).size.height * 0.5,
           decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            color: theme.scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
-          padding: const EdgeInsets.fromLTRB(kSpacing, kSpacing, kSpacing, 0),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -103,45 +104,31 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
                 child: Container(
                   width: 40,
                   height: 4,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).dividerColor.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+                  decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.3), borderRadius: BorderRadius.circular(10)),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
               Row(
                 children: [
-                  Icon(EvaIcons.inboxOutline, color: Theme.of(context).primaryColor, size: 20),
+                  Icon(EvaIcons.inboxOutline, color: theme.colorScheme.primary, size: 18),
                   const SizedBox(width: 10),
-                  Text(
-                    "Participating Classes",
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 14),
-                  ),
+                  Text("Participating Classes", style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, fontSize: 14)),
                 ],
               ),
-              const SizedBox(height: 12),
-              Divider(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+              const SizedBox(height: 16),
+              Divider(color: theme.dividerColor.withOpacity(0.06), height: 1),
               Expanded(
                 child: classIds.isEmpty
                     ? Center(
-                        child: Text(
-                          "No classes assigned to this event.",
-                          style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
-                        ),
+                        child: Text("No classes assigned to this event.", style: TextStyle(color: theme.disabledColor, fontSize: 12)),
                       )
                     : FutureBuilder<List<ClassroomModel>>(
                         future: AcademyService.getClassroomByListId(classIds),
                         builder: (context, snapshot) {
-                          if (snapshot.connectionState == ConnectionState.waiting) {
-                            return const Center(child: LoadingAnimationWidget());
-                          }
+                          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: LoadingAnimationWidget());
                           if (snapshot.hasError) {
                             return Center(
-                              child: Text(
-                                "Failed to load classes.",
-                                style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 13),
-                              ),
+                              child: Text("Failed to load classes.", style: TextStyle(color: theme.colorScheme.error, fontSize: 12)),
                             );
                           }
                           List<ClassroomModel> classes = snapshot.data ?? [];
@@ -153,37 +140,27 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
 
                           return ListView.separated(
                             physics: const BouncingScrollPhysics(),
-                            padding: const EdgeInsets.only(bottom: 30, top: 8),
+                            padding: const EdgeInsets.only(bottom: 30, top: 16),
                             itemCount: classes.length,
                             separatorBuilder: (_, __) => const SizedBox(height: 8),
                             itemBuilder: (context, index) {
-                              final classroom = classes[index];
                               return Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context).cardColor,
+                                  color: theme.cardColor,
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.04)),
+                                  border: Border.all(color: theme.dividerColor.withOpacity(0.06)),
                                 ),
                                 child: Row(
                                   children: [
                                     Container(
                                       padding: const EdgeInsets.all(6),
-                                      decoration: BoxDecoration(
-                                        color: Theme.of(context).primaryColor.withOpacity(0.06),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Icon(EvaIcons.inboxOutline, size: 14, color: Theme.of(context).primaryColor),
+                                      decoration: BoxDecoration(color: theme.primaryColor.withOpacity(0.05), borderRadius: BorderRadius.circular(8)),
+                                      child: Icon(EvaIcons.inboxOutline, size: 14, color: theme.primaryColor),
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
-                                      child: Text(
-                                        classroom.name ?? 'Unknown Class',
-                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                          fontWeight: FontWeight.w500,
-                                          fontSize: 13,
-                                        ),
-                                      ),
+                                      child: Text(classes[index].name ?? 'Unknown Class', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500, fontSize: 12)),
                                     ),
                                   ],
                                 ),
@@ -202,88 +179,136 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isMobile = MediaQuery.of(context).size.width < 800;
+    final theme = Theme.of(context);
+    final bool isMobile = !ResponsiveBuilder.isDesktop(context);
 
     return Scaffold(
-      backgroundColor: Colors.transparent, // Fluid integration with BackendWrapper
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 20),
+      backgroundColor: Colors.transparent,
+      body: Container(
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+          border: isMobile ? null : Border.all(color: theme.dividerColor.withOpacity(0.06)),
+          boxShadow: isMobile ? [] : [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 15, offset: const Offset(0, -2))],
+        ),
+        child: ClipRRect(
+          borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+          child: Container(
+            color: theme.cardColor,
+            child: RefreshIndicator(
+              onRefresh: controller.fetchStudentEvents,
+              color: theme.primaryColor,
+              backgroundColor: theme.cardColor,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 16, isMobile ? 16 : 24, 20),
+                      child: isMobile ? _buildMobileHeader() : _buildDesktopHeader(),
+                    ),
+                  ),
+                  Obx(() {
+                    if (controller.isLoading.value) {
+                      return const SliverToBoxAdapter(
+                        child: Padding(padding: EdgeInsets.all(40), child: LoadingAnimationWidget()),
+                      );
+                    }
 
-          // === HEADER & SEARCH AREA ===
-          isMobile ? _buildMobileHeader() : _buildDesktopHeader(),
-          const SizedBox(height: 20),
+                    if (controller.displayItems.isEmpty) {
+                      return SliverToBoxAdapter(child: _buildEmptyState());
+                    }
 
-          // === MAIN CARD LIST CONTAINER ===
-          Expanded(
-            child: Obx(() {
-              if (controller.isLoading.value) {
-                return const LoadingAnimationWidget();
-              }
-
-              return Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade200, width: 1.5),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: controller.displayItems.isEmpty
-                      ? Center(
-                          child: Text(
-                            'No exams scheduled',
-                            style: TextStyle(fontSize: 13, color: Colors.grey.shade400),
-                          ),
-                        )
-                      : RefreshIndicator(
-                          onRefresh: controller.fetchStudentEvents,
-                          color: Theme.of(context).primaryColor,
-                          backgroundColor: Colors.white,
-                          child: MasonryGridView.count(
-                            crossAxisCount: _getCrossAxisCount(context),
-                            mainAxisSpacing: 12,
-                            crossAxisSpacing: 12,
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.all(16),
-                            itemCount: controller.displayItems.length,
-                            itemBuilder: (context, index) {
-                              return _buildModernListCard(controller.displayItems[index]);
-                            },
-                          ),
+                    return SliverPadding(
+                      padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24),
+                      sliver: SliverToBoxAdapter(
+                        child: MasonryGridView.count(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(), // Scroll di-handle CustomScrollView
+                          crossAxisCount: _getCrossAxisCount(context, isMobile),
+                          mainAxisSpacing: 16,
+                          crossAxisSpacing: 16,
+                          padding: EdgeInsets.zero,
+                          itemCount: controller.displayItems.length,
+                          itemBuilder: (context, index) {
+                            return _buildModernListCard(controller.displayItems[index]);
+                          },
                         ),
-                ),
-              );
-            }),
+                      ),
+                    );
+                  }),
+                  const SliverToBoxAdapter(child: SizedBox(height: 40)),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: 20),
-        ],
+        ),
       ),
     );
   }
 
+  // === HEADERS ===
+
   Widget _buildDesktopHeader() {
+    final theme = Theme.of(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Online Exam Events',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87),
-            ),
-            const SizedBox(height: 2),
-            Text('View and manage scheduled exam events', style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
-          ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                AppHelper.translate('exam_events').toTitleCase(),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+              ),
+              const SizedBox(height: 4),
+              Text('View and participate in scheduled exam events', style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+            ],
+          ),
         ),
         Row(
           children: [
-            _buildSearchField(width: 240),
+            SizedBox(
+              height: 38,
+              width: 240,
+              child: TextField(
+                controller: _searchTextController,
+                onChanged: _onSearchTextChanged,
+                decoration: AppDecoration.customInputDecoration(
+                  context,
+                  prefixIcon: Icon(EvaIcons.searchOutline, size: 16, color: theme.disabledColor),
+                  suffixIcon: (_searchTextController.text.isNotEmpty)
+                      ? InkWell(
+                          onTap: () {
+                            _searchTextController.clear();
+                            controller.searchQuery.value = '';
+                            controller.updateDisplayItems();
+                          },
+                          child: Icon(EvaIcons.closeCircle, size: 14, color: theme.disabledColor),
+                        )
+                      : null,
+                  hintText: AppHelper.translate('search_exams').toSentenceCase(),
+                ),
+                style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 12),
+              ),
+            ),
             const SizedBox(width: 12),
-            _buildRefreshButton(),
+            InkWell(
+              onTap: controller.fetchStudentEvents,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                height: 38,
+                width: 38,
+                decoration: BoxDecoration(
+                  color: theme.primaryColor.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: theme.primaryColor.withOpacity(0.2)),
+                ),
+                child: Icon(EvaIcons.refreshOutline, color: theme.primaryColor, size: 18),
+              ),
+            ),
           ],
         ),
       ],
@@ -291,64 +316,178 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
   }
 
   Widget _buildMobileHeader() {
-    return Row(
-      children: [
-        Expanded(child: _buildSearchField()),
-        const SizedBox(width: 12),
-        _buildRefreshButton(),
-      ],
-    );
-  }
+    final theme = Theme.of(context);
+    final screenWidth = MediaQuery.of(context).size.width;
 
-  Widget _buildSearchField({double? width}) {
     return SizedBox(
-      width: width,
-      height: 40,
-      child: TextField(
-        controller: _searchTextController,
-        onChanged: _onSearchTextChanged,
-        style: const TextStyle(fontSize: 13, color: Colors.black87),
-        decoration:
-            AppDecoration.customInputDecoration(
-              context,
-              hintText: AppHelper.translate('search_exams').toSentenceCase(),
-              prefixIcon: Icon(EvaIcons.searchOutline, size: 16, color: Colors.grey.shade400),
-              borderRadius: 8,
-              bgColor: Colors.white,
-            ).copyWith(
-              isDense: true,
-              suffixIcon: _searchTextController.text.isNotEmpty
-                  ? IconButton(
-                      icon: Icon(EvaIcons.closeCircle, size: 16, color: Colors.grey.shade400),
-                      onPressed: () {
-                        _searchTextController.clear();
-                        controller.searchQuery.value = '';
-                        controller.updateDisplayItems();
+      height: 42,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.centerLeft,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      AppHelper.translate('exam_events').toTitleCase(),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+                    ),
+                    const SizedBox(height: 2),
+                    Text('Available exams', style: TextStyle(fontSize: 11, color: theme.disabledColor)),
+                  ],
+                ),
+              ),
+              Row(
+                children: [
+                  _buildHeaderCircleIconButton(
+                    icon: EvaIcons.searchOutline,
+                    isActive: controller.searchQuery.value.isNotEmpty,
+                    onTap: () => _isSearchExpanded.value = true,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildHeaderCircleIconButton(
+                    icon: EvaIcons.refreshOutline,
+                    isActive: false,
+                    onTap: controller.fetchStudentEvents,
+                  ),
+                ],
+              ),
+            ],
+          ),
+
+          // Sliding Floating Search
+          Obx(() {
+            final isExpanded = _isSearchExpanded.value;
+            return AnimatedPositioned(
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.fastOutSlowIn,
+              top: 0,
+              bottom: 0,
+              left: isExpanded ? 0 : screenWidth,
+              right: isExpanded ? 0 : -screenWidth,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: theme.scaffoldBackgroundColor,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: theme.primaryColor.withOpacity(0.3)),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  children: [
+                    Icon(EvaIcons.searchOutline, size: 16, color: theme.primaryColor),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: IgnorePointer(
+                        ignoring: !isExpanded,
+                        child: TextField(
+                          controller: _searchTextController,
+                          onChanged: _onSearchTextChanged,
+                          decoration: InputDecoration(
+                            hintText: AppHelper.translate('search_here').toSentenceCase(),
+                            border: InputBorder.none,
+                            isDense: true,
+                            hintStyle: TextStyle(fontSize: 12, color: theme.disabledColor),
+                          ),
+                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurface),
+                        ),
+                      ),
+                    ),
+                    if (_searchTextController.text.isNotEmpty)
+                      InkWell(
+                        onTap: () {
+                          _searchTextController.clear();
+                          controller.searchQuery.value = '';
+                          controller.updateDisplayItems();
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(4.0),
+                          child: Icon(EvaIcons.closeCircle, size: 16, color: theme.disabledColor),
+                        ),
+                      ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () {
+                        _isSearchExpanded.value = false;
+                        FocusScope.of(context).unfocus();
                       },
-                    )
-                  : null,
-            ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4.0),
+                        child: Text(
+                          AppHelper.translate('cancel'),
+                          style: TextStyle(color: theme.primaryColor, fontWeight: FontWeight.w600, fontSize: 12),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ],
       ),
     );
   }
 
-  Widget _buildRefreshButton() {
-    return SizedBox(
-      height: 40,
-      width: 40,
-      child: Material(
-        color: _tableHeaderBg,
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: controller.fetchStudentEvents,
-          child: Icon(EvaIcons.refreshOutline, color: Theme.of(context).primaryColor, size: 18),
+  Widget _buildHeaderCircleIconButton({required IconData icon, required bool isActive, required VoidCallback onTap}) {
+    final theme = Theme.of(context);
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        IconButton(
+          onPressed: onTap,
+          icon: Icon(icon, color: theme.colorScheme.onSurface, size: 22),
+          splashRadius: 20,
+          padding: const EdgeInsets.all(6),
+          constraints: const BoxConstraints(),
+        ),
+        if (isActive)
+          Positioned(
+            top: 4,
+            right: 4,
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: Colors.redAccent,
+                shape: BoxShape.circle,
+                border: Border.all(color: theme.scaffoldBackgroundColor, width: 1.5),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildEmptyState() {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(EvaIcons.calendarOutline, size: 48, color: theme.disabledColor.withOpacity(0.3)),
+            const SizedBox(height: 12),
+            Text(
+              'No exams scheduled',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: theme.disabledColor),
+            ),
+          ],
         ),
       ),
     );
   }
 
+  // === CARD DESIGNS ===
+
   Widget _buildModernListCard(event) {
+    final theme = Theme.of(context);
     final monthFormat = DateFormat('MMM');
     final dayFormat = DateFormat('dd');
     final timeStatus = controller.getEventTimeStatus(event);
@@ -357,15 +496,16 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: _bgScaffold,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        color: theme.scaffoldBackgroundColor.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.06)),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
+            hoverColor: theme.cardColor.withOpacity(0.4),
             onTap: () => context.push('${AppUrl.onlineExamEvent}/${event.id}'),
             child: Stack(
               children: [
@@ -373,13 +513,14 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // Date Strip Kiri
                       Container(
-                        width: 65,
+                        width: 70,
                         decoration: BoxDecoration(
-                          color: Colors.grey.shade50.withOpacity(0.5),
-                          border: Border(right: BorderSide(color: Colors.grey.shade200)),
+                          color: theme.primaryColor.withOpacity(0.03),
+                          border: Border(right: BorderSide(color: theme.dividerColor.withOpacity(0.04))),
                         ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 16),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -389,11 +530,11 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
                             ),
                             Text(
                               dayFormat.format(event.startDate),
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: statusColor, height: 1.2),
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: statusColor, height: 1.2),
                             ),
                             Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Icon(EvaIcons.arrowDownwardOutline, size: 12, color: Colors.grey.shade300),
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Icon(EvaIcons.arrowDownwardOutline, size: 14, color: theme.disabledColor.withOpacity(0.3)),
                             ),
                             Text(
                               monthFormat.format(event.endDate).toUpperCase(),
@@ -401,74 +542,80 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
                             ),
                             Text(
                               dayFormat.format(event.endDate),
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.redAccent, height: 1.2),
+                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.redAccent, height: 1.2),
                             ),
                           ],
                         ),
                       ),
+                      // Details Kanan
                       Expanded(
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+                          padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 event.title,
-                                style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: Colors.black87, height: 1.3),
+                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: theme.colorScheme.onSurface.withOpacity(0.9), height: 1.3),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 12),
                               Wrap(
-                                spacing: 6,
+                                spacing: 8,
                                 runSpacing: 6,
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
+                                  // Badge Tipe Ujian
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                                    decoration: BoxDecoration(color: typeColor.withOpacity(0.08), borderRadius: BorderRadius.circular(4)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(color: typeColor.withOpacity(0.08), borderRadius: BorderRadius.circular(6)),
                                     child: Text(
                                       event.type.toUpperCase(),
                                       style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: typeColor),
                                     ),
                                   ),
+                                  // Badge Kelas
                                   if (event.targetClassIds != null && event.targetClassIds.isNotEmpty)
                                     InkWell(
-                                      borderRadius: BorderRadius.circular(4),
+                                      borderRadius: BorderRadius.circular(6),
                                       onTap: () => _showClassesBottomSheet(context, event.targetClassIds),
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                         decoration: BoxDecoration(
-                                          color: Theme.of(context).primaryColor.withOpacity(0.04),
-                                          borderRadius: BorderRadius.circular(4),
-                                          border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.1)),
+                                          color: theme.primaryColor.withOpacity(0.04),
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(color: theme.primaryColor.withOpacity(0.1)),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Icon(EvaIcons.inboxOutline, size: 10, color: Theme.of(context).primaryColor),
+                                            Icon(EvaIcons.inboxOutline, size: 10, color: theme.primaryColor),
                                             const SizedBox(width: 4),
                                             Text(
                                               '${event.targetClassIds.length} Classes',
-                                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w500, color: Theme.of(context).primaryColor),
+                                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: theme.primaryColor),
                                             ),
                                           ],
                                         ),
                                       ),
                                     ),
+                                  // Badge Akademik
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                     decoration: BoxDecoration(
-                                      color: Colors.grey.shade100,
-                                      borderRadius: BorderRadius.circular(4),
-                                      border: Border.all(color: Colors.grey.shade200),
+                                      color: theme.cardColor,
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
                                     ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(EvaIcons.bookOpenOutline, size: 10, color: Colors.grey.shade500),
+                                        Icon(EvaIcons.bookOpenOutline, size: 10, color: theme.disabledColor),
                                         const SizedBox(width: 4),
                                         Text(
                                           '${event.academicYear} • Sem ${event.semester}',
-                                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w500, color: Colors.grey.shade600),
+                                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w500, color: theme.disabledColor),
                                         ),
                                       ],
                                     ),
@@ -482,18 +629,19 @@ class _OnlineExamEventViewScreenState extends State<OnlineExamEventViewScreen> {
                     ],
                   ),
                 ),
+                // Corner Badge Status
                 Positioned(
                   top: 0,
                   right: 0,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.08),
-                      borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(8)),
+                      color: statusColor.withOpacity(0.1),
+                      borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(12)),
                     ),
                     child: Text(
                       timeStatus.toUpperCase(),
-                      style: TextStyle(fontSize: 8, fontWeight: FontWeight.w600, color: statusColor, letterSpacing: 0.3),
+                      style: TextStyle(fontSize: 8, fontWeight: FontWeight.w700, color: statusColor, letterSpacing: 0.5),
                     ),
                   ),
                 ),

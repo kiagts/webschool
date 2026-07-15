@@ -319,6 +319,7 @@ class _LearningCenterDetailScreenState extends State<LearningCenterDetailScreen>
   Widget build(BuildContext context) {
     return Obx(
       () => Scaffold(
+        primary: false,
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
           leading: !ResponsiveBuilder.isMobile(context)

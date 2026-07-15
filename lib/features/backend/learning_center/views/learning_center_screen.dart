@@ -90,8 +90,8 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
       }
 
       // --- MAIN UI ---
-      final isDark = Theme.of(context).brightness == Brightness.dark;
       final isMobile = ResponsiveBuilder.isMobile(context);
+      final theme = Theme.of(context);
 
       // Jika di mobile dan ada kelas yang dipilih, render halaman detailnya langsung tanpa membungkus card list
       if (isMobile && widget.selectedId != null) {
@@ -103,49 +103,24 @@ class _LearningCenterScreenState extends State<LearningCenterScreen> {
 
       return Scaffold(
         backgroundColor: Colors.transparent,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // === GLOBAL HEADER ===
-            Padding(
-              padding: const EdgeInsets.only(bottom: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Learning Community',
-                    style: TextStyle(
-                      fontSize: ResponsiveBuilder.isDesktop(context) ? 20 : 18,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text('Connect, discuss, and learn together with your peers', style: TextStyle(fontSize: 13, color: Theme.of(context).disabledColor)),
-                ],
+        body: Container(
+          decoration: BoxDecoration(
+            color: theme.scaffoldBackgroundColor,
+            borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+            border: isMobile ? null : Border.all(color: theme.dividerColor.withOpacity(0.06)),
+            boxShadow: isMobile ? [] : [BoxShadow(color: theme.shadowColor.withOpacity(0.02), blurRadius: 15, offset: const Offset(0, -2))],
+          ),
+          child: ClipRRect(
+            borderRadius: isMobile ? BorderRadius.zero : const BorderRadius.vertical(top: Radius.circular(24)),
+            child: Container(
+              color: theme.cardColor,
+              child: ResponsiveBuilder(
+                mobileBuilder: (context, constraints) => _buildListPanel(context),
+                tabletBuilder: (context, constraints) => _buildSplitLayout(context),
+                desktopBuilder: (context, constraints) => _buildSplitLayout(context),
               ),
             ),
-
-            // === MAIN CONTENT CARD ===
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: isDark ? Colors.white10 : Colors.grey.shade200, width: 1.5),
-                  boxShadow: [BoxShadow(color: Theme.of(context).primaryColor.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: ResponsiveBuilder(
-                    mobileBuilder: (context, constraints) => _buildListPanel(context),
-                    tabletBuilder: (context, constraints) => _buildSplitLayout(context),
-                    desktopBuilder: (context, constraints) => _buildSplitLayout(context),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       );
     });

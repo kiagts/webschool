@@ -91,6 +91,202 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
     final Color inputBg = isDark ? scaffoldBg : const Color(0xFFF9FAFB);
     final Color accentGlow = primaryColor.withOpacity(isDark ? 0.05 : 0.15);
 
+    Widget bodyContent() {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // === HEADER FORM ===
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                child: Icon(Remix.book_open_line, color: primaryColor, size: 20),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppHelper.translate('study_program_details'),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textMain),
+                    ),
+                    Text(
+                      AppHelper.translate('study_program_desc'),
+                      style: TextStyle(fontSize: 12, color: textSub),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 32),
+
+          // === AI GENERATION SECTION ===
+          _buildAiGenerationSection(isDark, primaryColor, cardBg, textMain, textSub, borderColor, inputBg),
+          const SizedBox(height: 24),
+
+          // === IMAGE PICKER FIELD ===
+          Center(child: _buildImageField(controller)),
+          const SizedBox(height: 24),
+
+          // === GENERAL INFO ===
+          _futuristicInputField(AppHelper.translate('title'), controller.titleController, isDark: isDark, textSub: textSub, inputBg: inputBg),
+          const SizedBox(height: 16),
+          _futuristicInputField(AppHelper.translate('brief_description'), controller.briefDescriptionController, maxLines: 3, isDark: isDark, textSub: textSub, inputBg: inputBg),
+          const SizedBox(height: 16),
+
+          // === FULL WIDTH UPLOAD SYLLABUS ===
+          _buildSyllabusUploadField(isDark, textMain, textSub, borderColor, inputBg),
+          const SizedBox(height: 24),
+
+          // === RESPONSIVE TEACHER & RUNNING YEAR ===
+          _buildResponsiveTeacherAndYear(isDark, primaryColor, textMain, textSub, borderColor, inputBg),
+          const SizedBox(height: 16),
+
+          // === MODULAR SELECTORS ===
+          _buildModularSubjectSelector(isDark, primaryColor, textMain, textSub, borderColor, inputBg),
+          const SizedBox(height: 16),
+          _buildClassesSelector(isDark, primaryColor, textMain, textSub, borderColor, inputBg),
+
+          const SizedBox(height: 32),
+          Divider(color: isDark ? Colors.white10 : Colors.grey.shade100, height: 1),
+          const SizedBox(height: 32),
+
+          // === OBJECTIVES SECTION ===
+          Text(
+            AppHelper.translate('objectives').toUpperCase(),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.2),
+          ),
+          const SizedBox(height: 16),
+
+          Obx(
+            () => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (int i = 0; i < controller.objectives.length; i++) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: _futuristicInputField(
+                          '${AppHelper.translate('objective').toSentenceCase()} ${i + 1}',
+                          TextEditingController(text: controller.objectives[i]),
+                          onChanged: (value) => controller.objectives[i] = value,
+                          validator: (val) => (val == null || val.trim().isEmpty) ? AppHelper.translate('required') : null,
+                          hint: '${AppHelper.translate('enter')} ${AppHelper.translate('objective').toLowerCase()} ${i + 1}...',
+                          isDark: isDark,
+                          textSub: textSub,
+                          inputBg: inputBg,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        height: 45,
+                        width: 45,
+                        child: IconButton(
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.red.withOpacity(0.08),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          onPressed: () => controller.removeObjective(i),
+                          icon: const Icon(Remix.delete_bin_6_line, color: Colors.red, size: 16),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                const SizedBox(height: 8),
+                DynamicButton(
+                  isLoading: false,
+                  onTap: controller.addObjective,
+                  backgroundColor: isDark ? inputBg : Colors.white,
+                  borderRadius: BorderRadius.circular(30),
+                  builder: (isHovered) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Remix.add_line, color: textSub, size: 14),
+                      const SizedBox(width: 6),
+                      Text(
+                        AppHelper.translate('add_objective').toTitleCase(),
+                        style: TextStyle(color: textSub, fontSize: 11, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 40),
+
+          // === ACTION BUTTON ===
+          SizedBox(
+            width: double.infinity,
+            height: 45,
+            child: DynamicButton(
+              onTap: () => controller.saveData(context),
+              backgroundColor: primaryColor,
+              hoverColor: primaryColor.withOpacity(0.85),
+              borderRadius: BorderRadius.circular(8),
+              isLoading: controller.isLoading.value,
+              builder: (isHovered) {
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      AppHelper.translate(widget.studyProgramId == null ? 'add_study_program' : 'update_study_program').toUpperCase(),
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(Remix.arrow_right_up_line, color: Colors.white, size: 16),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      );
+    }
+
+    Widget desktopWrapper(Widget child) => SingleChildScrollView(
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      physics: const BouncingScrollPhysics(),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 40),
+        padding: EdgeInsets.all(30),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(color: accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+          ],
+          border: Border.all(color: isDark ? Colors.white10 : Colors.white.withOpacity(0.5), width: 2),
+        ),
+        child: child,
+      ),
+    );
+
+    Widget mobileWrapper(Widget child) => Container(
+      height: double.infinity,
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        boxShadow: [
+          BoxShadow(color: accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
+        ],
+        border: Border.all(color: isDark ? Colors.white10 : Colors.white.withOpacity(0.5), width: 1),
+      ),
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.all(20).copyWith(bottom: MediaQuery.of(context).padding.bottom),
+        child: child,
+      ),
+    );
+
     return Obx(
       () => Scaffold(
         backgroundColor: scaffoldBg,
@@ -113,177 +309,9 @@ class _StudyProgramFormScreenState extends State<StudyProgramFormScreen> {
               constraints: const BoxConstraints(maxWidth: 800),
               child: controller.firstLoading.value || !controller.firestoreRefs.isInitialized.value
                   ? const Center(child: CupertinoActivityIndicator())
-                  : Container(
-                      height: double.infinity,
-                      decoration: BoxDecoration(
-                        color: cardBg,
-                        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                        boxShadow: [
-                          BoxShadow(color: accentGlow, blurRadius: 40, spreadRadius: -5, offset: const Offset(0, 10)),
-                        ],
-                        border: Border.all(color: isDark ? Colors.white10 : Colors.white.withOpacity(0.5), width: 2),
-                      ),
-                      child: SingleChildScrollView(
-                        padding: EdgeInsets.all(ResponsiveBuilder.isDesktop(context) ? 30 : 20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // === HEADER FORM ===
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(color: primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
-                                  child: Icon(Remix.book_open_line, color: primaryColor, size: 20),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        AppHelper.translate('study_program_details'),
-                                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: textMain),
-                                      ),
-                                      Text(
-                                        AppHelper.translate('study_program_desc'),
-                                        style: TextStyle(fontSize: 12, color: textSub),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 32),
-
-                            // === AI GENERATION SECTION ===
-                            _buildAiGenerationSection(isDark, primaryColor, cardBg, textMain, textSub, borderColor, inputBg),
-                            const SizedBox(height: 24),
-
-                            // === IMAGE PICKER FIELD ===
-                            Center(child: _buildImageField(controller)),
-                            const SizedBox(height: 24),
-
-                            // === GENERAL INFO ===
-                            _futuristicInputField(AppHelper.translate('title'), controller.titleController, isDark: isDark, textSub: textSub, inputBg: inputBg),
-                            const SizedBox(height: 16),
-                            _futuristicInputField(AppHelper.translate('brief_description'), controller.briefDescriptionController, maxLines: 3, isDark: isDark, textSub: textSub, inputBg: inputBg),
-                            const SizedBox(height: 16),
-
-                            // === FULL WIDTH UPLOAD SYLLABUS ===
-                            _buildSyllabusUploadField(isDark, textMain, textSub, borderColor, inputBg),
-                            const SizedBox(height: 24),
-
-                            // === RESPONSIVE TEACHER & RUNNING YEAR ===
-                            _buildResponsiveTeacherAndYear(isDark, primaryColor, textMain, textSub, borderColor, inputBg),
-                            const SizedBox(height: 16),
-
-                            // === MODULAR SELECTORS ===
-                            _buildModularSubjectSelector(isDark, primaryColor, textMain, textSub, borderColor, inputBg),
-                            const SizedBox(height: 16),
-                            _buildClassesSelector(isDark, primaryColor, textMain, textSub, borderColor, inputBg),
-
-                            const SizedBox(height: 32),
-                            Divider(color: isDark ? Colors.white10 : Colors.grey.shade100, height: 1),
-                            const SizedBox(height: 32),
-
-                            // === OBJECTIVES SECTION ===
-                            Text(
-                              AppHelper.translate('objectives').toUpperCase(),
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textSub, letterSpacing: 1.2),
-                            ),
-                            const SizedBox(height: 16),
-
-                            Obx(
-                              () => Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  for (int i = 0; i < controller.objectives.length; i++) ...[
-                                    Row(
-                                      crossAxisAlignment: CrossAxisAlignment.end,
-                                      children: [
-                                        Expanded(
-                                          child: _futuristicInputField(
-                                            '${AppHelper.translate('objective').toSentenceCase()} ${i + 1}',
-                                            TextEditingController(text: controller.objectives[i]),
-                                            onChanged: (value) => controller.objectives[i] = value,
-                                            validator: (val) => (val == null || val.trim().isEmpty) ? AppHelper.translate('required') : null,
-                                            hint: '${AppHelper.translate('enter')} ${AppHelper.translate('objective').toLowerCase()} ${i + 1}...',
-                                            isDark: isDark,
-                                            textSub: textSub,
-                                            inputBg: inputBg,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        SizedBox(
-                                          height: 45,
-                                          width: 45,
-                                          child: IconButton(
-                                            style: IconButton.styleFrom(
-                                              backgroundColor: Colors.red.withOpacity(0.08),
-                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                            ),
-                                            onPressed: () => controller.removeObjective(i),
-                                            icon: const Icon(Remix.delete_bin_6_line, color: Colors.red, size: 16),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-                                  ],
-                                  const SizedBox(height: 8),
-                                  DynamicButton(
-                                    isLoading: false,
-                                    onTap: controller.addObjective,
-                                    backgroundColor: isDark ? inputBg : Colors.white,
-                                    borderRadius: BorderRadius.circular(30),
-                                    builder: (isHovered) => Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Remix.add_line, color: textSub, size: 14),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          AppHelper.translate('add_objective').toTitleCase(),
-                                          style: TextStyle(color: textSub, fontSize: 11, fontWeight: FontWeight.w600),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            const SizedBox(height: 40),
-
-                            // === ACTION BUTTON ===
-                            SizedBox(
-                              width: double.infinity,
-                              height: 45,
-                              child: DynamicButton(
-                                onTap: () => controller.saveData(context),
-                                backgroundColor: primaryColor,
-                                hoverColor: primaryColor.withOpacity(0.85),
-                                borderRadius: BorderRadius.circular(8),
-                                isLoading: controller.isLoading.value,
-                                builder: (isHovered) {
-                                  return Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        AppHelper.translate(widget.studyProgramId == null ? 'add_study_program' : 'update_study_program').toUpperCase(),
-                                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.2),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      const Icon(Remix.arrow_right_up_line, color: Colors.white, size: 16),
-                                    ],
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  : ResponsiveBuilder.isDesktop(context)
+                  ? desktopWrapper(bodyContent())
+                  : mobileWrapper(bodyContent()),
             ),
           ),
         ),

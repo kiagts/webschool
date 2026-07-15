@@ -190,7 +190,26 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                   child: FloatingActionButton(
                     mini: true,
                     onPressed: () async {
-                      final result = await AppRoutes.pushGlobalScreen(child: const StudyProgramFormScreen());
+                      // Buka Form dengan BottomSheet khusus untuk Mobile
+                      final result = await showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        useRootNavigator: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (context) {
+                          return Container(
+                            height: MediaQuery.of(context).size.height * 0.85, // 85% tinggi layar
+                            decoration: BoxDecoration(
+                              color: theme.scaffoldBackgroundColor,
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                              child: const StudyProgramFormScreen(),
+                            ),
+                          );
+                        },
+                      );
                       if (result != null) await controller.refreshData();
                     },
                     backgroundColor: theme.colorScheme.primary,
@@ -352,7 +371,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                     color: theme.primaryColor,
                     onTap: () => _isSearchExpanded.value = true,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 4),
                   if (isAdmin) ...[
                     _buildHeaderCircleIconButton(
                       icon: EvaIcons.personOutline,
@@ -367,7 +386,7 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                         },
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
                   ],
                   _buildHeaderCircleIconButton(
                     icon: EvaIcons.bookOpenOutline,
@@ -460,48 +479,33 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
     );
   }
 
+  // Tampilan Clean IconButton untuk Filter & Search
   Widget _buildHeaderCircleIconButton({required IconData icon, required bool isActive, required VoidCallback onTap, Color? color}) {
     final theme = Theme.of(context);
     final finalColor = color ?? theme.primaryColor;
 
     return Stack(
       clipBehavior: Clip.none,
+      alignment: Alignment.center,
       children: [
-        InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            height: 36,
-            width: 36,
-            decoration: BoxDecoration(
-              color: finalColor,
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: [
-                BoxShadow(
-                  color: finalColor.withOpacity(0.3),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: Colors.white,
-            ),
-          ),
+        IconButton(
+          onPressed: onTap,
+          icon: Icon(icon, color: finalColor, size: 22),
+          splashRadius: 20,
+          padding: const EdgeInsets.all(6),
+          constraints: const BoxConstraints(),
         ),
         if (isActive)
           Positioned(
-            top: -2,
-            right: -2,
+            top: 4,
+            right: 4,
             child: Container(
-              width: 12,
-              height: 12,
+              width: 10,
+              height: 10,
               decoration: BoxDecoration(
                 color: Colors.redAccent,
                 shape: BoxShape.circle,
-                border: Border.all(color: theme.scaffoldBackgroundColor, width: 2),
+                border: Border.all(color: theme.scaffoldBackgroundColor, width: 1.5),
               ),
             ),
           ),
@@ -890,7 +894,26 @@ class _StudyProgramListScreenState extends State<StudyProgramListScreen> {
                   if (value == 'curriculum') {
                     AppRoutes.pushGlobalScreen(child: StudyProgramCurriculumScreen(studyProgramId: program.id));
                   } else if (value == 'edit') {
-                    final result = await AppRoutes.pushGlobalScreen(child: StudyProgramFormScreen(studyProgramId: program.id));
+                    // Tampilkan BottomSheet untuk edit
+                    final result = await showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      useRootNavigator: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (context) {
+                        return Container(
+                          height: MediaQuery.of(context).size.height * 0.85,
+                          decoration: BoxDecoration(
+                            color: theme.scaffoldBackgroundColor,
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                            child: StudyProgramFormScreen(studyProgramId: program.id),
+                          ),
+                        );
+                      },
+                    );
                     if (result != null) await controller.refreshData();
                   } else if (value == 'delete') {
                     await controller.deleteStudyProgram(program.id, context);

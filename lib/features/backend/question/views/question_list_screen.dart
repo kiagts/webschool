@@ -1,6 +1,7 @@
 // question_list_screen.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:get/get.dart';
@@ -43,6 +44,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
   Timer? _debounceTimer;
 
   final RxBool _isSearchExpanded = false.obs;
+  final ValueNotifier<bool> _isFabVisible = ValueNotifier(true);
 
   // Color Palette
   final Color _bgScaffold = const Color(0xFFF9FAFC);
@@ -74,6 +76,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
   void dispose() {
     _debounceTimer?.cancel();
     _searchCtrl.dispose();
+    _isFabVisible.dispose();
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (Get.isRegistered<QuestionListController>(tag: 'list')) {
         Get.delete<QuestionListController>(tag: 'list', force: true);
@@ -89,6 +92,35 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
+      floatingActionButton: isMobile
+          ? ValueListenableBuilder<bool>(
+              valueListenable: _isFabVisible,
+              builder: (context, isVisible, child) {
+                return AnimatedSlide(
+                  offset: isVisible ? Offset.zero : const Offset(0, 2.5),
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 40.0), // FAB Posisi sedikit lebih ke atas
+                    child: FloatingActionButton(
+                      mini: true,
+                      onPressed: () => _showMobileCreateBottomSheet(context),
+                      backgroundColor: _primarySoft,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      highlightElevation: 0,
+                      focusElevation: 0,
+                      hoverElevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      child: const Icon(Remix.add_line, size: 18),
+                    ),
+                  ),
+                );
+              },
+            )
+          : null,
       body: Container(
         decoration: BoxDecoration(
           color: theme.scaffoldBackgroundColor,
@@ -103,15 +135,19 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // HEADER AREA
-                Padding(
-                  padding: EdgeInsets.fromLTRB(isMobile ? 16 : 24, 16, isMobile ? 16 : 24, 16),
-                  child: isMobile ? _buildMobileHeader() : _buildDesktopHeader(),
-                ),
-
-                // MAIN CONTENT AREA
+                // MAIN CONTENT AREA (Sekarang Header masuk di dalam area scroll ini)
                 Expanded(
-                  child: _buildContentScroll(isMobile: isMobile),
+                  child: NotificationListener<UserScrollNotification>(
+                    onNotification: (notification) {
+                      if (notification.direction == ScrollDirection.reverse) {
+                        if (_isFabVisible.value) _isFabVisible.value = false;
+                      } else if (notification.direction == ScrollDirection.forward) {
+                        if (!_isFabVisible.value) _isFabVisible.value = true;
+                      }
+                      return false;
+                    },
+                    child: _buildContentScroll(isMobile: isMobile),
+                  ),
                 ),
 
                 // FOOTER
@@ -189,56 +225,51 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
 
     return SizedBox(
-      height: 42,
+      height: 52,
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.centerLeft,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
                       AppHelper.translate('question_bank').toTitleCase(),
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
                     ),
-                    const SizedBox(height: 4),
-                    _buildBreadcrumbs(),
-                  ],
-                ),
-              ),
-              Row(
-                children: [
-                  _buildHeaderCircleIconButton(
-                    icon: Remix.search_line,
-                    isActive: controller.searchQuery.value.isNotEmpty,
-                    color: theme.primaryColor,
-                    onTap: () => _isSearchExpanded.value = true,
                   ),
-                  const SizedBox(width: 8),
-                  if (isAdmin) ...[
-                    _buildHeaderCircleIconButton(
-                      icon: Remix.user_3_line,
-                      isActive: controller.selectedTeacher.value != null,
-                      color: Colors.orange,
-                      onTap: () => TeacherSelectBottomSheet.show(
-                        context,
-                        selectedTeacher: controller.selectedTeacher.value,
-                        onTeacherSelected: (teacher) {
-                          controller.selectedTeacher.value = teacher;
-                          controller.refreshData();
-                        },
+                  SizedBox(width: 12),
+                  Row(
+                    children: [
+                      _buildHeaderCleanIconButton(
+                        icon: Remix.search_line,
+                        isActive: controller.searchQuery.value.isNotEmpty,
+                        onTap: () => _isSearchExpanded.value = true,
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  _buildTopMenuActions(isMobile: true),
+                      if (isAdmin) ...[
+                        _buildHeaderCleanIconButton(
+                          icon: Remix.user_3_line,
+                          isActive: controller.selectedTeacher.value != null,
+                          onTap: () => TeacherSelectBottomSheet.show(
+                            context,
+                            selectedTeacher: controller.selectedTeacher.value,
+                            onTeacherSelected: (teacher) {
+                              controller.selectedTeacher.value = teacher;
+                              controller.refreshData();
+                            },
+                          ),
+                        ),
+                      ],
+                      _buildTopMenuActions(isMobile: true),
+                    ],
+                  ),
                 ],
               ),
+              _buildBreadcrumbs(),
             ],
           ),
 
@@ -318,51 +349,83 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
   // HEADER COMPONENTS
   // ==========================================
   Widget _buildBreadcrumbs() {
+    final bool isMobile = !ResponsiveBuilder.isDesktop(context);
+
     return Obx(() {
       List<Widget> trails = [];
+
       trails.add(
         InkWell(
           onTap: () => controller.goToBreadcrumb(-1),
-          borderRadius: BorderRadius.circular(6),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: controller.breadcrumbs.isEmpty ? _primarySoft.withOpacity(0.1) : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Remix.folder_2_fill, size: 12, color: _primarySoft),
-                const SizedBox(width: 4),
-                Text(
-                  'Root',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: _primarySoft, fontSize: 11),
-                ),
+                if (!isMobile || controller.breadcrumbs.isEmpty) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    'Root',
+                    style: TextStyle(fontWeight: FontWeight.w600, color: _primarySoft, fontSize: 11),
+                  ),
+                ],
               ],
             ),
           ),
         ),
       );
 
-      for (int i = 0; i < controller.breadcrumbs.length; i++) {
+      // Smart Truncation Logic for Mobile
+      int limit = isMobile ? 2 : controller.breadcrumbs.length;
+      int startIdx = controller.breadcrumbs.length > limit ? controller.breadcrumbs.length - limit : 0;
+
+      if (startIdx > 0) {
+        trails.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Icon(Remix.arrow_right_s_line, size: 12, color: Colors.grey.shade400),
+          ),
+        );
+        trails.add(
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Text(
+              '...',
+              style: TextStyle(color: Colors.grey.shade400, fontWeight: FontWeight.bold, fontSize: 12),
+            ),
+          ),
+        );
+      }
+
+      for (int i = startIdx; i < controller.breadcrumbs.length; i++) {
         bool isLast = i == controller.breadcrumbs.length - 1;
         trails.add(
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 2),
             child: Icon(Remix.arrow_right_s_line, size: 12, color: Colors.grey.shade400),
           ),
         );
         trails.add(
           InkWell(
             onTap: isLast ? null : () => controller.goToBreadcrumb(i),
-            borderRadius: BorderRadius.circular(6),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            borderRadius: BorderRadius.circular(8),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
                 color: isLast ? _primarySoft.withOpacity(0.1) : Colors.transparent,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 controller.breadcrumbs[i].title ?? 'Unknown',
                 style: TextStyle(
-                  fontWeight: isLast ? FontWeight.w600 : FontWeight.w500,
+                  fontWeight: isLast ? FontWeight.w700 : FontWeight.w500,
                   color: isLast ? _primarySoft : Colors.grey.shade500,
                   fontSize: 11,
                 ),
@@ -413,48 +476,31 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
     );
   }
 
-  Widget _buildHeaderCircleIconButton({required IconData icon, required bool isActive, required VoidCallback onTap, Color? color}) {
+  Widget _buildHeaderCleanIconButton({required IconData icon, required bool isActive, required VoidCallback onTap}) {
     final theme = Theme.of(context);
-    final finalColor = color ?? theme.primaryColor;
 
     return Stack(
       clipBehavior: Clip.none,
+      alignment: Alignment.center,
       children: [
-        InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            height: 36,
-            width: 36,
-            decoration: BoxDecoration(
-              color: finalColor,
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: [
-                BoxShadow(
-                  color: finalColor.withOpacity(0.3),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: Colors.white,
-            ),
-          ),
+        IconButton(
+          onPressed: onTap,
+          icon: Icon(icon, color: theme.colorScheme.onSurface, size: 20),
+          splashRadius: 20,
+          padding: const EdgeInsets.all(6),
+          constraints: const BoxConstraints(),
         ),
         if (isActive)
           Positioned(
-            top: -2,
-            right: -2,
+            top: 4,
+            right: 4,
             child: Container(
-              width: 12,
-              height: 12,
+              width: 10,
+              height: 10,
               decoration: BoxDecoration(
                 color: Colors.redAccent,
                 shape: BoxShape.circle,
-                border: Border.all(color: theme.scaffoldBackgroundColor, width: 2),
+                border: Border.all(color: theme.scaffoldBackgroundColor, width: 1.5),
               ),
             ),
           ),
@@ -540,7 +586,6 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                 ),
               ),
 
-            // Select All Button
             if (controller.displayItems.isNotEmpty && !isMobile)
               InkWell(
                 onTap: controller.toggleSelectAll,
@@ -561,100 +606,98 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
                 ),
               ),
 
-            // Create Dropdown Menu
-            PopupMenuButton<int>(
-              tooltip: AppHelper.translate('add_new'),
-              offset: const Offset(0, 42),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              color: Colors.white,
-              elevation: 4,
-              onSelected: (value) async {
-                dynamic result;
-                if (value == 0) {
-                  _showAddFolderDialog(context);
-                } else if (value == 1) {
-                  result = await AppRoutes.pushGlobalScreen(child: const QuestionFormScreen());
-                } else if (value == 2) {
-                  result = await AppRoutes.pushGlobalScreen(child: const QuestionImportScreen());
-                } else if (value == 3) {
-                  result = await AppRoutes.pushGlobalScreen(child: const AiQuestionCreationScreen());
-                }
-                if (result != null) await controller.refreshData();
-              },
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: 0,
-                  child: Row(
-                    children: [
-                      const Icon(Remix.folder_add_fill, color: Color(0xFFFFB020), size: 16),
-                      const SizedBox(width: 10),
-                      const Text("New Folder", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-                PopupMenuDivider(color: Colors.grey.shade100),
-                PopupMenuItem(
-                  value: 1,
-                  child: Row(
-                    children: [
-                      Icon(Remix.quill_pen_line, color: _primarySoft, size: 16),
-                      const SizedBox(width: 10),
-                      Text(AppHelper.translate('add_new').toTitleCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 2,
-                  child: Row(
-                    children: [
-                      const Icon(Remix.file_excel_2_line, color: Colors.teal, size: 16),
-                      const SizedBox(width: 10),
-                      Text(AppHelper.translate('import_excel').toTitleCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 3,
-                  child: Row(
-                    children: [
-                      Icon(Remix.ri_robot_2_line, color: _primarySoft, size: 16),
-                      const SizedBox(width: 10),
-                      Text(AppHelper.translate('create_with_ai').toTitleCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-              ],
-              child: Container(
-                height: 36,
-                padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 14),
-                decoration: BoxDecoration(
-                  color: _primarySoft,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _primarySoft.withOpacity(0.3),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
+            if (!isMobile)
+              PopupMenuButton<int>(
+                tooltip: AppHelper.translate('add_new'),
+                offset: const Offset(0, 42),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                color: Colors.white,
+                elevation: 4,
+                onSelected: (value) async {
+                  dynamic result;
+                  if (value == 0) {
+                    _showAddFolderDialog(context);
+                  } else if (value == 1) {
+                    result = await AppRoutes.pushGlobalScreen(child: const QuestionFormScreen());
+                  } else if (value == 2) {
+                    result = await AppRoutes.pushGlobalScreen(child: const QuestionImportScreen());
+                  } else if (value == 3) {
+                    result = await AppRoutes.pushGlobalScreen(child: const AiQuestionCreationScreen());
+                  }
+                  if (result != null) await controller.refreshData();
+                },
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: 0,
+                    child: Row(
+                      children: [
+                        const Icon(Remix.folder_add_fill, color: Color(0xFFFFB020), size: 16),
+                        const SizedBox(width: 10),
+                        const Text("New Folder", style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      ],
                     ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Remix.add_line, color: Colors.white, size: 16),
-                    if (!isMobile) ...[
+                  ),
+                  PopupMenuDivider(color: Colors.grey.shade100),
+                  PopupMenuItem(
+                    value: 1,
+                    child: Row(
+                      children: [
+                        Icon(Remix.quill_pen_line, color: _primarySoft, size: 16),
+                        const SizedBox(width: 10),
+                        Text(AppHelper.translate('add_new').toTitleCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 2,
+                    child: Row(
+                      children: [
+                        const Icon(Remix.file_excel_2_line, color: Colors.teal, size: 16),
+                        const SizedBox(width: 10),
+                        Text(AppHelper.translate('import_excel').toTitleCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 3,
+                    child: Row(
+                      children: [
+                        Icon(Remix.ri_robot_2_line, color: _primarySoft, size: 16),
+                        const SizedBox(width: 10),
+                        Text(AppHelper.translate('create_with_ai').toTitleCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                ],
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: _primarySoft,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _primarySoft.withOpacity(0.3),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Remix.add_line, color: Colors.white, size: 16),
                       const SizedBox(width: 6),
                       const Text(
                         'Create',
                         style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                       ),
+                      const SizedBox(width: 4),
+                      const Icon(Remix.arrow_down_s_line, color: Colors.white, size: 14),
                     ],
-                    const SizedBox(width: 4),
-                    const Icon(Remix.arrow_down_s_line, color: Colors.white, size: 14),
-                  ],
+                  ),
                 ),
               ),
-            ),
           ],
         );
       },
@@ -665,47 +708,61 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
   // MAIN CONTENT & GRIDS
   // ==========================================
   Widget _buildContentScroll({required bool isMobile}) {
-    return Obx(() {
-      if (controller.isLoading.value && controller.displayItems.isEmpty && controller.currentGroups.isEmpty) {
-        return const Center(child: LoadingAnimationWidget());
-      }
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(horizontal: isMobile ? 16 : 24, vertical: isMobile ? 12 : 16),
+      physics: const BouncingScrollPhysics(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Header kini ter-scroll bersama konten
+          isMobile ? _buildMobileHeader() : _buildDesktopHeader(),
+          const SizedBox(height: 24),
 
-      if (controller.currentGroups.isEmpty && controller.displayItems.isEmpty && controller.searchQuery.value.isEmpty) {
-        return _buildEmptyState();
-      }
+          Obx(() {
+            if (controller.isLoading.value && controller.displayItems.isEmpty && controller.currentGroups.isEmpty) {
+              return const Center(
+                child: Padding(padding: EdgeInsets.all(40.0), child: LoadingAnimationWidget()),
+              );
+            }
 
-      return SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        physics: const BouncingScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (controller.currentGroups.isNotEmpty) ...[
-              _buildSectionHeader(title: "Folders", isMobile: isMobile, isFolder: true),
-              const SizedBox(height: 12),
-              _buildFolderGrid(isMobile),
-              const SizedBox(height: 24),
-            ],
+            if (controller.currentGroups.isEmpty && controller.displayItems.isEmpty && controller.searchQuery.value.isEmpty) {
+              return _buildEmptyState();
+            }
 
-            if (controller.displayItems.isNotEmpty) ...[
-              _buildSectionHeader(title: "Questions", isMobile: isMobile, isFolder: false),
-              const SizedBox(height: 12),
-              _buildQuestionGrid(isMobile),
-            ],
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (controller.currentGroups.isNotEmpty) ...[
+                  _buildSectionHeader(title: "Folders", isMobile: isMobile, isFolder: true),
+                  const SizedBox(height: 12),
+                  _buildFolderGrid(isMobile),
+                  const SizedBox(height: 24),
+                ],
 
-            if (controller.searchQuery.value.isNotEmpty && controller.displayItems.isEmpty && controller.currentGroups.isEmpty) ...[
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(40.0),
-                  child: Text("No matches found for your search.", style: TextStyle(color: Colors.grey.shade500)),
-                ),
-              ),
-            ],
-          ],
-        ),
-      );
-    });
+                if (controller.displayItems.isNotEmpty) ...[
+                  _buildSectionHeader(title: "Questions", isMobile: isMobile, isFolder: false),
+                  const SizedBox(height: 12),
+                  _buildQuestionGrid(isMobile),
+                ],
+
+                if (controller.searchQuery.value.isNotEmpty && controller.displayItems.isEmpty && controller.currentGroups.isEmpty) ...[
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(40.0),
+                      child: Text("No matches found for your search.", style: TextStyle(color: Colors.grey.shade500)),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          }),
+
+          if (isMobile) const SizedBox(height: 80), // Memberi ruang aman untuk FAB
+        ],
+      ),
+    );
   }
 
   Widget _buildSectionHeader({required String title, required bool isMobile, required bool isFolder}) {
@@ -746,23 +803,24 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
   }
 
   Widget _buildFolderGrid(bool isMobile) {
-    return Obx(
-      () => GridView.builder(
+    return Obx(() {
+      int cols = isMobile ? controller.folderMobileCols.value : controller.folderDesktopCols.value;
+      bool isGridMode = cols > 1; // Deteksi List vs Grid
+
+      // Menggunakan MasonryGridView.count untuk menghilangkan limit tinggi tetap (mainAxisExtent)
+      return MasonryGridView.count(
         shrinkWrap: true,
         padding: EdgeInsets.zero,
         physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: isMobile ? controller.folderMobileCols.value : controller.folderDesktopCols.value,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          mainAxisExtent: 72,
-        ),
+        crossAxisCount: cols,
+        crossAxisSpacing: isMobile ? 12 : 16,
+        mainAxisSpacing: isMobile ? 12 : 16,
         itemCount: controller.currentGroups.length,
         itemBuilder: (context, index) {
           final group = controller.currentGroups[index];
           return _FolderCardWidget(
             group: group,
-            isMobile: isMobile,
+            isGridMode: isGridMode,
             isAdmin: user?.role == 'admin' ?? false,
             borderColor: Theme.of(context).dividerColor.withOpacity(0.06),
             primaryColor: _primarySoft,
@@ -772,8 +830,8 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
             onDelete: () => controller.confirmDeleteGroup(group),
           );
         },
-      ),
-    );
+      );
+    });
   }
 
   Widget _buildQuestionGrid(bool isMobile) {
@@ -809,11 +867,12 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
   }
 
   Widget _buildEmptyState() {
-    return Center(
+    return Container(
+      height: 300,
+      alignment: Alignment.center,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const SizedBox(height: 60),
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(color: _primarySoft.withOpacity(0.05), shape: BoxShape.circle),
@@ -887,6 +946,92 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
   // ==========================================
   // DIALOGS & BOTTOM SHEETS
   // ==========================================
+  void _showMobileCreateBottomSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        final theme = Theme.of(context);
+        return Container(
+          padding: const EdgeInsets.only(top: 16, left: 24, right: 24, bottom: 32),
+          decoration: BoxDecoration(
+            color: theme.scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 24),
+                  decoration: BoxDecoration(color: theme.dividerColor.withOpacity(0.3), borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              _buildBottomSheetOption(Remix.folder_add_fill, const Color(0xFFFFB020), "New Folder", () {
+                Navigator.pop(context);
+                _showAddFolderDialog(context);
+              }),
+              _buildBottomSheetOption(Remix.quill_pen_line, _primarySoft, AppHelper.translate('add_new').toTitleCase(), () async {
+                Navigator.pop(context);
+                final result = await AppRoutes.pushGlobalScreen(child: const QuestionFormScreen());
+                if (result != null) await controller.refreshData();
+              }),
+              _buildBottomSheetOption(Remix.file_excel_2_line, Colors.teal, AppHelper.translate('import_excel').toTitleCase(), () async {
+                Navigator.pop(context);
+                final result = await AppRoutes.pushGlobalScreen(child: const QuestionImportScreen());
+                if (result != null) await controller.refreshData();
+              }),
+              _buildBottomSheetOption(Remix.ri_robot_2_line, _primarySoft, AppHelper.translate('create_with_ai').toTitleCase(), () async {
+                Navigator.pop(context);
+                final result = await AppRoutes.pushGlobalScreen(child: const AiQuestionCreationScreen());
+                if (result != null) await controller.refreshData();
+              }, isLast: true),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildBottomSheetOption(IconData icon, Color iconColor, String title, VoidCallback onTap, {bool isLast = false}) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        margin: EdgeInsets.only(bottom: isLast ? 0 : 8),
+        decoration: BoxDecoration(
+          color: theme.cardColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: theme.dividerColor.withOpacity(0.06)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: iconColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: iconColor, size: 20),
+            ),
+            const SizedBox(width: 16),
+            Text(
+              title,
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+            ),
+            const Spacer(),
+            Icon(Remix.arrow_right_s_line, size: 18, color: theme.disabledColor),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showQuestionDetailSheet(BuildContext context, QuestionModel item, int index) {
     showModalBottomSheet(
       context: context,
@@ -1217,7 +1362,7 @@ class _QuestionListScreenState extends State<QuestionListScreen> {
 
 class _FolderCardWidget extends StatefulWidget {
   final QuestionGroupModel group;
-  final bool isMobile;
+  final bool isGridMode;
   final bool isAdmin;
   final Color borderColor;
   final Color primaryColor;
@@ -1228,7 +1373,7 @@ class _FolderCardWidget extends StatefulWidget {
 
   const _FolderCardWidget({
     required this.group,
-    required this.isMobile,
+    required this.isGridMode,
     required this.isAdmin,
     required this.borderColor,
     required this.primaryColor,
@@ -1247,113 +1392,174 @@ class _FolderCardWidgetState extends State<_FolderCardWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return MouseRegion(
       onEnter: (_) => setState(() => isHovered = true),
       onExit: (_) => setState(() => isHovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(12),
+            color: theme.cardColor,
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: isHovered ? widget.primaryColor.withOpacity(0.4) : widget.borderColor),
-            boxShadow: isHovered ? [BoxShadow(color: widget.primaryColor.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))] : [],
+            boxShadow: isHovered ? [BoxShadow(color: widget.primaryColor.withOpacity(0.08), blurRadius: 12, offset: const Offset(0, 4))] : [BoxShadow(color: theme.shadowColor.withOpacity(0.01), blurRadius: 4, offset: const Offset(0, 2))],
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+          child: widget.isGridMode ? _buildGridLayout(theme) : _buildListLayout(theme),
+        ),
+      ),
+    );
+  }
+
+  // Desain Grid: Ikon di atas, rata kiri (Left-aligned)
+  Widget _buildGridLayout(ThemeData theme) {
+    return Stack(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start, // Rata kiri
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: widget.primaryColor.withOpacity(0.08),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Remix.folder_2_fill, color: widget.primaryColor, size: 20),
+                child: Icon(Remix.folder_2_fill, color: widget.primaryColor, size: 22),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.group.title ?? 'Untitled',
-                      style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface, fontSize: 13),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(Remix.user_3_line, size: 11, color: Theme.of(context).disabledColor),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            widget.group.authorName ?? 'Unknown Author',
-                            style: TextStyle(fontSize: 10, color: Theme.of(context).disabledColor, fontWeight: FontWeight.w500),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+              const SizedBox(height: 12),
+              Text(
+                widget.group.title ?? 'Untitled',
+                style: TextStyle(fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface, fontSize: 13),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.left,
               ),
-              AnimatedOpacity(
-                opacity: (isHovered || widget.isMobile) ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 200),
-                child: PopupMenuButton<String>(
-                  icon: Icon(Remix.more_2_fill, color: Theme.of(context).disabledColor, size: 18),
-                  padding: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  elevation: 4,
-                  tooltip: "Options",
-                  onSelected: (value) {
-                    if (value == 'edit') widget.onEdit();
-                    if (value == 'move') widget.onMove();
-                    if (value == 'delete') widget.onDelete();
-                  },
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      value: 'edit',
-                      child: Row(
-                        children: [
-                          Icon(Remix.edit_box_line, size: 16, color: widget.primaryColor),
-                          const SizedBox(width: 10),
-                          const Text("Rename", style: TextStyle(fontSize: 13)),
-                        ],
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'move',
-                      child: Row(
-                        children: [
-                          Icon(Remix.folder_transfer_line, size: 16),
-                          SizedBox(width: 10),
-                          Text("Move Folder", style: TextStyle(fontSize: 13)),
-                        ],
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Row(
-                        children: [
-                          Icon(Remix.delete_bin_4_line, size: 16, color: Colors.redAccent),
-                          SizedBox(width: 10),
-                          Text("Delete", style: TextStyle(fontSize: 13, color: Colors.redAccent)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+              const SizedBox(height: 4),
+              Text(
+                widget.group.authorName ?? 'Unknown',
+                style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w500),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.left,
               ),
             ],
           ),
         ),
+        Positioned(
+          top: 4,
+          right: 4,
+          child: _buildOptionsMenu(theme),
+        ),
+      ],
+    );
+  }
+
+  // Desain List: Ikon di Samping, Teks menyamping, bisa untuk Mobile & Desktop
+  Widget _buildListLayout(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: widget.primaryColor.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(Remix.folder_2_fill, color: widget.primaryColor, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.group.title ?? 'Untitled',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface, fontSize: 13),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(Remix.user_3_line, size: 11, color: theme.disabledColor),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        widget.group.authorName ?? 'Unknown Author',
+                        style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w500),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          AnimatedOpacity(
+            // Tampilkan ikon secara default saat di mobile atau saat dihover
+            opacity: (!ResponsiveBuilder.isDesktop(context) || isHovered) ? 1.0 : 0.0,
+            duration: const Duration(milliseconds: 200),
+            child: _buildOptionsMenu(theme),
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildOptionsMenu(ThemeData theme) {
+    return PopupMenuButton<String>(
+      icon: Icon(Remix.more_2_fill, color: theme.disabledColor.withOpacity(0.7), size: 18),
+      padding: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      elevation: 4,
+      tooltip: "Options",
+      onSelected: (value) {
+        if (value == 'edit') widget.onEdit();
+        if (value == 'move') widget.onMove();
+        if (value == 'delete') widget.onDelete();
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          value: 'edit',
+          child: Row(
+            children: [
+              Icon(Remix.edit_box_line, size: 16, color: widget.primaryColor),
+              const SizedBox(width: 10),
+              const Text("Rename", style: TextStyle(fontSize: 13)),
+            ],
+          ),
+        ),
+        const PopupMenuItem(
+          value: 'move',
+          child: Row(
+            children: [
+              Icon(Remix.folder_transfer_line, size: 16),
+              SizedBox(width: 10),
+              Text("Move Folder", style: TextStyle(fontSize: 13)),
+            ],
+          ),
+        ),
+        const PopupMenuItem(
+          value: 'delete',
+          child: Row(
+            children: [
+              Icon(Remix.delete_bin_4_line, size: 16, color: Colors.redAccent),
+              SizedBox(width: 10),
+              Text("Delete", style: TextStyle(fontSize: 13, color: Colors.redAccent)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

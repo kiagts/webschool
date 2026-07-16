@@ -38,6 +38,7 @@ import 'package:skulhub/features/backend/study_program/views/study_program_detai
 import 'package:skulhub/features/backend/study_program/views/study_program_list_screen.dart';
 import 'package:skulhub/features/backend/subject_attendance/views/subject_attendance_student_report_screen.dart';
 import 'package:skulhub/features/backend/subject_attendance/views/subject_attendance_teacher_report_screen.dart';
+import 'package:skulhub/features/backend/support/views/support_ticket_detail_screen.dart';
 import 'package:skulhub/features/backend/support/views/support_ticket_list_screen.dart';
 import 'package:skulhub/features/backend/teacher_attencance/views/teacher_attendance_admin_screen.dart';
 import 'package:skulhub/features/backend/teacher_attencance/views/teacher_attendance_view_screen.dart';
@@ -48,6 +49,7 @@ import 'package:skulhub/features/frontend/screens/contact/contact.dart';
 import 'package:skulhub/features/frontend/screens/feature/feature.dart';
 import 'package:skulhub/features/frontend/screens/home/home.dart';
 import 'package:skulhub/features/futuristic_splash_screen.dart';
+import 'package:skulhub/models/support_ticket/support_ticket_model.dart';
 import 'package:skulhub/shared_components/responsive_builder.dart';
 import 'package:skulhub/wrapper/frontend/fronted_wrapper.dart';
 import 'package:skulhub/wrapper/global_wrapper.dart';
@@ -246,10 +248,45 @@ class AppRoutes {
 
           GoRoute(
             path: AppUrl.support,
-            pageBuilder: (context, state) => buildPageWithTransition(
-              const SupportTicketListScreen(),
-              state,
-            ),
+            redirect: (context, state) {
+              final queryId = state.uri.queryParameters['id'];
+              if (ResponsiveBuilder.isMobile(context) && queryId != null) {
+                return '${AppUrl.support}/$queryId';
+              }
+              return null;
+            },
+            pageBuilder: (context, state) {
+              final id = state.uri.queryParameters['id'];
+              return buildPageWithTransition(
+                SupportTicketListScreen(selectedId: id),
+                state,
+              );
+            },
+            routes: [
+              GoRoute(
+                path: ':id',
+                // Memaksa halaman ini dirender Full Screen menutupi navbar & header di HP!
+                parentNavigatorKey: rootNavigatorKey,
+                redirect: (context, state) {
+                  if (!ResponsiveBuilder.isMobile(context)) {
+                    final id = state.pathParameters['id'];
+                    return '${AppUrl.support}?id=$id';
+                  }
+                  return null;
+                },
+                pageBuilder: (context, state) {
+                  final ticket = state.extra as SupportTicketModel;
+                  return buildPageWithTransition(
+                    SupportTicketDetailScreen(
+                      ticket: ticket,
+                      key: ValueKey(state.pathParameters['id']!),
+                    ),
+                    state,
+                    type: TransitionType.slideFromRight,
+                  );
+                },
+              ),
+            ],
           ),
 
           // Online Exam

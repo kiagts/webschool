@@ -289,7 +289,7 @@ class _GeneralSettingScreenState extends State<GeneralSettingScreen> {
               style: TextStyle(color: Theme.of(context).disabledColor, fontSize: 12),
             ),
           ),
-          decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.zero),
+          decoration: AppDecoration.customInputDecoration(context),
           initialValue: controller.supportsDualPaths.value,
           onChanged: (val) => controller.supportsDualPaths.value = val ?? false,
           activeColor: _softBlue,
